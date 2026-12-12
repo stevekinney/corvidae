@@ -103,7 +103,9 @@ describe('which declared limits nothing enforces', () => {
 
   test('a limit the backend does not list is named, in a stable order', () => {
     expect(
-      unenforcedLimits({ processCount: 4, cpuMilliseconds: 1, memoryBytes: 1 }, ['cpuMilliseconds']),
+      unenforcedLimits({ processCount: 4, cpuMilliseconds: 1, memoryBytes: 1 }, [
+        'cpuMilliseconds',
+      ]),
     ).toEqual(['memoryBytes', 'processCount']);
     expect(unenforcedLimits({ cpuMilliseconds: 1 }, undefined)).toEqual(['cpuMilliseconds']);
     expect(unenforcedLimits({ cpuMilliseconds: 1 }, [])).toEqual(['cpuMilliseconds']);
@@ -137,7 +139,8 @@ describe('what a backend reports it used', () => {
   });
 
   test('nothing, or something that is not an object, reports nothing', () => {
-    for (const reported of [undefined, null, 7, 'cpu']) expect(readBackendUsage(reported)).toEqual({});
+    for (const reported of [undefined, null, 7, 'cpu'])
+      expect(readBackendUsage(reported)).toEqual({});
   });
 
   test('an accessor is not invoked and an unknown figure is not copied', () => {

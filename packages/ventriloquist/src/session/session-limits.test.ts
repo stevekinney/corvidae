@@ -7,8 +7,8 @@ import { createScriptedStream, createScriptedSubscription } from './fixtures/scr
 import { ResourceDeclarationError } from './resource-declaration.ts';
 import type { BackendUsage, ResourceLimits } from './resource-limits.ts';
 import { MAXIMUM_TIMER_DELAY_MILLISECONDS, type SessionClock } from './session-clock.ts';
-import { deriveSessionFate } from './session-record.ts';
 import { closed as closedPhase, recordOf } from './session-record.test-support.ts';
+import { deriveSessionFate } from './session-record.ts';
 import type { CloseCause, SessionClosedSummary } from './session-types.ts';
 import {
   SESSION_ID,

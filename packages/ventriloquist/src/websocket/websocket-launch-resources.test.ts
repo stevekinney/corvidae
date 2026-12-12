@@ -73,12 +73,26 @@ type RigOptions = {
   readonly createProcess?: (launch: LaunchSnapshot) => HostedProcess;
   readonly store?: SessionRecordStore;
   readonly onRecordError?: (report: RecordErrorReport) => void;
+  readonly slot?: SessionSlot;
 };
+
+/**
+ * The host's seam for an abort signal (OC-9): the signal is on `SessionOptions` only, so a host
+ * that builds the slot adds it to every session the slot creates.
+ */
+class SignalSlot extends SessionSlot {
+  readonly controller = new AbortController();
+  override create(
+    options: Parameters<SessionSlot['create']>[0],
+  ): ReturnType<SessionSlot['create']> {
+    return super.create({ ...options, signal: this.controller.signal });
+  }
+}
 
 function rig(options: RigOptions = {}) {
   const socket = new FakeSocket();
   const clock = new ManualClock();
-  const slot = new SessionSlot();
+  const slot = options.slot ?? new SessionSlot();
   const process = scriptedProcess(options.process);
   const created: LaunchSnapshot[] = [];
   const recorder =
@@ -96,7 +110,11 @@ function rig(options: RigOptions = {}) {
     {
       host: {
         authenticate: () => ({ ok: false, denial: 'unauthenticated' }),
-        authorize: () => ({ allowed: true, grant: 'interactive', launch: options.launch ?? LAUNCH }),
+        authorize: () => ({
+          allowed: true,
+          grant: 'interactive',
+          launch: options.launch ?? LAUNCH,
+        }),
       },
       createProcess: (launch) => {
         created.push(launch);
@@ -317,7 +335,10 @@ describe('a limit or an abort close is the cleanup result and a normal close (AC
     subject.clock.advance(1_000);
     const summary = await subject.session().closed;
     expect(summary.cause).toBe('deadline-exceeded');
-    expect(subject.messages()).toMatchObject([{ kind: 'capabilities' }, { kind: 'cleanup-result' }]);
+    expect(subject.messages()).toMatchObject([
+      { kind: 'capabilities' },
+      { kind: 'cleanup-result' },
+    ]);
     expect(subject.socket.closes.map((close) => close.code)).toEqual([1000]);
   });
 
@@ -331,6 +352,33 @@ describe('a limit or an abort close is the cleanup result and a normal close (AC
     expect(kinds(messages)).toEqual(['capabilities', 'output', 'cleanup-result']);
     expect(messages[1]).toMatchObject({ kind: 'output', payload: new Uint8Array(5).fill(0x61) });
     expect(subject.socket.closes.map((close) => close.code)).toEqual([1000]);
+  });
+
+  test('an abort through the host slot closes the same way, with the reason never sent', async () => {
+    const slot = new SignalSlot();
+    const subject = rig({ slot });
+    await subject.hello();
+    slot.controller.abort(new Error(`reason holding ${CANARY}`));
+    const summary = await subject.session().closed;
+    expect(summary.cause).toBe('aborted');
+    expect(subject.messages()).toMatchObject([
+      { kind: 'capabilities' },
+      { kind: 'cleanup-result' },
+    ]);
+    expect(subject.socket.closes.map((close) => close.code)).toEqual([1000]);
+    expect(JSON.stringify(subject.socket.sent.map(String))).not.toContain(CANARY);
+    expect(JSON.stringify(subject.socket.closes)).not.toContain(CANARY);
+  });
+
+  test('a signal aborted before the connection starts runs no process', async () => {
+    const slot = new SignalSlot();
+    slot.controller.abort();
+    const subject = rig({ slot });
+    await subject.hello();
+    const summary = await subject.session().closed;
+    expect(summary.cause).toBe('aborted');
+    expect(subject.created.length).toBe(1);
+    expect(backendCalls(subject)).not.toContain('start');
   });
 
   test('the frames are the ones a host stop produces: a limit adds no message kind', async () => {
@@ -372,7 +420,11 @@ describe('the record of a launch with limits and steps', () => {
       cleanup: 'complete',
       usage: { wallClockMilliseconds: 1_000, outputBytes: 0 },
       steps: [
-        { name: 'capture', outcome: 'complete', artifacts: ['artifact://logs', 'artifact://report'] },
+        {
+          name: 'capture',
+          outcome: 'complete',
+          artifacts: ['artifact://logs', 'artifact://report'],
+        },
         { name: 'noop', outcome: 'complete' },
       ],
     });

@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test';
 
 import type { CleanupOutcome } from '../protocol/messages.ts';
 import {
-  MAXIMUM_ARTIFACT_REFERENCE_BYTES,
   MAXIMUM_ARTIFACT_REFERENCES,
+  MAXIMUM_ARTIFACT_REFERENCE_BYTES,
   MAXIMUM_CLEANUP_STEPS,
   MAXIMUM_STEP_NAME_LENGTH,
   parseArtifactReferences,
@@ -13,8 +13,8 @@ import {
 import { createDeferred } from './fixtures/deferred.ts';
 import { ManualClock } from './fixtures/manual-clock.ts';
 import { ResourceDeclarationError } from './resource-declaration.ts';
-import { SessionRecordError, parseSessionClosed } from './session-record.ts';
 import { closed as closedPhase } from './session-record.test-support.ts';
+import { SessionRecordError, parseSessionClosed } from './session-record.ts';
 import { SessionSlot } from './session-slot.ts';
 import { DEFAULT_SESSION_BUDGETS } from './session-types.ts';
 import { SESSION_ID, createHarness, flush, startAndAttach } from './session.test-support.ts';
@@ -206,7 +206,9 @@ describe('the cleanup outcome is the worst of the steps and the backend', () => 
     return () => new Promise<void>(() => undefined);
   }
 
-  const matrix = outcomes.flatMap((backend) => outcomes.map((stepOutcome) => [backend, stepOutcome] as const));
+  const matrix = outcomes.flatMap((backend) =>
+    outcomes.map((stepOutcome) => [backend, stepOutcome] as const),
+  );
 
   test.each(matrix)('backend %s with a step that is %s', async (backend, stepOutcome) => {
     const harness = createHarness({
@@ -248,7 +250,11 @@ describe('the cleanup outcome is the worst of the steps and the backend', () => 
 
 describe('artifact references a step returns', () => {
   test('are recorded as given, in the order the step returned them', async () => {
-    const references = ['s3://bucket/run-1/log.txt', 'workspace:/out/report.html', 'ref/with spaces'];
+    const references = [
+      's3://bucket/run-1/log.txt',
+      'workspace:/out/report.html',
+      'ref/with spaces',
+    ];
     const harness = createHarness({
       declared: {
         cleanupSteps: [step('capture', () => Promise.resolve(references)), step('plain')],
@@ -286,22 +292,28 @@ describe('artifact references a step returns', () => {
     ['a string instead of a list', 'a'],
     ['an object instead of a list', { 0: 'a', length: 1 }],
     ['null instead of a list', null],
-    ['too many references', Array.from({ length: MAXIMUM_ARTIFACT_REFERENCES + 1 }, (_, n) => `r${n}`)],
+    [
+      'too many references',
+      Array.from({ length: MAXIMUM_ARTIFACT_REFERENCES + 1 }, (_, n) => `r${n}`),
+    ],
     ['an oversize reference', ['x'.repeat(MAXIMUM_ARTIFACT_REFERENCE_BYTES + 1)]],
-  ] as const)('a bad list (%s) is a failed step, and nothing it returned is recorded', async (_name, returned) => {
-    const harness = createHarness({
-      declared: {
-        cleanupSteps: [step('capture', () => returned as never), step('plain')],
-      },
-    });
-    await startAndAttach(harness);
-    const summary = await harness.session.stop();
-    expect(summary.steps).toEqual([
-      { name: 'capture', outcome: 'incomplete' },
-      { name: 'plain', outcome: 'complete' },
-    ]);
-    expect(summary).toMatchObject({ cleanup: 'incomplete', quarantined: true });
-  });
+  ] as const)(
+    'a bad list (%s) is a failed step, and nothing it returned is recorded',
+    async (_name, returned) => {
+      const harness = createHarness({
+        declared: {
+          cleanupSteps: [step('capture', () => returned as never), step('plain')],
+        },
+      });
+      await startAndAttach(harness);
+      const summary = await harness.session.stop();
+      expect(summary.steps).toEqual([
+        { name: 'capture', outcome: 'incomplete' },
+        { name: 'plain', outcome: 'complete' },
+      ]);
+      expect(summary).toMatchObject({ cleanup: 'incomplete', quarantined: true });
+    },
+  );
 });
 
 describe('the artifact reference bounds', () => {
@@ -356,11 +368,7 @@ describe('cleanup step declarations', () => {
     ['a duplicate name', [step('a'), step('a')], 'cleanupSteps[1].name'],
     ['an empty name', [step('')], 'cleanupSteps[0].name'],
     ['a non-string name', [{ name: 7, run: () => undefined }], 'cleanupSteps[0].name'],
-    [
-      'an over-long name',
-      [step('n'.repeat(MAXIMUM_STEP_NAME_LENGTH + 1))],
-      'cleanupSteps[0].name',
-    ],
+    ['an over-long name', [step('n'.repeat(MAXIMUM_STEP_NAME_LENGTH + 1))], 'cleanupSteps[0].name'],
     ['a control character in a name', [step('a\u0000b')], 'cleanupSteps[0].name'],
     ['a run that is not a function', [{ name: 'a', run: 'rm -rf /' }], 'cleanupSteps[0].run'],
     ['a missing run', [{ name: 'a' }], 'cleanupSteps[0].run'],
@@ -492,7 +500,12 @@ describe('the record keeps what the summary says', () => {
           { name: 'capture', outcome: 'complete', artifacts: ['a', 'b'] },
           { name: 'upload', outcome: 'unknown' },
         ],
-        { wallClockMilliseconds: 1_200, outputBytes: 4_096, cpuMilliseconds: 0, peakMemoryBytes: 8 },
+        {
+          wallClockMilliseconds: 1_200,
+          outputBytes: 4_096,
+          cpuMilliseconds: 0,
+          peakMemoryBytes: 8,
+        },
       ),
     );
     expect(closed.steps).toEqual([
@@ -514,13 +527,28 @@ describe('the record keeps what the summary says', () => {
   });
 
   test.each([
-    ['a repeated step name', [{ name: 'a', outcome: 'complete' }, { name: 'a', outcome: 'complete' }]],
+    [
+      'a repeated step name',
+      [
+        { name: 'a', outcome: 'complete' },
+        { name: 'a', outcome: 'complete' },
+      ],
+    ],
     ['an empty list of steps', []],
     ['a step with an unknown outcome', [{ name: 'a', outcome: 'done' }]],
-    ['a step with a field the schema does not name', [{ name: 'a', outcome: 'complete', error: CANARY }]],
+    [
+      'a step with a field the schema does not name',
+      [{ name: 'a', outcome: 'complete', error: CANARY }],
+    ],
     ['a step with an empty artifact list', [{ name: 'a', outcome: 'complete', artifacts: [] }]],
-    ['a step with a repeated artifact', [{ name: 'a', outcome: 'complete', artifacts: ['x', 'x'] }]],
-    ['a step with a NUL in an artifact', [{ name: 'a', outcome: 'complete', artifacts: ['x\u0000'] }]],
+    [
+      'a step with a repeated artifact',
+      [{ name: 'a', outcome: 'complete', artifacts: ['x', 'x'] }],
+    ],
+    [
+      'a step with a NUL in an artifact',
+      [{ name: 'a', outcome: 'complete', artifacts: ['x\u0000'] }],
+    ],
     [
       'a step with an oversize artifact',
       [{ name: 'a', outcome: 'complete', artifacts: ['é'.repeat(513)] }],
@@ -537,7 +565,10 @@ describe('the record keeps what the summary says', () => {
     ],
     [
       'too many steps',
-      Array.from({ length: MAXIMUM_CLEANUP_STEPS + 1 }, (_, n) => ({ name: `s${n}`, outcome: 'complete' })),
+      Array.from({ length: MAXIMUM_CLEANUP_STEPS + 1 }, (_, n) => ({
+        name: `s${n}`,
+        outcome: 'complete',
+      })),
     ],
   ])('refuses %s', (_name, steps) => {
     expect(() => parseSessionClosed(stepRecord(steps))).toThrow(SessionRecordError);

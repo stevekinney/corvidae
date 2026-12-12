@@ -1,7 +1,11 @@
 import type { CleanupOutcome } from '../protocol/messages.ts';
 import { utf8ByteLength } from '../protocol/utf8.ts';
 import { hasControlOrBrokenCharacter } from './opaque-text.ts';
-import { ResourceDeclarationError, readPlainFields, readPlainList } from './resource-declaration.ts';
+import {
+  ResourceDeclarationError,
+  readPlainFields,
+  readPlainList,
+} from './resource-declaration.ts';
 import type { SessionClock } from './session-clock.ts';
 import { settleWithin } from './settle.ts';
 
@@ -105,7 +109,12 @@ export function parseArtifactReferences(value: unknown): readonly string[] {
  * with a distinct name. Throws `ResourceDeclarationError` (`invalid-cleanup-steps`) naming the field.
  */
 export function parseCleanupSteps(value: unknown): readonly CleanupStep[] {
-  const steps = readPlainList(value, 'cleanupSteps', 'invalid-cleanup-steps', MAXIMUM_CLEANUP_STEPS);
+  const steps = readPlainList(
+    value,
+    'cleanupSteps',
+    'invalid-cleanup-steps',
+    MAXIMUM_CLEANUP_STEPS,
+  );
   const names = new Set<string>();
   const parsed = steps.map((step, index) => {
     const path = `cleanupSteps[${index}]`;

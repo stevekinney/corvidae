@@ -495,11 +495,7 @@ function readUsage(reader: Reader, value: unknown, path: string): ResourceUsage 
   });
 }
 
-function readSteps(
-  reader: Reader,
-  value: unknown,
-  path: string,
-): readonly CleanupStepOutcome[] {
+function readSteps(reader: Reader, value: unknown, path: string): readonly CleanupStepOutcome[] {
   const names = new Set<string>();
   return Object.freeze(
     reader.list(value, path, 1, MAXIMUM_CLEANUP_STEPS).map((entry, index) => {
@@ -567,12 +563,8 @@ function readClosed(reader: Reader, value: unknown, path: string): SessionClosed
     ...(data.processIdentity === undefined
       ? {}
       : { processIdentity: readIdentity(reader, data.processIdentity, `${path}.processIdentity`) }),
-    ...(data.usage === undefined
-      ? {}
-      : { usage: readUsage(reader, data.usage, `${path}.usage`) }),
-    ...(data.steps === undefined
-      ? {}
-      : { steps: readSteps(reader, data.steps, `${path}.steps`) }),
+    ...(data.usage === undefined ? {} : { usage: readUsage(reader, data.usage, `${path}.usage`) }),
+    ...(data.steps === undefined ? {} : { steps: readSteps(reader, data.steps, `${path}.steps`) }),
   });
 }
 

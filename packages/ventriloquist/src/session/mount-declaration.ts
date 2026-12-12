@@ -1,5 +1,9 @@
 import { hasControlOrBrokenCharacter } from './opaque-text.ts';
-import { ResourceDeclarationError, readPlainFields, readPlainList } from './resource-declaration.ts';
+import {
+  ResourceDeclarationError,
+  readPlainFields,
+  readPlainList,
+} from './resource-declaration.ts';
 
 /** Where a mount's content comes from. Only a host directory is accepted (OC-7): remote content has no path. */
 export type MountSource = {
@@ -113,9 +117,7 @@ function readMount(value: unknown, index: number): MountDeclaration {
 
 /** Whether one target is the other or lies inside it, so the two mounts would shadow each other. */
 function overlaps(first: string, second: string): boolean {
-  return (
-    first === second || second.startsWith(`${first}/`) || first.startsWith(`${second}/`)
-  );
+  return first === second || second.startsWith(`${first}/`) || first.startsWith(`${second}/`);
 }
 
 /**

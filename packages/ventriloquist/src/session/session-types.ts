@@ -395,7 +395,11 @@ export type AbortSignalLike = {
   /** Whether the signal was already aborted when the session was built. */
   readonly aborted: boolean;
   /** Call `listener` when the signal aborts. */
-  addEventListener(type: 'abort', listener: () => void, options?: { readonly once?: boolean }): void;
+  addEventListener(
+    type: 'abort',
+    listener: () => void,
+    options?: { readonly once?: boolean },
+  ): void;
   /** Stop calling `listener`; the session does so once it has closed. */
   removeEventListener(type: 'abort', listener: () => void): void;
 };

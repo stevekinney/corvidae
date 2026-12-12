@@ -2,9 +2,10 @@ import { describe, expect, test } from 'bun:test';
 
 import { createDeferred } from './fixtures/deferred.ts';
 import { createFixtureTransport } from './fixtures/fixture-transport.ts';
+import { ManualClock } from './fixtures/manual-clock.ts';
 import { createScriptedSubscription } from './fixtures/scripted-sources.ts';
-import { deriveSessionFate } from './session-record.ts';
 import { closed as closedPhase, recordOf } from './session-record.test-support.ts';
+import { deriveSessionFate } from './session-record.ts';
 import type { AbortSignalLike, SessionClosedSummary } from './session-types.ts';
 import {
   SESSION_ID,
@@ -14,7 +15,6 @@ import {
   type HarnessOptions,
 } from './session.test-support.ts';
 import { Session } from './session.ts';
-import { ManualClock } from './fixtures/manual-clock.ts';
 
 const CANARY = 'sk-canary-abort-reason-7c1d';
 
@@ -262,7 +262,10 @@ describe('what the session accepts as a signal', () => {
   test.each([
     ['an empty object', {}],
     ['a signal with no listener methods', { aborted: false }],
-    ['a signal whose aborted is not a boolean', { aborted: 'no', addEventListener() {}, removeEventListener() {} }],
+    [
+      'a signal whose aborted is not a boolean',
+      { aborted: 'no', addEventListener() {}, removeEventListener() {} },
+    ],
     ['null', null],
     ['a string', 'signal'],
   ])('%s is refused before anything is built', (_name, signal) => {
@@ -300,7 +303,10 @@ describe('over the wire', () => {
       wires.push(transport);
     }
     const [abortWire, stopWire] = wires;
-    expect(abortWire?.received.map((message) => message.kind)).toEqual(['capabilities', 'cleanup-result']);
+    expect(abortWire?.received.map((message) => message.kind)).toEqual([
+      'capabilities',
+      'cleanup-result',
+    ]);
     expect(abortWire?.closeCodes).toEqual([1000]);
     expect(abortWire?.received.map((message) => message.kind)).toEqual(
       stopWire?.received.map((message) => message.kind) ?? [],

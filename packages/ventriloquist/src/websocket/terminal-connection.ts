@@ -51,12 +51,6 @@ export type ConnectionSettings = {
 };
 
 const OPEN = 1;
-/**
- * The longest delay a single timer is asked for. `setTimeout` keeps its delay in a signed 32-bit
- * integer and treats anything above this (about 24.8 days) as 1 millisecond, which would revoke an
- * attachment the moment it opened. A longer lifetime is waited out in steps of at most this much.
- */
-export const MAXIMUM_TIMER_MILLISECONDS = MAXIMUM_TIMER_DELAY_MILLISECONDS;
 const MALFORMED_FRAME = 1002;
 const POLICY_VIOLATION = 1008;
 const INTERNAL_ERROR = 1011;
@@ -179,9 +173,13 @@ export class TerminalConnection {
     this.#armExpiry(this.#socket.data.expiresInMilliseconds);
   }
 
-  /** Wait out the principal's lifetime, in steps no timer can mis-handle, then revoke. */
+  /**
+   * Wait out the principal's lifetime, in steps no timer can mis-handle, then revoke. A timer asked
+   * for more than `MAXIMUM_TIMER_DELAY_MILLISECONDS` would fire at once and revoke an attachment the
+   * moment it opened.
+   */
   #armExpiry(remainingMilliseconds: number): void {
-    const step = Math.min(remainingMilliseconds, MAXIMUM_TIMER_MILLISECONDS);
+    const step = Math.min(remainingMilliseconds, MAXIMUM_TIMER_DELAY_MILLISECONDS);
     this.#cancelExpiry = this.#settings.clock.schedule(() => {
       if (remainingMilliseconds > step) this.#armExpiry(remainingMilliseconds - step);
       else void this.revoke();

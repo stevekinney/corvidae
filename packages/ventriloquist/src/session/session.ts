@@ -5,11 +5,7 @@ import {
   MAXIMUM_TERMINAL_DIMENSION,
   MINIMUM_TERMINAL_DIMENSION,
 } from '../protocol/protocol-constants.ts';
-import {
-  parseCleanupSteps,
-  runCleanupStep,
-  type CleanupStepOutcome,
-} from './cleanup-steps.ts';
+import { parseCleanupSteps, runCleanupStep, type CleanupStepOutcome } from './cleanup-steps.ts';
 import { parseMounts } from './mount-declaration.ts';
 import { OperationQueue } from './operation-queue.ts';
 import { OutputBudget } from './output-budget.ts';
@@ -736,7 +732,10 @@ export class Session {
     if (limit !== undefined && this.#closeCause === undefined && this.#outputBytes > limit) {
       // The chunk that crosses the limit is delivered up to it and dropped beyond it, and the
       // session closes as a stop would. A limit that expires once a close is under way has no effect.
-      const permitted = Math.min(bytes.length, Math.max(0, limit - (this.#outputBytes - bytes.length)));
+      const permitted = Math.min(
+        bytes.length,
+        Math.max(0, limit - (this.#outputBytes - bytes.length)),
+      );
       if (permitted > 0) this.#deliver(attachment, channel, bytes.subarray(0, permitted));
       this.#droppedBytes += bytes.length - permitted;
       this.#beginClose('output-limit-exceeded');
