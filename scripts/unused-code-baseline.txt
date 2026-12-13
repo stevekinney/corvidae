@@ -2383,6 +2383,7 @@
 ["files","components/cinder/src/components/stacked-list-item/examples/status-first.example.svelte","components/cinder/src/components/stacked-list-item/examples/status-first.example.svelte"]
 ["files","components/cinder/src/components/stacked-list-item/examples/trailing-actions.example.svelte","components/cinder/src/components/stacked-list-item/examples/trailing-actions.example.svelte"]
 ["files","components/cinder/src/components/stacked-list-item/examples/with-description-and-icon.example.svelte","components/cinder/src/components/stacked-list-item/examples/with-description-and-icon.example.svelte"]
+["files","components/cinder/src/components/stacked-sections/examples/basic.example.svelte","components/cinder/src/components/stacked-sections/examples/basic.example.svelte"]
 ["files","components/cinder/src/components/stale-region/examples/basic.example.svelte","components/cinder/src/components/stale-region/examples/basic.example.svelte"]
 ["files","components/cinder/src/components/stale-region/examples/controls.example.svelte","components/cinder/src/components/stale-region/examples/controls.example.svelte"]
 ["files","components/cinder/src/components/stale-region/examples/offline-page.example.svelte","components/cinder/src/components/stale-region/examples/offline-page.example.svelte"]
