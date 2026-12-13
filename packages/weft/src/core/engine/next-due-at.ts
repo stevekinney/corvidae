@@ -3,15 +3,17 @@
  * from an alarm and so has no timer of its own to rely on.
  *
  * Every durable source comes from a record the engine already writes: a timer under one of the
- * scheduler's five time-ordered key prefixes (a sleep, a retry backoff, an execution deadline, a
- * condition deadline, a delayed start, a schedule's next tick, a terminal cleanup, a teardown), and
- * a retention deadline derived from the terminal index. Two things have no record and are answered
- * from memory instead: a parent polling a child it lost to a checkpoint race, and a run this engine
- * is still driving toward the first durable record of its next wait.
+ * scheduler's five time-ordered key prefixes (a sleep, including a `ctx.sleep()` branch of
+ * `ctx.race()` or `ctx.all()`, a retry backoff, an execution deadline, a condition deadline, a
+ * delayed start, a schedule's next tick, a terminal cleanup, a teardown), and a retention deadline
+ * derived from the terminal index. Two things have no record and are answered from memory instead:
+ * a parent polling a child it lost to a checkpoint race, and a run this engine is still driving
+ * toward the first durable record of its next wait.
  *
  * @module core/engine/next-due-at
  */
 import type { ContextOperationRequest } from '../context.ts';
+import { holdsArmedBranchSleep, isBranchSleepArmed } from './branch-sleep-timers.ts';
 import { pendingChildOutcomePollCount } from './child-outcome-poll.ts';
 import type { EngineInternals } from './internals.ts';
 import { hasPendingLaunches } from './local-execution.ts';
@@ -19,8 +21,9 @@ import { nextRetentionDeadline } from './retention-next-due.ts';
 
 /**
  * Whether the run holds a registration that a durable record or an outside event ends: a sleep or
- * signal wait whose timer or signal is already written, a condition, update or review wait, or an
- * activity that deferred to an out-of-band completion. A run with none is still executing.
+ * signal wait whose timer or signal is already written, a `ctx.race()` or `ctx.all()` sleep whose
+ * timer is stored, a condition, update or review wait, or an activity that deferred to an
+ * out-of-band completion. A run with none is still executing.
  */
 function holdsWaitRegistration(internals: EngineInternals, workflowId: string): boolean {
   return (
@@ -29,24 +32,34 @@ function holdsWaitRegistration(internals: EngineInternals, workflowId: string): 
     internals.parkedInlineWorkflows.has(workflowId) ||
     internals.conditionWaiters.has(workflowId) ||
     internals.updateWaitersByWorkflow.has(workflowId) ||
-    internals.reviewWaitersByWorkflow.has(workflowId)
+    internals.reviewWaitersByWorkflow.has(workflowId) ||
+    holdsArmedBranchSleep(internals, workflowId)
   );
 }
 
 /**
- * Whether an operation only waits on something outside this run: a signal, or a child workflow
- * (its own run, counted for itself). A `ctx.race()` or `ctx.all()` qualifies only when every branch
- * does, because one branch's signal waiter says nothing about a sibling branch still executing (an
- * activity, or an in-process sleep) whose result leads the run to its next durable wait.
+ * Whether an operation only waits on something a durable record or an outside event ends: a
+ * signal, a child workflow (its own run, counted for itself), or a sleep branch whose timer is
+ * stored. A `ctx.race()` or `ctx.all()` qualifies only when every branch does, because one
+ * branch's wait says nothing about a sibling branch still executing (an activity, or a sleep whose
+ * timer write has not landed) whose result leads the run to its next durable wait.
  */
-function waitsOnlyOnOutsideEvents(operation: ContextOperationRequest): boolean {
+function waitsOnlyOnRecordedEvents(
+  internals: EngineInternals,
+  workflowId: string,
+  operation: ContextOperationRequest,
+): boolean {
   switch (operation.type) {
     case 'wait-signal':
     case 'child-workflow':
       return true;
+    case 'sleep':
+      return isBranchSleepArmed(internals, workflowId, operation.operationId);
     case 'race':
     case 'parallel':
-      return operation.operations.every(waitsOnlyOnOutsideEvents);
+      return operation.operations.every((branch) =>
+        waitsOnlyOnRecordedEvents(internals, workflowId, branch),
+      );
     default:
       return false;
   }
@@ -67,7 +80,7 @@ function isDrivingRunsToTheirNextWait(internals: EngineInternals): boolean {
     if (operation.type === 'child-workflow') continue;
     if (
       (operation.type === 'race' || operation.type === 'parallel') &&
-      !waitsOnlyOnOutsideEvents(operation)
+      !waitsOnlyOnRecordedEvents(internals, workflowId, operation)
     ) {
       return true;
     }
