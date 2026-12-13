@@ -1,9 +1,11 @@
 /**
  * The durable timer behind a `ctx.sleep()` branch of `ctx.race()` or `ctx.all()`.
  *
- * A branch sleep is stored as the same record a top-level `ctx.sleep()` writes: a `sleep` timer
- * under `wf-deadline:{fireAt}:sleep:{operationId}` with its `timer-idx:sleep:{operationId}` index,
- * at the branch's checkpointed deadline and with the run's execution token. That makes it a wake
+ * A branch sleep is stored as the same kind of record a top-level `ctx.sleep()` writes: a `sleep`
+ * timer under `wf-deadline:{fireAt}:sleep:{workflowId}:{operationId}` with its
+ * `timer-idx:sleep:{workflowId}:{operationId}` index, at the branch's checkpointed deadline and
+ * with the run's execution token. The workflow id is in the timer id because a branch's operation
+ * id (`race:{step}:{index}`, `parallel:{step}:{index}`) is the same in every workflow. That makes it a wake
  * source like any other timer: `engine.nextDueAt()` reports it, `runMaintenance()` fires it, and a
  * host evicted while the run is parked still has it after recovery replays the coordinator, which
  * re-arms the same key at the same deadline.
@@ -17,7 +19,9 @@
  *
  * @module core/engine/branch-sleep-timers
  */
+import type { BatchOperation } from '@lostgradient/storage';
 import type { ContextOperationRequest } from '../context.ts';
+import { buildTimerBatchOperations } from '../scheduler/timer-batch.ts';
 import type { TimerEntry } from '../types.ts';
 import type { EngineInternals } from './internals.ts';
 import { workflowExecutionTokenForWorkflow } from './strategy-helpers.ts';
@@ -80,12 +84,14 @@ export function armBranchSleepTimer(
   sleeps.set(operation.operationId, sleep);
 
   const timer: TimerEntry = {
-    id: `sleep:${operation.operationId}`,
+    id: branchSleepTimerId(workflowId, operation.operationId),
     workflowId,
     fireAt: operation.scheduledFireAt,
     kind: 'sleep',
     ...(workflowExecutionToken === undefined ? {} : { workflowExecutionToken }),
   };
+  // The deadline record exactly as written, token included, which the removal is fenced on.
+  const [deadlineRecord] = buildTimerBatchOperations(timer);
   const written = (async () => {
     await internals.scheduler.schedule(timer);
     sleep.armed = true;
@@ -109,12 +115,50 @@ export function armBranchSleepTimer(
         internals,
         workflowId,
         written.then(
-          () => internals.scheduler.cancel(timer.id, workflowId),
+          () => removeOwnTimer(internals, timer, deadlineRecord, () => isReplaced(byWorkflow)),
           () => undefined,
         ),
       );
     },
   };
+
+  /** Whether a same-id replacement run has registered this branch since it settled. */
+  function isReplaced(current: Map<string, Map<string, BranchSleep>>): boolean {
+    const registered = current.get(workflowId)?.get(operation.operationId);
+    return registered !== undefined && registered !== sleep;
+  }
+}
+
+/**
+ * The timer id of a branch sleep. Coordinator branches take ids such as `race:{step}:{index}`
+ * that every workflow shares, so the workflow id qualifies them: two runs at the same step must
+ * never share a timer.
+ */
+function branchSleepTimerId(workflowId: string, operationId: string): string {
+  return `sleep:${workflowId}:${operationId}`;
+}
+
+/**
+ * Remove a branch's own timer, never one a same-id replacement run (`onTerminalConflict:
+ * 'start-new'`) has since written under the same id. With `conditionalBatch` the removal is
+ * conditioned on the deadline record still holding this run's entry, token included, and on the
+ * index still pointing at it, which also covers a replacement written by another engine or during
+ * the removal's own reads. Without it, a same-engine replacement's registration is checked first.
+ */
+async function removeOwnTimer(
+  internals: EngineInternals,
+  timer: TimerEntry,
+  deadlineRecord: BatchOperation | undefined,
+  isReplaced: () => boolean,
+): Promise<void> {
+  if (internals.storage.capabilities().conditionalBatch && deadlineRecord?.type === 'put') {
+    await internals.scheduler.cancel(timer.id, timer.workflowId, [
+      { key: deadlineRecord.key, expectedValue: deadlineRecord.value },
+    ]);
+    return;
+  }
+  if (isReplaced()) return;
+  await internals.scheduler.cancel(timer.id, timer.workflowId);
 }
 
 /**
@@ -159,7 +203,9 @@ export function settleBranchSleepTimerRemovals(
  * the timer down the top-level sleep path, which collects a timer whose branch is gone.
  */
 export function wakeBranchSleep(internals: EngineInternals, entry: TimerEntry): boolean {
-  const operationId = entry.id.slice('sleep:'.length);
+  const prefix = branchSleepTimerId(entry.workflowId, '');
+  if (!entry.id.startsWith(prefix)) return false;
+  const operationId = entry.id.slice(prefix.length);
   const sleep = BRANCH_SLEEPS.get(internals)?.get(entry.workflowId)?.get(operationId);
   if (sleep === undefined) return false;
   // A timer from an earlier run that reused this operation id is not this branch's.
