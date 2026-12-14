@@ -165,7 +165,7 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
    * closed because its child stopped waiting, or lost with a restart) is `NOT_FOUND`, and nothing is
    * delivered or audited.
    */
-  async function resolve(input: ResolveReviewInput): Promise<ResolveReviewResult> {
+  async function decide(input: ResolveReviewInput): Promise<ResolveReviewResult> {
     const entry = open.get(input.id);
     if (entry === undefined || entry.state !== 'pending') {
       throw dependencies.createError(`No pending review with id "${input.id}"`, 'NOT_FOUND');
@@ -198,5 +198,5 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
 
   const gate: ChildApprovalGate = { request };
 
-  return { gate, list, find, resolve };
+  return { gate, list, find, resolve: decide };
 }

@@ -25,7 +25,7 @@ import type {
   CodexThreadPort,
   CodexTurnPort,
   StartCodexClient,
-} from './create-codex-delegation-tool.ts';
+} from './codex-ports.ts';
 
 /** An unbounded queue a test pushes events into and a turn reads from. */
 class EventQueue implements AsyncIterable<CodexTurnEvent> {

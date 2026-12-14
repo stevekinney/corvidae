@@ -15,6 +15,7 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, it } from 'bun:test';
 
+import type { StartCodexClient } from './codex-ports.ts';
 import { createCodexDelegationTool } from './create-codex-delegation-tool.ts';
 import {
   CodexDelegationInterruptedError,
@@ -35,7 +36,10 @@ const DIRECTORIES = { app: '/work/app', docs: '/work/docs' };
 const OPERATION_KEY = 'run-1:step-0:tool-0:codex';
 
 /** One tool over fakes, and the way to call it as the run's step does. */
-function harness(fakeOptions: FakeCodexOptions = {}) {
+function harness(
+  fakeOptions: FakeCodexOptions = {},
+  startOverride?: (fakeStart: StartCodexClient) => StartCodexClient,
+) {
   const fake = createFakeCodex(fakeOptions);
   const approvals = createFakeApprovals();
   const journal = memoryJournal();
@@ -56,7 +60,7 @@ function harness(fakeOptions: FakeCodexOptions = {}) {
     directories: DIRECTORIES,
     approvals,
     journal,
-    start: fake.start,
+    start: startOverride === undefined ? fake.start : startOverride(fake.start),
   });
   const call = (
     params: { task: string; directory: string },
@@ -71,7 +75,6 @@ function harness(fakeOptions: FakeCodexOptions = {}) {
           childRegistry: registry,
           childEventEmitter: emitter,
           parentRunId: 'run-1',
-          parentAgentName: 'orchestrator',
         },
       },
     );
@@ -151,7 +154,7 @@ describe('createCodexDelegationTool: what Codex does becomes what Bureau holds',
     expect(child(h).remote).toBeUndefined();
     expect(h.events).toHaveLength(1);
     expect(h.events[0]?.event).toMatchObject({
-      parentAgentName: 'orchestrator',
+      parentAgentName: '',
       parentRunId: 'run-1',
       childAgentName: 'codex',
       childRunId: child(h).id,
@@ -496,6 +499,45 @@ describe('createCodexDelegationTool: the outcome matrix', () => {
     expect(client.calls).not.toContain('turn/interrupt');
     expect(client.calls).toContain('close');
     expect(child(h).status).toBe('aborted');
+  });
+
+  it('parent cancelled while the process starts: the client that arrives is closed once', async () => {
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let starting = false;
+    const h = harness({}, (fakeStart) => async (clientOptions) => {
+      starting = true;
+      await held;
+      return fakeStart(clientOptions);
+    });
+    const controller = new AbortController();
+    const result = h.call({ task: 'x', directory: 'app' }, { signal: controller.signal });
+    await waitUntil(() => starting, { message: 'the client to be starting' });
+
+    controller.abort();
+    release?.();
+    const error = await rejectionOf(result);
+
+    expect(error).toMatchObject({ name: 'AbortError' });
+    const client = await h.fake.clientAt(0);
+    expect(client.calls).toEqual(['close']);
+    expect(child(h).status).toBe('aborted');
+    expect(child(h).result).toMatchObject({ finishReason: 'aborted' });
+  });
+
+  it('parent already cancelled: starts no process', async () => {
+    const h = harness();
+    const controller = new AbortController();
+    controller.abort();
+
+    const error = await rejectionOf(
+      h.call({ task: 'x', directory: 'app' }, { signal: controller.signal }),
+    );
+
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(h.fake.clients).toHaveLength(0);
   });
 
   it('process exits mid-turn: the child fails and the tool throws CodexProcessExitedError', async () => {

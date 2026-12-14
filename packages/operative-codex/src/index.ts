@@ -1,13 +1,15 @@
 export type { CodexItemSummary } from './codex-items.ts';
-export { createCodexDelegationTool } from './create-codex-delegation-tool.ts';
 export type {
   CodexClientPort,
-  CodexDelegationRefusal,
-  CodexDelegationResult,
   CodexThreadPort,
   CodexTurnPort,
-  CreateCodexDelegationToolOptions,
   StartCodexClient,
+} from './codex-ports.ts';
+export { createCodexDelegationTool } from './create-codex-delegation-tool.ts';
+export type {
+  CodexDelegationRefusal,
+  CodexDelegationResult,
+  CreateCodexDelegationToolOptions,
 } from './create-codex-delegation-tool.ts';
 export {
   CodexDelegationInterruptedError,

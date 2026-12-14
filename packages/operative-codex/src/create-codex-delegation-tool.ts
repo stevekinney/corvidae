@@ -1,14 +1,6 @@
 import { resolve as resolvePath } from 'node:path';
 
-import {
-  CodexAppServerClient,
-  type CodexAppServerOptions,
-  type CodexApprovalHandlers,
-  type CodexTurnEvent,
-  type CodexTurnParameters,
-  type CodexTurnResult,
-  type ThreadStartParams,
-} from '@lostgradient/codex-app-server';
+import type { CodexAppServerOptions, CodexApprovalHandlers } from '@lostgradient/codex-app-server';
 import {
   CHILD_EVENT_EMITTER_EXECUTION_KEY,
   ChildWorkflowAbortedEvent,
@@ -34,34 +26,14 @@ import {
   summarizeItem,
   type CodexItemSummary,
 } from './codex-items.ts';
+import type { CodexClientPort, CodexTurnPort, StartCodexClient } from './codex-ports.ts';
+import { startCodexAppServer } from './default-start.ts';
 import {
   CodexDelegationInterruptedError,
   CodexDelegationJournalError,
   CodexDelegationMismatchError,
   CodexTurnFailedError,
 } from './errors.ts';
-
-/** The turn a client runs: its events, its final result, and the way to ask it to stop. */
-export interface CodexTurnPort extends AsyncIterable<CodexTurnEvent> {
-  readonly id: string;
-  readonly result: Promise<CodexTurnResult>;
-  interrupt(): Promise<void>;
-}
-
-/** The thread a client started. */
-export interface CodexThreadPort {
-  readonly id: string;
-  startTurn(input: string, parameters?: CodexTurnParameters): Promise<CodexTurnPort>;
-}
-
-/** What the tool needs of `CodexAppServerClient`, so a test can stand in for the process. */
-export interface CodexClientPort {
-  startThread(parameters?: ThreadStartParams): Promise<CodexThreadPort>;
-  close(): Promise<void>;
-}
-
-/** Starts a client. The default is `CodexAppServerClient.start`. */
-export type StartCodexClient = (options: CodexAppServerOptions) => Promise<CodexClientPort>;
 
 export interface CreateCodexDelegationToolOptions {
   /** The tool's name. It is also the child's agent name in the registry and in child events. */
@@ -180,8 +152,7 @@ function approvalPrompt(request: {
  */
 export function createCodexDelegationTool(options: CreateCodexDelegationToolOptions) {
   const { name, directories, approvals, journal } = options;
-  const start: StartCodexClient =
-    options.start ?? ((clientOptions) => CodexAppServerClient.start(clientOptions));
+  const start: StartCodexClient = options.start ?? startCodexAppServer;
   const description = options.description ?? DEFAULT_DESCRIPTION;
   const directoryNames = Object.keys(directories);
 
@@ -203,9 +174,6 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
       const emitter = isChildEventEmitter(executionEmitter) ? executionEmitter : undefined;
       const executionParentRunId = context.executionContext?.['parentRunId'];
       const parentRunId = typeof executionParentRunId === 'string' ? executionParentRunId : '';
-      const executionParentAgentName = context.executionContext?.['parentAgentName'];
-      const parentAgentName =
-        typeof executionParentAgentName === 'string' ? executionParentAgentName : '';
 
       // A call that cannot be keyed is not journaled: it has nothing a replay could find.
       const operationKey = context.durableOperationKey;
@@ -222,8 +190,8 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
       if (recorded !== undefined && recorded.requestDigest !== requestDigest) {
         throw new CodexDelegationMismatchError(recorded.taskId);
       }
-      // Checked and taken in one step, before anything awaits, so two calls cannot both take it.
-      // A replay runs nothing, so it holds nothing.
+      // Checked and taken in one step, with no await between them, so two calls cannot both take
+      // it. A replay runs nothing, so it holds nothing.
       const holdsDirectory = recorded === undefined;
       if (holdsDirectory) {
         if (busyDirectories.has(directory)) return { status: 'refused' };
@@ -236,7 +204,9 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         context.signal === undefined
           ? controller.signal
           : AbortSignal.any([context.signal, controller.signal]);
-      const correlation = { parentAgentName, parentRunId, childAgentName: name, childRunId };
+      // A run's execution context names the run and not its agent, so the parent's agent name is
+      // left empty, as `dispatchChildRun` leaves it when it is not told.
+      const correlation = { parentAgentName: '', parentRunId, childAgentName: name, childRunId };
       let finished = false;
       const finish = (
         status: 'completed' | 'failed' | 'aborted',
@@ -275,7 +245,11 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         const aborted = signal.aborted;
         const thrown = aborted ? abortErrorOf(signal.reason) : error;
         if (aborted) {
-          finish('aborted', typeof signal.reason === 'string' ? signal.reason : undefined);
+          finish(
+            'aborted',
+            typeof signal.reason === 'string' ? signal.reason : undefined,
+            codexRunResult('', 'aborted'),
+          );
         } else {
           finish('failed', error instanceof Error ? error.message : String(error));
         }
@@ -332,6 +306,13 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         let client: CodexClientPort | undefined;
         let turn: CodexTurnPort | undefined;
         let stopping: Promise<void> | undefined;
+        let closing: Promise<void> | undefined;
+        // Closes the client once, whoever asks first. Nothing to close until a client has started.
+        const closeClient = (): Promise<void> => {
+          if (client === undefined) return Promise.resolve();
+          closing ??= client.close().catch(() => undefined);
+          return closing;
+        };
         // The turn is asked to stop and then the client is closed, whatever the stop answers.
         const stop = (): void => {
           stopping ??= (async () => {
@@ -340,11 +321,13 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
             } catch {
               // The close below ends the turn whether or not Codex took the interrupt.
             }
-            await client?.close().catch(() => undefined);
+            await closeClient();
           })();
         };
         signal.addEventListener('abort', stop, { once: true });
         try {
+          // A call that is already cancelled starts no process.
+          signal.throwIfAborted();
           client = await start({ ...options.client, cwd: directory, approvals: handlers });
           signal.throwIfAborted();
           const thread = await client.startThread({
@@ -406,10 +389,10 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
           // call waits for the closings to be recorded before it returns.
           reviews.abort();
           await Promise.allSettled(asked);
-          // A call that was aborted has already started its stop; one that ended otherwise closes
-          // the client here.
-          if (stopping === undefined) await client?.close().catch(() => undefined);
-          else await stopping;
+          // A call that was aborted has already started its stop, which closes the client unless
+          // the abort came before the client had started: this closes whatever is left open.
+          await stopping;
+          await closeClient();
         }
       }
     },

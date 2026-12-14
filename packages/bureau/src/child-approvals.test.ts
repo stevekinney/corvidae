@@ -159,6 +159,19 @@ describe('a child run approval is a human-wait review of the parent run', () => 
         reason: 'clean the output',
       },
     });
+    // The review belongs to the parent's session and agent, as the parent's own question does.
+    const own = parent.bureau.reviews
+      .list()
+      .find(
+        (review) =>
+          review.runId === parent.parentRunId &&
+          review.kind === 'human-wait' &&
+          review.child === undefined,
+      );
+    expect(own?.agentName).toBe('asker');
+    expect(own?.sessionId).toEqual(expect.any(String));
+    expect(listed?.agentName).toBe('asker');
+    expect(listed?.sessionId).toBe(own?.sessionId);
     expect(await parent.bureau.reviews.get(reviewIdOf(parent))).toMatchObject({
       id: listed?.id,
       status: 'pending',
