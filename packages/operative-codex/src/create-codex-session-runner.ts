@@ -82,11 +82,16 @@ function approvalsFor(input: ExternalTurnInput): CodexApprovalHandlers {
 /** Steer only the addressed live turn. Closing its lifetime cancels the next read or RPC. */
 async function steer(turn: TurnPort, input: ExternalTurnInput, signal: AbortSignal): Promise<void> {
   while (!signal.aborted) {
-    const messages = await input.claimInput();
-    for (const message of messages) {
-      signal.throwIfAborted();
-      await turn.steer(message, { signal });
-    }
+    await input.claimInput(async (message) => {
+      if (signal.aborted) return false;
+      try {
+        await turn.steer(message, { signal });
+        return true;
+      } catch (error) {
+        if (signal.aborted) return false;
+        throw error;
+      }
+    });
     await delay(250, undefined, { signal });
   }
 }
@@ -164,18 +169,20 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
           () => lifetime.abort(),
           () => lifetime.abort(),
         );
+        let reply: string | undefined;
         try {
           for await (const notification of turn) {
             if (notification.method === 'item/agentMessage/delta') {
               yield { type: 'text-delta', delta: notification.params.delta };
             } else if (notification.method === 'item/completed') {
               const { item } = notification.params;
+              if (reply !== undefined) {
+                yield { type: 'message', text: reply };
+                reply = undefined;
+              }
               if (item.type === 'agentMessage') {
-                yield {
-                  type: 'message',
-                  text: item.text,
-                  forkPoint: { threadId: thread.id, lastTurnId: turn.id },
-                };
+                if (item.phase === 'commentary') yield { type: 'message', text: item.text };
+                else reply = item.text;
               } else {
                 const activity = sessionToolOf(item);
                 if (activity !== undefined) yield activity;
@@ -183,6 +190,17 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
             }
           }
           const result = await turn.result;
+          await steering;
+          if (reply !== undefined) {
+            yield {
+              type: 'message',
+              text: reply,
+              ...(result.status === 'completed'
+                ? { forkPoint: { threadId: thread.id, lastTurnId: turn.id } }
+                : {}),
+            };
+          }
+          if (steeringFailure !== undefined) throw steeringFailure;
           if (result.status === 'completed') {
             yield { type: 'state', state: { threadId: thread.id, lastTurnId: turn.id } };
           } else if (!input.signal.aborted) {

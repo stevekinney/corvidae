@@ -111,8 +111,12 @@ export interface ExternalTurnInput {
   /** The `state` the runner last yielded in an earlier turn of this context, when it had any. */
   readonly state: JSONValue | undefined;
   readonly approvals: ExternalApprovalGate;
-  /** Input a person sent while the turn runs, as user text; each text is returned once. */
-  claimInput(): Promise<readonly string[]>;
+  /**
+   * Input a person sent while the turn runs, as user text. An optional delivery function must
+   * acknowledge each message before its receipt is promoted. Returning false leaves that message
+   * and the rest of the batch pending for the normal end-of-run settlement.
+   */
+  claimInput(deliver?: (text: string) => Promise<boolean>): Promise<readonly string[]>;
   /** Aborts when the turn is canceled. The runner stops and ends its iterator. */
   readonly signal: AbortSignal;
 }
@@ -220,7 +224,9 @@ export function createExternalActiveRun(
   /** The ids of the inputs claimed since the last step began, which that step announces. */
   let claimedInputIds: string[] = [];
   let claiming: Promise<unknown> = Promise.resolve();
-  async function claimNow(): Promise<readonly string[]> {
+  async function claimNow(
+    deliver: ((text: string) => Promise<boolean>) | undefined,
+  ): Promise<readonly string[]> {
     const gate = options.sessionInput;
     const store = options.checkpointStore;
     const sessionId = options.sessionId;
@@ -229,7 +235,17 @@ export function createExternalActiveRun(
     if (claimed.length === 0) return [];
     const deliveries: SessionInputDelivery[] = [];
     const texts: string[] = [];
+    let deliveryFailure: { readonly error: unknown } | undefined;
     for (const input of claimed) {
+      const text = textOfPayload(input.payload);
+      if (deliver !== undefined) {
+        try {
+          if (!(await deliver(text))) break;
+        } catch (error) {
+          deliveryFailure = { error };
+          break;
+        }
+      }
       // Hidden rows count: a hidden turn still holds its command and its id.
       const rows = conversation.getMessages({ includeHidden: true });
       let rowId = rows.find(
@@ -259,18 +275,21 @@ export function createExternalActiveRun(
         conversationMessageId: rowId,
         providerTurn: runState.steps.length + 1,
       });
-      texts.push(textOfPayload(input.payload));
+      texts.push(text);
       claimedInputIds.push(input.id);
     }
     // The transcript and the promotion commit together, so the receipt reads `promoted` exactly
     // when the conversation holds the turn.
-    await store.saveConversation(runId, conversation.snapshot(), { sessionId, deliveries });
-    await gate.settle(deliveries);
+    if (deliveries.length > 0) {
+      await store.saveConversation(runId, conversation.snapshot(), { sessionId, deliveries });
+      await gate.settle(deliveries);
+    }
+    if (deliveryFailure !== undefined) throw deliveryFailure.error;
     return texts;
   }
   /** One claim at a time, in the order the runner asked. */
-  function claimInput(): Promise<readonly string[]> {
-    const next = claiming.then(claimNow, claimNow);
+  function claimInput(deliver?: (text: string) => Promise<boolean>): Promise<readonly string[]> {
+    const next = claiming.then(() => claimNow(deliver));
     claiming = next.catch(() => undefined);
     return next;
   }
