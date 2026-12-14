@@ -329,8 +329,27 @@ export type ProviderManager = {
   close(): void;
 };
 
+/**
+ * A provider the host contributes itself, beside the plugins' (COR-3127): `chatgpt`, which signs a
+ * person in and holds the credential, so no plugin sees it. It is keyless: it declares no
+ * `secretKey`, and `signedIn` says whether a call can succeed now.
+ */
+export type HostContributedProvider = ContributedProvider & {
+  /**
+   * False while the person is not signed in. Its rows are then `unavailable`, and a call is still
+   * built, so it fails with the credential's own error, which says to sign in, instead of with a
+   * refusal that says the model was turned off.
+   */
+  readonly signedIn: boolean;
+};
+
 /** What {@link createProviderManager} reads. */
 export type ProviderManagerOptions = {
+  /**
+   * The providers the host contributes beside the plugins', read on every load. It reads in-memory
+   * state only: it runs inside the configuration queue, so it never calls the network or the store.
+   */
+  readonly hostProviders?: () => readonly HostContributedProvider[];
   /** Shared activation/recovery service for this host. */
   readonly workspaceSecrets?: WorkspaceSecrets;
   /** The open home. Its mode decides whether a write is allowed. */
@@ -522,14 +541,54 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
   const { bungalow } = options;
   const workspaceSecrets = options.workspaceSecrets ?? createWorkspaceSecrets(bungalow);
   const location = bungalow.configurationLocation;
+  // The providers the plugins contributed, which `adopt` hands over: a load adds the host's own.
+  let pluginProviders: readonly ContributedProvider[] = [];
+  // Whether each host provider is signed in, as of the last load.
+  let hostSignIn: ReadonlyMap<string, boolean> = new Map();
+  // Why the last load left the host providers out, so one stale edit warns once, not on every call.
+  let hostRefusal: string | undefined;
   const load = async (providers: readonly ContributedProvider[]): Promise<LoadedProviders> => {
-    const next = await loadProviders({
-      configurationLocation: location,
-      readConfiguration: () => bungalow.readConfiguration(),
-      readSecret: (key, snapshot) => workspaceSecrets.read(key, snapshot),
-      warn: options.warn,
-      providers,
-    });
+    const hosted = (options.hostProviders?.() ?? []).filter(
+      (host) => !providers.some((provider) => provider.name === host.name),
+    );
+    const loadWith = (offered: readonly ContributedProvider[]) =>
+      loadProviders({
+        configurationLocation: location,
+        readConfiguration: () => bungalow.readConfiguration(),
+        readSecret: (key, snapshot) => workspaceSecrets.read(key, snapshot),
+        warn: options.warn,
+        providers: offered,
+      });
+    let next: LoadedProviders;
+    try {
+      next = await loadWith([
+        ...providers,
+        ...hosted.map(({ plugin, name, definition, configuration, rows, secretKey }) => ({
+          plugin,
+          name,
+          definition,
+          configuration,
+          rows,
+          secretKey,
+        })),
+      ]);
+      hostSignIn = new Map(hosted.map((host) => [host.name, host.signedIn]));
+      hostRefusal = undefined;
+    } catch (error) {
+      if (hosted.length === 0 || !(error instanceof ProviderConfigurationError)) throw error;
+      // The models of a host provider come from a list its vendor controls, so a catalog edit for a
+      // model the list no longer holds is stale through no fault of the plugins' providers: those
+      // load as before, and the host provider waits, offering nothing, until the edit is fixed. A
+      // fault in the plugins' own configuration fails this second load the same way.
+      next = await loadWith(providers);
+      hostSignIn = new Map();
+      if (hostRefusal !== error.message) {
+        hostRefusal = error.message;
+        options.warn(
+          `The ${hosted.map((host) => host.name).join(', ')} models are not offered: ${error.message}`,
+        );
+      }
+    }
     if (options.pluginConfigurations === undefined) return next;
     const configurations = await options.pluginConfigurations();
     return {
@@ -611,7 +670,7 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
    * when the configuration changed. Runs inside `serialized`.
    */
   const reload = async (): Promise<LoadedProviders> => {
-    const next = await load(loaded.providers);
+    const next = await load(pluginProviders);
     const changed = next.configurationRevision !== loaded.configurationRevision;
     // Catalog replacement rebuilds file agents synchronously against current().
     loaded = next;
@@ -625,7 +684,7 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
   let lastApplication: { revision: string | null; change: ProviderChange } | undefined;
   const apply = async (observed = false): Promise<ProviderChange> => {
     // Read back from disk, so the host serves what a restart would.
-    const next = await load(loaded.providers);
+    const next = await load(pluginProviders);
     loaded = next;
     if (observed && lastApplication?.revision === next.configurationRevision)
       return lastApplication.change;
@@ -668,8 +727,21 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
     generateFor(selection) {
       const selected = { provider: selection.provider, model: selection.model };
       let cached = loaded;
+      // A host provider that is signed out keeps its rows `unavailable`, but a call to it is still
+      // built: it fails with the credential's own error, which says to sign in.
+      const callable = (state: LoadedProviders): LoadedProviders =>
+        hostSignIn.get(selected.provider) !== false
+          ? state
+          : {
+              ...state,
+              rows: state.rows.map((row) =>
+                row.provider === selected.provider && row.availability === 'unavailable'
+                  ? { ...row, availability: 'available' as const }
+                  : row,
+              ),
+            };
       const initial = createCatalogGenerate(selected, {
-        ...cached,
+        ...callable(cached),
         resolveProviderGenerate: options.resolveProviderGenerate,
       });
       let cachedGenerate = initial;
@@ -686,7 +758,7 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
             sameKeys;
           if (!reuse)
             cachedGenerate = createCatalogGenerate(selected, {
-              ...next,
+              ...callable(next),
               resolveProviderGenerate: options.resolveProviderGenerate,
             });
           cached = next;
@@ -697,7 +769,8 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
       return withBackendDescriptors(generate, readBackendDescriptors(initial));
     },
     async adopt(providers) {
-      loaded = await load([...providers]);
+      pluginProviders = [...providers];
+      loaded = await load(pluginProviders);
       return loaded.rows;
     },
     attach(replace) {
@@ -731,7 +804,10 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
               configured: hasKey || models !== undefined,
               hasKey,
               // A keyless provider serves its models with nothing saved (COR-2144): it is connected.
-              connected: hasKey || provider.secretKey === undefined,
+              // A host provider is connected while its person is signed in.
+              connected:
+                hasKey ||
+                (provider.secretKey === undefined && hostSignIn.get(provider.name) !== false),
               ...(models === undefined ? {} : { models }),
             };
           }),
@@ -745,7 +821,10 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
           .filter((row) => {
             const owner = loaded.providers.find((provider) => provider.name === row.provider);
             return (
-              owner === undefined || owner.secretKey === undefined || loaded.apiKeys.has(owner.name)
+              owner === undefined ||
+              (owner.secretKey === undefined
+                ? hostSignIn.get(owner.name) !== false
+                : loaded.apiKeys.has(owner.name))
             );
           })
           .map(modelRowOf),
