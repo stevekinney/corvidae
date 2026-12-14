@@ -553,9 +553,7 @@
       "transport": "HTTP /host/codex",
       "owner": "Interborough host",
       "reason": "Codex installation and credential status are managed by the host.",
-      "expressions": [
-        "read fetch(path, init)"
-      ]
+      "expressions": ["read fetch(path, init)"]
     },
     {
       "path": "host/chatgpt-plan.ts",
@@ -563,9 +561,7 @@
       "transport": "HTTPS to OpenAI for ChatGPT sign-in and account models",
       "owner": "Interborough host",
       "reason": "The host sends authorized ChatGPT plan requests through its credential manager.",
-      "expressions": [
-        "createChatgptPlan fetch(input, init)"
-      ]
+      "expressions": ["createChatgptPlan fetch(input, init)"]
     },
     {
       "path": "lib/host-clean-up.ts",
