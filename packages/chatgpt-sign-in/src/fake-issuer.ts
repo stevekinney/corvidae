@@ -1,9 +1,4 @@
-function encodeBase64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/u, '');
-}
+import { encodeBase64Url } from './encoding.ts';
 
 const issuer = 'https://auth.openai.com';
 const encoder = new TextEncoder();
@@ -139,7 +134,7 @@ export async function createFakeIssuer(options: FakeIssuerOptions) {
     };
   }
 
-  async function token(form: URLSearchParams): Promise<Response> {
+  async function exchangeToken(form: URLSearchParams): Promise<Response> {
     const offered = form.get('refresh_token');
     if (offered !== null && retiredRefreshTokens.has(offered)) retiredSends.push(offered);
     const custom = await state.onToken?.(form);
@@ -178,7 +173,7 @@ export async function createFakeIssuer(options: FakeIssuerOptions) {
       });
     if (input === `${issuer}/.well-known/jwks.json`)
       return state.keysUnavailable ? json(503, {}) : json(200, { keys: [publicKey] });
-    if (input === `${issuer}/api/accounts/oauth/token`) return token(form);
+    if (input === `${issuer}/api/accounts/oauth/token`) return exchangeToken(form);
     if (input === `${issuer}/api/accounts/oauth/revoke`) {
       const custom = state.onRevocation?.(form);
       if (custom !== undefined) return custom;

@@ -45,4 +45,4 @@ export function randomToken(byteLength: number): string {
   return encodeBase64Url(crypto.getRandomValues(new Uint8Array(byteLength)));
 }
 
-export { textEncoder };
+export { encodeBase64Url, textEncoder };
