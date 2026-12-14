@@ -1,7 +1,7 @@
 {
   "name": "@lostgradient/operative-openai",
   "private": true,
-  "description": "The OpenAI model provider for Operative: a lazy-loading generate function for the Chat Completions API and any OpenAI-compatible endpoint, streaming, batches, the embedder, and the test doubles that exercise them.",
+  "description": "The OpenAI model provider for Operative: a lazy-loading generate function for the Chat Completions API and any OpenAI-compatible endpoint, the Responses API with its ChatGPT plan mode, streaming, batches, the embedder, and the test doubles that exercise them.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

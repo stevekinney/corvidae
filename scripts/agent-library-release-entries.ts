@@ -5,6 +5,7 @@ import backchannelSvelte from '../packages/backchannel-svelte/package.json';
 import backchannel from '../packages/backchannel/package.json';
 import bungalow from '../packages/bungalow/package.json';
 import bureauSdk from '../packages/bureau-sdk/package.json';
+import chatgptSignIn from '../packages/chatgpt-sign-in/package.json';
 import connectedApps from '../packages/connected-apps/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
 import credentials from '../packages/credentials/package.json';
@@ -29,6 +30,7 @@ export const libraryManifests = {
   'backchannel-svelte': backchannelSvelte,
   bungalow,
   'bureau-sdk': bureauSdk,
+  'chatgpt-sign-in': chatgptSignIn,
   'connected-apps': connectedApps,
   conversationalist,
   credentials,
@@ -56,6 +58,7 @@ export const releaseEntries = {
     './fetch': bureauSdk.exports['./fetch'],
     './reviews': bureauSdk.exports['./reviews'],
   },
+  'chatgpt-sign-in': chatgptSignIn.exports,
   operative: operative.exports,
   'operative-openai': operativeOpenai.exports,
   'operative-openrouter': operativeOpenrouter.exports,

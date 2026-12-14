@@ -1,0 +1,79 @@
+{
+  "issue": "COR-3129",
+  "branch": "cor-3129",
+  "checkedAt": "89bfc98439c81d65a49248737512ddecccc17cca",
+  "briefVersion": "9080ff2c471f",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "bun run types in packages/chatgpt-sign-in exits 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "pack --package chatgpt-sign-in exits 0; workflow dispatch run 49220668047 package job success"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "verify-agent-library-release.ts chatgpt-sign-in exit 0 (manifest and stray-file checks)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "same verify run: root, testing and listener modules under node and bun"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "same verify run: Bun.build browser has no node:http; Worker under workerd answers function/function"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "agent-library-pack.integration.test.ts fails operative at 9d47bbed74 packer (No public dependency version for @lostgradient/backchannel), passes now"
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "Blocked: the operative-openai verify with Weft from npm fails on Weft 0.30.1, which lacks isUpstreamHttpFailure and attachUpstreamFailure; blocked until Weft publishes a version exporting both. Evidence so far: the Responses scenario module passes under Node and Bun against workspace Weft source."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "tar -xOzf operative-openai tarball package/package.json | grep -q 'Responses API' exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "publint --strict and attw --profile esm-only exit 0 for both tarballs"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "bun scripts/bun-test.ts scripts/agent-library-pack.integration.test.ts: 3 pass"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "https://github.com/stevekinney/corvidae/actions/runs/49220668047 success: package, test-package; publish, verify, visual evidence skipped"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "no npm publish run and no dispatch with publish true"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "git grep -n chatgpt-sign-in documentation/repository/workspace-layout.md"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "npm-library-release-workflow.test.ts 7 pass; no existing test edited"
+    }
+  ]
+}
