@@ -58,6 +58,12 @@
     flex-shrink: 0;
   }
 
+  /* Nobody typing: the wrapper stays in the DOM but out of the layout, so it takes no row gap of
+   * the transcript (an empty box still did, a band of empty space under the last message). */
+  .chat-participant-typing:not([data-cinder-participant-typing]) {
+    display: none;
+  }
+
   .chat-participant-typing-indicator {
     display: flex;
     align-items: center;

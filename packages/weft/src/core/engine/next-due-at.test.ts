@@ -33,6 +33,15 @@ const conditionWaiter = workflow({ name: 'conditionWaiter' }).execute(async func
   return met ? 'met' : 'timed-out';
 });
 
+/** A signal wait bounded by a sleep, the usual way to put a timeout on `waitForSignal`. */
+const approvalOrTimeout = workflow({ name: 'approvalOrTimeout' }).execute(async function* (ctx) {
+  const approval = yield* ctx.race([ctx.waitForSignal<string>('approval'), ctx.sleep('1h')]);
+  const outcome = approval === undefined ? 'timed-out' : `approved ${approval}`;
+  // Park again with nothing due, so a stale race timer would show in `nextDueAt()`.
+  const after = yield* ctx.waitForSignal<string>('after');
+  return { outcome, after };
+});
+
 const ticker = workflow({ name: 'ticker' }).execute(async function* () {
   yield* [];
   return 'tick';
@@ -107,6 +116,12 @@ async function runCount(
 ): Promise<number> {
   const page = await engine.list(filter);
   return page.items.length;
+}
+
+/** The ids of the durable timers in `storage`, from their index keys. */
+async function storedTimerIds(storage: MemoryStorage): Promise<string[]> {
+  const keys = await Array.fromAsync(storage.keys('timer-idx:'));
+  return keys.map((key) => key.slice('timer-idx:'.length));
 }
 
 /** Wait until the engine reports `expected`, which a run needs a few turns to write. */
@@ -220,6 +235,79 @@ describe('engine.nextDueAt()', () => {
 
     release.resolve();
     await waitForDueAt(engine, start + HOUR);
+  });
+
+  it('reports the sleep a signal wait races, and runMaintenance() at that time settles the race through it', async () => {
+    const clock = createClock();
+    await using host = await createManualEngine(clock, { approvalOrTimeout });
+    const { engine } = host;
+    const start = clock.now();
+    const handle = await engine.start('approvalOrTimeout', undefined);
+    await engine[ENGINE_WAIT_FOR_SIGNAL_WAITER_FOR_TESTING](handle.id);
+    // The signal branch is waiting; until the sleep's timer is stored, the answer must not be
+    // `undefined`, which would tell a host to delete its alarm and lose the timeout.
+    expect(await engine.nextDueAt()).toBeDefined();
+    await waitForDueAt(engine, start + HOUR);
+    expect(await storedTimerIds(host.storage)).toHaveLength(1);
+
+    await maintainAt(engine, clock, start + HOUR - 1);
+    expect(await statusOf(engine, handle.id)).toBe('running');
+
+    await maintainAt(engine, clock, start + HOUR);
+    await waitForDueAt(engine, undefined);
+    await engine.signal(handle.id, 'after', 'done');
+    expect(await handle.result()).toEqual({ outcome: 'timed-out', after: 'done' });
+  });
+
+  it('drops the race timer when the signal wins, so nothing is due and no stale wake-up fires', async () => {
+    const clock = createClock();
+    await using host = await createManualEngine(clock, { approvalOrTimeout });
+    const { engine, storage } = host;
+    const start = clock.now();
+    const handle = await engine.start('approvalOrTimeout', undefined);
+    await waitForDueAt(engine, start + HOUR);
+
+    await engine.signal(handle.id, 'approval', 'yes');
+    await waitForDueAt(engine, undefined);
+    expect(await storedTimerIds(storage)).toEqual([]);
+
+    // Were the timer still stored, this would fire it into the run's next wait.
+    await maintainAt(engine, clock, start + HOUR);
+    expect(await statusOf(engine, handle.id)).toBe('running');
+    await engine.signal(handle.id, 'after', 'done');
+    expect(await handle.result()).toEqual({ outcome: 'approved yes', after: 'done' });
+  });
+
+  it('keeps the race timer across an eviction while the run is parked', async () => {
+    const clock = createClock();
+    using storage = new MemoryStorage();
+    const options = {
+      storage,
+      backgroundTasks: 'manual',
+      startScheduler: false,
+      getNow: clock.now,
+      workflows: { approvalOrTimeout },
+    } as const;
+    const start = clock.now();
+    const evicted = await Engine.create(options);
+    const { id } = await evicted.start('approvalOrTimeout', undefined);
+    await waitForDueAt(evicted, start + HOUR);
+    await evicted[Symbol.asyncDispose]();
+    expect(await storedTimerIds(storage)).toHaveLength(1);
+
+    // The object comes back half an hour later: the timeout is still due at the original deadline.
+    clock.set(start + HOUR / 2);
+    await using recovered = await Engine.create(options);
+    await waitForDueAt(recovered, start + HOUR);
+    expect(await storedTimerIds(storage)).toHaveLength(1);
+    await maintainAt(recovered, clock, start + HOUR);
+    await waitForDueAt(recovered, undefined);
+    await recovered.signal(id, 'after', 'done');
+    await waitUntil(async () => (await statusOf(recovered, id)) === 'completed', {
+      message: 'the recovered run to complete through its race timeout',
+    });
+    const state = await recovered.get(id);
+    expect(state?.result).toEqual({ outcome: 'timed-out', after: 'done' });
   });
 
   it('reports a workflow timer, and runMaintenance() at that time wakes the run', async () => {

@@ -639,9 +639,16 @@
   {
     "route": "/chats/:chat",
     "width": 375,
+    "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-breadcrumbs__current and button.cinder-collapsible__trigger"
+  },
+  {
+    "route": "/chats/:chat",
+    "width": 375,
     "pointer": "touch",
     "rule": "control-height-mismatch",
-    "subject": "button.cinder-dropdown-trigger[size=extra-small] and button.cinder-disclosure-trigger"
+    "subject": "button.cinder-breadcrumbs__current and button.cinder-collapsible__trigger"
   },
   {
     "route": "/chats/:chat",

@@ -7,7 +7,7 @@ import type {
 import { z } from 'zod';
 import type { AnthropicTool } from './adapters/anthropic/types';
 import type { GeminiTool } from './adapters/gemini/types';
-import type { OpenAITool } from './adapters/openai/types';
+import type { OpenAIResponsesTool, OpenAITool } from './adapters/openai/types';
 import type { ReusableApprovalGrant } from './approval-binding';
 import type { InspectorDetailLevel, RegistryInspection } from './core/inspect';
 import type { LoopDetectionOptions, LoopDetectionResult } from './core/loop-detection';
@@ -210,6 +210,7 @@ export interface Toolbox<TTools extends readonly Tool[] = readonly Tool[]> {
     options?: unknown,
   ) => Promise<OpenAITool[] | AnthropicTool[] | GeminiTool[]>;
   toOpenAITools: () => Promise<OpenAITool[]>;
+  toOpenAIResponsesTools: () => Promise<OpenAIResponsesTool[]>;
   toAnthropicTools: () => Promise<AnthropicTool[]>;
   toGeminiTools: () => Promise<GeminiTool[]>;
   asExecuteResolver: () => NonNullable<ToolboxOptions['getTool']>;

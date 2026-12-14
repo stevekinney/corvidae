@@ -1096,6 +1096,20 @@
       min-block-size: auto;
     }
 
+    /* A step paints at its text height too and reaches 44px through a hit area that takes no
+     * layout: drawn 44px tall, it left a blank band under its words above the approval card. */
+    .chat-tool-call-row {
+      position: relative;
+      min-block-size: auto;
+    }
+
+    .chat-tool-call-row::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+    }
+
     .chat-tool-call-hit-target {
       position: absolute;
       z-index: 0;
@@ -1346,8 +1360,9 @@
     }
   }
 
-  /* A step is the group's child: it starts one step in from the header, so the two never read as the
-   * same line twice. */
+  /* A step lines up with its header in two columns: its status icon in the chevron's column and
+   * its words on the header's text edge. An indent of its own put the icon a few pixels short of
+   * the header's words and the step's words a step past them, so neither edge met anything. */
   /* The list and its items are Cinder Timeline's own elements, so they carry no scope class here:
    * their rules are global, and only the classes this component hands the Timeline are named. The
    * rows sit flush, with no gap between them. */
@@ -1357,7 +1372,6 @@
     flex-direction: column;
     margin: 0;
     padding: 0;
-    padding-inline-start: var(--cinder-space-4);
     list-style: none;
   }
 

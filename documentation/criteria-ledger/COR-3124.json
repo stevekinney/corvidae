@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3124",
+  "branch": "worktree-wf_dd1ebb73-c27-4",
+  "checkedAt": "a589b52324d6dd333c0e95efb457ea8e67bbffa1",
+  "briefVersion": "3896159af5db",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "adapters-openai-responses.test.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "test: instructions separate"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "one test per part type"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "parallel calls test"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "armorer index.test.ts toOpenAIResponsesTools"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "round-trip test"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "round-trip and thinking tests"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "four tests"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "existing suites pass unedited"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "workerd suite test added; test:slow exit 0 in both libraries (workerd output not itemised)"
+    }
+  ]
+}

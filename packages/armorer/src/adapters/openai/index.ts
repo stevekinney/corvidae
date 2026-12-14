@@ -18,11 +18,18 @@ import {
   type ToolRegistryLike,
 } from '../shared';
 import { textOfToolResultParts, toolResultParts } from '../tool-result-parts';
-import type { JSONSchema, OpenAITool, OpenAIToolCall, OpenAIToolMessage } from './types';
+import type {
+  JSONSchema,
+  OpenAIResponsesTool,
+  OpenAITool,
+  OpenAIToolCall,
+  OpenAIToolMessage,
+} from './types';
 
 export type {
   JSONSchema,
   OpenAIFunction,
+  OpenAIResponsesTool,
   OpenAITool,
   OpenAIToolCall,
   OpenAIToolMessage,
@@ -121,6 +128,47 @@ export function toOpenAITools(
   const converted = definitions.map((def) => convertToOpenAI(def, options));
 
   return isSingleInput(input) ? converted[0]! : converted;
+}
+
+/**
+ * Converts Toolbox tools to OpenAI Responses API function tools: the same names, descriptions and
+ * schemas as {@link toOpenAITools}, flattened as the Responses API expects.
+ *
+ * @example
+ * ```ts
+ * const response = await openai.responses.create({
+ *   model: 'gpt-5',
+ *   input,
+ *   tools: toOpenAIResponsesTools(toolbox),
+ * });
+ * ```
+ */
+export function toOpenAIResponsesTools(
+  tool: SerializedToolDefinition | AnyToolDefinition,
+  options?: OpenAIAdapterOptions,
+): OpenAIResponsesTool;
+export function toOpenAIResponsesTools(
+  tools: (SerializedToolDefinition | AnyToolDefinition)[],
+  options?: OpenAIAdapterOptions,
+): OpenAIResponsesTool[];
+export function toOpenAIResponsesTools(
+  registry: ToolRegistryLike,
+  options?: OpenAIAdapterOptions,
+): OpenAIResponsesTool[];
+export function toOpenAIResponsesTools(
+  input: AdapterInput,
+  options?: OpenAIAdapterOptions,
+): OpenAIResponsesTool | OpenAIResponsesTool[];
+export function toOpenAIResponsesTools(
+  input: AdapterInput,
+  options?: OpenAIAdapterOptions,
+): OpenAIResponsesTool | OpenAIResponsesTool[] {
+  const converted = toOpenAITools(input, options);
+  return Array.isArray(converted) ? converted.map(toResponsesTool) : toResponsesTool(converted);
+}
+
+function toResponsesTool(tool: OpenAITool): OpenAIResponsesTool {
+  return { type: 'function', ...tool.function };
 }
 
 export function fromOpenAITools(tool: OpenAITool): ImportedToolConfiguration;
