@@ -12312,6 +12312,33 @@
                   }
                 ]
               },
+              "codex": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "approvals": {
+                        "enum": [
+                          "commands-and-file-changes",
+                          "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "workingDirectory": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "workingDirectory"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "compaction": {
                 "anyOf": [
                   {
@@ -12760,6 +12787,33 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "codex": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "approvals": {
+                        "enum": [
+                          "commands-and-file-changes",
+                          "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "workingDirectory": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "workingDirectory"
+                    ],
+                    "type": "object"
                   },
                   {
                     "type": "null"
@@ -13224,6 +13278,33 @@
                   }
                 ]
               },
+              "codex": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "approvals": {
+                        "enum": [
+                          "commands-and-file-changes",
+                          "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "workingDirectory": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "workingDirectory"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "compaction": {
                 "anyOf": [
                   {
@@ -13681,6 +13762,33 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "codex": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "approvals": {
+                        "enum": [
+                          "commands-and-file-changes",
+                          "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "workingDirectory": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "workingDirectory"
+                    ],
+                    "type": "object"
                   },
                   {
                     "type": "null"
@@ -14290,6 +14398,33 @@
                   }
                 ]
               },
+              "codex": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "approvals": {
+                        "enum": [
+                          "commands-and-file-changes",
+                          "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "workingDirectory": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "workingDirectory"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "compaction": {
                 "anyOf": [
                   {
@@ -14796,6 +14931,33 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "codex": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "approvals": {
+                        "enum": [
+                          "commands-and-file-changes",
+                          "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "workingDirectory": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "workingDirectory"
+                    ],
+                    "type": "object"
                   },
                   {
                     "type": "null"
@@ -15726,6 +15888,26 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "codex": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "approvals": {
+                          "enum": [
+                            "commands-and-file-changes",
+                            "commands-only"
+                          ],
+                          "type": "string"
+                        },
+                        "workingDirectory": {
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "workingDirectory"
+                      ],
+                      "type": "object"
                     },
                     "compaction": {
                       "anyOf": [
@@ -16696,6 +16878,26 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "codex": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "approvals": {
+                            "enum": [
+                              "commands-and-file-changes",
+                              "commands-only"
+                            ],
+                            "type": "string"
+                          },
+                          "workingDirectory": {
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "workingDirectory"
+                        ],
+                        "type": "object"
                       },
                       "compaction": {
                         "anyOf": [
@@ -17711,6 +17913,26 @@
                               }
                             ]
                           },
+                          "codex": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "approvals": {
+                                "enum": [
+                                  "commands-and-file-changes",
+                                  "commands-only"
+                                ],
+                                "type": "string"
+                              },
+                              "workingDirectory": {
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "workingDirectory"
+                            ],
+                            "type": "object"
+                          },
                           "compaction": {
                             "anyOf": [
                               {
@@ -18633,6 +18855,33 @@
                   }
                 ]
               },
+              "codex": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "approvals": {
+                        "enum": [
+                          "commands-and-file-changes",
+                          "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "workingDirectory": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "workingDirectory"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "compaction": {
                 "anyOf": [
                   {
@@ -19087,6 +19336,33 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "codex": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "approvals": {
+                        "enum": [
+                          "commands-and-file-changes",
+                          "commands-only"
+                        ],
+                        "type": "string"
+                      },
+                      "workingDirectory": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "workingDirectory"
+                    ],
+                    "type": "object"
                   },
                   {
                     "type": "null"

@@ -42,6 +42,31 @@ const FULL = [
   '',
 ].join('\n');
 
+describe('Codex agent files', () => {
+  it('keeps the working directory and approval mode when an ordinary edit omits them', () => {
+    const model = 'codex/gpt-5';
+    const instructions = 'Review the changelog.';
+    const codex = { workingDirectory: '/work', approvals: 'commands-only' as const };
+    const file = parsed(
+      'changelog',
+      decoder.decode(serializeNewAgentFile({ codex, model, instructions })),
+    );
+    expect(file.definition.codex).toEqual(codex);
+    const edited = serializeUpdatedAgentFile('changelog', file, {
+      model,
+      instructions: 'Review the latest entry.',
+    });
+    expect(edited).toBeDefined();
+    expect(parsed('changelog', decoder.decode(edited)).definition.codex).toEqual(codex);
+    const removed = serializeUpdatedAgentFile('changelog', file, {
+      codex: null,
+      model,
+      instructions,
+    });
+    expect(parsed('changelog', decoder.decode(removed)).definition.codex).toBeUndefined();
+  });
+});
+
 describe('parseAgentFile', () => {
   it('parses every frontmatter field and the body', () => {
     const { definition } = parsed('researcher', FULL);

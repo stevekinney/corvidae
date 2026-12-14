@@ -940,3 +940,69 @@ describe('a catalog dispatch of an external agent', () => {
     expect(controlled.turns).toHaveLength(0);
   });
 });
+
+it('projects an external tool result and a reply through AG-UI', async () => {
+  const controlled = createControlledRunner();
+  const bureau = await openBureau(controlled.runner);
+  const handler = createBureauHandler(bureau, { unauthenticatedAccess: 'allow', agUi: {} });
+  const reader = new FrameReader(
+    await handler(startRequest(runAgentInput({ threadId: 'tool-thread' }), {}, 'codex')),
+  );
+  const turn = await controlled.turn(0);
+  turn.emit({
+    type: 'tool',
+    call: { id: 'command-1', name: 'codex:command', arguments: { command: 'pwd' } },
+    outcome: 'success',
+    output: { output: '/work' },
+  });
+  turn.emit({ type: 'message', text: 'The working folder is ready.' });
+  turn.finish();
+
+  const frames = await reader.rest();
+  expect(frames.find((frame) => frame.event.type === EventType.RUN_ERROR)).toBeUndefined();
+  expect(frames.map((frame) => frame.event.type)).toEqual(
+    expect.arrayContaining([
+      EventType.TOOL_CALL_START,
+      EventType.TOOL_CALL_RESULT,
+      EventType.TEXT_MESSAGE_START,
+      EventType.RUN_FINISHED,
+    ]),
+  );
+  expect(JSON.stringify(frames)).toContain('pwd');
+  expect(JSON.stringify(frames)).toContain('/work');
+});
+
+describe('forking an external session through a recorded checkpoint', () => {
+  it('persists the forked runner state and reuses it for an exact retry', async () => {
+    const controlled = createControlledRunner();
+    const calls: unknown[] = [];
+    const bureau = await openBureau({
+      ...controlled.runner,
+      async fork(point) {
+        calls.push(point);
+        return { threadId: 'branch' };
+      },
+    });
+    const first = await startTurn(bureau, controlled);
+    first.turn.emit({ type: 'message', text: 'first', forkPoint: { turnId: 'one' } });
+    first.turn.finish();
+    await settled(bureau, first.task.id);
+    const second = await startTurn(bureau, controlled, 'next', first.task.contextId);
+    second.turn.emit({ type: 'message', text: 'second', forkPoint: { turnId: 'two' } });
+    second.turn.finish();
+    await settled(bureau, second.task.id);
+    const request = {
+      owner: PRINCIPAL,
+      commandId: 'fork-first',
+      throughMessageId: `${first.task.id}:step:1`,
+    };
+
+    const branch = await bureau.contexts.fork(first.task.contextId, request);
+    expect(await bureau.contexts.fork(first.task.contextId, request)).toEqual(branch);
+    expect(calls).toEqual([{ turnId: 'one' }]);
+    const continued = await startTurn(bureau, controlled, 'continue', branch.contextId);
+    expect(continued.turn.input.state).toEqual({ threadId: 'branch' });
+    continued.turn.finish();
+    await settled(bureau, continued.task.id);
+  });
+});

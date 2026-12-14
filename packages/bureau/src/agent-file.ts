@@ -69,6 +69,7 @@ export const AGENT_FILE_KNOWN_KEYS = [
   'name',
   'description',
   'model',
+  'codex',
   'models',
   'effort',
   'tools',
@@ -489,6 +490,13 @@ const RENAMED_FRONTMATTER_KEYS: Readonly<Record<string, string>> = {
   toolBudget: 'limits.tools',
 };
 
+export const codexAgentFileSchema = z.strictObject({
+  workingDirectory: z.string().trim().min(1),
+  approvals: z.enum(['commands-and-file-changes', 'commands-only']).optional(),
+});
+
+type CodexAgentFileOptions = z.infer<typeof codexAgentFileSchema>;
+
 /**
  * The frontmatter of an agent file. Unknown top-level keys are allowed so a file may carry
  * fields another tool reads; Bureau keeps them when it rewrites the file and ignores them.
@@ -500,6 +508,7 @@ export const agentFileFrontmatterSchema = z
     description: z.string().nullish(),
     /** `<provider>/<model-or-alias>`, split on the first `/`; checked against the model catalog. */
     model: z.string().min(1),
+    codex: codexAgentFileSchema.nullish(),
     /**
      * The models a session of this agent may be switched to (COR-1559), each written like `model`.
      * It narrows the choice; without it the deployment's catalog applies. Checked by
@@ -725,6 +734,7 @@ const agentFileDefinitionObjectSchema = z.object({
   name: z.string().min(1),
   description: z.string().nullable().default(null),
   model: z.string().min(1),
+  codex: codexAgentFileSchema.optional(),
   /** The models a session may be switched to (COR-1559); absent for a snapshot that has none. */
   models: z.array(z.string().min(1)).optional(),
   /** Absent from a snapshot written before the field existed, and from a file that has none. */
@@ -921,6 +931,7 @@ export interface AgentFileDefinition {
   readonly name: string;
   readonly description: string | null;
   readonly model: string;
+  readonly codex?: CodexAgentFileOptions;
   /**
    * The models a session of the agent may be switched to (COR-1559), each `<provider>/<name>` as
    * `model` is, and including `model`. Absent when the file lists none: the deployment's model
@@ -1002,6 +1013,7 @@ const definitionKeyTable: Record<keyof AgentFileDefinition, true> = {
   name: true,
   description: true,
   model: true,
+  codex: true,
   models: true,
   effort: true,
   tools: true,
@@ -1047,6 +1059,7 @@ export interface AgentFileDefinitionInput {
   readonly name?: string | undefined;
   readonly description?: string | null | undefined;
   readonly model: string;
+  readonly codex?: CodexAgentFileOptions | null | undefined;
   /** See {@link AgentFileDefinition.models}. Omitting it on an update removes it, as for `tools`. */
   readonly models?: readonly string[] | undefined;
   /**
@@ -1304,6 +1317,7 @@ function toDefinition(
     name: frontmatter.name ?? id,
     description: frontmatter.description ?? null,
     model: frontmatter.model,
+    ...(frontmatter.codex == null ? {} : { codex: frontmatter.codex }),
     ...(frontmatter.models == null ? {} : { models: frontmatter.models }),
     ...(frontmatter.effort == null ? {} : { effort: frontmatter.effort }),
     tools: frontmatter.tools ?? [],
@@ -1416,6 +1430,7 @@ function knownFrontmatter(definition: AgentFileDefinitionInput): Record<string, 
     known['description'] = definition.description;
   }
   known['model'] = definition.model;
+  if (definition.codex != null) known['codex'] = definition.codex;
   if (definition.models !== undefined) known['models'] = [...definition.models];
   if (definition.effort != null) known['effort'] = definition.effort;
   if (definition.tools !== undefined && definition.tools.length > 0) {
@@ -1469,6 +1484,7 @@ export function resolveAgentFileDefinition(
     name: input.name ?? id,
     description: input.description ?? null,
     model: input.model,
+    ...(input.codex == null ? {} : { codex: input.codex }),
     ...(input.models === undefined ? {} : { models: input.models }),
     ...(input.effort == null ? {} : { effort: input.effort }),
     tools: input.tools ?? [],
@@ -1546,6 +1562,7 @@ export function serializeUpdatedAgentFile(
   const keptA2a = input.a2a === undefined;
   const next = resolveAgentFileDefinition(id, {
     ...input,
+    ...(input.codex === undefined ? { codex: before.codex } : {}),
     ...(keptA2a ? { a2a: before.a2a } : {}),
     ...(input.effort === undefined ? { effort: before.effort } : {}),
     ...(input.skills === undefined ? { skills: before.skills } : {}),
@@ -1575,6 +1592,7 @@ export function serializeUpdatedAgentFile(
       existing,
       knownFrontmatter({
         ...input,
+        ...(input.codex === undefined ? { codex: before.codex } : {}),
         ...(keptA2a && Object.hasOwn(existing.raw, 'a2a') ? { a2a: before.a2a } : {}),
         ...(input.effort === undefined ? { effort: before.effort } : {}),
         ...(input.skills === undefined ? { skills: before.skills } : {}),
