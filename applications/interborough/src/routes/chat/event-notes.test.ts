@@ -21,6 +21,7 @@ import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 
 import {
   carryLiveNotes,
+  CHILD_RUN_PROGRESS_EVENT_NAME,
   CHILD_RUN_SETTLED_EVENT_NAME,
   CHILD_RUN_STARTED_EVENT_NAME,
   holdStopLines,
@@ -254,6 +255,32 @@ describe('withEventNotes', () => {
     expect(notesOn(running, 'a2')).toMatchObject([{ kind: 'child-run', status: 'running' }]);
     expect(notesOn(withEventNotes(running, [settled]), 'a2')).toMatchObject([
       { kind: 'child-run', status: 'completed' },
+    ]);
+  });
+
+  test('replaces a running Codex activity row with the completed item', () => {
+    const started = announced(
+      custom(CHILD_RUN_STARTED_EVENT_NAME, {
+        parentRunId: 'run',
+        childRunId: 'codex1',
+        childAgentName: 'Codex',
+      }),
+    );
+    const update = (message: string) =>
+      announced(
+        custom(CHILD_RUN_PROGRESS_EVENT_NAME, {
+          childRunId: 'codex1',
+          itemId: 'command-1',
+          message,
+        }),
+      );
+    const running = withEventNotes(conversation(), [started, update('Running bun test…')]);
+    const done = withEventNotes(running, [update('Ran bun test (exit 0)')]);
+    expect(notesOn(done, 'a2')).toMatchObject([
+      {
+        kind: 'child-run',
+        activity: [{ id: 'command-1', text: 'Ran bun test (exit 0)' }],
+      },
     ]);
   });
 
