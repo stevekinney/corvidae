@@ -77,8 +77,6 @@
       headingLevel={2}
       eyebrow={reviewKindLabel(review)}
       question={reviewTitle(review)}
-      source="Codex"
-      requestedAt={review.requestedAt}
       tool={{ name: codex.cwd ?? 'the working folder', risk: 'medium' }}
       toolPrefix={codex.action === 'command'
         ? 'It wants to run a command in'
@@ -93,7 +91,6 @@
             },
           }
         : { kind: 'other' }}
-      {...codex.reason === undefined ? {} : { said: codex.reason }}
       policyVersion="codex"
       idempotencyKey={review.id}
       state="pending"
@@ -106,6 +103,12 @@
     >
       {#snippet context()}
         <ReviewSource {review} {waiting} />
+        {#if codex.reason !== undefined}
+          <details>
+            <summary>Why Codex wants to do this</summary>
+            <p>{codex.reason}</p>
+          </details>
+        {/if}
         <CodexFileChangePreview changes={codex.changes} fileCount={codex.fileCount} />
       {/snippet}
     </ApprovalCard>

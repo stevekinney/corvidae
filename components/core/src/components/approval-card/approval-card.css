@@ -1599,6 +1599,11 @@
     overflow-wrap: anywhere;
   }
 
+  .cinder-approval-card__detail-tool .cinder-approval-card__tool-identifier {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .cinder-approval-card__detail-eyebrow {
     display: flex;
     align-items: center;
