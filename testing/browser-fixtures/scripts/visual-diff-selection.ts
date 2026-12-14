@@ -4,6 +4,7 @@ import { posix } from 'node:path';
 import { parseFixtureFileStatic } from '@lostgradient/testing';
 import ts from 'typescript';
 
+import { identicalMoves } from '../../../scripts/chef/identical-moves.ts';
 import { interfacePaths } from '../../../scripts/chef/landing-plan.ts';
 import { defaultRunner, type Runner } from '../../../scripts/chef/process-runner.ts';
 import {
@@ -170,9 +171,13 @@ export function planFixtureComparison(
     (candidate.size > 0 && armComponentSlugs.after.length === candidate.size)
   )
     throw new Error('The full fixture suite requires the scheduled Main workflow.');
+  // A file identical to one removed at the merge base asks for no fixture witness (owner decision,
+  // 2026-12-13), the rule the landing gate applies to the same diff.
+  const moves = identicalMoves(runner, process.cwd(), base, head);
+  if (typeof moves === 'string') throw new Error(moves);
   const changed = readGit(runner, ['diff', '--name-only', '-z', '--no-renames', base, head])
     .split('\0')
-    .filter(Boolean);
+    .filter((path) => path !== '' && !moves.has(path));
   const changedInterfacePaths = interfacePaths(changed).toSorted();
   const wildcard = plan.full_run_rules.some(({ rule }) => rule.includes('fixture slug'));
   const concrete = concreteFixtureSlugs(changed, available);

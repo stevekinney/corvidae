@@ -348,7 +348,8 @@ function planStructuralChange(
           break;
         case 'diff':
           expect(args.slice(-2)).toEqual([beforeSha, afterSha]);
-          stdout = changed.join('\0');
+          // No exact rename: the same list as before reaches the plan.
+          stdout = args.includes('--name-status') ? '' : changed.join('\0');
           break;
         default:
           throw new Error(`Unexpected Git read ${subcommand}`);

@@ -117,6 +117,14 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      # The interface-path rule runs from the dispatching revision: the candidate may predate it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+          sparse-checkout: |
+            scripts/chef/identical-moves.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Resolve revisions and comparison scope
         id: revisions
         shell: bash
@@ -135,11 +143,13 @@ jobs:
             echo "an expected fixture change needs a candidate that differs from its merge base" >&2
             exit 1
           fi
-          paths=$(git diff --name-only -z --no-renames "$base_sha" "$HEAD_SHA" -- \
-            applications/interborough/src/{application,routes,styles} ':(glob)components/*/src/**' |
-            jq -Rsc 'split("\u0000") | map(select(length > 0)) | sort')
+          # A file identical to one removed at the merge base is a move, not a changed interface path
+          # (owner decision, 2026-12-13). The list goes through a file, never a command line.
+          paths="$RUNNER_TEMP/interface-paths.json"
+          bun tooling/scripts/chef/identical-moves.ts hosted-scope \
+            --base "$base_sha" --head "$HEAD_SHA" --output "$paths"
           interface_changed=false
-          if [[ "$paths" != '[]' ]]; then interface_changed=true; fi
+          if [[ "$(jq 'length' "$paths")" != 0 ]]; then interface_changed=true; fi
           specification=$(bun - <<'JS'
           const { parseArguments } = await import('./applications/interborough/scripts/design-review-capture.ts');
           const { CAPTURE_SCHEME: scheme, CAPTURE_DATA: data, SPECIFICATION: name } = process.env;
@@ -155,9 +165,10 @@ jobs:
             --arg specification "$specification" --arg scheme "$CAPTURE_SCHEME" \
             --arg data "$CAPTURE_DATA" --arg case "$CAPTURE_CASE" \
             --arg comparisonIntent "$INTENT" \
-            --argjson changedInterfacePaths "$paths" \
+            --slurpfile changedInterfacePaths "$paths" \
             '. as $witnesses |
-              {$beforeSha, $afterSha, $scheme, $data, $changedInterfacePaths, $comparisonIntent,
+              {$beforeSha, $afterSha, $scheme, $data,
+              changedInterfacePaths: $changedInterfacePaths[0], $comparisonIntent,
               sourceMode: "archive",
               case: (if $case == "" then null else $case end),
               selectedSpecifications: [$specification], fixtureComponentSlugs: [],

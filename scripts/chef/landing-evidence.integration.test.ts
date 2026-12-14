@@ -390,6 +390,26 @@ function withComparisonArtifacts(evidenceHead?: string) {
   };
 }
 
+// A pure move is proven by the full run and structural comparison, not by pixels (owner, 2026-12-13).
+test('a head whose only interface changes are identical moves needs no comparison', async () => {
+  const base = 'a'.repeat(40);
+  const head = 'b'.repeat(40);
+  const moved = [
+    ['components/cinder/src/button.ts', 'components/core/src/button.ts'],
+    ['components/cinder/src/input.ts', 'components/core/src/input.ts'],
+  ] as const;
+  const paths = moved.flat();
+  const answers = changedAnswer(base, head, paths, moved);
+  expect(await evidence(paths, undefined, undefined, undefined, undefined, undefined, answers)).toBe(
+    undefined,
+  );
+  // One moved file that also changed is a rename below R100: both sides stay interface paths.
+  const edited = changedAnswer(base, head, paths, [moved[0]]);
+  expect(await evidence(paths, undefined, undefined, undefined, undefined, undefined, edited)).toContain(
+    'requires',
+  );
+});
+
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('an Interborough-only change requires the comparison even with passing rows', async () => {
   const comparison = withComparisonArtifacts();

@@ -41,6 +41,7 @@ import {
   carryReceiptSuffix,
   landingComparisonProblem,
 } from './landing-comparison.ts';
+import { identicalMoves, withoutMoves } from './identical-moves.ts';
 import {
   changedPaths,
   interfacePaths,
@@ -407,7 +408,16 @@ export async function validateLandingEvidence(
   if (door !== undefined && route.route !== 'pull-request')
     return `${door.path} is a one-way door (${door.rule}) and must go through a pull request, not a branch merge`;
 
-  const interfaces = interfacePaths(plan.changed);
+  // A file byte-identical to one removed at the merge base is a move, not a changed interface
+  // path (owner decision, 2026-12-13); `plan` still lists it, so the full-run rules still see it.
+  const interfaceCandidates = interfacePaths(plan.changed);
+  let moves = new Set<string>();
+  if (interfaceCandidates.length > 0) {
+    const found = identicalMoves(runner, request.worktree, request.base, request.revision, true);
+    if (typeof found === 'string') return found;
+    moves = found;
+  }
+  const interfaces = interfaceCandidates.filter((path) => !moves.has(path));
   if (interfaces.length > 0) {
     const { stateDirectory } = verification.state;
     const read = dependencies.readVerdicts ?? ((file: string) => readFileSync(file, 'utf8'));
@@ -429,6 +439,7 @@ export async function validateLandingEvidence(
     // with the same capture inputs; that head's archived evidence is then verified, unmodified.
     let evidenceHead = request.revision;
     let evidenceInterfaces = interfaces;
+    let evidenceMoves: ReadonlySet<string> = moves;
     const evidenceFiles = (head: string) => {
       const verdictsPath = designVerdictPath(stateDirectory, head);
       return {
@@ -470,7 +481,18 @@ export async function validateLandingEvidence(
       ({ path, staging, comparisonPath } = evidenceFiles(evidenceHead));
       const approvedChanges = changedPaths(runner, request.worktree, request.base, evidenceHead);
       if (typeof approvedChanges === 'string') return approvedChanges;
-      evidenceInterfaces = interfacePaths(landingPlan(approvedChanges).changed);
+      const approvedMoves = identicalMoves(
+        runner,
+        request.worktree,
+        request.base,
+        evidenceHead,
+        true,
+      );
+      if (typeof approvedMoves === 'string') return approvedMoves;
+      evidenceMoves = approvedMoves;
+      evidenceInterfaces = interfacePaths(landingPlan(approvedChanges).changed).filter(
+        (path) => !approvedMoves.has(path),
+      );
       comparison = readComparison(comparisonPath, staging, read);
       if (comparison.problem !== undefined) return comparison.problem;
       if (comparison.text === undefined)
@@ -485,7 +507,8 @@ export async function validateLandingEvidence(
       worktree: request.worktree,
       pathPrefix: path.replace(/\.verdicts$/, ''),
       interfacePaths: evidenceInterfaces,
-      isInterfacePath,
+      isInterfacePath: withoutMoves(isInterfacePath, evidenceMoves),
+      identicalMoves: evidenceMoves,
       runner,
       read: readBytes,
     });

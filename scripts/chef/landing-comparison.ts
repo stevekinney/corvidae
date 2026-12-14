@@ -96,7 +96,10 @@ type ComparisonContext = {
   worktree: string;
   pathPrefix: string;
   interfacePaths: readonly string[];
+  /** The interface test with identical moves left out (owner decision, 2026-12-13). */
   isInterfacePath: (path: string) => boolean;
+  /** Both sides of every exact rename between the merge base and `head`. */
+  identicalMoves: ReadonlySet<string>;
   runner: Runner;
   read: (path: string) => Uint8Array | undefined;
 };
@@ -186,14 +189,13 @@ function checkCaptureScopes(
       return file.stdout;
     },
   };
-  const visualPlan = computeVisualEvidencePlan(
-    allPaths.filter((file) => paths.has(file) || context.isInterfacePath(file)),
-    planContext,
+  // A moved file asks for no capture, whichever side of the move it is.
+  const planPaths = allPaths.filter(
+    (file) =>
+      !context.identicalMoves.has(file) && (paths.has(file) || context.isInterfacePath(file)),
   );
-  const scopedOverlays = scopedShellOverlayWitnesses(
-    allPaths.filter((file) => paths.has(file) || context.isInterfacePath(file)),
-    planContext,
-  );
+  const visualPlan = computeVisualEvidencePlan(planPaths, planContext);
+  const scopedOverlays = scopedShellOverlayWitnesses(planPaths, planContext);
   const required = new Set<string>();
   const reviewPaths = new Set(visualPlan.review_paths);
   for (const { specification } of visualPlan.comparisons) {
