@@ -75,8 +75,16 @@ const LISTED: Readonly<Record<string, { readonly count: number; readonly why: st
     why: 'a scheduled fire: scheduled-fire evidence, admitted only when its first attempt recorded a reference or wrote its session',
   },
   'bureau-seams/run-creation.ts': {
-    count: 2,
-    why: 'a new chat or task run: refused; review-continuation evidence (the command id it carries), admitted only for a decided approval of a run of this chat',
+    count: 4,
+    why: 'a new chat or task run: refused; review-continuation evidence (the command id it carries), admitted only for a decided approval of a run of this chat; an external agent (COR-3134): find() reads it without a wait and findToStart() confirms it is enabled, so a disabled one falls through to the resolver and is refused as above',
+  },
+  'bureau-seams/sessions.ts': {
+    count: 1,
+    why: 'whether a context has a live task (COR-3134): reads whether the agent is an external runner, starts nothing',
+  },
+  'external-runner-agent.ts': {
+    count: 1,
+    why: 'whether a context is an external agent’s (COR-3134), for the refusals of fork, regenerate, discard, resume and steer: reads, starts nothing',
   },
   'bureau-seams/session-regeneration.ts': {
     count: 1,
