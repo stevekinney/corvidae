@@ -14,6 +14,7 @@ import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 /** The agent whose run always fails. */
 export const FAILING_AGENT_NAME = 'e2e-failing';
 export const PLAN_LIMIT_PARTIAL_REPLY = 'The first section of your notes is ready.';
+export const PLAN_LIMIT_RETRIED_REPLY = 'The second section of your notes is ready.';
 export const PLAN_LIMIT_AGENT_NAME = 'e2e-plan-limit';
 
 /** The agent that explains a failed run. */
@@ -34,12 +35,20 @@ export function createFailingAgents() {
       description: 'Stops when the ChatGPT plan reaches its limit.',
       tools: { 'look-up-notes': notesTool },
       generate: (async ({ conversation, step }) => {
-        const opener = conversation.getMessages().find((message) => message.role === 'user');
+        const messages = conversation.getMessages();
+        const opener = messages.find((message) => message.role === 'user');
         if (
           step === 0 &&
           typeof opener?.content === 'string' &&
           opener.content.startsWith('Two sections')
         ) {
+          if (
+            messages.some(
+              ({ role, content }) => role === 'assistant' && content === PLAN_LIMIT_PARTIAL_REPLY,
+            )
+          ) {
+            return { content: PLAN_LIMIT_RETRIED_REPLY, toolCalls: [] };
+          }
           return {
             content: PLAN_LIMIT_PARTIAL_REPLY,
             toolCalls: [{ id: 'look-up-plan-notes', name: 'look-up-notes', arguments: {} }],
@@ -47,7 +56,11 @@ export function createFailingAgents() {
         }
         if (typeof opener?.content === 'string' && opener.content.startsWith('Ineligible account'))
           throw new Error(CHATGPT_RUN_FAILURE['not-eligible']);
-        if (typeof opener?.content === 'string' && opener.content.startsWith('Expired account'))
+        if (
+          typeof opener?.content === 'string' &&
+          (opener.content.startsWith('Expired account') ||
+            opener.content.startsWith('Two sections with an expired account'))
+        )
           throw new Error(CHATGPT_RUN_FAILURE['sign-in-again']);
         throw new Error(CHATGPT_RUN_FAILURE['usage-limit']);
       }) satisfies GenerateFunction,

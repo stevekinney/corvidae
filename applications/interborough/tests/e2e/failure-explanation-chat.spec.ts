@@ -15,6 +15,7 @@ import {
   FAILING_AGENT_NAME,
   PLAN_LIMIT_AGENT_NAME,
   PLAN_LIMIT_PARTIAL_REPLY,
+  PLAN_LIMIT_RETRIED_REPLY,
 } from './failure-explanation-agents.ts';
 import { expect, test } from './fixtures.ts';
 import { tasksOfSession } from './task-support.ts';
@@ -135,6 +136,9 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
       state: 'chatgpt-plan-limit-after-completed-step',
       source: 'failure-explanation-chat.spec.ts',
     });
+    await failure.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(page.getByText(PLAN_LIMIT_RETRIED_REPLY, { exact: true })).toBeVisible();
+    await expect(page.getByText(PLAN_LIMIT_PARTIAL_REPLY, { exact: true })).toHaveCount(1);
   });
 
   test('the ineligible ChatGPT plan failure names the affected account and links to model settings', async ({
@@ -203,9 +207,12 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
       .route('https://auth.openai.com/api/accounts/authorize?*', (route) =>
         route.fulfill({ contentType: 'text/html', body: 'ChatGPT sign-in fixture' }),
       );
-    await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Expired account.');
+    await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Two sections with an expired account.');
     await page.goto(`/chats/${thread}`);
-    const failure = page.getByRole('alert').filter({ hasText: 'Your ChatGPT sign-in expired' });
+    const partial = page.getByText(PLAN_LIMIT_PARTIAL_REPLY, { exact: true });
+    await expect(partial).toBeVisible();
+    const failure = page.getByRole('note', { name: 'Your ChatGPT sign-in expired' });
+    await expect(failure).toContainText('This answer is incomplete.');
     const signIn = failure.getByRole('button', { name: 'Sign in again', exact: true });
     await expect(signIn).toBeVisible();
     await captureForDesignReview(page, {
@@ -225,7 +232,11 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
       expired: false,
       attempt: { id: 'superseding-attempt', outcome: 'completed' },
     };
-    await expect(failure.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+    const retry = failure.getByRole('button', { name: 'Retry', exact: true });
+    await expect(retry).toBeEnabled();
+    await retry.click();
+    await expect(page.getByText(PLAN_LIMIT_RETRIED_REPLY, { exact: true })).toBeVisible();
+    await expect(partial).toHaveCount(1);
     await expect(page).toHaveURL(new RegExp(`/chats/${thread}$`));
     await signInPage.close();
   });
