@@ -29,6 +29,7 @@
     trailing,
     action,
     actions,
+    actionsTogether = false,
     chevron,
     chevronColumn = false,
     titleLines,
@@ -166,7 +167,10 @@
       <div class="cinder-grouped-list-item__action">{@render action()}</div>
     {/if}
     {#if hasActions && actions}
-      <div class="cinder-grouped-list-item__actions">
+      <div
+        class="cinder-grouped-list-item__actions"
+        class:cinder-grouped-list-item__actions--together={actionsTogether}
+      >
         {#each actions as item, index (index)}
           {@const reasonId = `${generatedId}-action-${index}-reason`}
           {#if item.href !== undefined}

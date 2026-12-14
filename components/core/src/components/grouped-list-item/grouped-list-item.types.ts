@@ -84,6 +84,8 @@ export type GroupedListItemProps = Omit<HTMLLiAttributes, 'class' | 'children' |
    * leading edge, never collapsing into a menu, each a 44px target under a coarse pointer.
    */
   actions?: GroupedListItemAction[];
+  /** Keep related actions on one line in a narrow row, allowing their labels to wrap. */
+  actionsTogether?: boolean;
   /** Draws a trailing chevron. Left unset, a row with `href` draws one. */
   chevron?: boolean;
   /**

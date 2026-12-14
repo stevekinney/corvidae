@@ -1281,7 +1281,7 @@ test.describe('ChatGPT plan in Models settings', () => {
         .route('https://auth.openai.com/api/accounts/authorize?*', (route) =>
           route.fulfill({ contentType: 'text/html', body: 'ChatGPT sign-in fixture' }),
         );
-      const attemptId = 'fixture-attempt';
+      let attemptNumber = 0;
       let state: {
         signedIn: boolean;
         pending: boolean;
@@ -1298,16 +1298,53 @@ test.describe('ChatGPT plan in Models settings', () => {
         }
         return route.fulfill({ json: { ...state, available: true, models: [] } });
       });
+      await page.route('**/host/providers', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as { providers: unknown[]; models: unknown[] };
+        const planShown = state.signedIn || state.expired === true;
+        return route.fulfill({
+          response,
+          json: {
+            ...body,
+            providers: planShown
+              ? [
+                  ...body.providers,
+                  { name: 'chatgpt', hasKey: false, configured: false, connected: state.signedIn },
+                ]
+              : body.providers,
+            models: planShown
+              ? [
+                  ...body.models,
+                  {
+                    provider: 'chatgpt',
+                    model: 'gpt-5',
+                    aliases: [],
+                    contextWindowTokens: 128_000,
+                    maxOutputTokens: 16_384,
+                    streaming: true,
+                    tools: true,
+                    structuredOutput: true,
+                    images: false,
+                    off: false,
+                  },
+                ]
+              : body.models,
+          },
+        });
+      });
       await page.route('**/host/chatgpt/sign-in*', (route) => {
         if (route.request().method() === 'DELETE') {
-          expect(new URL(route.request().url()).searchParams.get('attempt')).toBe(attemptId);
+          expect(new URL(route.request().url()).searchParams.get('attempt')).toBe(
+            state.attempt?.id,
+          );
           state = {
             signedIn: false,
             pending: false,
-            attempt: { id: attemptId, outcome: 'failed' },
+            attempt: { id: state.attempt?.id ?? '', outcome: 'failed' },
           };
           return route.fulfill({ json: {} });
         }
+        const attemptId = `fixture-attempt-${String(++attemptNumber)}`;
         state = { ...state, pending: true, attempt: { id: attemptId, outcome: 'pending' } };
         return route.fulfill({
           json: {
@@ -1350,10 +1387,12 @@ test.describe('ChatGPT plan in Models settings', () => {
         signedIn: true,
         email: 'ada@example.test',
         planUse: 'granted',
-        attempt: { id: attemptId, outcome: 'completed' },
+        attempt: { id: state.attempt?.id ?? '', outcome: 'completed' },
       };
       await expect(row).toContainText('ada@example.test');
       await expect(row).toContainText('GPT models on your ChatGPT plan');
+      await expect(row.getByText('ChatGPT sign-in didn’t finish. Try again.')).toHaveCount(0);
+      await expect(page.locator('tr[data-model="chatgpt/gpt-5"]')).toBeVisible();
       await captureForDesignReview(page, {
         route: ROUTE,
         state: 'chatgpt-signed-in',

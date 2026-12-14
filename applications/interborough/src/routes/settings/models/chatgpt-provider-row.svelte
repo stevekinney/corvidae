@@ -64,6 +64,7 @@
     untrack(() => {
       active = undefined;
       if (attempt.outcome === 'completed') {
+        failure = '';
         refreshModels();
         void showToast('Signed in to ChatGPT');
       } else {
@@ -181,7 +182,7 @@
   });
 </script>
 
-<GroupedListItem data-provider="openai" {actions}>
+<GroupedListItem data-provider="openai" {actions} actionsTogether>
   {#snippet title()}OpenAI{/snippet}
   {#snippet subtitle()}
     {#if pending}
@@ -199,8 +200,10 @@
         labelVisible
       />
       <span class="account">
-        {current?.email ? `Signed in as ${current.email}. ` : ''}Agents can’t run on this account’s
-        ChatGPT plan.
+        {current?.email ? `Signed in as ${current.email}. ` : ''}
+        {current?.issue === 'not-eligible'
+          ? 'This account’s plan is unavailable for agent runs.'
+          : 'Plan use wasn’t granted, so agents can’t run on this ChatGPT plan.'}
       </span>
     {:else if limited}
       <StatusDot status="warning" label="Plan limit reached" labelVisible />
@@ -237,6 +240,6 @@
     overflow-wrap: anywhere;
   }
   .failure {
-    color: var(--cinder-text-danger);
+    color: var(--cinder-status-danger-text);
   }
 </style>

@@ -421,6 +421,17 @@
       justify-content: flex-start;
     }
 
+    .cinder-grouped-list-item--actions .cinder-grouped-list-item__actions--together {
+      flex-wrap: nowrap;
+    }
+
+    .cinder-grouped-list-item__actions--together > .cinder-button {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
     .cinder-grouped-list-item:where(
         :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
       )
