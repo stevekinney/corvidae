@@ -1,5 +1,5 @@
 import { $ } from 'bun';
-import { appendFile, mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
@@ -1392,7 +1392,7 @@ try {
         import { ok, strictEqual } from 'node:assert';
         import { ChatgptSignInError, createChatgptSignIn, hostRecordKey } from '@lostgradient/chatgpt-sign-in';
         strictEqual(typeof createChatgptSignIn, 'function');
-        strictEqual(typeof hostRecordKey, 'function');
+        strictEqual(typeof hostRecordKey, 'string');
         ok(new ChatgptSignInError('store_failed', 'release smoke') instanceof Error);
       `,
       testing: `
@@ -1456,12 +1456,14 @@ try {
     `,
     );
     // Miniflare resolves the Worker's module path against the working directory, and the verifier
-    // runs from the repository while this consumer sits outside it.
+    // runs from the repository while this consumer sits outside it. The temporary directory is a
+    // symbolic link on macOS, so the Worker's path is the real one the working directory reports.
     const workingDirectory = process.cwd();
-    process.chdir(consumer);
+    const realConsumer = await realpath(consumer);
+    process.chdir(realConsumer);
     try {
       const answer = await withWorker(
-        { entry: join(consumer, 'worker.ts') },
+        { entry: join(realConsumer, 'worker.ts') },
         async ({ dispatchFetch }) => (await dispatchFetch('https://example.test/')).json(),
       );
       if (JSON.stringify(answer) !== JSON.stringify({ signIn: 'function', store: 'function' })) {
