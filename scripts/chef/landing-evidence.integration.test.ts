@@ -1742,6 +1742,9 @@ test.each([
   [false, false],
   [true, true],
   [false, true],
+  // The button is exactly moved, not edited: the gate asks a witness for the edited component only.
+  [true, 'moved'],
+  [false, 'moved'],
 ] as const)('lands reviewed structural evidence (added=%s, mixed=%s)', async (added, mixed) => {
   const comparison = withComparisonArtifacts();
   try {
@@ -1749,14 +1752,19 @@ test.each([
     const slug = 'segmented-control';
     const component = `components/cinder/src/components/${slug}/`;
     const fixturePath = `${component}${slug}-fixtures.ts`;
+    const moved = mixed === 'moved';
+    const button = 'components/cinder/src/components/button/button.svelte';
+    const buttonMoved = 'components/cinder/src/components/button/button-moved.svelte';
     const paths = [
       mixed ? `${component}${slug}.svelte` : fixturePath,
-      ...(mixed ? ['components/cinder/src/components/button/button.svelte'] : []),
+      ...(mixed && !moved ? [button] : []),
     ].toSorted();
+    // The Git diff lists both sides of the move, which the gate leaves out of the interface paths.
+    const diffPaths = moved ? [...paths, button, buttonMoved].toSorted() : paths;
     const status = added ? 'added' : 'removed';
     const viewport = `${slug}/primary.png`;
     const selected = captureScope(baseline, head, paths);
-    const common = mixed ? ['button'] : [];
+    const common = mixed && !moved ? ['button'] : [];
     const fixtureComponentSlugs = [...common, slug];
     const run = (sha: string, scope: string[]) =>
       scope.length === 0
@@ -1818,7 +1826,18 @@ test.each([
         ? { [fixturePath]: hasFixture ? VALID_FIXTURE : "export const helper = 'Café';" }
         : {}),
     });
+    const names = (list: string[]) => ({
+      code: 0,
+      stdout: list.map((entry) => `${entry}\0`).join(''),
+      stderr: '',
+    });
     const overrides = {
+      ...(moved
+        ? {
+            ...changedAnswer(baseline, head, diffPaths, [[button, buttonMoved]]),
+            [`diff --name-only -z --no-renames ${baseline} ${head}`]: names(diffPaths),
+          }
+        : {}),
       [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
       [`ls-tree -r --name-only -z ${head}`]: tree(added || !mixed),
       [`ls-tree -r --name-only -z ${baseline}`]: tree(!added || !mixed),

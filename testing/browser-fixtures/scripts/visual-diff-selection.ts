@@ -9,6 +9,7 @@ import { interfacePaths } from '../../../scripts/chef/landing-plan.ts';
 import { defaultRunner, type Runner } from '../../../scripts/chef/process-runner.ts';
 import {
   concreteFixtureSlugs,
+  plannedFixtureSlugs,
   type EvidencePlan,
 } from '../../../scripts/chef/verification-plan.ts';
 import { componentSlug } from './visual-diff.ts';
@@ -150,7 +151,7 @@ export function planFixtureComparison(
   base: string,
   head: string,
   components: string,
-  plan: Pick<EvidencePlan, 'full_run_rules' | 'fixture_slugs'>,
+  plan: Pick<EvidencePlan, 'full_run_rules'>,
   runner: Runner,
 ) {
   const slugs = [
@@ -181,7 +182,9 @@ export function planFixtureComparison(
   const changedInterfacePaths = interfacePaths(changed).toSorted();
   const wildcard = plan.full_run_rules.some(({ rule }) => rule.includes('fixture slug'));
   const concrete = concreteFixtureSlugs(changed, available);
-  const required = new Set(wildcard ? concrete : [...plan.fixture_slugs, ...concrete]);
+  // The plan's own slugs came from every changed path, a moved one included, so plan from the
+  // move-narrowed paths the gate checks instead.
+  const required = new Set(wildcard ? concrete : plannedFixtureSlugs(changed, available));
   const shared = changedInterfacePaths.some(
     (path) =>
       path.startsWith('components/') && concreteFixtureSlugs([path], available).length === 0,
