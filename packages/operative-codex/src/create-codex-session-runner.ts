@@ -197,9 +197,11 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
           const result = await turn.result;
           await steering;
           if (reply !== undefined) {
+            const text = reply;
+            reply = undefined;
             yield {
               type: 'message',
-              text: reply,
+              text,
               ...(result.status === 'completed'
                 ? { forkPoint: { threadId: thread.id, lastTurnId: turn.id } }
                 : {}),
@@ -212,6 +214,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
             throw new Error(`Codex ended the turn with status ${result.status}.`);
           }
         } catch (error) {
+          if (reply !== undefined) yield { type: 'message', text: reply };
           throw steeringFailure ?? error;
         } finally {
           input.signal.removeEventListener('abort', stop);
