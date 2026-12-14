@@ -85,6 +85,35 @@ export function codexDelegationAgent(bureau: () => Host['bureau'], workspace: st
           ),
           closing.promise,
         ]);
+        const write = {
+          type: 'fileChange',
+          id: 'draft-update',
+          changes: [
+            {
+              path: 'draft.txt',
+              kind: { type: 'update', move_path: null },
+              diff: '@@ -1 +1 @@\n-unreviewed draft\n+reviewed draft',
+            },
+          ],
+          status: 'inProgress',
+        } satisfies ThreadItem;
+        yield {
+          method: 'item/started',
+          params: { item: write, threadId, turnId, startedAtMs: Date.now() },
+        };
+        await Promise.race([
+          options.approvals?.fileChange?.(
+            {
+              threadId,
+              turnId,
+              itemId: write.id,
+              startedAtMs: Date.now(),
+              reason: 'Save the revised draft.',
+            },
+            { requestId: 'codex-proof-file-approval' },
+          ),
+          closing.promise,
+        ]);
       }
 
       return {

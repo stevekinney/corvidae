@@ -2393,7 +2393,9 @@
             subject:
               review.child.action === 'command'
                 ? `Asked to run ${review.child.command ?? 'a command'}`
-                : 'Asked to change files',
+                : review.child.changes?.length === 1
+                  ? `Asked to change ${review.child.changes[0]?.path ?? 'a file'}`
+                  : 'Asked to change files',
             href: router.href(`/reviews?review=${encodeURIComponent(inboxKey(review))}`),
           },
         ];

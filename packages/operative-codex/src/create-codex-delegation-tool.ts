@@ -336,12 +336,13 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
                 reason: request.reason ?? undefined,
               }),
             ),
-          fileChange: async (request, { requestId }) =>
+          fileChange: async (request, { requestId, fileChange }) =>
             decisionOf(
               await ask({
                 requestId: String(requestId),
                 action: 'file-change',
                 cwd: request.grantRoot ?? directory,
+                ...fileChange,
                 reason: request.reason ?? undefined,
               }),
             ),

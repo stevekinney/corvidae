@@ -25,6 +25,7 @@
   import { choiceButtons } from './choice-buttons.ts';
   import type { ReviewOutcome } from './review-outcome.ts';
   import ReviewResolution from './review-resolution.svelte';
+  import CodexFileChangePreview from './codex-file-change-preview.svelte';
   import ReviewSource from './review-source.svelte';
 
   interface QuestionPaneProps {
@@ -81,7 +82,7 @@
       tool={{ name: codex.cwd ?? 'the working folder', risk: 'medium' }}
       toolPrefix={codex.action === 'command'
         ? 'It wants to run a command in'
-        : 'It wants to change files in'}
+        : `It wants to change ${codex.fileCount === undefined ? 'files' : codex.fileCount === 1 ? '1 file' : `${codex.fileCount} files`} in`}
       operation={codex.action === 'command'
         ? {
             kind: 'command',
@@ -103,7 +104,10 @@
         if (decision === 'approve' || decision === 'deny') onAnswer({ decision, note: reason });
       }}
     >
-      {#snippet context()}<ReviewSource {review} {waiting} />{/snippet}
+      {#snippet context()}
+        <ReviewSource {review} {waiting} />
+        <CodexFileChangePreview changes={codex.changes} fileCount={codex.fileCount} />
+      {/snippet}
     </ApprovalCard>
   {:else}
     <div class="ib-review-detail__content">

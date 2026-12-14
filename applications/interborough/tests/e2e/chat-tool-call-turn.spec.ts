@@ -442,6 +442,22 @@ for (const width of [375, 1280]) {
         reviewPage.getByRole('heading', { name: `Run ${CODEX_REVIEW_COMMAND}?`, exact: true }),
       ).toBeVisible();
       await reviewPage.getByRole('button', { name: 'Deny', exact: true }).click();
+      await expect(child.getByText('Asked to change draft.txt')).toBeVisible();
+      const fileReview = await review.getAttribute('href');
+      if (fileReview === null) throw new Error('The file review has no address.');
+      await resizeAndSettle(reviewPage, { width, height: 900 });
+      await reviewPage.goto(new URL(fileReview, E2E_BASE_URL).href);
+      await expect(
+        reviewPage.getByRole('heading', { name: 'Change draft.txt?', exact: true }),
+      ).toBeVisible();
+      await expect(reviewPage.getByText('unreviewed draft', { exact: true })).toBeVisible();
+      await expect(reviewPage.getByText('reviewed draft', { exact: true })).toBeVisible();
+      await captureForDesignReview(reviewPage, {
+        route: '/reviews',
+        state: 'codex file change approval',
+        source: SOURCE,
+      });
+      await reviewPage.getByRole('button', { name: 'Deny', exact: true }).click();
       await expect(child.getByText('Finished', { exact: true })).toBeVisible();
       await expect(page.getByText(/"untrusted":/)).toHaveCount(0);
       await expect(child.getByText('1 command, 1 file change')).toBeVisible();
