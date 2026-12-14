@@ -108,13 +108,13 @@ function fake(
 describe('deriveInputs', () => {
   test('reads components, specs and the busiest workspace of unit files from the diff', () => {
     const inputs = deriveInputs([
-      'components/cinder/src/components/approval-card/approval-card.svelte',
-      'components/cinder/src/components/not-fixtured/x.svelte',
+      'components/core/src/components/approval-card/approval-card.svelte',
+      'components/core/src/components/not-fixtured/x.svelte',
       'testing/browser-fixtures/src/fixtures/terminal.svelte',
       'testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts',
       'applications/interborough/tests/e2e/chat-responsive.spec.ts',
-      'components/cinder/src/components/approval-card/approval-card.test.ts',
-      'components/cinder/src/components/table/table.test.ts',
+      'components/core/src/components/approval-card/approval-card.test.ts',
+      'components/core/src/components/table/table.test.ts',
       'packages/armorer/src/a.test.ts',
       'README.md',
     ]);
@@ -125,7 +125,7 @@ describe('deriveInputs', () => {
       isolatedLanes: [],
       unitLanes: [
         {
-          workspace: 'components/cinder',
+          workspace: 'components/core',
           paths: [
             'src/components/approval-card/approval-card.test.ts',
             'src/components/table/table.test.ts',
@@ -213,7 +213,7 @@ describe('unit lanes', () => {
           paths: ['src/a.test.ts', 'src/b.test.ts'],
           full: false,
         },
-        { workspace: 'components/cinder', paths: ['src/api-contract.test.ts'], full: false },
+        { workspace: 'components/core', paths: ['src/api-contract.test.ts'], full: false },
       ],
     };
     const { inputs, undispatchable } = inputsFromPlan(plan);
@@ -225,7 +225,7 @@ describe('unit lanes', () => {
         paths: ['src/a.test.ts', 'src/b.test.ts'],
         config: './bunfig.ui.toml',
       },
-      { workspace: 'components/cinder', paths: ['src/api-contract.test.ts'], config: '' },
+      { workspace: 'components/core', paths: ['src/api-contract.test.ts'], config: '' },
     ]);
     const command = buildCommand('b', inputs);
     const sent = command.find((value) => value.startsWith('unit_lanes='));
@@ -235,9 +235,9 @@ describe('unit lanes', () => {
   test('a lane that wants its whole suite, or a workspace the workflow cannot enter, is undispatchable', () => {
     const whole = inputsFromPlan({
       ...planOf([]),
-      unit_tests: [{ workspace: 'components/cinder', paths: [], full: true }],
+      unit_tests: [{ workspace: 'components/core', paths: [], full: true }],
     });
-    expect(whole.undispatchable).toEqual(['components/cinder: its whole suite']);
+    expect(whole.undispatchable).toEqual(['components/core: its whole suite']);
     const outside = inputsFromPlan({
       ...planOf([]),
       unit_tests: [{ workspace: 'tools/elsewhere', paths: ['a.test.ts'], full: false }],
@@ -287,7 +287,7 @@ describe('unit lanes', () => {
     );
     const fitted = fitUnitLanes([
       {
-        workspace: 'components/cinder',
+        workspace: 'components/core',
         paths: [...paths, 'root.test.ts', 'test/a.test.ts'],
         config: '',
       },
@@ -308,7 +308,7 @@ describe('unit lanes', () => {
 });
 
 describe('validateInputs unit lanes', () => {
-  const cinderPath = 'components/cinder/src/api-contract.test.ts';
+  const cinderPath = 'components/core/src/api-contract.test.ts';
   const validate = (workspace: string, paths: string[]) =>
     validateInputs(
       {
@@ -318,15 +318,15 @@ describe('validateInputs unit lanes', () => {
         unitLanes: [{ workspace, paths, config: '' }],
         isolatedLanes: [],
       },
-      fake([], [...paths, 'components/cinder/package.json', `components/cinder/${paths[0]}`])
+      fake([], [...paths, 'components/core/package.json', `components/core/${paths[0]}`])
         .dependencies,
     );
 
   test('a root lane path that lives in another workspace names the lane it belongs to', () => {
     const problems = validate('.', [cinderPath]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("belongs to the workspace 'components/cinder'");
-    expect(problems[0]).toContain("'components/cinder' lane");
+    expect(problems[0]).toContain("belongs to the workspace 'components/core'");
+    expect(problems[0]).toContain("'components/core' lane");
   });
 
   test('root scripts tests and the groom tests the root runs stay valid on the root lane', () => {
@@ -335,7 +335,7 @@ describe('validateInputs unit lanes', () => {
   });
 
   test('the same path on its own workspace lane stays valid', () => {
-    expect(validate('components/cinder', ['src/api-contract.test.ts'])).toEqual([]);
+    expect(validate('components/core', ['src/api-contract.test.ts'])).toEqual([]);
   });
 });
 
@@ -383,22 +383,22 @@ describe('run', () => {
     const changed = [
       'scripts/chef/a.test.ts',
       'applications/interborough/src/application/b.test.ts',
-      'components/cinder/src/components/table/table.test.ts',
+      'components/core/src/components/table/table.test.ts',
     ];
     const { dependencies } = fake(changed, [
       'scripts/chef/a.test.ts',
       'applications/interborough/package.json',
       'applications/interborough/./bunfig.ui.toml',
       'applications/interborough/src/application/b.test.ts',
-      'components/cinder/package.json',
-      'components/cinder/src/components/table/table.test.ts',
+      'components/core/package.json',
+      'components/core/src/components/table/table.test.ts',
     ]);
     const parsed = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
     expect(parsed.requiresFullRun).toBe(false);
     expect(parsed.inputs.unitLanes.map((lane: { workspace: string }) => lane.workspace)).toEqual([
       '.',
       'applications/interborough',
-      'components/cinder',
+      'components/core',
     ]);
     const sent = parsed.command.find((value: string) => value.startsWith('unit_lanes='));
     expect(JSON.parse(sent.slice('unit_lanes='.length))).toEqual(parsed.inputs.unitLanes);
@@ -423,7 +423,7 @@ describe('run', () => {
   test('an explicit selection names no plan: it carries no digest, so landing never counts it', () => {
     const { dependencies } = fake(
       [],
-      ['components/cinder/package.json', 'components/cinder/src/a.test.ts'],
+      ['components/core/package.json', 'components/core/src/a.test.ts'],
     );
     const parsed = JSON.parse(
       run(
@@ -431,7 +431,7 @@ describe('run', () => {
           '--dry-run',
           '--json',
           '--unit-workspace',
-          'components/cinder',
+          'components/core',
           '--unit-path',
           'src/a.test.ts',
         ],
@@ -517,7 +517,7 @@ describe('run', () => {
   test('--json with no inputs prints { ref, inputs, command, requiresFullRun } from the plan', () => {
     const { dependencies } = fake([
       'packages/bureau/src/http/__fixtures__/wire-golden/local.openrpc.json',
-      'components/cinder/src/components/description-list/description-list.svelte',
+      'components/core/src/components/description-list/description-list.svelte',
     ]);
     const parsed = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
     expect(Object.keys(parsed).toSorted()).toEqual([
@@ -580,8 +580,8 @@ describe('run', () => {
 
   test('a plan that requires a full run dispatches main.yml, and says so in text and JSON', () => {
     for (const changed of [
-      ['components/cinder/src/components/description-list/description-list.svelte'],
-      ['components/cinder/src/tokens/sets/colors.tokens.json'],
+      ['components/core/src/components/description-list/description-list.svelte'],
+      ['components/core/src/tokens/sets/colors.tokens.json'],
       ['packages/weft/src/worker/protocol.ts'],
     ]) {
       const { dependencies, calls } = fake(changed);
@@ -708,7 +708,7 @@ describe('run', () => {
 
   test('explicit inputs report the whole-suite flag too, yet still dispatch targeted-checks.yml', () => {
     const { dependencies, calls } = fake([
-      'components/cinder/src/components/description-list/description-list.svelte',
+      'components/core/src/components/description-list/description-list.svelte',
     ]);
     const json = JSON.parse(
       run(['--dry-run', '--json', '--fixture-components', 'terminal'], dependencies).output,
@@ -829,8 +829,8 @@ describe('run', () => {
       [],
       [
         'applications/interborough/tests/e2e/a.spec.ts',
-        'components/cinder/package.json',
-        'components/cinder/src/a.test.ts',
+        'components/core/package.json',
+        'components/core/src/a.test.ts',
       ],
     );
     const result = run(
@@ -841,7 +841,7 @@ describe('run', () => {
         '--e2e-spec',
         'tests/e2e/a.spec.ts',
         '--unit-workspace',
-        'components/cinder',
+        'components/core',
         '--unit-path',
         'src/a.test.ts',
       ],
@@ -849,7 +849,7 @@ describe('run', () => {
     );
     expect(result.output).toContain('e2e_specs=tests/e2e/a.spec.ts');
     expect(result.output).toContain(
-      `unit_lanes=[{"workspace":"components/cinder","paths":["src/a.test.ts"],"config":""}]`,
+      `unit_lanes=[{"workspace":"components/core","paths":["src/a.test.ts"],"config":""}]`,
     );
   });
 

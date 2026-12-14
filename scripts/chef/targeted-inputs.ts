@@ -197,7 +197,7 @@ export function validateInputs(
       (!WORKSPACE.test(lane.workspace) || !dependencies.exists(`${lane.workspace}/package.json`))
     ) {
       problems.push(
-        `Unit workspace '${lane.workspace}' must be a workspace folder such as components/cinder.`,
+        `Unit workspace '${lane.workspace}' must be a workspace folder such as components/core.`,
       );
       continue;
     }

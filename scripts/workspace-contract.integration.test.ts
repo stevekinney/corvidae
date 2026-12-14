@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import ts from 'typescript';
 
-import { CINDER_GENERATED_OUTPUTS } from '../components/cinder/scripts/ensure-cinder-generated.ts';
+import { CINDER_GENERATED_OUTPUTS } from '../components/core/scripts/ensure-cinder-generated.ts';
 import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { type PluginManifest, pluginDependencyViolations } from './plugin-dependency-rules.ts';
 import {
@@ -17,7 +17,7 @@ import {
 import { isMetadataExport, sourceExportViolations } from './workspace-exports';
 
 const root = join(import.meta.dir, '..');
-const componentLibraries = ['cinder', 'chat', 'editor', 'terminal'];
+const componentLibraries = ['core', 'chat', 'editor', 'terminal'];
 const verificationLibraries = ['testing', 'evaluation', 'workerd'];
 /**
  * The private host of the root browser fixtures. It has no README or `scripts` field of its own:
@@ -64,7 +64,7 @@ const libraries = [
   'lifecycle',
   'bungalow',
   'weft',
-  'cinder',
+  'core',
   'chat',
   'editor',
   'markdown',
@@ -83,6 +83,8 @@ const libraries = [
 const unscopedWorkspaceNames = new Set(['armorer', 'conversationalist']);
 function publicWorkspaceName(directoryName: string): string {
   if (directoryName === 'workerd') return '@lostgradient/workerd-testing';
+  // `components/core` keeps the package name `@lostgradient/cinder` (COR-2082).
+  if (directoryName === 'core') return '@lostgradient/cinder';
   return unscopedWorkspaceNames.has(directoryName)
     ? directoryName
     : `@lostgradient/${directoryName}`;
@@ -655,7 +657,7 @@ describe('internal workspace architecture', () => {
       // its `types` condition names the `.d.ts` its `types` script emits (COR-2076).
       const isComponentLibrary = componentLibraries.includes(library);
       const sourceExports = { ...manifest.exports };
-      if (library === 'cinder') {
+      if (library === 'core') {
         const utilitiesTarget = './src/styles/token-utilities.css';
         expect(sourceExports['./utilities.css']).toBe(utilitiesTarget);
         // The stylesheet is generated and can be absent in a fresh checkout.
@@ -686,9 +688,9 @@ describe('internal workspace architecture', () => {
         // publishes, and releases nothing.
         if (library === 'evaluation' && command === 'release-gate') continue;
         // Cinder's `design-system:build` and `design-system:url` generate and locate the Claude
-        // Design system artifact under `tmp/` (components/cinder/README.md "Design system"); they
+        // Design system artifact under `tmp/` (components/core/README.md "Design system"); they
         // build no package output and publish nothing from the workspace.
-        if (library === 'cinder' && command.startsWith('design-system:')) continue;
+        if (library === 'core' && command.startsWith('design-system:')) continue;
         // `release:check` is the pre-release sweep of documentation and published-surface checks
         // (COR-2370); it packs, publishes, and releases nothing.
         if (command === 'release:check') continue;

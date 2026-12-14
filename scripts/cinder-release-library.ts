@@ -14,6 +14,16 @@ export type ExportTarget =
       default: string;
     };
 
+/**
+ * The workspace directory each Cinder-family release packs. It is a table because a directory is
+ * not its package's short name: `@lostgradient/cinder` lives in `components/core`.
+ */
+export const releaseWorkspaceDirectories = {
+  cinder: 'components/core',
+  editor: 'components/editor',
+  chat: 'components/chat',
+} as const;
+
 /** Where the stripped-TypeScript library lives in a packed release, beside `dist` and `src`. */
 const libraryDirectory = './lib/';
 

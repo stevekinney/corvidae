@@ -52,7 +52,7 @@ describe('title snippet JSON schemas', () => {
       const schema = generateSchemaForComponent({
         typesFilePath: join(
           import.meta.dir,
-          `../../../components/cinder/src/components/${component}/${component}.types.ts`,
+          `../../../components/core/src/components/${component}/${component}.types.ts`,
         ),
         componentName: component,
       }).schema;
@@ -70,7 +70,7 @@ describe('run-step-timeline generated schema', () => {
   const schema = generateSchemaForComponent({
     typesFilePath: join(
       import.meta.dir,
-      '../../../components/cinder/src/components/run-step-timeline/run-step-timeline.types.ts',
+      '../../../components/core/src/components/run-step-timeline/run-step-timeline.types.ts',
     ),
     componentName: 'run-step-timeline',
   }).schema;
@@ -171,7 +171,7 @@ describe('run-step-timeline generated schema', () => {
       ...readFileSync(
         join(
           import.meta.dir,
-          '../../../components/cinder/src/components/run-step-timeline/run-step-timeline.types.ts',
+          '../../../components/core/src/components/run-step-timeline/run-step-timeline.types.ts',
         ),
         'utf8',
       ).matchAll(/^export type RunStep = \{([\s\S]*?)^\};/gm),
@@ -243,7 +243,7 @@ describe('schedule-builder generated schema', () => {
   const schema = generateSchemaForComponent({
     typesFilePath: join(
       import.meta.dir,
-      '../../../components/cinder/src/components/schedule-builder/schedule-builder.types.ts',
+      '../../../components/core/src/components/schedule-builder/schedule-builder.types.ts',
     ),
     componentName: 'schedule-builder',
   }).schema;

@@ -304,7 +304,7 @@ test('keeps pinned, failed, incomplete, and wrong-tree evidence blocking', async
 });
 
 const UI_PATH = 'applications/interborough/src/routes/schedules/page.svelte';
-const SHARED_PATHS = ['components/cinder/src/button.ts', 'components/cinder/src/input.ts'];
+const SHARED_PATHS = ['components/core/src/button.ts', 'components/core/src/input.ts'];
 
 function withComparisonArtifacts(evidenceHead?: string) {
   const { request, state } = loadedVerification();
@@ -396,8 +396,8 @@ test('a head whose only interface changes are identical moves needs no compariso
   const base = 'a'.repeat(40);
   const head = 'b'.repeat(40);
   const moved = [
-    ['components/cinder/src/button.ts', 'components/core/src/button.ts'],
-    ['components/cinder/src/input.ts', 'components/core/src/input.ts'],
+    ['components/predecessor/src/button.ts', 'components/core/src/button.ts'],
+    ['components/predecessor/src/input.ts', 'components/core/src/input.ts'],
   ] as const;
   const paths = moved.flat();
   const answers = changedAnswer(base, head, paths, moved);
@@ -1510,7 +1510,7 @@ test('lands the real Health visual plan without importing behavioral-only specif
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test.each([
   [SHARED_PATHS[0]!, true],
-  ['components/cinder/src/components/button/button.svelte', false],
+  ['components/core/src/components/button/button.svelte', false],
 ] as const)(
   'requires exact, nonempty and symmetric fixture evidence for %s',
   async (path, shared) => {
@@ -1750,11 +1750,11 @@ test.each([
   try {
     const { baseline, head } = comparison;
     const slug = 'segmented-control';
-    const component = `components/cinder/src/components/${slug}/`;
+    const component = `components/core/src/components/${slug}/`;
     const fixturePath = `${component}${slug}-fixtures.ts`;
     const moved = mixed === 'moved';
-    const button = 'components/cinder/src/components/button/button.svelte';
-    const buttonMoved = 'components/cinder/src/components/button/button-moved.svelte';
+    const button = 'components/core/src/components/button/button.svelte';
+    const buttonMoved = 'components/core/src/components/button/button-moved.svelte';
     const paths = [
       mixed ? `${component}${slug}.svelte` : fixturePath,
       ...(mixed && !moved ? [button] : []),

@@ -6,13 +6,13 @@
  * was built. Cinder's defaults were the largest source of the owner's defects, so Cinder is in scope.
  *
  * The scan is textual, in each `.css` file and each `<style>` block of a `.svelte` file under
- * `components/cinder/src`, `components/chat/src` and `applications/interborough/src`. It reports a
+ * `components/core/src`, `components/chat/src` and `applications/interborough/src`. It reports a
  * `margin`, `margin-*`, `padding`, `padding-*`, `gap`, `row-gap`, `column-gap`, `inset` or `inset-*`
  * declaration whose value holds a px, rem or em length (negative included) other than `0` and
  * `1px`, even one equal to a scale step (so a change to the scale reaches it) and even inside a
  * `calc()` that holds no `--cinder-space-*` token. Percentages, `ch` and `auto` are not reported.
  *
- * The token sources under `components/cinder/src/tokens/` define the scale and are exempt. Only
+ * The token sources under `components/core/src/tokens/` define the scale and are exempt. Only
  * files tracked by git are scanned, so the generated, git-ignored token stylesheet never is.
  *
  * Offenders from before the guard are listed in `scripts/spacing-tokens-allowlist.json`, which only
@@ -24,11 +24,11 @@
 import { lineOf, repositoryRoot, runCountGuard, shorten } from './owner-rule-guard-support';
 
 export const SCANNED_DIRECTORIES = [
-  'components/cinder/src',
+  'components/core/src',
   'components/chat/src',
   'applications/interborough/src',
 ];
-export const EXEMPT_DIRECTORY = 'components/cinder/src/tokens/';
+export const EXEMPT_DIRECTORY = 'components/core/src/tokens/';
 export const ALLOWLIST_PATH = 'scripts/spacing-tokens-allowlist.json';
 
 const PROPERTY = '(?:margin|padding|inset)(?:-[a-z-]+)?|gap|row-gap|column-gap';

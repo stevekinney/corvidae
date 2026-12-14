@@ -184,7 +184,7 @@ describe('the context meter in the page’s words', () => {
       'outline: 1px solid var(--cinder-border-contrast);',
     );
     const tokens = await Bun.file(
-      new URL('../../../../../components/cinder/src/styles/tokens-base.css', import.meta.url),
+      new URL('../../../../../components/core/src/styles/tokens-base.css', import.meta.url),
     ).text();
     expect(tokens).toContain('--cinder-border-contrast:');
   });

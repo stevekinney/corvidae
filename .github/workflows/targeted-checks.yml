@@ -8,7 +8,7 @@
 #     -f fixture_components='approval-card,description-list' \
 #     -f fixture_specs='testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts' \
 #     -f e2e_specs='tests/e2e/chat-responsive.spec.ts tests/e2e/chat-toast-clearance.spec.ts' \
-#     -f unit_lanes='[{"workspace":"components/cinder","paths":["src/components/approval-card"],"config":""}]'
+#     -f unit_lanes='[{"workspace":"components/core","paths":["src/components/approval-card"],"config":""}]'
 #
 # Every input is optional. The `checks` job always runs lint and type-check on the changed
 # workspaces; each other job runs only when its inputs name something. The browser jobs copy

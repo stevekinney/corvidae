@@ -5,7 +5,7 @@
  * bun scripts/generate-component-artifacts.ts                 # the `metadata` task: write .metadata/
  * bun scripts/generate-component-artifacts.ts --check         # in lint: check what is committed
  * bun scripts/generate-component-artifacts.ts --fix           # rewrite the committed generated regions
- * bun ../cinder/scripts/generate-component-artifacts.ts --package-root .   # another package
+ * bun ../core/scripts/generate-component-artifacts.ts --package-root .   # another package
  * ```
  *
  * The default mode is each package's `metadata` Turborepo task. It writes only the ignored

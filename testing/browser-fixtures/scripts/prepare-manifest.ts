@@ -39,7 +39,7 @@ export const manifestCodeInputs: string[] = [
 export const defaultManifestLayout: ManifestLayout = {
   repositoryRoot,
   fixtureRoots: [
-    resolve(componentsDirectory, 'cinder', 'src', 'components'),
+    resolve(componentsDirectory, 'core', 'src', 'components'),
     resolve(componentsDirectory, 'chat', 'src', 'lib', 'components'),
   ],
   sourceRoot: resolve(browserFixturesRoot, 'src'),
