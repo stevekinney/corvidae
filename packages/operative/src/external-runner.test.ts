@@ -240,7 +240,7 @@ describe('createExternalActiveRun', () => {
     expect(aborted.map((event) => event.reason)).toEqual(['stop it']);
   });
 
-  it('appends claimed input as user rows and returns its text once', async () => {
+  it.each([true, false])('promotes claimed input only when accepted (%s)', async (accepted) => {
     const conversation = conversationWithUserTurn('go');
     const claimed: string[][] = [];
     const saved: unknown[] = [];
@@ -257,7 +257,7 @@ describe('createExternalActiveRun', () => {
       {
         name: 'claiming',
         async *runTurn(input) {
-          claimed.push([...(await input.claimInput())]);
+          claimed.push([...(await input.claimInput(async () => accepted))]);
           claimed.push([...(await input.claimInput())]);
           yield { type: 'message', text: 'ok' };
         },
@@ -285,12 +285,17 @@ describe('createExternalActiveRun', () => {
       },
     );
     await run.result;
-    expect(claimed).toEqual([['and this too'], []]);
+    expect(claimed).toEqual([accepted ? ['and this too'] : [], []]);
     const row = conversation.getMessages().find((message) => message.id === 'input-1');
-    expect(row?.role).toBe('user');
-    expect(row?.content).toBe('and this too');
-    expect(saved).toMatchObject([{ sessionId: 'session-g', deliveries: [{ id: 'input-1' }] }]);
-    expect(settled).toHaveLength(1);
+    if (accepted) {
+      expect(row).toMatchObject({ role: 'user', content: 'and this too' });
+      expect(saved).toMatchObject([{ sessionId: 'session-g', deliveries: [{ id: 'input-1' }] }]);
+      expect(settled).toHaveLength(1);
+    } else {
+      expect(row).toBeUndefined();
+      expect(saved).toEqual([]);
+      expect(settled).toEqual([]);
+    }
   });
 
   it('returns no input when it has no gate to claim from', async () => {

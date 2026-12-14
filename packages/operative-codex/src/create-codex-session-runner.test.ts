@@ -1,5 +1,6 @@
 import type { CodexTurnEvent, CodexTurnResult } from '@lostgradient/codex-app-server';
 import type { ExternalTurnInput } from '@lostgradient/operative';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
@@ -58,7 +59,7 @@ function input(overrides: Partial<ExternalTurnInput> = {}): ExternalTurnInput {
   };
 }
 
-function harness() {
+function harness(result: CodexTurnResult = completed()) {
   const calls: string[][] = [];
   const steerReceived = Promise.withResolvers<void>();
   const start: NonNullable<CodexSessionRunnerOptions['start']> = async (options) => {
@@ -82,7 +83,7 @@ function harness() {
           async *[Symbol.asyncIterator]() {
             await steerReceived.promise;
             yield agentReply;
-            done.resolve(completed());
+            done.resolve(result);
           },
         };
       },
@@ -121,7 +122,10 @@ describe('Codex session runner', () => {
     const first = await Array.fromAsync(
       runner().runTurn(
         input({
-          claimInput: async () => ['Read the current entry only.'],
+          claimInput: async (deliver) => {
+            const message = 'Read the current entry only.';
+            return (await deliver?.(message)) === true ? [message] : [];
+          },
         }),
       ),
     );
@@ -148,6 +152,28 @@ describe('Codex session runner', () => {
       ['turn', 'Check the changelog.'],
       ['close'],
     ]);
+  });
+
+  test('keeps a reply from a failed turn without recording a fork point', async () => {
+    const turn = completed().turn;
+    const { runner } = harness({ status: 'failed', turn: { ...turn, status: 'failed' } });
+    const events = runner()
+      .runTurn(
+        input({
+          claimInput: async (deliver) => ((await deliver?.('Carry on.')) ? ['Carry on.'] : []),
+        }),
+      )
+      [Symbol.asyncIterator]();
+    const opening = await events.next();
+    expect(opening.value).toEqual({
+      type: 'state',
+      state: { threadId: 'thread-1' },
+    });
+    const reply = await events.next();
+    expect(reply.value).toEqual({ type: 'message', text: 'Ready.' });
+    expect(await rejectionOf(events.next())).toEqual(
+      new Error('Codex ended the turn with status failed.'),
+    );
   });
 
   test('forks through the selected turn rather than the latest turn in the thread', async () => {

@@ -1350,7 +1350,10 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     guardrails?: readonly OwnerGuardrailCopy[],
   ): AnyRunnableAgent {
     if (definition.codex !== undefined) {
-      const resolved = resolveCodex(definition);
+      const resolved = resolveCodex({
+        ...definition,
+        instructions: renderInstructions(definition.instructions.trim(), documents),
+      });
       if ('code' in resolved) throw new Error(resolved.message);
       const runner = resolved.runner;
       const agent = createExternalAgent({
@@ -1371,6 +1374,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           hash,
           definition,
           resolvedModel: `${descriptor.provider}/${descriptor.model}`,
+          ...(documents.length === 0 ? {} : { referenceDocuments: documents }),
           ...(revision === undefined ? {} : { definitionRevision: revision }),
         });
       }
