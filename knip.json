@@ -154,6 +154,7 @@
         "src/**/*.ts!",
         "!src/**/*.test.ts!",
         "!src/**/*.test-support.ts!",
+        "!src/test-environment-configuration.ts!",
         "!src/protocol/**!"
       ],
       "ignore": ["src/protocol/**"]
