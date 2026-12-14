@@ -228,6 +228,7 @@ export type {
   OperativeEvents,
 } from './events';
 export {
+  EXTERNAL_RUNNER_FORK_POINT,
   OPERATIVE_EXTERNAL_RUNNER,
   createExternalActiveRun,
   createExternalAgent,

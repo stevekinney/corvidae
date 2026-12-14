@@ -3260,6 +3260,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         : createFileAgentRuntime({
             files: createAgentFileCatalog({
               source: options.agentSource,
+              codexFileAgent: options.codexFileAgent,
               reservedIdentifiers: new Set(Object.keys(agentsSnapshot)),
               tools: agentToolCatalog,
               bureauToolNames,
