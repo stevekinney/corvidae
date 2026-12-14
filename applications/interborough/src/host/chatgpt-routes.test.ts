@@ -8,13 +8,13 @@ import { generateEncryptionKey } from '@lostgradient/cryptography';
 import { describe, expect, test } from 'bun:test';
 
 import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
-import { createChatgptPlan, type ChatgptPlan, type ChatgptStatus } from './chatgpt-plan.ts';
+import { createChatgptPlan, type ChatgptPlan } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
 import { authorizeHostRoutes, inventoryHostRoutes } from './host-route-policy.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
 
-const SIGNED_IN: ChatgptStatus = {
+const SIGNED_IN: Awaited<ReturnType<ChatgptPlan['status']>> = {
   available: true,
   pending: false,
   signedIn: true,
@@ -140,7 +140,7 @@ describe('the routes of the ChatGPT plan', () => {
       },
       release: async (_request: Request, _classification: string, response: Response) => response,
     };
-    const guarded = authorizeHostRoutes(routes, refusing as never, allow);
+    const guarded = authorizeHostRoutes(routes, refusing, allow);
 
     expect(inventory.map((entry) => [entry.key, entry.resourceClass])).toEqual([
       ['DELETE /host/chatgpt', 'administrator-shared'],

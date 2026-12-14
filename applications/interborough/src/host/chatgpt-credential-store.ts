@@ -48,13 +48,13 @@ import {
 } from './workspace-secrets.ts';
 
 /** The prefix of the Bungalow secret that holds one store key: `chatgpt-sign-in-<sha256 hex>`. */
-export const CHATGPT_SECRET_PREFIX = 'chatgpt-sign-in-';
+const CHATGPT_SECRET_PREFIX = 'chatgpt-sign-in-';
 
 /** How many times a write is tried again when only the configuration moved. */
 const CONFIGURATION_RETRIES = 3;
 
 /** The Bungalow secret that holds the store key `key`. */
-export function chatgptSecretKey(key: string): string {
+function chatgptSecretKey(key: string): string {
   return `${CHATGPT_SECRET_PREFIX}${sha256HexSync(key)}`;
 }
 

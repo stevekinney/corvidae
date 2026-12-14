@@ -103,13 +103,19 @@ test('signs in through the listener, generates and renews, survives a host resta
     hosts.push(host);
     return host;
   };
-  const status = async (host: Host) =>
-    (await (await fetch(new URL('/host/chatgpt', host.url))).json()) as {
+  const status = async (host: Host) => {
+    const response = await fetch(new URL('/host/chatgpt', host.url));
+    return (await response.json()) as {
       available: boolean;
       signedIn: boolean;
       pending: boolean;
       models: Array<{ slug: string }>;
     };
+  };
+  const signedInNow = async (host: Host): Promise<boolean> => {
+    const current = await status(host);
+    return current.signedIn;
+  };
   const rows = (host: Host) =>
     host.bureau.models.catalog().descriptors.filter((row) => row.provider === 'chatgpt');
   const call = (host: Host) => {
@@ -142,9 +148,17 @@ test('signs in through the listener, generates and renews, survives a host resta
   const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
   const callback = await fetch(`${redirect.origin}${redirect.pathname}?${query}`);
   expect(callback.status).toBe(200);
-  await waitUntil(async () => (await status(first)).signedIn);
-  answers.push(JSON.stringify(await status(first)));
-  expect((await status(first)).models).toEqual([{ slug: 'gpt-5', displayName: 'GPT-5' }]);
+  // The route answers signed in once the account is saved; the list and the rows come after it.
+  await waitUntil(() => rows(first).some((row) => row.availability === 'available'));
+  // The attempt is forgotten once the sign-in has finished everything it does.
+  await waitUntil(async () => {
+    const current = await status(first);
+    return !current.pending;
+  });
+  const signedInStatus = await status(first);
+  answers.push(JSON.stringify(signedInStatus));
+  expect(signedInStatus).toMatchObject({ signedIn: true, pending: false });
+  expect(signedInStatus.models).toEqual([{ slug: 'gpt-5', displayName: 'GPT-5' }]);
   expect(rows(first).map((row) => row.availability)).toEqual(['available']);
 
   // A generate carries the stored token; once the token is in its window, the renewed one.
@@ -177,9 +191,13 @@ test('signs in through the listener, generates and renews, survives a host resta
   expect(JSON.parse(outcome)).toEqual({ revocation: 'confirmed', clearedLocally: true });
   answers.push(outcome);
   expect(issuer.revokedTokens).toHaveLength(1);
-  await waitUntil(async () => !(await status(second)).signedIn);
+  await waitUntil(async () => !(await signedInNow(second)));
   await waitUntil(() => rows(second).every((row) => row.availability === 'unavailable'));
-  await expect(call(second)).rejects.toMatchObject({ kind: 'token-unavailable' });
+  const refused = await call(second).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  expect(refused).toMatchObject({ kind: 'token-unavailable' });
 
   // No answer, and no file of the home, holds a token the issuer issued.
   const texts = [...answers, ...(await filesUnder(home))];

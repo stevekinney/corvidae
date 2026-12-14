@@ -545,17 +545,23 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
   let pluginProviders: readonly ContributedProvider[] = [];
   // Whether each host provider is signed in, as of the last load.
   let hostSignIn: ReadonlyMap<string, boolean> = new Map();
+  // Why the last load left the host providers out, so one stale edit warns once, not on every call.
+  let hostRefusal: string | undefined;
   const load = async (providers: readonly ContributedProvider[]): Promise<LoadedProviders> => {
     const hosted = (options.hostProviders?.() ?? []).filter(
       (host) => !providers.some((provider) => provider.name === host.name),
     );
-    hostSignIn = new Map(hosted.map((host) => [host.name, host.signedIn]));
-    const next = await loadProviders({
-      configurationLocation: location,
-      readConfiguration: () => bungalow.readConfiguration(),
-      readSecret: (key, snapshot) => workspaceSecrets.read(key, snapshot),
-      warn: options.warn,
-      providers: [
+    const loadWith = (offered: readonly ContributedProvider[]) =>
+      loadProviders({
+        configurationLocation: location,
+        readConfiguration: () => bungalow.readConfiguration(),
+        readSecret: (key, snapshot) => workspaceSecrets.read(key, snapshot),
+        warn: options.warn,
+        providers: offered,
+      });
+    let next: LoadedProviders;
+    try {
+      next = await loadWith([
         ...providers,
         ...hosted.map(({ plugin, name, definition, configuration, rows, secretKey }) => ({
           plugin,
@@ -565,8 +571,24 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
           rows,
           secretKey,
         })),
-      ],
-    });
+      ]);
+      hostSignIn = new Map(hosted.map((host) => [host.name, host.signedIn]));
+      hostRefusal = undefined;
+    } catch (error) {
+      if (hosted.length === 0 || !(error instanceof ProviderConfigurationError)) throw error;
+      // The models of a host provider come from a list its vendor controls, so a catalog edit for a
+      // model the list no longer holds is stale through no fault of the plugins' providers: those
+      // load as before, and the host provider waits, offering nothing, until the edit is fixed. A
+      // fault in the plugins' own configuration fails this second load the same way.
+      next = await loadWith(providers);
+      hostSignIn = new Map();
+      if (hostRefusal !== error.message) {
+        hostRefusal = error.message;
+        options.warn(
+          `The ${hosted.map((host) => host.name).join(', ')} models are not offered: ${error.message}`,
+        );
+      }
+    }
     if (options.pluginConfigurations === undefined) return next;
     const configurations = await options.pluginConfigurations();
     return {

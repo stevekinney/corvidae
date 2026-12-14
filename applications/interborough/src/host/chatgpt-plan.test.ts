@@ -23,10 +23,12 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 
 import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
-import { CHATGPT_ACCOUNT_KEY, createChatgptPlan } from './chatgpt-plan.ts';
+import { createChatgptPlan } from './chatgpt-plan.ts';
 import { createProviderManager } from './provider-manager.ts';
 import { memoryHome } from './tool-source-memory-home.test-support.ts';
 
+/** The store key of the account pointer, spelled out: the persisted key is pinned here. */
+const CHATGPT_ACCOUNT_KEY = 'chatgpt-account';
 const START = Date.UTC(2026, 11, 12, 12, 0, 0);
 const MINUTE = 60_000;
 const PLAN_MODELS = [
@@ -85,6 +87,8 @@ afterEach(async () => {
 });
 
 type HarnessOptions = {
+  /** The models the plan lists. */
+  readonly models?: ReadonlyArray<{ slug: string; display_name: string; visibility: string }>;
   /** Wraps the credential store, to make a write fail the way a test says. */
   readonly wrapStore?: (
     store: ReturnType<typeof createChatgptCredentialStore>,
@@ -98,11 +102,11 @@ async function createHarness(options: HarnessOptions = {}) {
   const keys = { current: await generateEncryptionKey() };
   const issuer = await createFakeIssuer({ now });
   const logged: string[] = [];
-  for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+  const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
     spyOn(console, method).mockImplementation((...values: unknown[]) => {
       logged.push(values.map(String).join(' '));
-    });
-  }
+    }),
+  );
 
   // The sign-in package keeps a pending attempt in the store: the verifier is seen here.
   const verifiers: string[] = [];
@@ -138,6 +142,8 @@ async function createHarness(options: HarnessOptions = {}) {
     },
   };
   const modelRequests: Array<string | undefined> = [];
+  /** What the plan's list answers now: a test changes it to play the vendor changing its list. */
+  const listed = { models: [...(options.models ?? PLAN_MODELS)] };
   const lifetime = Promise.withResolvers<void>();
   const listeners: Array<Awaited<ReturnType<typeof startLoopbackListener>>> = [];
   const listenerClosures: string[] = [];
@@ -150,7 +156,7 @@ async function createHarness(options: HarnessOptions = {}) {
         modelRequests.push(
           (init?.headers as Record<string, string> | undefined)?.['Authorization'],
         );
-        return Response.json({ models: PLAN_MODELS });
+        return Response.json({ models: listed.models });
       },
       planClient,
       now,
@@ -222,16 +228,30 @@ async function createHarness(options: HarnessOptions = {}) {
   /** A sign-in, start to finish, through the real listener. */
   async function signInThroughBrowser(): Promise<void> {
     const { authorizationUrl } = await plan.startSignIn();
-    codes.push((await browser(authorizationUrl)).code);
+    const delivered = await browser(authorizationUrl);
+    codes.push(delivered.code);
     await plan.idle();
+  }
+
+  /** What the saved store holds under `key`, without its revision. */
+  async function valueOf(key: string): Promise<unknown> {
+    const stored = await store.read(key);
+    return stored?.value;
+  }
+  async function pending(source: Pick<typeof plan, 'status'> = plan): Promise<boolean> {
+    const status = await source.status();
+    return status.pending;
+  }
+  async function signedIn(): Promise<boolean> {
+    const status = await plan.status();
+    return status.signedIn;
   }
 
   const chatgptRows = () => manager.current().rows.filter((row) => row.provider === 'chatgpt');
   const generate = (model = 'gpt-5') => manager.generateFor({ provider: 'chatgpt', model });
   async function storedToken(): Promise<string> {
-    const pointer = await store.read(CHATGPT_ACCOUNT_KEY);
-    const clientId = (pointer?.value as { clientId: string }).clientId;
-    const record = (await store.read(clientId))?.value as { tokens: { accessToken: string } };
+    const pointer = (await valueOf(CHATGPT_ACCOUNT_KEY)) as { clientId: string };
+    const record = (await valueOf(pointer.clientId)) as { tokens: { accessToken: string } };
     return record.tokens.accessToken;
   }
   async function failure(call: Promise<unknown>): Promise<unknown> {
@@ -283,11 +303,17 @@ async function createHarness(options: HarnessOptions = {}) {
     chatgptRows,
     generate,
     storedToken,
+    valueOf,
+    pending,
+    signedIn,
     failure,
     expectNoSecrets,
+    listed,
+    warnings,
     async close() {
       await plan.close();
       await apiKeyEndpoint.stop(true);
+      for (const spy of consoleSpies) spy.mockRestore();
     },
   };
   harnesses.push(harness);
@@ -301,12 +327,11 @@ describe('signing in (AC3)', () => {
 
     await h.signInThroughBrowser();
 
-    expect((await h.store.read(CHATGPT_ACCOUNT_KEY))?.value).toEqual({
+    expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toEqual({
       version: 1,
       clientId: 'issued-client-1',
     });
-    const record = (await h.store.read('issued-client-1'))?.value as
-      { tokens: unknown } | undefined;
+    const record = (await h.valueOf('issued-client-1')) as { tokens: unknown } | undefined;
     expect(record?.tokens).not.toBeNull();
     // The list was fetched with the access token the sign-in issued, and its hidden model is not a row.
     expect(h.modelRequests).toEqual([`Bearer ${await h.storedToken()}`]);
@@ -336,11 +361,11 @@ describe('signing in (AC3)', () => {
     const rows = h.chatgptRows();
 
     await h.plan.startSignIn();
-    expect((await h.plan.status()).pending).toBe(true);
+    expect(await h.pending()).toBe(true);
     h.lifetime.resolve();
     await h.plan.idle();
 
-    expect((await h.plan.status()).pending).toBe(false);
+    expect(await h.pending()).toBe(false);
     expect(await h.store.read(CHATGPT_ACCOUNT_KEY)).toEqual(pointer);
     expect(await h.store.read('issued-client-1')).toEqual(credential);
     expect(h.chatgptRows()).toEqual(rows);
@@ -358,13 +383,15 @@ describe('signing in (AC3)', () => {
     expect(h.listenerClosures).toEqual(['listener_closed']);
     // The first window's browser finds nothing listening any more.
     expect(await h.browser(first.authorizationUrl).catch(() => 'refused')).toBe('refused');
-    expect((await h.browser(second.authorizationUrl)).status).toBe(200);
+    const delivered = await h.browser(second.authorizationUrl);
+    expect(delivered.status).toBe(200);
     await h.plan.idle();
 
-    expect((await h.plan.status()).signedIn).toBe(true);
+    expect(await h.signedIn()).toBe(true);
     // Only the second attempt registered an account.
     expect(h.issuer.requestsTo('/oauth/token')).toHaveLength(1);
     expect(h.chatgptRows()).toHaveLength(2);
+    h.expectNoSecrets(await h.plan.status());
   });
 
   test('host restart with a pending attempt: nothing pending survives, the old state is refused, and a new start works', async () => {
@@ -389,12 +416,12 @@ describe('signing in (AC3)', () => {
       }).complete(oldCallback),
     );
 
-    expect((await restarted.status()).pending).toBe(false);
+    expect(await h.pending(restarted)).toBe(false);
     expect(refusal).toBeInstanceOf(ChatgptSignInError);
     expect((refusal as ChatgptSignInError).code).toBe('state_unknown');
     const started = await restarted.startSignIn();
     expect(new URL(started.authorizationUrl).searchParams.get('state')).not.toBeNull();
-    expect((await restarted.status()).pending).toBe(true);
+    expect(await h.pending(restarted)).toBe(true);
     await restarted.close();
     h.expectNoSecrets(refusal);
   });
@@ -463,8 +490,12 @@ describe('a credential that stops working (AC3)', () => {
 
     const error = await h.failure(generate(context()));
     await h.plan.idle();
+    const replacedOnce = h.replaced.length;
     const next = await h.failure(h.generate()(context()));
+    await h.plan.idle();
 
+    // A call refused while the plan is already unusable does not touch the catalog again.
+    expect(h.replaced.length).toBe(replacedOnce);
     for (const failed of [error, next]) {
       expect(isOpenAIPlanError(failed)).toBe(true);
       expect(failed).toMatchObject({ kind: 'token-unavailable', retryable: false });
@@ -474,7 +505,7 @@ describe('a credential that stops working (AC3)', () => {
     expect(h.client.calls).toHaveLength(1);
     expect(h.apiKeyRequests).toEqual([]);
     expect(h.chatgptRows().map((row) => row.availability)).toEqual(['unavailable', 'unavailable']);
-    expect((await h.plan.status()).signedIn).toBe(false);
+    expect(await h.signedIn()).toBe(false);
     h.expectNoSecrets(error, next);
   });
 
@@ -520,7 +551,7 @@ describe('a credential that stops working (AC3)', () => {
     const result = await h.plan.signOut();
 
     expect(result).toEqual({ revocation: 'not_confirmed', clearedLocally: false });
-    expect((await h.plan.status()).signedIn).toBe(true);
+    expect(await h.signedIn()).toBe(true);
     expect(h.chatgptRows().map((row) => row.availability)).toEqual(['available', 'available']);
     h.expectNoSecrets(result);
   });
@@ -618,5 +649,91 @@ describe('the rows of the plan (AC6)', () => {
 
     expect(h.plan.hostProviders()[0]?.rows).toHaveLength(2);
     expect(h.chatgptRows().map((row) => row.model)).toEqual(rows.map((row) => row.model));
+  });
+
+  test('a reasoning model of the list maps its effort natively, and sends it', async () => {
+    const h = await createHarness({
+      models: [{ slug: 'o3', display_name: 'o3', visibility: 'list' }],
+    });
+    await h.signInThroughBrowser();
+
+    await h.generate('o3')(
+      context({ steering: { effort: 'high', paused: false, configVersion: 1 } }),
+    );
+
+    expect(h.chatgptRows().map((row) => row.effort.nativeMapping)).toEqual(['native']);
+    expect(h.client.calls[0]?.params['reasoning']).toEqual({ effort: 'high' });
+  });
+});
+
+describe('a sign-in again (decision: one account per home)', () => {
+  test('after a sign-out, signing in reuses the saved account and brings the rows back', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    await h.plan.signOut();
+    expect(h.chatgptRows().map((row) => row.availability)).toEqual(['unavailable', 'unavailable']);
+
+    const { authorizationUrl } = await h.plan.startSignIn();
+    const url = new URL(authorizationUrl);
+    const delivered = await h.browser(authorizationUrl);
+    await h.plan.idle();
+
+    // The pointer names the account the sign-out left, and the issuer is asked about that one.
+    expect(url.searchParams.get('client_id')).toBe('issued-client-1');
+    expect(delivered.status).toBe(200);
+    expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toEqual({
+      version: 1,
+      clientId: 'issued-client-1',
+    });
+    expect(await h.signedIn()).toBe(true);
+    expect(h.chatgptRows().map((row) => row.availability)).toEqual(['available', 'available']);
+    // The URL carries `id_token_hint`, the one issued value a start answer holds: never an access
+    // or a refresh token.
+    const hint = url.searchParams.get('id_token_hint');
+    expect(hint).not.toBeNull();
+    for (const token of h.issuer.issuedTokens) {
+      if (token !== hint) expect(authorizationUrl).not.toContain(token);
+    }
+    h.expectNoSecrets(await h.plan.status());
+  });
+});
+
+describe('a catalog edit for a model the list no longer holds', () => {
+  test('costs the plan its rows, not the other providers theirs, and the edit overrides the limits once the model returns', async () => {
+    const h = await createHarness();
+    h.home.state.configuration = JSON.stringify({
+      catalog: [{ provider: 'chatgpt', model: 'gpt-5', contextWindowTokens: 64_000 }],
+    });
+    await h.signInThroughBrowser();
+    expect(h.chatgptRows().map((row) => [row.model, row.contextWindowTokens])).toEqual([
+      ['gpt-5', 64_000],
+      ['gpt-5-mini', 128_000],
+    ]);
+
+    // The vendor drops gpt-5 from its list: the edit now names nothing.
+    h.listed.models = h.listed.models.filter((model) => model.slug !== 'gpt-5');
+    await h.plan.refresh();
+    await h.manager.reload();
+
+    expect(h.chatgptRows()).toEqual([]);
+    expect(h.manager.current().rows.some((row) => row.provider === 'openai')).toBe(true);
+    expect(() => h.manager.generateFor({ provider: 'openai', model: 'gpt-4.1' })).not.toThrow();
+    expect(
+      h.warnings.filter((warning) => warning.includes('chatgpt models are not offered')),
+    ).toHaveLength(1);
+    // Calls and reloads go on without repeating the warning.
+    await h.manager.reload();
+    expect(
+      h.warnings.filter((warning) => warning.includes('chatgpt models are not offered')),
+    ).toHaveLength(1);
+
+    h.listed.models = [...PLAN_MODELS];
+    await h.plan.refresh();
+    await h.manager.reload();
+
+    expect(h.chatgptRows().map((row) => [row.model, row.contextWindowTokens])).toEqual([
+      ['gpt-5', 64_000],
+      ['gpt-5-mini', 128_000],
+    ]);
   });
 });

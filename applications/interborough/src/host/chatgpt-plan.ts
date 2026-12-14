@@ -38,6 +38,7 @@ import {
   type LoopbackListenerOptions,
 } from '@lostgradient/chatgpt-sign-in/loopback-listener';
 import {
+  OPENAI_REASONING_MODELS,
   createOpenAIResponsesProvider,
   createOpenAIResponsesProviderStream,
   listOpenAIPlanModels,
@@ -58,10 +59,10 @@ import {
 import type { HostContributedProvider } from './provider-manager.ts';
 
 /** The provider's name, which a catalog row's `provider` and an agent file's `model` prefix use. */
-export const CHATGPT_PROVIDER = 'chatgpt';
+const CHATGPT_PROVIDER = 'chatgpt';
 
 /** The store key of the account pointer: the one ChatGPT account of the home. */
-export const CHATGPT_ACCOUNT_KEY = 'chatgpt-account';
+const CHATGPT_ACCOUNT_KEY = 'chatgpt-account';
 
 /** The model whose limits every plan model takes: assumed at or under each plan model's own. */
 const LIMITS_MODEL = 'gpt-4o';
@@ -92,15 +93,18 @@ export class ChatgptUnavailableError extends Error {
 }
 
 /** What `GET /host/chatgpt` answers. No field holds a token. */
-export type ChatgptStatus = {
+type ChatgptStatus = {
   /** False on a remote home, with `reason`. */
   readonly available: boolean;
+  /** Why the plan is not available: a remote home is `deployment`. Absent when it is available. */
   readonly reason?: 'deployment';
   /** Whether a sign-in the host started is waiting for its callback. */
   readonly pending: boolean;
   /** Whether the plan can be used now: signed in, with the plan granted. */
   readonly signedIn: boolean;
+  /** The saved account's email address, when the issuer reported one. */
   readonly email?: string;
+  /** Whether the saved account grants plan use; `not_granted` counts as not signed in. */
   readonly planUse?: Session['planUse'];
   /** The plan's models from the last successful list. */
   readonly models: readonly OpenAIPlanModel[];
@@ -174,7 +178,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 /** The effort a plan row offers, from the same resolver the request uses, so no tier is promised twice. */
 function effortOf(model: string): BackendDescriptor['effort'] {
   const degradesTo = degradationOf((tier) => resolveOpenAIEffort(tier, model));
-  return { portable: portableTiers(degradesTo), nativeMapping: 'unsupported', degradesTo };
+  return {
+    portable: portableTiers(degradesTo),
+    // The same set the request reads: a listed `o3` sends a reasoning effort, a `gpt-5` sends none.
+    nativeMapping: OPENAI_REASONING_MODELS.has(model) ? 'native' : 'unsupported',
+    degradesTo,
+  };
 }
 
 /** The `gpt-4o` row of the Responses endpoint, whose limits and capabilities every plan row takes. */
@@ -188,12 +197,15 @@ function limitsRow(): BackendDescriptor {
 function planRow(model: OpenAIPlanModel, signedIn: boolean, freshness: string): BackendDescriptor {
   const { pricing, modalities, parameterCompatibility, ...base } = limitsRow();
   void pricing;
-  const textOnly = Object.fromEntries(
-    Object.entries(modalities).map(([modality, support]) => [
-      modality,
-      modality === 'text' ? support : { input: false, output: false, sourceForms: [] },
-    ]),
-  ) as unknown as BackendDescriptor['modalities'];
+  const none = { input: false, output: false, sourceForms: [] };
+  const textOnly: BackendDescriptor['modalities'] = {
+    text: modalities.text,
+    image: none,
+    document: none,
+    audio: none,
+    video: none,
+    file: none,
+  };
   return deepFreeze({
     ...base,
     provider: CHATGPT_PROVIDER,
@@ -268,7 +280,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   > {
     const stored = await store.read(CHATGPT_ACCOUNT_KEY);
     if (stored === undefined || !isPlainObject(stored.value)) return undefined;
-    const { version, clientId } = stored.value as Record<string, unknown>;
+    const { version, clientId } = stored.value;
     return version === 1 && typeof clientId === 'string' && clientId !== ''
       ? { clientId, revision: stored.revision }
       : undefined;
@@ -315,9 +327,11 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return token.accessToken;
     } catch (error) {
       if (error instanceof ChatgptSignInError && error.code === 'sign_in_again') {
-        // The credential is no longer usable: the rows say so from the next load on.
+        // The credential is no longer usable: the rows say so from the next load on. A call made
+        // while the plan is already unusable changes nothing, so it does not touch the catalog.
+        const was = usable(session);
         await loadSession();
-        void queueChange();
+        if (usable(session) !== was) void queueChange();
       }
       throw error;
     }
@@ -420,7 +434,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   }
 
   async function idle(): Promise<void> {
-    while (changes.size > 0) await Promise.all([...changes]);
+    while (changes.size > 0) await Promise.all(changes);
   }
 
   return {

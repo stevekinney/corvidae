@@ -24,10 +24,10 @@ import { ChatgptUnavailableError, type ChatgptPlan } from './chatgpt-plan.ts';
 import { unexpectedJsonRouteFailure } from './json-route-failure.ts';
 
 /** The route that reports the plan and signs out of it. */
-export const HOST_CHATGPT_ROUTE = '/host/chatgpt';
+const HOST_CHATGPT_ROUTE = '/host/chatgpt';
 
 /** The route that starts a sign-in. */
-export const HOST_CHATGPT_SIGN_IN_ROUTE = '/host/chatgpt/sign-in';
+const HOST_CHATGPT_SIGN_IN_ROUTE = '/host/chatgpt/sign-in';
 
 type Refuse = (request: Request) => Response | undefined;
 

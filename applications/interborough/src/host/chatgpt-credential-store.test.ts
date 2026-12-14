@@ -5,11 +5,7 @@
 import { decrypt, generateEncryptionKey, sha256HexSync } from '@lostgradient/cryptography';
 import { describe, expect, test } from 'bun:test';
 
-import {
-  CHATGPT_SECRET_PREFIX,
-  chatgptSecretKey,
-  createChatgptCredentialStore,
-} from './chatgpt-credential-store.ts';
+import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
 import { activeFixtureSecret, memoryHome } from './tool-source-memory-home.test-support.ts';
 import { SecretPublicationError, type WorkspaceSecrets } from './workspace-secrets.ts';
 
@@ -27,6 +23,11 @@ async function storeOver(
     ...(options.now === undefined ? {} : { now: options.now }),
   });
   return { home, keys, store };
+}
+
+/** The Bungalow secret of a store key, spelled out: the persisted name is pinned here, not imported. */
+function chatgptSecretKey(key: string): string {
+  return `chatgpt-sign-in-${sha256HexSync(key)}`;
 }
 
 function readOk(result: { ok: boolean; revision?: string }): string {
@@ -93,8 +94,10 @@ describe('the credential store (AC1)', () => {
     const written = await store.write('account', { token: 'one' }, undefined);
 
     expect(written.ok).toBe(true);
-    expect((await store.read('account'))?.value).toEqual({ token: 'one' });
-    expect((await store.read('elsewhere'))?.value).toBe(1);
+    const account = await store.read('account');
+    const elsewhere = await store.read('elsewhere');
+    expect(account?.value).toEqual({ token: 'one' });
+    expect(elsewhere?.value).toBe(1);
   });
 
   test('a configuration that keeps moving is retried three times, then the write throws', async () => {
@@ -155,11 +158,10 @@ describe('the credential store (AC1)', () => {
     expect(copied).toEqual({ value: null, revision: sha256HexSync(first.value) });
     expect(keyGone).toEqual({ value: null, revision: sha256HexSync(first.value) });
     // The same sealed value under the right key still opens: the refusal is about the other key.
-    expect(
-      (await createChatgptCredentialStore({ bungalow: home.bungalow, keys }).read('first'))?.value,
-    ).toEqual({
-      token: 'one',
-    });
+    const rightKey = await createChatgptCredentialStore({ bungalow: home.bungalow, keys }).read(
+      'first',
+    );
+    expect(rightKey?.value).toEqual({ token: 'one' });
     // A damaged record is unreadable too, and a write over it names its revision.
     home.state.versions.set(first.reference.version, 'not json');
     const damaged = await store.read('first');
@@ -172,9 +174,8 @@ describe('the credential store (AC1)', () => {
       await store.write('chatgpt-account', { version: 1, clientId: 'plain-client' }, undefined),
     );
 
-    const secretKey = `${CHATGPT_SECRET_PREFIX}${sha256HexSync('chatgpt-account')}`;
-    expect(chatgptSecretKey('chatgpt-account')).toBe(secretKey);
-    expect(secretKey).toMatch(/^[a-z0-9][a-z0-9-]*$/);
+    const secretKey = chatgptSecretKey('chatgpt-account');
+    expect(secretKey).toMatch(/^chatgpt-sign-in-[0-9a-f]{64}$/);
     const { value } = activeFixtureSecret(home, secretKey);
     const record = JSON.parse(value) as Record<string, unknown>;
 
