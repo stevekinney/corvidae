@@ -235,15 +235,22 @@ export function referenceTotals(plugin: PluginStanding): PluginReferenceTotals {
 /**
  * The usage sentence for a running plugin with consumers.
  */
-export function inUseSentence(plugin: PluginStanding): string | undefined {
+export function inUseSentence(
+  plugin: PluginStanding,
+  agentNames: readonly string[] = [],
+): string | undefined {
   if (plugin.status !== 'running') return undefined;
   const words = PLUGINS_COPY.inUse;
   const title = plugin.descriptor.title;
   const totals = referenceTotals(plugin);
+  const agents =
+    agentNames.length > 0 && agentNames.length >= totals.agents
+      ? agentNames.map((text) => ({ text, one: true }))
+      : totals.agents > 0
+        ? [{ text: PLUGINS_COPY.counts.agents(totals.agents), one: totals.agents === 1 }]
+        : [];
   const counts = [
-    totals.agents > 0
-      ? { text: PLUGINS_COPY.counts.agents(totals.agents), one: totals.agents === 1 }
-      : undefined,
+    ...agents,
     totals.schedules > 0
       ? { text: PLUGINS_COPY.counts.schedules(totals.schedules), one: totals.schedules === 1 }
       : undefined,
