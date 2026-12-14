@@ -34,6 +34,25 @@ try {
 - Environment. The child gets exactly `environment`, or `PATH` and `HOME` only when none is passed; the host's environment is never inherited wholesale.
 - Process ownership. The child leads its own process group; `close()` closes its input, sends SIGTERM to the group and sends SIGKILL after `terminationGraceMilliseconds`. The child is also ended when the parent exits or takes SIGTERM, SIGINT or SIGHUP, and when the parent is killed outright it ends because its input closes.
 
+## Credentials, renewal and time limits
+
+```ts
+const client = await CodexAppServerClient.start({
+  credential: { kind: 'plan-token', token: () => readTokenFromYourStore() },
+});
+// When the host has a renewed token (or a turn came back with isCredentialRejected(result)):
+await client.restart();
+```
+
+- Credential. `credential: { kind: 'plan-token' | 'api-key', token }` runs Codex on a ChatGPT plan's access token or an OpenAI API key. The client asks `token` once for each child it starts and puts the answer only in that child's environment (`ACCESS_TOKEN` or `OPENAI_API_KEY`), never in its arguments, an error or a diagnostic: standard-error text and the exit error's tail show `[redacted]` for it. After `extraArguments` it adds `-c` overrides that select a custom provider (`openai_chatgpt_plan` or `openai_api_key`) reading that variable, so `extraArguments` that set `model_provider` or `model_providers.*` are a `TypeError`. A token function that throws, or returns an empty string or a non-string, fails `start` and `restart` with `CodexCredentialError` before any child starts. The host signs in and renews; the client never does.
+- Codex home. With a credential and no `codexHome`, the client makes a new temporary directory as `CODEX_HOME` (so no user-level Codex configuration, MCP servers or sign-in reach the child), keeps it across restarts and removes it on close. A `codexHome` you pass must exist, becomes `CODEX_HOME` with or without a credential, and is never removed.
+- Account. `client.readAccount()` and `client.readRateLimits()` return what Codex reports. With a credential supplied through the environment, `account` is `null` and `requiresOpenaiAuth` is `false`, and `readRateLimits()` rejects with `CodexRequestError` -32600: Codex does not know the account behind an environment token.
+- Rejection. A rejected token surfaces as a `failed` turn whose `result` still resolves. `isCredentialRejected(result)` is true for a 401 (`"unauthorized"` or a `codexErrorInfo` variant with `httpStatusCode: 401`); renew the token and call `restart()`.
+- Restart. `restart()` asks the token function again (before anything stops), starts a new child on the same `CODEX_HOME`, runs the handshake, ends the old child, and calls `thread/resume` for every thread the client routes. The same `CodexThread` objects keep working, `processId` and `server` name the current child, and `closed` settles only when the client ends. Turns and requests in flight on the old child end with `CodexRestartedError`; requests made while it runs go to the new child after the resumes; concurrent calls share one restart. A token function that fails rejects with `CodexCredentialError` and the old child keeps serving; a new child that fails its handshake ends the client with that error; a thread that cannot be resumed (Codex keeps no rollout for a thread that never ran a turn) fails alone with its `CodexRequestError`, after every thread was tried, and `restart` rejects with the first. `close()` during a restart rejects it with `CodexClientClosedError` and leaves no child. Resume sends only the thread id: the thread's cwd, model and approval settings are whatever Codex restores from its rollout.
+- Time limits. `requestTimeoutMilliseconds` (default 60000) and `RequestOptions.timeoutMilliseconds` bound every request, `initialize` included; an unanswered request rejects with `CodexRequestTimeoutError`, its late response is dropped without a diagnostic, and the client stays usable. A value that is not a positive, finite number is a `TypeError`. A `turn.result` is not bound by it: a turn runs as long as Codex runs it. A request's limit starts when it is made and also covers any wait behind a restart. `restart()` gives the token function the same limit and rejects with `CodexCredentialError` (the timeout as its cause) when it has not settled, leaving the old child serving.
+
+`bun packages/codex-app-server/scripts/live-check.ts --rejected-token < /dev/null` needs no account: it starts Codex on the token `invalid`, runs one turn, and exits 0 only when `isCredentialRejected` is true for it. `--plan-token-file <path>` and `--api-key-file <path>` run a real turn, `restart()`, and a second turn on the same thread with a credential read from that file; run them by hand.
+
 ## Protocol types
 
 `src/protocol/` is the exact output of `codex app-server generate-ts` for the pinned release. Regenerate it, never edit it:

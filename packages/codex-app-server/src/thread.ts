@@ -120,9 +120,14 @@ export class CodexThread {
     return 'unrouted';
   }
 
-  /** Ends every open turn with `error`. */
+  /** Ends every open turn with `error`, and fails the handle for good: later turns throw `error`. */
   failTurns(error: Error): void {
     this.#failure ??= error;
+    this.interruptTurns(error);
+  }
+
+  /** Ends every open turn with `error` and leaves the handle usable, as a restart does. */
+  interruptTurns(error: Error): void {
     for (const turn of this.#turns.values()) turn.fail(error);
     this.#turns.clear();
   }
