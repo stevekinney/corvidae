@@ -20,7 +20,7 @@ export type DiscoveredComponent = {
 };
 
 /** Cinder's package root, the default for every generator stage. */
-export const CINDER_PACKAGE_ROOT = join(import.meta.dir, '../../../components/cinder');
+export const CINDER_PACKAGE_ROOT = join(import.meta.dir, '../../../components/core');
 
 /**
  * Where a component package keeps its component directories: `src/components/` in cinder,

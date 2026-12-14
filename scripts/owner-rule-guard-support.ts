@@ -191,7 +191,7 @@ export function shorten(text: string, length = 120): string {
 
 /**
  * The directories a guard scans, each relative to the repository root. An entry may hold `*`
- * segments (`components/cinder/src/components/*\/examples`), which stand for every directory that
+ * segments (`components/core/src/components/*\/examples`), which stand for every directory that
  * matches, so a guard can scan the examples beside every component without the rest of the package.
  */
 export function expandScannedDirectories(

@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 test('the browser entry registers every component in the Cinder manifest', async ({ page }) => {
   const manifest: { components: { id: string }[] } = JSON.parse(
     await readFile(
-      new URL('../../../components/cinder/.metadata/components.json', import.meta.url),
+      new URL('../../../components/core/.metadata/components.json', import.meta.url),
       'utf8',
     ),
   );

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { publishedBrowserBuildDirectory } from '../applications/interborough/src/host/build-info.ts';
-import { CINDER_GENERATED_OUTPUTS } from '../components/cinder/scripts/ensure-cinder-generated.ts';
+import { CINDER_GENERATED_OUTPUTS } from '../components/core/scripts/ensure-cinder-generated.ts';
 import { HangGuardProgress, spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { linkNodeModules } from './chef/text-guards.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
@@ -17,7 +17,7 @@ import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
 //
 // The other entry points that skip Turbo call the same `ensureCinderGenerated()`, so one cold
 // regeneration stands for them. What decides whether it regenerates (missing or stale outputs, and
-// reuse when they are fresh) is covered by `components/cinder/scripts/ensure-cinder-generated.slow
+// reuse when they are fresh) is covered by `components/core/scripts/ensure-cinder-generated.slow
 // .test.ts` and `.integration.test.ts`, and `scripts/cinder-generated-consumers.test.ts` checks that
 // every Turbo task and root script reaching Cinder generates it first.
 //
@@ -48,7 +48,7 @@ let buildResult: { code: number; output: string; missing: string[]; built: boole
 async function verifyRecovery(): Promise<void> {
   const scratch = await mkdtemp(join(tmpdir(), 'corvidae-recovery-'));
   const copy = join(scratch, 'checkout');
-  const cinder = join(copy, 'components/cinder');
+  const cinder = join(copy, 'components/core');
   const missing = () =>
     CINDER_GENERATED_OUTPUTS.filter((output) => !existsSync(join(cinder, output)));
   try {

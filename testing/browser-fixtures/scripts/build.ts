@@ -8,8 +8,8 @@ import {
 import {
   buildWebComponents,
   type ElementOptions,
-} from '../../../components/cinder/scripts/build-web-components.ts';
-import { ensureCinderGenerated } from '../../../components/cinder/scripts/ensure-cinder-generated.ts';
+} from '../../../components/core/scripts/build-web-components.ts';
+import { ensureCinderGenerated } from '../../../components/core/scripts/ensure-cinder-generated.ts';
 import { assertDirectFixturesRegistered, defaultManifestLayout } from './prepare-manifest.ts';
 
 const root = resolve(import.meta.dirname, '..');

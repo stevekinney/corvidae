@@ -71,7 +71,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ensureCinderGenerated } from '../../../components/cinder/scripts/ensure-cinder-generated.ts';
+import { ensureCinderGenerated } from '../../../components/core/scripts/ensure-cinder-generated.ts';
 import {
   WITNESS_APPLICATION_DIRECTORY,
   type FixtureWorld,

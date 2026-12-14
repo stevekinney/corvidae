@@ -306,7 +306,7 @@ export type UnitSelectionMode = 'partial' | 'full';
 
 /** The test files one workspace must run, as `scripts/affected-tests.ts` selects them. */
 export interface UnitSelection {
-  /** The workspace folder (`components/cinder`), or '' for the repository root. */
+  /** The workspace folder (`components/core`), or '' for the repository root. */
   directory: string;
   mode: UnitSelectionMode;
   /** Repository-relative test paths. */
@@ -387,12 +387,12 @@ export interface VisualEvidencePlan {
 }
 
 const COMPONENT_DIRECTORIES = [
-  /^components\/cinder\/src\/components\/([\w-]+)\//,
+  /^components\/core\/src\/components\/([\w-]+)\//,
   /^components\/chat\/src\/lib\/components\/([\w-]+)\//,
   /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
 ];
 
-const CINDER_SOURCE = 'components/cinder/src/';
+const CINDER_SOURCE = 'components/core/src/';
 const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
@@ -414,7 +414,7 @@ const runsUnderBunTest = (path: string): boolean =>
 const TEST_FILE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$/;
 const SOURCE_TEST_ID = /data-testid=(?:\{\s*)?["'`]([\w:.-]+)["'`]/g;
 
-const TOKEN_PATH = /^components\/cinder\/src\/(?:tokens\/|styles\/tokens-base\.css$)/;
+const TOKEN_PATH = /^components\/core\/src\/(?:tokens\/|styles\/tokens-base\.css$)/;
 
 /** One-way-door paths, per AGENTS.md: persisted formats, wire protocols, published specs. */
 export const oneWayDoorRules: readonly { rule: string; pattern: RegExp }[] = [

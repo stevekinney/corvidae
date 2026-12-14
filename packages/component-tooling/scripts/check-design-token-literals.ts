@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { checkBrowserFixtureLiterals } from './check-browser-fixture-token-literals.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const componentsRoot = resolve(scriptDirectory, '../../../components/cinder');
+const componentsRoot = resolve(scriptDirectory, '../../../components/core');
 const componentsSource = join(componentsRoot, 'src', 'components');
 
 // ── Matchers ─────────────────────────────────────────────────────────────────

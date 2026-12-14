@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { workflow, type Engine, type WorkflowContext } from '../packages/weft/src/index.ts';
 
 import { startHost } from '../applications/interborough/src/host/host.ts';
-import { CINDER_PACKAGE_NAME } from '../components/cinder/scripts/ensure-cinder-generated.ts';
+import { CINDER_PACKAGE_NAME } from '../components/core/scripts/ensure-cinder-generated.ts';
 import { isProcessAlive, retireOwnedProcessLease } from '../packages/process-lease/src/index.ts';
 import { spawnPipedWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { waitUntil } from '../testing/testing/src/wait-until.ts';
@@ -59,7 +59,7 @@ async function verifySibling(id: string) {
 }
 /** A fixture root lists its workspaces, which is how the helper finds the one named for Cinder. */
 const workspaces = JSON.stringify({ workspaces: ['components/*'] });
-const cinder = join(root, 'components/cinder');
+const cinder = join(root, 'components/core');
 writeFileSync(join(root, 'package.json'), workspaces);
 mkdirSync(join(cinder, 'src'), { recursive: true });
 mkdirSync(join(cinder, 'scripts'), { recursive: true });
@@ -105,7 +105,7 @@ try {
   if (!stopped) owner.kill('SIGKILL');
 }
 const preRoot = mkdtempSync(join(tmpdir(), 'cinder-owned-pre-registration-'));
-const preCinder = join(preRoot, 'components/cinder');
+const preCinder = join(preRoot, 'components/core');
 writeFileSync(join(preRoot, 'package.json'), workspaces);
 mkdirSync(join(preCinder, 'src'), { recursive: true });
 mkdirSync(join(preCinder, 'scripts'), { recursive: true });
@@ -144,7 +144,7 @@ try {
   if (!preStopped) preOwner.kill('SIGKILL');
 }
 const unpublishedRoot = mkdtempSync(join(tmpdir(), 'cinder-owned-unpublished-'));
-const unpublishedCinder = join(unpublishedRoot, 'components/cinder');
+const unpublishedCinder = join(unpublishedRoot, 'components/core');
 writeFileSync(join(unpublishedRoot, 'package.json'), workspaces);
 mkdirSync(join(unpublishedCinder, 'src'), { recursive: true });
 mkdirSync(join(unpublishedCinder, 'scripts'), { recursive: true });

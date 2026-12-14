@@ -13,6 +13,7 @@ import {
   missingTargets,
   publishedSourcePath,
   releaseExportTarget,
+  releaseWorkspaceDirectories,
   rewriteModuleSpecifiers,
   sourceConditionViolations,
   stripTypeScript,
@@ -277,5 +278,16 @@ describe('the library of a packed release', () => {
     expect(await rejectionOf(emitLibrary(join(root, 'src'), join(root, 'lib')))).toBeInstanceOf(
       Error,
     );
+  });
+});
+
+describe('releaseWorkspaceDirectories', () => {
+  test('each release package packs the directory that holds its own package.json', async () => {
+    for (const [name, directory] of Object.entries(releaseWorkspaceDirectories)) {
+      const manifest = (await Bun.file(
+        join(import.meta.dir, '..', directory, 'package.json'),
+      ).json()) as { name: string };
+      expect(manifest.name).toBe(`@lostgradient/${name}`);
+    }
   });
 });

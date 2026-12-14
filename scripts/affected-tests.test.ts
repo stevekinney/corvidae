@@ -282,22 +282,22 @@ describe('Svelte sources', () => {
 describe('tests no import edge reaches (COR-2645)', () => {
   // `api-contract.test.ts` reads every component's types file by a computed path, so nothing
   // connects it to one. #1214 changed DataList's props without the contract and its checks passed.
-  const cinder = workspace('@lostgradient/cinder', 'components/cinder');
-  const dataListTypes = 'components/cinder/src/components/data-list/data-list.types.ts';
-  const apiContract = 'components/cinder/src/api-contract.test.ts';
+  const cinder = workspace('@lostgradient/cinder', 'components/core');
+  const dataListTypes = 'components/core/src/components/data-list/data-list.types.ts';
+  const apiContract = 'components/core/src/api-contract.test.ts';
   const files: Record<string, string> = {
     ...baseFiles,
-    'components/cinder/package.json': '{}',
-    'components/cinder/src/api-contract.ts': 'export const CONTRACT = {};\n',
+    'components/core/package.json': '{}',
+    'components/core/src/api-contract.ts': 'export const CONTRACT = {};\n',
     [apiContract]:
       "import { join } from 'node:path';\nimport { CONTRACT } from './api-contract.ts';\nfor (const name of Object.keys(CONTRACT)) void join(import.meta.dir, 'components', name, `${name}.types.ts`);\n",
-    'components/cinder/src/index.test.ts': "import './index.ts';\n",
-    'components/cinder/src/index.ts': 'export {};\n',
+    'components/core/src/index.test.ts': "import './index.ts';\n",
+    'components/core/src/index.ts': 'export {};\n',
     [dataListTypes]: 'export interface DataListProps {}\n',
-    'components/cinder/src/components/data-list/data-list.ts': "import './data-list.types.ts';\n",
-    'components/cinder/src/components/data-list/data-list.test.ts': "import './data-list.ts';\n",
-    'components/cinder/src/components/badge/badge.test.ts': "import './badge.ts';\n",
-    'components/cinder/src/components/badge/badge.ts': 'export {};\n',
+    'components/core/src/components/data-list/data-list.ts': "import './data-list.types.ts';\n",
+    'components/core/src/components/data-list/data-list.test.ts': "import './data-list.ts';\n",
+    'components/core/src/components/badge/badge.test.ts': "import './badge.ts';\n",
+    'components/core/src/components/badge/badge.ts': 'export {};\n',
   };
   const withCinder = [...everyWorkspace, cinder];
 
@@ -305,7 +305,7 @@ describe('tests no import edge reaches (COR-2645)', () => {
     const { selected, mode, selection } = select(files, [dataListTypes], withCinder);
     expect(selected('@lostgradient/cinder')).toContain(apiContract);
     expect(selected('@lostgradient/cinder')).toContain(
-      'components/cinder/src/components/data-list/data-list.test.ts',
+      'components/core/src/components/data-list/data-list.test.ts',
     );
     expect(mode('@lostgradient/cinder')).toBe('partial');
     const reason = selection.workspaces
@@ -317,9 +317,9 @@ describe('tests no import edge reaches (COR-2645)', () => {
 
   test('the rule adds the top-level Cinder tests and no nested test of another component', () => {
     const { selected } = select(files, [dataListTypes], withCinder);
-    expect(selected('@lostgradient/cinder')).toContain('components/cinder/src/index.test.ts');
+    expect(selected('@lostgradient/cinder')).toContain('components/core/src/index.test.ts');
     expect(selected('@lostgradient/cinder')).not.toContain(
-      'components/cinder/src/components/badge/badge.test.ts',
+      'components/core/src/components/badge/badge.test.ts',
     );
   });
 

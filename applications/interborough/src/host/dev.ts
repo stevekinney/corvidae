@@ -29,7 +29,7 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { seedSampleWorld } from '~/fixtures/sample-world-seed.ts';
-import { ensureCinderGenerated } from '../../../../components/cinder/scripts/ensure-cinder-generated.ts';
+import { ensureCinderGenerated } from '../../../../components/core/scripts/ensure-cinder-generated.ts';
 import {
   buildBrowserApplication,
   startWithBrowserBuild,
