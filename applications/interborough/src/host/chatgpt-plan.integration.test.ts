@@ -109,7 +109,7 @@ test('signs in through the listener, generates and renews, survives a host resta
       available: boolean;
       signedIn: boolean;
       pending: boolean;
-      models: Array<{ slug: string }>;
+      models: Array<{ slug: string; displayName: string }>;
     };
   };
   const signedInNow = async (host: Host): Promise<boolean> => {
