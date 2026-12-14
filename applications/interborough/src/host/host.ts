@@ -2005,7 +2005,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         authority,
         log,
       ),
-      ...chatgptRoutes(chatgptPlan, refuseSettingsWrites, log),
+      ...chatgptRoutes(
+        {
+          ...chatgptPlan,
+          signOut: () => codex.disconnectPlan(() => chatgptPlan.signOut()),
+        },
+        refuseSettingsWrites,
+        log,
+      ),
       ...codexRoutes(codex, refuseSettingsWrites, log),
       ...pluginRoutes(pluginManager, refuseSettingsWrites, authority, log),
       // The nightly clean-up's standing, and "Clean up now" (COR-2009).

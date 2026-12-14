@@ -348,6 +348,8 @@ export interface BureauCore<D extends AgentDefinitions> {
   readonly erroredActiveRuns: Set<ActiveRun>;
   /** Active runs recovered after a restart. */
   readonly recoveredActiveRuns: WeakSet<ActiveRun>;
+  /** External turns that have checkpointed a remote review and can detach at shutdown. */
+  readonly detachableExternalRuns: WeakMap<ActiveRun, AbortController>;
   /** Active runs that shutdown stopped. */
   readonly runsStoppedByShutdown: WeakSet<ActiveRun>;
   /** The catalog runs in flight. */

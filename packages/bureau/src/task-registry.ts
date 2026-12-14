@@ -31,6 +31,7 @@
 import type { RuntimeIdentifiers } from '@lostgradient/lifecycle';
 import {
   type AgentInput,
+  type JSONValue,
   type CleanupAcknowledgement,
   type CleanupAcknowledgementReason,
   isFailureFinishReason,
@@ -338,6 +339,7 @@ export interface TaskRecord {
    * rule, because nothing says whose it is.
    */
   readonly ownerProcess?: string | undefined;
+  readonly externalCheckpoint?: JSONValue | undefined;
   /**
    * COR-1987 — when the run said it would wake, if it parked on a `scheduleWakeup` and has not
    * since parked on something else: epoch milliseconds, as the run's own `schedule.wakeup` record
@@ -921,6 +923,12 @@ export interface TaskRegistry {
    * changed between the reads and the write (worth judging again); or `'not-applicable'` when the
    * task is gone, already settled, unreadable or owned by another process (nothing to judge).
    */
+  hasExternalCheckpoint(taskId: string): Promise<boolean>;
+  saveExternalCheckpoint(taskId: string, checkpoint: JSONValue): Promise<void>;
+  claimExternalTask(
+    record: TaskRecord,
+    lease: { readonly key: string; readonly expected: string | null },
+  ): Promise<boolean>;
   settleAbandoned(
     taskId: string,
     ownerProcess: string,
@@ -2088,6 +2096,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     // COR-2526: an ended task is neither stalled nor looping, so the settlement drops both. COR-2531:
     // nor is it retrying, and a failure the record held belongs to the settlement it replaces.
     const {
+      externalCheckpoint: _externalEnded,
       attention: _ended,
       retrying: _stopped,
       failure: held,
@@ -2638,6 +2647,58 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         await yieldToPortableEventLoop();
       }
       await this.flush();
+    },
+
+    async hasExternalCheckpoint(taskId) {
+      const record = await read(taskId);
+      return record?.externalCheckpoint !== undefined && record.settled === undefined;
+    },
+
+    async saveExternalCheckpoint(taskId, externalCheckpoint) {
+      const saved = await update(taskId, (record) => {
+        if (
+          record.external !== true ||
+          record.settled ||
+          record.ownerProcess !== options.processId
+        ) {
+          throw new Error('The process no longer owns the external task.');
+        }
+        return { ...record, externalCheckpoint };
+      });
+      if (!saved) throw new Error('The external task could not record its checkpoint.');
+    },
+
+    async claimExternalTask(record, lease) {
+      if (options.processId === undefined || record.ownerProcess === undefined) return false;
+      const key = recordKey(record.taskId);
+      const raw = await kv.get(key);
+      if (raw === null) return false;
+      const current = readable(key, raw);
+      if (
+        current?.external !== true ||
+        current.settled !== undefined ||
+        current.externalCheckpoint === undefined ||
+        current.revision !== record.revision ||
+        current.ownerProcess !== record.ownerProcess
+      )
+        return false;
+      return kv.conditionalBatch(
+        [
+          { key, expectedValue: raw },
+          { key: lease.key, expectedValue: lease.expected },
+        ],
+        [
+          {
+            type: 'set',
+            key,
+            value: JSON.stringify({
+              ...current,
+              ownerProcess: options.processId,
+              revision: (current.revision ?? 0) + 1,
+            }),
+          },
+        ],
+      );
     },
 
     settleAbandoned,

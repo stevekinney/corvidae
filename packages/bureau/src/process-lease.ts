@@ -237,6 +237,10 @@ export interface SettleAbandonedTasksOptions {
     lease: { readonly key: string; readonly expected: string | null },
     settlement: TaskSettlement,
   ) => Promise<'written' | 'lost-race' | 'not-applicable'>;
+  readonly recoverExternal?: (
+    record: TaskRecord,
+    lease: { readonly key: string; readonly expected: string | null },
+  ) => Promise<'recovered' | 'lost-race' | 'not-applicable'>;
   readonly diagnose: (message: string, cause?: unknown) => void;
 }
 
@@ -290,17 +294,25 @@ export async function settleAbandonedTasks(
       continue;
     }
     try {
-      const wrote = await options.settleAbandoned(
-        record.taskId,
-        owner,
-        { key: processLeaseKey(owner), expected: reading.raw },
-        {
-          at: options.nowISO(),
-          status: 'failed',
-          finishReason: TASK_OWNER_LOST_FINISH_REASON,
-          message: 'The process that was running this task stopped before it finished.',
-        },
-      );
+      const lease = { key: processLeaseKey(owner), expected: reading.raw };
+      if (record.externalCheckpoint !== undefined && options.recoverExternal !== undefined) {
+        const recovered = await options.recoverExternal(record, lease);
+        if (recovered === 'recovered') {
+          owing.delete(record.taskId);
+          continue;
+        }
+        if (recovered === 'lost-race') {
+          const retryAt = options.now() + LOST_RACE_RETRY_MILLISECONDS;
+          lookAgainAt = Math.min(lookAgainAt ?? retryAt, retryAt);
+          continue;
+        }
+      }
+      const wrote = await options.settleAbandoned(record.taskId, owner, lease, {
+        at: options.nowISO(),
+        status: 'failed',
+        finishReason: TASK_OWNER_LOST_FINISH_REASON,
+        message: 'The process that was running this task stopped before it finished.',
+      });
       if (wrote === 'written') {
         settled.push(record.taskId);
         owing.delete(record.taskId);

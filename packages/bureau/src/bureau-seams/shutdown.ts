@@ -56,6 +56,7 @@ export function createShutdown<D extends AgentDefinitions>(
     activeRuns,
     erroredActiveRuns,
     recoveredActiveRuns,
+    detachableExternalRuns,
     runsStoppedByShutdown,
     catalogRuns,
     runToolboxes,
@@ -213,6 +214,15 @@ export function createShutdown<D extends AgentDefinitions>(
       // Terminal events of the runs 'abort' aborts. Awaited, under a bound,
       // before the session-persistence drain below — see that await.
       const abortedRunTerminals: Array<Promise<void>> = [];
+      if (policy !== 'drain') {
+        for (const run of activeRuns) {
+          const detaching = detachableExternalRuns.get(run);
+          if (detaching === undefined) continue;
+          detachedRuns.add(run);
+          detaching.abort();
+          abortedRunTerminals.push(run.result.then(() => undefined));
+        }
+      }
       // COR-1630 — the results of the catalog runs 'abort' aborts: each handle settling is what
       // starts that run's asset release, so the release is known only after it.
       const abortedCatalogRunResults: Array<Promise<void>> = [];
@@ -241,6 +251,7 @@ export function createShutdown<D extends AgentDefinitions>(
         // requires.
         for (const activeRun of activeRuns) {
           // A run this process recovered is left running for the next one, as under 'detach'.
+          if (detachableExternalRuns.has(activeRun)) continue;
           if (runtime.durable && recoveredActiveRuns.has(activeRun)) continue;
           abortedRunTerminals.push(peers.whenActiveRunTerminal(activeRun));
           runsStoppedByShutdown.add(activeRun);

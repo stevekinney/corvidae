@@ -117,6 +117,10 @@ export interface ExternalTurnInput {
   /** The `state` the runner last yielded in an earlier turn of this context, when it had any. */
   readonly state: JSONValue | undefined;
   readonly approvals: ExternalApprovalGate;
+  /** Stores the remote handle before an approval becomes visible. */
+  readonly checkpoint?: ((state: JSONValue) => Promise<void>) | undefined;
+  /** Disconnects the host from a parked remote turn without canceling that turn. */
+  readonly detaching?: AbortSignal | undefined;
   /**
    * Input a person sent while the turn runs, as user text. An optional delivery function must
    * acknowledge each message before its receipt is promoted. Returning false leaves that message
@@ -131,6 +135,8 @@ export interface ExternalTurnInput {
 export interface ExternalRunner {
   readonly name: string;
   runTurn(input: ExternalTurnInput): AsyncIterable<ExternalTurnEvent>;
+  /** Reattaches to an existing remote turn without issuing new user input. */
+  resumeTurn?(input: ExternalTurnInput, checkpoint: JSONValue): AsyncIterable<ExternalTurnEvent>;
   /** Creates the runtime's own fork through the opaque checkpoint recorded on a reply. */
   fork?(point: JSONValue): Promise<JSONValue>;
 }
@@ -149,6 +155,9 @@ export interface ExternalActiveRunOptions {
   readonly state?: JSONValue | undefined;
   /** Receives each `state` event the runner yields, as it arrives. */
   readonly onState?: ((state: JSONValue) => void) | undefined;
+  readonly onCheckpoint?: ExternalTurnInput['checkpoint'];
+  readonly recoveryCheckpoint?: JSONValue | undefined;
+  readonly detaching?: AbortSignal | undefined;
   /** Where the runner's approvals become reviews. Without one, an approval is denied. */
   readonly approvals?: ChildApprovalGate | undefined;
   /**
@@ -221,6 +230,7 @@ export function createExternalActiveRun(
       childRunId: runId,
       // A question must stop waiting when its turn or run ends.
       signal: AbortSignal.any([input.signal, signal, turnEnded.signal]),
+      detaching: options.detaching,
     };
   }
   const approvals: ExternalApprovalGate = {
@@ -315,7 +325,7 @@ export function createExternalActiveRun(
     emitter.dispatch(new RunStartedEvent(conversation));
     let failure: { readonly error: unknown } | undefined;
     try {
-      const turn = runner.runTurn({
+      const input: ExternalTurnInput = {
         runId,
         ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
         message: options.message,
@@ -324,7 +334,15 @@ export function createExternalActiveRun(
         approvals,
         claimInput,
         signal,
-      });
+        checkpoint: options.onCheckpoint,
+        detaching: options.detaching,
+      };
+      const turn =
+        options.recoveryCheckpoint === undefined
+          ? runner.runTurn(input)
+          : runner.resumeTurn?.(input, options.recoveryCheckpoint);
+      if (turn === undefined)
+        throw new Error('This external runner cannot recover an active turn.');
       for await (const event of turn) {
         if (event.type === 'state') options.onState?.(event.state);
         else if (event.type === 'message') recordMessage(event.text, event.forkPoint);
@@ -337,6 +355,9 @@ export function createExternalActiveRun(
     } finally {
       // The turn is over: a question nobody answered is closed.
       turnEnded.abort();
+    }
+    if (options.detaching?.aborted && !signal.aborted) {
+      return makeAbortResult(runState, conversation, undefined, undefined, runState.steps.length);
     }
     // Settled after the runner's iterator ended, never on a timer: a cancel waits for the runner.
     if (signal.aborted) {

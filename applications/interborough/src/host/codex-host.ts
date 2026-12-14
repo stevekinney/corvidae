@@ -1,6 +1,8 @@
 import type { Bureau, BureauOptions, BureauPluginEntry } from '@lostgradient/bureau';
 import {
+  connectManagedCodex,
   PINNED_CODEX_VERSION,
+  stopManagedCodex,
   type CodexAppServerOptions,
   type CodexCredential,
 } from '@lostgradient/codex-app-server';
@@ -38,6 +40,8 @@ export function createCodexHost(options: CodexHostOptions) {
       : join(installDirectory, 'node_modules', '.bin', 'codex');
   let installing: Promise<void> | undefined;
   let fetchingModels: Promise<void> | undefined;
+  let connectingTurn = Promise.resolve();
+  let liveTurnConnections = 0;
   let billing: CodexCredential['kind'] | undefined;
   let models: readonly { model: string; displayName: string }[] = [];
   const baseDescriptor = openAIResponsesRows().find((row) => row.model === 'gpt-4o');
@@ -72,10 +76,7 @@ export function createCodexHost(options: CodexHostOptions) {
     };
   }
 
-  async function startClient(
-    configuration: CodexAppServerOptions,
-    billingExpected?: CodexCredential['kind'],
-  ) {
+  async function codexIdentity(billingExpected?: CodexCredential['kind']) {
     const [executable, { credential }] = await Promise.all([binary(), credentials()]);
     if (
       !options.enabled() ||
@@ -87,15 +88,83 @@ export function createCodexHost(options: CodexHostOptions) {
     if (billingExpected !== undefined && billingExpected !== credential.kind) {
       throw new Error('The Codex credential changed. Reload Codex models before continuing.');
     }
+    return { executable: executable.executable, credential };
+  }
+
+  const clientInfo = { name: 'interborough', title: 'Interborough', version: '1.0.0' };
+
+  async function startClient(
+    configuration: CodexAppServerOptions,
+    billingExpected?: CodexCredential['kind'],
+  ) {
+    const { executable, credential } = await codexIdentity(billingExpected);
     const { startCodexClient } = await import('./codex-process.ts');
     const client = await startCodexClient({
       ...configuration,
-      executable: executable.executable,
+      executable,
       credential,
       extraArguments: ['-c', 'shell_environment_policy.exclude=["ACCESS_TOKEN","OPENAI_API_KEY"]'],
-      clientInfo: { name: 'interborough', title: 'Interborough', version: '1.0.0' },
+      clientInfo,
     });
     return { client, billing: credential.kind };
+  }
+
+  async function trackDirectTurn(client: Awaited<ReturnType<typeof connectManagedCodex>>) {
+    liveTurnConnections += 1;
+    try {
+      await client.closed;
+    } finally {
+      liveTurnConnections -= 1;
+    }
+  }
+
+  function connectDirectTurn(
+    codexHome: string,
+    configuration: CodexAppServerOptions,
+    billedTo: CodexCredential['kind'] | undefined,
+    reattaching = false,
+  ) {
+    const connect = connectingTurn.then(async () => {
+      const { executable, credential } = await codexIdentity(billedTo);
+      const client = await connectManagedCodex(
+        {
+          executable,
+          codexHome,
+          credential,
+          client: {
+            clientInfo,
+            ...(configuration.approvals === undefined
+              ? {}
+              : { approvals: configuration.approvals }),
+          },
+        },
+        reattaching ? 'reattach' : liveTurnConnections === 0 ? 'start' : 'reuse',
+      );
+      void trackDirectTurn(client);
+      return client;
+    });
+    connectingTurn = connect.then(
+      () => undefined,
+      () => undefined,
+    );
+    return connect;
+  }
+
+  function disconnectPlan<Result>(signOut: () => Promise<Result>): Promise<Result> {
+    const stop = connectingTurn.then(async () => {
+      if (directory !== undefined) {
+        const current = await binary();
+        if (current?.version === PINNED_CODEX_VERSION) {
+          await stopManagedCodex(current.executable, join(directory, 'sessions'), 'plan-token');
+        }
+      }
+      return signOut();
+    });
+    connectingTurn = stop.then(
+      () => undefined,
+      () => undefined,
+    );
+    return stop;
   }
 
   async function restoreModels(): Promise<void> {
@@ -213,6 +282,9 @@ export function createCodexHost(options: CodexHostOptions) {
           ? {}
           : { approvals: definition.codex.approvals }),
         client: { codexHome },
+        connectTurn: (configuration) => connectDirectTurn(codexHome, configuration, billedTo),
+        reconnectTurn: (configuration) =>
+          connectDirectTurn(codexHome, configuration, billedTo, true),
         async start(configuration) {
           await mkdir(codexHome, { recursive: true, mode: 0o700 });
           const { client } = await startClient(configuration, billedTo);
@@ -283,6 +355,7 @@ export function createCodexHost(options: CodexHostOptions) {
     plugin,
     resolveFileAgent,
     restoreModels,
+    disconnectPlan,
     async modelChoices() {
       await refreshModels();
       return {

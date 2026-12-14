@@ -1,7 +1,10 @@
 import { PINNED_CODEX_VERSION } from '@lostgradient/codex-app-server';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { FakeAppServer } from '../../../../packages/codex-app-server/src/fake-app-server.test-support.ts';
 
 import { startHost } from '~/src/host/host.ts';
 
@@ -15,15 +18,25 @@ function shellLiteral(value: string): string {
 }
 
 /** A dedicated host exercises the real binary discovery, model catalog and Bureau runner. */
-export async function startCodexChatHost(home: string, buildDirectory: string) {
+export async function startCodexChatHost(buildDirectory: string) {
+  const home = await mkdtemp(join(process.platform === 'darwin' ? '/tmp' : tmpdir(), 'codex-e2e-'));
   const executable = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin', 'codex');
   const workspace = join(home, 'workspace');
   const host = await startHost({
     environment: { INTERBOROUGH_HOME: home },
     buildDirectory,
     port: 0,
+  }).catch(async (error: unknown) => {
+    await rm(home, { recursive: true, force: true });
+    throw error;
   });
+  let daemon: ReturnType<typeof startFakeDaemon> | undefined;
   try {
+    const codexHome = join(home, 'codex', 'sessions');
+    await mkdir(codexHome, { recursive: true, mode: 0o700 });
+    const realHome = await realpath(codexHome);
+    const socket = join(realHome, 'test.sock');
+    daemon = startFakeDaemon(realHome, socket);
     await mkdir(dirname(executable), { recursive: true });
     await mkdir(workspace, { recursive: true });
     await writeFile(
@@ -32,6 +45,10 @@ export async function startCodexChatHost(home: string, buildDirectory: string) {
         '#!/bin/sh',
         'if [ "$1" = "--version" ]; then',
         `  printf '%s\n' 'codex-cli ${PINNED_CODEX_VERSION}'`,
+        '  exit 0',
+        'fi',
+        'if [ "$1" = "app-server" ] && [ "$2" = "daemon" ]; then',
+        `  printf '%s\n' ${shellLiteral(JSON.stringify({ socketPath: socket, appServerVersion: PINNED_CODEX_VERSION }))}`,
         '  exit 0',
         'fi',
         `exec ${shellLiteral(process.execPath)} ${shellLiteral(fileURLToPath(APP_SERVER))}`,
@@ -66,9 +83,48 @@ export async function startCodexChatHost(home: string, buildDirectory: string) {
     const result = (await definition.json()) as { error?: { message: string } };
     if (!definition.ok || result.error !== undefined)
       throw new Error(result.error?.message ?? 'Could not create the test agent.');
-    return host;
+    return {
+      ...host,
+      async close() {
+        try {
+          await host.close();
+        } finally {
+          await daemon?.stop(true);
+          await rm(home, { recursive: true, force: true });
+        }
+      },
+    };
   } catch (error) {
-    await host.close();
+    await Promise.allSettled([host.close(), daemon?.stop(true)]);
+    await rm(home, { recursive: true, force: true });
     throw error;
   }
+}
+
+function startFakeDaemon(home: string, unix: string) {
+  return Bun.serve<{ input: PassThrough; server?: FakeAppServer }>({
+    unix,
+    fetch(request, server) {
+      if (server.upgrade(request, { data: { input: new PassThrough() } })) return;
+      return new Response('Upgrade required', { status: 426 });
+    },
+    websocket: {
+      open(connection) {
+        const output = new PassThrough();
+        connection.data.server = new FakeAppServer(connection.data.input, output, {
+          home,
+          credential: 'fixture-codex-chat-key',
+        });
+        output.on('data', (chunk: Buffer) => {
+          for (const line of chunk.toString().trimEnd().split('\n')) connection.send(line);
+        });
+      },
+      message(connection, message) {
+        connection.data.input.write(`${String(message)}\n`);
+      },
+      close(connection) {
+        connection.data.input.end();
+      },
+    },
+  });
 }

@@ -1232,6 +1232,7 @@ async function constructBureau<const D extends AgentDefinitions>(
    * every durable run: only the tasks a process started are its own to cancel (COR-1707).
    */
   const recoveredActiveRuns = new WeakSet<ActiveRun>();
+  const detachableExternalRuns = new WeakMap<ActiveRun, AbortController>();
   /**
    * COR-2009 — the runs a shutdown aborted. Their session records why the run ended
    * (`lastRunEndReason: 'host-stopped'`), so a chat the host stopped reads as ended by it.
@@ -1678,6 +1679,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     activeRuns,
     erroredActiveRuns,
     recoveredActiveRuns,
+    detachableExternalRuns,
     runsStoppedByShutdown,
     catalogRuns,
     catalogRunIds,
@@ -2523,7 +2525,8 @@ async function constructBureau<const D extends AgentDefinitions>(
     bindStartSignal,
     abortTask,
   } = createTaskStart<D>(core, peers);
-  const { createRunFromRequest, locateRunCreationReceipt } = createRunCreation<D>(core, peers);
+  const { createRunFromRequest, locateRunCreationReceipt, recoverExternalRun } =
+    createRunCreation<D>(core, peers);
   const { shutdown, dispose } = createShutdown<D>(core, peers);
   const { recoverDurableRuns } = createDurableRecovery<D>(core, peers);
   const {
@@ -4328,6 +4331,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     hasLiveRun: (taskId) => store.getRun(taskId) !== undefined,
     isDurablyRecorded: async (taskId) =>
       runtime.durable !== undefined && (await runtime.durable.engine.get(taskId)) !== null,
+    recoverExternal: recoverExternalRun,
     settleAbandoned: (taskId, ownerProcess, lease, settlement) =>
       tasks.settleAbandoned(taskId, ownerProcess, lease, settlement),
     diagnose: (message, cause) =>

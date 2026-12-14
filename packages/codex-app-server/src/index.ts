@@ -25,6 +25,11 @@ export {
   CodexStartError,
   CodexVersionError,
 } from './errors.ts';
+export {
+  connectManagedCodex,
+  stopManagedCodex,
+  type ManagedCodexServerOptions,
+} from './managed-server.ts';
 export { CodexThread } from './thread.ts';
 export type { CodexThreadSession, CodexTurnParameters } from './thread.ts';
 export { CodexTurn } from './turn.ts';

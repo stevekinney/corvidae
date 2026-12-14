@@ -1,4 +1,8 @@
-import type { HumanInputSchema, PeerCallJournalEntry } from '@lostgradient/operative';
+import type {
+  ChildApprovalRememberScope,
+  HumanInputSchema,
+  PeerCallJournalEntry,
+} from '@lostgradient/operative';
 import type { PendingToolApproval, SignedPendingToolApproval, ToolExecutionResult } from 'armorer';
 import type { ReviewDecisionRequest } from '../review-decision-record';
 import type { Principal } from '@lostgradient/backchannel';
@@ -172,6 +176,8 @@ export interface ChildReviewOrigin {
   readonly command?: string | undefined;
   /** The directory the command runs in, when the child names one. */
   readonly cwd?: string | undefined;
+  /** The permission a person can explicitly remember for the native session. */
+  readonly rememberScope?: ChildApprovalRememberScope | undefined;
   /** The patch described by the child for the exact item it asks permission to change. */
   readonly changes?: readonly { readonly path: string; readonly diff: string }[] | undefined;
   /** Total files described by the approval before the preview is bounded. */

@@ -9,6 +9,10 @@
 /** What the child asks to do: a command, or a change to files. */
 export type ChildApprovalAction = 'command' | 'file-change';
 
+/** The native session permission offered alongside an ordinary one-time approval. */
+export type ChildApprovalRememberScope =
+  { readonly kind: 'command'; readonly program: string } | { readonly kind: 'file-change' };
+
 /** What a person is asked to decide, and which child asks. */
 export interface ChildApprovalRequest {
   /** The run whose tool call started the child. The review belongs to it and to its owner. */
@@ -30,10 +34,14 @@ export interface ChildApprovalRequest {
   readonly fileCount?: number | undefined;
   /** Why the child asks, in its own words, when it says. */
   readonly reason?: string | undefined;
+  /** If present, an explicit approval can also remember this permission in the native session. */
+  readonly rememberScope?: ChildApprovalRememberScope | undefined;
   /** The question shown to the person. */
   readonly prompt: string;
   /** Aborting it closes the review: the child no longer waits for an answer. */
   readonly signal: AbortSignal;
+  /** The remote request stays pending when the local host disconnects. */
+  readonly detaching?: AbortSignal | undefined;
 }
 
 /**
@@ -44,7 +52,8 @@ export type ChildApprovalOutcome = 'approve' | 'deny' | 'closed';
 
 /** The operator's decision and the reason for a denial, when supplied. */
 export type ChildApprovalDecision =
-  | { readonly outcome: 'approve' | 'closed' }
+  | { readonly outcome: 'approve'; readonly remember?: true }
+  | { readonly outcome: 'closed' }
   | { readonly outcome: 'deny'; readonly reason?: string };
 
 /**

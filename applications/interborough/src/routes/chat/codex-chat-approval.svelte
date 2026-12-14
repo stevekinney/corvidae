@@ -2,6 +2,7 @@
   import {
     Alert,
     Button,
+    Checkbox,
     countPatchChanges,
     DescriptionList,
     type DescriptionListItem,
@@ -16,15 +17,17 @@
   interface Props {
     review: BureauHumanWait;
     agent: string;
-    decide: (decision: 'approve' | 'deny', note: string) => Promise<void>;
+    decide: (decision: 'approve' | 'deny', note: string, remember: boolean) => Promise<void>;
   }
 
   let { review, agent, decide }: Props = $props();
   let note = $state('');
+  let remember = $state(false);
   let busy = $state(false);
   let noteOpen = $state(false);
   let failed = $state(false);
   const child = $derived(review.child);
+  const rememberScope = $derived(child?.rememberScope);
   const facts = $derived.by((): DescriptionListItem[] => {
     if (child?.action === 'file-change' && child.fileCount === 1 && child.changes?.[0]) {
       const file = child.changes[0];
@@ -49,7 +52,11 @@
     failed = false;
     busy = true;
     try {
-      await decide(decision, note.trim());
+      await decide(
+        decision,
+        note.trim(),
+        decision === 'approve' && remember && rememberScope !== undefined,
+      );
     } catch {
       failed = true;
     } finally {
@@ -69,6 +76,15 @@
       <summary>Why {agent} wants to do this</summary>
       <p>{child.reason}</p>
     </details>
+  {/if}
+  {#if rememberScope !== undefined}
+    <Checkbox
+      label={rememberScope.kind === 'command'
+        ? `Allow ${rememberScope.program} for the rest of this chat`
+        : 'Allow file changes for the rest of this chat'}
+      bind:checked={remember}
+      disabled={busy}
+    />
   {/if}
   {#if noteOpen}
     <Textarea

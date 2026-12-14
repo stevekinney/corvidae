@@ -102,6 +102,7 @@ export type {
   ChildApprovalDecision,
   ChildApprovalGate,
   ChildApprovalOutcome,
+  ChildApprovalRememberScope,
   ChildApprovalRequest,
 } from './child-approvals';
 export { RUN_COST_BUDGET_MAXIMUM_WARNINGS } from './cost-budget';

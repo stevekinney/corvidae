@@ -239,48 +239,6 @@ export type SharedAdmissionSequenceAdmitte_e74023ec = {
     | 'canceled'
     | 'failed';
 };
-export type SharedAgeMillisecondsAgentName_28428e47 = {
-  readonly ageMilliseconds: number;
-  readonly agentName?: string;
-  readonly child?: {
-    readonly action: 'command' | 'file-change';
-    readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
-    readonly childRunId: string;
-    readonly command?: string;
-    readonly cwd?: string;
-    readonly fileCount?: number;
-    readonly protocol: string;
-    readonly reason?: string;
-  };
-  readonly id: string;
-  readonly inputSchema?: Record<string, unknown>;
-  readonly kind: 'human-wait';
-  readonly prompt?: string;
-  readonly requestedAt: number;
-  readonly resolution?: SharedAnswerDigestDecidedAtDec_655ece59;
-  readonly resolvedAt?: number;
-  readonly resolvedBy?: string;
-  readonly runId: string;
-  readonly said?: string;
-  readonly sessionId?: string;
-  readonly signalName: string;
-  readonly source: 'bureau';
-  readonly status:
-    | 'pending'
-    | 'approved'
-    | 'denied'
-    | 'rejected'
-    | 'expired'
-    | 'revoked'
-    | 'canceled'
-    | 'superseded';
-  readonly workflow?: {
-    readonly id: string;
-    readonly step: number;
-    readonly stepTitle?: string;
-    readonly title?: string;
-  };
-};
 export type SharedAgeMillisecondsAgentName_3e6ceabe = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
@@ -349,6 +307,50 @@ export type SharedAgeMillisecondsAgentName_3e6ceabe = {
     | 'revoked'
     | 'canceled'
     | 'superseded';
+};
+export type SharedAgeMillisecondsAgentName_42ea9a76 = {
+  readonly ageMilliseconds: number;
+  readonly agentName?: string;
+  readonly child?: {
+    readonly action: 'command' | 'file-change';
+    readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
+    readonly childRunId: string;
+    readonly command?: string;
+    readonly cwd?: string;
+    readonly fileCount?: number;
+    readonly protocol: string;
+    readonly reason?: string;
+    readonly rememberScope?:
+      { readonly kind: 'command'; readonly program: string } | { readonly kind: 'file-change' };
+  };
+  readonly id: string;
+  readonly inputSchema?: Record<string, unknown>;
+  readonly kind: 'human-wait';
+  readonly prompt?: string;
+  readonly requestedAt: number;
+  readonly resolution?: SharedAnswerDigestDecidedAtDec_655ece59;
+  readonly resolvedAt?: number;
+  readonly resolvedBy?: string;
+  readonly runId: string;
+  readonly said?: string;
+  readonly sessionId?: string;
+  readonly signalName: string;
+  readonly source: 'bureau';
+  readonly status:
+    | 'pending'
+    | 'approved'
+    | 'denied'
+    | 'rejected'
+    | 'expired'
+    | 'revoked'
+    | 'canceled'
+    | 'superseded';
+  readonly workflow?: {
+    readonly id: string;
+    readonly step: number;
+    readonly stepTitle?: string;
+    readonly title?: string;
+  };
 };
 export type SharedAgentDescriptionInputSch_992dc707 = {
   readonly agent?: string;

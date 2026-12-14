@@ -10,7 +10,12 @@
  */
 import { EventType } from '@ag-ui/core';
 import { createManualRuntimeServices } from '@lostgradient/lifecycle';
-import { createAgent, createExternalAgent, type ExternalRunner } from '@lostgradient/operative';
+import {
+  createAgent,
+  createExternalAgent,
+  type ExternalRunner,
+  type ExternalTurnInput,
+} from '@lostgradient/operative';
 import { createToolbox } from 'armorer';
 import { MemoryStorage, type Storage, textValueStore } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -1005,4 +1010,89 @@ describe('forking an external session through a recorded checkpoint', () => {
     continued.turn.finish();
     await settled(bureau, continued.task.id);
   });
+});
+
+describe('external approval recovery', () => {
+  for (const restart of ['after graceful shutdown', 'after the original process lease expires']) {
+    it(`restores the same review and original turn ${restart}`, async () => {
+      const database = createSqliteStorageFixture();
+      cleanups.push(() => database.dispose());
+      const original = createControlledRunner();
+      const approvalRequest = (input: ExternalTurnInput) => {
+        return input.approvals.requestDecision!({
+          requestId: 'original-native-request',
+          protocol: 'test',
+          action: 'command',
+          prompt: 'Run the harmless test command?',
+          signal: input.signal,
+        });
+      };
+      const checkpoint = { threadId: 'thread-1', activeTurnId: 'turn-2' };
+      const decision = Promise.withResolvers<unknown>();
+      const open = (runner: ExternalRunner, clock: number) =>
+        openOver(database, clock, { codex: createExternalAgent({ name: 'codex', runner }) });
+      const first = await open(
+        { ...original.runner, resumeTurn: original.runner.runTurn },
+        ORIGIN_MS,
+      );
+      const { task, turn } = await startTurn(first, original);
+      if (turn.input.checkpoint === undefined)
+        throw new Error('The original turn cannot checkpoint.');
+      const reviewId = `child-approval:${task.id}:${task.id}:original-native-request`;
+      await turn.input.checkpoint(checkpoint);
+      void approvalRequest(turn.input);
+      await waitUntil(() => first.reviews.list().some((review) => review.id === reviewId), {
+        message: 'the original review is visible',
+      });
+      if (restart === 'after graceful shutdown') {
+        turn.input.detaching?.addEventListener('abort', () => turn.finish(), { once: true });
+        await first.dispose();
+      }
+
+      const next = await open(
+        {
+          name: original.runner.name,
+          async *runTurn() {
+            await Promise.resolve();
+            throw new Error('Recovery must not start another turn.');
+          },
+          async *resumeTurn(input, saved) {
+            expect(saved).toEqual(checkpoint);
+            expect(input.runId).toBe(task.id);
+            const outcome = await approvalRequest(input);
+            decision.resolve(outcome);
+            yield { type: 'message', text: 'Continued from the original approval.' };
+          },
+        },
+        ORIGIN_MS + 31 * SECOND,
+      );
+      await next.recovery();
+      await waitUntil(() => next.reviews.list().some((review) => review.id === reviewId), {
+        message: 'the restarted Bureau lists the same review',
+      });
+      await waitUntil(
+        async () => {
+          const taskView = await next.internals.taskRegistry.get(task.id, { refreshReviews: true });
+          return taskView?.status === 'input-required';
+        },
+        {
+          message: 'the restored task is waiting for input',
+        },
+      );
+      await next.reviews.resolve({
+        id: reviewId,
+        decision: 'deny',
+        reason: 'Use the existing result.',
+        principal: PRINCIPAL,
+      });
+      expect(await decision.promise).toEqual({
+        outcome: 'deny',
+        reason: 'Use the existing result.',
+      });
+      await settled(next, task.id);
+      expect(await next.tasks.get(task.id)).toMatchObject({ status: 'completed' });
+      expect(await next.reviews.get(reviewId)).toMatchObject({ status: 'denied' });
+      turn.finish();
+    });
+  }
 });

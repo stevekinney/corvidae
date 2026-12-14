@@ -2469,8 +2469,18 @@
       return message?.hidden === false && (message.role === 'assistant' || message.role === 'user');
     }),
   );
-  async function decideCodex(id: string, decision: 'approve' | 'deny', reason: string) {
-    await resolveBureauReview({ id, decision, ...(reason === '' ? {} : { reason }) });
+  async function decideCodex(
+    id: string,
+    decision: 'approve' | 'deny',
+    reason: string,
+    remember: boolean,
+  ) {
+    await resolveBureauReview({
+      id,
+      decision,
+      ...(reason === '' ? {} : { reason }),
+      ...(remember ? { remember: true } : {}),
+    });
     await pendingReviews.refetch();
   }
 
@@ -3330,7 +3340,8 @@
                 <CodexChatApproval
                   review={codexApproval}
                   agent={agentShown}
-                  decide={(decision, note) => decideCodex(codexApproval.id, decision, note)}
+                  decide={(decision, note, remember) =>
+                    decideCodex(codexApproval.id, decision, note, remember)}
                 />
               {/key}
             {/if}

@@ -29331,6 +29331,40 @@
                           },
                           "reason": {
                             "type": "string"
+                          },
+                          "rememberScope": {
+                            "oneOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "command",
+                                    "type": "string"
+                                  },
+                                  "program": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "program"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "file-change",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "type": "object"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -30060,6 +30094,40 @@
                     },
                     "reason": {
                       "type": "string"
+                    },
+                    "rememberScope": {
+                      "oneOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "command",
+                              "type": "string"
+                            },
+                            "program": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "program"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "file-change",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "type": "object"
+                        }
+                      ]
                     }
                   },
                   "required": [

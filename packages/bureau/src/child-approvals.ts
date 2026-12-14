@@ -131,6 +131,7 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
         ...(input.changes === undefined ? {} : { changes: input.changes }),
         ...(input.fileCount === undefined ? {} : { fileCount: input.fileCount }),
         ...(input.reason === undefined ? {} : { reason: input.reason }),
+        ...(input.rememberScope === undefined ? {} : { rememberScope: input.rememberScope }),
       },
       requestedAt: dependencies.now(),
       ageMilliseconds: 0,
@@ -141,6 +142,10 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
         // A decision being recorded is the review's end: the answer it holds is delivered.
         if (open.get(id) !== entry || entry.state === 'deciding') return;
         open.delete(id);
+        if (input.detaching?.aborted) {
+          resolve({ outcome: 'closed' });
+          return;
+        }
         void dependencies.recordClosed(review).then(
           () => resolve({ outcome: 'closed' }),
           () => resolve({ outcome: 'closed' }),
@@ -172,9 +177,12 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
     if (entry === undefined || entry.state !== 'pending') {
       throw dependencies.createError(`No pending review with id "${input.id}"`, 'NOT_FOUND');
     }
-    if (input.remember === true) {
+    if (
+      input.remember === true &&
+      (input.decision !== 'approve' || entry.review.child?.rememberScope === undefined)
+    ) {
       throw dependencies.createError(
-        'remember applies to approving a tool approval, and to nothing else',
+        'This child review does not offer a remembered approval.',
         'BAD_REQUEST',
       );
     }
@@ -196,7 +204,7 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
     open.delete(input.id);
     entry.settle(
       input.decision === 'approve'
-        ? { outcome: 'approve' }
+        ? { outcome: 'approve', ...(input.remember === true ? { remember: true } : {}) }
         : { outcome: 'deny', ...(input.reason === undefined ? {} : { reason: input.reason }) },
     );
     return { id: input.id, kind: 'human-wait', decision: input.decision };

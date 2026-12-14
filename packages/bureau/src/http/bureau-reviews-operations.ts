@@ -339,6 +339,13 @@ const humanWaitReviewSchema = z.object({
       changes: z.array(z.object({ path: z.string(), diff: z.string() })).optional(),
       /** Number of files described by the original approval request. */
       fileCount: z.number().int().nonnegative().optional(),
+      /** The permission offered for the rest of the native session. */
+      rememberScope: z
+        .discriminatedUnion('kind', [
+          z.object({ kind: z.literal('command'), program: z.string() }),
+          z.object({ kind: z.literal('file-change') }),
+        ])
+        .optional(),
       /** Why the child asks, in its own words, when it says. */
       reason: z.string().optional(),
     })
@@ -570,6 +577,7 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
   changes?: NonNullable<ChildReviewOrigin['changes']>[number][];
   fileCount?: number;
   reason?: string;
+  rememberScope?: NonNullable<ChildReviewOrigin['rememberScope']>;
 } {
   return {
     childRunId: origin.childRunId,
@@ -579,6 +587,7 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
     ...(origin.cwd === undefined ? {} : { cwd: origin.cwd }),
     ...(origin.changes === undefined ? {} : { changes: [...origin.changes] }),
     ...(origin.fileCount === undefined ? {} : { fileCount: origin.fileCount }),
+    ...(origin.rememberScope === undefined ? {} : { rememberScope: origin.rememberScope }),
     ...(origin.reason === undefined ? {} : { reason: origin.reason }),
   };
 }
@@ -1308,10 +1317,14 @@ export const reviewsResolveOperation = defineOperation<
     ) {
       throw reviewNotFound(input.id);
     }
-    if (input.remember === true && review.kind !== 'tool-approval') {
+    if (
+      input.remember === true &&
+      review.kind !== 'tool-approval' &&
+      !(review.kind === 'human-wait' && review.child?.rememberScope !== undefined)
+    ) {
       const fault: OperationFault = {
         code: 'Unprocessable',
-        message: 'Only a tool approval can be remembered; a human wait takes an answer',
+        message: 'This review does not offer a remembered approval.',
         data: { reason: 'remember addressed to a human wait' },
       };
       throw fault;

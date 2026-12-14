@@ -395,7 +395,13 @@ export class FakeAppServer {
           ? {
               id: requestId,
               method: 'item/commandExecution/requestApproval',
-              params: { ...common, kind: 'command', environmentId: null, command: 'rm -rf build' },
+              params: {
+                ...common,
+                kind: 'command',
+                environmentId: null,
+                command: 'rm -rf build',
+                proposedExecpolicyAmendment: ['rm', '-rf', 'build'],
+              },
             }
           : {
               id: requestId,
