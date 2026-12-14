@@ -3182,13 +3182,13 @@
           (discardableRun !== undefined || (codexAgent && lastStop?.state.kind === 'stopped'))
             ? { onContinueTurn: resumeTurn }
             : {}}
-          trailing={codexAgent &&
+          {...codexAgent &&
           !endedByRestart &&
           !runGoing &&
           latestRunStopped === true &&
           lastStop === undefined
-            ? stoppedCodexTurn
-            : undefined}
+            ? { trailing: stoppedCodexTurn }
+            : {}}
           {hostQuestions}
           composerHeader={choosing && agent !== '' ? newChatHeader : undefined}
           composerLead={choosing && (fromWorkflows || agent === '' || (phone.current && moreAgents))

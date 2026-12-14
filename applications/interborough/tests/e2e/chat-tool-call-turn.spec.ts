@@ -523,13 +523,20 @@ for (const width of [375, 1280]) {
     await expect(stop).toBeHidden();
     await send('hold');
     await stop.click();
-    await expect(transcript.getByText('Stopped by you', { exact: true })).toBeVisible();
+    const stopped = transcript.getByText('Stopped by you', { exact: true });
+    const continueTurn = transcript.getByRole('button', { name: 'Continue', exact: true });
+    await expect(stopped).toBeVisible();
+    if (width === 1280) {
+      const { badge, action } = await readBoxes(page, { badge: stopped, action: continueTurn });
+      expect(action.x).toBeGreaterThan(badge.x + badge.width);
+      expect(Math.abs(action.y + action.height / 2 - badge.y - badge.height / 2)).toBeLessThan(1);
+    }
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex stopped',
       source: SOURCE,
     });
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await continueTurn.click();
     await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
     await page.reload();
     await expect(transcript.getByText('steered:Use the latest notes.')).toBeVisible();
