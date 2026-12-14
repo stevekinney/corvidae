@@ -70,9 +70,9 @@ class EventQueue implements AsyncIterable<CodexTurnEvent> {
 }
 
 /** What answering `turn/interrupt` does. */
-export type InterruptBehavior = 'accept' | 'reject';
+type InterruptBehavior = 'accept' | 'reject';
 
-export interface FakeTurn extends CodexTurnPort {
+interface FakeTurn extends CodexTurnPort {
   /** The item Codex completed, as `item/completed` carries it. */
   completeItem(item: Record<string, unknown>): void;
   /** Sends an event the tool must not forward: a delta, an item start, command output. */

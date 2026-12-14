@@ -1,7 +1,7 @@
 import type { ThreadItem } from '@lostgradient/codex-app-server';
 
 /** The most characters one progress message holds. */
-export const PROGRESS_MESSAGE_LIMIT = 500;
+const PROGRESS_MESSAGE_LIMIT = 500;
 
 /** The most items a result lists; the rest are counted in `truncatedItems`. */
 export const RESULT_ITEM_LIMIT = 200;

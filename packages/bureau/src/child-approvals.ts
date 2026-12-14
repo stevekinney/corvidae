@@ -27,13 +27,13 @@ import type {
 export const CHILD_APPROVAL_ID_PREFIX = 'child-approval:';
 
 /** The `signalName` of a child approval review. Nothing is signalled; it names the kind of question. */
-export const CHILD_APPROVAL_SIGNAL_NAME = 'child-approval';
+const CHILD_APPROVAL_SIGNAL_NAME = 'child-approval';
 
 /** Who closes a review the child stopped waiting on. */
 export const CHILD_APPROVAL_CLOSING_ACTOR = 'system:child-run';
 
 /** The id of the review a request opens. */
-export function childApprovalReviewId(
+function childApprovalReviewId(
   input: Pick<ChildApprovalRequest, 'parentRunId' | 'childRunId' | 'requestId'>,
 ): string {
   return `${CHILD_APPROVAL_ID_PREFIX}${input.parentRunId}:${input.childRunId}:${input.requestId}`;
