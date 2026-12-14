@@ -89,6 +89,8 @@ import {
  *   provider's API key.
  * - `/host/providers`, `/host/providers/<name>`, `/host/providers/reload`, and `/host/catalog`:
  *   read and change the provider configuration (`provider-routes.ts`).
+ * - `/host/chatgpt` and `/host/chatgpt/sign-in`: sign in with ChatGPT, read the sign-in's standing,
+ *   and sign out (`chatgpt-routes.ts`). A remote host refuses with the reason `deployment`.
  * - `/host/plugins`, `/host/plugins/<name>`, and `/host/plugins/<name>/secrets/<key>`: the plugins the
  *   host loads, the owner's choices for them in `configuration.json` (`plugins`), and the secrets they
  *   declare (`plugin-routes.ts`). A remote host refuses a change with the reason `deployment`.
