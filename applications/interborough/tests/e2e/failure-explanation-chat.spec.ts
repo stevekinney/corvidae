@@ -7,9 +7,14 @@
  * Captured for the design review in `/chats/:chat`'s `failure explanation inline` state. Not run on
  * this host (the browser suites run on GitHub, `main.yml`).
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
-import { EXPLAINER_AGENT_NAME, FAILING_AGENT_NAME } from './failure-explanation-agents.ts';
+import {
+  EXPLAINER_AGENT_NAME,
+  FAILING_AGENT_NAME,
+  PLAN_LIMIT_AGENT_NAME,
+} from './failure-explanation-agents.ts';
 import { expect, test } from './fixtures.ts';
 import { tasksOfSession } from './task-support.ts';
 
@@ -58,4 +63,30 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
       source: 'failure-explanation-chat.spec.ts',
     });
   });
+
+  for (const width of [375, 1280]) {
+    test(`/chats/:chat shows the plan-limit recovery before an answer at ${width} pixels`, async ({
+      page,
+      request,
+    }) => {
+      const thread = newThreadId('chatgpt-plan-limit');
+      threads.push(thread);
+      await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Summarize my notes.');
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto(`/chats/${thread}`);
+      const failure = page
+        .getByRole('alert')
+        .filter({ hasText: 'Your ChatGPT plan reached its usage limit' });
+      await expect(failure).toBeVisible();
+      await expect(failure).toContainText('Failed before an answer.');
+      await expect(failure.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'chatgpt-plan-limit-before-answer',
+        source: 'failure-explanation-chat.spec.ts',
+      });
+      await failure.getByRole('link', { name: 'Use an API key' }).click();
+      await expect(page.getByRole('dialog', { name: 'Connect OpenAI' })).toBeVisible();
+    });
+  }
 });

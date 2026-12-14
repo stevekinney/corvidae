@@ -7,9 +7,11 @@
  */
 import type { BureauOwnTools } from '@lostgradient/bureau';
 import { createAgent, stopWhen, type GenerateFunction } from '@lostgradient/operative';
+import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 
 /** The agent whose run always fails. */
 export const FAILING_AGENT_NAME = 'e2e-failing';
+export const PLAN_LIMIT_AGENT_NAME = 'e2e-plan-limit';
 
 /** The agent that explains a failed run. */
 export const EXPLAINER_AGENT_NAME = 'failure-explainer';
@@ -17,6 +19,13 @@ export const EXPLAINER_AGENT_NAME = 'failure-explainer';
 /** The failing agent, in the shape the host's `extraAgents.agents` takes. */
 export function createFailingAgents() {
   return {
+    [PLAN_LIMIT_AGENT_NAME]: createAgent({
+      name: PLAN_LIMIT_AGENT_NAME,
+      description: 'Stops before writing a reply when the ChatGPT plan reaches its limit.',
+      generate: (async () => {
+        throw new Error(CHATGPT_RUN_FAILURE['usage-limit']);
+      }) satisfies GenerateFunction,
+    }),
     [FAILING_AGENT_NAME]: createAgent({
       name: FAILING_AGENT_NAME,
       description: 'Fails every run, for the failure explanation specs.',
