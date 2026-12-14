@@ -488,6 +488,7 @@ for (const width of [375, 1280]) {
       await composer.press('Enter');
     }
 
+    const transcript = page.getByRole('log', { name: 'Messages' });
     const stop = page.getByRole('button', { name: 'Stop generating' });
     await send('approve-file');
     await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
@@ -505,14 +506,14 @@ for (const width of [375, 1280]) {
       source: SOURCE,
     });
     await approval.getByRole('button', { name: 'Deny', exact: true }).click();
-    await expect(page.getByText('{"decision":"decline"}')).toBeVisible();
+    await expect(transcript.getByText('{"decision":"decline"}')).toBeVisible();
 
     await expect(stop).toBeHidden();
     await send('hold');
     await expect(stop).toBeVisible();
     await send('Use the latest notes.');
-    await expect(page.getByText('steered:Use the latest notes.')).toBeVisible();
-    await expect(page.getByText('Sent while Codex Chat Proof was working')).toBeVisible();
+    await expect(transcript.getByText('steered:Use the latest notes.')).toBeVisible();
+    await expect(transcript.getByText('Sent while Codex Chat Proof was working')).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex delivered follow-up',
@@ -522,16 +523,16 @@ for (const width of [375, 1280]) {
     await expect(stop).toBeHidden();
     await send('hold');
     await stop.click();
-    await expect(page.getByText('Stopped by you', { exact: true })).toBeVisible();
+    await expect(transcript.getByText('Stopped by you', { exact: true })).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex stopped',
       source: SOURCE,
     });
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByText('ready', { exact: true })).toBeVisible();
+    await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByText('steered:Use the latest notes.')).toBeVisible();
-    await expect(page.getByText('ready', { exact: true })).toBeVisible();
+    await expect(transcript.getByText('steered:Use the latest notes.')).toBeVisible();
+    await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
   });
 }
