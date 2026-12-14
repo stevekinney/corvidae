@@ -70,7 +70,7 @@ class EventQueue implements AsyncIterable<CodexTurnEvent> {
 }
 
 /** What answering `turn/interrupt` does. */
-type InterruptBehavior = 'accept' | 'reject';
+type InterruptBehavior = 'accept' | 'reject' | 'hang';
 
 interface FakeTurn extends CodexTurnPort {
   /** The item Codex completed, as `item/completed` carries it. */
@@ -112,7 +112,7 @@ export interface FakeCodex {
 }
 
 export interface FakeCodexOptions {
-  /** Whether `turn/interrupt` is taken or refused. Defaults to taken. */
+  /** Whether `turn/interrupt` is taken, refused, or never answered. Defaults to taken. */
   readonly interruptBehavior?: InterruptBehavior;
 }
 
@@ -153,6 +153,8 @@ export function createFakeCodex(fakeOptions: FakeCodexOptions = {}): FakeCodex {
       async interrupt() {
         calls.push('turn/interrupt');
         if (client.interruptBehavior === 'reject') throw new Error('interrupt refused');
+        // A server that never answers: the request stays open until the client closes.
+        if (client.interruptBehavior === 'hang') await new Promise<never>(() => undefined);
       },
       completeItem(item) {
         queue.push({

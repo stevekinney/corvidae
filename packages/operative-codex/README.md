@@ -19,7 +19,7 @@ A file grants the tool in its `tools` and gates it in `approvals`, as for any to
 
 - The call registers in the calling run's child registry (`durable: false`, id `codex-<uuid>`, the tool's name as its agent name) and announces `multiagent.child-workflow.started` on the run's child event emitter. It settles `completed`, `failed` or `aborted`, and the matching event follows.
 - Codex runs under `workspace-write` and `approvalPolicy: 'untrusted'`. Each command or file change it asks to approve becomes a `human-wait` review of the parent run (`bureau.childApprovals`), decided by the run's owner. A turn waits for the answer for as long as it takes.
-- Aborting the call, or `abortChild(id)`, sends `turn/interrupt` and then closes the client whatever the interrupt answers. The call throws an `AbortError`.
+- Aborting the call, or `abortChild(id)`, sends `turn/interrupt`, waits up to five seconds for its answer (`interruptWaitMilliseconds`), and then closes the client whether Codex took the interrupt, refused it or never answered. The call settles its child as aborted, closes its open reviews as `canceled`, frees the directory and throws an `AbortError`.
 - Each call starts its own Codex process, because approval handlers belong to a client. A directory is held for the length of a call: a second call into it returns `{ status: 'refused' }`.
 - A progress message and one entry in `items` (at most 200, then `truncatedItems`) follow each completed item. Deltas, item starts and command output are never sent on. Everything the tool returns is untrusted.
 

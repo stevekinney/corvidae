@@ -51,6 +51,13 @@ export interface CreateCodexDelegationToolOptions {
   readonly journal: PeerCallJournal;
   /** Starts the client. Defaults to `CodexAppServerClient.start`. */
   readonly start?: StartCodexClient | undefined;
+  /**
+   * How long a cancel waits for Codex to answer `turn/interrupt` before it closes the client
+   * anyway. Defaults to five seconds.
+   */
+  readonly interruptWaitMilliseconds?: number | undefined;
+  /** The wait itself, replaceable by a test. Defaults to a real timer. */
+  readonly interruptTimer?: InterruptTimer | undefined;
   /** How each call's client starts: the binary, its environment and arguments, diagnostics. */
   readonly client?: Omit<CodexAppServerOptions, 'approvals' | 'cwd'> | undefined;
 }
@@ -69,6 +76,29 @@ export interface CodexDelegationResult {
   /** How many completed items are not in `items`; present only when some were left out. */
   readonly truncatedItems?: number;
 }
+
+/**
+ * Waits `milliseconds` and resolves, or resolves at once when `signal` aborts. A test passes its
+ * own so a cancel that hangs on an unanswered interrupt does not wait in real time.
+ */
+export type InterruptTimer = (milliseconds: number, signal: AbortSignal) => Promise<void>;
+
+/** How long a cancel waits for Codex to answer `turn/interrupt` before it closes the client. */
+const DEFAULT_INTERRUPT_WAIT_MILLISECONDS = 5000;
+
+const realInterruptTimer: InterruptTimer = (milliseconds, signal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(resolve, milliseconds);
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
 
 /** What the tool returns when it started nothing. */
 export interface CodexDelegationRefusal {
@@ -153,6 +183,8 @@ function approvalPrompt(request: {
 export function createCodexDelegationTool(options: CreateCodexDelegationToolOptions) {
   const { name, directories, approvals, journal } = options;
   const start: StartCodexClient = options.start ?? startCodexAppServer;
+  const interruptWait = options.interruptWaitMilliseconds ?? DEFAULT_INTERRUPT_WAIT_MILLISECONDS;
+  const interruptTimer = options.interruptTimer ?? realInterruptTimer;
   const description = options.description ?? DEFAULT_DESCRIPTION;
   const directoryNames = Object.keys(directories);
 
@@ -316,10 +348,18 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         // The turn is asked to stop and then the client is closed, whatever the stop answers.
         const stop = (): void => {
           stopping ??= (async () => {
-            try {
-              await turn?.interrupt();
-            } catch {
-              // The close below ends the turn whether or not Codex took the interrupt.
+            if (turn !== undefined) {
+              // The close below ends the turn whether Codex took the interrupt, refused it, or never
+              // answered: the wait is bounded, since the client has no request timeout.
+              const waiting = new AbortController();
+              try {
+                await Promise.race([
+                  turn.interrupt().catch(() => undefined),
+                  interruptTimer(interruptWait, waiting.signal),
+                ]);
+              } finally {
+                waiting.abort();
+              }
             }
             await closeClient();
           })();

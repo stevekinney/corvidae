@@ -159,6 +159,10 @@ describe('a child run approval is a human-wait review of the parent run', () => 
         reason: 'clean the output',
       },
     });
+    // A per-run query holds it too, beside the parent's own question.
+    const ofRun = await parent.bureau.reviews.pendingOf(parent.parentRunId);
+    expect(ofRun.map((review) => review.id)).toContain(reviewIdOf(parent));
+    expect(ofRun.some((review) => review.id.startsWith('human-wait:'))).toBe(true);
     // The review belongs to the parent's session and agent, as the parent's own question does.
     const own = parent.bureau.reviews
       .list()

@@ -10,6 +10,7 @@ export type {
   CodexDelegationRefusal,
   CodexDelegationResult,
   CreateCodexDelegationToolOptions,
+  InterruptTimer,
 } from './create-codex-delegation-tool.ts';
 export {
   CodexDelegationInterruptedError,

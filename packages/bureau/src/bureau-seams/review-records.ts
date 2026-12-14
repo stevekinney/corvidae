@@ -851,6 +851,14 @@ export function createReviewRecords<D extends AgentDefinitions>(
    * {@link Bureau.pendingHumanWaitsOfRun} doc comment.
    */
   async function pendingHumanWaitsOfRun(runId: string): Promise<PendingHumanWaitReview[]> {
+    // COR-3132: a child run's approval is a question of the run that started it, held in this
+    // process only, beside whatever the run itself waits on.
+    const childApprovals = core.childApprovals.list().filter((review) => review.runId === runId);
+    const own = await ownPendingHumanWaitsOfRun(runId);
+    return childApprovals.length === 0 ? own : [...own, ...childApprovals];
+  }
+
+  async function ownPendingHumanWaitsOfRun(runId: string): Promise<PendingHumanWaitReview[]> {
     // COR-2009: a workflow file's instance waiting at a review step.
     const workflowWaits = core.workflowReviewWaits.ofRun(runId);
     if (workflowWaits.length > 0) return workflowWaits;

@@ -55,12 +55,20 @@ function harness(
     emitter.addEventListener(type, (event) => events.push({ type, event }));
   }
   const progress: string[] = [];
+  // The wait a cancel gives an interrupt, by hand: it ends when the test fires it, or when the
+  // interrupt is answered first.
+  const interruptWaits: Array<{ milliseconds: number; fire: () => void }> = [];
   const tool = createCodexDelegationTool({
     name: 'codex',
     directories: DIRECTORIES,
     approvals,
     journal,
     start: startOverride === undefined ? fake.start : startOverride(fake.start),
+    interruptTimer: (milliseconds, signal) =>
+      new Promise<void>((resolve) => {
+        interruptWaits.push({ milliseconds, fire: resolve });
+        signal.addEventListener('abort', () => resolve(), { once: true });
+      }),
   });
   const call = (
     params: { task: string; directory: string },
@@ -78,7 +86,7 @@ function harness(
         },
       },
     );
-  return { fake, approvals, journal, registry, events, progress, call, tool };
+  return { fake, approvals, journal, registry, events, progress, interruptWaits, call, tool };
 }
 
 type Harness = ReturnType<typeof harness>;
@@ -470,6 +478,59 @@ describe('createCodexDelegationTool: the outcome matrix', () => {
     expect(child(h).status).toBe('aborted');
     expect(eventTypes(h)).toEqual([ChildWorkflowStartedEvent.type, ChildWorkflowAbortedEvent.type]);
     expect(await decision).toBe('cancel');
+  });
+
+  describe('an interrupt Codex never answers', () => {
+    async function cancelledWhileInterruptHangs(withReview: boolean) {
+      const h = harness({ interruptBehavior: 'hang' });
+      const controller = new AbortController();
+      const { result, client } = await runningCall(h, undefined, { signal: controller.signal });
+      const decision = withReview ? client.askCommand(1, { command: 'bun test' }) : undefined;
+      if (withReview) await h.approvals.requestAt(0);
+
+      controller.abort();
+      // The interrupt is sent and never answered: nothing closes the client until the wait ends.
+      await waitUntil(() => h.interruptWaits.length === 1, { message: 'the wait to start' });
+      expect(client.calls).toEqual(['thread/start', 'turn/start', 'turn/interrupt']);
+      h.interruptWaits[0]?.fire();
+      const error = await rejectionOf(result);
+      return { h, client, error, decision };
+    }
+
+    it('with no review open: closes the client, aborts the child and frees the directory', async () => {
+      const { h, client, error } = await cancelledWhileInterruptHangs(false);
+
+      expect(error).toMatchObject({ name: 'AbortError' });
+      expect(h.interruptWaits[0]?.milliseconds).toBe(5000);
+      expect(client.calls).toEqual(['thread/start', 'turn/start', 'turn/interrupt', 'close']);
+      expect(child(h).status).toBe('aborted');
+      expect(child(h).result).toMatchObject({ finishReason: 'aborted' });
+      expect(eventTypes(h)).toEqual([
+        ChildWorkflowStartedEvent.type,
+        ChildWorkflowAbortedEvent.type,
+      ]);
+
+      // The directory is free: a new call into it starts a client of its own.
+      const next = await runningCall(h);
+      expect(h.fake.clients).toHaveLength(2);
+      next.turn.complete('completed');
+      await next.result;
+    });
+
+    it('with a review open: also closes the review as canceled and tells Codex to cancel', async () => {
+      const { h, client, error, decision } = await cancelledWhileInterruptHangs(true);
+
+      expect(error).toMatchObject({ name: 'AbortError' });
+      expect(client.calls).toEqual(['thread/start', 'turn/start', 'turn/interrupt', 'close']);
+      expect(h.approvals.closed).toHaveLength(1);
+      expect(await decision).toBe('cancel');
+      expect(child(h).status).toBe('aborted');
+
+      const next = await runningCall(h);
+      expect(h.fake.clients).toHaveLength(2);
+      next.turn.complete('completed');
+      await next.result;
+    });
   });
 
   it('abortChild: interrupts, then closes whatever the interrupt answers, and throws AbortError', async () => {
