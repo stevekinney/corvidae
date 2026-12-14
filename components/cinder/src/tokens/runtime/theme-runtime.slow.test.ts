@@ -104,7 +104,9 @@ describe('runtime evaluation of the bundled Cinder base', () => {
 
   test('exports one property per public registry entry and no private variable', () => {
     expect(publicEntries.length).toBeGreaterThan(0);
-    const expected = [...new Set(publicEntries.map((entry) => entry.cssProperty))].toSorted();
+    const expected = [...new Set(publicEntries.map((entry) => entry.cssProperty))].toSorted(
+      (left, right) => (left < right ? -1 : left > right ? 1 : 0),
+    );
     for (const id of SIX_CONTEXTS) {
       const properties = Object.keys(result.properties[id]!);
       expect(properties).toEqual(expected);
