@@ -352,6 +352,40 @@ describe('createExternalActiveRun', () => {
     expect(neverAnswered?.aborted).toBe(true);
   });
 
+  it('closes an approval the runner scoped to its own signal when the run is cancelled', async () => {
+    // A gate that answers `closed` once its request's signal aborts, as Bureau's does.
+    const approvals: ChildApprovalGate = {
+      request: (request) =>
+        new Promise((resolve) => {
+          request.signal.addEventListener('abort', () => resolve('closed'), { once: true });
+        }),
+    };
+    let outcome: string | undefined;
+    const run = createExternalActiveRun(
+      {
+        name: 'own-signal',
+        async *runTurn(input) {
+          // The runner ends only once its question is answered, and ties the question to a
+          // signal of its own that nothing aborts.
+          outcome = await input.approvals.request({
+            requestId: 'r-own',
+            protocol: 'test',
+            action: 'command',
+            prompt: 'Run it?',
+            signal: new AbortController().signal,
+          });
+          yield { type: 'message', text: 'unreached' };
+        },
+      },
+      { runId: 'run-k', message: 'go', conversation: conversationWithUserTurn('go'), approvals },
+    );
+    await waitUntil(() => run.snapshot().status === 'running');
+    run.abort('stop it');
+    const result = await run.result;
+    expect(outcome).toBe('closed');
+    expect(result.finishReason).toBe('aborted');
+  });
+
   it('starts the turn on a later microtask, so a caller can subscribe first', async () => {
     let started = false;
     const run = createExternalActiveRun(

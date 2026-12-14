@@ -698,6 +698,44 @@ describe('task retention removes the record of an external run', () => {
   });
 });
 
+describe('a stalled turn that ends after a newer one started', () => {
+  it('does not put its older state over the newer turn’s', async () => {
+    const database = createSqliteStorageFixture();
+    cleanups.push(() => database.dispose());
+    const stalledRunner = createControlledRunner();
+    const stalled = await openOver(database, ORIGIN_MS, {
+      codex: createExternalAgent({ name: 'codex', runner: stalledRunner.runner }),
+    });
+    const older = await startTurn(stalled, stalledRunner);
+    older.turn.emit({ type: 'state', state: 'older' });
+
+    // The stalled owner's lease lapses: the next process settles its task and runs a newer turn.
+    const nextRunner = createControlledRunner();
+    const next = await openOver(database, ORIGIN_MS + 31 * SECOND, {
+      codex: createExternalAgent({ name: 'codex', runner: nextRunner.runner }),
+    });
+    await next.recovery();
+    await waitUntil(async () => (await statusOf(next, older.task.id)) === 'failed', {
+      message: 'the task of the stalled process settled',
+    });
+    const newer = await startTurn(next, nextRunner, 'newer', older.task.contextId);
+    newer.turn.emit({ type: 'state', state: 'newer' });
+    newer.turn.finish();
+    await settled(next, newer.task.id);
+
+    // The stalled turn finally ends.
+    older.turn.finish();
+    await stalled.internals.whenTaskRecorded(older.task.id);
+
+    const context = await next.contexts.get(older.task.contextId);
+    expect(context?.metadata[RUNNER_STATE_METADATA_KEY]).toEqual({
+      runner: nextRunner.runner.name,
+      state: 'newer',
+    });
+    expect(context?.metadata['lastRunId']).toBe(newer.task.id);
+  });
+});
+
 describe('the runner’s state', () => {
   it('is written when a turn ends however it ends, and unchanged when no state came', async () => {
     const controlled = createControlledRunner('thread-runner');

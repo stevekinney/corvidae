@@ -17,7 +17,7 @@ import type { TaskRecord, TaskRegistry } from './task-registry';
  * It is written when a turn ends, however it ends, and a later turn is handed `state` only when the
  * runner it names is the runner that runs it.
  */
-const RUNNER_STATE_METADATA_KEY = 'bureau:runnerState';
+export const RUNNER_STATE_METADATA_KEY = 'bureau:runnerState';
 
 /** The runner `agent` carries under Operative's symbol, or `undefined` for any other agent. */
 export function externalRunnerOf(agent: object | undefined): ExternalRunner | undefined {

@@ -191,8 +191,10 @@ export function createExternalActiveRun(
         ...input,
         parentRunId: runId,
         childRunId: runId,
-        // A question closes when the runner stops waiting for it, and when the turn is over.
-        signal: AbortSignal.any([input.signal, turnEnded.signal]),
+        // A question closes when the runner stops waiting for it, when the run is cancelled (a
+        // runner that waits on its answer before it ends could not otherwise be released), and
+        // when the turn is over.
+        signal: AbortSignal.any([input.signal, signal, turnEnded.signal]),
       }),
   };
 
