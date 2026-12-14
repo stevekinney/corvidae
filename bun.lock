@@ -577,6 +577,17 @@
         "typescript": "catalog:",
       },
     },
+    "packages/codex-app-server": {
+      "name": "@lostgradient/codex-app-server",
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/component-tooling": {
       "name": "@lostgradient/component-tooling",
       "dependencies": {
@@ -2031,6 +2042,8 @@
     "@lostgradient/cinder": ["@lostgradient/cinder@workspace:components/cinder"],
 
     "@lostgradient/cinder-mcp": ["@lostgradient/cinder-mcp@workspace:packages/cinder-mcp"],
+
+    "@lostgradient/codex-app-server": ["@lostgradient/codex-app-server@workspace:packages/codex-app-server"],
 
     "@lostgradient/component-tooling": ["@lostgradient/component-tooling@workspace:packages/component-tooling"],
 
