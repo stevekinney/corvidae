@@ -450,8 +450,9 @@ for (const width of [375, 1280]) {
       await expect(
         reviewPage.getByRole('heading', { name: 'Change draft.txt?', exact: true }),
       ).toBeVisible();
-      await expect(reviewPage.getByText('unreviewed draft', { exact: true })).toBeVisible();
-      await expect(reviewPage.getByText('reviewed draft', { exact: true })).toBeVisible();
+      const patch = reviewPage.getByRole('region', { name: 'Changes to draft.txt' });
+      await expect(patch.getByText('Removed line 1: unreviewed draft')).toBeAttached();
+      await expect(patch.getByText('Added line 1: reviewed draft')).toBeAttached();
       await captureForDesignReview(reviewPage, {
         route: '/reviews',
         state: 'codex file change approval',
