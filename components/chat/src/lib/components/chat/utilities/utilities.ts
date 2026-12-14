@@ -139,6 +139,17 @@ function isMessageNoteInfo(value: unknown): value is MessageNoteInfo {
         'status' in value &&
         typeof value.status === 'string' &&
         CHILD_RUN_STATUSES.has(value.status) &&
+        (!('activity' in value) ||
+          (Array.isArray(value.activity) &&
+            value.activity.every(
+              (item: unknown) =>
+                typeof item === 'object' &&
+                item !== null &&
+                'id' in item &&
+                isNonEmptyString(item.id) &&
+                'text' in item &&
+                isNonEmptyString(item.text),
+            ))) &&
         isOptionalString(href)
       );
     case 'stopped':

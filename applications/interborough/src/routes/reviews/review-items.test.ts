@@ -101,6 +101,15 @@ describe('how a review reads in a row', () => {
     expect(reviewTitle(engine())).toBe('Contract approval');
   });
 
+  test('uses the Codex command and approval type instead of the generic question copy', () => {
+    const review = humanWaitFixture({
+      child: { childRunId: 'worker', protocol: 'codex', action: 'command', command: 'bun test' },
+    });
+    expect(reviewTitle(review)).toBe('Run bun test?');
+    expect(reviewLineTwo(review, 'Assistant')).toEqual({ kind: 'Command approval', from: 'Codex' });
+    expect(resolutionLabel({ ...review, status: 'approved' })).toBe('Approved');
+  });
+
   test('says which kind of review it is', () => {
     expect(reviewKindLabel(toolApprovalFixture())).toBe(REVIEWS_COPY.toolApproval);
     expect(reviewKindLabel(humanWaitFixture())).toBe(REVIEWS_COPY.humanWait);

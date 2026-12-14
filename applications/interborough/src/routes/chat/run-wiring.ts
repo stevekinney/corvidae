@@ -775,7 +775,7 @@ async function* parkApprovals(
     // away with it, so the end of the turn puts both on the page's rows. Changing a note to the
     // status it already has is no change, so an end that was stamped here is stamped again safely.
     const settled = announced.filter(
-      (announcement) => isNoteAnnouncement(announcement) && announcement.kind === 'child-settled',
+      (announcement) => isNoteAnnouncement(announcement) && announcement.kind !== 'note',
     );
     announced.splice(0, announced.length, ...new Set([...placed.unplaced, ...settled]));
     stamped();
@@ -863,7 +863,7 @@ function isNoteAnnouncement(announced: Announced): announced is NoteAnnouncement
 function isLiveChildAnnouncement(announced: Announced): announced is NoteAnnouncement {
   return (
     isNoteAnnouncement(announced) &&
-    (announced.kind === 'child-settled' || announced.note.kind === 'child-run')
+    (announced.kind !== 'note' || announced.note.kind === 'child-run')
   );
 }
 
