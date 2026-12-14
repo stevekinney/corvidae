@@ -216,7 +216,7 @@ describe('the providers', () => {
     expect(rows.every((row) => row.matches('li.cinder-grouped-list-item'))).toBe(true);
     expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Anthropic Claude models Connect',
-      'OpenAI GPT models Connect',
+      'OpenAI GPT models, on a ChatGPT plan or an API key Use an API key Continue with ChatGPT',
       'Gemini Gemini models Connect',
     ]);
     // No letter avatars.
@@ -234,7 +234,7 @@ describe('the providers', () => {
     expect(within(connected!).queryByRole('button', { name: /Disconnect/ })).toBeNull();
 
     const unconnected = providerOf(container, 'openai');
-    expect(within(unconnected!).getByRole('button', { name: /Connect/ })).toBeDefined();
+    expect(within(unconnected!).getByRole('button', { name: 'Use an API key' })).toBeDefined();
     expect(within(unconnected!).queryByRole('button', { name: /Manage/ })).toBeNull();
     expect(unconnected?.textContent).not.toContain(MODELS_COPY.providers.connected);
     expect(container.textContent?.toLowerCase()).not.toContain('not connected');
@@ -247,7 +247,7 @@ describe('the providers', () => {
     );
     expect(labels).toEqual([
       MODELS_COPY.providers.manage,
-      MODELS_COPY.providers.connect,
+      'Use an API key',
       MODELS_COPY.providers.connect,
     ]);
   });
@@ -261,7 +261,7 @@ describe('the providers', () => {
     const names = buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent);
     expect(new Set(names).size).toBe(names.length);
     expect(
-      within(providerOf(container, 'openai')!).getByRole('button', { name: 'Connect OpenAI' }),
+      within(providerOf(container, 'openai')!).getByRole('button', { name: 'Use an API key' }),
     ).toBeDefined();
     expect(
       within(providerOf(container, 'anthropic')!).getByRole('button', {
@@ -304,7 +304,9 @@ describe('the providers', () => {
     const { container } = open();
     await loaded(container);
 
-    await fireEvent.click(within(providerOf(container, 'openai')!).getByRole('button'));
+    await fireEvent.click(
+      within(providerOf(container, 'openai')!).getByRole('button', { name: 'Use an API key' }),
+    );
     const dialog = await within(container.ownerDocument.body).findByRole('dialog');
     expect(
       within(dialog)
@@ -417,7 +419,9 @@ describe('the models', () => {
     const { container, findByTestId } = open();
     await loaded(container);
 
-    await fireEvent.click(within(providerOf(container, 'openai')!).getByRole('button'));
+    await fireEvent.click(
+      within(providerOf(container, 'openai')!).getByRole('button', { name: 'Use an API key' }),
+    );
     const dialog = await within(container.ownerDocument.body).findByRole('dialog');
     await fireEvent.input(dialog.querySelector<HTMLInputElement>('input[type="password"]')!, {
       target: { value: KEY },
@@ -487,7 +491,11 @@ describe('connecting a provider', () => {
 
   /** Presses Connect on a provider's row and returns the dialog and its field. */
   async function begin(container: HTMLElement, name = 'openai') {
-    await fireEvent.click(within(providerOf(container, name)!).getByRole('button'));
+    await fireEvent.click(
+      within(providerOf(container, name)!).getByRole('button', {
+        name: name === 'openai' ? 'Use an API key' : /^Connect/,
+      }),
+    );
     const dialog = await dialogOf(container);
     const field = dialog.querySelector<HTMLInputElement>('input[type="password"]')!;
     return { dialog, field };
@@ -780,14 +788,14 @@ describe('connecting a provider', () => {
     expect(container.querySelector('[data-testid="providers-locked"]')?.textContent).toContain(
       MODELS_COPY.locked,
     );
-    const button = within(providerOf(container, 'openai')!).getByRole(
-      'button',
-    ) as HTMLButtonElement;
+    const button = within(providerOf(container, 'openai')!).getByRole('button', {
+      name: 'Use an API key',
+    }) as HTMLButtonElement;
     // The row's action is a GroupedListItem `actions` entry: aria-disabled, still focusable, with
     // the host's reason as its title and its description.
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.getAttribute('title')).toBe(MODELS_COPY.locked);
-    expect(button.textContent?.trim()).toBe(MODELS_COPY.providers.connect);
+    expect(button.textContent?.trim()).toBe('Use an API key');
     await fireEvent.click(button);
     expect([...container.querySelectorAll('dialog')].some((dialog) => dialog.open)).toBe(false);
     expect(writes()).toEqual([]);
@@ -1485,7 +1493,9 @@ describe('OpenRouter (COR-2861)', () => {
     const { container } = open();
     await loaded(container);
     const opened = await fireEvent
-      .click(within(providerOf(container, 'openai')!).getByRole('button'))
+      .click(
+        within(providerOf(container, 'openai')!).getByRole('button', { name: 'Use an API key' }),
+      )
       .then(() => dialogOf(container));
     host!.testAnswer = { ok: false, status: 402 };
     const field = opened.querySelector<HTMLInputElement>('input[type="password"]')!;

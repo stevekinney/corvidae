@@ -143,6 +143,8 @@
   import { NEW_CHAT_FROM_WORKFLOWS } from '~/src/lib/new-chat-address.ts';
   import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
   import { isRunning, listAllTasks, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { CHATGPT_RUN_FAILURE, chatgptRunFailure } from '~/src/lib/chatgpt-run-failure.ts';
+  import { getChatgptConnection, openChatgptSignIn } from '~/src/lib/host-chatgpt.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { readMcpHostContext } from '~/src/lib/mcp-host-context.ts';
   import {
@@ -1288,11 +1290,96 @@
   // on. Every other last turn's stop is Chat's (`outcome`). A failed attempt of an earlier turn
   // keeps its line (row 20b) with nothing beside it, since Retry runs the last turn again.
   const retryNoteId = $derived(readOnly ? undefined : failedStopNoteId(shown));
+  let reconnectAttempt = $state<string>();
+  let openingChatgpt = $state(false);
+  const chatgptConnection = createQuery(
+    () => ({
+      queryKey: ['host', 'chatgpt'],
+      queryFn: ({ signal }) => getChatgptConnection(signal),
+      enabled: reconnectAttempt !== undefined,
+      // poll-reason: external-status
+      refetchInterval: (query) =>
+        query.state.data?.attempt?.id === reconnectAttempt &&
+        query.state.data?.attempt?.outcome !== 'pending'
+          ? false
+          : 1000,
+    }),
+    undefined,
+  );
+  const reconnectedChatgpt = $derived(
+    reconnectAttempt !== undefined &&
+      chatgptConnection.data?.attempt?.id === reconnectAttempt &&
+      chatgptConnection.data?.attempt?.outcome === 'completed' &&
+      chatgptConnection.data?.signedIn === true,
+  );
+  const waitingForChatgpt = $derived(
+    openingChatgpt ||
+      (reconnectAttempt !== undefined &&
+        (chatgptConnection.data?.attempt?.id !== reconnectAttempt ||
+          chatgptConnection.data?.attempt?.outcome === 'pending')),
+  );
+  async function reconnectChatgpt(): Promise<void> {
+    if (waitingForChatgpt) return;
+    openingChatgpt = true;
+    try {
+      const started = await openChatgptSignIn();
+      reconnectAttempt = started.attemptId;
+      await chatgptConnection.refetch();
+    } catch {
+      void showToast('ChatGPT sign-in didn’t finish. Try again.', { variant: 'danger' });
+    } finally {
+      openingChatgpt = false;
+    }
+  }
+  function planRecovery(cause: string): Extract<ChatTurnState, { kind: 'failed' }>['recovery'] {
+    const failure = chatgptRunFailure(cause);
+    if (failure === undefined || readOnly) return undefined;
+    const failureTitle = CHATGPT_RUN_FAILURE[failure];
+    if (failure === 'usage-limit')
+      return {
+        title: failureTitle,
+        action: { label: 'Use an API key', href: router.href('/settings/models?connect=openai') },
+      };
+    if (failure === 'not-eligible')
+      return {
+        title: failureTitle,
+        hideRetry: true,
+        action: { label: 'Open model settings', href: router.href('/settings/models') },
+      };
+    return reconnectedChatgpt
+      ? { title: failureTitle }
+      : {
+          title: failureTitle,
+          hideRetry: true,
+          action: {
+            label: waitingForChatgpt ? 'Signing in…' : 'Sign in again',
+            disabled: waitingForChatgpt,
+            onclick: () => void reconnectChatgpt(),
+          },
+        };
+  }
   function turnState(message: Message): ChatTurnState | undefined {
     const state = turnStateFromOutcome(outcome, message);
-    return state?.kind === 'failed' && failedTurnExplanation !== undefined
-      ? { ...state, explanationLink: failedTurnExplanation }
-      : state;
+    if (state?.kind !== 'failed') return state;
+    const recovery = planRecovery(state.cause);
+    if (recovery !== undefined) {
+      const failure = chatgptRunFailure(state.cause);
+      const cause =
+        failure === 'not-eligible'
+          ? 'Agents can’t run on this account’s ChatGPT plan.'
+          : failure === 'sign-in-again' && !reconnectedChatgpt
+            ? 'This answer is incomplete. Sign in again, then retry.'
+            : 'This answer is incomplete.';
+      return {
+        ...state,
+        recovery,
+        cause,
+        ...(recovery.hideRetry && failure === 'not-eligible' ? { keeps: '' } : {}),
+      };
+    }
+    return failedTurnExplanation === undefined
+      ? state
+      : { ...state, explanationLink: failedTurnExplanation };
   }
 
   const discardableRun = $derived(

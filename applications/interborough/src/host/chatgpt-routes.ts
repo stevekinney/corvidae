@@ -39,7 +39,7 @@ async function respond(
   log?: (message: string) => void,
 ): Promise<Response> {
   try {
-    return Response.json(await work());
+    return Response.json(await work(), { headers: { 'cache-control': 'no-store' } });
   } catch (error) {
     if (error instanceof ChatgptUnavailableError) {
       return Response.json(
@@ -76,7 +76,7 @@ async function respond(
 
 /** The routes to merge into the host's `routes`. Each runs the guard first. */
 export function chatgptRoutes(
-  plan: Pick<ChatgptPlan, 'status' | 'startSignIn' | 'signOut'>,
+  plan: Pick<ChatgptPlan, 'status' | 'startSignIn' | 'cancelSignIn' | 'signOut'>,
   refuse: Refuse,
   log?: (message: string) => void,
 ) {
@@ -88,6 +88,18 @@ export function chatgptRoutes(
         refuse(request) ?? respond(() => plan.signOut(), 'DELETE', HOST_CHATGPT_ROUTE, log),
     },
     [HOST_CHATGPT_SIGN_IN_ROUTE]: {
+      DELETE: (request: Request) =>
+        refuse(request) ??
+        respond(
+          async () => {
+            const attempt = new URL(request.url).searchParams.get('attempt');
+            if (attempt !== null) await plan.cancelSignIn(attempt);
+            return {};
+          },
+          'DELETE',
+          HOST_CHATGPT_SIGN_IN_ROUTE,
+          log,
+        ),
       POST: (request: Request) =>
         refuse(request) ??
         respond(() => plan.startSignIn(), 'POST', HOST_CHATGPT_SIGN_IN_ROUTE, log),

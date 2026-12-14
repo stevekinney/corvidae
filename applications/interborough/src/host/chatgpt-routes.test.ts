@@ -23,7 +23,7 @@ const SIGNED_IN: Awaited<ReturnType<ChatgptPlan['status']>> = {
   models: [{ slug: 'gpt-5', displayName: 'GPT-5' }],
 };
 
-type Plan = Pick<ChatgptPlan, 'status' | 'startSignIn' | 'signOut'>;
+type Plan = Pick<ChatgptPlan, 'status' | 'startSignIn' | 'cancelSignIn' | 'signOut'>;
 
 function scriptedPlan(overrides: Partial<Plan> = {}): Plan & { readonly calls: string[] } {
   const calls: string[] = [];
@@ -35,7 +35,13 @@ function scriptedPlan(overrides: Partial<Plan> = {}): Plan & { readonly calls: s
     },
     startSignIn: async () => {
       calls.push('startSignIn');
-      return { authorizationUrl: 'https://auth.example.test/authorize?state=s' };
+      return {
+        authorizationUrl: 'https://auth.example.test/authorize?state=s',
+        attemptId: 'attempt',
+      };
+    },
+    cancelSignIn: async (attemptId) => {
+      calls.push(`cancelSignIn:${attemptId}`);
     },
     signOut: async () => {
       calls.push('signOut');
@@ -81,6 +87,7 @@ describe('the routes of the ChatGPT plan', () => {
     expect(started.status).toBe(200);
     expect(await started.json()).toEqual({
       authorizationUrl: 'https://auth.example.test/authorize?state=s',
+      attemptId: 'attempt',
     });
     expect(out.status).toBe(200);
     expect(await out.json()).toEqual({ revocation: 'confirmed', clearedLocally: true });
@@ -112,6 +119,7 @@ describe('the routes of the ChatGPT plan', () => {
       ['/host/chatgpt', 'GET'],
       ['/host/chatgpt', 'DELETE'],
       ['/host/chatgpt/sign-in', 'POST'],
+      ['/host/chatgpt/sign-in', 'DELETE'],
     ] as const) {
       const answer = await handlerOf(routes, path, method)(new Request('http://host/', { method }));
       expect(answer.status).toBe(403);
@@ -144,6 +152,7 @@ describe('the routes of the ChatGPT plan', () => {
 
     expect(inventory.map((entry) => [entry.key, entry.resourceClass])).toEqual([
       ['DELETE /host/chatgpt', 'administrator-shared'],
+      ['DELETE /host/chatgpt/sign-in', 'administrator-shared'],
       ['GET /host/chatgpt', 'administrator-shared'],
       ['POST /host/chatgpt/sign-in', 'administrator-shared'],
     ]);
@@ -151,12 +160,14 @@ describe('the routes of the ChatGPT plan', () => {
       ['/host/chatgpt', 'GET'],
       ['/host/chatgpt', 'DELETE'],
       ['/host/chatgpt/sign-in', 'POST'],
+      ['/host/chatgpt/sign-in', 'DELETE'],
     ] as const) {
       const handler = (guarded[path] as Record<string, RouteHandler>)[method];
       const answer = await handler?.(new Request('http://host/', { method }));
       expect(answer?.status).toBe(403);
     }
     expect(classified).toEqual([
+      'administrator-shared',
       'administrator-shared',
       'administrator-shared',
       'administrator-shared',

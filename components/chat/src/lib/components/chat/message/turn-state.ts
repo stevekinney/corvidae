@@ -46,6 +46,19 @@ export type ChatTurnState =
   | { kind: 'stopped' }
   | {
       kind: 'failed';
+      /** A host-provided title and recovery action for a specific failure. */
+      recovery?:
+        | {
+            readonly title: string;
+            readonly hideRetry?: boolean;
+            readonly action?: {
+              readonly label: string;
+              readonly href?: string;
+              readonly onclick?: () => void;
+              readonly disabled?: boolean;
+            };
+          }
+        | undefined;
       /** Why the answer stopped partway, in plain words, such as "The model provider dropped the connection." */
       cause: string;
       /** What Retry keeps, such as "Retry keeps the text above and the 2 steps that finished." Defaults to the `retryKeeps` label. */

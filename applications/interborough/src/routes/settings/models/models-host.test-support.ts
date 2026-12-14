@@ -127,6 +127,14 @@ export function installFakeHost(initial: {
   };
   const restore = installFetchImplementation(async (input, init) => {
     const path = new URL(urlOf(input), 'http://localhost').pathname;
+    if (path === '/host/chatgpt' && (init?.method ?? 'GET') === 'GET') {
+      return Response.json({
+        available: host.lockReason !== 'deployment',
+        pending: false,
+        signedIn: false,
+        models: [],
+      });
+    }
     if (!path.startsWith('/host/providers') && path !== '/host/catalog') {
       return underneath(input, init);
     }

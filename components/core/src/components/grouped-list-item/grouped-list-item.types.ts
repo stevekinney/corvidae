@@ -17,10 +17,12 @@ export type GroupedListItemUrgency = 'urgent' | 'soon';
 /** The most lines a row's title or subtitle takes before it ends in an ellipsis. */
 export type GroupedListItemLines = 1 | 2;
 
-/** A text action at the end of a row: a secondary small button, or a link drawn as one. */
+/** A text action at the end of a row: a small button, or a link drawn as one. */
 export type GroupedListItemAction = {
   /** The visible text of the button. */
   label: string;
+  /** Highlights a recovery action. Other actions use the secondary style. */
+  variant?: 'primary' | 'secondary';
   /**
    * The action's accessible name, when the visible `label` alone would not tell it apart from the
    * same label on another row, such as "Connect" on every row of a list ("Connect OpenAI"). It

@@ -95,7 +95,9 @@ test.describe('Settings › Models, no provider connected', () => {
       const row = providerRow(page, key);
       await expect(row).toContainText(names[index] ?? '');
       await expect(row).toContainText(taglines[index] ?? '');
-      await expect(row.getByRole('button')).toHaveText('Connect');
+      await expect(row.getByRole('button')).toHaveText(
+        key === 'openai' ? ['Use an API key', 'Continue with ChatGPT'] : ['Connect'],
+      );
       await expect(row).not.toContainText(/not connected|needs setup/i);
     }
     // No letter avatars, and no provider banner on the page.
@@ -1267,4 +1269,126 @@ test.describe('Settings › Models, a keyless provider', () => {
     await checkA11y('settings models, keyless provider with no settings, at 1280px');
     await captureAtEveryWidth(page, 'keyless-no-fields');
   });
+});
+
+test.describe('ChatGPT plan in Models settings', () => {
+  for (const width of [375, 1280] as const) {
+    test(`signs in, cancels, reports plan state, and signs out at ${width} pixels`, async ({
+      page,
+    }) => {
+      await page
+        .context()
+        .route('https://auth.openai.com/api/accounts/authorize?*', (route) =>
+          route.fulfill({ contentType: 'text/html', body: 'ChatGPT sign-in fixture' }),
+        );
+      const attemptId = 'fixture-attempt';
+      let state: {
+        signedIn: boolean;
+        pending: boolean;
+        planUse?: string;
+        email?: string;
+        expired?: boolean;
+        issue?: string;
+        attempt?: { id: string; outcome: string };
+      } = { signedIn: false, pending: false };
+      await page.route('**/host/chatgpt', (route) => {
+        if (route.request().method() === 'DELETE') {
+          state = { signedIn: false, pending: false };
+          return route.fulfill({ json: { clearedLocally: true, revocation: 'confirmed' } });
+        }
+        return route.fulfill({ json: { ...state, available: true, models: [] } });
+      });
+      await page.route('**/host/chatgpt/sign-in*', (route) => {
+        if (route.request().method() === 'DELETE') {
+          expect(new URL(route.request().url()).searchParams.get('attempt')).toBe(attemptId);
+          state = {
+            signedIn: false,
+            pending: false,
+            attempt: { id: attemptId, outcome: 'failed' },
+          };
+          return route.fulfill({ json: {} });
+        }
+        state = { ...state, pending: true, attempt: { id: attemptId, outcome: 'pending' } };
+        return route.fulfill({
+          json: {
+            attemptId,
+            authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?fixture=true',
+          },
+        });
+      });
+
+      await open(page, E2E_SHOWCASE_URL);
+      await resizeAndSettle(page, { width, height: 900 });
+      const row = providerRow(page, 'openai');
+      const signIn = row.getByRole('button', { name: 'Continue with ChatGPT' });
+      await expect(signIn).toBeEnabled();
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-signed-out',
+        source: SOURCE,
+      });
+      const popupOpened = page.waitForEvent('popup');
+      await signIn.click();
+      const popup = await popupOpened;
+      await expect(popup).toHaveURL(/auth\.openai\.com\/api\/accounts\/authorize\?fixture=true/);
+      await expect(row).toContainText('Waiting for you to sign in in your browser');
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-signing-in',
+        source: SOURCE,
+      });
+      await row.getByRole('button', { name: 'Cancel' }).click();
+      await expect(signIn).toBeEnabled();
+      await popup.close();
+
+      const secondPopupOpened = page.waitForEvent('popup');
+      await signIn.click();
+      const secondPopup = await secondPopupOpened;
+      await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      state = {
+        pending: false,
+        signedIn: true,
+        email: 'ada@example.test',
+        planUse: 'granted',
+        attempt: { id: attemptId, outcome: 'completed' },
+      };
+      await expect(row).toContainText('ada@example.test');
+      await expect(row).toContainText('GPT models on your ChatGPT plan');
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-signed-in',
+        source: SOURCE,
+      });
+      await secondPopup.close();
+
+      state = { ...state, issue: 'usage-limit' };
+      await expect(row).toContainText('Plan limit reached');
+      await expect(row.getByRole('link', { name: 'Manage usage' })).toBeVisible();
+      await captureForDesignReview(page, { route: ROUTE, state: 'chatgpt-limit', source: SOURCE });
+
+      state = {
+        pending: false,
+        signedIn: false,
+        email: 'ada@example.test',
+        planUse: 'not_granted',
+      };
+      await expect(row).toContainText('Plan use not granted');
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-plan-not-granted',
+        source: SOURCE,
+      });
+
+      state = { ...state, planUse: 'granted', expired: true };
+      await expect(row.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-expired',
+        source: SOURCE,
+      });
+
+      await row.getByRole('button', { name: 'Sign out' }).click();
+      await expect(signIn).toBeEnabled();
+    });
+  }
 });
