@@ -1,37 +1,16 @@
 import type { Bureau, BureauPluginEntry } from '@lostgradient/bureau';
-import {
-  CodexAppServerClient,
-  PINNED_CODEX_VERSION,
-  type CodexCredential,
-} from '@lostgradient/codex-app-server';
+import { PINNED_CODEX_VERSION, type CodexCredential } from '@lostgradient/codex-app-server';
 import { definePlugin } from '@lostgradient/interborough-plugin';
 import { createCodexDelegationTool } from '@lostgradient/operative-codex';
-import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChatgptPlan } from './chatgpt-plan.ts';
-
-const INSTALL_PACKAGE = `@openai/codex@${PINNED_CODEX_VERSION}`;
 
 export interface CodexHostOptions {
   readonly home: string | undefined;
   readonly plan: Pick<ChatgptPlan, 'status' | 'accessToken'>;
   readonly readOpenAIKey: () => Promise<string | undefined>;
   readonly bureau: () => Pick<Bureau, 'childApprovals' | 'peerCalls'> | undefined;
-}
-
-async function executableVersion(executable: string): Promise<string | undefined> {
-  try {
-    const process = Bun.spawn([executable, '--version'], {
-      stdout: 'pipe',
-      stderr: 'ignore',
-      stdin: 'ignore',
-      timeout: 3000,
-    });
-    const [output, code] = await Promise.all([new Response(process.stdout).text(), process.exited]);
-    return code === 0 ? /^codex-cli\s+(\S+)\s*$/u.exec(output)?.[1] : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 /** The local installation and credential choices shared by the plugin and its settings. */
@@ -46,6 +25,7 @@ export function createCodexHost(options: CodexHostOptions) {
   let installing: Promise<void> | undefined;
 
   async function binary() {
+    const { executableVersion } = await import('./codex-process.ts');
     let found: { executable: string; version: string } | undefined;
     for (const executable of [installed, Bun.which('codex') ?? undefined]) {
       if (executable === undefined) continue;
@@ -74,30 +54,8 @@ export function createCodexHost(options: CodexHostOptions) {
     const current = await binary();
     if (current?.version === PINNED_CODEX_VERSION) return;
     await mkdir(directory, { recursive: true, mode: 0o700 });
-    const staged = await mkdtemp(join(directory, '.install-'));
-    try {
-      await writeFile(join(staged, 'package.json'), '{"private":true}\n', { mode: 0o600 });
-      const child = Bun.spawn(
-        [process.execPath, 'add', '--exact', '--ignore-scripts', INSTALL_PACKAGE],
-        {
-          cwd: staged,
-          stdout: 'ignore',
-          stderr: 'ignore',
-          stdin: 'ignore',
-          timeout: 120_000,
-        },
-      );
-      if (
-        (await child.exited) !== 0 ||
-        (await executableVersion(join(staged, 'node_modules', '.bin', 'codex'))) !==
-          PINNED_CODEX_VERSION
-      ) {
-        throw new Error('The pinned Codex release could not be installed.');
-      }
-      await rename(staged, installDirectory);
-    } finally {
-      await rm(staged, { recursive: true, force: true });
-    }
+    const { installPinnedCodex } = await import('./codex-process.ts');
+    await installPinnedCodex(directory, installDirectory);
   }
 
   const plugin: BureauPluginEntry = {
@@ -139,7 +97,8 @@ export function createCodexHost(options: CodexHostOptions) {
               throw new Error('Install Codex and add a credential before delegating.');
             }
             await mkdir(workspace, { recursive: true, mode: 0o700 });
-            return CodexAppServerClient.start({
+            const { startCodexClient } = await import('./codex-process.ts');
+            return startCodexClient({
               ...configuration,
               executable: executable.executable,
               credential: selected,
