@@ -96,6 +96,7 @@
       </div>
       <div class="codex-review-actions__decisions">
         <Button
+          class="codex-review-actions__decision"
           data-changes
           size="sm"
           variant="secondary"
@@ -103,6 +104,7 @@
           onclick={() => void submit('deny')}>Deny</Button
         >
         <Button
+          class="codex-review-actions__decision"
           data-changes
           size="sm"
           variant="primary"
@@ -133,7 +135,7 @@
       inline-size: 100%;
     }
 
-    .codex-review-actions__decisions :global(.cinder-button) {
+    .codex-review-actions__decisions :global(.codex-review-actions__decision) {
       flex: 1 1 0;
     }
   }
