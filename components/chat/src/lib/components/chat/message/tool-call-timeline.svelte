@@ -912,8 +912,9 @@
                 {/if}
               {/if}
               <span class="chat-tool-call-result">
-                {#if row.resultLine && row.resultHref === undefined && (row.status !== 'failed' || row.inlineOutput)}→
-                  {row.resultLine}{/if}
+                {#if row.resultLine && row.resultHref === undefined && (row.status !== 'failed' || row.inlineOutput)}
+                  {`→ ${row.resultLine}`}
+                {/if}
               </span>
             {/snippet}
             {@render statusIcon(row.status, row.active)}
