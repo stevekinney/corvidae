@@ -36,7 +36,7 @@
       queryKey: connectionKey,
       queryFn: ({ signal }) => getChatgptConnection(signal),
       retry: false,
-      // poll-reason: external-status
+      // poll-reason: fallback
       refetchInterval: (query) => (query.state.data?.pending === true ? 1000 : 5000),
     }),
     undefined,

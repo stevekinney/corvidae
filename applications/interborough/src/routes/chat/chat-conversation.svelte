@@ -1297,7 +1297,7 @@
       queryKey: ['host', 'chatgpt'],
       queryFn: ({ signal }) => getChatgptConnection(signal),
       enabled: reconnectAttempt !== undefined,
-      // poll-reason: external-status
+      // poll-reason: fallback
       refetchInterval: (query) =>
         query.state.data?.attempt?.id === reconnectAttempt &&
         query.state.data?.attempt?.outcome !== 'pending'
