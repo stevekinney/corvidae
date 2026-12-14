@@ -91,10 +91,7 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
     });
   }
 
-  test('shows the same ChatGPT plan failure on the run page and in Runs', async ({
-    page,
-    request,
-  }) => {
+  test('/runs/:run and /runs show the same ChatGPT plan failure', async ({ page, request }) => {
     const thread = newThreadId('chatgpt-plan-limit-runs');
     threads.push(thread);
     await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Summarize the meeting.');
