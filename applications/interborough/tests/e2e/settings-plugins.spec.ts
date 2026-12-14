@@ -1409,6 +1409,23 @@ test.describe('Codex Setup', () => {
       });
     });
     await page.route('**/host/codex', (route) => route.fulfill({ json: setup() }));
+    await page.route('**/host/plugins', async (route) => {
+      const response = await route.fetch();
+      const snapshot = (await response.json()) as {
+        plugins: { descriptor: { name: string }; status: string }[];
+      };
+      const status =
+        installedVersion === '0.174.0' && billing !== undefined ? 'running' : 'needs-setup';
+      await route.fulfill({
+        response,
+        json: {
+          ...snapshot,
+          plugins: snapshot.plugins.map((plugin) =>
+            plugin.descriptor.name === 'codex' ? { ...plugin, status } : plugin,
+          ),
+        },
+      });
+    });
     await page.route('**/host/codex/install', async (route) => {
       await finishInstall.promise;
       installedVersion = '0.174.0';

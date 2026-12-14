@@ -1349,7 +1349,19 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       applySecret: async (plugin) => {
         if (isProviderPlugin(plugin)) await held.providers?.reload();
       },
-      listing: async () => (held.bureau === undefined ? [] : held.bureau.plugins.list()),
+      listing: async () => {
+        const listing = (await held.bureau?.plugins.list()) ?? [];
+        const codexPlugin = listing.find(
+          (plugin) =>
+            plugin.source === codex.plugin.source &&
+            plugin.location === codex.plugin.location &&
+            plugin.status === 'running',
+        );
+        if (codexPlugin === undefined || (await codex.ready())) return listing;
+        return listing.map((plugin) =>
+          plugin === codexPlugin ? { ...plugin, status: 'needs-setup' } : plugin,
+        );
+      },
       reservedSecretKeys: [APPROVAL_SECRET_KEY, DELEGATION_SECRET_KEY, A2A_API_KEY_SECRET_KEY],
       reservedSecretPrefixes: [ANSWER_ENCRYPTION_KEY, TOOL_SOURCE_SECRET_PREFIX],
       listings: toolListings,

@@ -365,6 +365,13 @@ export function createCodexHost(options: CodexHostOptions) {
         models: models.map(({ model, displayName }) => ({ id: `codex/${model}`, displayName })),
       };
     },
+    async ready() {
+      if (directory === undefined) return false;
+      const { credential } = await credentials();
+      if (credential === undefined) return false;
+      const executable = await binary();
+      return executable?.version === PINNED_CODEX_VERSION;
+    },
     async status() {
       if (directory === undefined) return { available: false, release: PINNED_CODEX_VERSION };
       const [current, account] = await Promise.all([binary(), credentials()]);

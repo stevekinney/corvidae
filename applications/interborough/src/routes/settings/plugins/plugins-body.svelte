@@ -168,8 +168,9 @@
   // The detail pane remounts at layout breakpoints. Keep the install on the Plugins page.
   const codexInstall = createMutation(() => ({
     mutationFn: () => installCodex(),
-    onSuccess: (setup) => {
+    onSuccess: async (setup) => {
       queryClient.setQueryData(['host', 'codex'], setup);
+      await plugins.refetch();
     },
   }));
   const showVersions = $derived(
