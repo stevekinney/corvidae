@@ -511,42 +511,59 @@
           {/if}
         {/if}
 
-        {#if shownInvalid.length > 0}
-          <Card
-            title={AGENTS_COPY.invalidListLabel}
-            headingLevel={2}
-            variant="card"
-            edge="border"
-            padding="none"
+        {#snippet invalidRows()}
+          <DataList
+            items={[...keyedByOccurrence(shownInvalid, (entry) => entry.id)]}
+            key={(entry) => entry.key}
+            aria-label={AGENTS_COPY.invalidListLabel}
           >
-            <DataList
-              items={[...keyedByOccurrence(shownInvalid, (entry) => entry.id)]}
-              key={(entry) => entry.key}
-              aria-label={AGENTS_COPY.invalidListLabel}
-            >
-              {#snippet children({ item: entry })}
-                <StackedListItem data-agent={entry.id} data-state="invalid">
-                  {#snippet title()}
-                    <span class="ib-agent-row__title">
-                      <a
-                        class="ib-agent-name"
-                        data-identifier
-                        href={router.href(agentEditPath(entry.id))}>{entry.id}</a
-                      >
-                      <Badge variant="danger" size="sm">{AGENT_EDITOR_COPY.invalidBadge}</Badge>
+            {#snippet children({ item: entry })}
+              <StackedListItem data-agent={entry.id} data-state="invalid">
+                {#snippet title()}
+                  <span class="ib-agent-row__title">
+                    <a
+                      class="ib-agent-name"
+                      data-identifier
+                      href={router.href(agentEditPath(entry.id))}>{entry.id}</a
+                    >
+                    <Badge variant="danger" size="sm">{AGENT_EDITOR_COPY.invalidBadge}</Badge>
+                  </span>
+                {/snippet}
+                {#snippet description()}
+                  {#if entry.problem}
+                    <span class="ib-agent-row__description" data-testid="agent-problem">
+                      <code>{entry.problem.code}</code>: {AGENT_EDITOR_COPY.invalid.description}
                     </span>
-                  {/snippet}
-                  {#snippet description()}
-                    {#if entry.problem}
-                      <span class="ib-agent-row__description" data-testid="agent-problem">
-                        <code>{entry.problem.code}</code>: {AGENT_EDITOR_COPY.invalid.description}
-                      </span>
-                    {/if}
-                  {/snippet}
-                </StackedListItem>
-              {/snippet}
-            </DataList>
-          </Card>
+                  {/if}
+                {/snippet}
+              </StackedListItem>
+            {/snippet}
+          </DataList>
+        {/snippet}
+
+        {#if shownInvalid.length > 0}
+          {#if phone}
+            <!-- As the Available list is on a phone: a caption on the page's edge over rows that
+                 run edge to edge, so no card title sits a border and padding in from the rows. -->
+            <section class="ib-agents__flat">
+              <div class="ib-agents__caption">
+                <h2 class="ib-agents__caption-title">{AGENTS_COPY.invalidListLabel}</h2>
+              </div>
+              <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
+                {@render invalidRows()}
+              </EdgeToEdgeList>
+            </section>
+          {:else}
+            <Card
+              title={AGENTS_COPY.invalidListLabel}
+              headingLevel={2}
+              variant="card"
+              edge="border"
+              padding="none"
+            >
+              {@render invalidRows()}
+            </Card>
+          {/if}
         {/if}
       {/if}
     </div>

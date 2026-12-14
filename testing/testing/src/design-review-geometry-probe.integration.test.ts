@@ -232,6 +232,57 @@ describe('design-review geometry probe', () => {
     }
   });
 
+  it('does not pair a control with a full list row as side-by-side controls', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      const mismatches = async () =>
+        auditCapture(await page.evaluate(collectGeometryFacts), capture)
+          .filter(({ rule }) => rule === 'control-height-mismatch')
+          .map(({ measured }) => measured);
+      const styles = `
+        <style>
+          div { display: flex; align-items: center; gap: 8px; }
+          button, input { box-sizing: border-box; height: 32px; }
+          .cinder-button { height: 32px; }
+          .cinder-_row-item, .cinder-selectable-row__primary { height: 64px; flex: 1; }
+        </style>
+      `;
+      // A row-sized button spanning a list row shares a flex line with a control, but they are not
+      // side by side.
+      await page.setContent(`${styles}
+        <div>
+          <button class="cinder-_row-item">Row</button>
+          <input class="cinder-input" aria-label="Name" />
+          <button class="cinder-selectable-row__primary">Primary</button>
+        </div>
+      `);
+      expect(await mismatches()).toEqual([]);
+
+      // A sidebar's button and a page's button share the shell's grid but are not one row.
+      await page.setContent(`${styles}
+        <div style="display: grid; grid-template-columns: 200px 1fr">
+          <aside><button>New chat</button></aside>
+          <main><button class="cinder-button" style="height: 24px">Edit</button></main>
+        </div>
+      `);
+      expect(await mismatches()).toEqual([]);
+
+      // Two real controls of different heights in one line are still reported.
+      await page.setContent(`${styles}
+        <div>
+          <button class="cinder-button">Save</button>
+          <button class="cinder-button" style="height: 48px">Cancel</button>
+        </div>
+      `);
+      expect(await mismatches()).toEqual([
+        'button.cinder-button (32px) and button.cinder-button (48px) share a row, 16px apart in height',
+      ]);
+    } finally {
+      await browser.close();
+    }
+  });
+
   it('flags solitary off-axis actions in centred stacks and passes shared bands', async () => {
     const browser = await chromium.launch();
     try {
@@ -534,6 +585,75 @@ describe('design-review geometry probe', () => {
           subject: 'li.chosen',
           measured: 'selected row is 100px tall, sibling rows have a 30px median',
         },
+      ]);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('does not judge a selected segment against page regions that share its raised fill', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      const styles = `
+        <style>
+          body { margin: 0; }
+          .track { background: rgb(230, 230, 230); display: inline-flex; }
+          .cinder-segmented-control-option { height: 28px; background: transparent; }
+          .cinder-segmented-control-option[data-cinder-selected] { background: rgb(255, 255, 255); }
+          aside { height: 100px; background: rgb(255, 255, 255); }
+          li { height: 30px; background: transparent; }
+          li.chosen { background: rgb(255, 255, 255); }
+        </style>
+      `;
+      const subjects = async () =>
+        auditCapture(await page.evaluate(collectGeometryFacts), capture)
+          .filter(({ rule }) => rule === 'selection-region')
+          .map(({ subject }) => subject);
+
+      // The page itself is drawn on the raised fill, as the app's body is.
+      await page.setContent(`${styles}<style>body { background: rgb(255, 255, 255); }</style>
+        <div class="track cinder-segmented-control">
+          <button class="cinder-segmented-control-option" data-cinder-selected>One</button>
+          <button class="cinder-segmented-control-option">Two</button>
+        </div>
+        <aside>Settings form</aside>
+      `);
+      expect(await subjects()).toEqual([]);
+
+      // A selected list row whose tint matches a taller region is still reported.
+      await page.setContent(`${styles}
+        <ul><li>First</li><li class="chosen" data-cinder-selected>Selected</li><li>Last</li></ul>
+        <aside>Review panel</aside>
+      `);
+      expect(await subjects()).toEqual(['aside shares the tint of li.chosen']);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('leaves a disclosure trigger chevron on its first line, as the control is designed', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      await page.setContent(`
+        <style>
+          body { margin: 0; font: 14px/20px sans-serif; }
+          .row { display: flex; align-items: flex-start; gap: 8px; width: 200px; }
+          .row svg { width: 14px; height: 14px; flex: none; }
+        </style>
+        <button class="cinder-disclosure-trigger row">
+          <svg class="cinder-disclosure-trigger__chevron"></svg>
+          <span>A label long enough that it wraps onto a second line in two hundred pixels</span>
+        </button>
+        <button class="row">
+          <svg class="cinder-grouped-list-item__chevron"></svg>
+          <span>A label long enough that it wraps onto a second line in two hundred pixels</span>
+        </button>
+      `);
+      const facts = await page.evaluate(collectGeometryFacts);
+      expect(facts.chevrons.map(({ name }) => name)).toEqual([
+        'svg.cinder-grouped-list-item__chevron',
       ]);
     } finally {
       await browser.close();

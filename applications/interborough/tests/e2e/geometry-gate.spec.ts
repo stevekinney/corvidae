@@ -61,6 +61,7 @@ for (const { width, pointer: profile } of profiles) {
         );
         await resizeAndSettle(page, { width, height: 900 });
         const observed: GeometryGateKey[] = [];
+        const measures = new Map<string, string>();
         for (const [route, address] of slice) {
           const plugin = route === '/plugins/:plugin/*';
           const url = plugin
@@ -100,6 +101,9 @@ for (const { width, pointer: profile } of profiles) {
           const findings = auditCapture(facts, capture).filter((finding) =>
             gated.has(finding.rule),
           );
+          for (const { rule, subject, measured } of findings) {
+            measures.set(JSON.stringify([route, width, profile, rule, subject]), measured);
+          }
           observed.push(
             ...findings.map(({ rule, subject }) => ({
               route,
@@ -119,7 +123,15 @@ for (const { width, pointer: profile } of profiles) {
           (entry) =>
             entry.width === width && entry.pointer === profile && patterns.has(entry.route),
         );
-        expect(compareGeometryAllowlist(observed, expected)).toEqual({ unexpected: [], stale: [] });
+        const comparison = compareGeometryAllowlist(observed, expected);
+        // The measurement is in the failure message, so a run that fails says by how much.
+        const measuredUnexpected = comparison.unexpected
+          .map(
+            ({ route, width: observedWidth, pointer, rule, subject }) =>
+              `${route} | ${rule} | ${subject} | ${measures.get(JSON.stringify([route, observedWidth, pointer, rule, subject])) ?? ''}`,
+          )
+          .join('\n');
+        expect(comparison, measuredUnexpected).toEqual({ unexpected: [], stale: [] });
       });
     }
   });
