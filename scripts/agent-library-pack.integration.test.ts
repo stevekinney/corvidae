@@ -28,7 +28,11 @@ const forbiddenDependencies = [
 
 const packs = [
   { library: 'chatgpt-sign-in', tarball: `lostgradient-chatgpt-sign-in-${version}.tgz`, flags: [] },
-  { library: 'codex-app-server', tarball: `lostgradient-codex-app-server-${version}.tgz`, flags: [] },
+  {
+    library: 'codex-app-server',
+    tarball: `lostgradient-codex-app-server-${version}.tgz`,
+    flags: [],
+  },
   {
     library: 'operative',
     tarball: `lostgradient-operative-${version}.tgz`,
