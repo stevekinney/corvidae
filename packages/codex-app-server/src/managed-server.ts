@@ -12,6 +12,7 @@ import {
   readToken,
   type CodexCredential,
 } from './credential.ts';
+import { defaultChildEnvironment } from './environment-configuration.ts';
 import { CodexStartError } from './errors.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
 
@@ -76,8 +77,7 @@ export async function connectManagedCodex(
   const home = await realpath(options.codexHome);
   const token = await readToken(credential);
   const environment = {
-    PATH: process.env['PATH'],
-    HOME: process.env['HOME'],
+    ...defaultChildEnvironment(),
     CODEX_HOME: home,
     [credentialVariable(credential)]: token,
   };
@@ -176,7 +176,7 @@ export async function stopManagedCodex(
   const home = await realpath(codexHome);
   try {
     await execute(executable, ['app-server', 'daemon', 'stop'], {
-      env: { PATH: process.env['PATH'], HOME: process.env['HOME'], CODEX_HOME: home },
+      env: { ...defaultChildEnvironment(), CODEX_HOME: home },
       timeout: 30_000,
       maxBuffer: 1024 * 1024,
     });

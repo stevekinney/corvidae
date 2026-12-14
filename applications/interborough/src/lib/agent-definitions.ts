@@ -103,7 +103,7 @@ const codexDefinitionSchema = z.object({
   approvals: z.enum(['commands-and-file-changes', 'commands-only']).optional(),
 });
 
-export type CodexDefinition = z.infer<typeof codexDefinitionSchema>;
+type CodexDefinition = z.infer<typeof codexDefinitionSchema>;
 
 const definitionSchema = z.object({
   codex: codexDefinitionSchema.nullish(),

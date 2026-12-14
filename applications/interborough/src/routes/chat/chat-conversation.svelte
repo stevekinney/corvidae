@@ -3119,8 +3119,10 @@
     </VisuallyHidden>
     {#snippet stoppedCodexTurn()}
       <div class="weft-chat-codex-stop">
-        <Badge variant="neutral">Stopped by you</Badge>
-        <span>Changes {agentShown} already made stay in the folder.</span>
+        <span class="weft-chat-codex-stop__status">
+          <Badge variant="neutral">Stopped by you</Badge>
+          <span>Changes {agentShown} already made stay in the folder.</span>
+        </span>
         {#if !readOnly}
           <Button
             data-changes
@@ -3671,11 +3673,18 @@
 <style>
   .weft-chat-codex-stop {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--cinder-space-2);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
+  }
+
+  .weft-chat-codex-stop__status {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--cinder-space-2);
   }
 
   .weft-chat-live-follow-up {
