@@ -1,0 +1,69 @@
+{
+  "issue": "COR-3137",
+  "branch": "cor-3137",
+  "checkedAt": "94d11a359ee6dd7e2b02442ce9bb804885d4ac0a",
+  "briefVersion": "c6c84d8f331a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "bun run types in packages/codex-app-server exits 0 and emits .types"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "pack --package codex-app-server --version 0.0.0-local.0 exits 0 (609 entries); workflow run 49239122879 package job success"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "verify-agent-library-release.ts codex-app-server exit 0: manifest, stray-file and shipped-declaration checks"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "same verify run: client scenario module under node then bun (pin, CodexBinaryNotFoundError, fake start, server.version, readAccount, close)"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "same verify run: tsc strict nodenext skipLibCheck false exit 0 with typescript 6.0.3 and @types/node ^24 from the root catalog; a bad import in a scratch consumer exits 2"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "the codex-app-server verifier branch has no Bun.build, withWorker or assertSingleStorage call"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "bunx publint run --strict and bunx attw --profile esm-only exit 0 for the tarball"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "agent-library-pack.integration.test.ts 4 pass; with the base packer, entries and package.json it fails with a ZodError for codex-app-server"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "https://github.com/stevekinney/corvidae/actions/runs/49239122879 success: package, test-package; publish, verify skipped"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "no npm publish run and no dispatch with publish true"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "git grep -n codex-app-server documentation/repository/workspace-layout.md"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "npm-library-release-workflow.test.ts 7 pass; codex-app-server test and test:slow exit 0; no existing test edited"
+    }
+  ]
+}
