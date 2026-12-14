@@ -35,6 +35,7 @@ import {
   taskNoteAnnouncements,
   TOOL_GRANT_SETTLED_EVENT_NAME,
   WAKEUP_SCHEDULED_EVENT_NAME,
+  withChildReviewNotes,
   withEventNotes,
   withHeldStopLines,
   withStopReason,
@@ -239,6 +240,25 @@ describe('withEventNotes', () => {
     expect([...twice.ids].flatMap((id) => notesOn(twice, id))).toHaveLength(2);
   });
 
+  test('a pending Codex review decorates only its live child and disappears when decided', () => {
+    const started = announced(
+      custom(CHILD_RUN_STARTED_EVENT_NAME, {
+        parentRunId: 'run',
+        childRunId: 'codex1',
+        childAgentName: 'Codex',
+      }),
+    );
+    const live = withEventNotes(conversation(), [started]);
+    const subject = 'Asked to run bun test';
+    const href = '/reviews?review=bureau%3Areview-1';
+    const review = { childRunId: 'codex1', subject, href };
+    expect(notesOn(withChildReviewNotes(live, [review]), 'a2')).toMatchObject([
+      { review: { subject, href } },
+    ]);
+    expect(withChildReviewNotes(live, [])).toBe(live);
+    expect(withChildReviewNotes(live, [{ ...review, childRunId: 'unrelated' }])).toBe(live);
+  });
+
   test('a child run’s end changes the line its start left', () => {
     const started = announced(
       custom(CHILD_RUN_STARTED_EVENT_NAME, {
@@ -266,20 +286,42 @@ describe('withEventNotes', () => {
         childAgentName: 'Codex',
       }),
     );
-    const update = (message: string) =>
+    const update = (message: string, detail?: string) =>
       announced(
         custom(CHILD_RUN_PROGRESS_EVENT_NAME, {
           childRunId: 'codex1',
           itemId: 'command-1',
           message,
+          kind: 'command',
+          ...(detail === undefined ? { running: true } : { detail, durationMs: 150 }),
         }),
       );
     const running = withEventNotes(conversation(), [started, update('Running bun test…')]);
-    const done = withEventNotes(running, [update('Ran bun test (exit 0)')]);
+    const billed = announced(
+      custom(CHILD_RUN_PROGRESS_EVENT_NAME, {
+        childRunId: 'codex1',
+        billing: 'plan-token',
+        startedAt: 1_900_000_000_000,
+      }),
+    );
+    const done = withEventNotes(running, [
+      billed,
+      update('Ran bun test (exit 0)', 'all tests pass'),
+    ]);
     expect(notesOn(done, 'a2')).toMatchObject([
       {
         kind: 'child-run',
-        activity: [{ id: 'command-1', text: 'Ran bun test (exit 0)' }],
+        billing: 'plan-token',
+        startedAt: 1_900_000_000_000,
+        activity: [
+          {
+            id: 'command-1',
+            text: 'Ran bun test (exit 0)',
+            kind: 'command',
+            detail: 'all tests pass',
+            durationMs: 150,
+          },
+        ],
       },
     ]);
   });

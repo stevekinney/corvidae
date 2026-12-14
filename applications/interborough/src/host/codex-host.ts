@@ -98,7 +98,7 @@ export function createCodexHost(options: CodexHostOptions) {
             }
             await mkdir(workspace, { recursive: true, mode: 0o700 });
             const { startCodexClient } = await import('./codex-process.ts');
-            return startCodexClient({
+            const client = await startCodexClient({
               ...configuration,
               executable: executable.executable,
               credential: selected,
@@ -108,6 +108,11 @@ export function createCodexHost(options: CodexHostOptions) {
               ],
               clientInfo: { name: 'interborough', title: 'Interborough', version: '1.0.0' },
             });
+            return {
+              billing: selected.kind,
+              startThread: (parameters) => client.startThread(parameters),
+              close: () => client.close(),
+            };
           },
         });
         return { tools: [tool] };

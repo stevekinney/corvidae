@@ -23,6 +23,7 @@ import { z } from 'zod';
 
 import {
   RESULT_ITEM_LIMIT,
+  progressCheckpointOf,
   progressMessageOf,
   summarizeItem,
   type CodexItemSummary,
@@ -234,6 +235,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
       }
 
       const childRunId = `codex-${crypto.randomUUID()}`;
+      const startedAt = Date.now();
       const controller = new AbortController();
       const signal =
         context.signal === undefined
@@ -374,6 +376,15 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
           signal.throwIfAborted();
           client = await start({ ...options.client, cwd: directory, approvals: handlers });
           signal.throwIfAborted();
+          if (client.billing !== undefined) {
+            emitter?.dispatchEvent(
+              new ChildWorkflowProgressEvent({
+                parentRunId,
+                childRunId,
+                progress: { checkpoint: { billing: client.billing, startedAt } },
+              }),
+            );
+          }
           const thread = await client.startThread({
             cwd: directory,
             sandbox: 'workspace-write',
@@ -410,7 +421,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
                     childRunId,
                     progress: {
                       message: `Running ${item.command.slice(0, 490)}…`,
-                      checkpoint: { id: item.id },
+                      checkpoint: progressCheckpointOf(item, true),
                     },
                   }),
                 );
@@ -430,7 +441,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
                 new ChildWorkflowProgressEvent({
                   parentRunId,
                   childRunId,
-                  progress: { message: progress, checkpoint: { id: item.id } },
+                  progress: { message: progress, checkpoint: progressCheckpointOf(item) },
                 }),
               );
             }
