@@ -1,0 +1,203 @@
+import {
+  CodexAppServerClient,
+  type CodexAppServerOptions,
+  type CodexApprovalHandlers,
+  type CodexThread,
+  type CodexTurn,
+} from '@lostgradient/codex-app-server';
+import type { ExternalRunner, ExternalTurnInput, JSONValue } from '@lostgradient/operative';
+import { setTimeout as delay } from 'node:timers/promises';
+
+import { sessionToolOf } from './codex-items.ts';
+
+type SessionClient = Pick<
+  CodexAppServerClient,
+  'startThread' | 'resumeThread' | 'forkThread' | 'close'
+>;
+type TurnPort = Pick<
+  CodexTurn,
+  'id' | 'result' | 'steer' | 'interrupt' | typeof Symbol.asyncIterator
+>;
+type ThreadPort = Pick<CodexThread, 'id'> & {
+  startTurn(...arguments_: Parameters<CodexThread['startTurn']>): Promise<TurnPort>;
+};
+
+export interface CodexSessionRunnerOptions {
+  readonly directory: string;
+  readonly model: string;
+  readonly instructions?: string;
+  /** Use a persistent, host-owned Codex home so a new process can reopen the thread. */
+  readonly client: Omit<CodexAppServerOptions, 'approvals' | 'cwd'> & {
+    readonly codexHome: string;
+  };
+  readonly start?: (options: CodexAppServerOptions) => Promise<
+    Omit<SessionClient, 'startThread' | 'resumeThread' | 'forkThread'> & {
+      startThread(...arguments_: Parameters<SessionClient['startThread']>): Promise<ThreadPort>;
+      resumeThread(...arguments_: Parameters<SessionClient['resumeThread']>): Promise<ThreadPort>;
+      forkThread(
+        ...arguments_: Parameters<SessionClient['forkThread']>
+      ): Promise<Pick<ThreadPort, 'id'>>;
+    }
+  >;
+}
+
+function threadIdOf(state: JSONValue | undefined): string | undefined {
+  if (state === undefined) return undefined;
+  if (state !== null && typeof state === 'object' && Object.hasOwn(state, 'threadId')) {
+    const threadId: unknown = Reflect.get(state, 'threadId');
+    if (typeof threadId === 'string' && threadId !== '') return threadId;
+  }
+  throw new Error('The saved Codex thread identifier is invalid.');
+}
+
+function approvalsFor(input: ExternalTurnInput): CodexApprovalHandlers {
+  return {
+    async commandExecution(request, { requestId }) {
+      const outcome = await input.approvals.request({
+        protocol: 'codex',
+        requestId: String(requestId),
+        action: 'command',
+        command: request.command ?? undefined,
+        cwd: request.cwd ?? undefined,
+        reason: request.reason ?? undefined,
+        prompt: `Codex asks to run ${request.command ?? 'a command'}`,
+        signal: input.signal,
+      });
+      return outcome === 'approve' ? 'accept' : outcome === 'deny' ? 'decline' : 'cancel';
+    },
+    async fileChange(request, { requestId }) {
+      const outcome = await input.approvals.request({
+        protocol: 'codex',
+        requestId: String(requestId),
+        action: 'file-change',
+        reason: request.reason ?? undefined,
+        prompt: 'Codex asks to change files',
+        signal: input.signal,
+      });
+      return outcome === 'approve' ? 'accept' : outcome === 'deny' ? 'decline' : 'cancel';
+    },
+  };
+}
+
+/** Steer only the addressed live turn. Closing its lifetime cancels the next read or RPC. */
+async function steer(turn: TurnPort, input: ExternalTurnInput, signal: AbortSignal): Promise<void> {
+  while (!signal.aborted) {
+    const messages = await input.claimInput();
+    for (const message of messages) {
+      signal.throwIfAborted();
+      await turn.steer(message, { signal });
+    }
+    await delay(250, undefined, { signal });
+  }
+}
+
+/** Runs one Bureau turn in Codex, reopening the stored thread with a fresh process credential. */
+export function createCodexSessionRunner(options: CodexSessionRunnerOptions): ExternalRunner {
+  const { directory, model, instructions, client: configuration } = options;
+  const start = options.start ?? ((settings) => CodexAppServerClient.start(settings));
+
+  const threadOptions = {
+    cwd: directory,
+    model,
+    sandbox: 'workspace-write' as const,
+    approvalPolicy: 'untrusted' as const,
+    ...(instructions === undefined ? {} : { developerInstructions: instructions }),
+  };
+  return {
+    name: 'codex',
+    async fork(point) {
+      const threadId = threadIdOf(point);
+      const lastTurnId: unknown =
+        point !== null && typeof point === 'object' && Object.hasOwn(point, 'lastTurnId')
+          ? Reflect.get(point, 'lastTurnId')
+          : undefined;
+      if (threadId === undefined || typeof lastTurnId !== 'string' || lastTurnId === '') {
+        throw new Error('The Codex reply does not have a completed turn checkpoint.');
+      }
+      const client = await start({ ...configuration, cwd: directory });
+      try {
+        const forked = await client.forkThread(threadId, { ...threadOptions, lastTurnId });
+        return { threadId: forked.id };
+      } finally {
+        await client.close();
+      }
+    },
+    async *runTurn(input) {
+      const id = threadIdOf(input.state);
+      input.signal.throwIfAborted();
+      const client = await start({
+        ...configuration,
+        cwd: directory,
+        approvals: approvalsFor(input),
+      });
+      const lifetime = new AbortController();
+      const turnSignal = AbortSignal.any([input.signal, lifetime.signal]);
+      let steering: Promise<void> | undefined;
+      let steeringFailure: unknown;
+      let interruption: Promise<void> | undefined;
+      const close = (): Promise<void> => client.close();
+      try {
+        input.signal.throwIfAborted();
+        const thread =
+          id === undefined
+            ? await client.startThread(threadOptions, { signal: input.signal })
+            : await client.resumeThread(id, threadOptions, { signal: input.signal });
+        yield { type: 'state', state: { threadId: thread.id } };
+
+        input.signal.throwIfAborted();
+        const turn = await thread.startTurn(input.message, undefined, { signal: input.signal });
+        const stop = () => {
+          interruption ??= turn
+            .interrupt({ signal: AbortSignal.timeout(2000) })
+            .catch(() => undefined)
+            .then(close);
+        };
+        input.signal.addEventListener('abort', stop, { once: true });
+        if (input.signal.aborted) stop();
+        steering = steer(turn, input, turnSignal).catch(async (error: unknown) => {
+          if (!turnSignal.aborted) {
+            steeringFailure = error;
+            await close();
+          }
+        });
+        turn.result.then(
+          () => lifetime.abort(),
+          () => lifetime.abort(),
+        );
+        try {
+          for await (const notification of turn) {
+            if (notification.method === 'item/agentMessage/delta') {
+              yield { type: 'text-delta', delta: notification.params.delta };
+            } else if (notification.method === 'item/completed') {
+              const { item } = notification.params;
+              if (item.type === 'agentMessage') {
+                yield {
+                  type: 'message',
+                  text: item.text,
+                  forkPoint: { threadId: thread.id, lastTurnId: turn.id },
+                };
+              } else {
+                const activity = sessionToolOf(item);
+                if (activity !== undefined) yield activity;
+              }
+            }
+          }
+          const result = await turn.result;
+          if (result.status === 'completed') {
+            yield { type: 'state', state: { threadId: thread.id, lastTurnId: turn.id } };
+          } else if (!input.signal.aborted) {
+            throw new Error(`Codex ended the turn with status ${result.status}.`);
+          }
+        } catch (error) {
+          throw steeringFailure ?? error;
+        } finally {
+          input.signal.removeEventListener('abort', stop);
+        }
+      } finally {
+        lifetime.abort();
+        await (interruption ?? close());
+        await steering;
+      }
+    },
+  };
+}

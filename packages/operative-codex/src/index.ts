@@ -13,6 +13,10 @@ export type {
   InterruptTimer,
 } from './create-codex-delegation-tool.ts';
 export {
+  createCodexSessionRunner,
+  type CodexSessionRunnerOptions,
+} from './create-codex-session-runner.ts';
+export {
   CodexDelegationInterruptedError,
   CodexDelegationJournalError,
   CodexDelegationMismatchError,

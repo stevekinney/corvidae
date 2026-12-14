@@ -463,6 +463,8 @@ export interface SessionForkOptions {
   readonly throughMessageId?: string | null | undefined;
   /** The identifier the fork is created under; a fresh one is minted when omitted. */
   readonly id?: string | undefined;
+  /** Host-owned metadata written with the branch, before its creation event. */
+  readonly metadata?: AgentSession['metadata'];
   /** The fork's owner of record; the source's owner when omitted. */
   readonly owner?: string | undefined;
 }
