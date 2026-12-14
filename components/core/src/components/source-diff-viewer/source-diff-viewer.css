@@ -171,7 +171,7 @@
 
   /* Inline: no outer frame. The changed lines sit in their own small rounded box, as one value
    * among others, and Show all is a plain link with a chevron under it. */
-  .cinder-source-diff-viewer[data-cinder-variant='inline'] {
+  .cinder-source-diff-viewer:is([data-cinder-variant='inline'], [data-cinder-variant='flat']) {
     gap: var(--cinder-space-1);
     overflow: visible;
     border: 0;
@@ -186,11 +186,43 @@
     border-radius: var(--cinder-radius-md);
   }
 
-  .cinder-source-diff-viewer[data-cinder-variant='inline'] .cinder-source-diff-viewer__footer {
+  .cinder-source-diff-viewer:is([data-cinder-variant='inline'], [data-cinder-variant='flat'])
+    .cinder-source-diff-viewer__footer {
     justify-content: flex-start;
     padding: 0;
     border: 0;
     background: none;
+  }
+
+  .cinder-source-diff-viewer[data-cinder-variant='flat'] {
+    border-inline-start: 1px solid var(--cinder-border-muted);
+  }
+
+  .cinder-source-diff-viewer[data-cinder-variant='flat']
+    .cinder-source-diff-viewer__lines--preview {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .cinder-source-diff-viewer[data-cinder-variant='flat']
+    :is(.cinder-source-diff-viewer__line, .cinder-source-diff-viewer__hunk-header) {
+    background: none;
+  }
+
+  .cinder-source-diff-viewer[data-cinder-variant='flat']
+    [data-cinder-line-kind='addition']
+    .cinder-source-diff-viewer__line-code {
+    color: var(--cinder-status-success-text);
+  }
+
+  .cinder-source-diff-viewer[data-cinder-variant='flat']
+    [data-cinder-line-kind='removal']
+    .cinder-source-diff-viewer__line-code {
+    color: var(--cinder-status-danger-text);
+  }
+
+  .cinder-source-diff-viewer[data-cinder-variant='flat'] .cinder-source-diff-viewer__footer {
+    padding-inline-start: var(--cinder-space-3);
   }
 
   @media (any-pointer: coarse) {

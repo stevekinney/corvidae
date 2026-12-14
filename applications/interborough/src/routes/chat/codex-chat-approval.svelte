@@ -4,6 +4,7 @@
     Button,
     countPatchChanges,
     DescriptionList,
+    type DescriptionListItem,
     RelativeTime,
     Textarea,
   } from '@lostgradient/cinder';
@@ -24,12 +25,12 @@
   let noteOpen = $state(false);
   let failed = $state(false);
   const child = $derived(review.child);
-  const facts = $derived.by(() => {
+  const facts = $derived.by((): DescriptionListItem[] => {
     if (child?.action === 'file-change' && child.fileCount === 1 && child.changes?.[0]) {
       const file = child.changes[0];
       const { added, removed } = countPatchChanges(file.diff);
       return [
-        { id: 'file', term: 'File', definition: file.path },
+        { id: 'file', term: 'File', definition: { type: 'code', value: file.path } },
         { id: 'change', term: 'Change', definition: `${added} added, ${removed} removed` },
       ];
     }

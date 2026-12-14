@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CodeBlock, SourceDiffViewer, countPatchChanges } from '@lostgradient/cinder';
+  import { CodeBlock, countPatchChanges, SourceDiffViewer } from '@lostgradient/cinder';
   import type { BureauHumanWait } from '~/src/lib/bureau-reviews.ts';
 
   type CodexApproval = NonNullable<BureauHumanWait['child']>;
@@ -22,21 +22,28 @@
       <code>{change.path}</code> <span>{counts.added} added, {counts.removed} removed</span>
     </p>
   {/if}
-  <div class:codex-approval-file-inline={inline}>
-    <SourceDiffViewer
-      patch={change.diff}
-      headers={false}
-      ariaLabel={`Changes to ${change.path}`}
-      {...inline ? { variant: 'inline', maxLines: 80 } : {}}
-    >
-      {#snippet empty()}<CodeBlock code={change.diff} />{/snippet}
-    </SourceDiffViewer>
-  </div>
+  <SourceDiffViewer
+    patch={change.diff}
+    headers={false}
+    lineNumbers={!inline}
+    ariaLabel={`Changes to ${change.path}`}
+    {...inline ? { variant: 'flat', maxLines: 80 } : {}}
+  >
+    {#snippet empty()}
+      {#if inline}
+        <pre class="codex-approval-file-fallback"><code>{change.diff}</code></pre>
+      {:else}
+        <CodeBlock code={change.diff} />
+      {/if}
+    {/snippet}
+  </SourceDiffViewer>
 {/each}
 
 <style>
-  .codex-approval-file-inline {
-    border-inline-start: 1px solid var(--cinder-border-muted);
-    padding-inline-start: var(--cinder-space-2);
+  .codex-approval-file-fallback {
+    margin: 0;
+    padding-inline: var(--cinder-space-3);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
 </style>

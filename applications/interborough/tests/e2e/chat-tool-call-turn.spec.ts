@@ -496,6 +496,15 @@ for (const width of [375, 1280]) {
     const patch = approval.getByRole('region', { name: 'Changes to notes.txt' });
     await expect(patch.getByText('Removed line 1: old')).toBeAttached();
     await expect(patch.getByText('Added line 1: new')).toBeAttached();
+    await expect(patch).toHaveCSS('border-inline-start-width', '1px');
+    await expect(patch.locator('.cinder-source-diff-viewer__lines')).toHaveCSS(
+      'border-radius',
+      '0px',
+    );
+    await expect(patch.locator('[data-cinder-line-kind=addition]')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
     await expect(approval.getByRole('link', { name: 'Review in deck' })).toHaveAttribute(
       'href',
       /\/reviews\?review=bureau(?:%3A|:)/,
