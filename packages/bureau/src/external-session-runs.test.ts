@@ -24,13 +24,14 @@ import type { Bureau } from './bureau-types/facade';
 import { createBureau } from './create-bureau';
 import { admitSessionInput, createSessionInputMailbox } from './session-input-durability';
 import { CURRENT_SCHEMA_VERSION } from 'conversationalist';
-import { RUNNER_STATE_METADATA_KEY } from './external-runner-agent';
 import { createControlledRunner } from './external-runner.test-support';
 import { runAgentInput, startRequest } from './http/ag-ui-fixtures.test-support';
 import { FrameReader } from './http/ag-ui-stream.test-support';
 import { createBureauHandler } from './http/create-bureau-handler';
 import { createSqliteStorageFixture } from './test/storage-fixtures';
 
+/** The persisted session metadata key of the runner's state: a one-way door, pinned literally. */
+const RUNNER_STATE_METADATA_KEY = 'bureau:runnerState';
 const PRINCIPAL = 'api-key:alice';
 const ORIGIN_MS = Date.parse('2026-10-30T00:00:00.000Z');
 const SECOND = 1_000;
