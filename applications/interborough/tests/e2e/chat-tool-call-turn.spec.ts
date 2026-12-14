@@ -24,8 +24,10 @@ import {
   toolCallTurnMessages,
 } from '~/fixtures/tool-call-turn.ts';
 import { decisionPrimary } from './approval-primary.ts';
+import { deleteChats } from './chat-support.ts';
+import { CODEX_DELEGATION_AGENT, CODEX_REVIEW_COMMAND } from './codex-delegation-agent.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
-import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
@@ -395,3 +397,59 @@ test.describe('the shipped turn display is Chat’s one timeline (21a, 21b, 21c)
     expect(TOOL_CALL_TURN_CALLS).toBeGreaterThan(1);
   });
 });
+
+for (const width of [375, 1280]) {
+  test(`delegates to Codex and reviews its command from chat at ${width} pixels`, async ({
+    page,
+  }) => {
+    let thread: string | undefined;
+    const reviewPage = await page.context().newPage();
+    try {
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto(
+        `${E2E_BASE_URL}/chats/new?agent=${encodeURIComponent(CODEX_DELEGATION_AGENT)}`,
+      );
+      await page.getByRole('textbox').fill('Review the notes.');
+      await page.getByRole('textbox').press('Enter');
+      await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
+      thread = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1) ?? '');
+
+      const child = page.locator('[data-kind="child-run"]').filter({ hasText: 'Codex' });
+      await expect(child.getByText('On your ChatGPT plan')).toBeVisible();
+      await expect(child.getByText('Waiting on you')).toBeVisible();
+      await expect(child.getByRole('link', { name: 'View run' })).toHaveAttribute(
+        'href',
+        /^\/runs\/run-/,
+      );
+      await child.getByText('Ran cat notes.txt (exit 0)').click();
+      await expect(child.getByText('The fixture contains two notes.')).toBeVisible();
+      await child.getByText('Changed notes.txt').click();
+      await expect(child.getByText('+new', { exact: true })).toBeVisible();
+      const review = child.getByRole('link', { name: 'Review', exact: true });
+      await expect(review).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'codex delegation awaiting approval',
+        source: SOURCE,
+      });
+
+      const href = await review.getAttribute('href');
+      if (href === null) throw new Error('The child review has no address.');
+      await reviewPage.goto(new URL(href, E2E_BASE_URL).href);
+      await expect(
+        reviewPage.getByRole('heading', { name: `Run ${CODEX_REVIEW_COMMAND}?`, exact: true }),
+      ).toBeVisible();
+      await reviewPage.getByRole('button', { name: 'Deny', exact: true }).click();
+      await expect(child.getByText('Finished', { exact: true })).toBeVisible();
+      await expect(child.getByText('1 command, 1 file change')).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'codex delegation finished',
+        source: SOURCE,
+      });
+    } finally {
+      await reviewPage.close();
+      if (thread) await deleteChats([thread], E2E_BASE_URL);
+    }
+  });
+}

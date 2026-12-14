@@ -105,7 +105,9 @@
           {#if item.added !== undefined && item.removed !== undefined}
             <span> → {item.added} added, {item.removed} removed</span>
           {/if}
-          {#if item.durationMs !== undefined}<span> · {formatDuration(item.durationMs)}</span>{/if}
+          {#if item.durationMs !== undefined}<span class="chat-note__duration"
+              >{formatDuration(item.durationMs)}</span
+            >{/if}
         </summary>
         {#if item.kind === 'file'}
           <pre>{#each item.detail.split('\n') as line, index (index)}<span
@@ -125,7 +127,9 @@
         />{/if}
       {#if item.running}<span class="chat-note__spinner" aria-hidden="true"></span>{/if}
       {item.text}
-      {#if item.durationMs !== undefined}<span> · {formatDuration(item.durationMs)}</span>{/if}
+      {#if item.durationMs !== undefined}<span class="chat-note__duration"
+          >{formatDuration(item.durationMs)}</span
+        >{/if}
     {/if}
   </li>
 {/snippet}
@@ -298,6 +302,10 @@
     font-family: var(--cinder-font-mono);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .chat-note__duration {
+    margin-inline-start: var(--cinder-space-2);
   }
 
   .chat-note__activity-row summary {

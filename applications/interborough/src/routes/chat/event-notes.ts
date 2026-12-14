@@ -152,6 +152,10 @@ export function noteAnnouncementOf(
       const childRunId = text(value['childRunId']);
       const childAgent = text(value['childAgentName']);
       if (childRunId === undefined || childAgent === undefined) return undefined;
+      // Delegation runs inside the parent’s durable tool call. The synthetic child ID
+      // identifies live activity and approvals but has no separate Bureau task page.
+      const runId =
+        childAgent === 'Codex' ? (text(value['parentRunId']) ?? childRunId) : childRunId;
       return {
         kind: 'note',
         note: {
@@ -160,7 +164,7 @@ export function noteAnnouncementOf(
           childRunId,
           agentName: childAgent,
           status: 'running',
-          href: runHref(childRunId),
+          href: runHref(runId),
         },
       };
     }
