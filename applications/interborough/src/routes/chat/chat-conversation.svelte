@@ -1436,7 +1436,7 @@
         ...state,
         recovery,
         cause,
-        ...(recovery.hideRetry && failure === 'not-eligible' ? { keeps: '' } : {}),
+        keeps: failure === 'not-eligible' ? '' : 'Retry keeps what was written so far.',
       };
     }
     return failedTurnExplanation === undefined

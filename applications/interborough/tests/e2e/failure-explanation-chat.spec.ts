@@ -100,10 +100,9 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
     await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Two sections of my notes.');
     await page.goto(`/chats/${thread}`);
     await expect(page.getByText(PLAN_LIMIT_PARTIAL_REPLY, { exact: true })).toBeVisible();
-    const failure = page
-      .getByRole('alert')
-      .filter({ hasText: 'Your ChatGPT plan reached its usage limit' });
+    const failure = page.getByRole('note', { name: 'Your ChatGPT plan reached its usage limit' });
     await expect(failure).toContainText('This answer is incomplete.');
+    await expect(failure).toContainText('Retry keeps what was written so far.');
     await expect(failure.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
