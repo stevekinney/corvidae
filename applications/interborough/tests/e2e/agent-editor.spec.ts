@@ -4,7 +4,13 @@
  * and the abilities of the chosen model. The host's home connects one provider (`anthropic`), so
  * the others are not connected. The editor's other fields are in `24-define-agents.spec.ts`; Try it and Duplicate are at the end of this file.
  */
-import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
+import {
+  request as playwrightRequest,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+  type Route,
+} from '@playwright/test';
 import { existsSync } from 'node:fs';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
@@ -29,6 +35,7 @@ import {
 } from './agent-support.ts';
 import { RELEASE_NOTES_DESCRIPTION, RELEASE_NOTES_SKILLS } from './capabilities-states-stubs.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
+import { E2E_BARRIER_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 import { taskOfSession } from './task-support.ts';
@@ -1320,6 +1327,69 @@ test.describe('Codex agent editor', () => {
         state: 'codex-agent-editor',
         source: 'agent-editor.spec.ts',
       });
+    });
+
+    test(`saves a Codex agent and opens its chat from Available at ${width} pixels`, async ({
+      page,
+      request,
+    }) => {
+      const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
+      expect(prepared.ok()).toBe(true);
+      const { origin, workspace } = (await prepared.json()) as {
+        origin: string;
+        workspace: string;
+      };
+      const hostApi = await playwrightRequest.newContext({ baseURL: origin });
+
+      try {
+        const readyPlugins = await hostApi.get('/host/plugins');
+        expect(readyPlugins.ok()).toBe(true);
+        const needsSetup = await request.get('/host/plugins');
+        expect(needsSetup.ok()).toBe(true);
+        const standing = async (response: typeof readyPlugins) => {
+          const result = (await response.json()) as {
+            plugins: { descriptor: { name: string }; status: string }[];
+          };
+          return result.plugins.find((plugin) => plugin.descriptor.name === 'codex')?.status;
+        };
+        expect(await standing(readyPlugins)).toBe('running');
+        expect(await standing(needsSetup)).toBe('needs-setup');
+
+        await resizeAndSettle(page, { width, height: 900 });
+        await page.goto(`${origin}/agents/new`);
+        await page.getByRole('radio', { name: 'Codex', exact: true }).click();
+        const title = `New Codex agent ${width}`;
+        await page.getByRole('textbox', { name: /^Name/ }).fill(title);
+        await page.getByRole('textbox', { name: /^Instructions/ }).fill('Help with the notes.');
+        await page.getByLabel('Working folder').fill(workspace);
+        const models = page.getByRole('combobox', { name: 'Model', exact: true });
+        await models.selectOption('codex/gpt-5');
+        await page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }).click();
+        await expect(page).toHaveURL(/\/agents\/(?!new$)[^/?]+$/);
+        const id = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1) ?? '');
+        try {
+          await page.goto(`${origin}/agents`);
+          const row = page.getByTestId('agents-available').locator(`[data-agent="${id}"]`);
+          await expect(row.getByText(title, { exact: true })).toBeVisible();
+          await expect(row.getByText('Codex', { exact: true })).toBeVisible();
+          if (width === 375) {
+            await row.click();
+            await page
+              .getByTestId('agent-header')
+              .getByRole('link', { name: 'New chat', exact: true })
+              .click();
+          } else {
+            await row.getByTestId('agent-new-chat').click();
+          }
+          await expect(page).toHaveURL(
+            (url) => url.pathname === '/chats/new' && url.searchParams.get('agent') === id,
+          );
+        } finally {
+          await removeAgent(hostApi, id);
+        }
+      } finally {
+        await hostApi.dispose();
+      }
     });
   }
 });

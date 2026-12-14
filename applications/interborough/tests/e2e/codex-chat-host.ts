@@ -105,6 +105,7 @@ export async function startCodexChatHost(buildDirectory: string, reconnectable =
         return host.url;
       },
       releaseCommands,
+      workspace,
       async close() {
         releaseCommands();
         try {
