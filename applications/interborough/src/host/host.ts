@@ -190,6 +190,8 @@ import { publishedBrowserBuildDirectory } from './build-info.ts';
 import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
 import { createChatgptPlan, type ChatgptPlan, type ChatgptPlanOptions } from './chatgpt-plan.ts';
 import { chatgptRoutes } from './chatgpt-routes.ts';
+import { createCodexHost } from './codex-host.ts';
+import { codexRoutes } from './codex-routes.ts';
 import {
   COMPOSED_JSON_RPC_PATH,
   composeOperationNames,
@@ -1154,6 +1156,14 @@ function decorateOwnedStorage(
   return decorator?.(storage) ?? storage;
 }
 
+/** A test or embedding may supply its own complete package-plugin list. */
+function codexPluginForHost(
+  options: HostOptions,
+  plugin: BureauPluginEntry,
+): readonly BureauPluginEntry[] {
+  return options.plugins === undefined ? [plugin] : [];
+}
+
 /** Start the host. The caller owns it and must `close()` it. */
 export async function startHost(options: HostOptions = {}): Promise<Host> {
   options = snapshotHostOptions(options);
@@ -1247,6 +1257,20 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const delegation = await delegationSecret(bungalow);
     // The key secret answers are sealed with (COR-1920), read or created the same way and as early.
     const answerKeys = await answerEncryptionKeys(bungalow);
+    // The ChatGPT plan (COR-3127): the credential is the host's, sealed with the answer key in the
+    // home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees a token.
+    const chatgptPlan = createChatgptPlan({
+      available: canStoreLocalCredential(bungalow, databaseKinds),
+      store: createChatgptCredentialStore({ bungalow, keys: answerKeys, workspaceSecrets }),
+      ...options.chatgptPlan,
+    });
+    held.chatgptPlan = chatgptPlan;
+    const codex = createCodexHost({
+      home: localDatabaseHome(bungalow.database, databaseKinds),
+      plan: chatgptPlan,
+      readOpenAIKey: () => workspaceSecrets.read('openai-api-key'),
+      bureau: () => held.bureau,
+    });
     const actualStorage =
       claimedRemoteStorage ?? createHostStorage(bungalow.database, clock.now, databaseKinds);
     held.storage = actualStorage;
@@ -1282,6 +1306,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const plugins = [
       ...(options.omitBuiltInPlugin === true ? [] : [BUREAU_PLUGIN_ENTRY]),
       ...packagePlugins,
+      ...codexPluginForHost(options, codex.plugin),
       ...folderPlugins.entries,
     ];
     // The plugins read their choices from the same file, before the Bureau composes them. A secret
@@ -1339,14 +1364,6 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       const recorded = await bureau.tasks.get(runId);
       return recorded?.agentName ?? undefined;
     };
-    // The ChatGPT plan (COR-3127): the credential is the host's, sealed with the answer key in the
-    // home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees a token.
-    const chatgptPlan = createChatgptPlan({
-      available: canStoreLocalCredential(bungalow, databaseKinds),
-      store: createChatgptCredentialStore({ bungalow, keys: answerKeys, workspaceSecrets }),
-      ...options.chatgptPlan,
-    });
-    held.chatgptPlan = chatgptPlan;
     const providers = createProviderManager({
       workspaceSecrets,
       bungalow,
@@ -1985,6 +2002,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         log,
       ),
       ...chatgptRoutes(chatgptPlan, refuseSettingsWrites, log),
+      ...codexRoutes(codex, refuseSettingsWrites, log),
       ...pluginRoutes(pluginManager, refuseSettingsWrites, authority, log),
       // The nightly clean-up's standing, and "Clean up now" (COR-2009).
       ...cleanUpRoutes(nightlyCleanUp, refuse),

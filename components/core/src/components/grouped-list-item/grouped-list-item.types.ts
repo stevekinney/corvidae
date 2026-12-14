@@ -21,6 +21,8 @@ export type GroupedListItemLines = 1 | 2;
 export type GroupedListItemAction = {
   /** The visible text of the button. */
   label: string;
+  /** A secondary action by default. Use primary for the row’s main action. */
+  variant?: 'primary' | 'secondary';
   /**
    * The action's accessible name, when the visible `label` alone would not tell it apart from the
    * same label on another row, such as "Connect" on every row of a list ("Connect OpenAI"). It
