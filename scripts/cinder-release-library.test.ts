@@ -7,6 +7,7 @@ import {
   editorEntries,
   emitLibrary,
   importTargets,
+  isExampleDirectory,
   libraryImports,
   librarySideEffect,
   missingTargets,
@@ -196,6 +197,15 @@ describe('the editor entries of a packed release', () => {
   test('names the workspace source of a packed target', () => {
     expect(publishedSourcePath('./lib/lib/a.svelte.js')).toBe('./src/lib/a.svelte.ts');
     expect(publishedSourcePath('./src/lib/a.ts')).toBe('./src/lib/a.ts');
+  });
+});
+
+describe('the sources a packed release leaves out', () => {
+  test('leaves out a documentation example directory and its files, not a name that contains one', () => {
+    expect(isExampleDirectory('src/components/card/examples')).toBe(true);
+    expect(isExampleDirectory('src/components/card/examples/basic.example.svelte')).toBe(true);
+    expect(isExampleDirectory('src/components/card/card.examples.json')).toBe(false);
+    expect(isExampleDirectory('src/components/card/card.svelte')).toBe(false);
   });
 });
 

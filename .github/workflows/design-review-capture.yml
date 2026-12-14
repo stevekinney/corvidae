@@ -457,8 +457,19 @@ jobs:
             } else {
               // The checkout's title-only shard prefilter cannot see Playwright's file prefix.
               // The plan already selected the shard. Run that revision's capture with just the file.
+              // The revision's own tree names the directory: the Cinder workspace moves across
+              // renames, so no fixed directory exists at both the base and the candidate.
+              const cinderDirectories = [];
+              for await (const manifest of new Bun.Glob('components/*/package.json')
+                .scan({ cwd: '../..' })) {
+                const { name } = await Bun.file(`../../${manifest}`).json();
+                if (name === '@lostgradient/cinder') cinderDirectories.push(manifest.replace(/\/package\.json$/, ''));
+              }
+              if (cinderDirectories.length !== 1) {
+                throw new Error(`Expected exactly one @lostgradient/cinder workspace, found ${cinderDirectories.length}`);
+              }
               const { ensureCinderGenerated } =
-                await import('../../components/cinder/scripts/ensure-cinder-generated.ts');
+                await import(`../../${cinderDirectories[0]}/scripts/ensure-cinder-generated.ts`);
               await ensureCinderGenerated();
               const environment = inProcessGroup(hostEnvironment);
               process.exitCode = await captureDesignReview([...unsharded, '--grep', grep], {

@@ -218,6 +218,7 @@
         "$TURBO_ROOT$/scripts/chef/design-rows-resolved.ts",
         "$TURBO_ROOT$/scripts/chef/design-verdict.ts",
         "$TURBO_ROOT$/scripts/chef/evidence-plan.ts",
+        "$TURBO_ROOT$/scripts/chef/identical-moves.ts",
         "$TURBO_ROOT$/scripts/chef/landing-plan.ts",
         "$TURBO_ROOT$/scripts/chef/process-runner.ts",
         "$TURBO_ROOT$/scripts/chef/verification-plan.ts",

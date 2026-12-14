@@ -1464,13 +1464,26 @@ export function concreteFixtureSlugs(
   return [...fixtureComponentNames(changed)].filter((slug) => knownSlugs.has(slug)).toSorted();
 }
 
+/**
+ * The fixture slugs a diff plans: every known slug for a token change, otherwise the components
+ * its paths name. The one derivation behind the evidence plan and the fixture selection, so a
+ * caller that drops identical moves from `changed` plans from the same paths the gate checks.
+ */
+export function plannedFixtureSlugs(
+  changed: readonly string[],
+  knownSlugs: ReadonlySet<string>,
+): string[] {
+  return changed.some((path) => TOKEN_PATH.test(path))
+    ? [...knownSlugs].toSorted()
+    : concreteFixtureSlugs(changed, knownSlugs);
+}
+
 /** The evidence a diff requires, computed from its changed files. Pure. */
 export function computeEvidencePlan(
   changed: readonly string[],
   context: EvidenceContext,
 ): EvidencePlan {
   const names = fixtureComponentNames(changed);
-  const tokenChange = changed.some((path) => TOKEN_PATH.test(path));
   const fixtureSpecs = new Set(fixtureSpecsFor(names, context));
   for (const path of changed) if (FIXTURE_SPEC_PATH.test(path)) fixtureSpecs.add(path);
   const matches = [...oneWayDoorMatches(changed), ...wholeSuiteMatches(changed)];
@@ -1480,9 +1493,7 @@ export function computeEvidencePlan(
     unit_tests: unitTestsFor(changed, context),
     isolated_tests: isolatedTestsFor(changed, context),
     root_checks: ['lint:root', 'typecheck:root'],
-    fixture_slugs: tokenChange
-      ? [...context.knownSlugs].toSorted()
-      : [...names].filter((slug) => context.knownSlugs.has(slug)).toSorted(),
+    fixture_slugs: plannedFixtureSlugs(changed, context.knownSlugs),
     fixture_specs: [...fixtureSpecs].toSorted(),
     e2e_specs: e2eSpecsFor(changed, context),
     visual_comparisons: visual.comparisons,

@@ -61,7 +61,7 @@ const SINGLE_HOST_CONFIGURATIONS: readonly SupportedConfiguration[] = [
     maintenance: 'manual, alarm-driven',
     status: 'Supported',
     gates: ['testing/weft-cloudflare/src/weft-durable-object.workerd.integration.test.ts'],
-    issues: ['COR-3062', 'COR-3121'],
+    issues: ['COR-3062', 'COR-3121', 'COR-3138'],
     storageAdapters: ['CloudflareDurableObjectSQLiteStorage'],
   },
   {
