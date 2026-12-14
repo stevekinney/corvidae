@@ -1975,8 +1975,8 @@
     if (call.name === 'codex:command' && typeof argument?.['command'] === 'string') {
       if (result === undefined)
         return { verb: 'Running', detail: argument['command'], kind: 'execute', tense: 'present' };
-      const activity = codexActivity(call.name, result);
-      const exit = activity?.kind === 'command' ? activity.exitCode : null;
+      const commandResult = codexActivity(call.name, result);
+      const exit = commandResult?.kind === 'command' ? commandResult.exitCode : null;
       return {
         verb: 'Ran',
         detail: exit === null ? argument['command'] : `${argument['command']}, exit ${exit}`,

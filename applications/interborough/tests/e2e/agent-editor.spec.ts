@@ -1295,7 +1295,7 @@ test('/agents/:agent/edit adds a reference document without dropping unsaved edi
 
 test.describe('Codex agent editor', () => {
   for (const width of [375, 1280]) {
-    test(`shows Codex model and folder fields at ${width} pixels`, async ({ page }) => {
+    test(`/agents/new shows Codex model and folder fields at ${width} pixels`, async ({ page }) => {
       await page.route('**/host/codex/models', (route) =>
         route.fulfill({
           json: {
