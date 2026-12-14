@@ -32,6 +32,7 @@
     isReviewNoLongerWaiting,
     listChatAccessRequests,
     resolveChatAccessRequest,
+    resolveBureauReview,
     type BureauHumanWait,
   } from '~/src/lib/bureau-reviews.ts';
   import { answerRefusalIssues, taskAnswerText } from '~/src/lib/bureau-tasks.ts';
@@ -372,11 +373,43 @@
       };
   }
 
+  let resolvingChild = $state(false);
+
+  async function decideChild(review: BureauHumanWait, given: unknown, onDone: () => void) {
+    if (resolvingChild || typeof given !== 'object' || given === null) return;
+    const decision: unknown = Reflect.get(given, 'decision');
+    if (decision !== 'approve' && decision !== 'deny') return;
+    const note: unknown = Reflect.get(given, 'note');
+    const reason = typeof note === 'string' ? note.trim() : '';
+    outcome = undefined;
+    resolvingChild = true;
+    try {
+      await resolveBureauReview({ id: review.id, decision, ...(reason === '' ? {} : { reason }) });
+      onDone();
+      host.invalidate(['bureau.reviews.list']);
+    } catch (error) {
+      if (isReviewNoLongerWaiting(error)) gone(review);
+      else
+        outcome = {
+          reviewId: review.id,
+          tone: 'danger',
+          title: REVIEWS_COPY.approvalFailed[decision],
+          message: faultTreatment(error).message,
+        };
+    } finally {
+      resolvingChild = false;
+    }
+  }
+
   /**
    * Sends what the question's control gave. Text goes as typed; any other answer (a yes or no, a
    * pick of several, an object, a number) goes as the JSON text the Bureau reads back into it.
    */
   function answer(review: BureauHumanWait, given: unknown, onDone: () => void): void {
+    if (review.child?.protocol === 'codex') {
+      void decideChild(review, given, onDone);
+      return;
+    }
     const text = taskAnswerText(typeof given === 'string' ? given.trim() : given);
     if (text === '') return;
     outcome = undefined;
@@ -412,7 +445,7 @@
     );
   }
 
-  const resolving = $derived(answerMutation.isPending);
+  const resolving = $derived(answerMutation.isPending || resolvingChild);
 
   // On a phone an open review is its own screen: the back row and the review, with the list's
   // heading, description and filters out of the way until the person goes back.
