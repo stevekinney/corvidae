@@ -548,6 +548,26 @@
       ]
     },
     {
+      "path": "lib/host-codex.ts",
+      "classification": "exceptional",
+      "transport": "HTTP /host/codex",
+      "owner": "Interborough host",
+      "reason": "Codex installation and credential status are managed by the host.",
+      "expressions": [
+        "read fetch(path, init)"
+      ]
+    },
+    {
+      "path": "host/chatgpt-plan.ts",
+      "classification": "boundary",
+      "transport": "HTTPS to OpenAI for ChatGPT sign-in and account models",
+      "owner": "Interborough host",
+      "reason": "The host sends authorized ChatGPT plan requests through its credential manager.",
+      "expressions": [
+        "createChatgptPlan fetch(input, init)"
+      ]
+    },
+    {
       "path": "lib/host-clean-up.ts",
       "classification": "exceptional",
       "transport": "HTTP /host/clean-up",
@@ -748,8 +768,8 @@
         "attach send(`${AG_UI_PATH}/threads/${encodeURIComponent(threadId)}/run`, { headers: { accept: 'text/event-stream', ...(lastAttachCursor === undefined ? {} : { 'Last-Event-ID': lastAttachCursor }), }, ...(signal === undefined ? {} : { signal }), })",
         "cancelRun send(`${AG_UI_PATH}/runs/${encoded}/cancel`, { method: 'POST' })",
         "cancelRun send(`${AG_UI_PATH}/runs/${encoded}`, { headers: { accept: 'text/event-stream' } })",
-        "createChatRunWiring sha256:5939b7ba572ae290e3ddc7f7d8b0dd610b116c81a945f5e504ac7397e4b89cdc",
-        "createChatRunWiring sha256:5939b7ba572ae290e3ddc7f7d8b0dd610b116c81a945f5e504ac7397e4b89cdc",
+        "createChatRunWiring sha256:cec6563abf1aef7fac65232e311cde0866e16a11dd6abdd6b7b6c5a64fb03386",
+        "createChatRunWiring sha256:cec6563abf1aef7fac65232e311cde0866e16a11dd6abdd6b7b6c5a64fb03386",
         "startEvents send(`${AG_UI_PATH}/agents/${encodeURIComponent(options.agentName())}/run`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'text/event-stream' }, body: JSON.stringify(input), signal: gate.signal, })"
       ]
     },
@@ -1162,6 +1182,36 @@
       "protocol": "HTTP",
       "owner": "Interborough host",
       "reason": "This host-owned HTTP route is outside the served operation catalogs."
+    },
+    {
+      "route": "GET /host/codex",
+      "protocol": "HTTP",
+      "owner": "Interborough host",
+      "reason": "Codex installation and credential status are managed by the host."
+    },
+    {
+      "route": "POST /host/codex/install",
+      "protocol": "HTTP",
+      "owner": "Interborough host",
+      "reason": "Codex installation and credential status are managed by the host."
+    },
+    {
+      "route": "GET /host/chatgpt",
+      "protocol": "HTTP",
+      "owner": "Interborough host",
+      "reason": "ChatGPT sign-in management uses a host-owned credential and callback."
+    },
+    {
+      "route": "DELETE /host/chatgpt",
+      "protocol": "HTTP",
+      "owner": "Interborough host",
+      "reason": "ChatGPT sign-in management uses a host-owned credential and callback."
+    },
+    {
+      "route": "POST /host/chatgpt/sign-in",
+      "protocol": "HTTP",
+      "owner": "Interborough host",
+      "reason": "ChatGPT sign-in management uses a host-owned credential and callback."
     },
     {
       "route": "GET /host/clean-up",
