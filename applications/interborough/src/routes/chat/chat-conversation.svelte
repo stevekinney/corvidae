@@ -52,10 +52,12 @@
     Chip,
     CodeBlock,
     ConfirmDialog,
+    countPatchChanges,
     EmptyState,
     Link,
     PageHeader,
     Select,
+    SourceDiffViewer,
     Stack,
     ToolCallPanel,
     VisuallyHidden,
@@ -2835,9 +2837,21 @@
     </div>
   {:else if codex?.kind === 'files'}
     {#each codex.changes as change (change.path)}
+      {@const counts = countPatchChanges(change.diff)}
       <div class="weft-chat-codex-output">
-        <code>{change.path}</code>
-        <CodeBlock code={change.diff} language="diff" languageLabelVisible={false} lineNumbers />
+        <div class="weft-chat-codex-diff-label">
+          <code>{change.path}</code>
+          <span>{counts.added} added, {counts.removed} removed</span>
+        </div>
+        <SourceDiffViewer
+          patch={change.diff}
+          variant="inline"
+          headers={false}
+          lineNumbers
+          ariaLabel={`Changes to ${change.path}`}
+        >
+          {#snippet empty()}<CodeBlock code={change.diff} />{/snippet}
+        </SourceDiffViewer>
       </div>
     {/each}
   {:else if entry !== undefined && panel !== undefined && entry.state === 'done' && resultText !== undefined}
@@ -3556,6 +3570,13 @@
 </div>
 
 <style>
+  .weft-chat-codex-diff-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--cinder-space-2);
+  }
+
   .weft-chat-codex-output {
     min-inline-size: 0;
     max-block-size: 16rem;

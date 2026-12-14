@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alert, Button, DescriptionList, Textarea } from '@lostgradient/cinder';
+  import { Alert, Button, DescriptionList, RelativeTime, Textarea } from '@lostgradient/cinder';
   import type { BureauHumanWait } from '~/src/lib/bureau-reviews.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { reviewTitle } from '~/src/routes/reviews/review-items.ts';
@@ -38,7 +38,7 @@
 </script>
 
 <Alert variant="warning" heading={reviewTitle(review)}>
-  <p>Approval from {agent}</p>
+  <p>Approval from {agent} <RelativeTime date={review.requestedAt} /></p>
   {#if facts.length > 0}<DescriptionList variant="fields" items={facts} />{/if}
   {#if child?.reason !== undefined}
     <details>
@@ -58,28 +58,59 @@
       Could not confirm the decision. Refresh the review before trying again.
     </p>{/if}
   {#snippet actions()}
-    {#if !noteOpen}<Button size="sm" variant="ghost" onclick={() => (noteOpen = true)}
-        >Add note</Button
-      >{/if}
-    <Button
-      size="sm"
-      variant="ghost"
-      href={router.href(`/reviews?review=${encodeURIComponent(`bureau:${review.id}`)}`)}
-      >Review in deck</Button
-    >
-    <Button
-      data-changes
-      size="sm"
-      variant="secondary"
-      disabled={busy}
-      onclick={() => void submit('deny')}>Deny</Button
-    >
-    <Button
-      data-changes
-      size="sm"
-      variant="primary"
-      disabled={busy}
-      onclick={() => void submit('approve')}>Approve</Button
-    >
+    <div class="codex-review-actions">
+      <div class="codex-review-actions__links">
+        {#if !noteOpen}<Button size="sm" variant="ghost" onclick={() => (noteOpen = true)}
+            >Add note</Button
+          >{/if}
+        <Button
+          size="sm"
+          variant="ghost"
+          href={router.href(`/reviews?review=${encodeURIComponent(`bureau:${review.id}`)}`)}
+          >Review in deck</Button
+        >
+      </div>
+      <div class="codex-review-actions__decisions">
+        <Button
+          data-changes
+          size="sm"
+          variant="secondary"
+          disabled={busy}
+          onclick={() => void submit('deny')}>Deny</Button
+        >
+        <Button
+          data-changes
+          size="sm"
+          variant="primary"
+          disabled={busy}
+          onclick={() => void submit('approve')}>Approve</Button
+        >
+      </div>
+    </div>
   {/snippet}
 </Alert>
+
+<style>
+  .codex-review-actions,
+  .codex-review-actions__links,
+  .codex-review-actions__decisions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+  }
+
+  .codex-review-actions {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+
+  @media (width < 640px) {
+    .codex-review-actions__decisions {
+      inline-size: 100%;
+    }
+
+    .codex-review-actions__decisions :global(.cinder-button) {
+      flex: 1 1 0;
+    }
+  }
+</style>
