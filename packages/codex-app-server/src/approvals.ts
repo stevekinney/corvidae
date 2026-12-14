@@ -58,11 +58,19 @@ export function isCommandExecutionDecision(
   const [key] = keys;
   if (key === 'acceptWithExecpolicyAmendment') {
     const amendment = value[key];
-    return isRecord(amendment) && Array.isArray(amendment['execpolicy_amendment']);
+    if (!isRecord(amendment)) return false;
+    const rules = amendment['execpolicy_amendment'];
+    return Array.isArray(rules) && rules.every((rule) => typeof rule === 'string');
   }
   if (key === 'applyNetworkPolicyAmendment') {
     const amendment = value[key];
-    return isRecord(amendment) && isRecord(amendment['network_policy_amendment']);
+    if (!isRecord(amendment)) return false;
+    const rule = amendment['network_policy_amendment'];
+    return (
+      isRecord(rule) &&
+      typeof rule['host'] === 'string' &&
+      (rule['action'] === 'allow' || rule['action'] === 'deny')
+    );
   }
   return false;
 }

@@ -32,6 +32,21 @@ await scenario('closing ends the child and every process in its group', async ({
   });
 });
 
+await scenario(
+  'closing kills a group member that ignores SIGTERM after the leader has ended',
+  async ({ start }) => {
+    const marker = `marker-${randomUUID()}`;
+    const { client } = await start({ extraArguments: [marker] });
+    await client.request('fake/spawn-descendant', {
+      marker: `descendant-${marker}`,
+      ignoreTerm: true,
+    });
+    await client.close();
+    // `close` has returned: the leader ended on its closed input, and the stubborn member with it.
+    expect(await countProcesses(marker)).toBe(0);
+  },
+);
+
 for (const signal of ['SIGTERM', 'SIGINT', 'SIGKILL'] as const) {
   await scenario(`ending the parent with ${signal} leaves no child behind`, async () => {
     const marker = `marker-${randomUUID()}`;

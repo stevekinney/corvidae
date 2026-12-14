@@ -26,7 +26,12 @@ const signalHandlers = new Map<NodeJS.Signals, () => void>();
 
 function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
   // A child that has closed is gone for good, so its pid may belong to someone else by now.
-  if (child.pid === undefined || !liveChildren.has(child)) return;
+  if (!liveChildren.has(child)) return;
+  sendToGroup(child, signal);
+}
+
+function sendToGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+  if (child.pid === undefined) return;
   try {
     // The child leads its own process group (`detached`), so a negative pid reaches everything it
     // started. Windows has no process groups; there the child alone is signalled.
@@ -137,11 +142,17 @@ export class ServerProcess {
 
   /** Closes the child's input, asks its group to end, and kills the group if it will not. */
   async terminate(): Promise<ExitStatus> {
+    const leaderWasLive = liveChildren.has(this.#child);
     this.#child.stdin?.end();
     signalGroup(this.#child, 'SIGTERM');
     const timer = setTimeout(() => signalGroup(this.#child, 'SIGKILL'), this.#grace);
     try {
-      return await this.closed;
+      const status = await this.closed;
+      // The leader has ended, but a descendant that ignored SIGTERM may still hold the group
+      // (a group id is not reused while any member lives). Kill whatever is left; ESRCH means none.
+      // A leader that had already ended before this call is not swept: its pid may be someone else's.
+      if (leaderWasLive) sendToGroup(this.#child, 'SIGKILL');
+      return status;
     } finally {
       clearTimeout(timer);
     }

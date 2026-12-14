@@ -124,7 +124,10 @@ export class FakeAppServer {
       case 'fake/spawn-descendant':
         // Inherits the fake's process group, as a command Codex runs would.
         // The shell waits on `sleep` and carries the marker as its `$0`, so the process table shows it.
-        spawnWithHangGuard(['/bin/sh', '-c', 'sleep 300; : "$0"', String(params['marker'])], {
+        // With `ignoreTerm` it ignores SIGTERM, as a command with its own handler would.
+        const script =
+          params['ignoreTerm'] === true ? 'trap "" TERM; sleep 300; : "$0"' : 'sleep 300; : "$0"';
+        spawnWithHangGuard(['/bin/sh', '-c', script, String(params['marker'])], {
           stdout: 'ignore',
           stderr: 'ignore',
         });

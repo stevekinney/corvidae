@@ -248,6 +248,10 @@ export class CodexAppServerClient {
     // a thread adopted after `#endThreads` would never be ended.
     const failure = this.#connection.failure;
     if (failure !== undefined) throw failure;
+    // Rejoining a thread this client already routes returns that same object: it owns the running
+    // turns, and a second owner would leave their sequences without notifications.
+    const existing = this.#threads.get(session.thread.id);
+    if (existing !== undefined) return existing;
     const thread = new CodexThread(this, session, this.#report);
     this.#threads.set(thread.id, thread);
     return thread;

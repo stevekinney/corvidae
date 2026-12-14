@@ -196,6 +196,21 @@ await scenario('steer delivers input to the running turn', async ({ start }) => 
 });
 
 await scenario(
+  'resuming a thread the client already routes keeps its running turn streaming',
+  async ({ start }) => {
+    const { client } = await start();
+    const thread = await client.startThread();
+    const turn = await thread.startTurn('hold');
+    const rejoined = await client.resumeThread(thread.id);
+    // The same object owns the running turn; a second owner would starve its sequence.
+    expect(rejoined).toBe(thread);
+    await turn.interrupt();
+    expect(methods(await collect(turn)).at(-1)).toBe('turn/completed');
+    expect((await turn.result).status).toBe('interrupted');
+  },
+);
+
+await scenario(
   'resume and fork return usable threads on a fresh client process',
   async ({ start }) => {
     const { client } = await start();
@@ -311,6 +326,23 @@ await scenario(
     expect(invalid.diagnostics.map((diagnostic) => diagnostic.kind)).toContain(
       'invalid-approval-decision',
     );
+
+    // A container of the right shape with contents the pinned schema rejects is declined too.
+    for (const nested of [
+      { acceptWithExecpolicyAmendment: { execpolicy_amendment: [42] } },
+      { applyNetworkPolicyAmendment: { network_policy_amendment: {} } },
+      { applyNetworkPolicyAmendment: { network_policy_amendment: { host: 'a', action: 'maybe' } } },
+    ]) {
+      const malformed = await decided(
+        context,
+        { commandExecution: () => nested as never },
+        'approve-command',
+      );
+      expect(malformed.answer).toEqual({ decision: 'decline' });
+      expect(malformed.diagnostics.map((diagnostic) => diagnostic.kind)).toContain(
+        'invalid-approval-decision',
+      );
+    }
   },
 );
 
