@@ -516,6 +516,56 @@ describe('the lines of why earlier runs stopped (B06, row 20b)', () => {
 });
 
 describe('carryLiveNotes', () => {
+  test('does not replace new Codex activity and billing with the prior card during a live restore', () => {
+    const started = announced(
+      custom(CHILD_RUN_STARTED_EVENT_NAME, {
+        parentRunId: 'run',
+        childRunId: 'codex1',
+        childAgentName: 'Codex',
+      }),
+    );
+    const before = withEventNotes(conversation(), [started]);
+    const live = withEventNotes(before, [
+      announced(
+        custom(CHILD_RUN_PROGRESS_EVENT_NAME, {
+          childRunId: 'codex1',
+          billing: 'plan-token',
+          startedAt: 1_900_000_000_000,
+        }),
+      ),
+      announced(
+        custom(CHILD_RUN_PROGRESS_EVENT_NAME, {
+          childRunId: 'codex1',
+          itemId: 'command',
+          message: 'Ran bun test',
+          kind: 'command',
+          detail: 'Passed',
+        }),
+      ),
+    ]);
+    const retained = carryLiveNotes(before, live);
+    expect(notesOn(retained, 'a2')).toMatchObject([
+      {
+        billing: 'plan-token',
+        activity: [{ id: 'command', detail: 'Passed' }],
+      },
+    ]);
+    const settled = withEventNotes(retained, [
+      announced(
+        custom(CHILD_RUN_SETTLED_EVENT_NAME, {
+          childRunId: 'codex1',
+          status: 'completed',
+        }),
+      ),
+    ]);
+    expect(notesOn(carryLiveNotes(settled, before), 'a2')).toMatchObject([
+      {
+        status: 'completed',
+        activity: [{ id: 'command', detail: 'Passed' }],
+      },
+    ]);
+  });
+
   test('keeps what only the stream said on the rows a fresh read still has', () => {
     const live = withEventNotes(conversation(), [
       announced(custom(WAKEUP_SCHEDULED_EVENT_NAME, { runId: 'run', duration: 1, wakeAt: 5 })),
