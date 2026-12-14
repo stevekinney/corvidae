@@ -110,7 +110,10 @@ export function codexDelegationAgent(bureau: () => Host['bureau'], workspace: st
               startedAtMs: Date.now(),
               reason: 'Save the revised draft.',
             },
-            { requestId: 'codex-proof-file-approval' },
+            {
+              requestId: 'codex-proof-file-approval',
+              fileChange: { fileCount: write.changes.length, changes: write.changes },
+            },
           ),
           closing.promise,
         ]);

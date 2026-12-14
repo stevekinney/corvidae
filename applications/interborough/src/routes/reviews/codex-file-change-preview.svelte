@@ -3,7 +3,12 @@
   import type { BureauHumanWait } from '~/src/lib/bureau-reviews.ts';
 
   type CodexApproval = NonNullable<BureauHumanWait['child']>;
-  let { changes = [], fileCount }: Pick<CodexApproval, 'changes' | 'fileCount'> = $props();
+  interface Props {
+    changes: CodexApproval['changes'];
+    fileCount: CodexApproval['fileCount'];
+  }
+
+  let { changes = [], fileCount }: Props = $props();
 </script>
 
 {#if fileCount !== undefined && fileCount > changes.length}
