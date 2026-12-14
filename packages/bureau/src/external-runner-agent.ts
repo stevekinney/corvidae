@@ -48,7 +48,5 @@ export function runnerStateMetadata(
   runner: ExternalRunner,
   state: JSONValue | undefined,
 ): Record<string, JSONValue> {
-  return state === undefined
-    ? {}
-    : { [RUNNER_STATE_METADATA_KEY]: { runner: runner.name, state } };
+  return state === undefined ? {} : { [RUNNER_STATE_METADATA_KEY]: { runner: runner.name, state } };
 }

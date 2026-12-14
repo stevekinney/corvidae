@@ -28,15 +28,20 @@ import {
 } from 'conversationalist';
 
 import { appendAgentInput } from './agent-input';
-import { type AgentRun, createAgentRun } from './agent-run';
-import type { ChildApprovalGate, ChildApprovalOutcome, ChildApprovalRequest } from './child-approvals';
+import { createAgentRun, type AgentRun } from './agent-run';
+import type {
+  ChildApprovalGate,
+  ChildApprovalOutcome,
+  ChildApprovalRequest,
+} from './child-approvals';
 import { createClosedAcknowledgement } from './closed-acknowledgement';
 import type { ActiveRun } from './create-run';
 import type { CheckpointStore } from './durable/checkpoint-store';
 import type { SessionInputDelivery, SessionInputGate, SessionInputPayload } from './durable/types';
-import { RunErrorEvent, RunStartedEvent } from './events';
 import {
   GenerateCompletedEvent,
+  RunErrorEvent,
+  RunStartedEvent,
   StepCompletedEvent,
   StepStartedEvent,
   type CombinedOperativeEventMap,
@@ -46,9 +51,11 @@ import { createActiveRunLiveness } from './liveness';
 import { createRunState } from './loop';
 import { appendFinalAssistantMessage, assistantMessageIdentifier } from './message-identifiers';
 import { makeAbortResult, makeCompletedResult, makeErrorResult } from './run-lifecycle';
-import type { RunnableAgent } from './runnable-agent';
-import type { AgentInput, AgentRunContext } from './runnable-agent';
-import { SESSION_INPUT_COMMAND_ID_METADATA_KEY, SESSION_INPUT_ID_METADATA_KEY } from './session-input-turns';
+import type { AgentInput, AgentRunContext, RunnableAgent } from './runnable-agent';
+import {
+  SESSION_INPUT_COMMAND_ID_METADATA_KEY,
+  SESSION_INPUT_ID_METADATA_KEY,
+} from './session-input-turns';
 import type { JSONValue, RunResult, StepResult } from './types';
 import { toRedactedRunResultSummary } from './types';
 
@@ -134,9 +141,7 @@ const DENYING_APPROVALS: ChildApprovalGate = { request: async () => 'deny' };
 /** The text of a session input payload: its text parts, in order. */
 function textOfPayload(payload: SessionInputPayload): string {
   if (typeof payload === 'string') return payload;
-  return payload
-    .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-    .join('\n');
+  return payload.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
 }
 
 /** A session input payload as message content, without the `citations` key a text part may hold. */
@@ -444,9 +449,7 @@ function standaloneTurn(
     const message =
       typeof content === 'string'
         ? content
-        : (content ?? [])
-            .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-            .join('\n');
+        : (content ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
     return { conversation, message };
   }
   const payload = input as SessionInputPayload;

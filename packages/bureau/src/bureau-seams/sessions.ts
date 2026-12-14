@@ -20,6 +20,7 @@ import {
 } from '@lostgradient/operative';
 import { holdsPendingApproval } from '../http/ag-ui-thread-admission';
 import { isDurableRunUnsettled } from '../durable-run-waits';
+import { externalRunnerOf } from '../external-runner-agent';
 import { type AgUiLease, createAgUiLeases, releaseQuietly } from '../http/ag-ui-lease';
 import type { AgentDefinitions } from '../agent-catalog';
 import type { BureauCore, SessionDeletionRecord } from './core';
@@ -214,6 +215,13 @@ export function createSessions<D extends AgentDefinitions>(
     const held = store.getRun(lastRunId);
     if (held !== undefined) return held.status === 'running' || held.status === 'aborting';
     if (durable === undefined) return core.runAttribution.has(lastRunId);
+    // COR-3134 — a run of an external agent has no workflow for the engine to settle: its task's
+    // record says whether it still runs. One this process is starting has no record yet.
+    if (externalRunnerOf(core.agentCatalog.find(session.agentName)) !== undefined) {
+      const task = await core.tasks.get(lastRunId);
+      if (task === undefined) return core.runAttribution.has(lastRunId);
+      return task.status !== 'completed' && task.status !== 'failed' && task.status !== 'canceled';
+    }
     const workflow = await durable.engine.get(lastRunId);
     return workflow === null || isDurableRunUnsettled(workflow.status);
   }
