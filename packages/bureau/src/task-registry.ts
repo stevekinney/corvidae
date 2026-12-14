@@ -287,6 +287,13 @@ export interface TaskRecord {
    */
   readonly kind?: TaskKind | undefined;
   /**
+   * COR-3134 — `true` for the turn of an agent whose runner Bureau does not drive: it is never a
+   * workflow, so this record, not the engine, says whether it still runs, and a Bureau that boots
+   * without that agent registered still reads it as external. Absent for every other task and in a
+   * record written before it was kept, which reads as not external.
+   */
+  readonly external?: true | undefined;
+  /**
    * Where the task came from (COR-1867): a chat, a person, a schedule's fire, or the API. Absent
    * in a record written before it was kept, which reads as `null`: it is never guessed from the
    * record's other fields. A record whose origin this release cannot read (a kind it does not
@@ -425,6 +432,8 @@ export interface TaskAdmission {
   readonly actor?: string | undefined;
   /** See {@link TaskRecord.kind}. */
   readonly kind?: TaskKind | undefined;
+  /** See {@link TaskRecord.external}. */
+  readonly external?: true | undefined;
   /**
    * See {@link TaskRecord.origin}. Required so that a site that admits a task has to decide what
    * it is; `undefined` records none, as a schedule fire does when its schedule is not known. A
@@ -1284,6 +1293,7 @@ function isTaskRecord(value: unknown): value is TaskRecord {
         value['reservationFence'] > 0)) &&
     (value['actor'] === undefined || typeof value['actor'] === 'string') &&
     (value['kind'] === undefined || value['kind'] === 'schedule-fire') &&
+    (value['external'] === undefined || value['external'] === true) &&
     (value['ownerProcess'] === undefined || typeof value['ownerProcess'] === 'string') &&
     (value['pendingWakeup'] === undefined || isPendingWakeup(value['pendingWakeup'])) &&
     (value['usage'] === undefined || isTaskUsage(value['usage'])) &&
@@ -2233,6 +2243,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
           : { reservationFence: admission.reservationFence }),
         ...(admission.actor === undefined ? {} : { actor: admission.actor }),
         ...(admission.kind === undefined ? {} : { kind: admission.kind }),
+        ...(admission.external === undefined ? {} : { external: admission.external }),
         ...(admission.origin === undefined ? {} : { origin: admission.origin }),
         ...(options.processId === undefined ? {} : { ownerProcess: options.processId }),
         createdAt,

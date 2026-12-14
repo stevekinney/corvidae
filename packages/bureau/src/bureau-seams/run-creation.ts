@@ -17,14 +17,25 @@ import {
   SteeringAppliedEvent,
   appendAgentInput,
   bureauInvariantsField,
+  type ExternalRunner,
   createActiveRun,
+  createExternalActiveRun,
+  type ExternalActiveRunOptions,
   createRunFinishedFrame,
   createRunStartedFrame,
   isFailureFinishReason,
+  readGenerationProfile,
   runScopedExecutionContextOf,
   sessionArchivedAtOf,
 } from '@lostgradient/operative';
+import { createToolbox } from 'armorer';
 import type { AgentDefinitions } from '../agent-catalog';
+import {
+  externalRunnerOf,
+  externalTurnSlotsOf,
+  runnerStateMetadata,
+  savedRunnerState,
+} from '../external-runner-agent';
 import { describeDefinitionDrift } from '../agent-definition-pin';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
@@ -48,6 +59,7 @@ import { wireDurableOptInTools } from '../run-request-context';
 import { CompletableEventTarget } from '@lostgradient/lifecycle';
 import type { ConditionalTextValueStore } from '@lostgradient/storage';
 import type { Conversation, ConversationHistory } from 'conversationalist';
+import { createConversationHistory } from 'conversationalist';
 import type {
   CreateRunRequest,
   LocateRunCreationReceiptRequest,
@@ -305,6 +317,31 @@ function continuationRecord(
   };
 }
 
+/**
+ * COR-3134 — the session agent of a context whose agent is external. Bureau drives no model for it,
+ * so its `generate` refuses and its toolbox is empty; they exist so a session run composes as it
+ * does for any agent, and the run is then handed to the runner instead of `createActiveRun`.
+ */
+function externalSessionAgent(agentName: string, agent: object): SessionAgentRun {
+  const profile = readGenerationProfile(agent);
+  return {
+    agentName,
+    options: {
+      generate: async () => {
+        throw new Error(`Agent "${agentName}" runs outside Bureau and generates no model turn.`);
+      },
+      toolbox: createToolbox([]),
+      conversation: createConversationHistory(),
+      runId: '',
+      sessionId: '',
+    },
+    definitionRevision: profile.revision,
+    agentResolvesGuardrails: false,
+    generationMode: profile.mode,
+    instructions: undefined,
+  };
+}
+
 /** Notifies an internal caller only after the session save that named its allocated run. */
 function notifySessionSaved(
   request: SessionTaskFields,
@@ -371,6 +408,135 @@ export function createRunCreation<D extends AgentDefinitions>(
     }
   };
 
+  /**
+   * COR-3134 — the contexts of external agents that have a turn in this process, by context, to the
+   * run that holds it. An external run lives in one process, so the fence is in memory: it is taken
+   * before the context is written and given back once the turn's end is recorded. Shared with the
+   * reader of a context's liveness, which asks it while a record of the run may not exist yet.
+   */
+  const externalTurnSlots = () => externalTurnSlotsOf(core.tasks);
+
+  /**
+   * A hold on a context's one external turn, released when the function that took it leaves unless
+   * the run it started has taken it over with {@link keep}.
+   */
+  function holdExternalTurnSlot() {
+    let held: { readonly sessionId: string; readonly runId: string } | undefined;
+    let kept = false;
+    return {
+      /** Takes the context for `runId`, or refuses: one turn at a time. No awaits between check and take. */
+      claim(sessionId: string, runId: string): void {
+        if (externalTurnSlots().has(sessionId)) {
+          throw new BureauError(
+            `Context "${sessionId}" already has a turn running, and its agent runs one at a time.`,
+            'CONFLICT',
+          );
+        }
+        externalTurnSlots().set(sessionId, runId);
+        held = { sessionId, runId };
+      },
+      /** The run owns the hold from here: it is released when the run settles. */
+      keep(): void {
+        kept = true;
+      },
+      [Symbol.dispose](): void {
+        if (kept || held === undefined) return;
+        const slots = externalTurnSlots();
+        if (slots.get(held.sessionId) === held.runId) slots.delete(held.sessionId);
+      },
+    };
+  }
+
+  /**
+   * Takes the context's one external turn for `runId` and reads the state the runner left, or does
+   * nothing for an agent that is not external. The take has no await between its check and its
+   * write, and comes before anything of the context is written: a start that loses throws having
+   * started no runner turn, and gives back the receipt it claimed. An exact retry of a command was
+   * answered before this point.
+   *
+   * The context is read again once it is ours, and the start goes on with that read: a turn that
+   * held the context while this start first read it has recorded its end by the time it gives the
+   * context up, so the history this turn's runner gets holds every earlier turn's answer, and the
+   * state is the one that turn left. Nothing is read again for an agent that is not external.
+   */
+  async function claimExternalTurn(
+    externalRunner: ExternalRunner | undefined,
+    externalTurn: ReturnType<typeof holdExternalTurnSlot>,
+    loaded: Awaited<ReturnType<RunCreationPeers['loadConversation']>>,
+    sessionId: string,
+    runId: string,
+    ledgerClaim: Parameters<typeof releaseRunCreationClaim>[0],
+  ): Promise<
+    Awaited<ReturnType<RunCreationPeers['loadConversation']>> & { state: JSONValue | undefined }
+  > {
+    if (externalRunner === undefined) return { ...loaded, state: undefined };
+    try {
+      externalTurn.claim(sessionId, runId);
+      const fresh = await peers.loadConversation(sessionId);
+      return { ...fresh, state: savedRunnerState(fresh.session?.metadata, externalRunner) };
+    } catch (refusal) {
+      await releaseRunCreationClaim(ledgerClaim, refusal);
+      throw refusal;
+    }
+  }
+
+  /**
+   * What drives a run: the durable engine, as a workflow, or this process, for an in-memory run and
+   * for the turn of an external agent, which is never a workflow.
+   */
+  function isDrivenByDurableEngine(externalRunner: ExternalRunner | undefined): boolean {
+    return runtime.durable !== undefined && externalRunner === undefined;
+  }
+
+  /** The run of an external agent's turn: the runner's, on the same run surface as any other. */
+  function createExternalRun(
+    externalRunner: ExternalRunner,
+    turn: Omit<ExternalActiveRunOptions, 'message' | 'sessionInput'> & {
+      readonly message: ExternalActiveRunOptions['message'] | undefined;
+      /** The text the start was made with, for a start that carries no message of its own. */
+      readonly fallbackMessage: ExternalActiveRunOptions['message'];
+      readonly runSessionInputGate: ExternalActiveRunOptions['sessionInput'];
+    },
+  ): ActiveRun {
+    const { runSessionInputGate, fallbackMessage, message, ...options } = turn;
+    return createExternalActiveRun(externalRunner, {
+      ...options,
+      message: message ?? fallbackMessage,
+      approvals: core.childApprovals.gate,
+      ...(runSessionInputGate === undefined ? {} : { sessionInput: runSessionInputGate }),
+      ...(runtime.durable === undefined
+        ? {}
+        : { checkpointStore: runtime.durable.checkpointStore }),
+      runtime: runtimeServices,
+    });
+  }
+
+  /**
+   * The run now owns its context's one turn. It gives it back once the turn's end is recorded in
+   * the session, not when it settles: a next turn started in between would read the runner's
+   * state from before this one left its own. Does nothing for an agent that is not external.
+   */
+  function keepExternalTurnUntilRecorded(
+    externalRunner: ExternalRunner | undefined,
+    externalTurn: ReturnType<typeof holdExternalTurnSlot>,
+    activeRun: ActiveRun,
+    sessionId: string,
+    runId: string,
+  ): void {
+    if (externalRunner === undefined) return;
+    externalTurn.keep();
+    detachBestEffortPromise(
+      activeRun.result
+        .catch(() => undefined)
+        .then(() => core.terminalSessionRecords.get(runId))
+        .catch(() => undefined)
+        .finally(() => {
+          const slots = externalTurnSlots();
+          if (slots.get(sessionId) === runId) slots.delete(sessionId);
+        }),
+    );
+  }
+
   /** Resolves the session-bound agent before a run has claimed any durable state. */
   async function resolveSessionStart(
     sessionId: string,
@@ -378,7 +544,13 @@ export function createRunCreation<D extends AgentDefinitions>(
     request: CreateRunRequest & SessionTaskFields,
     owner: string,
     runId: string,
-  ): Promise<{ agentName: string; sessionAgent: SessionAgentRun; triedRun: boolean }> {
+  ): Promise<{
+    agentName: string;
+    sessionAgent: SessionAgentRun;
+    triedRun: boolean;
+    /** Set when the agent is external: the runner that runs the turn instead of Bureau. */
+    externalRunner?: ExternalRunner;
+  }> {
     if (session && !isSessionAuthorityAuthorized(session.metadata, owner)) {
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
@@ -391,6 +563,21 @@ export function createRunCreation<D extends AgentDefinitions>(
     }
     const triedRun = isTryAgentName(agentName);
     if (triedRun) peers.assertTriedAgentBelongsTo(agentName, sessionId);
+    // COR-3134 — an external agent's turns come from its runner, not from a definition Bureau
+    // resolves. Read without a wait first, so an ordinary run takes no extra turn; an external one
+    // then confirms it is still enabled, and otherwise falls through to resolve as missing.
+    const knownRunner = triedRun ? undefined : externalRunnerOf(core.agentCatalog.find(agentName));
+    if (knownRunner !== undefined) {
+      const startable = await core.agentCatalog.findToStart(agentName);
+      if (startable !== undefined && externalRunnerOf(startable) === knownRunner) {
+        return {
+          agentName,
+          sessionAgent: externalSessionAgent(agentName, startable),
+          triedRun,
+          externalRunner: knownRunner,
+        };
+      }
+    }
     const resolution = await runtime.resolveSessionAgentRun(
       agentName,
       runId,
@@ -412,6 +599,9 @@ export function createRunCreation<D extends AgentDefinitions>(
   async function createRunFromRequest(
     request: CreateRunRequest & SessionTaskFields,
   ): Promise<CreatedRunSummary> {
+    // COR-3134 — the hold on an external context's one turn; any refusal or failure below that
+    // leaves this function lets it go, and a started run takes it over.
+    using externalTurn = holdExternalTurnSlot();
     validateCreateRunRequest(request);
     // COR-718 — the owner of record: stored once, below, and unchanged afterward. A
     // host that states no principal owns the run as `anonymous:local`; one that
@@ -441,15 +631,16 @@ export function createRunCreation<D extends AgentDefinitions>(
     // COR-1577 — which agent this run is. A session is bound to the agent of the run that
     // created it, so an existing session decides; a new one takes the named agent, or the
     // default `bureau`. Every refusal here lands before anything is persisted.
-    const { session, conversation } = await peers.loadConversation(sessionId);
+    // Read again, for an external agent, once its context is claimed (`claimExternalTurn`).
+    let { session, conversation } = await peers.loadConversation(sessionId);
     const resumingReservedSession =
       request.reservation !== undefined && session?.metadata['lastRunId'] === runId;
     if (request.reservation !== undefined && session !== undefined && !resumingReservedSession)
       throw new BureauError('Reserved session belongs to another run', 'CONFLICT');
-    const baseConversationHistory = conversation.current;
+    let baseConversationHistory = conversation.current;
     rejectUnopenableNewSessionIdentifier('"sessionId"', sessionId, session !== undefined);
 
-    const { agentName, sessionAgent, triedRun } = await resolveSessionStart(
+    const { agentName, sessionAgent, triedRun, externalRunner } = await resolveSessionStart(
       sessionId,
       session,
       request,
@@ -558,6 +749,25 @@ export function createRunCreation<D extends AgentDefinitions>(
     // another owner's archived context reads as one that does not exist. The save below decides it
     // again inside its atomic update, against an archive that commits meanwhile.
     await refuseArchivedContext(session, sessionId, ledgerClaim);
+    // COR-3134 — one turn at a time on an external agent's context. Taken here, with no await
+    // between the check and the take, and before anything of the context is written: a start that
+    // loses throws having started no runner turn. An exact retry of a command was answered above.
+    const claimed = await claimExternalTurn(
+      externalRunner,
+      externalTurn,
+      { session, conversation },
+      sessionId,
+      runId,
+      ledgerClaim,
+    );
+    const runnerState = claimed.state;
+    ({ session, conversation } = claimed);
+    baseConversationHistory = conversation.current;
+    /** The last state the runner yielded this turn; written to the session when the turn ends. */
+    let lastRunnerState: JSONValue | undefined;
+    // What drives the run: the durable engine as a workflow, or in this process (an in-memory
+    // run, or the turn of an external agent, which is never a workflow).
+    const drivenByDurableEngine = isDrivenByDurableEngine(externalRunner);
     if (core.flowController) {
       const decision = core.flowController.admit({
         runId,
@@ -946,8 +1156,10 @@ export function createRunCreation<D extends AgentDefinitions>(
       const rejectTaskAdmission = request.rejectTaskAdmission;
       let preserveRejectedContinuation = false;
       let localAdmissionAuthorized = false;
+      // COR-3134 — an external run has no durable workflow, so on a durable Bureau too its task is
+      // admitted as `local`: a start that claims the receipt only once the run is created.
       const localTaskAdmission = (() => {
-        if (runtime.durable !== undefined) return undefined;
+        if (drivenByDurableEngine) return undefined;
         return authorizeTaskAdmission;
       })();
       const preserveRejectedLocalContinuation = async (): Promise<void> => {
@@ -971,6 +1183,8 @@ export function createRunCreation<D extends AgentDefinitions>(
           // The text the run began with, whether it came as `message` or as an appended user row.
           message: request.message ?? (requestText === '' ? undefined : requestText),
           tools: toolGrant,
+          // COR-3134 — recorded with the task, so a later read never asks the catalog.
+          ...(externalRunner === undefined ? {} : { external: true as const }),
           admissionFence: request.taskAdmissionFence?.(runId),
           ...(request.reservation === undefined
             ? {}
@@ -1065,59 +1279,80 @@ export function createRunCreation<D extends AgentDefinitions>(
           // started while the receipt was claimed cannot miss this run.
           assertRunCreationStillOpen(sessionId);
         }
-        activeRun = createActiveRun(
-          startedRunOptions,
-          // Route through the durable engine when one was composed (durable
-          // + storage). The conversation already carries the seeded user/system
-          // messages, so no separate `prompt` is passed — the workflow snapshots it.
-          // The run is then checkpointed and resumes from its last step after a crash.
-          runtime.durable
-            ? {
-                engine: runtime.durable.engine,
-                checkpointStore: runtime.durable.checkpointStore,
-                // COR-625: this run's terminal checkpoint-retention step,
-                // folded into its `closed()`. Memoized per run id, so the
-                // listeners below firing it independently costs nothing.
-                ...(peers.durableTerminalCleanup()
-                  ? { terminalCleanup: peers.runTerminalCheckpointCleanup }
-                  : {}),
+        // COR-3134 — the turn of an external agent is the runner's, on the same run surface: it
+        // is never a workflow, so a restart fails it (the lease sweep settles it `owner-lost`)
+        // and never resends it; the runner resumes from the state its last turn left.
+        activeRun =
+          externalRunner !== undefined
+            ? createExternalRun(externalRunner, {
                 runId,
-                // Carry the owning session in the durable input so boot recovery can
-                // correlate a recovered handle back to its session without a side
-                // table (see recoverDurableRuns / resolveRunServices).
                 sessionId,
-                // Lets durable steering in any process find this run as live
-                // for this session incarnation (`liveSessionRunIdsEverywhere`).
-                ...reservedDurableFlags(request.reservation),
-                tags: [
-                  taskOriginTag(taskOrigin),
-                  ...reservedDurableFlags(request.reservation).tags,
-                  ...(steeringSession === undefined
-                    ? []
-                    : [steeringSessionRunTag(sessionId, steeringSession.incarnation)]),
-                ],
-                ...(humanInputEmitter ? { emitter: humanInputEmitter } : {}),
-                ...(durableServicesOnServices ? { onServices: durableServicesOnServices } : {}),
-                ...(authorizeTaskAdmission === undefined
-                  ? {}
-                  : {
-                      beforeLaunch: async () => {
-                        try {
-                          await authorizeTaskAdmission(runId, 'durable');
-                        } catch (error) {
-                          admissionRejectedBeforeLaunch = true;
-                          throw error;
-                        }
-                      },
-                    }),
-              }
-            : undefined,
-          // AB-214 review (PRRT_kwDORvupsc6esZTF): thread the authenticated
-          // principal starting this run into `LivenessSnapshot.owner` — AC4
-          // reserves an absent owner for a standalone (non-Bureau) run, and a
-          // Bureau-started run always has one to give.
-          { owner, semanticEvents: chatSemanticEventsFor(taskOrigin, sessionId) },
-        );
+                agentName,
+                message: request.message,
+                fallbackMessage: requestText,
+                conversation,
+                state: runnerState,
+                onState: (state) => {
+                  lastRunnerState = state;
+                },
+                runSessionInputGate,
+                owner,
+              })
+            : createActiveRun(
+                startedRunOptions,
+                // Route through the durable engine when one was composed (durable
+                // + storage). The conversation already carries the seeded user/system
+                // messages, so no separate `prompt` is passed — the workflow snapshots it.
+                // The run is then checkpointed and resumes from its last step after a crash.
+                runtime.durable
+                  ? {
+                      engine: runtime.durable.engine,
+                      checkpointStore: runtime.durable.checkpointStore,
+                      // COR-625: this run's terminal checkpoint-retention step,
+                      // folded into its `closed()`. Memoized per run id, so the
+                      // listeners below firing it independently costs nothing.
+                      ...(peers.durableTerminalCleanup()
+                        ? { terminalCleanup: peers.runTerminalCheckpointCleanup }
+                        : {}),
+                      runId,
+                      // Carry the owning session in the durable input so boot recovery can
+                      // correlate a recovered handle back to its session without a side
+                      // table (see recoverDurableRuns / resolveRunServices).
+                      sessionId,
+                      // Lets durable steering in any process find this run as live
+                      // for this session incarnation (`liveSessionRunIdsEverywhere`).
+                      ...reservedDurableFlags(request.reservation),
+                      tags: [
+                        taskOriginTag(taskOrigin),
+                        ...reservedDurableFlags(request.reservation).tags,
+                        ...(steeringSession === undefined
+                          ? []
+                          : [steeringSessionRunTag(sessionId, steeringSession.incarnation)]),
+                      ],
+                      ...(humanInputEmitter ? { emitter: humanInputEmitter } : {}),
+                      ...(durableServicesOnServices
+                        ? { onServices: durableServicesOnServices }
+                        : {}),
+                      ...(authorizeTaskAdmission === undefined
+                        ? {}
+                        : {
+                            beforeLaunch: async () => {
+                              try {
+                                await authorizeTaskAdmission(runId, 'durable');
+                              } catch (error) {
+                                admissionRejectedBeforeLaunch = true;
+                                throw error;
+                              }
+                            },
+                          }),
+                    }
+                  : undefined,
+                // AB-214 review (PRRT_kwDORvupsc6esZTF): thread the authenticated
+                // principal starting this run into `LivenessSnapshot.owner` — AC4
+                // reserves an absent owner for a standalone (non-Bureau) run, and a
+                // Bureau-started run always has one to give.
+                { owner, semanticEvents: chatSemanticEventsFor(taskOrigin, sessionId) },
+              );
       } catch (error) {
         await preserveRejectedLocalContinuation();
         if (!preserveRejectedContinuation)
@@ -1320,6 +1555,8 @@ export function createRunCreation<D extends AgentDefinitions>(
                   ...(isFailureFinishReason(event.finishReason)
                     ? { lastError: serializeUnknownError(event.error) }
                     : {}),
+                  // COR-3134 — the runner's resume state, as its turn left it.
+                  ...runnerStateMetadata(externalRunner, lastRunnerState),
                 },
                 agentName,
                 baseConversationHistory,
@@ -1400,6 +1637,8 @@ export function createRunCreation<D extends AgentDefinitions>(
                   lastRunEndReason: runsStoppedByShutdown.has(activeRun)
                     ? SESSION_END_REASON_HOST_STOPPED
                     : null,
+                  // COR-3134 — the runner's resume state, as its turn left it.
+                  ...runnerStateMetadata(externalRunner, lastRunnerState),
                 },
                 agentName,
                 baseConversationHistory,
@@ -1457,10 +1696,14 @@ export function createRunCreation<D extends AgentDefinitions>(
         }),
       );
 
+      // COR-3134 — the run now owns its context's one turn. It gives it back once the turn's end
+      // is recorded in the session, not when it settles: a next turn started in between would read
+      // the runner's state from before this one left its own.
+      keepExternalTurnUntilRecorded(externalRunner, externalTurn, activeRun, sessionId, runId);
       store.register(activeRun, runId);
       registeredForRecovery = true;
       runSessionIdentifiers.set(activeRun, sessionId);
-      if (runtime.durable === undefined && confirmTaskAdmission !== undefined) {
+      if (!drivenByDurableEngine && confirmTaskAdmission !== undefined) {
         try {
           await confirmTaskAdmission(runId);
         } catch (error) {
@@ -1490,7 +1733,7 @@ export function createRunCreation<D extends AgentDefinitions>(
       // in-memory branch (nothing durable to await), and an unconditional
       // `await undefined` would still cost every in-memory run one extra
       // microtask tick it does not have today.
-      if (runtime.durable) {
+      if (drivenByDurableEngine) {
         await activeRun.durablyStarted;
       }
       // Bound before the receipt write below: the run is executing by now, so an abort during a

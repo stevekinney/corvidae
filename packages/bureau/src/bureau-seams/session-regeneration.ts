@@ -7,6 +7,7 @@
  * Bureau's identity prompt and guardrails (COR-567) bind it as they bind every run.
  */
 import type { AgentDefinitions } from '../agent-catalog';
+import { isExternalSession } from '../external-runner-agent';
 import type { BureauCore, SteeringCursor } from './core';
 import { BureauError, BureauShuttingDownError, ContextArchivedError } from '../bureau-errors';
 import {
@@ -169,6 +170,13 @@ export function createSessionRegeneration<D extends AgentDefinitions>(
     // A tried chat's agent is held for it alone, as for a fork: it reads as one that does not exist.
     if (session === undefined || sessionOriginOf(session.metadata) === 'try') {
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
+    }
+    // COR-3134 — the answers of an external agent are its runner's, which Bureau cannot replace.
+    if (await isExternalSession(core, session)) {
+      throw new BureauError(
+        `Session "${sessionId}" runs an agent outside Bureau, and its answer cannot be regenerated.`,
+        'UNSUPPORTED_CAPABILITY',
+      );
     }
     // COR-2285: an archived context asks no model. An archive that commits after this read moves
     // the revision the replacement below is fenced on, so the answer is refused there.

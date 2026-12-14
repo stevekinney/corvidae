@@ -20,6 +20,7 @@ import {
 } from '@lostgradient/operative';
 import { holdsPendingApproval } from '../http/ag-ui-thread-admission';
 import { isDurableRunUnsettled } from '../durable-run-waits';
+import { externalTurnSlotsOf, isExternalRun } from '../external-runner-agent';
 import { type AgUiLease, createAgUiLeases, releaseQuietly } from '../http/ag-ui-lease';
 import type { AgentDefinitions } from '../agent-catalog';
 import type { BureauCore, SessionDeletionRecord } from './core';
@@ -214,6 +215,17 @@ export function createSessions<D extends AgentDefinitions>(
     const held = store.getRun(lastRunId);
     if (held !== undefined) return held.status === 'running' || held.status === 'aborting';
     if (durable === undefined) return core.runAttribution.has(lastRunId);
+    // COR-3134 — a run of an external agent has no workflow for the engine to settle: its task's
+    // record, which says it is external whether or not that agent is registered now, says whether
+    // it still runs. Where retention removed the record, the run is live only while this process
+    // holds the context's turn, which a start in progress does before it writes its record. A
+    // missing record is not "not live" for any other agent: its start saved the session running
+    // before the record was written, and the engine decides.
+    const record = await core.tasks.record(lastRunId);
+    if (isExternalRun(record, core.agentCatalog.find(session.agentName))) {
+      if (record === undefined) return externalTurnSlotsOf(core.tasks).has(session.id);
+      return record.settled === undefined;
+    }
     const workflow = await durable.engine.get(lastRunId);
     return workflow === null || isDurableRunUnsettled(workflow.status);
   }

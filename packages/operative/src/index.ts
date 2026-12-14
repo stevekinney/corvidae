@@ -228,6 +228,20 @@ export type {
   OperativeEvents,
 } from './events';
 export {
+  OPERATIVE_EXTERNAL_RUNNER,
+  createExternalActiveRun,
+  createExternalAgent,
+} from './external-runner';
+export type {
+  CreateExternalAgentOptions,
+  ExternalActiveRunOptions,
+  ExternalAgent,
+  ExternalApprovalGate,
+  ExternalRunner,
+  ExternalTurnEvent,
+  ExternalTurnInput,
+} from './external-runner';
+export {
   admitInlineMedia,
   admitMediaPart,
   createStepGeneratedMediaAdmitter,
