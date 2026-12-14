@@ -353,6 +353,29 @@ export class FakeAppServer {
         itemId: 'approval-item',
         startedAtMs: 0,
       };
+      if (!command) {
+        this.#notify('item/started', {
+          ...common,
+          item: {
+            id: common.itemId,
+            type: 'fileChange',
+            changes: [
+              {
+                path: 'notes.txt',
+                kind: { type: 'update', move_path: null },
+                diff: '-old\n+draft',
+              },
+            ],
+            status: 'inProgress',
+          },
+        });
+        this.#notify('item/fileChange/patchUpdated', {
+          ...common,
+          changes: [
+            { path: 'notes.txt', kind: { type: 'update', move_path: null }, diff: '-old\n+new' },
+          ],
+        });
+      }
       this.send(
         command
           ? {
