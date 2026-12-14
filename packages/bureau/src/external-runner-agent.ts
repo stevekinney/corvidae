@@ -43,10 +43,14 @@ export function savedRunnerState(
   return record.runner === runner.name ? (record.state as JSONValue | undefined) : undefined;
 }
 
-/** The metadata a turn that ended leaves: its last state, or nothing when no state ever came. */
+/**
+ * The metadata a turn that ended leaves: its last state, or nothing when the agent is no external
+ * one or no state ever came.
+ */
 export function runnerStateMetadata(
-  runner: ExternalRunner,
+  runner: ExternalRunner | undefined,
   state: JSONValue | undefined,
 ): Record<string, JSONValue> {
-  return state === undefined ? {} : { [RUNNER_STATE_METADATA_KEY]: { runner: runner.name, state } };
+  if (runner === undefined || state === undefined) return {};
+  return { [RUNNER_STATE_METADATA_KEY]: { runner: runner.name, state } };
 }

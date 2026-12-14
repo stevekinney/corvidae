@@ -54,10 +54,25 @@ async function openBureau(runner: ExternalRunner, storage = new MemoryStorage())
   return bureau;
 }
 
+async function statusOf(bureau: Bureau, taskId: string) {
+  const task = await bureau.tasks.get(taskId);
+  return task?.status;
+}
+
+async function finishTurn(controlled: ReturnType<typeof createControlledRunner>, index: number) {
+  const turn = await controlled.turn(index);
+  turn.finish();
+}
+
+async function revisionOf(bureau: Bureau, contextId: string) {
+  const context = await bureau.contexts.get(contextId);
+  return context?.revision;
+}
+
 async function settled(bureau: Bureau, taskId: string): Promise<void> {
   await waitUntil(
     async () => {
-      const status = (await bureau.tasks.get(taskId))?.status;
+      const status = await statusOf(bureau, taskId);
       return status === 'completed' || status === 'failed' || status === 'canceled';
     },
     { message: `task ${taskId} settled` },
@@ -92,7 +107,8 @@ async function receiptState(
 
 /** The rows of a context's transcript, as `[id, role, text]`. */
 async function transcript(bureau: Bureau, contextId: string) {
-  const history = (await bureau.contexts.get(contextId))?.conversationHistory;
+  const context = await bureau.contexts.get(contextId);
+  const history = context?.conversationHistory;
   return (history?.ids ?? []).map((id) => {
     const message = history?.messages[id];
     return [
@@ -129,7 +145,7 @@ describe('the outcome matrix of an external agent’s session run', () => {
     await settled(bureau, task.id);
 
     expect(controlled.turns).toHaveLength(1);
-    expect((await bureau.tasks.get(task.id))?.status).toBe('completed');
+    expect(await statusOf(bureau, task.id)).toBe('completed');
     expect(await transcript(bureau, task.contextId)).toEqual([
       [expect.any(String), 'user', 'hello'],
       [`${task.id}:step:1`, 'assistant', 'hi there'],
@@ -143,7 +159,8 @@ describe('the outcome matrix of an external agent’s session run', () => {
     const streamed = await controlled.turn(1);
     streamed.emit({ type: 'message', text: 'over the wire' });
     streamed.finish();
-    const types = (await reader.rest()).map((frame) => frame.event.type);
+    const frames = await reader.rest();
+    const types = frames.map((frame) => frame.event.type);
     expect(types.filter((type) => type === EventType.TEXT_MESSAGE_START)).toHaveLength(1);
     expect(types.at(-1)).toBe(EventType.RUN_FINISHED);
   });
@@ -178,7 +195,8 @@ describe('the outcome matrix of an external agent’s session run', () => {
       deliveryMode: 'queue' as const,
       payload: 'and this too',
     };
-    expect((await bureau.contexts.input(task.contextId, input)).outcome).toBe('admitted');
+    const first = await bureau.contexts.input(task.contextId, input);
+    expect(first.outcome).toBe('admitted');
 
     expect(await turn.input.claimInput()).toEqual(['and this too']);
     expect(await turn.input.claimInput()).toEqual([]);
@@ -201,7 +219,8 @@ describe('the outcome matrix of an external agent’s session run', () => {
     const storage = new MemoryStorage();
     const bureau = await openBureau(controlled.runner, storage);
     const { task, turn } = await startTurn(bureau, controlled);
-    const incarnation = (await bureau.contexts.get(task.contextId))?.incarnation ?? '';
+    const context = await bureau.contexts.get(task.contextId);
+    const incarnation = context?.incarnation ?? '';
     const input = {
       id: 'unclaimed',
       principal: PRINCIPAL,
@@ -240,7 +259,7 @@ describe('the outcome matrix of an external agent’s session run', () => {
     turn.emit({ type: 'message', text: 'still going' });
     turn.finish();
     await settled(bureau, task.id);
-    expect((await bureau.tasks.get(task.id))?.status).toBe('completed');
+    expect(await statusOf(bureau, task.id)).toBe('completed');
   });
 
   it('row 6', async () => {
@@ -263,7 +282,7 @@ describe('the outcome matrix of an external agent’s session run', () => {
     expect(turn.input.signal.aborted).toBe(true);
     await settled(bureau, task.id);
 
-    expect((await bureau.tasks.get(task.id))?.status).toBe('canceled');
+    expect(await statusOf(bureau, task.id)).toBe('canceled');
     expect(await asked).toBe('closed');
     expect(await bureau.reviews.get(reviewId)).toMatchObject({ status: 'canceled' });
   });
@@ -332,16 +351,21 @@ describe('the outcome matrix of an external agent’s session run', () => {
       .then((value) => (outcome = value));
     // The management plane's task read, which refreshes the reviews of the run.
     const read = () => bureau.internals.taskRegistry.get(task.id, { refreshReviews: true });
-    await waitUntil(async () => ((await read())?.openWaits ?? []).length > 0, {
-      message: 'the review is an open wait of the task',
-    });
+    await waitUntil(
+      async () => {
+        const view = await read();
+        return (view?.openWaits ?? []).length > 0;
+      },
+      { message: 'the review is an open wait of the task' },
+    );
 
-    expect((await read())?.openWaits).toEqual([
+    const waiting = await read();
+    expect(waiting?.openWaits).toEqual([
       { kind: 'human-wait', reviewId, signalName: 'child-approval' },
     ]);
     expect(await bureau.reviews.get(reviewId)).toMatchObject({ status: 'pending' });
     // The turn is unsettled: the review holds the task open, waiting on a person.
-    expect((await read())?.status).toBe('input-required');
+    expect(waiting?.status).toBe('input-required');
     expect(outcome).toBeUndefined();
 
     // Closing the turn closes the question nobody answered.
@@ -412,7 +436,7 @@ describe('the outcome matrix of an external agent’s session run', () => {
     const second = createControlledRunner();
     const booted = await open(ORIGIN_MS + 31 * SECOND, second.runner);
     await booted.recovery();
-    await waitUntil(async () => (await booted.tasks.get(lost.task.id))?.status === 'failed', {
+    await waitUntil(async () => (await statusOf(booted, lost.task.id)) === 'failed', {
       message: 'the task of the lost process settled',
     });
 
@@ -449,7 +473,7 @@ describe('the outcome matrix of an external agent’s session run', () => {
       expect((result.reason as BureauError).code).toBe('CONFLICT');
     }
     expect(controlled.turns).toHaveLength(1);
-    (await controlled.turn(0)).finish();
+    await finishTurn(controlled, 0);
     await settled(bureau, first.id);
   });
 });
@@ -459,7 +483,7 @@ describe('two starts at once on a context that has no turn', () => {
     const controlled = createControlledRunner();
     const bureau = await openBureau(controlled.runner);
     const seed = await bureau.tasks.start('codex', 'seed', { principal: PRINCIPAL });
-    (await controlled.turn(0)).finish();
+    await finishTurn(controlled, 0);
     await settled(bureau, seed.id);
 
     const results = await Promise.allSettled([
@@ -470,14 +494,14 @@ describe('two starts at once on a context that has no turn', () => {
     expect(controlled.turns).toHaveLength(2);
     const winner = results.find((result) => result.status === 'fulfilled');
     if (winner?.status !== 'fulfilled') throw new Error('one start should have won');
-    (await controlled.turn(1)).finish();
+    await finishTurn(controlled, 1);
     await settled(bureau, winner.value.id);
 
     const after = await bureau.tasks.start('codex', 'c', {
       principal: PRINCIPAL,
       contextId: seed.contextId,
     });
-    (await controlled.turn(2)).finish();
+    await finishTurn(controlled, 2);
     await settled(bureau, after.id);
   });
 });
@@ -486,8 +510,10 @@ describe('the runner’s state', () => {
   it('is written when a turn ends however it ends, and unchanged when no state came', async () => {
     const controlled = createControlledRunner('thread-runner');
     const bureau = await openBureau(controlled.runner);
-    const metadataOf = async (contextId: string) =>
-      (await bureau.contexts.get(contextId))?.metadata[RUNNER_STATE_METADATA_KEY];
+    const metadataOf = async (contextId: string) => {
+      const context = await bureau.contexts.get(contextId);
+      return context?.metadata[RUNNER_STATE_METADATA_KEY];
+    };
 
     // Completed.
     const one = await startTurn(bureau, controlled, 'one');
@@ -602,7 +628,7 @@ describe('what a runner cannot do is refused with a typed reason', () => {
       }),
     );
     expect(await bureau.contexts.list()).toHaveLength(1);
-    expect((await bureau.contexts.get(task.contextId))?.revision).toBe(before?.revision);
+    expect(await revisionOf(bureau, task.contextId)).toBe(before?.revision);
   });
 
   it('contexts.regenerate', async () => {
@@ -614,7 +640,7 @@ describe('what a runner cannot do is refused with a typed reason', () => {
         messageId: `${task.id}:step:1`,
       }),
     );
-    expect((await bureau.contexts.get(task.contextId))?.revision).toBe(before?.revision);
+    expect(await revisionOf(bureau, task.contextId)).toBe(before?.revision);
   });
 
   it('contexts.discardTurn', async () => {
@@ -626,7 +652,7 @@ describe('what a runner cannot do is refused with a typed reason', () => {
         runId: task.id,
       }),
     );
-    expect((await bureau.contexts.get(task.contextId))?.revision).toBe(before?.revision);
+    expect(await revisionOf(bureau, task.contextId)).toBe(before?.revision);
   });
 
   it('contexts.resumeTurn', async () => {
@@ -638,7 +664,7 @@ describe('what a runner cannot do is refused with a typed reason', () => {
         runId: task.id,
       }),
     );
-    expect((await bureau.contexts.get(task.contextId))?.revision).toBe(before?.revision);
+    expect(await revisionOf(bureau, task.contextId)).toBe(before?.revision);
   });
 
   it('contexts.steer', async () => {
@@ -662,7 +688,7 @@ describe('a catalog dispatch of an external agent', () => {
         codex: createExternalAgent({ name: 'codex', runner: controlled.runner }),
         default: createAgent({
           generate: ({ signal }) =>
-            new Promise((_, reject) =>
+            new Promise((_resolve, reject) =>
               signal?.addEventListener('abort', () => reject(signal.reason)),
             ),
           toolbox: createToolbox([]),
