@@ -17,7 +17,13 @@ import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import { REVIEW_REMEMBER_MARKER, REVIEW_REMEMBER_TOOL } from './access-provider.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
 import { decisionPrimary } from './approval-primary.ts';
-import { conversation, newThreadId, runToEnd, untilChatLoaded } from './chat-support.ts';
+import {
+  conversation,
+  deleteChats,
+  newThreadId,
+  runToEnd,
+  untilChatLoaded,
+} from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
