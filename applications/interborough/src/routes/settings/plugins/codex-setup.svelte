@@ -135,8 +135,5 @@
       align-items: start;
       flex-direction: column;
     }
-    .setup-row :global(.setup-action) {
-      min-block-size: var(--cinder-touch-target-min);
-    }
   }
 </style>
