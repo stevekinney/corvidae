@@ -18,6 +18,7 @@ import {
   emitLibrary,
   exportConditionTargets,
   importTargets,
+  isExampleDirectory,
   libraryImports,
   librarySideEffect,
   missingTargets,
@@ -316,7 +317,7 @@ try {
   for (const directory of ['src', '.types', '.metadata']) {
     await cp(join(workspaceRoot, directory), join(stage, directory), {
       recursive: true,
-      filter: (path) => !testOnly.test(path),
+      filter: (path) => !testOnly.test(path) && !isExampleDirectory(relative(workspaceRoot, path)),
     });
   }
   await stageSchemas(stage);
