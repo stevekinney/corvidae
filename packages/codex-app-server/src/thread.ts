@@ -1,4 +1,5 @@
 import type { RequestOptions } from './connection.ts';
+import type { CodexDiagnosticHook } from './diagnostics.ts';
 import type { ServerNotification } from './protocol/ServerNotification.ts';
 import type { Thread } from './protocol/v2/Thread.ts';
 import type { ThreadForkResponse } from './protocol/v2/ThreadForkResponse.ts';
@@ -39,11 +40,23 @@ export class CodexThread {
   readonly session: CodexThreadSession;
   readonly #sender: RequestSender;
   readonly #turns = new Map<string, CodexTurn>();
+  readonly #report: CodexDiagnosticHook;
+  /**
+   * Events that arrived while a turn was starting and matched no registered turn yet. Each start
+   * takes only its own turn's events; the rest wait for the start that owns them, so overlapping
+   * starts on one thread drop nothing. Whatever no start claims is reported once the last ends.
+   */
   #early: ServerNotification[] = [];
   #starting = 0;
+  #failure: Error | undefined;
 
-  constructor(sender: RequestSender, session: CodexThreadSession) {
+  constructor(
+    sender: RequestSender,
+    session: CodexThreadSession,
+    report: CodexDiagnosticHook = () => {},
+  ) {
     this.#sender = sender;
+    this.#report = report;
     this.session = session;
     this.thread = session.thread;
     this.id = session.thread.id;
@@ -55,6 +68,7 @@ export class CodexThread {
     parameters: CodexTurnParameters = {},
     options?: RequestOptions,
   ): Promise<CodexTurn> {
+    if (this.#failure !== undefined) throw this.#failure;
     this.#starting += 1;
     try {
       const response = await this.#sender.request<TurnStartResponse>(
@@ -62,17 +76,33 @@ export class CodexThread {
         { ...parameters, threadId: this.id, input: userInputs(input) },
         options,
       );
+      // The response can be matched in the same read as a response whose continuation closes the
+      // client, so `failTurns` may already have run: a turn registered now would never settle.
+      if (this.#failure !== undefined) throw this.#failure;
       const turn = new CodexTurn(this.#sender, this.id, response.turn);
       this.#turns.set(turn.id, turn);
-      const early = this.#early;
-      this.#early = [];
-      for (const event of early) {
-        if (turnIdOf(event.params) === turn.id) this.#deliver(turn, event);
-      }
+      const own: ServerNotification[] = [];
+      this.#early = this.#early.filter((event) => {
+        if (turnIdOf(event.params) !== turn.id) return true;
+        own.push(event);
+        return false;
+      });
+      for (const event of own) this.#deliver(turn, event);
       return turn;
     } finally {
       this.#starting -= 1;
-      if (this.#starting === 0) this.#early = [];
+      if (this.#starting === 0) {
+        const unclaimed = this.#early;
+        this.#early = [];
+        for (const event of unclaimed) {
+          const turnId = turnIdOf(event.params);
+          this.#report({
+            kind: 'unrouted-notification',
+            method: event.method,
+            ...(turnId === undefined ? {} : { turnId }),
+          });
+        }
+      }
     }
   }
 
@@ -92,6 +122,7 @@ export class CodexThread {
 
   /** Ends every open turn with `error`. */
   failTurns(error: Error): void {
+    this.#failure ??= error;
     for (const turn of this.#turns.values()) turn.fail(error);
     this.#turns.clear();
   }

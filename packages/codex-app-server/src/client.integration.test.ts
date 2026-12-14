@@ -358,10 +358,107 @@ await scenario(
         { method: 'bare/notification' },
       ],
     });
-    expect(diagnostics.map((diagnostic) => diagnostic.kind)).toEqual([
-      'unrouted-notification',
-      'unhandled-notification',
+    expect(diagnostics).toEqual([
+      { kind: 'unhandled-notification', method: 'bogus/notification' },
+      { kind: 'unhandled-notification', method: 'bare/notification' },
     ]);
+  },
+);
+
+await scenario(
+  'a notification of a known method that no thread claims is reported as unrouted',
+  async ({ start }) => {
+    const { client, diagnostics } = await start();
+    await client.request('fake/emit', {
+      messages: [{ method: 'thread/status/changed', params: { threadId: 'unknown-thread' } }],
+    });
+    expect(diagnostics).toEqual([
+      { kind: 'unrouted-notification', method: 'thread/status/changed' },
+    ]);
+  },
+);
+
+await scenario(
+  'an unknown method naming a live thread and turn is reported once and never yielded',
+  async ({ start }) => {
+    const { client, diagnostics } = await start();
+    const thread = await client.startThread();
+    const turn = await thread.startTurn('hold');
+    await client.request('fake/emit', {
+      messages: [
+        {
+          method: 'bogus/future',
+          params: { threadId: thread.id, turnId: turn.id },
+        },
+      ],
+    });
+    await turn.interrupt();
+    expect(methods(await collect(turn))).not.toContain('bogus/future');
+    expect(
+      diagnostics.filter((diagnostic) => diagnostic.kind === 'unhandled-notification'),
+    ).toEqual([{ kind: 'unhandled-notification', method: 'bogus/future' }]);
+  },
+);
+
+await scenario(
+  'an early event that no starting turn claims is reported, not dropped silently',
+  async ({ start }) => {
+    const { client, diagnostics } = await start();
+    const thread = await client.startThread();
+    const starting = thread.startTurn('batched');
+    await client.request('fake/emit', {
+      messages: [
+        {
+          method: 'item/started',
+          params: {
+            threadId: thread.id,
+            turnId: 'stray-turn',
+            item: { type: 'agentMessage', id: 'stray-item', text: '' },
+          },
+        },
+      ],
+    });
+    await starting;
+    expect(diagnostics).toContainEqual({
+      kind: 'unrouted-notification',
+      method: 'item/started',
+      turnId: 'stray-turn',
+    });
+  },
+);
+
+await scenario(
+  'closing from the continuation of a response read ahead of turn/start settles the turn with the client-closed error',
+  async ({ start }) => {
+    const { client } = await start();
+    const thread = await client.startThread();
+    // The fake sends the `fake/emit` reply and the held `turn/start` response in one write, so the
+    // client matches both in one read; the first continuation closes before `startTurn` resumes.
+    const starting = thread.startTurn('batched');
+    const closing = client.request('fake/emit', { messages: [] }).then(() => client.close());
+    expect(await rejectionOf(starting)).toBeInstanceOf(CodexClientClosedError);
+    await closing;
+    await client.closed;
+  },
+);
+
+await scenario(
+  'two turn starts in flight on one thread each keep their own early events',
+  async ({ start }) => {
+    const { client } = await start();
+    const thread = await client.startThread();
+    // The fake sends both turns' events ahead of their responses and both responses in one write,
+    // so the first start's continuation runs while the second turn's events are still buffered.
+    const starting = Promise.all([thread.startTurn('batched'), thread.startTurn('batched')]);
+    await client.request('fake/emit', { messages: [] });
+    const [first, second] = await starting;
+    // Everything sent has been read, so closing ends only a sequence that had not completed.
+    await client.close();
+    for (const turn of [first, second]) {
+      const events = await collect(turn);
+      expect(methods(events)).toContain('item/started');
+      expect(methods(events).at(-1)).toBe('turn/completed');
+    }
   },
 );
 

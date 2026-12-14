@@ -22,7 +22,8 @@ interface ActiveTurn {
 
 /**
  * A scripted stand-in for `codex app-server`. The first text of a `turn/start` picks what the turn
- * does: `hold` runs until it is steered or interrupted, `early` sends an event before the response,
+ * does: `batched` holds the response until the next `fake/emit` and sends it in that reply's write,
+ * `hold` runs until it is steered or interrupted, `early` sends an event before the response,
  * `approve-command` and `approve-file` ask the client for an approval and report the decision as
  * the agent message, and anything else completes at once with the message "ready". The `fake/`
  * methods report the environment, end the process, or never answer.
@@ -38,6 +39,7 @@ export class FakeAppServer {
   #nextTurn = 1;
   #nextServerRequest = 1000;
   #active: ActiveTurn | undefined;
+  #held: Message[] = [];
 
   constructor(input: Readable, output: Writable, options: FakeAppServerOptions = {}) {
     this.#output = output;
@@ -128,10 +130,15 @@ export class FakeAppServer {
         });
         this.#reply(id, {});
         return;
-      case 'fake/emit':
+      case 'fake/emit': {
         for (const message of params['messages'] as Message[]) this.send(message);
-        this.#reply(id, {});
+        // A `batched` turn's response leaves in the same write as this reply, so the client reads
+        // both in one chunk: the first continuation runs after the second response is matched.
+        const lines = [{ id, result: {} }, ...this.#held];
+        this.#held = [];
+        this.#output.write(lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
         return;
+      }
       case 'fake/flood':
         this.#reply(id, { filler: 'x'.repeat(Number(params['length'])) });
         return;
@@ -196,7 +203,9 @@ export class FakeAppServer {
       });
     }
     this.#active = turn;
-    this.#reply(id, { turn: this.#turn(turn.turnId, 'inProgress') });
+    const response = { id, result: { turn: this.#turn(turn.turnId, 'inProgress') } };
+    if (text === 'batched') this.#held.push(response);
+    else this.send(response);
     this.#notify('turn/started', { threadId, turn: this.#turn(turn.turnId, 'inProgress') });
     if (text === 'hold') return;
     if (text === 'approve-command' || text === 'approve-file') {

@@ -19,6 +19,7 @@ import {
   CodexStartError,
   CodexVersionError,
 } from './errors.ts';
+import { isKnownNotificationMethod } from './notification-methods.ts';
 import type { InitializeResponse } from './protocol/InitializeResponse.ts';
 import type { ServerNotification } from './protocol/ServerNotification.ts';
 import type { ThreadForkParams } from './protocol/v2/ThreadForkParams.ts';
@@ -243,7 +244,11 @@ export class CodexAppServerClient {
   }
 
   #adopt(session: CodexThreadSession): CodexThread {
-    const thread = new CodexThread(this, session);
+    // The response can be matched in the same read as one whose continuation closed the client;
+    // a thread adopted after `#endThreads` would never be ended.
+    const failure = this.#connection.failure;
+    if (failure !== undefined) throw failure;
+    const thread = new CodexThread(this, session, this.#report);
     this.#threads.set(thread.id, thread);
     return thread;
   }
@@ -255,6 +260,11 @@ export class CodexAppServerClient {
 
   #route(notification: IncomingNotification): void {
     const { method, params } = notification;
+    // A method the pinned protocol does not define is never routed, whatever ids its parameters name.
+    if (!isKnownNotificationMethod(method)) {
+      this.#report({ kind: 'unhandled-notification', method });
+      return;
+    }
     const threadId = isRecord(params) ? params['threadId'] : undefined;
     if (typeof threadId !== 'string') {
       this.#report({ kind: 'unhandled-notification', method });
