@@ -185,13 +185,14 @@ export function failedStopNoteId(conversation: ConversationHistory): string | un
 export function withEndedLine(
   conversation: ConversationHistory,
   ended: boolean,
+  reason: string = COPY.ended,
 ): ConversationHistory {
   if (!ended || conversation.ids.length === 0) return conversation;
   const from = lastTurnStart(conversation);
   const note = (id: string): MessageNoteInfo => ({
     kind: 'stopped',
     id,
-    reason: COPY.ended,
+    reason,
     notice: true,
   });
   for (const id of conversation.ids.slice(from).toReversed()) {

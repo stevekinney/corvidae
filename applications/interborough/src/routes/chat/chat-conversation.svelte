@@ -226,7 +226,7 @@
     toolCallFacts,
     withoutNamedFacts,
   } from './tool-call-host-facts.ts';
-  import { codexActivity } from './codex-tool-activity.ts';
+  import { codexActivity, codexToolArguments } from './codex-tool-activity.ts';
   import { stoppedRunIdOf } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
   import { settledStatusWord } from './session-groups.ts';
@@ -1246,10 +1246,17 @@
   // of, so it is drawn on the row it belongs to (`withStopLine`). A chat the server stopped when it
   // restarted says so under what arrived, in place of the plain line the canceled run left
   // (`withEndedLine`).
+  const codexRestartMessage = $derived(
+    `Interborough closed while ${agentShown} was working. What it finished is kept.`,
+  );
   const lined = $derived(
     withoutAssetParts(
       withTypedAnswers(
-        withEndedLine(withStopLine(session.conversation, { tools: toolInfo }), endedByRestart),
+        withEndedLine(
+          withStopLine(session.conversation, { tools: toolInfo }),
+          endedByRestart,
+          codexAgent ? codexRestartMessage : undefined,
+        ),
         session.schemaOfAnswer,
       ),
     ),
@@ -1318,10 +1325,27 @@
   async function discardTurn(): Promise<boolean> {
     return discardableRun !== undefined && (await session.discardTurn(discardableRun));
   }
+  let continuingCodex = $state(false);
   async function resumeTurn(): Promise<boolean> {
-    return discardableRun !== undefined && (await session.resumeTurn(discardableRun));
+    if (!codexAgent)
+      return discardableRun !== undefined && (await session.resumeTurn(discardableRun));
+    if (continuingCodex || session.streaming) return false;
+    continuingCodex = true;
+    try {
+      await session.send('Continue from where you stopped.');
+      return session.failure === undefined;
+    } finally {
+      continuingCodex = false;
+    }
   }
-  const turnLabels: Partial<ChatTurnLabels> = {
+  const turnLabels = $derived<Partial<ChatTurnLabels>>({
+    ...(codexAgent
+      ? {
+          stopped: 'Stopped by you',
+          stoppedBeforeAnswer: 'Stopped by you',
+          continueDescription: `Changes ${agentShown} already made stay in the folder.`,
+        }
+      : {}),
     commandFailed: (command, beforeAnswer) =>
       command === 'discard'
         ? beforeAnswer
@@ -1332,7 +1356,7 @@
             ? CHAT_COPY.resumeTurn.failedBeforeAnswer
             : CHAT_COPY.resumeTurn.failed
           : DEFAULT_TURN_LABELS.commandFailed(command, beforeAnswer),
-  };
+  });
 
   // The messages that offer a branch. A run that is going, or that the page is still reading, has
   // not finished its last message.
@@ -1971,27 +1995,29 @@
   );
   /** The call's sentence on the timeline, in the tense the call is in. */
   function describeCall(call: ToolCall, result?: ToolResult): ToolCallPresentation {
-    const argument = call.arguments;
-    if (call.name === 'codex:command' && typeof argument?.['command'] === 'string') {
-      if (result === undefined)
-        return { verb: 'Running', detail: argument['command'], kind: 'execute', tense: 'present' };
-      const commandResult = codexActivity(call.name, result);
-      const exit = commandResult?.kind === 'command' ? commandResult.exitCode : null;
-      return {
-        verb: 'Ran',
-        detail: exit === null ? argument['command'] : `${argument['command']}, exit ${exit}`,
-        kind: 'execute',
-        tense: 'past',
-      };
-    }
-    if (call.name === 'codex:file-change' && Array.isArray(argument?.['paths'])) {
-      const paths = argument['paths'].filter((path): path is string => typeof path === 'string');
-      return {
-        verb: result === undefined ? 'Editing' : 'Edited',
-        detail: paths.length === 1 ? (paths[0] ?? 'a file') : `${paths.length} files`,
-        kind: 'write',
-        tense: result === undefined ? 'present' : 'past',
-      };
+    if (call.name === 'codex:command' || call.name === 'codex:file-change') {
+      const args = codexToolArguments(call.arguments);
+      if (call.name === 'codex:command' && args?.command !== undefined) {
+        if (result === undefined)
+          return { verb: 'Running', detail: args.command, kind: 'execute', tense: 'present' };
+        const commandResult = codexActivity(call.name, result.content);
+        const exit = commandResult?.kind === 'command' ? commandResult.exitCode : null;
+        return {
+          verb: 'Ran',
+          detail: exit === null ? args.command : `${args.command}, exit ${exit}`,
+          kind: 'execute',
+          tense: 'past',
+        };
+      }
+      if (call.name === 'codex:file-change' && args?.paths !== undefined) {
+        const paths = args.paths;
+        return {
+          verb: result === undefined ? 'Editing' : 'Edited',
+          detail: paths.length === 1 ? (paths[0] ?? 'a file') : `${paths.length} files`,
+          kind: 'write',
+          tense: result === undefined ? 'present' : 'past',
+        };
+      }
     }
     const entry = entriesByCall.get(call.id);
     return describeToolCall(
@@ -2190,7 +2216,7 @@
   let latestRunStopped = $state<boolean | undefined>();
   const chatStatus = $derived.by(() => {
     if (choosing || Object.keys(session.conversation.messages).length === 0) return undefined;
-    if (endedByRestart) return CHAT_COPY.status.ended;
+    if (endedByRestart) return codexAgent ? CHAT_COPY.status.stopped : CHAT_COPY.status.ended;
     if (approvalWaits || shownRequests.length > 0) return CHAT_COPY.status.waiting;
     if (runGoing && !parkedOnLapsed) return CHAT_COPY.status.running;
     // `shown` intentionally removes the canonical stopped/failed line once its richer outcome
@@ -2748,7 +2774,7 @@
   {@const entry = entriesByCall.get(pair.call.id)}
   {@const panel = entry === undefined ? undefined : chatToolPanelFor(entry)}
   {@const resultText = entry === undefined ? undefined : structuredResultText(entry)}
-  {@const codex = codexActivity(pair.call.name, pair.result)}
+  {@const codex = codexActivity(pair.call.name, pair.result?.content)}
   {#if codex?.kind === 'command'}
     <div class="weft-chat-codex-output">
       <CodeBlock code={codex.output} />
@@ -3052,8 +3078,13 @@
               }
             : {}}
           {...!readOnly && session.canRetryTurn ? { onRetryTurn: retryTurn } : {}}
-          {...!readOnly && discardableRun !== undefined ? { onDiscardTurn: discardTurn } : {}}
-          {...!readOnly && discardableRun !== undefined ? { onContinueTurn: resumeTurn } : {}}
+          {...!readOnly && !codexAgent && discardableRun !== undefined
+            ? { onDiscardTurn: discardTurn }
+            : {}}
+          {...!readOnly &&
+          (discardableRun !== undefined || (codexAgent && lastStop?.state.kind === 'stopped'))
+            ? { onContinueTurn: resumeTurn }
+            : {}}
           {hostQuestions}
           composerHeader={choosing && agent !== '' ? newChatHeader : undefined}
           composerLead={choosing && (fromWorkflows || agent === '' || (phone.current && moreAgents))
@@ -3144,7 +3175,16 @@
             <!-- A failed run's line says why it stopped in a few words, and leads to the Run page's
                  explanation of the failure (COR-2533), for every failed attempt on record. -->
             <!-- The link and Retry are one group a Cinder space apart, never touching. -->
-            {#if !readOnly && ((note.kind === 'stopped' && note.failed === true) || note.id === retryNoteId)}
+            {#if !readOnly && codexAgent && endedByRestart && note.kind === 'stopped' && note.reason === codexRestartMessage}
+              <Button
+                data-changes
+                size="sm"
+                variant="primary"
+                loading={continuingCodex}
+                disabled={session.streaming}
+                onclick={() => void resumeTurn()}>Continue</Button
+              >
+            {:else if !readOnly && ((note.kind === 'stopped' && note.failed === true) || note.id === retryNoteId)}
               <Stack direction="row" align="center" wrap gap="var(--cinder-space-3)">
                 {#if note.kind === 'stopped' && note.failed === true}
                   {@const failedRunId = stoppedRunIdOf(note.id)}

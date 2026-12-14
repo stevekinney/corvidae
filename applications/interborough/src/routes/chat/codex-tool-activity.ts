@@ -1,5 +1,13 @@
-import type { ToolResult } from '@lostgradient/chat';
 import { z } from 'zod';
+
+const toolArguments = z.object({
+  command: z.string().optional(),
+  paths: z.array(z.string()).optional(),
+});
+
+export function codexToolArguments(input: unknown) {
+  return toolArguments.safeParse(input).data;
+}
 
 const commandResult = z.object({
   output: z.string(),
@@ -11,10 +19,8 @@ const fileResult = z.object({
   changes: z.array(z.object({ path: z.string(), diff: z.string() })),
 });
 
-export function codexActivity(name: string, result: ToolResult | undefined) {
+export function codexActivity(name: string, content: unknown) {
   if (name !== 'codex:command' && name !== 'codex:file-change') return undefined;
-  if (result === undefined) return undefined;
-  let content: unknown = result.content;
   if (typeof content === 'string') {
     try {
       content = JSON.parse(content);
