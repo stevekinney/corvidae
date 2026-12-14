@@ -154,6 +154,7 @@
     () => ({
       queryKey: ['host', 'codex'],
       queryFn: ({ signal }) => getCodexSetup(signal),
+      staleTime: 0,
       enabled: snapshot?.plugins.some((plugin) => plugin.descriptor.name === 'codex') === true,
       retry: false,
     }),

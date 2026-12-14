@@ -567,6 +567,8 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
   action: 'command' | 'file-change';
   command?: string;
   cwd?: string;
+  changes?: NonNullable<ChildReviewOrigin['changes']>[number][];
+  fileCount?: number;
   reason?: string;
 } {
   return {
@@ -575,6 +577,8 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
     action: origin.action,
     ...(origin.command === undefined ? {} : { command: origin.command }),
     ...(origin.cwd === undefined ? {} : { cwd: origin.cwd }),
+    ...(origin.changes === undefined ? {} : { changes: [...origin.changes] }),
+    ...(origin.fileCount === undefined ? {} : { fileCount: origin.fileCount }),
     ...(origin.reason === undefined ? {} : { reason: origin.reason }),
   };
 }

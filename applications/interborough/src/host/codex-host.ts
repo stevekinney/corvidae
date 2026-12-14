@@ -40,12 +40,18 @@ export function createCodexHost(options: CodexHostOptions) {
     const plan = await options.plan.status();
     const key = await options.readOpenAIKey();
     const hasApiKey = key !== undefined && key.length > 0;
+    const planNeedsAttention = !plan.signedIn && plan.planUse !== undefined;
     const credential: CodexCredential | undefined = plan.signedIn
       ? { kind: 'plan-token', token: options.plan.accessToken }
-      : hasApiKey
+      : hasApiKey && !planNeedsAttention
         ? { kind: 'api-key', token: () => key }
         : undefined;
-    return { credential, email: plan.signedIn ? plan.email : undefined, hasApiKey };
+    return {
+      credential,
+      email: plan.signedIn ? plan.email : undefined,
+      hasApiKey,
+      planNeedsAttention,
+    };
   }
 
   async function install(): Promise<void> {
@@ -132,6 +138,7 @@ export function createCodexHost(options: CodexHostOptions) {
         billing: account.credential?.kind,
         email: account.email,
         hasApiKey: account.hasApiKey,
+        planNeedsAttention: account.planNeedsAttention,
         installing: installing !== undefined,
       };
     },
