@@ -18,7 +18,6 @@ export interface ServerProcessOptions {
   readonly terminationGraceMilliseconds: number;
 }
 
-const STANDARD_ERROR_TAIL_LENGTH = 4096;
 const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
 const liveChildren = new Set<ChildProcess>();
@@ -89,7 +88,6 @@ export class ServerProcess {
   readonly closed: Promise<ExitStatus>;
   readonly #child: ChildProcess;
   readonly #grace: number;
-  #standardErrorTail = '';
 
   private constructor(child: ChildProcess, options: ServerProcessOptions) {
     this.#child = child;
@@ -98,7 +96,6 @@ export class ServerProcess {
     this.output = child.stdin as Writable;
     child.stderr?.setEncoding('utf8');
     child.stderr?.on('data', (text: string) => {
-      this.#standardErrorTail = (this.#standardErrorTail + text).slice(-STANDARD_ERROR_TAIL_LENGTH);
       options.onStandardError(text);
     });
     liveChildren.add(child);
@@ -114,10 +111,6 @@ export class ServerProcess {
 
   get pid(): number | undefined {
     return this.#child.pid;
-  }
-
-  get standardErrorTail(): string {
-    return this.#standardErrorTail;
   }
 
   /** Starts the child, rejecting with the spawn error (`ENOENT` for a missing binary). */

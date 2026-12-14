@@ -82,3 +82,27 @@ export class CodexRequestError extends CodexAppServerError {
 export class CodexStartError extends CodexAppServerError {
   override name = 'CodexStartError';
 }
+
+/** The credential's token function failed or returned something that is no token. No child was started. */
+export class CodexCredentialError extends CodexAppServerError {
+  override name = 'CodexCredentialError';
+}
+
+/** A request got no answer within its time limit. Its late response, if any, is dropped. */
+export class CodexRequestTimeoutError extends CodexAppServerError {
+  override name = 'CodexRequestTimeoutError';
+  constructor(
+    readonly method: string,
+    readonly timeoutMilliseconds: number,
+  ) {
+    super(`${method} was not answered within ${timeoutMilliseconds} milliseconds.`);
+  }
+}
+
+/** `restart` replaced the child this request or turn was waiting on. The thread handle still works. */
+export class CodexRestartedError extends CodexAppServerError {
+  override name = 'CodexRestartedError';
+  constructor() {
+    super('The Codex App Server was restarted while this request or turn was in flight.');
+  }
+}

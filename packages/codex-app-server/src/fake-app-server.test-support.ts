@@ -1,5 +1,6 @@
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 
 import { LineSplitter } from './line-splitter.ts';
@@ -11,6 +12,21 @@ export interface FakeAppServerOptions {
   readonly version?: string;
   /** Called with each method the fake receives, in order. */
   readonly onReceived?: (method: string) => void;
+  /** Methods that are received and logged but never answered. */
+  readonly unanswered?: readonly string[];
+  /**
+   * The child's `CODEX_HOME`. When set, the fake keeps a marker per started thread and a rollout per
+   * thread that ran a turn there, and `thread/resume` fails for a thread without a rollout, as
+   * Codex does.
+   */
+  readonly home?: string;
+  /**
+   * The credential the client supplied. `account/read` then answers as Codex does for an
+   * environment credential. A credential containing `fail-handshake` makes `initialize` fail, one
+   * containing `hang-handshake` leaves it unanswered, and one containing `expired` makes every turn
+   * fail with a 401, as a rejected token does.
+   */
+  readonly credential?: string;
 }
 
 type Message = Record<string, unknown>;
@@ -26,7 +42,8 @@ interface ActiveTurn {
  * `hold` runs until it is steered or interrupted, `early` sends an event before the response,
  * `approve-command` and `approve-file` ask the client for an approval and report the decision as
  * the agent message, and anything else completes at once with the message "ready". The `fake/`
- * methods report the environment, end the process, or never answer.
+ * methods report the environment and arguments, write to standard error, end the process, or never
+ * answer.
  */
 export class FakeAppServer {
   /** Every request and notification received, in order. */
@@ -44,6 +61,12 @@ export class FakeAppServer {
   constructor(input: Readable, output: Writable, options: FakeAppServerOptions = {}) {
     this.#output = output;
     this.#options = options;
+    if (options.home !== undefined) {
+      mkdirSync(join(options.home, 'threads'), { recursive: true });
+      mkdirSync(join(options.home, 'rollouts'), { recursive: true });
+      // A restarted child goes on from the threads the earlier one started.
+      this.#nextThread = readdirSync(join(options.home, 'threads')).length + 1;
+    }
     const splitter = new LineSplitter(8 * 1024 * 1024);
     input.on('data', (chunk: Uint8Array) => {
       for (const line of splitter.push(chunk)) this.#handle(JSON.parse(line) as Message);
@@ -76,9 +99,28 @@ export class FakeAppServer {
     this.send({ id, result });
   }
 
+  #marker(kind: 'threads' | 'rollouts', threadId: string): void {
+    const { home } = this.#options;
+    if (home !== undefined) writeFileSync(join(home, kind, threadId), '');
+  }
+
+  #hasRollout(threadId: string): boolean {
+    const { home } = this.#options;
+    return home === undefined || existsSync(join(home, 'rollouts', threadId));
+  }
+
   async #request(id: number, method: string, params: Message): Promise<void> {
+    if (this.#options.unanswered?.includes(method) === true) return;
     switch (method) {
       case 'initialize': {
+        if (this.#options.credential?.includes('hang-handshake') === true) return;
+        if (this.#options.credential?.includes('fail-handshake') === true) {
+          this.send({
+            id,
+            error: { code: -32600, message: `Refused ${this.#options.credential}` },
+          });
+          return;
+        }
         this.#initializeCount += 1;
         if (this.#initializeCount > 1) {
           this.send({ id, error: { code: -32600, message: 'Already initialized' } });
@@ -93,11 +135,48 @@ export class FakeAppServer {
         });
         return;
       }
-      case 'thread/start':
-        this.#reply(id, this.#session(`thread-${this.#nextThread++}`, null));
+      case 'thread/start': {
+        const threadId = `thread-${this.#nextThread++}`;
+        this.#marker('threads', threadId);
+        this.#reply(id, this.#session(threadId, null));
         return;
+      }
       case 'thread/resume':
+        if (!this.#hasRollout(String(params['threadId']))) {
+          this.send({
+            id,
+            error: {
+              code: -32600,
+              message: `no rollout found for thread id ${String(params['threadId'])}`,
+            },
+          });
+          return;
+        }
         this.#reply(id, this.#session(String(params['threadId']), null));
+        return;
+      case 'account/read':
+        // With a credential in the environment, Codex reports no account and wants no login.
+        this.#reply(id, {
+          account: null,
+          userId: null,
+          requiresOpenaiAuth: this.#options.credential === undefined,
+        });
+        return;
+      case 'account/rateLimits/read':
+        this.send({
+          id,
+          error: {
+            code: -32600,
+            message: 'codex account authentication required to read rate limits',
+          },
+        });
+        return;
+      case 'fake/arguments':
+        this.#reply(id, { arguments: process.argv.slice(2) });
+        return;
+      case 'fake/stderr':
+        process.stderr.write(String(params['text']));
+        this.#reply(id, {});
         return;
       case 'thread/fork':
         this.#reply(
@@ -177,8 +256,18 @@ export class FakeAppServer {
     };
   }
 
-  #turn(turnId: string, status: string): Message {
-    return { id: turnId, items: [], status, error: null };
+  #turn(turnId: string, status: string, error: Message | null = null): Message {
+    return { id: turnId, items: [], status, error };
+  }
+
+  /** What Codex reports for a token the API refuses: the 401 inside an HTTP connection failure. */
+  #unauthorized(): Message {
+    return {
+      message: 'unexpected status 401 Unauthorized',
+      codexErrorInfo: { httpConnectionFailed: { httpStatusCode: 401 } },
+      additionalDetails: null,
+      misalignment: null,
+    };
   }
 
   #notify(method: string, params: Message): void {
@@ -222,10 +311,25 @@ export class FakeAppServer {
       });
     }
     this.#active = turn;
+    this.#marker('rollouts', threadId);
     const response = { id, result: { turn: this.#turn(turn.turnId, 'inProgress') } };
     if (text === 'batched') this.#held.push(response);
     else this.send(response);
     this.#notify('turn/started', { threadId, turn: this.#turn(turn.turnId, 'inProgress') });
+    if (this.#options.credential?.includes('expired') === true) {
+      this.#notify('error', {
+        error: this.#unauthorized(),
+        willRetry: false,
+        threadId,
+        turnId: turn.turnId,
+      });
+      this.#active = undefined;
+      this.#notify('turn/completed', {
+        threadId,
+        turn: this.#turn(turn.turnId, 'failed', this.#unauthorized()),
+      });
+      return;
+    }
     if (text === 'hold') return;
     if (text === 'approve-command' || text === 'approve-file') {
       const decision = await this.#askApproval(turn, text === 'approve-command');
@@ -285,9 +389,12 @@ export class FakeAppServer {
 }
 
 if (import.meta.main) {
-  const { logPath, version } = fakeSwitches();
+  const { logPath, version, unanswered, home, credential } = fakeSwitches();
   const fake = new FakeAppServer(process.stdin, process.stdout, {
     ...(version === undefined ? {} : { version }),
+    unanswered,
+    ...(home === undefined ? {} : { home }),
+    ...(credential === undefined ? {} : { credential }),
     onReceived: (method) => {
       if (logPath !== undefined) appendFileSync(logPath, `${method}\n`);
     },

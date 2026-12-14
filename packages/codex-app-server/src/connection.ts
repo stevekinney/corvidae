@@ -1,10 +1,30 @@
 import type { Readable, Writable } from 'node:stream';
 
+import { assertTimeout, type Redactor } from './credential.ts';
 import { preview, type CodexDiagnosticHook } from './diagnostics.ts';
-import { CodexRequestError } from './errors.ts';
+import { CodexRequestError, CodexRequestTimeoutError } from './errors.ts';
 import { LineSplitter } from './line-splitter.ts';
 
 type RequestId = string | number;
+
+/** How long a request waits for its answer unless told otherwise. */
+export const DEFAULT_REQUEST_TIMEOUT_MILLISECONDS = 60_000;
+
+/** The clock behind request time limits; a test passes its own so no test waits in real time. */
+export interface CodexTimers {
+  setTimeout(callback: () => void, milliseconds: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+export const realTimers: CodexTimers = {
+  setTimeout: (callback, milliseconds) => {
+    const handle = setTimeout(callback, milliseconds);
+    // A request in flight is held open by the child's pipes; its time limit alone keeps nothing alive.
+    handle.unref();
+    return handle;
+  },
+  clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+};
 
 export interface IncomingNotification {
   readonly method: string;
@@ -31,10 +51,17 @@ export interface ConnectionOptions {
   readonly onServerRequest: (request: IncomingRequest) => Promise<RequestOutcome>;
   /** Called once, with the reason, when a line is too long, a stream errors, or `fail` runs. */
   readonly onClosed: (error: Error) => void;
+  /** The limit for a request that names none. Defaults to 60 seconds. */
+  readonly requestTimeoutMilliseconds?: number;
+  readonly timers?: CodexTimers;
+  /** Scrubs a secret out of what the server says before it becomes an error. */
+  readonly redactor?: Pick<Redactor, 'redact' | 'redactValue'>;
 }
 
 export interface RequestOptions {
   readonly signal?: AbortSignal;
+  /** Rejects with `CodexRequestTimeoutError` when no answer comes in this long. Defaults to the client's limit. */
+  readonly timeoutMilliseconds?: number;
 }
 
 interface Pending {
@@ -84,19 +111,40 @@ export class JsonRpcConnection {
   request<Result>(method: string, params?: unknown, options: RequestOptions = {}): Promise<Result> {
     if (this.#failure !== undefined) return Promise.reject(this.#failure);
     const { signal } = options;
+    const timeoutMilliseconds =
+      options.timeoutMilliseconds ??
+      this.#options.requestTimeoutMilliseconds ??
+      DEFAULT_REQUEST_TIMEOUT_MILLISECONDS;
+    try {
+      assertTimeout(timeoutMilliseconds, 'timeoutMilliseconds');
+    } catch (error) {
+      return Promise.reject(error);
+    }
     if (signal?.aborted === true) return Promise.reject(signal.reason);
     const id = this.#nextId++;
+    const timers = this.#options.timers ?? realTimers;
     return new Promise<Result>((resolve, reject) => {
-      const onAbort = (): void => {
+      const giveUp = (reason: unknown): void => {
+        // The late response, if one comes, is expected: drop it without a diagnostic.
         if (this.#pending.delete(id)) this.#abandoned.add(id);
-        reject(signal?.reason);
+        detach();
+        reject(reason);
+      };
+      const onAbort = (): void => giveUp(signal?.reason);
+      const timer = timers.setTimeout(
+        () => giveUp(new CodexRequestTimeoutError(method, timeoutMilliseconds)),
+        timeoutMilliseconds,
+      );
+      const detach = (): void => {
+        signal?.removeEventListener('abort', onAbort);
+        timers.clearTimeout(timer);
       };
       signal?.addEventListener('abort', onAbort, { once: true });
       this.#pending.set(id, {
         method,
         resolve: resolve as (value: unknown) => void,
         reject,
-        detach: () => signal?.removeEventListener('abort', onAbort),
+        detach,
       });
       this.#write({ id, method, ...(params === undefined ? {} : { params }) });
     });
@@ -143,6 +191,15 @@ export class JsonRpcConnection {
     }
   }
 
+  /** The whole line is redacted before it is cut, so a secret the cut falls inside is not left in part. */
+  #preview(line: string): string {
+    return preview(this.#redacted(line));
+  }
+
+  #redacted(text: string): string {
+    return this.#options.redactor?.redact(text) ?? text;
+  }
+
   #dispatch(line: string): void {
     let message: unknown;
     try {
@@ -150,13 +207,20 @@ export class JsonRpcConnection {
     } catch (error) {
       this.#options.report({
         kind: 'invalid-json',
-        line: preview(line),
-        reason: error instanceof Error ? error.message : String(error),
+        line: this.#preview(line),
+        // The parser's message quotes a cut of the line, which could end inside a secret: for a
+        // line that holds one, the message is withheld.
+        reason:
+          this.#redacted(line) !== line
+            ? 'The line is not JSON; the parser message is withheld because the line holds a secret.'
+            : error instanceof Error
+              ? error.message
+              : String(error),
       });
       return;
     }
     if (!isRecord(message)) {
-      this.#options.report({ kind: 'invalid-message', line: preview(line) });
+      this.#options.report({ kind: 'invalid-message', line: this.#preview(line) });
       return;
     }
     const { id, method } = message;
@@ -167,7 +231,7 @@ export class JsonRpcConnection {
     } else if (isRequestId(id) && ('result' in message || 'error' in message)) {
       this.#settle(id, message);
     } else {
-      this.#options.report({ kind: 'invalid-message', line: preview(line) });
+      this.#options.report({ kind: 'invalid-message', line: this.#preview(line) });
     }
   }
 
@@ -183,7 +247,15 @@ export class JsonRpcConnection {
     if (isRecord(error)) {
       const code = typeof error['code'] === 'number' ? error['code'] : -32603;
       const text = typeof error['message'] === 'string' ? error['message'] : 'Unknown error';
-      pending.reject(new CodexRequestError(pending.method, code, text, error['data']));
+      const { redactor } = this.#options;
+      pending.reject(
+        new CodexRequestError(
+          pending.method,
+          code,
+          redactor?.redact(text) ?? text,
+          redactor?.redactValue(error['data']) ?? error['data'],
+        ),
+      );
     } else {
       pending.resolve(message['result']);
     }

@@ -6,15 +6,24 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 
 import {
   JsonRpcConnection,
+  type ConnectionOptions,
   type IncomingNotification,
   type IncomingRequest,
   type RequestOutcome,
 } from './connection.ts';
+import { Redactor } from './credential.ts';
 import type { CodexDiagnostic } from './diagnostics.ts';
-import { CodexLineLimitError, CodexProcessExitedError, CodexRequestError } from './errors.ts';
+import { leaksPartOf } from './error-text.test-support.ts';
+import {
+  CodexLineLimitError,
+  CodexProcessExitedError,
+  CodexRequestError,
+  CodexRequestTimeoutError,
+} from './errors.ts';
+import { ManualTimers } from './manual-timers.test-support.ts';
 
 /** A connection wired to in-memory streams, with the test standing in for the server. */
-function harness(maxLineBytes = 1024 * 1024) {
+function harness(maxLineBytes = 1024 * 1024, extra: Partial<ConnectionOptions> = {}) {
   const input = new PassThrough();
   const output = new PassThrough();
   const diagnostics: CodexDiagnostic[] = [];
@@ -38,6 +47,7 @@ function harness(maxLineBytes = 1024 * 1024) {
       return { result: { echoed: request.method } };
     },
     onClosed: (error) => closures.push(error),
+    ...extra,
   });
   const serve = (...messages: unknown[]): void => {
     for (const message of messages) input.write(`${JSON.stringify(message)}\n`);
@@ -176,5 +186,110 @@ describe('malformed input', () => {
     expect(await rejectionOf(pending)).toBeInstanceOf(CodexLineLimitError);
     expect(closures).toHaveLength(1);
     expect(closures[0]).toBeInstanceOf(CodexLineLimitError);
+  });
+});
+
+describe('request time limits', () => {
+  test('an unanswered request rejects with a typed error naming its method and limit', async () => {
+    const timers = new ManualTimers();
+    const { connection } = harness(undefined, { timers, requestTimeoutMilliseconds: 250 });
+    const pending = connection.request('thread/start');
+    expect(timers.delays).toEqual([250]);
+    timers.fire();
+    const error = await rejectionOf(pending);
+    expect(error).toBeInstanceOf(CodexRequestTimeoutError);
+    expect((error as CodexRequestTimeoutError).method).toBe('thread/start');
+    expect((error as CodexRequestTimeoutError).timeoutMilliseconds).toBe(250);
+  });
+
+  test('the default limit is 60 seconds, and a limit named on the request replaces it', async () => {
+    const timers = new ManualTimers();
+    const { connection } = harness(undefined, { timers });
+    void rejectionOf(connection.request('a'));
+    void rejectionOf(connection.request('b', undefined, { timeoutMilliseconds: 5 }));
+    expect(timers.delays).toEqual([60_000, 5]);
+    timers.fire();
+  });
+
+  test('a late response is dropped with no diagnostic, and the connection stays usable', async () => {
+    const timers = new ManualTimers();
+    const { connection, diagnostics, serve } = harness(undefined, { timers });
+    const slow = connection.request('thread/start');
+    timers.fire();
+    await rejectionOf(slow);
+    serve({ id: 1, result: {} });
+    const next = connection.request('thread/start');
+    serve({ id: 2, result: { ok: true } });
+    expect(await next).toEqual({ ok: true });
+    expect(diagnostics).toEqual([]);
+  });
+
+  test('an answered request clears its timer', async () => {
+    const timers = new ManualTimers();
+    const { connection, serve } = harness(undefined, { timers });
+    const answered = connection.request('x');
+    serve({ id: 1, result: 1 });
+    expect(await answered).toBe(1);
+    expect(timers.pending.size).toBe(0);
+  });
+
+  test('an aborted request and a failed connection clear their timers', async () => {
+    const timers = new ManualTimers();
+    const { connection } = harness(undefined, { timers });
+    const controller = new AbortController();
+    const aborted = rejectionOf(connection.request('x', undefined, { signal: controller.signal }));
+    const failing = rejectionOf(connection.request('y'));
+    controller.abort(new Error('gave up'));
+    await aborted;
+    connection.fail(new CodexProcessExitedError(1, null, ''));
+    await failing;
+    expect(timers.pending.size).toBe(0);
+  });
+
+  test('a limit that is not a positive finite number rejects with a TypeError', async () => {
+    const { connection } = harness();
+    for (const bad of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, '10' as unknown as number]) {
+      expect(
+        await rejectionOf(connection.request('x', undefined, { timeoutMilliseconds: bad })),
+      ).toBeInstanceOf(TypeError);
+    }
+  });
+
+  test('a secret straddling the preview cut of a bad line leaves no piece of it in the diagnostic', () => {
+    const secret = 'sentinel-token-5c0f7e2a';
+    const { diagnostics, input } = harness(undefined, { redactor: new Redactor(secret) });
+    // The 200 character preview would keep the first 8 characters of the secret.
+    input.write(`${'a'.repeat(192)}${secret}${'b'.repeat(50)}\n`);
+    expect(diagnostics.map((diagnostic) => diagnostic.kind)).toEqual(['invalid-json']);
+    expect(leaksPartOf(JSON.stringify(diagnostics), secret)).toBe(false);
+  });
+
+  test('a secret in a server error never reaches the typed request error', async () => {
+    const { connection, serve } = harness(undefined, { redactor: new Redactor('s3cret') });
+    const pending = connection.request('initialize');
+    serve({ id: 1, error: { code: -32600, message: 'refused s3cret', data: { echo: 's3cret' } } });
+    const error = (await rejectionOf(pending)) as CodexRequestError;
+    expect(error.message).toBe('initialize failed with -32600: refused [redacted]');
+    expect(error.data).toEqual({ echo: '[redacted]' });
+  });
+
+  test('a secret nested twelve levels deep in a server error data is redacted', async () => {
+    const secret = 'sentinel-token-5c0f7e2a';
+    const { connection, serve } = harness(undefined, { redactor: new Redactor(secret) });
+    const pending = connection.request('initialize');
+    let nested: unknown = { echo: secret, list: [secret] };
+    for (let level = 0; level < 12; level += 1) nested = { level: nested };
+    serve({ id: 1, error: { code: -32600, message: 'refused', data: nested } });
+    const error = (await rejectionOf(pending)) as CodexRequestError;
+    expect(leaksPartOf(JSON.stringify(error.data), secret)).toBe(false);
+  });
+
+  test('a cyclic value is redacted without looping', () => {
+    const redactor = new Redactor('s3cret');
+    const cyclic: Record<string, unknown> = { text: 's3cret' };
+    cyclic['self'] = cyclic;
+    const shown = redactor.redactValue(cyclic);
+    expect(shown['text']).toBe('[redacted]');
+    expect(shown['self']).toBe(shown);
   });
 });
