@@ -795,22 +795,20 @@
 {#snippet runtimePicker()}
   {#if codexOffered && editor !== undefined}
     {@const form = editor}
-    <div class="weft-agent-editor__runtime">
-      <SegmentedControl
-        id="agent-runtime"
-        label="Runs on"
-        size="sm"
-        value={form.codex ? 'codex' : 'interborough'}
-        onValueChange={(value) => (form.codex = value === 'codex')}
-        description={form.codex
-          ? 'Codex runs commands and changes files on this computer, and asks before it does.'
-          : undefined}
-        disabled={saving}
-      >
-        <Segment value="interborough">Interborough</Segment>
-        <Segment value="codex">Codex</Segment>
-      </SegmentedControl>
-    </div>
+    <SegmentedControl
+      id="agent-runtime"
+      label="Runs on"
+      size="sm"
+      value={form.codex ? 'codex' : 'interborough'}
+      onValueChange={(value) => (form.codex = value === 'codex')}
+      description={form.codex
+        ? 'Codex runs commands and changes files on this computer, and asks before it does.'
+        : undefined}
+      disabled={saving}
+    >
+      <Segment value="interborough">Interborough</Segment>
+      <Segment value="codex">Codex</Segment>
+    </SegmentedControl>
   {/if}
 {/snippet}
 
@@ -1103,11 +1101,6 @@
 />
 
 <style>
-  .weft-agent-editor__runtime :global(.cinder-segmented-control-container) {
-    flex-direction: row;
-    align-items: center;
-  }
-
   .weft-agent-editor {
     display: flex;
     flex-direction: column;

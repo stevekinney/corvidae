@@ -203,6 +203,7 @@
 <form
   id={AGENT_EDITOR_FORM_ID}
   class="weft-agent-form"
+  class:weft-agent-form--runtime={creating && runtimePicker !== undefined}
   aria-label={copy.formLabel}
   novalidate
   onsubmit={submit}
@@ -574,6 +575,10 @@
     flex-direction: column;
     gap: var(--cinder-space-4);
     max-inline-size: 48rem;
+  }
+
+  .weft-agent-form--runtime {
+    gap: var(--cinder-space-2);
   }
 
   .weft-agent-form__wide {
