@@ -149,7 +149,7 @@ async function createHarness(options: HarnessOptions = {}) {
   const listenerClosures: string[] = [];
   const makePlan = (planStore = store) =>
     createChatgptPlan({
-      mode: 'local',
+      available: true,
       store: planStore,
       issuerFetch: issuer.fetch,
       planFetch: async (_input, init) => {

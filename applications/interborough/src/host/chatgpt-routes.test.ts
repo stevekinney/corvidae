@@ -207,7 +207,7 @@ describe('a remote home (AC7)', () => {
     const home = memoryHome('remote');
     let listenersStarted = 0;
     const plan = createChatgptPlan({
-      mode: home.bungalow.mode,
+      available: false,
       store: createChatgptCredentialStore({
         bungalow: home.bungalow,
         keys: { current: await generateEncryptionKey() },
