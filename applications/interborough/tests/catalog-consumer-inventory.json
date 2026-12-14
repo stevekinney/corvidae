@@ -548,6 +548,14 @@
       ]
     },
     {
+      "path": "host/chatgpt-plan.ts",
+      "classification": "boundary",
+      "transport": "HTTPS to OpenAI for ChatGPT sign-in and account models",
+      "owner": "Interborough host",
+      "reason": "The host sends authorized ChatGPT plan requests through its credential manager.",
+      "expressions": ["createChatgptPlan fetch(input, init)"]
+    },
+    {
       "path": "lib/host-clean-up.ts",
       "classification": "exceptional",
       "transport": "HTTP /host/clean-up",
@@ -1162,6 +1170,24 @@
       "protocol": "HTTP",
       "owner": "Interborough host",
       "reason": "This host-owned HTTP route is outside the served operation catalogs."
+    },
+    {
+      "route": "GET /host/chatgpt",
+      "protocol": "HTTP",
+      "owner": "Interborough host",
+      "reason": "ChatGPT sign-in management uses a host-owned credential and callback."
+    },
+    {
+      "route": "DELETE /host/chatgpt",
+      "protocol": "HTTP",
+      "owner": "Interborough host",
+      "reason": "ChatGPT sign-in management uses a host-owned credential and callback."
+    },
+    {
+      "route": "POST /host/chatgpt/sign-in",
+      "protocol": "HTTP",
+      "owner": "Interborough host",
+      "reason": "ChatGPT sign-in management uses a host-owned credential and callback."
     },
     {
       "route": "GET /host/clean-up",
