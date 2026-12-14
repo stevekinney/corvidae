@@ -59,7 +59,7 @@ function input(overrides: Partial<ExternalTurnInput> = {}): ExternalTurnInput {
   };
 }
 
-function harness(result: CodexTurnResult = completed()) {
+function harness(result: CodexTurnResult | Error = completed()) {
   const calls: string[][] = [];
   const steerReceived = Promise.withResolvers<void>();
   const start: NonNullable<CodexSessionRunnerOptions['start']> = async (options) => {
@@ -83,6 +83,10 @@ function harness(result: CodexTurnResult = completed()) {
           async *[Symbol.asyncIterator]() {
             await steerReceived.promise;
             yield agentReply;
+            if (result instanceof Error) {
+              done.reject(result);
+              throw result;
+            }
             done.resolve(result);
           },
         };
@@ -173,6 +177,21 @@ describe('Codex session runner', () => {
     expect(await rejectionOf(events.next())).toEqual(
       new Error('Codex ended the turn with status failed.'),
     );
+  });
+
+  test('keeps a completed reply if the App Server disconnects before turn completion', async () => {
+    const disconnect = new Error('App Server disconnected.');
+    const { runner } = harness(disconnect);
+    const turnEvents = runner().runTurn(
+      input({
+        claimInput: async (deliver) => ((await deliver?.('Carry on.')) ? ['Carry on.'] : []),
+      }),
+    );
+    const events = turnEvents[Symbol.asyncIterator]();
+    await events.next();
+    const reply = await events.next();
+    expect(reply.value).toEqual({ type: 'message', text: 'Ready.' });
+    expect(await rejectionOf(events.next())).toBe(disconnect);
   });
 
   test('forks through the selected turn rather than the latest turn in the thread', async () => {
