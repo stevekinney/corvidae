@@ -168,6 +168,19 @@ export const reviewsOutputSchemas = {
         properties: {
           ageMilliseconds: { type: 'number' },
           agentName: { type: 'string' },
+          child: {
+            additionalProperties: false,
+            properties: {
+              action: { enum: ['command', 'file-change'], type: 'string' },
+              childRunId: { type: 'string' },
+              command: { type: 'string' },
+              cwd: { type: 'string' },
+              protocol: { type: 'string' },
+              reason: { type: 'string' },
+            },
+            required: ['childRunId', 'protocol', 'action'],
+            type: 'object',
+          },
           id: { minLength: 1, type: 'string' },
           inputSchema: {
             additionalProperties: {},
@@ -410,6 +423,19 @@ export const reviewsOutputSchemas = {
               properties: {
                 ageMilliseconds: { type: 'number' },
                 agentName: { type: 'string' },
+                child: {
+                  additionalProperties: false,
+                  properties: {
+                    action: { enum: ['command', 'file-change'], type: 'string' },
+                    childRunId: { type: 'string' },
+                    command: { type: 'string' },
+                    cwd: { type: 'string' },
+                    protocol: { type: 'string' },
+                    reason: { type: 'string' },
+                  },
+                  required: ['childRunId', 'protocol', 'action'],
+                  type: 'object',
+                },
                 id: { minLength: 1, type: 'string' },
                 inputSchema: {
                   additionalProperties: {},
@@ -734,6 +760,19 @@ export const reviewsOutputSchemas = {
               properties: {
                 ageMilliseconds: { type: 'number' },
                 agentName: { type: 'string' },
+                child: {
+                  additionalProperties: false,
+                  properties: {
+                    action: { enum: ['command', 'file-change'], type: 'string' },
+                    childRunId: { type: 'string' },
+                    command: { type: 'string' },
+                    cwd: { type: 'string' },
+                    protocol: { type: 'string' },
+                    reason: { type: 'string' },
+                  },
+                  required: ['childRunId', 'protocol', 'action'],
+                  type: 'object',
+                },
                 id: { minLength: 1, type: 'string' },
                 inputSchema: {
                   additionalProperties: {},

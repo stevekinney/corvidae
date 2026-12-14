@@ -306,9 +306,17 @@ export type SharedAgeMillisecondsAgentName_3e6ceabe = {
     | 'canceled'
     | 'superseded';
 };
-export type SharedAgeMillisecondsAgentName_f089bf60 = {
+export type SharedAgeMillisecondsAgentName_d3ffea95 = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
+  readonly child?: {
+    readonly action: 'command' | 'file-change';
+    readonly childRunId: string;
+    readonly command?: string;
+    readonly cwd?: string;
+    readonly protocol: string;
+    readonly reason?: string;
+  };
   readonly id: string;
   readonly inputSchema?: Record<string, unknown>;
   readonly kind: 'human-wait';
