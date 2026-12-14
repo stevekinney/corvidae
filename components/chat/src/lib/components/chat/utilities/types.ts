@@ -259,6 +259,17 @@ export type TranscriptEntryMessagePart = TranscriptEntryInfo & {
 /** Where a child run stands: running, or one of the three ways it ends. */
 export type ChildRunStatus = 'running' | 'completed' | 'failed' | 'aborted';
 
+type ChildRunActivity = {
+  readonly id: string;
+  readonly text: string;
+  readonly kind?: 'command' | 'file' | 'message';
+  readonly running?: boolean;
+  readonly durationMs?: number;
+  readonly detail?: string;
+  readonly added?: number;
+  readonly removed?: number;
+};
+
 /**
  * A line a run leaves under a message, sourced from `message.metadata['cinder:notes']`: a memory
  * record the agent wrote (`memory`), a time the run parked itself until (`wakeup`), a run it handed
@@ -293,7 +304,11 @@ export type MessageNoteInfo =
       /** The agent the child runs as. */
       agentName: string;
       status: ChildRunStatus;
-      activity?: readonly { readonly id: string; readonly text: string }[];
+      billing?: 'plan-token' | 'api-key';
+      startedAt?: number;
+      endedAt?: number;
+      activity?: readonly ChildRunActivity[];
+      review?: { readonly subject: string; readonly href: string };
       href?: string;
     }
   | {

@@ -45,6 +45,10 @@ export const TOOL_GRANT_SETTLED_EVENT_NAME = 'bureau.tool-grant-settled';
 export const MEMORY_STORE_TOOL_NAME = 'memory_store';
 
 /** How a child run ended. */
+type ChildActivity = NonNullable<
+  Extract<MessageNoteInfo, { kind: 'child-run' }>['activity']
+>[number];
+
 type SettledStatus = Exclude<ChildRunStatus, 'running'>;
 
 /**
@@ -56,8 +60,13 @@ export type NoteAnnouncement =
   | {
       readonly kind: 'child-progress';
       readonly childRunId: string;
-      readonly itemId: string;
-      readonly message: string;
+      readonly item: ChildActivity;
+    }
+  | {
+      readonly kind: 'child-billing';
+      readonly childRunId: string;
+      readonly billing: 'plan-token' | 'api-key';
+      readonly startedAt: number;
     }
   | {
       readonly kind: 'child-settled';
@@ -70,8 +79,8 @@ export function noteAnnouncementKey(announcement: NoteAnnouncement): string {
   return announcement.kind === 'note'
     ? `note:${announcement.note.id}`
     : announcement.kind === 'child-progress'
-      ? `progress:${announcement.childRunId}:${announcement.itemId}`
-      : `settled:${announcement.childRunId}`;
+      ? `progress:${announcement.childRunId}:${announcement.item.id}`
+      : `${announcement.kind}:${announcement.childRunId}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -157,11 +166,28 @@ export function noteAnnouncementOf(
     }
     case CHILD_RUN_PROGRESS_EVENT_NAME: {
       const childRunId = text(value['childRunId']);
+      if (childRunId === undefined) return undefined;
+      const { billing, startedAt } = value;
+      if ((billing === 'plan-token' || billing === 'api-key') && isRepresentableTime(startedAt)) {
+        return { kind: 'child-billing', childRunId, billing, startedAt };
+      }
       const itemId = text(value['itemId']);
       const message = text(value['message']);
-      if (childRunId === undefined || itemId === undefined || message === undefined)
-        return undefined;
-      return { kind: 'child-progress', childRunId, itemId, message };
+      if (itemId === undefined || message === undefined) return undefined;
+      const { kind, running, detail, durationMs, added, removed } = value;
+      const item: ChildActivity = {
+        id: itemId,
+        text: message,
+        ...(kind === 'command' || kind === 'file' || kind === 'message' ? { kind } : {}),
+        ...(running === true ? { running } : {}),
+        ...(typeof detail === 'string' && detail.length > 0
+          ? { detail: detail.slice(0, 8000) }
+          : {}),
+        ...(count(durationMs) ? { durationMs } : {}),
+        ...(count(added) ? { added } : {}),
+        ...(count(removed) ? { removed } : {}),
+      };
+      return { kind: 'child-progress', childRunId, item };
     }
     case CHILD_RUN_SETTLED_EVENT_NAME: {
       const childRunId = text(value['childRunId']);
@@ -174,6 +200,10 @@ export function noteAnnouncementOf(
     default:
       return undefined;
   }
+}
+
+function count(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 function memoryNote(
@@ -339,7 +369,10 @@ function putNote(
 
 function updateChild(
   conversation: ConversationHistory,
-  announcement: Extract<NoteAnnouncement, { kind: 'child-settled' | 'child-progress' }>,
+  announcement: Extract<
+    NoteAnnouncement,
+    { kind: 'child-settled' | 'child-progress' | 'child-billing' }
+  >,
 ): ConversationHistory | undefined {
   const id = `child:${announcement.childRunId}`;
   const rowId = rowHolding(conversation, id);
@@ -350,9 +383,24 @@ function updateChild(
     rowId,
     notesOf(row).map((note) => {
       if (note.kind !== 'child-run' || note.id !== id) return note;
-      if (announcement.kind === 'child-settled') return { ...note, status: announcement.status };
+      if (announcement.kind === 'child-settled') {
+        return {
+          ...note,
+          status: announcement.status,
+          ...(note.startedAt === undefined ? {} : { endedAt: note.endedAt ?? Date.now() }),
+        };
+      }
+      if (announcement.kind === 'child-billing') {
+        const { billing, startedAt } = announcement;
+        return {
+          ...note,
+          billing,
+          startedAt,
+          ...(note.status === 'running' ? {} : { endedAt: note.endedAt ?? Date.now() }),
+        };
+      }
       const activity = note.activity ?? [];
-      const item = { id: announcement.itemId, text: announcement.message };
+      const { item } = announcement;
       return {
         ...note,
         activity: activity.some((entry) => entry.id === item.id)
@@ -361,6 +409,43 @@ function updateChild(
       };
     }),
   );
+}
+
+export function hasLiveCodexChild(conversation: ConversationHistory): boolean {
+  return conversation.ids.some((id) => {
+    const row = conversation.messages[id];
+    return (
+      row !== undefined &&
+      notesOf(row).some(
+        (note) =>
+          note.kind === 'child-run' && note.agentName === 'Codex' && note.status === 'running',
+      )
+    );
+  });
+}
+
+/** Puts the current, owner-scoped reviews on the live card for the child that asked. */
+export function withChildReviewNotes(
+  conversation: ConversationHistory,
+  reviews: readonly { childRunId: string; subject: string; href: string }[],
+): ConversationHistory {
+  let current = conversation;
+  for (const review of reviews) {
+    const id = `child:${review.childRunId}`;
+    const rowId = rowHolding(current, id);
+    const row = rowId === undefined ? undefined : current.messages[rowId];
+    if (rowId === undefined || row === undefined) continue;
+    const notes = notesOf(row).map((note) =>
+      note.kind === 'child-run' &&
+      note.id === id &&
+      note.status === 'running' &&
+      note.review === undefined
+        ? { ...note, review: { subject: review.subject, href: review.href } }
+        : note,
+    );
+    current = withNotes(current, rowId, notes) ?? current;
+  }
+  return current;
 }
 
 /**

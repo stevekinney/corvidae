@@ -581,13 +581,35 @@ export class RunProjector {
     const childRunId = textOf(data['childRunId']);
     const progress = record(data['progress']);
     const message = textOf(progress['message']);
-    const itemId = textOf(record(progress['checkpoint'])['id']);
-    if (childRunId === undefined || message === undefined || itemId === undefined) return [];
+    const checkpoint = record(progress['checkpoint']);
+    const itemId = textOf(checkpoint['id']);
+    const { kind, running, durationMs, detail, added, removed, billing, startedAt } = checkpoint;
+    if (childRunId === undefined) return [];
+    if ((billing === 'plan-token' || billing === 'api-key') && typeof startedAt === 'number') {
+      return [
+        this.liveOnly({
+          type: EventType.CUSTOM,
+          name: CHILD_RUN_PROGRESS_EVENT_NAME,
+          value: { childRunId, billing, startedAt },
+        }),
+      ];
+    }
+    if (message === undefined || itemId === undefined) return [];
     return [
       this.liveOnly({
         type: EventType.CUSTOM,
         name: CHILD_RUN_PROGRESS_EVENT_NAME,
-        value: { childRunId, itemId, message },
+        value: {
+          childRunId,
+          itemId,
+          message,
+          kind,
+          running,
+          durationMs,
+          detail,
+          added,
+          removed,
+        },
       }),
     ];
   }

@@ -232,7 +232,7 @@
   } from './tool-call-host-facts.ts';
   import CodexChatApproval from './codex-chat-approval.svelte';
   import { codexActivity, codexToolArguments, codexToolResult } from './codex-tool-activity.ts';
-  import { stoppedRunIdOf } from './event-notes.ts';
+  import { hasLiveCodexChild, stoppedRunIdOf, withChildReviewNotes } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
   import { settledStatusWord } from './session-groups.ts';
   import { lapsedChats } from './lapsed-chats.svelte.ts';
@@ -2432,7 +2432,10 @@
     () => ({
       queryKey: queryKeys.bureauReviews.list(),
       queryFn: ({ signal }) => listBureauReviews({ signal }),
-      enabled: waitingOnPerson || (codexAgent && !choosing && !readOnly),
+      enabled:
+        waitingOnPerson ||
+        (codexAgent && !choosing && !readOnly) ||
+        (session.streaming && hasLiveCodexChild(shown)),
       // poll-reason: fallback
       refetchInterval: bureauLive() ? false : REREAD_POLL_MILLISECONDS,
       retry: false,
@@ -2460,6 +2463,30 @@
     await pendingReviews.refetch();
   }
 
+  const conversationWithChildReviews = $derived(
+    withChildReviewNotes(
+      shown,
+      (pendingReviews.data ?? []).flatMap((review) => {
+        if (
+          review.kind !== 'human-wait' ||
+          review.status !== 'pending' ||
+          review.sessionId !== sessionId ||
+          review.child?.protocol !== 'codex'
+        )
+          return [];
+        return [
+          {
+            childRunId: review.child.childRunId,
+            subject:
+              review.child.action === 'command'
+                ? `Asked to run ${review.child.command ?? 'a command'}`
+                : 'Asked to change files',
+            href: router.href(`/reviews?review=${encodeURIComponent(inboxKey(review))}`),
+          },
+        ];
+      }),
+    ),
+  );
   /** The calls the Bureau's pending reviews of this chat hold, once they have been read. */
   const reviewedCalls = $derived(
     pendingReviews.data === undefined
@@ -3055,7 +3082,7 @@
           bind:this={chat}
           id={`chat-${sessionId}`}
           codeHighlighter={chatCodeHighlighter}
-          conversation={choosing ? unstartedConversation : shown}
+          conversation={choosing ? unstartedConversation : conversationWithChildReviews}
           adapter={chatAdapter}
           {...mayRegenerate ? { onRegenerate: regenerateAnswer } : {}}
           messageStatus={regenerationStatus}

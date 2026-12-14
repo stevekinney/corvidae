@@ -123,6 +123,45 @@ describe('NotePart', () => {
     expect(card?.querySelector('a')?.getAttribute('href')).toBe('/runs/c1');
   });
 
+  test('a Codex card carries its credential, activity details, and the current review link', () => {
+    const container = show({
+      type: 'note',
+      key: 'm:note:child:codex1',
+      kind: 'child-run',
+      id: 'child:codex1',
+      childRunId: 'codex1',
+      agentName: 'Codex',
+      status: 'running',
+      billing: 'plan-token',
+      activity: [
+        {
+          id: 'item-1',
+          kind: 'command',
+          text: 'Ran bun test (exit 1)',
+          detail: 'one failure',
+          durationMs: 470,
+        },
+        {
+          id: 'item-2',
+          kind: 'file',
+          text: 'Changed readme.md',
+          detail: '-old\n+new',
+          added: 1,
+          removed: 1,
+        },
+      ],
+      review: { subject: 'Asked to run bun test', href: '/reviews?review=bureau%3Areview-1' },
+    });
+    expect(container.textContent).toContain('On your ChatGPT plan');
+    expect(container.textContent).toContain('Waiting on you');
+    expect(container.querySelector('a')?.getAttribute('href')).toBe(
+      '/reviews?review=bureau%3Areview-1',
+    );
+    expect(container.querySelector('details pre')?.textContent).toBe('one failure');
+    expect(container.querySelector('pre .added')?.textContent?.trim()).toBe('+new');
+    expect(container.querySelector('pre .removed')?.textContent?.trim()).toBe('-old');
+  });
+
   test('a stop reads Stopped with the reason', () => {
     const container = show({
       type: 'note',

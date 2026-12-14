@@ -82,13 +82,14 @@ export function createCodexHost(options: CodexHostOptions) {
       throw new Error('The Codex credential changed. Reload Codex models before continuing.');
     }
     const { startCodexClient } = await import('./codex-process.ts');
-    return startCodexClient({
+    const client = await startCodexClient({
       ...configuration,
       executable: executable.executable,
       credential,
       extraArguments: ['-c', 'shell_environment_policy.exclude=["ACCESS_TOKEN","OPENAI_API_KEY"]'],
       clientInfo: { name: 'interborough', title: 'Interborough', version: '1.0.0' },
     });
+    return { client, billing: credential.kind };
   }
 
   async function restoreModels(): Promise<void> {
@@ -134,7 +135,7 @@ export function createCodexHost(options: CodexHostOptions) {
       models = [];
       return;
     }
-    const client = await startClient({ requestTimeoutMilliseconds: 5_000 }, credential);
+    const { client } = await startClient({ requestTimeoutMilliseconds: 5_000 }, credential);
     try {
       const entries = new Map<string, { model: string; displayName: string }>();
       let cursor: string | undefined;
@@ -208,7 +209,7 @@ export function createCodexHost(options: CodexHostOptions) {
         client: { codexHome },
         async start(configuration) {
           await mkdir(codexHome, { recursive: true, mode: 0o700 });
-          return startClient(configuration, billedTo);
+          return (await startClient(configuration, billedTo)).client;
         },
       }),
     };
@@ -258,7 +259,12 @@ export function createCodexHost(options: CodexHostOptions) {
           },
           async start(configuration) {
             await mkdir(workspace, { recursive: true, mode: 0o700 });
-            return startClient(configuration);
+            const { client, billing: selected } = await startClient(configuration);
+            return {
+              billing: selected,
+              startThread: (parameters) => client.startThread(parameters),
+              close: () => client.close(),
+            };
           },
         });
         return { tools: [tool] };

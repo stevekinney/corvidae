@@ -109,3 +109,38 @@ export function sessionToolOf(
     },
   };
 }
+
+/** Bounded activity for the person watching the child, outside the model's tool result. */
+export function progressCheckpointOf(item: ThreadItem, running = false) {
+  switch (item.type) {
+    case 'commandExecution':
+      return {
+        id: item.id,
+        kind: 'command',
+        running,
+        durationMs: running ? undefined : (item.durationMs ?? undefined),
+        detail:
+          running || item.aggregatedOutput === null ? undefined : clip(item.aggregatedOutput, 8000),
+      };
+    case 'fileChange': {
+      const diff = item.changes
+        .map(
+          (change) => `--- ${change.path}
+${change.diff}`,
+        )
+        .join('\n');
+      const lines = item.changes.flatMap((change) => change.diff.split('\n'));
+      return {
+        id: item.id,
+        kind: 'file',
+        detail: clip(diff, 8000),
+        added: lines.filter((line) => line.startsWith('+') && !line.startsWith('+++ ')).length,
+        removed: lines.filter((line) => line.startsWith('-') && !line.startsWith('--- ')).length,
+      };
+    }
+    case 'agentMessage':
+      return { id: item.id, kind: 'message' };
+    default:
+      return { id: item.id };
+  }
+}
