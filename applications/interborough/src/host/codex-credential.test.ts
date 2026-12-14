@@ -21,11 +21,11 @@ test('Codex changes from ChatGPT billing to a saved key only after sign-out', as
     bureau: () => undefined,
   });
 
-  expect((await codex.status()).billing).toBe('plan-token');
+  expect(await codex.status()).toMatchObject({ billing: 'plan-token' });
   plan = { ...plan, signedIn: false };
   expect(await codex.status()).toMatchObject({ billing: undefined, planNeedsAttention: true });
   plan = { ...plan, planUse: 'not_granted' };
-  expect((await codex.status()).billing).toBeUndefined();
+  expect(await codex.status()).toMatchObject({ billing: undefined });
   plan = { available: true, pending: false, signedIn: false, models: [] };
-  expect((await codex.status()).billing).toBe('api-key');
+  expect(await codex.status()).toMatchObject({ billing: 'api-key' });
 });
