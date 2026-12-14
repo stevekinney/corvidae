@@ -698,15 +698,19 @@ export function carryLiveNotes(
       const heldRow = holding === undefined ? undefined : current.messages[holding];
       const existing =
         heldRow === undefined ? undefined : notesOf(heldRow).find((entry) => entry.id === note.id);
-      // A live child can settle between two restores. Preserve that newer terminal state when a
-      // stale snapshot still describes the child as running; the next task read may otherwise
-      // overwrite the card immediately after the settlement callback.
-      if (
-        note.kind === 'child-run' &&
-        existing?.kind === 'child-run' &&
-        note.status === 'running' &&
-        existing.status !== 'running'
-      ) {
+      if (note.kind === 'child-run' && existing?.kind === 'child-run') {
+        // A live update already contains the newest fields. A later task summary can
+        // omit activity and billing, and a stale task summary can still say “running”.
+        const activity = new Map(
+          [...(note.activity ?? []), ...(existing.activity ?? [])].map((item) => [item.id, item]),
+        );
+        const merged = {
+          ...note,
+          ...existing,
+          status: existing.status === 'running' ? note.status : existing.status,
+          ...(activity.size === 0 ? {} : { activity: [...activity.values()] }),
+        };
+        current = stampNote(current, merged, holding ?? id) ?? current;
         continue;
       }
       current = stampNote(current, note, id) ?? current;
