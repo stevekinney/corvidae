@@ -13,6 +13,8 @@ export interface FakeAppServerOptions {
   readonly version?: string;
   /** Keeps a pending request when a new test socket initializes. */
   readonly reconnectable?: boolean;
+  /** Holds an in-progress command until the browser fixture releases it. */
+  readonly waitForCommand?: () => Promise<void>;
   /** Called with each method the fake receives, in order. */
   readonly onReceived?: (method: string) => void;
   /** Methods that are received and logged but never answered. */
@@ -375,7 +377,7 @@ export class FakeAppServer {
         aggregatedOutput: null,
       };
       this.#notify('item/started', { threadId, turnId: turn.turnId, item });
-      if (!failed) await delay(3_000);
+      if (!failed) await (this.#options.waitForCommand?.() ?? delay(3_000));
       if (this.#active !== turn) return;
       this.#notify('item/completed', {
         threadId,

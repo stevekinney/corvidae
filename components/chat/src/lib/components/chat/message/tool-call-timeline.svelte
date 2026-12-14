@@ -874,6 +874,7 @@
             aria-controls={row.inspects ? undefined : row.detailsId}
             aria-pressed={row.inspects ? toolCallHost?.inspectedId === row.pair.call.id : undefined}
             data-cinder-tool-call-row={row.pair.call.id}
+            data-inline-duration={row.inlineDuration || undefined}
             onclick={() =>
               row.inspects
                 ? toolCallHost?.onInspect?.(row.pair.call.id)
@@ -1483,6 +1484,10 @@
   .chat-tool-call-duration {
     margin-inline-start: var(--cinder-space-3);
     color: var(--cinder-text-muted);
+  }
+
+  .chat-tool-call-row[data-inline-duration='true'] .chat-tool-call-duration {
+    margin-inline-start: auto;
   }
 
   /* A restrained row keeps its words, its answer, its badge and its time together, not at the far

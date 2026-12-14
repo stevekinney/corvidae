@@ -2016,7 +2016,7 @@
       const args = codexToolArguments(call.arguments);
       if (call.name === 'codex:command' && args?.command !== undefined) {
         if (result === undefined)
-          return { verb: 'Running', detail: args.command, kind: 'execute', tense: 'present' };
+          return { verb: 'Running', detail: `${args.command}…`, kind: 'execute', tense: 'present' };
         const commandResult = codexToolResult(call.name, result);
         const command = commandResult?.kind === 'command' ? commandResult : undefined;
         const exit = command?.exitCode ?? null;

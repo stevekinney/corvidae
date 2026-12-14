@@ -555,13 +555,22 @@ for (const width of [375, 1280]) {
 
     await expect(stop).toBeHidden();
     await send('run-command-slow');
-    const runningCommand = transcript.getByRole('button', { name: /^Running printf ready/ });
-    await expect(runningCommand.locator('[data-elapsed]')).toBeVisible();
-    await captureForDesignReview(page, {
-      route: '/chats/:chat',
-      state: 'direct codex command running',
-      source: SOURCE,
-    });
+    const runningCommand = transcript.getByRole('button', { name: /^Running printf ready…/ });
+    try {
+      await expect(runningCommand.locator('[data-elapsed]')).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'direct codex command running',
+        source: SOURCE,
+        ready: async () => {
+          await runningCommand.scrollIntoViewIfNeeded();
+          await expect(runningCommand).toBeInViewport();
+        },
+      });
+    } finally {
+      const released = await request.post(`${E2E_BARRIER_URL}/codex-chat/release-command`);
+      expect(released.ok()).toBe(true);
+    }
     const completedCommand = transcript.getByRole('button', { name: /Ran printf ready.*exit 0/ });
     await expect(completedCommand).toContainText('3.0s');
     const commandOutput = transcript.getByText('Fixture command output', { exact: true });

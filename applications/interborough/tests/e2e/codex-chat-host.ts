@@ -32,13 +32,22 @@ export async function startCodexChatHost(buildDirectory: string, reconnectable =
     await rm(home, { recursive: true, force: true });
     throw error;
   });
+  const runningCommands = new Set<() => void>();
+  function waitForCommand() {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    runningCommands.add(resolve);
+    return promise.finally(() => runningCommands.delete(resolve));
+  }
+  function releaseCommands() {
+    for (const release of runningCommands) release();
+  }
   let daemon: ReturnType<typeof startFakeDaemon> | undefined;
   try {
     const codexHome = join(home, 'codex', 'sessions');
     await mkdir(codexHome, { recursive: true, mode: 0o700 });
     const realHome = await realpath(codexHome);
     const socket = join(realHome, 'test.sock');
-    daemon = startFakeDaemon(realHome, socket, reconnectable);
+    daemon = startFakeDaemon(realHome, socket, reconnectable, waitForCommand);
     await mkdir(dirname(executable), { recursive: true });
     await mkdir(workspace, { recursive: true });
     await writeFile(
@@ -95,7 +104,9 @@ export async function startCodexChatHost(buildDirectory: string, reconnectable =
         host = await openHost(port);
         return host.url;
       },
+      releaseCommands,
       async close() {
+        releaseCommands();
         try {
           await host.close();
         } finally {
@@ -111,7 +122,12 @@ export async function startCodexChatHost(buildDirectory: string, reconnectable =
   }
 }
 
-function startFakeDaemon(home: string, unix: string, reconnectable: boolean) {
+function startFakeDaemon(
+  home: string,
+  unix: string,
+  reconnectable: boolean,
+  waitForCommand: () => Promise<void>,
+) {
   interface Client {
     input: PassThrough;
     server?: FakeAppServer;
@@ -122,6 +138,7 @@ function startFakeDaemon(home: string, unix: string, reconnectable: boolean) {
       home,
       credential: 'fixture-codex-chat-key',
       reconnectable,
+      waitForCommand,
     });
     output.on('data', (chunk: Buffer) => {
       for (const line of chunk.toString().trimEnd().split('\n')) send(line);
