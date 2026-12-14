@@ -1,5 +1,6 @@
 import { CodexAppServerClient } from '@lostgradient/codex-app-server';
 import type { ExternalTurnInput } from '@lostgradient/operative';
+import { outcomeOf, rethrow } from '@lostgradient/testing/module-scope-scenario';
 import { expect, test } from 'bun:test';
 import { Conversation } from 'conversationalist';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -13,7 +14,7 @@ const SCRIPTED_APP_SERVER = fileURLToPath(
   new URL('../../codex-app-server/src/fake-app-server.test-support.ts', import.meta.url),
 );
 
-test('the runner answers an approval and then steers the same thread in a new process', async () => {
+const outcome = await outcomeOf(async () => {
   const directory = await mkdtemp(join(tmpdir(), 'operative-codex-runner-'));
   try {
     const runner = createCodexSessionRunner({
@@ -72,3 +73,6 @@ test('the runner answers an approval and then steers the same thread in a new pr
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('the runner answers an approval and then steers the same thread in a new process', () =>
+  rethrow(outcome));
