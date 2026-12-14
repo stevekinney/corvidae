@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3134",
+  "branch": "cor-3134",
+  "checkedAt": "7efe8f77b1",
+  "briefVersion": "56f0c586ca9f",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/operative/src/external-runner.ts exports OPERATIVE_EXTERNAL_RUNNER, createExternalAgent and the types; packages/operative/src/external-runner.test.ts (13 tests)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "createExternalActiveRun in packages/operative/src/external-runner.ts; step events, ids, completed/error/aborted, claimInput and approvals covered in external-runner.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "run-creation.ts external branch registers the run with store.register, admits local on a durable Bureau; row 1 test lists it in tasks.list and contexts.list, rows 6 to 8 list its reviews; Bureau imports no runner package (grep clean)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "external-session-runs.test.ts 'the runner's state' tests: written on complete, abort and failure, unchanged when none came, handed over only when the runner name matches"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "five tests in external-session-runs.test.ts: fork, regenerate, discardTurn, resumeTurn throw UNSUPPORTED_CAPABILITY and leave the revision unchanged; steer answers external-runner and the steering log is unchanged"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "contextHasLiveTask in bureau-seams/sessions.ts reads the task record for an external agent; row 10 (two Bureaus over SQLite, manual clock past the lease) archives the context after owner-lost"
+    },
+    {
+      "id": "AC7",
+      "status": "needs-decision",
+      "evidence": "rows 1 to 11 each have a test titled 'row N' and pass; row 2 deviates from the issue's wording: input to an idle context answers outcome session-terminal (the existing admission contract for every agent, no receipt is created), not a canceled receipt. Row 8 reads openWaits through taskRegistry.get with refreshReviews, because the public tasks.get lists no child approvals"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "agent-file.ts unchanged against origin/main; seam-imports and reserved-key-prefixes tests pass unedited; the full Operative and Bureau suites are CI evidence, not run locally"
+    }
+  ]
+}
