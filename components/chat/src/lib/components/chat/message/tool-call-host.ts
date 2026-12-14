@@ -20,6 +20,10 @@ export type ToolCallHostFacts = {
   durationMilliseconds?: number;
   /** When the call started, in milliseconds since the Unix epoch, as the host's clock recorded it. */
   startedAt?: number;
+  /** In an expanded group, put the time on its own call row. */
+  inlineDuration?: boolean;
+  /** Use the host's panel as the expanded row's output. */
+  inlineOutput?: boolean;
   /** Where the call's answer lives, when it is a page: the row's line becomes a link there. */
   resultHref?: string;
   /** Whether a failed call can be retried now. `false` hides Retry this step on it; Copy error stays. Default: it can, when the host handles `onRetryStep`. */

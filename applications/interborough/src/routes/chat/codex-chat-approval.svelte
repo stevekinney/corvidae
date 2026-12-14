@@ -7,7 +7,7 @@
     countPatchChanges,
     DescriptionList,
     type DescriptionListItem,
-    RelativeTime,
+    formatRelativeTime,
     Textarea,
   } from '@lostgradient/cinder';
   import type { BureauHumanWait } from '~/src/lib/bureau-reviews.ts';
@@ -108,7 +108,12 @@
     <div class="codex-review-body">
       <p class="codex-review-source">
         Approval from {agent}
-        <RelativeTime date={review.requestedAt} />
+        <time datetime={new Date(review.requestedAt).toISOString()}>
+          {formatRelativeTime(review.requestedAt, {
+            now: review.requestedAt + Math.max(0, review.ageMilliseconds),
+            seconds: true,
+          })}
+        </time>
       </p>
       <h3 class="codex-review-question">{reviewTitle(review)}</h3>
       {#if facts.length > 0}<DescriptionList variant="two-column" sideBySide items={facts} />{/if}
@@ -183,7 +188,7 @@
   }
   .codex-review-step {
     margin-block-end: var(--cinder-space-2);
-    font-size: var(--cinder-font-size-sm);
+    font-size: var(--cinder-text-sm);
   }
   .codex-review-step summary {
     cursor: pointer;
@@ -194,7 +199,6 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
     margin-block-start: var(--cinder-space-2);
-    padding-inline-start: var(--cinder-space-4);
     overflow-wrap: anywhere;
   }
   .codex-review-step__row :global(svg) {
@@ -212,12 +216,12 @@
   .codex-review-source {
     margin: 0;
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-font-size-sm);
+    font-size: var(--cinder-text-sm);
   }
   .codex-review-question {
     margin: 0;
-    font-size: var(--cinder-font-size-base);
-    font-weight: var(--cinder-font-weight-medium);
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-medium);
     overflow-wrap: anywhere;
   }
   .codex-review-actions,

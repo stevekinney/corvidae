@@ -42,8 +42,6 @@
     FormSection,
     Input,
     Progress,
-    Segment,
-    SegmentedControl,
     Select,
     Toggle,
     type FileUploadEntry,
@@ -51,7 +49,7 @@
   import { MarkdownEditor } from '@lostgradient/editor';
   import { Check, X } from '@lucide/svelte';
   import { createQuery } from '@tanstack/svelte-query';
-  import { tick } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
 
   import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
   import { agentTabPath } from '~/src/lib/agent-paths.ts';
@@ -72,6 +70,7 @@
   interface Props {
     editor: AgentEditorState;
     codex?: CodexModelChoices | undefined;
+    runtimePicker?: Snippet | undefined;
     /** A save or a delete is in flight. */
     busy: boolean;
     /** A save is in flight and has not timed out: Save shows its loading state. */
@@ -107,6 +106,7 @@
   let {
     editor,
     codex,
+    runtimePicker,
     busy,
     saving = false,
     onSave,
@@ -208,20 +208,8 @@
   onsubmit={submit}
 >
   <!-- New-agent identity fields share the desktop row, leaving the longer form sections readable in the first viewport. -->
-  {#if creating && codex?.enabled}
-    <SegmentedControl
-      id="agent-runtime"
-      label="Runs on"
-      value={editor.codex ? 'codex' : 'interborough'}
-      onValueChange={(value) => (editor.codex = value === 'codex')}
-      description={editor.codex
-        ? 'Codex runs commands and changes files on this computer, and asks before it does.'
-        : undefined}
-      disabled={saving}
-    >
-      <Segment value="interborough">Interborough</Segment>
-      <Segment value="codex">Codex</Segment>
-    </SegmentedControl>
+  {#if creating && runtimePicker}
+    {@render runtimePicker()}
     {#if codexLocked}
       <Alert variant="warning" heading="Codex needs setup">
         {codexSetupReason}

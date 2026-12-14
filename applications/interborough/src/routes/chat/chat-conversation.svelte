@@ -2073,13 +2073,49 @@
     };
   }
   /** What the page knows of one call beyond its messages: where the page reads it differently, the clock its time ran on, and where its answer lives. */
-  function factsOf(
-    callId: string,
-    pair?: { readonly call: ToolCall },
-  ): ToolCallHostFacts | undefined {
+  function factsOf(callId: string, pair?: ToolCallPair): ToolCallHostFacts | undefined {
     const entry = entriesByCall.get(callId);
-    if (entry === undefined)
-      return pair?.call.name === 'codex:command' ? { pinned: true } : undefined;
+    const name = pair?.call.name ?? entry?.name;
+    if (name === 'codex:command' || name === 'codex:file-change') {
+      const nativeResult =
+        codexToolResult(name, pair?.result) ?? codexActivity(name, entry?.result);
+      const decision = codexDecisionLine(nativeResult?.approvalDecision);
+      const command = nativeResult?.kind === 'command' ? nativeResult : undefined;
+      const exit = command?.exitCode;
+      let resultSummary = exit == null ? undefined : `exit ${exit}`;
+      if (nativeResult?.kind === 'files' && nativeResult.changes.length > 0) {
+        let added = 0;
+        let removed = 0;
+        for (const { diff } of nativeResult.changes) {
+          const counts = countPatchChanges(diff);
+          added += counts.added;
+          removed += counts.removed;
+        }
+        resultSummary = `${added} added, ${removed} removed`;
+      }
+      const resultLine = [decision, resultSummary].filter((part) => part !== undefined).join(', ');
+      const status =
+        command?.status === 'declined' || nativeResult?.approvalDecision?.outcome === 'deny'
+          ? 'denied'
+          : command?.status === 'failed' ||
+              (exit != null && exit !== 0) ||
+              pair?.result?.outcome === 'error'
+            ? 'failed'
+            : entry?.state === 'interrupted'
+              ? 'interrupted'
+              : undefined;
+      const startedAt = session.callStarts.get(callId);
+      return {
+        pinned: true,
+        inlineDuration: name === 'codex:command',
+        inlineOutput: nativeResult !== undefined,
+        resultLine,
+        ...(status === undefined ? {} : { status }),
+        ...(startedAt === undefined ? {} : { startedAt }),
+        ...(command?.durationMs == null ? {} : { durationMilliseconds: command.durationMs }),
+      };
+    }
+    if (entry === undefined) return undefined;
     const group =
       entry.state === 'failed'
         ? [...activity.groups.values()].find((candidate) =>
@@ -2089,33 +2125,11 @@
     const facts = toolCallFacts(entry, {
       decisions: decisionContext,
       opensPanel:
-        codexActivity(entry.name, entry.result) !== undefined ||
-        (chatToolPanelFor(entry) !== undefined && structuredResultText(entry) !== undefined),
+        chatToolPanelFor(entry) !== undefined && structuredResultText(entry) !== undefined,
       startedAt: session.callStarts.get(callId),
       retryable:
         group !== undefined && retryMessageForFailedStep(group.entries, callId) !== undefined,
     });
-    if (entry.name === 'codex:command' || entry.name === 'codex:file-change') {
-      const nativeActivity = codexActivity(entry.name, entry.result);
-      const decision = codexDecisionLine(nativeActivity?.approvalDecision);
-      const command = nativeActivity?.kind === 'command' ? nativeActivity : undefined;
-      const exit = command?.exitCode;
-      const resultLine = [
-        decision,
-        exit === undefined || exit === null ? undefined : `exit ${exit}`,
-      ]
-        .filter((part) => part !== undefined)
-        .join(', ');
-      return {
-        ...facts,
-        pinned: true,
-        ...(command?.durationMs == null ? {} : { durationMilliseconds: command.durationMs }),
-        ...(resultLine === '' ? {} : { resultLine }),
-        ...(command?.status === 'declined' || nativeActivity?.approvalDecision?.outcome === 'deny'
-          ? { status: 'denied' }
-          : {}),
-      };
-    }
     if (entry.name.replace('__', ':') === 'codex:delegate' && entry.state === 'done') {
       return { ...facts, resultLine: '' };
     }

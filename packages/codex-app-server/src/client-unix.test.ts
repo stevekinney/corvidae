@@ -11,6 +11,7 @@ import { PINNED_CODEX_VERSION } from './version.ts';
 
 // The server replies with the active turn, followed immediately by its terminal notification.
 // Closing the initial client must leave the server available to the reconnecting client.
+// spawn-free: both clients connect to the in-process WebSocket fixture over its Unix socket.
 test.skipIf(process.platform === 'win32')(
   'reattaches a native turn over a Unix socket',
   async () => {

@@ -1,8 +1,7 @@
 import type { Bureau, BureauOptions, BureauPluginEntry } from '@lostgradient/bureau';
 import {
-  connectManagedCodex,
   PINNED_CODEX_VERSION,
-  stopManagedCodex,
+  type CodexAppServerClient,
   type CodexAppServerOptions,
   type CodexCredential,
 } from '@lostgradient/codex-app-server';
@@ -109,7 +108,7 @@ export function createCodexHost(options: CodexHostOptions) {
     return { client, billing: credential.kind };
   }
 
-  async function trackDirectTurn(client: Awaited<ReturnType<typeof connectManagedCodex>>) {
+  async function trackDirectTurn(client: CodexAppServerClient) {
     liveTurnConnections += 1;
     try {
       await client.closed;
@@ -126,6 +125,7 @@ export function createCodexHost(options: CodexHostOptions) {
   ) {
     const connect = connectingTurn.then(async () => {
       const { executable, credential } = await codexIdentity(billedTo);
+      const { connectManagedCodex } = await import('@lostgradient/codex-app-server');
       const client = await connectManagedCodex(
         {
           executable,
@@ -155,6 +155,7 @@ export function createCodexHost(options: CodexHostOptions) {
       if (directory !== undefined) {
         const current = await binary();
         if (current?.version === PINNED_CODEX_VERSION) {
+          const { stopManagedCodex } = await import('@lostgradient/codex-app-server');
           await stopManagedCodex(current.executable, join(directory, 'sessions'), 'plan-token');
         }
       }

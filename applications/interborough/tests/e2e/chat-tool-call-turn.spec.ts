@@ -525,6 +525,7 @@ for (const width of [375, 1280]) {
         name: 'Allow rm for the rest of this chat',
       }),
     ).toBeVisible();
+    await expect(commandApproval.locator('time')).toHaveText(/just now|\d+ (?:sec|min)\.? ago/);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex command approval',
@@ -554,15 +555,19 @@ for (const width of [375, 1280]) {
 
     await expect(stop).toBeHidden();
     await send('run-command-slow');
-    await expect(transcript.getByRole('button', { name: /^Running printf ready/ })).toBeVisible();
+    const runningCommand = transcript.getByRole('button', { name: /^Running printf ready/ });
+    await expect(runningCommand.locator('[data-elapsed]')).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex command running',
       source: SOURCE,
     });
-    await expect(
-      transcript.getByRole('button', { name: /Ran printf ready.*exit 0/ }),
-    ).toBeVisible();
+    const completedCommand = transcript.getByRole('button', { name: /Ran printf ready.*exit 0/ });
+    await expect(completedCommand).toContainText('3.0s');
+    const commandOutput = transcript.getByText('Fixture command output', { exact: true });
+    await expect(commandOutput).toBeHidden();
+    await completedCommand.click();
+    await expect(commandOutput).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex command completed',
@@ -571,9 +576,11 @@ for (const width of [375, 1280]) {
 
     await expect(stop).toBeHidden();
     await send('fail-command');
-    await expect(
-      transcript.getByRole('button', { name: /^Failed to run missing-command/ }),
-    ).toBeVisible();
+    const failedCommand = transcript.getByRole('button', {
+      name: /^Failed to run missing-command/,
+    });
+    await expect(failedCommand.locator('[data-status=failed]')).toBeVisible();
+    await expect(failedCommand).toHaveAccessibleName('Failed to run missing-command');
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex command failed to start',
@@ -615,6 +622,27 @@ for (const width of [375, 1280]) {
     await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
   });
 }
+
+test('sends a message to Codex while a command approval is waiting', async ({ page, request }) => {
+  const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
+  expect(prepared.ok()).toBe(true);
+  const { origin } = (await prepared.json()) as { origin: string };
+  await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  await composer.fill('approve-command');
+  await composer.press('Enter');
+  const approval = page.getByRole('alert').filter({ hasText: 'Run rm -rf build?' });
+  await expect(approval).toBeVisible();
+  await composer.fill('Check the project notes first.');
+  await composer.press('Enter');
+  const transcript = page.getByRole('log', { name: 'Messages' });
+  await expect(
+    transcript.getByText('Check the project notes first.', { exact: true }),
+  ).toBeVisible();
+  await expect(approval).toBeVisible();
+  await approval.getByRole('button', { name: 'Deny', exact: true }).click();
+  await expect(transcript.getByText('steered:Check the project notes first.')).toBeVisible();
+});
 
 test('restores a waiting Codex approval in Chat and Reviews after restart', async ({
   page,
