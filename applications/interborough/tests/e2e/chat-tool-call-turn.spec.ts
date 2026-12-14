@@ -27,7 +27,7 @@ import { decisionPrimary } from './approval-primary.ts';
 import { deleteChats } from './chat-support.ts';
 import { CODEX_DELEGATION_AGENT, CODEX_REVIEW_COMMAND } from './codex-delegation-agent.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
-import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { E2E_BARRIER_URL, E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
@@ -470,5 +470,63 @@ for (const width of [375, 1280]) {
       await reviewPage.close();
       if (thread) await deleteChats([thread], E2E_BASE_URL);
     }
+  });
+}
+
+for (const width of [375, 1280]) {
+  test(`uses a direct Codex agent in Chat at ${width} pixels`, async ({ page, request }) => {
+    const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
+    expect(prepared.ok()).toBe(true);
+    const { origin } = (await prepared.json()) as { origin: string };
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+
+    async function send(message: string) {
+      const composer = page.getByRole('textbox').last();
+      await composer.fill(message);
+      await composer.press('Enter');
+    }
+
+    await send('approve-file');
+    await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
+    const approval = page.getByRole('alert').filter({ hasText: 'Change notes.txt?' });
+    await expect(approval.getByText('old', { exact: true })).toBeVisible();
+    await expect(approval.getByText('new', { exact: true })).toBeVisible();
+    await expect(approval.getByRole('link', { name: 'Review in deck' })).toHaveAttribute(
+      'href',
+      /\/reviews\?review=bureau(?:%3A|:)/,
+    );
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex file approval',
+      source: SOURCE,
+    });
+    await approval.getByRole('button', { name: 'Deny', exact: true }).click();
+    await expect(page.getByText('{"decision":"decline"}')).toBeVisible();
+
+    await send('hold');
+    await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+    await send('Use the latest notes.');
+    await expect(page.getByText('steered:Use the latest notes.')).toBeVisible();
+    await expect(page.getByText('Sent while Codex Chat Proof was working')).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex delivered follow-up',
+      source: SOURCE,
+    });
+
+    await send('hold');
+    await page.getByRole('button', { name: 'Stop generating' }).click();
+    await expect(page.getByText('Stopped by you', { exact: true })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex stopped',
+      source: SOURCE,
+    });
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByText('ready', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('steered:Use the latest notes.')).toBeVisible();
+    await expect(page.getByText('ready', { exact: true })).toBeVisible();
   });
 }

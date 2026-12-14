@@ -55,6 +55,7 @@ import {
   reviewRememberTool,
 } from './access-provider.ts';
 import { createBarrier, createBarrierAgents } from './barrier-agent.ts';
+import { startCodexChatHost } from './codex-chat-host.ts';
 import { CODEX_DELEGATION_AGENT, codexDelegationAgent } from './codex-delegation-agent.ts';
 import { startConnectHost, type ConnectHost } from './connect-host.ts';
 import {
@@ -801,6 +802,7 @@ const [
 // The barrier's control: the one route a spec uses to learn that a run is waiting and to let it
 // go. It binds loopback only and exists in this process alone, never in the host. The journey's
 // host holds its runs on a barrier of its own, under `/journey`.
+let codexChatHost: Promise<Host> | undefined;
 let cancellationRequests = 0;
 let qualificationReleased = false;
 let qualificationStarted = false;
@@ -835,6 +837,12 @@ const barrierControl = Bun.serve({
       POST: () => {
         barrier.release();
         return Response.json({ released: true });
+      },
+    },
+    '/codex-chat/origin': {
+      GET: async () => {
+        codexChatHost ??= startCodexChatHost(join(scratch, 'codex-chat-home'), buildDirectory);
+        return Response.json({ origin: (await codexChatHost).url.origin });
       },
     },
     '/chat-proof/waiting': {
@@ -919,6 +927,10 @@ reportStartupPhase('all-fixtures-ready');
 
 async function shutDown(): Promise<void> {
   await barrierControl.stop(true);
+  await codexChatHost?.then(
+    (started) => started.close(),
+    () => undefined,
+  );
   for (const ledgerWorker of ledgerWorkers) ledgerWorker[Symbol.dispose]();
   for (const versionedWorker of versionedWorkers) await versionedWorker.disconnect();
   await longPollWorker.stop();

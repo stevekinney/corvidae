@@ -135,6 +135,12 @@ export class FakeAppServer {
         });
         return;
       }
+      case 'model/list':
+        this.#reply(id, {
+          data: [{ id: 'gpt-5', model: 'gpt-5', displayName: 'GPT-5', hidden: false }],
+          nextCursor: null,
+        });
+        return;
       case 'thread/start': {
         const threadId = `thread-${this.#nextThread++}`;
         this.#marker('threads', threadId);
