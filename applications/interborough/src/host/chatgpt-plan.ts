@@ -123,8 +123,8 @@ type ChatgptStatus = {
 
 /** What {@link createChatgptPlan} reads. */
 export type ChatgptPlanOptions = {
-  /** The home's mode: only a local home holds the credential. */
-  readonly mode: 'local' | 'remote';
+  /** Whether this host has a writable local home that can hold credentials. */
+  readonly available: boolean;
   /** Where the credential is kept (`chatgpt-credential-store.ts`). */
   readonly store: CredentialStore;
   /** Reaches the issuer. Defaults to the global `fetch`. */
@@ -246,7 +246,7 @@ function planRow(model: OpenAIPlanModel, signedIn: boolean, freshness: string): 
 
 /** Create the plan of a home. */
 export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
-  const available = options.mode === 'local';
+  const { available } = options;
   const now = options.now ?? (() => Date.now());
   const store = options.store;
   const signIn: ChatgptSignIn = createChatgptSignIn({

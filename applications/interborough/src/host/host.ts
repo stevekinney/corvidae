@@ -589,7 +589,7 @@ export type HostOptions = {
    * What the ChatGPT plan reaches (COR-3127): the issuer, the plan endpoint and the callback
    * listener, with the clock. For tests that stand fakes in for them; a person's host passes none.
    */
-  readonly chatgptPlan?: Omit<ChatgptPlanOptions, 'mode' | 'store'>;
+  readonly chatgptPlan?: Omit<ChatgptPlanOptions, 'available' | 'store'>;
   /** Receives the host's startup warnings. Defaults to `console.warn`. */
   readonly warn?: (message: string) => void;
   /**
@@ -1341,7 +1341,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // The ChatGPT plan (COR-3127): the credential is the host's, sealed with the answer key in the
     // home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees a token.
     const chatgptPlan = createChatgptPlan({
-      mode: bungalow.mode,
+      available:
+        bungalow.configurationWriteCapability === 'writable' &&
+        localDatabaseHome(bungalow.database, databaseKinds) !== undefined,
       store: createChatgptCredentialStore({ bungalow, keys: answerKeys, workspaceSecrets }),
       ...options.chatgptPlan,
     });
