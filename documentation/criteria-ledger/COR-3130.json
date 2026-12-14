@@ -1,9 +1,9 @@
 {
   "issue": "COR-3130",
-  "branch": "worktree-wf_dd1ebb73-c27-3",
-  "checkedAt": "aec8c3c6bb",
+  "branch": "cor-3130",
+  "checkedAt": "86df4bfcacb7174e9187d0295ac9fcc402f18a52",
   "briefVersion": "c9d04d473922",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -67,8 +67,8 @@
     },
     {
       "id": "AC13",
-      "status": "not-met",
-      "evidence": "live-check.ts ran twice and exited 1: initialize succeeds, thread/start gets no response in 180 s. Probes with an empty CODEX_HOME, apps and plugins disabled, and the 0.177.1 binary behave the same; codex exec also hangs. Logs in tmp/chef/scratch/COR-3130-71a45c21."
+      "status": "met-on-branch",
+      "evidence": "live-check.ts exited 0 twice on 2026-12-13 with the real Codex home and a PATH and HOME only environment: one real turn completed (items userMessage, agentMessage; reply ready; status completed in about 5 s), then a helper's codex app-server exited after the helper was SIGKILLed. The 2026-12-12 hang did not reproduce and no client defect was found: a raw stdio probe and the client behave identically."
     },
     {
       "id": "AC14",
