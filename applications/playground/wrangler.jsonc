@@ -1,5 +1,5 @@
 {
-  "name": "cinder-playground",
+  "name": "cinder",
   "main": "scripts/cloudflare-worker.ts",
   "compatibility_date": "2026-12-08",
   "workers_dev": true,
