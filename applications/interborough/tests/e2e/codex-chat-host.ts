@@ -18,15 +18,17 @@ function shellLiteral(value: string): string {
 }
 
 /** A dedicated host exercises the real binary discovery, model catalog and Bureau runner. */
-export async function startCodexChatHost(buildDirectory: string) {
+export async function startCodexChatHost(buildDirectory: string, reconnectable = false) {
   const home = await mkdtemp(join(process.platform === 'darwin' ? '/tmp' : tmpdir(), 'codex-e2e-'));
   const executable = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin', 'codex');
   const workspace = join(home, 'workspace');
-  const host = await startHost({
-    environment: { INTERBOROUGH_HOME: home },
-    buildDirectory,
-    port: 0,
-  }).catch(async (error: unknown) => {
+  const openHost = (port: number) =>
+    startHost({
+      environment: { INTERBOROUGH_HOME: home },
+      buildDirectory,
+      port,
+    });
+  let host = await openHost(0).catch(async (error: unknown) => {
     await rm(home, { recursive: true, force: true });
     throw error;
   });
@@ -36,7 +38,7 @@ export async function startCodexChatHost(buildDirectory: string) {
     await mkdir(codexHome, { recursive: true, mode: 0o700 });
     const realHome = await realpath(codexHome);
     const socket = join(realHome, 'test.sock');
-    daemon = startFakeDaemon(realHome, socket);
+    daemon = startFakeDaemon(realHome, socket, reconnectable);
     await mkdir(dirname(executable), { recursive: true });
     await mkdir(workspace, { recursive: true });
     await writeFile(
@@ -84,7 +86,15 @@ export async function startCodexChatHost(buildDirectory: string) {
     if (!definition.ok || result.error !== undefined)
       throw new Error(result.error?.message ?? 'Could not create the test agent.');
     return {
-      ...host,
+      get url() {
+        return host.url;
+      },
+      async restart() {
+        const port = Number(host.url.port);
+        await host.close();
+        host = await openHost(port);
+        return host.url;
+      },
       async close() {
         try {
           await host.close();
@@ -101,29 +111,52 @@ export async function startCodexChatHost(buildDirectory: string) {
   }
 }
 
-function startFakeDaemon(home: string, unix: string) {
-  return Bun.serve<{ input: PassThrough; server?: FakeAppServer }>({
+function startFakeDaemon(home: string, unix: string, reconnectable: boolean) {
+  interface Client {
+    input: PassThrough;
+    server?: FakeAppServer;
+  }
+  function attach(client: Client, send: (line: string) => void) {
+    const output = new PassThrough();
+    client.server = new FakeAppServer(client.input, output, {
+      home,
+      credential: 'fixture-codex-chat-key',
+      reconnectable,
+    });
+    output.on('data', (chunk: Buffer) => {
+      for (const line of chunk.toString().trimEnd().split('\n')) send(line);
+    });
+  }
+  const shared = reconnectable ? { input: new PassThrough() } : undefined;
+  let activeSocket: Bun.ServerWebSocket<Client> | undefined;
+  if (shared !== undefined) {
+    attach(shared, (line) => {
+      activeSocket?.send(line);
+    });
+  }
+  return Bun.serve<Client>({
     unix,
     fetch(request, server) {
-      if (server.upgrade(request, { data: { input: new PassThrough() } })) return;
+      const data = shared ?? { input: new PassThrough() };
+      if (server.upgrade(request, { data })) return;
       return new Response('Upgrade required', { status: 426 });
     },
     websocket: {
       open(connection) {
-        const output = new PassThrough();
-        connection.data.server = new FakeAppServer(connection.data.input, output, {
-          home,
-          credential: 'fixture-codex-chat-key',
-        });
-        output.on('data', (chunk: Buffer) => {
-          for (const line of chunk.toString().trimEnd().split('\n')) connection.send(line);
-        });
+        if (shared !== undefined) {
+          activeSocket = connection;
+        } else {
+          attach(connection.data, (line) => {
+            connection.send(line);
+          });
+        }
       },
       message(connection, message) {
         connection.data.input.write(`${String(message)}\n`);
       },
       close(connection) {
-        connection.data.input.end();
+        if (shared === undefined) connection.data.input.end();
+        if (activeSocket === connection) activeSocket = undefined;
       },
     },
   });

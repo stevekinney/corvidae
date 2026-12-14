@@ -1,4 +1,5 @@
 import type {
+  ApprovalContext,
   CodexAppServerClient,
   CodexAppServerOptions,
   CodexApprovalHandlers,
@@ -6,12 +7,14 @@ import type {
   CodexTurn,
 } from '@lostgradient/codex-app-server';
 import type {
+  ChildApprovalDecision,
   ExternalRunner,
   ExternalTurnEvent,
   ExternalTurnInput,
   JSONValue,
 } from '@lostgradient/operative';
 import { setTimeout as delay } from 'node:timers/promises';
+import { z } from 'zod';
 
 import { sessionToolOf, sessionToolStartOf } from './codex-items.ts';
 
@@ -62,6 +65,25 @@ function threadIdOf(state: JSONValue | undefined): string | undefined {
   throw new Error('The saved Codex thread identifier is invalid.');
 }
 
+type ApprovalInput = Parameters<ExternalTurnInput['approvals']['request']>[0];
+type ReviewReceipt = { outcome: 'approve' | 'deny'; surface: 'chat' | 'reviews'; at: number };
+type FilePreview = NonNullable<ApprovalContext['fileChange']>;
+
+const savedFilePreview = z.object({
+  requestId: z.string(),
+  fileCount: z.number().int().nonnegative(),
+  changes: z.array(z.object({ path: z.string(), diff: z.string() })).max(32),
+});
+
+function recoverFilePreviews(state: JSONValue | undefined): Map<string, FilePreview> {
+  const files =
+    typeof state === 'object' && state !== null ? Reflect.get(state, 'files') : undefined;
+  const parsed = z.array(savedFilePreview).max(16).safeParse(files);
+  return new Map(
+    parsed.success ? parsed.data.map(({ requestId, ...preview }) => [requestId, preview]) : [],
+  );
+}
+
 function approvalsFor(
   input: ExternalTurnInput,
   {
@@ -70,17 +92,21 @@ function approvalsFor(
     connectTurn,
   }: Pick<CodexSessionRunnerOptions, 'approvals' | 'directory' | 'connectTurn'>,
   forwardDenial: (reason: string) => Promise<void>,
-  beforeReview: () => Promise<void>,
+  beforeReview: (request: ApprovalInput) => Promise<void>,
+  restoreFile: (id: string) => FilePreview | undefined,
+  recordDecision: (itemId: string, decision: ChildApprovalDecision) => void,
+  afterReview: (requestId: string) => void,
 ): CodexApprovalHandlers {
   const mayRemember = connectTurn !== undefined && input.sessionId !== undefined;
-  async function decide(request: Parameters<ExternalTurnInput['approvals']['request']>[0]) {
-    await beforeReview();
+  async function decide(request: ApprovalInput, itemId: string) {
+    await beforeReview(request);
     const gate = input.approvals;
     if (gate.requestDecision === undefined) {
       const outcome = await gate.request(request);
       return outcome === 'approve' ? 'accept' : outcome === 'deny' ? 'decline' : 'cancel';
     }
     const decision = await gate.requestDecision(request);
+    recordDecision(itemId, decision);
     if (decision.outcome === 'deny') {
       const reason = decision.reason?.trim();
       if (reason) await forwardDenial(reason);
@@ -93,6 +119,7 @@ function approvalsFor(
   }
 
   return {
+    resolved: (id) => afterReview(String(id)),
     async commandExecution(request, { requestId }) {
       const program = request.proposedExecpolicyAmendment?.[0];
       const rememberScope =
@@ -103,33 +130,41 @@ function approvalsFor(
         program !== ''
           ? { kind: 'command' as const, program }
           : undefined;
-      return decide({
-        protocol: 'codex',
-        requestId: String(requestId),
-        action: 'command',
-        rememberScope,
-        command: request.command ?? undefined,
-        cwd: request.cwd ?? undefined,
-        reason: request.reason ?? undefined,
-        prompt: `Codex asks to run ${request.command ?? 'a command'}`,
-        signal: input.signal,
-      });
+      return decide(
+        {
+          protocol: 'codex',
+          requestId: String(requestId),
+          requestedAt: request.startedAtMs,
+          action: 'command',
+          rememberScope,
+          command: request.command ?? undefined,
+          cwd: request.cwd ?? undefined,
+          reason: request.reason ?? undefined,
+          prompt: `Codex asks to run ${request.command ?? 'a command'}`,
+          signal: input.signal,
+        },
+        request.itemId,
+      );
     },
     async fileChange(request, { requestId, fileChange }) {
       // Extra write access still needs an explicit decision.
       if (mode === 'commands-only' && request.grantRoot == null) return 'accept';
-      return decide({
-        protocol: 'codex',
-        requestId: String(requestId),
-        action: 'file-change',
-        rememberScope:
-          mayRemember && request.grantRoot == null ? { kind: 'file-change' } : undefined,
-        cwd: request.grantRoot ?? directory,
-        ...fileChange,
-        reason: request.reason ?? undefined,
-        prompt: 'Codex asks to change files',
-        signal: input.signal,
-      });
+      return decide(
+        {
+          protocol: 'codex',
+          requestId: String(requestId),
+          requestedAt: request.startedAtMs,
+          action: 'file-change',
+          rememberScope:
+            mayRemember && request.grantRoot == null ? { kind: 'file-change' } : undefined,
+          cwd: request.grantRoot ?? directory,
+          ...(fileChange ?? restoreFile(String(requestId))),
+          reason: request.reason ?? undefined,
+          prompt: 'Codex asks to change files',
+          signal: input.signal,
+        },
+        request.itemId,
+      );
     },
   };
 }
@@ -180,13 +215,23 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
         : undefined;
     if (
       recovery !== undefined &&
-      (id === undefined || typeof activeTurnId !== 'string' || activeTurnId === '')
+      (id === undefined ||
+        typeof activeTurnId !== 'string' ||
+        activeTurnId === '' ||
+        typeof recovery !== 'object' ||
+        recovery === null ||
+        Reflect.get(recovery, 'directory') !== directory ||
+        Reflect.get(recovery, 'model') !== model)
     ) {
       throw new Error('The saved Codex active turn is invalid.');
     }
     input.signal.throwIfAborted();
     const activeTurn = Promise.withResolvers<{ threadId: string; turn: TurnPort } | undefined>();
-    let reviewCheckpoint: Promise<void> | undefined;
+    const pendingReviews = new Set<string>();
+    const filePreviews = recoverFilePreviews(recovery);
+    const decisions = new Map<string, ReviewReceipt>();
+    let checkpointWrite = Promise.resolve();
+    let checkpointFailure: unknown;
     let denialNoteFailed = false;
     const connection: CodexAppServerOptions = {
       ...configuration,
@@ -207,15 +252,56 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
             denialNoteFailed = true;
           }
         },
-        async () => {
-          if (recovery !== undefined || input.checkpoint === undefined) return;
-          const active = await activeTurn.promise;
-          if (active === undefined) throw new Error('Codex did not open the active turn.');
-          reviewCheckpoint ??= input.checkpoint({
-            threadId: active.threadId,
-            activeTurnId: active.turn.id,
+        async (request) => {
+          if (input.checkpoint === undefined) return;
+          const first = pendingReviews.size === 0;
+          pendingReviews.add(request.requestId);
+          const { changes, fileCount } = request;
+          const hasPatch = changes !== undefined && fileCount !== undefined;
+          if (hasPatch && filePreviews.size < 16) {
+            filePreviews.set(request.requestId, { fileCount, changes });
+          }
+          if (first || hasPatch) {
+            checkpointWrite = checkpointWrite.then(async () => {
+              const active = await activeTurn.promise;
+              if (active === undefined) throw new Error('Codex did not open the active turn.');
+              return input.checkpoint?.({
+                threadId: active.threadId,
+                activeTurnId: active.turn.id,
+                directory,
+                model,
+                files: [...filePreviews].map(([requestId, preview]) => ({
+                  requestId,
+                  fileCount: preview.fileCount,
+                  changes: preview.changes.map(({ path, diff }) => ({ path, diff })),
+                })),
+              });
+            });
+          }
+          await checkpointWrite;
+        },
+        (requestId) => filePreviews.get(requestId),
+        (itemId, decision) => {
+          if (
+            decision.outcome === 'closed' ||
+            decision.decisionSurface === undefined ||
+            decision.decidedAt === undefined
+          )
+            return;
+          decisions.set(itemId, {
+            outcome: decision.outcome,
+            surface: decision.decisionSurface,
+            at: decision.decidedAt,
           });
-          await reviewCheckpoint;
+        },
+        (requestId) => {
+          filePreviews.delete(requestId);
+          if (!pendingReviews.delete(requestId) || pendingReviews.size !== 0) return;
+          checkpointWrite = checkpointWrite
+            .then(() => input.checkpoint?.(undefined))
+            .catch((error: unknown) => {
+              checkpointFailure = error;
+            });
         },
       ),
     };
@@ -261,7 +347,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
         }
         threadId = id;
         const restored = await attached.resumeActiveTurn(threadId, activeTurnId, {
-          signal: input.signal,
+          signal: turnSignal,
         });
         if (restored === undefined) throw new Error('The saved Codex turn is no longer active.');
         turn = restored;
@@ -305,7 +391,20 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
               else reply = item.text;
             } else {
               const activity = sessionToolOf(item);
-              if (activity !== undefined) yield activity;
+              if (activity === undefined) continue;
+              const decision = decisions.get(item.id);
+              decisions.delete(item.id);
+              const { output } = activity;
+              if (
+                decision !== undefined &&
+                output !== null &&
+                typeof output === 'object' &&
+                !Array.isArray(output)
+              ) {
+                yield { ...activity, output: { ...output, approvalDecision: decision } };
+              } else {
+                yield activity;
+              }
             }
           }
         }
@@ -322,6 +421,8 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
               : {}),
           };
         }
+        await checkpointWrite;
+        if (checkpointFailure !== undefined) throw checkpointFailure;
         if (steeringFailure !== undefined) throw steeringFailure;
         if (denialNoteFailed && !input.signal.aborted) {
           throw new Error('The approval was denied, but Codex could not receive the note.');

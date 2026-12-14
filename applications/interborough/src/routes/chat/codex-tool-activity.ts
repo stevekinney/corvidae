@@ -10,13 +10,24 @@ export function codexToolArguments(input: unknown) {
   return toolArguments.safeParse(input).data;
 }
 
+const approvalDecision = z
+  .object({
+    outcome: z.enum(['approve', 'deny']),
+    surface: z.enum(['chat', 'reviews']),
+    at: z.number(),
+  })
+  .optional();
+
 const commandResult = z.object({
+  approvalDecision,
   output: z.string(),
   exitCode: z.number().nullable(),
   durationMs: z.number().nullable(),
+  status: z.enum(['inProgress', 'completed', 'failed', 'declined']).optional(),
 });
 
 const fileResult = z.object({
+  approvalDecision,
   changes: z.array(z.object({ path: z.string(), diff: z.string() })),
 });
 
@@ -41,4 +52,15 @@ export function codexActivity(name: string, content: unknown) {
   }
   const parsed = fileResult.safeParse(content);
   return parsed.success ? { kind: 'files' as const, ...parsed.data } : undefined;
+}
+
+export function codexDecisionLine(
+  decision: z.infer<typeof approvalDecision>,
+  locale?: string,
+): string | undefined {
+  if (decision === undefined) return undefined;
+  const outcome = decision.outcome === 'approve' ? 'Approved' : 'Denied';
+  const place = decision.surface === 'reviews' ? ' in Reviews' : '';
+  const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(decision.at);
+  return `${outcome} by you${place} ${time}`;
 }

@@ -595,6 +595,7 @@
     "packages/codex-app-server": {
       "name": "@lostgradient/codex-app-server",
       "dependencies": {
+        "smol-toml": "catalog:",
         "ws": "catalog:",
       },
       "devDependencies": {

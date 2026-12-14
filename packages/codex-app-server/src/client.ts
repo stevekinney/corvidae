@@ -775,6 +775,11 @@ export class CodexAppServerClient {
       this.#report({ kind: 'unhandled-notification', method });
       return;
     }
+    if (method === 'serverRequest/resolved' && isRecord(params)) {
+      const id = params['requestId'];
+      if (typeof id === 'string' || typeof id === 'number') this.#approvals.resolved?.(id);
+      return;
+    }
     const threadId = isRecord(params) ? params['threadId'] : undefined;
     if (typeof threadId !== 'string') {
       this.#report({ kind: 'unhandled-notification', method });

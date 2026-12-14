@@ -57,6 +57,7 @@ import { createRunState } from './loop';
 import {
   appendFinalAssistantMessage,
   assistantMessageIdentifier,
+  parseStepRowIdentifier,
   toolResultMessageIdentifier,
 } from './message-identifiers';
 import { makeAbortResult, makeCompletedResult, makeErrorResult } from './run-lifecycle';
@@ -117,8 +118,8 @@ export interface ExternalTurnInput {
   /** The `state` the runner last yielded in an earlier turn of this context, when it had any. */
   readonly state: JSONValue | undefined;
   readonly approvals: ExternalApprovalGate;
-  /** Stores the remote handle before an approval becomes visible. */
-  readonly checkpoint?: ((state: JSONValue) => Promise<void>) | undefined;
+  /** Stores the remote handle before an approval is visible. Clears it once answered. */
+  readonly checkpoint?: ((state: JSONValue | undefined) => Promise<void>) | undefined;
   /** Disconnects the host from a parked remote turn without canceling that turn. */
   readonly detaching?: AbortSignal | undefined;
   /**
@@ -155,7 +156,9 @@ export interface ExternalActiveRunOptions {
   readonly state?: JSONValue | undefined;
   /** Receives each `state` event the runner yields, as it arrives. */
   readonly onState?: ((state: JSONValue) => void) | undefined;
-  readonly onCheckpoint?: ExternalTurnInput['checkpoint'];
+  readonly onCheckpoint?: (state: JSONValue | undefined, nextStep: number) => Promise<void>;
+  readonly onProgress?: (state: JSONValue | undefined, conversation: Conversation) => Promise<void>;
+  readonly firstStep?: number | undefined;
   readonly recoveryCheckpoint?: JSONValue | undefined;
   readonly detaching?: AbortSignal | undefined;
   /** Where the runner's approvals become reviews. Without one, an approval is denied. */
@@ -318,12 +321,19 @@ export function createExternalActiveRun(
 
   const runState = createRunState();
   const openToolSteps = new Map<string, number>();
-  let nextStep = 1;
+  let nextStep = options.firstStep ?? 1;
+  if (options.recoveryCheckpoint !== undefined) {
+    for (const id of conversation.current.ids) {
+      const step = parseStepRowIdentifier(id);
+      if (step?.runId === runId) nextStep = Math.max(nextStep, step.step + 1);
+    }
+  }
   let cancelRequested = false;
 
   async function drive(): Promise<RunResult> {
     emitter.dispatch(new RunStartedEvent(conversation));
     let failure: { readonly error: unknown } | undefined;
+    let runnerState = options.state;
     try {
       const input: ExternalTurnInput = {
         runId,
@@ -334,7 +344,10 @@ export function createExternalActiveRun(
         approvals,
         claimInput,
         signal,
-        checkpoint: options.onCheckpoint,
+        checkpoint:
+          options.onCheckpoint === undefined
+            ? undefined
+            : (state) => options.onCheckpoint!(state, nextStep),
         detaching: options.detaching,
       };
       const turn =
@@ -344,11 +357,20 @@ export function createExternalActiveRun(
       if (turn === undefined)
         throw new Error('This external runner cannot recover an active turn.');
       for await (const event of turn) {
-        if (event.type === 'state') options.onState?.(event.state);
-        else if (event.type === 'message') recordMessage(event.text, event.forkPoint);
-        else if (event.type === 'tool-start') announceTool(event.call);
-        else if (event.type === 'tool') recordTool(event);
-        // A `text-delta` is the same answer arriving in pieces: the `message` that follows is the step.
+        if (event.type === 'tool-start') {
+          announceTool(event.call);
+          continue;
+        }
+        if (event.type === 'text-delta') continue;
+        if (event.type === 'state') {
+          runnerState = event.state;
+          options.onState?.(runnerState);
+        } else if (event.type === 'message') {
+          recordMessage(event.text, event.forkPoint);
+        } else {
+          recordTool(event);
+        }
+        if (options.onProgress !== undefined) await options.onProgress(runnerState, conversation);
       }
     } catch (error) {
       failure = { error };

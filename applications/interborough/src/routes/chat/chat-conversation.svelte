@@ -233,7 +233,12 @@
     withoutNamedFacts,
   } from './tool-call-host-facts.ts';
   import CodexChatApproval from './codex-chat-approval.svelte';
-  import { codexActivity, codexToolArguments, codexToolResult } from './codex-tool-activity.ts';
+  import {
+    codexActivity,
+    codexDecisionLine,
+    codexToolArguments,
+    codexToolResult,
+  } from './codex-tool-activity.ts';
   import {
     FOLLOW_UP_METADATA_KEY,
     hasLiveCodexChild,
@@ -2013,10 +2018,17 @@
         if (result === undefined)
           return { verb: 'Running', detail: args.command, kind: 'execute', tense: 'present' };
         const commandResult = codexToolResult(call.name, result);
-        const exit = commandResult?.kind === 'command' ? commandResult.exitCode : null;
+        const command = commandResult?.kind === 'command' ? commandResult : undefined;
+        const exit = command?.exitCode ?? null;
+        const verb =
+          command?.status === 'declined'
+            ? 'Asked to run'
+            : command?.status === 'failed' && exit === null
+              ? 'Failed to run'
+              : 'Ran';
         return {
-          verb: 'Ran',
-          detail: exit === null ? args.command : `${args.command}, exit ${exit}`,
+          verb,
+          detail: args.command,
           kind: 'execute',
           tense: 'past',
         };
@@ -2079,6 +2091,27 @@
       retryable:
         group !== undefined && retryMessageForFailedStep(group.entries, callId) !== undefined,
     });
+    if (entry.name === 'codex:command' || entry.name === 'codex:file-change') {
+      const nativeActivity = codexActivity(entry.name, entry.result);
+      const decision = codexDecisionLine(nativeActivity?.approvalDecision);
+      const command = nativeActivity?.kind === 'command' ? nativeActivity : undefined;
+      const exit = command?.exitCode;
+      const resultLine = [
+        decision,
+        exit === undefined || exit === null ? undefined : `exit ${exit}`,
+      ]
+        .filter((part) => part !== undefined)
+        .join(', ');
+      return {
+        ...facts,
+        pinned: true,
+        ...(command?.durationMs == null ? {} : { durationMilliseconds: command.durationMs }),
+        ...(resultLine === '' ? {} : { resultLine }),
+        ...(command?.status === 'declined' || nativeActivity?.approvalDecision?.outcome === 'deny'
+          ? { status: 'denied' }
+          : {}),
+      };
+    }
     if (entry.name.replace('__', ':') === 'codex:delegate' && entry.state === 'done') {
       return { ...facts, resultLine: '' };
     }
@@ -2478,6 +2511,7 @@
     await resolveBureauReview({
       id,
       decision,
+      decisionSurface: 'chat',
       ...(reason === '' ? {} : { reason }),
       ...(remember ? { remember: true } : {}),
     });

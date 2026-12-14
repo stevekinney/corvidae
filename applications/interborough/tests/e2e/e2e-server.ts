@@ -802,7 +802,8 @@ const [
 // The barrier's control: the one route a spec uses to learn that a run is waiting and to let it
 // go. It binds loopback only and exists in this process alone, never in the host. The journey's
 // host holds its runs on a barrier of its own, under `/journey`.
-let codexChatHost: Promise<Host> | undefined;
+let codexChatHost: ReturnType<typeof startCodexChatHost> | undefined;
+let codexRestartHost: ReturnType<typeof startCodexChatHost> | undefined;
 let cancellationRequests = 0;
 let qualificationReleased = false;
 let qualificationStarted = false;
@@ -843,6 +844,19 @@ const barrierControl = Bun.serve({
       GET: async () => {
         codexChatHost ??= startCodexChatHost(buildDirectory);
         const { url } = await codexChatHost;
+        return Response.json({ origin: url.origin });
+      },
+    },
+    '/codex-chat/restartable': {
+      GET: async () => {
+        codexRestartHost ??= startCodexChatHost(buildDirectory, true);
+        const { url } = await codexRestartHost;
+        return Response.json({ origin: url.origin });
+      },
+      POST: async () => {
+        const fixture = await codexRestartHost;
+        if (fixture === undefined) return new Response('Start the fixture first', { status: 409 });
+        const url = await fixture.restart();
         return Response.json({ origin: url.origin });
       },
     },
@@ -929,6 +943,10 @@ reportStartupPhase('all-fixtures-ready');
 async function shutDown(): Promise<void> {
   await barrierControl.stop(true);
   await codexChatHost?.then(
+    (started) => started.close(),
+    () => undefined,
+  );
+  await codexRestartHost?.then(
     (started) => started.close(),
     () => undefined,
   );

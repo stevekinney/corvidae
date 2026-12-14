@@ -38,6 +38,8 @@ export interface ChildApprovalRequest {
   readonly rememberScope?: ChildApprovalRememberScope | undefined;
   /** The question shown to the person. */
   readonly prompt: string;
+  /** When the external runtime first parked this request. */
+  readonly requestedAt?: number | undefined;
   /** Aborting it closes the review: the child no longer waits for an answer. */
   readonly signal: AbortSignal;
   /** The remote request stays pending when the local host disconnects. */
@@ -52,9 +54,14 @@ export type ChildApprovalOutcome = 'approve' | 'deny' | 'closed';
 
 /** The operator's decision and the reason for a denial, when supplied. */
 export type ChildApprovalDecision =
-  | { readonly outcome: 'approve'; readonly remember?: true }
+  | ({ readonly outcome: 'approve'; readonly remember?: true } & ChildApprovalReceipt)
   | { readonly outcome: 'closed' }
-  | { readonly outcome: 'deny'; readonly reason?: string };
+  | ({ readonly outcome: 'deny'; readonly reason?: string } & ChildApprovalReceipt);
+
+interface ChildApprovalReceipt {
+  readonly decisionSurface?: 'chat' | 'reviews';
+  readonly decidedAt?: number;
+}
 
 /**
  * Where a child run's approval becomes a review. `request` resolves once the review is decided or

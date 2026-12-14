@@ -1039,6 +1039,14 @@ describe('external approval recovery', () => {
       if (turn.input.checkpoint === undefined)
         throw new Error('The original turn cannot checkpoint.');
       const reviewId = `child-approval:${task.id}:${task.id}:original-native-request`;
+      turn.emit({ type: 'message', text: 'I will check the existing notes.' });
+      await waitUntil(
+        async () => {
+          const rows = await transcript(first, task.contextId);
+          return rows.some(([, , text]) => text === 'I will check the existing notes.');
+        },
+        { message: 'the finished step is stored before approval' },
+      );
       await turn.input.checkpoint(checkpoint);
       void approvalRequest(turn.input);
       await waitUntil(() => first.reviews.list().some((review) => review.id === reviewId), {
@@ -1092,6 +1100,11 @@ describe('external approval recovery', () => {
       await settled(next, task.id);
       expect(await next.tasks.get(task.id)).toMatchObject({ status: 'completed' });
       expect(await next.reviews.get(reviewId)).toMatchObject({ status: 'denied' });
+      const rows = await transcript(next, task.contextId);
+      expect(rows.filter(([, role]) => role === 'assistant').map(([, , text]) => text)).toEqual([
+        'I will check the existing notes.',
+        'Continued from the original approval.',
+      ]);
       turn.finish();
     });
   }

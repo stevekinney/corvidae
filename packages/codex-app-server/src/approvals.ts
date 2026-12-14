@@ -29,6 +29,8 @@ type MaybePromise<Value> = Value | Promise<Value>;
  * not allow is declined too, and reported through the diagnostics hook.
  */
 export interface CodexApprovalHandlers {
+  /** Notifies the caller when the server consumes an approval answer. */
+  readonly resolved?: (requestId: ApprovalContext['requestId']) => void;
   readonly commandExecution?: (
     params: CommandExecutionRequestApprovalParams,
     context: ApprovalContext,

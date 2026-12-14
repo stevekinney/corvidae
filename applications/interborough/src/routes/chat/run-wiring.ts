@@ -676,7 +676,10 @@ function approvalDeadlinesOf(interrupts: readonly Interrupt[]): ApprovalDeadline
 /** The questions among `interrupts`, as the page shows them. */
 function humanRequestsOf(interrupts: readonly Interrupt[]): HumanRequest[] {
   return interrupts
-    .filter((interrupt) => interrupt.reason === 'human-wait')
+    .filter(
+      (interrupt) =>
+        interrupt.reason === 'human-wait' && !interrupt.id.startsWith('child-approval:'),
+    )
     .map((interrupt) => {
       const schema = answerSchemaOf(interrupt);
       return {

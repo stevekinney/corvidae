@@ -15,6 +15,7 @@
     "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts"
   },
   "dependencies": {
+    "smol-toml": "catalog:",
     "ws": "catalog:"
   },
   "devDependencies": {

@@ -384,7 +384,14 @@
     outcome = undefined;
     resolvingChild = true;
     try {
-      await resolveBureauReview({ id: review.id, decision, ...(reason === '' ? {} : { reason }) });
+      await resolveBureauReview({
+        id: review.id,
+        decision,
+        ...(reason === '' ? {} : { reason }),
+        ...(review.kind === 'human-wait' && review.child?.protocol === 'codex'
+          ? { decisionSurface: 'reviews' }
+          : {}),
+      });
       onDone();
       host.invalidate(['bureau.reviews.list']);
     } catch (error) {

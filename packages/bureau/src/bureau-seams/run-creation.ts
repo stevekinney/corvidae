@@ -474,10 +474,9 @@ export function createRunCreation<D extends AgentDefinitions>(
       externalTurn.claim(sessionId, runId);
       const fresh = await peers.loadConversation(sessionId);
       const previousRun = fresh.session?.metadata['lastRunId'];
-      if (
-        typeof previousRun === 'string' &&
-        (await core.tasks.hasExternalCheckpoint(previousRun))
-      ) {
+      const previousTask =
+        typeof previousRun === 'string' ? await core.tasks.record(previousRun) : undefined;
+      if (previousTask?.externalCheckpoint !== undefined && previousTask.settled === undefined) {
         throw new BureauError('The previous turn is waiting to be restored.', 'CONFLICT');
       }
       return { ...fresh, state: savedRunnerState(fresh.session?.metadata, externalRunner) };
@@ -502,13 +501,18 @@ export function createRunCreation<D extends AgentDefinitions>(
       readonly message: ExternalActiveRunOptions['message'] | undefined;
       /** The text the start was made with, for a start that carries no message of its own. */
       readonly fallbackMessage: ExternalActiveRunOptions['message'];
+      readonly conversation: Conversation;
       readonly runSessionInputGate: ExternalActiveRunOptions['sessionInput'];
     },
   ): ActiveRun {
     const { runSessionInputGate, fallbackMessage, message, ...options } = turn;
-    const runId = options.runId;
+    const { runId, sessionId } = options;
+    const baseHistory = options.conversation.current;
     const detaching =
-      runId === undefined || externalRunner.resumeTurn === undefined || runtime.kv === undefined
+      runId === undefined ||
+      sessionId === undefined ||
+      externalRunner.resumeTurn === undefined ||
+      runtime.kv === undefined
         ? undefined
         : new AbortController();
     const activeRun = createExternalActiveRun(externalRunner, {
@@ -519,13 +523,36 @@ export function createRunCreation<D extends AgentDefinitions>(
       ...(runtime.durable === undefined
         ? {}
         : { checkpointStore: runtime.durable.checkpointStore }),
-      ...(detaching === undefined || runId === undefined
+      ...(detaching === undefined || runId === undefined || sessionId === undefined
         ? {}
         : {
             detaching: detaching.signal,
-            async onCheckpoint(checkpoint: JSONValue) {
-              await core.tasks.saveExternalCheckpoint(runId, checkpoint);
-              core.detachableExternalRuns.set(activeRun, detaching);
+            async onProgress(state: JSONValue | undefined, conversation: Conversation) {
+              const incarnation = runSessionIncarnations.get(runId);
+              if (incarnation === undefined) return;
+              await peers.saveSession(
+                sessionId,
+                conversation,
+                runnerStateMetadata(externalRunner, state),
+                options.agentName,
+                baseHistory,
+                incarnation,
+                undefined,
+                true,
+                (current) => {
+                  if (current?.metadata['lastRunId'] !== runId) {
+                    throw new BureauError('The external run is no longer current.', 'CONFLICT');
+                  }
+                },
+              );
+            },
+            async onCheckpoint(state: JSONValue | undefined, nextStep: number) {
+              await core.tasks.saveExternalCheckpoint(
+                runId,
+                state === undefined ? undefined : { state, nextStep },
+              );
+              if (state === undefined) core.detachableExternalRuns.delete(activeRun);
+              else core.detachableExternalRuns.set(activeRun, detaching);
             },
           }),
       runtime: runtimeServices,
@@ -574,9 +601,16 @@ export function createRunCreation<D extends AgentDefinitions>(
     lease: { readonly key: string; readonly expected: string | null },
   ): Promise<'recovered' | 'lost-race' | 'not-applicable'> {
     const { taskId: runId, contextId: sessionId, agentName, owner, externalCheckpoint } = record;
-    if (record.external !== true || agentName === null || externalCheckpoint === undefined) {
+    if (
+      record.external !== true ||
+      agentName === null ||
+      typeof externalCheckpoint !== 'object' ||
+      externalCheckpoint === null ||
+      !Object.hasOwn(externalCheckpoint, 'state') ||
+      !Number.isSafeInteger(externalCheckpoint.nextStep) ||
+      externalCheckpoint.nextStep < 1
+    )
       return 'not-applicable';
-    }
 
     using externalTurn = holdExternalTurnSlot();
     if (core.runAdmissionClosed || externalTurnSlots().has(sessionId)) return 'lost-race';
@@ -609,7 +643,8 @@ export function createRunCreation<D extends AgentDefinitions>(
       fallbackMessage: '',
       conversation,
       state: lastState,
-      recoveryCheckpoint: externalCheckpoint,
+      recoveryCheckpoint: externalCheckpoint.state,
+      firstStep: externalCheckpoint.nextStep,
       onState: (state) => {
         lastState = state;
       },

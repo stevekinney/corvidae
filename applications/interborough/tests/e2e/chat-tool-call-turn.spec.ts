@@ -518,6 +518,51 @@ for (const width of [375, 1280]) {
     await expect(transcript.getByText('{"decision":"decline"}')).toBeVisible();
 
     await expect(stop).toBeHidden();
+    await send('approve-command');
+    const commandApproval = page.getByRole('alert').filter({ hasText: 'Run rm -rf build?' });
+    await expect(
+      commandApproval.getByRole('checkbox', {
+        name: 'Allow rm for the rest of this chat',
+      }),
+    ).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex command approval',
+      source: SOURCE,
+    });
+    await commandApproval.getByRole('button', { name: 'Add note' }).click();
+    await commandApproval.getByRole('textbox', { name: 'Note' }).fill('Keep the existing build.');
+    await commandApproval.getByRole('button', { name: 'Deny', exact: true }).click();
+    await expect(
+      transcript.getByText(
+        'steered:Approval denied. The operator’s reason: Keep the existing build.',
+      ),
+    ).toBeVisible();
+
+    await expect(stop).toBeHidden();
+    await send('approve-command');
+    await commandApproval
+      .getByRole('checkbox', { name: 'Allow rm for the rest of this chat' })
+      .check();
+    await commandApproval.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(transcript.getByText('{"decision":"acceptForSession"}')).toBeVisible();
+
+    await expect(stop).toBeHidden();
+    await send('run-command-slow');
+    await expect(transcript.getByText('Running printf ready', { exact: true })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex command running',
+      source: SOURCE,
+    });
+    await expect(transcript.getByText('exit 0', { exact: true })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex command completed',
+      source: SOURCE,
+    });
+
+    await expect(stop).toBeHidden();
     await send('hold');
     await expect(stop).toBeVisible();
     await send('Use the latest notes.');
@@ -552,3 +597,54 @@ for (const width of [375, 1280]) {
     await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
   });
 }
+
+test('restores a waiting Codex approval in Chat and Reviews after restart', async ({
+  page,
+  request,
+}) => {
+  test.slow();
+  const endpoint = `${E2E_BARRIER_URL}/codex-chat/restartable`;
+  const prepared = await request.get(endpoint);
+  expect(prepared.ok()).toBe(true);
+  const { origin } = (await prepared.json()) as { origin: string };
+  await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+  const composer = page.getByRole('textbox').last();
+  await composer.fill('approve-command');
+  await composer.press('Enter');
+  await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
+  const chatUrl = page.url();
+  const approval = page.getByRole('alert').filter({ hasText: 'Run rm -rf build?' });
+  const reviewLink = approval.getByRole('link', { name: 'Review in deck' });
+  await expect(reviewLink).toBeVisible();
+  const reviewAddress = await reviewLink.getAttribute('href');
+  expect(reviewAddress).toMatch(/\/reviews\?review=bureau(?:%3A|:)/);
+
+  await page.goto('about:blank');
+  const restarted = await request.post(endpoint);
+  expect(restarted.ok()).toBe(true);
+  await page.goto(chatUrl);
+  await expect(approval).toBeVisible();
+  await expect(page.getByText('Answer below', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Waiting for approval', { exact: true })).toBeVisible();
+  await expect(reviewLink).toHaveAttribute('href', reviewAddress ?? '');
+  await captureForDesignReview(page, {
+    route: '/chats/:chat',
+    state: 'direct codex approval restored after restart',
+    source: SOURCE,
+  });
+  await reviewLink.click();
+  await expect(page).toHaveURL(/\/reviews\?review=/);
+  const review = page.getByRole('region', { name: 'Review' });
+  await expect(review.getByRole('heading', { name: 'Run rm -rf build?' })).toBeVisible();
+  await captureForDesignReview(page, {
+    route: '/reviews',
+    state: 'direct codex review restored after restart',
+    source: SOURCE,
+  });
+  await review.getByRole('button', { name: 'Deny', exact: true }).click();
+  await page.goto(chatUrl);
+  await expect(approval).toBeHidden();
+  const transcript = page.getByRole('log', { name: 'Messages' });
+  await expect(transcript.getByText('{"decision":"decline"}')).toBeVisible();
+  await expect(transcript.getByText(/Denied by you in Reviews/)).toBeVisible();
+});

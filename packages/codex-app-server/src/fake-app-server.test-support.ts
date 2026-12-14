@@ -2,6 +2,7 @@ import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { LineSplitter } from './line-splitter.ts';
 import { fakeSwitches, reportedEnvironment } from './test-environment-configuration.ts';
@@ -10,6 +11,8 @@ import { PINNED_CODEX_VERSION } from './version.ts';
 export interface FakeAppServerOptions {
   /** The release the fake reports in `userAgent`. */
   readonly version?: string;
+  /** Keeps a pending request when a new test socket initializes. */
+  readonly reconnectable?: boolean;
   /** Called with each method the fake receives, in order. */
   readonly onReceived?: (method: string) => void;
   /** Methods that are received and logged but never answered. */
@@ -52,6 +55,7 @@ export class FakeAppServer {
   readonly #output: Writable;
   readonly #options: FakeAppServerOptions;
   readonly #answers = new Map<number, (message: Message) => void>();
+  readonly #pendingRequests = new Map<number, Message>();
   #initializeCount = 0;
   #nextThread = 1;
   #nextTurn = 1;
@@ -123,7 +127,7 @@ export class FakeAppServer {
           return;
         }
         this.#initializeCount += 1;
-        if (this.#initializeCount > 1) {
+        if (this.#initializeCount > 1 && this.#options.reconnectable !== true) {
           this.send({ id, error: { code: -32600, message: 'Already initialized' } });
           return;
         }
@@ -160,6 +164,9 @@ export class FakeAppServer {
           return;
         }
         this.#reply(id, this.#session(String(params['threadId']), null));
+        if (this.#options.reconnectable === true && params['excludeTurns'] === false) {
+          for (const request of this.#pendingRequests.values()) this.send(request);
+        }
         return;
       case 'account/read':
         // With a credential in the environment, Codex reports no account and wants no login.
@@ -254,7 +261,17 @@ export class FakeAppServer {
 
   #session(threadId: string, forkedFromId: string | null): Message {
     return {
-      thread: { id: threadId, forkedFromId, preview: '', cwd: '/fake', cliVersion: 'fake' },
+      thread: {
+        id: threadId,
+        forkedFromId,
+        preview: '',
+        cwd: '/fake',
+        cliVersion: 'fake',
+        turns:
+          this.#active?.threadId === threadId
+            ? [this.#turn(this.#active.turnId, 'inProgress')]
+            : [],
+      },
       model: 'fake-model',
       modelProvider: 'fake',
       cwd: '/fake',
@@ -338,8 +355,57 @@ export class FakeAppServer {
       return;
     }
     if (text === 'hold') return;
-    if (text === 'approve-command' || text === 'approve-file') {
+    if (text === 'run-command-slow') {
+      const item = {
+        id: `command-${turn.turnId}`,
+        type: 'commandExecution',
+        command: 'printf ready',
+        cwd: this.#options.home ?? process.cwd(),
+        commandActions: [],
+        status: 'inProgress',
+        exitCode: null,
+        durationMs: null,
+        aggregatedOutput: null,
+      };
+      this.#notify('item/started', { threadId, turnId: turn.turnId, item });
+      await delay(3_000);
+      if (this.#active !== turn) return;
+      this.#notify('item/completed', {
+        threadId,
+        turnId: turn.turnId,
+        item: {
+          ...item,
+          status: 'completed',
+          exitCode: 0,
+          durationMs: 3_000,
+          aggregatedOutput: 'Fixture command output',
+        },
+      });
+      this.#agentMessage(turn, 'command-answer', 'The command finished.');
+    } else if (text === 'approve-command' || text === 'approve-file') {
       const decision = await this.#askApproval(turn, text === 'approve-command');
+      if (text === 'approve-command') {
+        const outcome: unknown =
+          typeof decision === 'object' && decision !== null
+            ? Reflect.get(decision, 'decision')
+            : undefined;
+        const approved = outcome === 'accept' || outcome === 'acceptForSession';
+        this.#notify('item/completed', {
+          threadId,
+          turnId: turn.turnId,
+          item: {
+            id: `approval-${turn.turnId}`,
+            type: 'commandExecution',
+            command: 'rm -rf build',
+            cwd: this.#options.home ?? process.cwd(),
+            commandActions: [],
+            status: approved ? 'completed' : 'declined',
+            exitCode: approved ? 0 : null,
+            durationMs: approved ? 25 : null,
+            aggregatedOutput: null,
+          },
+        });
+      }
       for (const [index, message] of turn.steered.entries()) {
         this.#agentMessage(turn, `steer-item-${index}`, `steered:${message}`);
       }
@@ -355,12 +421,14 @@ export class FakeAppServer {
     return new Promise((resolve) => {
       this.#answers.set(requestId, (response) => {
         this.#answers.delete(requestId);
+        this.#pendingRequests.delete(requestId);
+        this.#notify('serverRequest/resolved', { threadId: turn.threadId, requestId });
         resolve(response['result'] ?? response['error']);
       });
       const common = {
         threadId: turn.threadId,
         turnId: turn.turnId,
-        itemId: 'approval-item',
+        itemId: `approval-${turn.turnId}`,
         startedAtMs: 0,
       };
       if (!command) {
@@ -390,25 +458,27 @@ export class FakeAppServer {
           ],
         });
       }
-      this.send(
-        command
-          ? {
-              id: requestId,
-              method: 'item/commandExecution/requestApproval',
-              params: {
-                ...common,
-                kind: 'command',
-                environmentId: null,
-                command: 'rm -rf build',
-                proposedExecpolicyAmendment: ['rm', '-rf', 'build'],
-              },
-            }
-          : {
-              id: requestId,
-              method: 'item/fileChange/requestApproval',
-              params: { ...common, reason: 'write outside the workspace' },
+      const request = command
+        ? {
+            id: requestId,
+            method: 'item/commandExecution/requestApproval',
+            params: {
+              ...common,
+              kind: 'command',
+              environmentId: null,
+              command: 'rm -rf build',
+              cwd: this.#options.home ?? process.cwd(),
+              reason: 'Clear the generated build before rebuilding.',
+              proposedExecpolicyAmendment: ['rm', '-rf', 'build'],
             },
-      );
+          }
+        : {
+            id: requestId,
+            method: 'item/fileChange/requestApproval',
+            params: { ...common, reason: 'write outside the workspace' },
+          };
+      this.#pendingRequests.set(requestId, request);
+      this.send(request);
     });
   }
 

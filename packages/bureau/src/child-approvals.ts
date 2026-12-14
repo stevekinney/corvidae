@@ -60,6 +60,7 @@ export type ChildApprovalsDependencies = {
     decision: ResolveReviewInput['decision'],
     principal: string,
     reason: string | undefined,
+    surface: ResolveReviewInput['decisionSurface'],
   ) => Promise<void>;
   /** Records the closing of a review nobody answered: its `canceled` audit entry and live event. */
   readonly recordClosed: (review: PendingHumanWaitReview) => Promise<void>;
@@ -114,6 +115,8 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
       throw dependencies.createError(`Review "${id}" is already open.`, 'BAD_REQUEST');
     }
     const parent = dependencies.parentOf(input.parentRunId);
+    const now = dependencies.now();
+    const requestedAt = input.requestedAt;
     const review: PendingHumanWaitReview = {
       kind: 'human-wait',
       id,
@@ -133,7 +136,10 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
         ...(input.reason === undefined ? {} : { reason: input.reason }),
         ...(input.rememberScope === undefined ? {} : { rememberScope: input.rememberScope }),
       },
-      requestedAt: dependencies.now(),
+      requestedAt:
+        requestedAt !== undefined && Number.isFinite(requestedAt) && requestedAt > 0
+          ? Math.min(requestedAt, now)
+          : now,
       ageMilliseconds: 0,
       status: 'pending',
     };
@@ -194,6 +200,7 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
         input.decision,
         input.principal,
         input.reason,
+        input.decisionSurface,
       );
     } catch (error) {
       entry.state = 'pending';
@@ -202,10 +209,18 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
       throw error;
     }
     open.delete(input.id);
+    const receipt =
+      input.decisionSurface === undefined
+        ? {}
+        : { decisionSurface: input.decisionSurface, decidedAt: dependencies.now() };
     entry.settle(
       input.decision === 'approve'
-        ? { outcome: 'approve', ...(input.remember === true ? { remember: true } : {}) }
-        : { outcome: 'deny', ...(input.reason === undefined ? {} : { reason: input.reason }) },
+        ? { outcome: 'approve', ...receipt, ...(input.remember === true ? { remember: true } : {}) }
+        : {
+            outcome: 'deny',
+            ...receipt,
+            ...(input.reason === undefined ? {} : { reason: input.reason }),
+          },
     );
     return { id: input.id, kind: 'human-wait', decision: input.decision };
   }

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
+import { parse, stringify } from 'smol-toml';
 
 import { CodexAppServerClient, type CodexAppServerOptions } from './client.ts';
 import {
@@ -114,12 +115,20 @@ export async function connectManagedCodex(
   }
   if (mode === 'start') {
     const configPath = join(home, 'config.toml');
-    const currentConfig = await readPrivateFile(configPath);
-    if (currentConfig !== undefined && !currentConfig.startsWith(CONFIG_MARKER)) {
+    const currentConfig = (await readPrivateFile(configPath)) ?? '';
+    // Earlier Interborough versions let Codex write project trust into this home.
+    // Carry it forward without inheriting arbitrary server or credential configuration.
+    const configured = parse(currentConfig);
+    if (
+      !currentConfig.startsWith(CONFIG_MARKER) &&
+      Object.keys(configured).some((key) => key !== 'projects')
+    ) {
       throw new CodexStartError(
         'The Codex daemon home already has a config file that Interborough does not manage.',
       );
     }
+    const projects = configured['projects'];
+    const projectConfig = projects === undefined ? '' : stringify({ projects });
     const daemonSettings = join(home, 'app-server-daemon');
     await mkdir(daemonSettings, { recursive: true, mode: 0o700 });
     await writePrivateFile(
@@ -136,8 +145,10 @@ export async function connectManagedCodex(
       [
         CONFIG_MARKER.trimEnd(),
         'approval_policy = "on-request"',
+        'analytics.enabled = false',
         ...providerConfig,
         'shell_environment_policy.exclude = ["ACCESS_TOKEN", "OPENAI_API_KEY"]',
+        projectConfig,
         '',
       ].join('\n'),
     );

@@ -339,7 +339,12 @@ export interface TaskRecord {
    * rule, because nothing says whose it is.
    */
   readonly ownerProcess?: string | undefined;
-  readonly externalCheckpoint?: JSONValue | undefined;
+  readonly externalCheckpoint?:
+    | {
+        readonly state: JSONValue;
+        readonly nextStep: number;
+      }
+    | undefined;
   /**
    * COR-1987 — when the run said it would wake, if it parked on a `scheduleWakeup` and has not
    * since parked on something else: epoch milliseconds, as the run's own `schedule.wakeup` record
@@ -923,8 +928,10 @@ export interface TaskRegistry {
    * changed between the reads and the write (worth judging again); or `'not-applicable'` when the
    * task is gone, already settled, unreadable or owned by another process (nothing to judge).
    */
-  hasExternalCheckpoint(taskId: string): Promise<boolean>;
-  saveExternalCheckpoint(taskId: string, checkpoint: JSONValue): Promise<void>;
+  saveExternalCheckpoint(
+    taskId: string,
+    checkpoint: TaskRecord['externalCheckpoint'],
+  ): Promise<void>;
   claimExternalTask(
     record: TaskRecord,
     lease: { readonly key: string; readonly expected: string | null },
@@ -2647,11 +2654,6 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         await yieldToPortableEventLoop();
       }
       await this.flush();
-    },
-
-    async hasExternalCheckpoint(taskId) {
-      const record = await read(taskId);
-      return record?.externalCheckpoint !== undefined && record.settled === undefined;
     },
 
     async saveExternalCheckpoint(taskId, externalCheckpoint) {

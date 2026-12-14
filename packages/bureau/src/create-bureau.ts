@@ -4844,7 +4844,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         }),
       );
     },
-    recordDecision: async (review, decision, principal, reason) => {
+    recordDecision: async (review, decision, principal, reason, surface) => {
       // COR-1622: a close follows the request it closes in the history.
       await fireReviewSeeds.pending(review.runId);
       const audit = buildReviewDecisionAuditRecord(
@@ -4855,6 +4855,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         [],
         undefined,
         await ownerForRecord(review.runId),
+        surface,
       );
       await auditTrailInstance?.record(audit);
       await recordResolvedReviewBestEffort(audit);
