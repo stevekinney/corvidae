@@ -47,8 +47,10 @@ export type ChildApprovalsDependencies = {
     readonly sessionId?: string | undefined;
     readonly agentName?: string | undefined;
   };
+  /** The owner of the run, whom the live `review.requested` event names. */
+  readonly ownerOf: (runId: string) => Promise<string>;
   /** Tells whoever follows the parent that a person is asked. */
-  readonly announce: (review: PendingHumanWaitReview) => void;
+  readonly announce: (review: PendingHumanWaitReview, owner: string) => void;
   /**
    * Records a decision: its audit entry, its resolved-review record and its live event. Throws when
    * the decision could not be recorded, which leaves the review pending.
@@ -92,14 +94,24 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
     return entry === undefined ? undefined : aged(entry.review);
   }
 
-  function request(input: ChildApprovalRequest): Promise<ChildApprovalOutcome> {
+  async function request(input: ChildApprovalRequest): Promise<ChildApprovalOutcome> {
     // A child that no longer waits has nothing to ask a person.
-    if (input.signal.aborted) return Promise.resolve('closed');
+    if (input.signal.aborted) return 'closed';
+    if (input.parentRunId === '') {
+      throw dependencies.createError(
+        'A child approval needs the run that started the child.',
+        'BAD_REQUEST',
+      );
+    }
     const id = childApprovalReviewId(input);
     if (open.has(id)) {
-      return Promise.reject(
-        dependencies.createError(`Review "${id}" is already open.`, 'BAD_REQUEST'),
-      );
+      throw dependencies.createError(`Review "${id}" is already open.`, 'BAD_REQUEST');
+    }
+    const owner = await dependencies.ownerOf(input.parentRunId);
+    if (input.signal.aborted) return 'closed';
+    // Read again after the await: another request may have taken the id meanwhile.
+    if (open.has(id)) {
+      throw dependencies.createError(`Review "${id}" is already open.`, 'BAD_REQUEST');
     }
     const parent = dependencies.parentOf(input.parentRunId);
     const review: PendingHumanWaitReview = {
@@ -144,7 +156,7 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
       };
       open.set(id, entry);
       input.signal.addEventListener('abort', close, { once: true });
-      dependencies.announce(review);
+      dependencies.announce(review, owner);
     });
   }
 

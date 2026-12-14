@@ -173,6 +173,40 @@ describe('a child run approval is a human-wait review of the parent run', () => 
     await promise;
   });
 
+  it('announces the review to the parent run owner, and refuses a request with no parent run or an id already open', async () => {
+    const parent = await bureauWithParentRun();
+    const announced: Array<{ reviewId: string; runId: string; principal: string }> = [];
+    parent.bureau.addEventListener('review.requested', (event) => {
+      announced.push({
+        reviewId: event.reviewId,
+        runId: event.runId,
+        principal: event.principal,
+      });
+    });
+    const { promise } = ask(parent, approvalRequest(parent));
+    await waitUntil(() => childReviews(parent).length === 1, { message: 'the review to list' });
+
+    expect(announced.filter((entry) => entry.reviewId.startsWith('child-approval:'))).toEqual([
+      { reviewId: reviewIdOf(parent), runId: parent.parentRunId, principal: OWNER },
+    ]);
+    expect(
+      await rejectionOf(parent.bureau.childApprovals.request(approvalRequest(parent))),
+    ).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(
+      await rejectionOf(
+        parent.bureau.childApprovals.request(approvalRequest(parent, { parentRunId: '' })),
+      ),
+    ).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(childReviews(parent)).toHaveLength(1);
+
+    await parent.bureau.reviews.resolve({
+      id: reviewIdOf(parent),
+      decision: 'deny',
+      principal: OWNER,
+    });
+    await promise;
+  });
+
   it('names no command, directory or reason the child did not give', async () => {
     const parent = await bureauWithParentRun();
     const { promise } = ask(

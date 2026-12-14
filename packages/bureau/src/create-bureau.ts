@@ -4831,9 +4831,10 @@ async function constructBureau<const D extends AgentDefinitions>(
         agentName: runAttribution.get(runId)?.agentName,
       };
     },
-    announce: (review) => {
+    ownerOf: ownerForRecord,
+    announce: (review, owner) => {
       emitter.dispatch(
-        new ReviewRequestedEvent(review.id, review.runId, ANONYMOUS_LOCAL_OWNER, 'human-wait', {
+        new ReviewRequestedEvent(review.id, review.runId, owner, 'human-wait', {
           signalName: review.signalName,
         }),
       );
