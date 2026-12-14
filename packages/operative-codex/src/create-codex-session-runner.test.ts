@@ -1,0 +1,165 @@
+import type { CodexTurnEvent, CodexTurnResult } from '@lostgradient/codex-app-server';
+import type { ExternalTurnInput } from '@lostgradient/operative';
+import { describe, expect, test } from 'bun:test';
+import { Conversation } from 'conversationalist';
+
+import {
+  createCodexSessionRunner,
+  type CodexSessionRunnerOptions,
+} from './create-codex-session-runner.ts';
+
+const agentReply: CodexTurnEvent = {
+  method: 'item/completed',
+  params: {
+    threadId: 'thread-1',
+    turnId: 'turn-1',
+    completedAtMs: 1,
+    item: {
+      type: 'agentMessage',
+      id: 'reply-1',
+      text: 'Ready.',
+      phase: null,
+      memoryCitation: null,
+      moderation: null,
+      delivery: null,
+      questions: null,
+    },
+  },
+};
+
+function completed(): CodexTurnResult {
+  return {
+    status: 'completed',
+    turn: {
+      id: 'turn-1',
+      rootTurnId: null,
+      items: [],
+      itemsView: 'full',
+      status: 'completed',
+      error: null,
+      startedAt: null,
+      completedAt: null,
+      durationMs: null,
+    },
+  };
+}
+
+function input(overrides: Partial<ExternalTurnInput> = {}): ExternalTurnInput {
+  return {
+    runId: 'run',
+    sessionId: 'context',
+    message: 'Check the changelog.',
+    history: new Conversation().current,
+    state: undefined,
+    approvals: { request: async () => 'deny' },
+    claimInput: async () => [],
+    signal: new AbortController().signal,
+    ...overrides,
+  };
+}
+
+function harness() {
+  const calls: string[][] = [];
+  const steerReceived = Promise.withResolvers<void>();
+  const start: NonNullable<CodexSessionRunnerOptions['start']> = async (options) => {
+    calls.push(['client', options.codexHome ?? 'missing']);
+    const done = Promise.withResolvers<CodexTurnResult>();
+    const thread = {
+      id: 'thread-1',
+      async startTurn(message: unknown) {
+        calls.push(['turn', String(message)]);
+        return {
+          id: 'turn-1',
+          result: done.promise,
+          async steer(message: unknown) {
+            calls.push(['steer', String(message)]);
+            steerReceived.resolve();
+          },
+          async interrupt() {
+            calls.push(['interrupt']);
+            steerReceived.resolve();
+          },
+          async *[Symbol.asyncIterator]() {
+            await steerReceived.promise;
+            yield agentReply;
+            done.resolve(completed());
+          },
+        };
+      },
+    };
+    return {
+      startThread: async () => {
+        calls.push(['start']);
+        return thread;
+      },
+      resumeThread: async (id: string) => {
+        calls.push(['resume', id]);
+        return thread;
+      },
+      close: async () => {
+        calls.push(['close']);
+      },
+    };
+  };
+  const runner = () =>
+    createCodexSessionRunner({
+      directory: '/workspace',
+      model: 'gpt-5',
+      client: { codexHome: '/codex-home' },
+      start,
+    });
+  return { calls, runner };
+}
+
+describe('Codex session runner', () => {
+  test('saves the thread, steers the live turn, and reopens it with a new client', async () => {
+    const { calls, runner } = harness();
+    const first = await Array.fromAsync(
+      runner().runTurn(
+        input({
+          claimInput: async () => ['Read the current entry only.'],
+        }),
+      ),
+    );
+    expect(first).toEqual([
+      { type: 'state', state: { threadId: 'thread-1' } },
+      { type: 'message', text: 'Ready.' },
+      { type: 'state', state: { threadId: 'thread-1', lastTurnId: 'turn-1' } },
+    ]);
+    const finalState = first.at(-1);
+    if (finalState?.type !== 'state') throw new Error('Missing Codex thread state');
+    await Array.fromAsync(runner().runTurn(input({ state: finalState.state })));
+    expect(calls).toEqual([
+      ['client', '/codex-home'],
+      ['start'],
+      ['turn', 'Check the changelog.'],
+      ['steer', 'Read the current entry only.'],
+      ['close'],
+      ['client', '/codex-home'],
+      ['resume', 'thread-1'],
+      ['turn', 'Check the changelog.'],
+      ['close'],
+    ]);
+  });
+
+  test('cancels an admitted turn before closing the App Server', async () => {
+    const { calls, runner } = harness();
+    const abort = new AbortController();
+    const entered = Promise.withResolvers<void>();
+    const result = Array.fromAsync(
+      runner().runTurn(
+        input({
+          signal: abort.signal,
+          claimInput: async () => {
+            entered.resolve();
+            return [];
+          },
+        }),
+      ),
+    );
+    await entered.promise;
+    abort.abort();
+    await result;
+    expect(calls.slice(-2)).toEqual([['interrupt'], ['close']]);
+  });
+});
