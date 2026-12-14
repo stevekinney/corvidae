@@ -274,6 +274,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   // What the host knows now, in memory: the saved account's session and the last list.
   let session: Session | undefined;
+  let signedOut = false;
   let models: readonly OpenAIPlanModel[] | undefined;
   let freshness = new Date(now()).toISOString();
   type Pending = {
@@ -346,6 +347,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     try {
       const pointer = await readPointer();
       session = pointer === undefined ? undefined : await signIn.getSession(pointer.clientId);
+      signedOut = pointer?.signedOut === true;
     } catch {
       session = undefined;
     }
@@ -601,9 +603,8 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
           signedIn: false,
           models: [],
         };
-      const pointer = await readPointer();
       const current = await loadSession();
-      const visible = pointer?.signedOut === true ? undefined : current;
+      const visible = signedOut ? undefined : current;
       const attempt =
         pending === undefined ? lastAttempt : { id: pending.id, outcome: 'pending' as const };
       return {
@@ -654,6 +655,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
           rows: models.map((model) => planRow(model, signedIn, freshness)),
           secretKey: undefined,
           signedIn,
+          showModelsWhenUnavailable: !signedOut && session?.signedIn === false,
         },
       ];
     },

@@ -29,10 +29,14 @@ export async function getChatgptConnection(signal?: AbortSignal): Promise<Chatgp
   return statusSchema.parse(await request(PATH, signal === undefined ? {} : { signal }));
 }
 
-async function startChatgptSignIn() {
+async function signInAddress(attemptId?: string) {
   const start = z
     .object({ authorizationUrl: z.url(), attemptId: z.string() })
-    .parse(await request(`${PATH}/sign-in`, { method: 'POST' }));
+    .parse(
+      await (attemptId === undefined
+        ? request(`${PATH}/sign-in`, { method: 'POST' })
+        : request(`${PATH}/sign-in?${new URLSearchParams({ attempt: attemptId })}`)),
+    );
   const url = new URL(start.authorizationUrl);
   if (url.origin !== 'https://auth.openai.com' || url.pathname !== '/api/accounts/authorize') {
     throw new Error('The host returned an unexpected ChatGPT sign-in address.');
@@ -55,13 +59,13 @@ export async function signOutOfChatgpt() {
 }
 
 /** Opens a browser tab before awaiting the host, preserving the click's popup permission. */
-export async function openChatgptSignIn() {
+export async function openChatgptSignIn(attemptId?: string) {
   const browser = window.open('about:blank', '_blank');
   if (browser === null)
     throw new Error('Allow Interborough to open a browser tab, then try again.');
   browser.opener = null;
   try {
-    const started = await startChatgptSignIn();
+    const started = await signInAddress(attemptId);
     browser.location.replace(started.authorizationUrl);
     return started;
   } catch (error) {

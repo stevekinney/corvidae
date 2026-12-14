@@ -133,6 +133,7 @@
       return {
         value: keyOf(choice),
         label: reason === '' ? label : `${label} (${reason})`,
+        ...(choice.provider === 'chatgpt' ? { group: 'OpenAI' } : {}),
         ...(reason === '' ? {} : { disabled: true }),
       };
     }),

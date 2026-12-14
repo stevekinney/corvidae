@@ -122,6 +122,7 @@ A recent-activity summary on an overview page is a `GroupedList` of these rows: 
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `actionsTogether` | `boolean` | no | — | Keep related actions on one line in a narrow row, allowing their labels to wrap. |
 | `arriving` | `boolean` | no | `false` | Fades the row in over the fast duration when it is drawn, for a row that has just arrived in a live list. With reduced motion it appears at once. |
 | `chevron` | `boolean` | no | — | Draws a trailing chevron. Left unset, a row with `href` draws one. |
 | `chevronColumn` | `boolean` | no | `false` | Keeps the chevron's column on a row that draws no chevron, as reserved space at the end of its content at every width, so the trailing values that share their title's first line end on one edge in a list that mixes linked and unlinked rows. |

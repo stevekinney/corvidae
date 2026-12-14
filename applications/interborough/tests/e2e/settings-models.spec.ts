@@ -1344,6 +1344,17 @@ test.describe('ChatGPT plan in Models settings', () => {
           };
           return route.fulfill({ json: {} });
         }
+        if (route.request().method() === 'GET') {
+          expect(new URL(route.request().url()).searchParams.get('attempt')).toBe(
+            state.attempt?.id,
+          );
+          return route.fulfill({
+            json: {
+              attemptId: state.attempt?.id,
+              authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?fixture=true',
+            },
+          });
+        }
         const attemptId = `fixture-attempt-${String(++attemptNumber)}`;
         state = { ...state, pending: true, attempt: { id: attemptId, outcome: 'pending' } };
         return route.fulfill({
@@ -1374,6 +1385,13 @@ test.describe('ChatGPT plan in Models settings', () => {
         state: 'chatgpt-signing-in',
         source: SOURCE,
       });
+      await page.reload();
+      await expect(row).toContainText('Waiting for you to sign in in your browser');
+      const reopenPopup = page.waitForEvent('popup');
+      await row.getByRole('button', { name: 'Open the sign-in page again' }).click();
+      const reopened = await reopenPopup;
+      await expect(reopened).toHaveURL(popup.url());
+      await reopened.close();
       await row.getByRole('button', { name: 'Cancel' }).click();
       await expect(signIn).toBeEnabled();
       await popup.close();
@@ -1430,4 +1448,28 @@ test.describe('ChatGPT plan in Models settings', () => {
       await expect(signIn).toBeEnabled();
     });
   }
+});
+
+test('shows ChatGPT as unavailable on a remote home', async ({ page }) => {
+  await page.route('**/host/chatgpt', (route) =>
+    route.fulfill({
+      json: { available: false, reason: 'deployment', signedIn: false, pending: false, models: [] },
+    }),
+  );
+  await page.route('**/host/providers', async (route) => {
+    const response = await route.fetch();
+    const body: unknown = await response.json();
+    if (typeof body !== 'object' || body === null) return route.fulfill({ response });
+    return route.fulfill({
+      response,
+      json: { ...body, lockReason: 'deployment', credentialLockReason: 'deployment' },
+    });
+  });
+  await open(page, E2E_SHOWCASE_URL);
+  const row = providerRow(page, 'openai');
+  await expect(row.getByRole('button', { name: 'Continue with ChatGPT' })).toBeDisabled();
+  await expect(row.getByRole('button', { name: 'Use an API key' })).toBeDisabled();
+  await expect(row).toContainText('it is unavailable on this host.');
+  await expect(page.getByTestId('providers-locked')).toBeVisible();
+  await captureAtEveryWidth(page, 'chatgpt-remote');
 });

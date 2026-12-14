@@ -25,7 +25,7 @@
   }
 
   let { hasKey, locked, openKey }: Props = $props();
-  let active = $state<{ id: string; url: string }>();
+  let active = $state<string>();
   let busy = $state(false);
   let failure = $state('');
 
@@ -60,7 +60,7 @@
     const attempt = current?.attempt;
     const started = active;
     if (started === undefined || current?.pending === true) return;
-    if (attempt?.id !== started.id) return;
+    if (attempt === undefined || attempt.id !== started) return;
     untrack(() => {
       active = undefined;
       if (attempt.outcome === 'completed') {
@@ -79,7 +79,7 @@
     busy = true;
     try {
       const started = await openChatgptSignIn();
-      active = { id: started.attemptId, url: started.authorizationUrl };
+      active = started.attemptId;
       await connection.refetch();
     } catch {
       failure = 'ChatGPT sign-in didn’t finish. Try again.';
@@ -88,8 +88,19 @@
     }
   }
 
+  async function reopen(): Promise<void> {
+    const attemptId = active ?? current?.attempt?.id;
+    if (busy || attemptId === undefined) return;
+    try {
+      await openChatgptSignIn(attemptId);
+    } catch {
+      failure = 'ChatGPT sign-in didn’t finish. Try again.';
+      await connection.refetch();
+    }
+  }
+
   async function cancel(): Promise<void> {
-    const attemptId = active?.id ?? current?.attempt?.id;
+    const attemptId = active ?? current?.attempt?.id;
     if (busy || attemptId === undefined) return;
     busy = true;
     try {
@@ -148,10 +159,8 @@
       return [
         {
           label: 'Open the sign-in page again',
-          disabled: active === undefined || busy,
-          onclick: () => {
-            if (active !== undefined) window.open(active.url, '_blank', 'noopener,noreferrer');
-          },
+          disabled: busy,
+          onclick: () => void reopen(),
         },
         { label: 'Cancel', changes: true, disabled: busy, onclick: () => void cancel() },
       ];
