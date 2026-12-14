@@ -2,7 +2,7 @@
  * COR-3126 AC1, AC2 and AC4: what a ChatGPT plan request carries (its own token, and only what the
  * plan endpoint takes), the model list, and the fake's refusals of what the endpoint refuses.
  */
-import { createToolbox, createTool } from 'armorer';
+import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { Conversation } from 'conversationalist';
 import { z } from 'zod';
@@ -150,13 +150,13 @@ describe('the plan request (AC2)', () => {
           name: 'find',
           description: 'Find a record by its ID.',
           input: z.strictObject({ id: z.string() }),
-          execute: ({ id }) => id,
+          execute: ({ id }) => Promise.resolve(id),
         }),
         createTool({
           name: 'save',
           description: 'Save the named values.',
           input: z.object({ values: z.record(z.string(), z.string()) }),
-          execute: ({ values }) => Object.keys(values),
+          execute: ({ values }) => Promise.resolve(Object.keys(values)),
         }),
       ]);
 

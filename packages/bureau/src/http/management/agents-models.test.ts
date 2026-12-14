@@ -53,7 +53,13 @@ function agents() {
 
 type ModelsResult = {
   selectable: boolean;
-  models: Array<{ provider: string; model: string; displayName: string; denied?: true }>;
+  models: Array<{
+    provider: string;
+    model: string;
+    displayName: string;
+    denied?: true;
+    unavailable?: true;
+  }>;
   default: { provider: string; model: string } | null;
 };
 

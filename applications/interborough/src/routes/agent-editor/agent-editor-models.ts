@@ -191,6 +191,8 @@ export function modelGroups(
   const separator = kept === undefined ? -1 : kept.indexOf('/');
   const unconnected = new Map<string, ModelChoice[]>();
   for (const provider of hostProviders ?? []) {
+    // ChatGPT models already appear under OpenAI in the picker.
+    if (provider.name === 'openai' && byProvider.has('chatgpt')) continue;
     if (!provider.connected && !byProvider.has(provider.name)) unconnected.set(provider.name, []);
   }
   if (kept !== undefined && separator > 0) {
