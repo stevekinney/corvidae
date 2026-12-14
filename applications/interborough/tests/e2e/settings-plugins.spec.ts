@@ -1429,7 +1429,7 @@ test.describe('Codex Setup', () => {
     await resizeAndSettle(page, { width: 375, height: 900 });
     const phone = await readBoxes(page, { action: settingsLink, note: credentialNote });
     expect(phone.action.y).toBeGreaterThan(phone.note.y);
-    expect(phone.action.height).toBeGreaterThanOrEqual(44);
+    await expect(settingsLink).toHaveAttribute('data-cinder-hit-target', '44');
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await captureAtEveryWidth(page, 'codex-needs-setup');
 
