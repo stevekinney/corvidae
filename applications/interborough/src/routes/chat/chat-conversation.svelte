@@ -234,7 +234,12 @@
   } from './tool-call-host-facts.ts';
   import CodexChatApproval from './codex-chat-approval.svelte';
   import { codexActivity, codexToolArguments, codexToolResult } from './codex-tool-activity.ts';
-  import { hasLiveCodexChild, stoppedRunIdOf, withChildReviewNotes } from './event-notes.ts';
+  import {
+    FOLLOW_UP_METADATA_KEY,
+    hasLiveCodexChild,
+    stoppedRunIdOf,
+    withChildReviewNotes,
+  } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
   import { settledStatusWord } from './session-groups.ts';
   import { lapsedChats } from './lapsed-chats.svelte.ts';
@@ -3049,6 +3054,9 @@
       {announcement}
     </VisuallyHidden>
     {#snippet regenerationStatus({ message }: ChatRowContext)}
+      {#if codexAgent && message.role === 'user' && message.metadata['_deliveryStatus'] !== 'failed' && (message.metadata[FOLLOW_UP_METADATA_KEY] === true || typeof message.metadata['sessionInputId'] === 'string')}
+        <span class="weft-chat-live-follow-up">Sent while {agentShown} was working</span>
+      {/if}
       {#if session.regeneration?.messageId === message.id}
         <Alert variant={session.regeneration.status === 'failed' ? 'danger' : 'info'}>
           <p class="weft-chat-approval__title">
@@ -3574,6 +3582,11 @@
 </div>
 
 <style>
+  .weft-chat-live-follow-up {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
   .weft-chat-codex-diff-label {
     display: flex;
     flex-wrap: wrap;
