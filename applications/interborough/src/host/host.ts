@@ -234,6 +234,7 @@ import {
 } from './instance-record.ts';
 import { resolveLaunchCommand } from './launch-command.ts';
 import {
+  canStoreLocalCredential,
   claimWorkspaceBinding,
   createAgentSource,
   createGuardrailSource,
@@ -1341,9 +1342,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // The ChatGPT plan (COR-3127): the credential is the host's, sealed with the answer key in the
     // home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees a token.
     const chatgptPlan = createChatgptPlan({
-      available:
-        bungalow.configurationWriteCapability === 'writable' &&
-        localDatabaseHome(bungalow.database, databaseKinds) !== undefined,
+      available: canStoreLocalCredential(bungalow, databaseKinds),
       store: createChatgptCredentialStore({ bungalow, keys: answerKeys, workspaceSecrets }),
       ...options.chatgptPlan,
     });

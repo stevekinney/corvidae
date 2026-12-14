@@ -318,6 +318,17 @@ export function localDatabaseHome(
   return databaseKindOf(database, kinds).localHome(database);
 }
 
+/** Whether the host can keep a renewable credential in a local home. */
+export function canStoreLocalCredential(
+  bungalow: Pick<Bungalow, 'database' | 'configurationWriteCapability'>,
+  kinds: DatabaseKinds,
+): boolean {
+  return (
+    bungalow.configurationWriteCapability === 'writable' &&
+    localDatabaseHome(bungalow.database, kinds) !== undefined
+  );
+}
+
 /** The local directory that holds `content`, or `undefined` when it is not on this machine. */
 export function localContentDirectory(
   content: ContentLocation,

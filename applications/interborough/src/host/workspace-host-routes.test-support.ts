@@ -110,6 +110,7 @@ export async function exerciseAdministratorRoutes(
       { key: 'PUT /host/catalog', path: '/host/catalog', body: { edits: [] } },
       { key: 'POST /host/providers/reload', path: '/host/providers/reload' },
       { key: 'GET /host/chatgpt', path: '/host/chatgpt' },
+      { key: 'GET /host/chatgpt/sign-in', path: '/host/chatgpt/sign-in' },
       { key: 'DELETE /host/chatgpt/sign-in', path: '/host/chatgpt/sign-in' },
       { key: 'POST /host/chatgpt/sign-in', path: '/host/chatgpt/sign-in' },
       { key: 'DELETE /host/chatgpt', path: '/host/chatgpt' },

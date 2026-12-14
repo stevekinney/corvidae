@@ -76,7 +76,7 @@ async function respond(
 
 /** The routes to merge into the host's `routes`. Each runs the guard first. */
 export function chatgptRoutes(
-  plan: Pick<ChatgptPlan, 'status' | 'startSignIn' | 'cancelSignIn' | 'signOut'>,
+  plan: Pick<ChatgptPlan, 'status' | 'startSignIn' | 'signInPage' | 'cancelSignIn' | 'signOut'>,
   refuse: Refuse,
   log?: (message: string) => void,
 ) {
@@ -88,6 +88,17 @@ export function chatgptRoutes(
         refuse(request) ?? respond(() => plan.signOut(), 'DELETE', HOST_CHATGPT_ROUTE, log),
     },
     [HOST_CHATGPT_SIGN_IN_ROUTE]: {
+      GET: (request: Request) =>
+        refuse(request) ??
+        respond(
+          async () => {
+            const attempt = new URL(request.url).searchParams.get('attempt');
+            return attempt === null ? null : plan.signInPage(attempt);
+          },
+          'GET',
+          HOST_CHATGPT_SIGN_IN_ROUTE,
+          log,
+        ),
       DELETE: (request: Request) =>
         refuse(request) ??
         respond(
