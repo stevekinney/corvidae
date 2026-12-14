@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { seedSampleWorld } from './sample-world-seed.ts';
+import { SAMPLE_WORLD_TIMES, seedSampleWorld } from './sample-world-seed.ts';
 
 test('replaying a seed preserves its stable manifest', async () => {
   const root = await mkdtemp(join(tmpdir(), 'sample-world-replay-'));
@@ -54,6 +54,7 @@ test('replaying a seed preserves its stable manifest', async () => {
       expect.objectContaining({
         id: 'sample-chat-release-helper-held',
         agentName: 'demo:release-helper',
+        date: new Date(SAMPLE_WORLD_TIMES.releaseAsked).toISOString().slice(0, 16),
         roles: ['user'],
       }),
     );

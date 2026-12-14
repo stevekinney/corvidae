@@ -126,7 +126,9 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
     threads.push(thread);
     await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Two sections of my notes.');
     await page.goto(`/chats/${thread}`);
-    await expect(page.getByText(PLAN_LIMIT_PARTIAL_REPLY, { exact: true })).toBeVisible();
+    const messages = page.getByRole('log', { name: 'Messages' });
+    const partial = messages.getByText(PLAN_LIMIT_PARTIAL_REPLY, { exact: true });
+    await expect(partial).toBeVisible();
     const failure = page.getByRole('note', { name: 'Your ChatGPT plan reached its usage limit' });
     await expect(failure).toContainText('This answer is incomplete.');
     await expect(failure).toContainText('Retry keeps what was written so far.');
@@ -137,8 +139,10 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
       source: 'failure-explanation-chat.spec.ts',
     });
     await failure.getByRole('button', { name: 'Retry', exact: true }).click();
-    await expect(page.getByText(PLAN_LIMIT_RETRIED_REPLY, { exact: true })).toBeVisible();
-    await expect(page.getByText(PLAN_LIMIT_PARTIAL_REPLY, { exact: true })).toHaveCount(1);
+    const retryReply = messages.getByText(PLAN_LIMIT_RETRIED_REPLY, { exact: true });
+    await expect(retryReply).toHaveCount(1);
+    await expect(retryReply).toBeVisible();
+    await expect(partial).toHaveCount(1);
   });
 
   test('the ineligible ChatGPT plan failure names the affected account and links to model settings', async ({
@@ -209,7 +213,8 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
       );
     await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Two sections with an expired account.');
     await page.goto(`/chats/${thread}`);
-    const partial = page.getByText(PLAN_LIMIT_PARTIAL_REPLY, { exact: true });
+    const messages = page.getByRole('log', { name: 'Messages' });
+    const partial = messages.getByText(PLAN_LIMIT_PARTIAL_REPLY, { exact: true });
     await expect(partial).toBeVisible();
     const failure = page.getByRole('note', { name: 'Your ChatGPT sign-in expired' });
     await expect(failure).toContainText('This answer is incomplete.');
@@ -235,7 +240,9 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
     const retry = failure.getByRole('button', { name: 'Retry', exact: true });
     await expect(retry).toBeEnabled();
     await retry.click();
-    await expect(page.getByText(PLAN_LIMIT_RETRIED_REPLY, { exact: true })).toBeVisible();
+    const retryReply = messages.getByText(PLAN_LIMIT_RETRIED_REPLY, { exact: true });
+    await expect(retryReply).toHaveCount(1);
+    await expect(retryReply).toBeVisible();
     await expect(partial).toHaveCount(1);
     await expect(page).toHaveURL(new RegExp(`/chats/${thread}$`));
     await signInPage.close();
