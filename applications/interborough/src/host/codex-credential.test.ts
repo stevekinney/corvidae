@@ -1,0 +1,31 @@
+import { expect, test } from 'bun:test';
+
+import type { ChatgptPlan } from './chatgpt-plan.ts';
+import { createCodexHost } from './codex-host.ts';
+
+test('Codex changes from ChatGPT billing to a saved key only after sign-out', async () => {
+  let plan: Awaited<ReturnType<ChatgptPlan['status']>> = {
+    available: true,
+    pending: false,
+    signedIn: true,
+    planUse: 'granted',
+    models: [],
+  };
+  const codex = createCodexHost({
+    home: '/codex-test',
+    plan: {
+      status: async () => plan,
+      accessToken: async () => 'fixture-plan-token',
+    },
+    readOpenAIKey: async () => 'fixture-api-key',
+    bureau: () => undefined,
+  });
+
+  expect((await codex.status()).billing).toBe('plan-token');
+  plan = { ...plan, signedIn: false };
+  expect(await codex.status()).toMatchObject({ billing: undefined, planNeedsAttention: true });
+  plan = { ...plan, planUse: 'not_granted' };
+  expect((await codex.status()).billing).toBeUndefined();
+  plan = { available: true, pending: false, signedIn: false, models: [] };
+  expect((await codex.status()).billing).toBe('api-key');
+});

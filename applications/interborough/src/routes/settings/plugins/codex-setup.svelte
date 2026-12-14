@@ -84,6 +84,8 @@
           {#if setup.hasApiKey}The saved API key is used only if you sign out.{/if}
         {:else if setup.billing === 'api-key'}
           Runs on your OpenAI API key.
+        {:else if setup.planNeedsAttention && setup.hasApiKey}
+          Check your ChatGPT sign-in, or sign out to use the saved OpenAI API key.
         {:else}
           Sign in with ChatGPT or save an OpenAI API key.
         {/if}

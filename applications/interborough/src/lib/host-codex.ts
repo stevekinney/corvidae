@@ -8,6 +8,7 @@ const schema = z.object({
   installing: z.boolean().optional(),
   email: z.string().optional(),
   hasApiKey: z.boolean().optional(),
+  planNeedsAttention: z.boolean().optional(),
 });
 
 export type CodexSetup = z.infer<typeof schema>;
