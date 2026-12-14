@@ -215,7 +215,8 @@ export function createCodexHost(options: CodexHostOptions) {
         client: { codexHome },
         async start(configuration) {
           await mkdir(codexHome, { recursive: true, mode: 0o700 });
-          return (await startClient(configuration, billedTo)).client;
+          const { client } = await startClient(configuration, billedTo);
+          return client;
         },
       }),
     };

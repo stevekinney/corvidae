@@ -842,7 +842,8 @@ const barrierControl = Bun.serve({
     '/codex-chat/origin': {
       GET: async () => {
         codexChatHost ??= startCodexChatHost(join(scratch, 'codex-chat-home'), buildDirectory);
-        return Response.json({ origin: (await codexChatHost).url.origin });
+        const { url } = await codexChatHost;
+        return Response.json({ origin: url.origin });
       },
     },
     '/chat-proof/waiting': {
