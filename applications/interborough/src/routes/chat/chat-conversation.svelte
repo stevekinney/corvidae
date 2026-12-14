@@ -3272,6 +3272,7 @@
                     </Button>
                   {:else if early.recovery.action !== undefined}
                     <Button
+                      data-changes
                       variant="secondary"
                       size="sm"
                       disabled={early.recovery.action.disabled ?? false}
@@ -3282,6 +3283,7 @@
                   {/if}
                   {#if !early.recovery.hideRetry}
                     <Button
+                      data-changes
                       variant="secondary"
                       size="sm"
                       disabled={!session.canRetryTurn}

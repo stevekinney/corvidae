@@ -1190,7 +1190,19 @@
 {#snippet failedTurnAction()}
   <span class="chat-turn-actions">
     {#if turn.kind === 'failed' && turn.recovery?.action !== undefined}
-      <Button size="sm" variant="secondary" {...turn.recovery.action} />
+      {@const action = turn.recovery.action}
+      {#if action.href !== undefined}
+        <Button size="sm" variant="secondary" href={action.href} label={action.label} />
+      {:else}
+        <Button
+          data-changes
+          size="sm"
+          variant="secondary"
+          disabled={action.disabled ?? false}
+          onclick={action.onclick}
+          label={action.label}
+        />
+      {/if}
     {:else if turn.kind === 'failed' && turn.explanationLink !== undefined}
       <Link color="inherit" underline="always" data-chat-note-link href={turn.explanationLink.href}>
         {turn.explanationLink.label}

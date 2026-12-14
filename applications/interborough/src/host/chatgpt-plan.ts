@@ -62,7 +62,7 @@ import {
 
 import type { GenerateResponse } from '@lostgradient/operative';
 
-import { CHATGPT_RUN_FAILURE } from '../lib/chatgpt-run-failure.ts';
+import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 
 import type { HostContributedProvider } from './provider-manager.ts';
 
