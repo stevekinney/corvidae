@@ -1,34 +1,34 @@
 {
   "issue": "COR-3132",
   "branch": "cor-3132",
-  "checkedAt": "7c34c0412fe6154b06b9e982fee2cccd5b2de04b",
+  "checkedAt": "8989e01bed27359c09326df8c196df9f69653704",
   "briefVersion": "a5365c55cbf6",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/operative-codex/src/codex-delegation.test.ts: refuses an unnamed directory, one client/thread/turn, child registration, journal before turn, progress and items, 200-item cap, review per approval request"
+      "evidence": "codex-delegation.test.ts: refusal, one client/thread/turn, registration, journal, progress, 200-item cap, reviews per approval request, bounded interrupt wait"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "codex-delegation.test.ts: one test per row (approve accept, deny decline, close cancel, completed message and changed files)"
+      "evidence": "codex-delegation.test.ts one test per row; rows 4 and 8 accepted as proven across two packages (fake gate in operative-codex, pending and canceled review in bureau child-approvals.test.ts)"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "codex-delegation.test.ts outcome matrix (approved, denied, never answered, cancelled mid-turn, before turn, during start, abortChild, process exit, restart replay, mismatch, busy directory) plus packages/bureau/src/child-approvals.test.ts for the review sides (16 tests)"
+      "evidence": "codex-delegation.test.ts outcome matrix incl. interrupt never answered with and without a pending review; bureau child-approvals.test.ts review sides"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "child-approvals.test.ts: id, runId, sessionId and agentName equal to the parent's own review, signalName, prompt, child fields; owner rule over HTTP (another key 404); wire golden, MCP snapshot and bureau-sdk regenerated"
+      "evidence": "child-approvals.test.ts shape, pendingOf, owner rule over HTTP; child-approvals-resumed-call.test.ts proves a call resumed after its tool approval carries parentRunId"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "grep: no @lostgradient/bureau or operative import in packages/codex-app-server/src; no operative-codex or codex-app-server literal in packages/bureau/src or package.json"
+      "evidence": "greps: no bureau or operative import in codex-app-server; no codex literal in bureau src or package.json"
     },
     {
       "id": "AC6",
