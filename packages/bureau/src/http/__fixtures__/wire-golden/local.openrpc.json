@@ -16376,6 +16376,10 @@
                 }
               ]
             },
+            "runtime": {
+              "const": "codex",
+              "type": "string"
+            },
             "source": {
               "enum": [
                 "code",
@@ -16620,6 +16624,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "runtime": {
+                    "const": "codex",
+                    "type": "string"
                   },
                   "source": {
                     "enum": [

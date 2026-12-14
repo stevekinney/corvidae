@@ -50,6 +50,7 @@
     Banner,
     Button,
     Chip,
+    CodeBlock,
     ConfirmDialog,
     EmptyState,
     Link,
@@ -225,6 +226,7 @@
     toolCallFacts,
     withoutNamedFacts,
   } from './tool-call-host-facts.ts';
+  import { codexActivity } from './codex-tool-activity.ts';
   import { stoppedRunIdOf } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
   import { settledStatusWord } from './session-groups.ts';
@@ -1969,6 +1971,28 @@
   );
   /** The call's sentence on the timeline, in the tense the call is in. */
   function describeCall(call: ToolCall, result?: ToolResult): ToolCallPresentation {
+    const argument = call.arguments;
+    if (call.name === 'codex:command' && typeof argument?.['command'] === 'string') {
+      if (result === undefined)
+        return { verb: 'Running', detail: argument['command'], kind: 'execute', tense: 'present' };
+      const activity = codexActivity(call.name, result);
+      const exit = activity?.kind === 'command' ? activity.exitCode : null;
+      return {
+        verb: 'Ran',
+        detail: exit === null ? argument['command'] : `${argument['command']}, exit ${exit}`,
+        kind: 'execute',
+        tense: 'past',
+      };
+    }
+    if (call.name === 'codex:file-change' && Array.isArray(argument?.['paths'])) {
+      const paths = argument['paths'].filter((path): path is string => typeof path === 'string');
+      return {
+        verb: result === undefined ? 'Editing' : 'Edited',
+        detail: paths.length === 1 ? (paths[0] ?? 'a file') : `${paths.length} files`,
+        kind: 'write',
+        tense: result === undefined ? 'present' : 'past',
+      };
+    }
     const entry = entriesByCall.get(call.id);
     return describeToolCall(
       call,
@@ -2011,7 +2035,8 @@
     return toolCallFacts(entry, {
       decisions: decisionContext,
       opensPanel:
-        chatToolPanelFor(entry) !== undefined && structuredResultText(entry) !== undefined,
+        codexActivity(entry.name, entry.result) !== undefined ||
+        (chatToolPanelFor(entry) !== undefined && structuredResultText(entry) !== undefined),
       startedAt: session.callStarts.get(callId),
       retryable:
         group !== undefined && retryMessageForFailedStep(group.entries, callId) !== undefined,
@@ -2723,7 +2748,19 @@
   {@const entry = entriesByCall.get(pair.call.id)}
   {@const panel = entry === undefined ? undefined : chatToolPanelFor(entry)}
   {@const resultText = entry === undefined ? undefined : structuredResultText(entry)}
-  {#if entry !== undefined && panel !== undefined && entry.state === 'done' && resultText !== undefined}
+  {@const codex = codexActivity(pair.call.name, pair.result)}
+  {#if codex?.kind === 'command'}
+    <div class="weft-chat-codex-output">
+      <CodeBlock code={codex.output} />
+    </div>
+  {:else if codex?.kind === 'files'}
+    {#each codex.changes as change (change.path)}
+      <div class="weft-chat-codex-output">
+        <code>{change.path}</code>
+        <CodeBlock code={change.diff} language="diff" languageLabelVisible={false} lineNumbers />
+      </div>
+    {/each}
+  {:else if entry !== undefined && panel !== undefined && entry.state === 'done' && resultText !== undefined}
     {@const loadResource = () => loadPluginApp(panel.plugin, panel.app)}
     {@const onToolCall = pluginToolCaller(panel.plugin, panel.app)}
     <McpApp
@@ -3414,3 +3451,12 @@
     />
   {/if}
 </div>
+
+<style>
+  .weft-chat-codex-output {
+    min-inline-size: 0;
+    max-block-size: 16rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+</style>
