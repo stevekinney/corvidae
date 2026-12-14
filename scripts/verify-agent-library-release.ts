@@ -1373,8 +1373,8 @@ try {
       'private' in manifest ||
       JSON.stringify(Object.keys(manifest['exports'] as object)) !==
         JSON.stringify(['.', './loopback-listener', './testing']) ||
-      Object.keys((manifest['dependencies'] ?? {}) as object).length > 0 ||
-      Object.keys((manifest['peerDependencies'] ?? {}) as object).length > 0
+      Object.keys(Object(manifest['dependencies'])).length > 0 ||
+      Object.keys(Object(manifest['peerDependencies'])).length > 0
     ) {
       throw new Error('The installed sign-in manifest is not the one the release promises');
     }
@@ -1383,7 +1383,8 @@ try {
       (file) =>
         /\.(test|test-support|workerd-suite)\./u.test(file) || file.startsWith('dist/internal/'),
     );
-    if (stray.length > 0) throw new Error(`The sign-in package ships test files: ${stray.join(', ')}`);
+    if (stray.length > 0)
+      throw new Error(`The sign-in package ships test files: ${stray.join(', ')}`);
 
     // Each entry loads in its own module, under Node and then Bun: the root and `./testing` build a
     // sign-in whose `fetch` is never called, and the listener starts and closes.
@@ -1437,7 +1438,8 @@ try {
       throw new Error(browser.logs.map((log) => log.message).join('\n'));
     }
     for (const output of browser.outputs) {
-      if ((await output.text()).includes('node:http')) {
+      const text = await output.text();
+      if (text.includes('node:http')) {
         throw new Error('The sign-in root or testing entry pulls in node:http');
       }
     }
@@ -1464,7 +1466,10 @@ try {
     try {
       const answer = await withWorker(
         { entry: join(realConsumer, 'worker.ts') },
-        async ({ dispatchFetch }) => (await dispatchFetch('https://example.test/')).json(),
+        async ({ dispatchFetch }) => {
+          const response = await dispatchFetch('https://example.test/');
+          return response.json();
+        },
       );
       if (JSON.stringify(answer) !== JSON.stringify({ signIn: 'function', store: 'function' })) {
         throw new Error(`The Worker did not load the sign-in entries: ${JSON.stringify(answer)}`);

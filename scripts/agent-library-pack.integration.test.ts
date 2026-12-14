@@ -54,7 +54,9 @@ const packs = [
   },
 ];
 
-async function run(command: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+async function run(
+  command: string[],
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   const child = spawnWithHangGuard(command, {
     cwd: repositoryRoot,
     stdout: 'pipe',
