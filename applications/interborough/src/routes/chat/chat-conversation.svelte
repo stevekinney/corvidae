@@ -2073,9 +2073,13 @@
     };
   }
   /** What the page knows of one call beyond its messages: where the page reads it differently, the clock its time ran on, and where its answer lives. */
-  function factsOf(callId: string): ToolCallHostFacts | undefined {
+  function factsOf(
+    callId: string,
+    pair?: { readonly call: ToolCall },
+  ): ToolCallHostFacts | undefined {
     const entry = entriesByCall.get(callId);
-    if (entry === undefined) return undefined;
+    if (entry === undefined)
+      return pair?.call.name === 'codex:command' ? { pinned: true } : undefined;
     const group =
       entry.state === 'failed'
         ? [...activity.groups.values()].find((candidate) =>

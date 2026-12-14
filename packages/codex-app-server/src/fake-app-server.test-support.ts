@@ -38,6 +38,7 @@ interface ActiveTurn {
   readonly threadId: string;
   readonly turnId: string;
   readonly steered: string[];
+  readonly approvalItemId: string;
 }
 
 /**
@@ -324,7 +325,12 @@ export class FakeAppServer {
 
   async #startTurn(id: number, params: Message): Promise<void> {
     const threadId = String(params['threadId']);
-    const turn: ActiveTurn = { threadId, turnId: `turn-${this.#nextTurn++}`, steered: [] };
+    const turn: ActiveTurn = {
+      threadId,
+      turnId: `turn-${this.#nextTurn++}`,
+      steered: [],
+      approvalItemId: crypto.randomUUID(),
+    };
     const input = params['input'] as { text?: string }[];
     const text = input[0]?.text ?? '';
     if (text === 'early') {
@@ -355,11 +361,12 @@ export class FakeAppServer {
       return;
     }
     if (text === 'hold') return;
-    if (text === 'run-command-slow') {
+    if (text === 'run-command-slow' || text === 'fail-command') {
+      const failed = text === 'fail-command';
       const item = {
-        id: `command-${turn.turnId}`,
+        id: crypto.randomUUID(),
         type: 'commandExecution',
-        command: 'printf ready',
+        command: failed ? 'missing-command' : 'printf ready',
         cwd: this.#options.home ?? process.cwd(),
         commandActions: [],
         status: 'inProgress',
@@ -368,20 +375,24 @@ export class FakeAppServer {
         aggregatedOutput: null,
       };
       this.#notify('item/started', { threadId, turnId: turn.turnId, item });
-      await delay(3_000);
+      if (!failed) await delay(3_000);
       if (this.#active !== turn) return;
       this.#notify('item/completed', {
         threadId,
         turnId: turn.turnId,
         item: {
           ...item,
-          status: 'completed',
-          exitCode: 0,
-          durationMs: 3_000,
-          aggregatedOutput: 'Fixture command output',
+          status: failed ? 'failed' : 'completed',
+          exitCode: failed ? null : 0,
+          durationMs: failed ? null : 3_000,
+          aggregatedOutput: failed ? 'Executable not found' : 'Fixture command output',
         },
       });
-      this.#agentMessage(turn, 'command-answer', 'The command finished.');
+      this.#agentMessage(
+        turn,
+        'command-answer',
+        failed ? 'The command failed.' : 'The command finished.',
+      );
     } else if (text === 'approve-command' || text === 'approve-file') {
       const decision = await this.#askApproval(turn, text === 'approve-command');
       if (text === 'approve-command') {
@@ -394,7 +405,7 @@ export class FakeAppServer {
           threadId,
           turnId: turn.turnId,
           item: {
-            id: `approval-${turn.turnId}`,
+            id: turn.approvalItemId,
             type: 'commandExecution',
             command: 'rm -rf build',
             cwd: this.#options.home ?? process.cwd(),
@@ -428,7 +439,7 @@ export class FakeAppServer {
       const common = {
         threadId: turn.threadId,
         turnId: turn.turnId,
-        itemId: `approval-${turn.turnId}`,
+        itemId: turn.approvalItemId,
         startedAtMs: 0,
       };
       if (!command) {

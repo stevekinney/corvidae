@@ -200,9 +200,8 @@ export function isReviewNoLongerWaiting(error: unknown): boolean {
 /**
  * Approves, denies, or rejects a review (`bureau.reviews.resolve`). A rejection needs its reason.
  * `round` is the round of the tool approval the person was shown, which fences the decision on it.
- * `remember` approves a tool approval and allows its tool for the rest of the chat; the Bureau
- * refuses it on a human wait and on a deny or reject. `decisionSurface` says where a tool approval
- * was decided; a caller that cannot say leaves it out, and the Bureau refuses it on a human wait.
+ * `remember` also allows a supported tool or native Codex action for the rest of the chat.
+ * `decisionSurface` records where an approval was decided when the caller supplies it.
  */
 export async function resolveBureauReview(
   input: {

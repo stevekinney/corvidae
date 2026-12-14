@@ -171,7 +171,7 @@
   const rows = $derived(
     pairs.map((pair, index) => {
       const presentation = describeToolCall?.(pair);
-      const facts = toolCallHost?.facts?.(pair.call.id);
+      const facts = toolCallHost?.facts?.(pair.call.id, pair);
       const questionAnswered = questionStore?.answers.has(pair.call.id) ?? false;
       // The host may say a question still waits (its result looks like a plain success); once the
       // person has answered it here, it is answered, as for any other question.

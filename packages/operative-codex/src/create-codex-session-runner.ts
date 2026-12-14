@@ -394,17 +394,9 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
               if (activity === undefined) continue;
               const decision = decisions.get(item.id);
               decisions.delete(item.id);
-              const { output } = activity;
-              if (
-                decision !== undefined &&
-                output !== null &&
-                typeof output === 'object' &&
-                !Array.isArray(output)
-              ) {
-                yield { ...activity, output: { ...output, approvalDecision: decision } };
-              } else {
-                yield activity;
-              }
+              yield decision === undefined
+                ? activity
+                : { ...activity, output: { ...activity.output, approvalDecision: decision } };
             }
           }
         }

@@ -532,6 +532,11 @@ for (const width of [375, 1280]) {
     });
     await commandApproval.getByRole('button', { name: 'Add note' }).click();
     await commandApproval.getByRole('textbox', { name: 'Note' }).fill('Keep the existing build.');
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex approval with denial note',
+      source: SOURCE,
+    });
     await commandApproval.getByRole('button', { name: 'Deny', exact: true }).click();
     await expect(
       transcript.getByText(
@@ -549,16 +554,29 @@ for (const width of [375, 1280]) {
 
     await expect(stop).toBeHidden();
     await send('run-command-slow');
-    await expect(transcript.getByText('Running printf ready', { exact: true })).toBeVisible();
+    await expect(transcript.getByRole('button', { name: /^Running printf ready/ })).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex command running',
       source: SOURCE,
     });
-    await expect(transcript.getByText('exit 0', { exact: true })).toBeVisible();
+    await expect(
+      transcript.getByRole('button', { name: /Ran printf ready.*exit 0/ }),
+    ).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex command completed',
+      source: SOURCE,
+    });
+
+    await expect(stop).toBeHidden();
+    await send('fail-command');
+    await expect(
+      transcript.getByRole('button', { name: /^Failed to run missing-command/ }),
+    ).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex command failed to start',
       source: SOURCE,
     });
 
@@ -647,4 +665,9 @@ test('restores a waiting Codex approval in Chat and Reviews after restart', asyn
   const transcript = page.getByRole('log', { name: 'Messages' });
   await expect(transcript.getByText('{"decision":"decline"}')).toBeVisible();
   await expect(transcript.getByText(/Denied by you in Reviews/)).toBeVisible();
+  await captureForDesignReview(page, {
+    route: '/chats/:chat',
+    state: 'direct codex command denied in Reviews',
+    source: SOURCE,
+  });
 });

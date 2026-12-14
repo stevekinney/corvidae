@@ -199,7 +199,7 @@
   }
   .codex-review-step__row :global(svg) {
     flex: none;
-    color: var(--cinder-text-warning);
+    color: var(--cinder-status-warning-text);
   }
   .codex-review-step__row code {
     font-family: var(--cinder-font-mono);

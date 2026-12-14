@@ -1,5 +1,5 @@
 import type { ThreadItem } from '@lostgradient/codex-app-server';
-import type { ExternalTurnEvent } from '@lostgradient/operative';
+import type { ExternalTurnEvent, JSONValue } from '@lostgradient/operative';
 
 /** The most characters one progress message holds. */
 const PROGRESS_MESSAGE_LIMIT = 500;
@@ -82,9 +82,11 @@ export function sessionToolStartOf(
 }
 
 /** Projects completed command output and patches into the host's existing tool transcript. */
-export function sessionToolOf(
-  item: ThreadItem,
-): Extract<ExternalTurnEvent, { type: 'tool' }> | undefined {
+export function sessionToolOf(item: ThreadItem):
+  | (Omit<Extract<ExternalTurnEvent, { type: 'tool' }>, 'output'> & {
+      readonly output: Record<string, JSONValue>;
+    })
+  | undefined {
   if (item.type === 'commandExecution') {
     return {
       type: 'tool',

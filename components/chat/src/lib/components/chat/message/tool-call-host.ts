@@ -87,7 +87,7 @@ export type ToolApprovalAppearance = Partial<
 /** The host's hooks into Chat's tool timeline and approvals. */
 export type ToolCallHost = {
   /** The host's facts about a call, by its id. */
-  facts?: ((toolCallId: string) => ToolCallHostFacts | undefined) | undefined;
+  facts?: ((toolCallId: string, pair?: ToolCallPair) => ToolCallHostFacts | undefined) | undefined;
   /**
    * How long the steps of a group took in all, in milliseconds, by the ids of its calls, when the
    * host reads the clock better than the sum of the steps: calls that ran together count once.
