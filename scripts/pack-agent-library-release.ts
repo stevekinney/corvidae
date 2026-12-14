@@ -43,6 +43,7 @@ const library = z
     'backchannel-svelte',
     'bungalow',
     'bureau-sdk',
+    'chatgpt-sign-in',
     'connected-apps',
     'conversationalist',
     'credentials',
@@ -164,6 +165,10 @@ const privateEntries = new Map([
         [
           '@lostgradient/backchannel',
           join(repository, 'packages/backchannel/src/index.ts'),
+        ] as const,
+        [
+          '@lostgradient/backchannel/semantic-events',
+          join(repository, 'packages/backchannel/src/semantic-events.ts'),
         ] as const,
         [
           '@lostgradient/credentials/api-key-verification',
