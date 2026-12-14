@@ -4,14 +4,12 @@
  * rejects it; this names the stray file directly.
  */
 
-import { describe, expect, it } from 'bun:test';
 import { Glob } from 'bun';
-import { join } from 'node:path';
+import { describe, expect, it } from 'bun:test';
 
 describe('the playground examples directory', () => {
   it('holds no example, because examples live in their component packages', () => {
-    const directory = join(import.meta.dir, 'examples');
-    const strays = [...new Glob('**/*.example.svelte').scanSync({ cwd: directory })];
+    const strays = [...new Glob('examples/**/*.example.svelte').scanSync({ cwd: import.meta.dir })];
 
     expect(strays).toEqual([]);
   });
