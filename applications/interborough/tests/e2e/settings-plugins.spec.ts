@@ -1385,7 +1385,7 @@ test.describe('Codex Setup', () => {
       return route.fulfill({ json: setup() });
     });
 
-    await open(page, 'codex');
+    await open(page, 'codex', 1280, E2E_BASE_URL);
     const pane = detail(page, 'codex');
     await expect(pane.getByText('Needs setup', { exact: true })).toBeVisible();
     await expect(pane.getByText('Part of Interborough, loaded at startup')).toBeVisible();
@@ -1404,7 +1404,7 @@ test.describe('Codex Setup', () => {
     await page.route('**/host/codex', (route) =>
       route.fulfill({ json: { available: false, release: '0.174.0' } }),
     );
-    await open(page, 'codex');
+    await open(page, 'codex', 1280, E2E_BASE_URL);
     const pane = detail(page, 'codex');
     await expect(pane.getByText('Unavailable', { exact: true })).toBeVisible();
     await expect(pane.getByRole('switch')).toBeDisabled();
