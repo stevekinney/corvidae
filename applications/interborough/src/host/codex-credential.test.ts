@@ -13,6 +13,7 @@ test('Codex changes from ChatGPT billing to a saved key only after sign-out', as
   };
   const codex = createCodexHost({
     home: '/codex-test',
+    enabled: () => true,
     plan: {
       status: async () => plan,
       accessToken: async () => 'fixture-plan-token',

@@ -488,6 +488,7 @@ for (const width of [375, 1280]) {
       await composer.press('Enter');
     }
 
+    const stop = page.getByRole('button', { name: 'Stop generating' });
     await send('approve-file');
     await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
     const approval = page.getByRole('alert').filter({ hasText: 'Change notes.txt?' });
@@ -506,8 +507,9 @@ for (const width of [375, 1280]) {
     await approval.getByRole('button', { name: 'Deny', exact: true }).click();
     await expect(page.getByText('{"decision":"decline"}')).toBeVisible();
 
+    await expect(stop).toBeHidden();
     await send('hold');
-    await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+    await expect(stop).toBeVisible();
     await send('Use the latest notes.');
     await expect(page.getByText('steered:Use the latest notes.')).toBeVisible();
     await expect(page.getByText('Sent while Codex Chat Proof was working')).toBeVisible();
@@ -517,8 +519,9 @@ for (const width of [375, 1280]) {
       source: SOURCE,
     });
 
+    await expect(stop).toBeHidden();
     await send('hold');
-    await page.getByRole('button', { name: 'Stop generating' }).click();
+    await stop.click();
     await expect(page.getByText('Stopped by you', { exact: true })).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats/:chat',

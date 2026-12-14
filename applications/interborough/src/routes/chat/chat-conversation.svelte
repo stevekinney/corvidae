@@ -3059,6 +3059,21 @@
       {#if codexAgent && message.role === 'user' && message.metadata['_deliveryStatus'] !== 'failed' && (message.metadata[FOLLOW_UP_METADATA_KEY] === true || typeof message.metadata['sessionInputId'] === 'string')}
         <span class="weft-chat-live-follow-up">Sent while {agentShown} was working</span>
       {/if}
+      {#if codexAgent && !endedByRestart && !runGoing && latestRunStopped === true && lastStop === undefined && shown.ids.at(-1) === message.id}
+        <Stack direction="row" align="center" wrap gap="var(--cinder-space-3)">
+          <Badge variant="neutral">Stopped by you</Badge>
+          <span>Changes {agentShown} already made stay in the folder.</span>
+          {#if !readOnly}
+            <Button
+              data-changes
+              variant="primary"
+              size="sm"
+              loading={continuingCodex}
+              onclick={() => void resumeTurn()}>Continue</Button
+            >
+          {/if}
+        </Stack>
+      {/if}
       {#if session.regeneration?.messageId === message.id}
         <Alert variant={session.regeneration.status === 'failed' ? 'danger' : 'info'}>
           <p class="weft-chat-approval__title">
