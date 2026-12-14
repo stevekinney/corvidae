@@ -129,6 +129,20 @@ export * from './create-policy-enforcement-hook';
 export { createActiveRun } from './create-run';
 export type { ActiveRun, DurableRunRouting } from './create-run';
 export {
+  OPERATIVE_EXTERNAL_RUNNER,
+  createExternalActiveRun,
+  createExternalAgent,
+} from './external-runner';
+export type {
+  CreateExternalAgentOptions,
+  ExternalActiveRunOptions,
+  ExternalAgent,
+  ExternalApprovalGate,
+  ExternalRunner,
+  ExternalTurnEvent,
+  ExternalTurnInput,
+} from './external-runner';
+export {
   EntryDeletedEvent,
   EntrySetEvent,
   ScratchpadClearedEvent,

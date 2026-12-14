@@ -1,0 +1,485 @@
+/**
+ * An agent whose turns come from a runner Operative does not drive: a protocol-neutral port an
+ * agent runtime such as Codex implements, so a host (Bureau) gives its turns the run, step and
+ * review surfaces every other run has. The runner imports Operative only; Operative imports no
+ * runner.
+ *
+ * One turn is one run. Each `message` the runner yields is one step, recorded as `step.started`,
+ * `generate.completed` and `step.completed` with an assistant row named
+ * {@link assistantMessageIdentifier}`(runId, step)`, so a client that follows the run by id finds
+ * the same rows in a later snapshot. The runner's iterator ending is `run.completed`, a throw is
+ * `run.error` and then `run.completed`, and an abort is `run.aborted`. No event type is added.
+ *
+ * @module external-runner
+ */
+
+import type { RuntimeServices } from '@lostgradient/lifecycle';
+import { CompletableEventTarget, createDefaultRuntimeServices } from '@lostgradient/lifecycle';
+import type {
+  Conversation,
+  ConversationHistory,
+  MessageInput,
+  MultiModalContent,
+} from 'conversationalist';
+import {
+  Conversation as ConversationClass,
+  isConversation,
+  withMessageId,
+} from 'conversationalist';
+
+import { appendAgentInput } from './agent-input';
+import { type AgentRun, createAgentRun } from './agent-run';
+import type { ChildApprovalGate, ChildApprovalOutcome, ChildApprovalRequest } from './child-approvals';
+import { createClosedAcknowledgement } from './closed-acknowledgement';
+import type { ActiveRun } from './create-run';
+import type { CheckpointStore } from './durable/checkpoint-store';
+import type { SessionInputDelivery, SessionInputGate, SessionInputPayload } from './durable/types';
+import { RunErrorEvent, RunStartedEvent } from './events';
+import {
+  GenerateCompletedEvent,
+  StepCompletedEvent,
+  StepStartedEvent,
+  type CombinedOperativeEventMap,
+} from './events';
+import type { RunIdentifierSeam, StallWatchdogClock } from './liveness';
+import { createActiveRunLiveness } from './liveness';
+import { createRunState } from './loop';
+import { appendFinalAssistantMessage, assistantMessageIdentifier } from './message-identifiers';
+import { makeAbortResult, makeCompletedResult, makeErrorResult } from './run-lifecycle';
+import type { RunnableAgent } from './runnable-agent';
+import type { AgentInput, AgentRunContext } from './runnable-agent';
+import { SESSION_INPUT_COMMAND_ID_METADATA_KEY, SESSION_INPUT_ID_METADATA_KEY } from './session-input-turns';
+import type { JSONValue, RunResult, StepResult } from './types';
+import { toRedactedRunResultSummary } from './types';
+
+/**
+ * The symbol an external agent carries its runner under. `Symbol.for`, so a host in another
+ * package instance finds the same key Operative attaches it under.
+ */
+export const OPERATIVE_EXTERNAL_RUNNER: unique symbol = Symbol.for(
+  '@lostgradient/operative/external-runner',
+);
+
+/** What a runner yields while it runs one turn. */
+export type ExternalTurnEvent =
+  /** A piece of the answer as it is produced. Carries no durable or wire effect. */
+  | { readonly type: 'text-delta'; readonly delta: string }
+  /** A finished answer: one step of the run. */
+  | { readonly type: 'message'; readonly text: string }
+  /** The runner's own resume state. The last one a turn yields is kept for the next turn. */
+  | { readonly type: 'state'; readonly state: JSONValue };
+
+/** Where a runner puts a question to a person. The run is its own child: ids are bound here. */
+export interface ExternalApprovalGate {
+  request(
+    input: Omit<ChildApprovalRequest, 'parentRunId' | 'childRunId'>,
+  ): Promise<ChildApprovalOutcome>;
+}
+
+/** What a runner is given to run one turn. */
+export interface ExternalTurnInput {
+  readonly runId: string;
+  readonly sessionId?: string | undefined;
+  /** The text of the user turn this run answers. */
+  readonly message: string;
+  /** The conversation as the turn begins, the user turn included. */
+  readonly history: ConversationHistory;
+  /** The `state` the runner last yielded in an earlier turn of this context, when it had any. */
+  readonly state: JSONValue | undefined;
+  readonly approvals: ExternalApprovalGate;
+  /** Input a person sent while the turn runs, as user text; each text is returned once. */
+  claimInput(): Promise<readonly string[]>;
+  /** Aborts when the turn is canceled. The runner stops and ends its iterator. */
+  readonly signal: AbortSignal;
+}
+
+/** The port an agent runtime implements to be an agent the host does not drive. */
+export interface ExternalRunner {
+  readonly name: string;
+  runTurn(input: ExternalTurnInput): AsyncIterable<ExternalTurnEvent>;
+}
+
+/** What {@link createExternalActiveRun} needs beyond the runner. */
+export interface ExternalActiveRunOptions {
+  /** The run's id; minted from the runtime when absent. */
+  readonly runId?: string | undefined;
+  readonly sessionId?: string | undefined;
+  readonly agentName?: string | undefined;
+  /** The user turn this run answers. */
+  readonly message: string;
+  /** The transcript the turn extends, the user turn included. A plain history is copied. */
+  readonly conversation: Conversation | ConversationHistory;
+  /** The runner's saved state for this context, handed to the turn. */
+  readonly state?: JSONValue | undefined;
+  /** Receives each `state` event the runner yields, as it arrives. */
+  readonly onState?: ((state: JSONValue) => void) | undefined;
+  /** Where the runner's approvals become reviews. Without one, an approval is denied. */
+  readonly approvals?: ChildApprovalGate | undefined;
+  /**
+   * Where input admitted while the turn runs is claimed. Needs {@link checkpointStore} to promote
+   * what it delivers; without both, `claimInput` returns nothing.
+   */
+  readonly sessionInput?: SessionInputGate | undefined;
+  readonly checkpointStore?: CheckpointStore | undefined;
+  readonly signal?: AbortSignal | undefined;
+  readonly runtime?: RuntimeServices | undefined;
+  readonly clock?: StallWatchdogClock | undefined;
+  readonly identifiers?: RunIdentifierSeam | undefined;
+  readonly owner?: string | undefined;
+}
+
+/** A run with nobody to ask denies what its runner asks. */
+const DENYING_APPROVALS: ChildApprovalGate = { request: async () => 'deny' };
+
+/** The text of a session input payload: its text parts, in order. */
+function textOfPayload(payload: SessionInputPayload): string {
+  if (typeof payload === 'string') return payload;
+  return payload
+    .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+    .join('\n');
+}
+
+/** A session input payload as message content, without the `citations` key a text part may hold. */
+function messageContentOf(payload: SessionInputPayload): string | MultiModalContent[] {
+  if (typeof payload === 'string') return payload;
+  return payload.map((part): MultiModalContent => {
+    if (part.type !== 'text') return part;
+    const { citations: _unusedCitations, ...text } = part;
+    return text;
+  });
+}
+
+/**
+ * Creates the {@link ActiveRun} of one external turn. Like `createActiveRun`, it returns before the
+ * turn starts: the turn begins on a later microtask, so the caller can subscribe first. `result`
+ * never rejects.
+ */
+export function createExternalActiveRun(
+  runner: ExternalRunner,
+  options: ExternalActiveRunOptions,
+): ActiveRun {
+  const runtime = options.runtime ?? createDefaultRuntimeServices();
+  const emitter = new CompletableEventTarget<CombinedOperativeEventMap>();
+  const abortController = new AbortController();
+  const signal =
+    options.signal === undefined
+      ? abortController.signal
+      : AbortSignal.any([options.signal, abortController.signal]);
+  const conversation = isConversation(options.conversation)
+    ? options.conversation
+    : new ConversationClass(structuredClone(options.conversation), { runtime });
+  const runId = options.runId ?? options.identifiers?.next() ?? runtime.identifiers.next('run');
+  const liveness = createActiveRunLiveness({
+    id: runId,
+    durability: 'process-local',
+    clock: options.clock,
+    runtime,
+    owner: options.owner,
+  });
+
+  const cleanups: (() => void)[] = [];
+  const turnEnded = new AbortController();
+  const approvalGate = options.approvals ?? DENYING_APPROVALS;
+  const approvals: ExternalApprovalGate = {
+    request: (input) =>
+      approvalGate.request({
+        ...input,
+        parentRunId: runId,
+        childRunId: runId,
+        // A question closes when the runner stops waiting for it, and when the turn is over.
+        signal: AbortSignal.any([input.signal, turnEnded.signal]),
+      }),
+  };
+
+  /** The ids of the inputs claimed since the last step began, which that step announces. */
+  let claimedInputIds: string[] = [];
+  let claiming: Promise<unknown> = Promise.resolve();
+  async function claimNow(): Promise<readonly string[]> {
+    const gate = options.sessionInput;
+    const store = options.checkpointStore;
+    const sessionId = options.sessionId;
+    if (gate === undefined || store === undefined || sessionId === undefined) return [];
+    const claimed = await gate.claimPending();
+    if (claimed.length === 0) return [];
+    const deliveries: SessionInputDelivery[] = [];
+    const texts: string[] = [];
+    for (const input of claimed) {
+      // Hidden rows count: a hidden turn still holds its command and its id.
+      const rows = conversation.getMessages({ includeHidden: true });
+      let rowId = rows.find(
+        (row) => row.metadata?.[SESSION_INPUT_COMMAND_ID_METADATA_KEY] === input.commandId,
+      )?.id;
+      if (rowId === undefined) {
+        const idIsFree = !rows.some((row) => row.id === input.id);
+        const turn: MessageInput = {
+          role: 'user',
+          content: messageContentOf(input.payload),
+          metadata: {
+            [SESSION_INPUT_ID_METADATA_KEY]: input.id,
+            [SESSION_INPUT_COMMAND_ID_METADATA_KEY]: input.commandId,
+          },
+        };
+        conversation.appendMessages(idIsFree ? withMessageId(turn, input.id) : turn);
+        rowId = conversation.getMessages().at(-1)?.id;
+      }
+      if (rowId === undefined) {
+        throw new Error(`Session input "${input.id}" was appended but no message was recorded.`);
+      }
+      deliveries.push({
+        id: input.id,
+        commandId: input.commandId,
+        sessionId,
+        deliveredAt: runtime.clock.nowISO(),
+        conversationMessageId: rowId,
+        providerTurn: runState.steps.length + 1,
+      });
+      texts.push(textOfPayload(input.payload));
+      claimedInputIds.push(input.id);
+    }
+    // The transcript and the promotion commit together, so the receipt reads `promoted` exactly
+    // when the conversation holds the turn.
+    await store.saveConversation(runId, conversation.snapshot(), { sessionId, deliveries });
+    await gate.settle(deliveries);
+    return texts;
+  }
+  /** One claim at a time, in the order the runner asked. */
+  function claimInput(): Promise<readonly string[]> {
+    const next = claiming.then(claimNow, claimNow);
+    claiming = next.catch(() => undefined);
+    return next;
+  }
+
+  const runState = createRunState();
+  let cancelRequested = false;
+
+  async function drive(): Promise<RunResult> {
+    emitter.dispatch(new RunStartedEvent(conversation));
+    let failure: { readonly error: unknown } | undefined;
+    try {
+      const turn = runner.runTurn({
+        runId,
+        ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
+        message: options.message,
+        history: structuredClone(conversation.current),
+        state: options.state,
+        approvals,
+        claimInput,
+        signal,
+      });
+      for await (const event of turn) {
+        if (event.type === 'state') options.onState?.(event.state);
+        else if (event.type === 'message') recordMessage(event.text);
+        // A `text-delta` is the same answer arriving in pieces: the `message` that follows is the step.
+      }
+    } catch (error) {
+      failure = { error };
+    } finally {
+      // The turn is over: a question nobody answered is closed.
+      turnEnded.abort();
+    }
+    // Settled after the runner's iterator ended, never on a timer: a cancel waits for the runner.
+    if (signal.aborted) {
+      const reason = typeof signal.reason === 'string' ? signal.reason : undefined;
+      return makeAbortResult(
+        runState,
+        conversation,
+        undefined,
+        emitter,
+        runState.steps.length,
+        reason,
+      );
+    }
+    if (failure !== undefined) {
+      emitter.dispatch(new RunErrorEvent(runState.steps.length, failure.error, 'generate'));
+      return makeErrorResult(
+        runState,
+        conversation,
+        undefined,
+        emitter,
+        failure.error,
+        undefined,
+        'generate',
+      );
+    }
+    return makeCompletedResult(
+      runState,
+      conversation,
+      undefined,
+      emitter,
+      'stop-condition',
+      runtime.monotonic.now(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      runtime,
+    );
+  }
+
+  /** One `message` is one step of the run. */
+  function recordMessage(text: string): void {
+    const step = runState.steps.length + 1;
+    const started = runtime.monotonic.now();
+    emitter.dispatch(new StepStartedEvent(conversation, step, claimedInputIds));
+    claimedInputIds = [];
+    liveness.recordProviderPulse({ phase: 'started' });
+    emitter.dispatch(
+      new GenerateCompletedEvent(
+        step,
+        { content: text, toolCalls: [] },
+        runtime.monotonic.now() - started,
+      ),
+    );
+    liveness.recordProviderPulse({ phase: 'completed' });
+    const messageId = assistantMessageIdentifier(runId, step);
+    appendFinalAssistantMessage(conversation, text, runId, step);
+    const parts: readonly MultiModalContent[] = text === '' ? [] : [{ type: 'text', text }];
+    const stepResult: StepResult = {
+      step,
+      runId,
+      conversation,
+      content: text,
+      parts,
+      messageId,
+      toolCalls: [],
+      results: [],
+      final: false,
+    };
+    runState.steps.push(stepResult);
+    runState.lastContent = text;
+    runState.lastParts = parts;
+    emitter.dispatch(new StepCompletedEvent(stepResult));
+  }
+
+  const result = Promise.resolve()
+    .then(drive)
+    .then(
+      (runResult) => {
+        liveness.settle(toRedactedRunResultSummary(runResult));
+        return runResult;
+      },
+      (error: unknown) => {
+        liveness.setStatus('terminal');
+        throw error;
+      },
+    )
+    .finally(complete);
+
+  function abort(reason?: string): void {
+    cancelRequested = true;
+    liveness.setStatus('aborting');
+    abortController.abort(reason);
+  }
+
+  // A cancel that arrives through the caller's own signal is a cancel like `abort()`.
+  if (signal.aborted) {
+    abort(typeof signal.reason === 'string' ? signal.reason : undefined);
+  } else {
+    const onSignalAbort = (): void => {
+      cancelRequested = true;
+      liveness.setStatus('aborting');
+    };
+    signal.addEventListener('abort', onSignalAbort, { once: true });
+    cleanups.push(() => signal.removeEventListener('abort', onSignalAbort));
+  }
+
+  function complete(): void {
+    for (const cleanup of cleanups) cleanup();
+    emitter.complete();
+  }
+
+  const closed = createClosedAcknowledgement({
+    result,
+    disqualifiesFastPath: () => cancelRequested || signal.aborted,
+    hasInFlightWork: () => false,
+    resolveOutcome: async () => ({ status: 'completed' }),
+  });
+
+  return {
+    runId,
+    result,
+    abort,
+    describeHookPlan: () => undefined,
+    closed,
+    addEventListener: emitter.addEventListener.bind(emitter),
+    removeEventListener: emitter.removeEventListener.bind(emitter),
+    on: emitter.on.bind(emitter),
+    once: emitter.once.bind(emitter),
+    subscribe: emitter.subscribe.bind(emitter),
+    events: emitter.events.bind(emitter) as ActiveRun['events'],
+    toObservable: emitter.toObservable.bind(emitter),
+    complete,
+    snapshot: () => liveness.snapshot(),
+    subscribeSnapshot: (observer, subscriptionOptions) =>
+      liveness.subscribeSnapshot(observer, subscriptionOptions),
+    [Symbol.dispose](): void {
+      abort();
+      complete();
+    },
+  };
+}
+
+/** What {@link createExternalAgent} takes. */
+export interface CreateExternalAgentOptions {
+  readonly name: string;
+  readonly description?: string | undefined;
+  readonly runner: ExternalRunner;
+}
+
+/** An agent that carries its runner under {@link OPERATIVE_EXTERNAL_RUNNER}. */
+export interface ExternalAgent extends RunnableAgent {
+  readonly [OPERATIVE_EXTERNAL_RUNNER]: ExternalRunner;
+}
+
+/** The text a standalone turn answers: the input's text, or the last user turn of a conversation. */
+function standaloneTurn(
+  input: AgentInput,
+  runtime: RuntimeServices,
+): { readonly conversation: Conversation; readonly message: string } {
+  if (typeof input === 'object' && !Array.isArray(input) && 'conversation' in input) {
+    const conversation = new ConversationClass(structuredClone(input.conversation), { runtime });
+    const lastUser = conversation.getMessages().findLast((row) => row.role === 'user');
+    const content = lastUser?.content;
+    const message =
+      typeof content === 'string'
+        ? content
+        : (content ?? [])
+            .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+            .join('\n');
+    return { conversation, message };
+  }
+  const payload = input as SessionInputPayload;
+  const conversation = new ConversationClass(undefined, { runtime });
+  appendAgentInput(conversation, payload);
+  return { conversation, message: textOfPayload(payload) };
+}
+
+/**
+ * Creates a {@link RunnableAgent} whose turns come from `options.runner`. Registered where an
+ * agent is (`createBureau({ agents })`), a host that knows the symbol runs it as a session's own
+ * run; `run()` drives one turn standalone, with nobody to answer the runner's approvals.
+ */
+export function createExternalAgent(options: CreateExternalAgentOptions): ExternalAgent {
+  const { runner } = options;
+  return {
+    name: options.name,
+    ...(options.description === undefined ? {} : { description: options.description }),
+    hasOutput: false,
+    [OPERATIVE_EXTERNAL_RUNNER]: runner,
+    run(input: AgentInput, context?: AgentRunContext): AgentRun<never, false> {
+      const runtime = createDefaultRuntimeServices();
+      const turn = standaloneTurn(input, runtime);
+      const activeRun = createExternalActiveRun(runner, {
+        runtime,
+        ...(context?.runId === undefined ? {} : { runId: context.runId }),
+        ...(context?.signal === undefined ? {} : { signal: context.signal }),
+        agentName: context?.agentName ?? options.name,
+        ...(context?.principal === undefined ? {} : { owner: context.principal }),
+        message: turn.message,
+        conversation: turn.conversation,
+      });
+      return createAgentRun<never, false>(activeRun);
+    },
+  };
+}
