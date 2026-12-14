@@ -194,6 +194,25 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+type CachedPlanCatalog = {
+  readonly subject: string;
+  readonly freshness: string;
+  readonly models: readonly OpenAIPlanModel[];
+};
+
+function cachedPlanCatalog(value: unknown): CachedPlanCatalog | undefined {
+  if (!isPlainObject(value)) return undefined;
+  const { subject, freshness, models } = value;
+  if (typeof subject !== 'string' || typeof freshness !== 'string' || !Array.isArray(models))
+    return undefined;
+  const rows = models.flatMap((model: unknown) =>
+    isPlainObject(model) && typeof model.slug === 'string' && typeof model.displayName === 'string'
+      ? [{ slug: model.slug, displayName: model.displayName }]
+      : [],
+  );
+  return rows.length === models.length ? { subject, freshness, models: rows } : undefined;
+}
+
 /** The effort a plan row offers, from the same resolver the request uses, so no tier is promised twice. */
 function effortOf(model: string): BackendDescriptor['effort'] {
   const degradesTo = degradationOf((tier) => resolveOpenAIEffort(tier, model));
@@ -213,7 +232,12 @@ function limitsRow(): BackendDescriptor {
 }
 
 /** The catalog row of one plan model: text only, unpriced (its cost is unknown), no sampling fields. */
-function planRow(model: OpenAIPlanModel, signedIn: boolean, freshness: string): BackendDescriptor {
+function planRow(
+  model: OpenAIPlanModel,
+  signedIn: boolean,
+  freshness: string,
+  expired: boolean,
+): BackendDescriptor {
   const { pricing, modalities, parameterCompatibility, ...base } = limitsRow();
   void pricing;
   const none = { input: false, output: false, sourceForms: [] };
@@ -244,6 +268,7 @@ function planRow(model: OpenAIPlanModel, signedIn: boolean, freshness: string): 
     endpointAmbiguous: false,
     batchInference: false,
     availability: signedIn ? 'available' : 'unavailable',
+    ...(expired ? { showWhileUnavailable: true as const } : {}),
     health: 'unknown',
     source: 'provider-reported',
     freshness,
@@ -319,13 +344,24 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   }
 
   async function readPointer(): Promise<
-    { readonly clientId: string; readonly signedOut: boolean } | undefined
+    | {
+        readonly clientId: string;
+        readonly signedOut: boolean;
+        readonly revision: string;
+        readonly catalog: CachedPlanCatalog | undefined;
+      }
+    | undefined
   > {
     const stored = await store.read(CHATGPT_ACCOUNT_KEY);
     if (stored === undefined || !isPlainObject(stored.value)) return undefined;
-    const { version, clientId, signedOut } = stored.value;
+    const { version, clientId, signedOut, catalog } = stored.value;
     return version === 1 && typeof clientId === 'string' && clientId !== ''
-      ? { clientId, signedOut: signedOut === true }
+      ? {
+          clientId,
+          signedOut: signedOut === true,
+          revision: stored.revision,
+          catalog: cachedPlanCatalog(catalog),
+        }
       : undefined;
   }
 
@@ -346,8 +382,14 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   async function loadSession(): Promise<Session | undefined> {
     try {
       const pointer = await readPointer();
+      const previous = session?.subject;
       session = pointer === undefined ? undefined : await signIn.getSession(pointer.clientId);
       explicitlySignedOut = pointer?.signedOut === true;
+      if (!explicitlySignedOut && session !== undefined && previous !== session.subject) {
+        const cached = pointer?.catalog;
+        models = cached?.subject === session.subject ? cached.models : undefined;
+        if (cached?.subject === session.subject) freshness = cached.freshness;
+      }
     } catch {
       session = undefined;
     }
@@ -388,6 +430,10 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     signal.addEventListener('abort', stop, { once: true });
     try {
       signal.throwIfAborted();
+      const subject = session?.subject;
+      const pointer = await Promise.race([readPointer(), aborted.promise]);
+      if (subject === undefined || pointer === undefined || pointer.signedOut) return;
+      const revision = connectionRevision;
       const token = await Promise.race([accessToken(), aborted.promise]);
       const listed = await Promise.race([
         listOpenAIPlanModels({
@@ -398,9 +444,24 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         }),
         aborted.promise,
       ]);
+      if (revision !== connectionRevision || session?.subject !== subject) return;
       const seen = new Set<string>();
       models = listed.filter((model) => !seen.has(model.slug) && seen.add(model.slug));
       freshness = new Date(now()).toISOString();
+      if (
+        pointer.catalog?.subject !== subject ||
+        JSON.stringify(pointer.catalog.models) !== JSON.stringify(models)
+      ) {
+        await store.write(
+          CHATGPT_ACCOUNT_KEY,
+          {
+            version: 1,
+            clientId: pointer.clientId,
+            catalog: { subject, freshness, models },
+          },
+          pointer.revision,
+        );
+      }
     } catch {
       // The previous list stands, and the error may name a request: nothing of it is kept.
     } finally {
@@ -415,7 +476,11 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     const revision = connectionRevision;
     try {
       const response = await generate();
-      if (revision === connectionRevision && signal?.aborted !== true) issue = undefined;
+      if (revision === connectionRevision && signal?.aborted !== true) {
+        const changed = issue === 'not-eligible';
+        issue = undefined;
+        if (changed) void queueChange();
+      }
       return response;
     } catch (error) {
       if (!isOpenAIPlanError(error)) throw error;
@@ -429,7 +494,11 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
             ? kind
             : undefined;
       if (recovery === undefined) throw error;
-      if (revision === connectionRevision && recovery !== 'sign-in-again') issue = recovery;
+      if (revision === connectionRevision && recovery !== 'sign-in-again') {
+        const changed = (issue === 'not-eligible') !== (recovery === 'not-eligible');
+        issue = recovery;
+        if (changed) void queueChange();
+      }
       throw new OpenAIPlanError({
         kind,
         message: CHATGPT_RUN_FAILURE[recovery],
@@ -610,7 +679,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
       return {
         available: true,
         pending: pending !== undefined,
-        signedIn: usable(visible),
+        signedIn: usable(visible) && issue !== 'not-eligible',
         ...(visible?.email === undefined ? {} : { email: visible.email }),
         ...(visible === undefined ? {} : { planUse: visible.planUse }),
         ...(visible?.signedIn === false ? { expired: true } : {}),
@@ -643,17 +712,18 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     },
     hostProviders() {
       if (!available || models === undefined) return [];
-      const signedIn = usable(session);
+      const signedIn = usable(session) && issue !== 'not-eligible';
+      const expired = !explicitlySignedOut && session?.signedIn === false;
       return [
         {
           plugin: CHATGPT_PROVIDER,
           name: CHATGPT_PROVIDER,
           definition,
           configuration: undefined,
-          rows: models.map((model) => planRow(model, signedIn, freshness)),
+          rows: models.map((model) => planRow(model, signedIn, freshness, expired)),
           secretKey: undefined,
           signedIn,
-          showModelsWhenUnavailable: !explicitlySignedOut && session?.signedIn === false,
+          showModelsWhenUnavailable: expired,
         },
       ];
     },

@@ -56,18 +56,42 @@
     void queryClient.invalidateQueries({ queryKey: ['agents', 'models'] });
   }
 
+  // Status may change through OAuth in another tab, during a reload, or on the host.
+  const catalogVisibility = $derived(
+    current === undefined
+      ? undefined
+      : notGranted
+        ? 'hidden'
+        : expired
+          ? 'unavailable'
+          : current.signedIn
+            ? 'visible'
+            : 'hidden',
+  );
+  let previousVisibility: typeof catalogVisibility;
+  $effect(() => {
+    const visibility = catalogVisibility;
+    if (visibility === undefined || visibility === previousVisibility) return;
+    previousVisibility = visibility;
+    refreshModels();
+  });
+
   $effect(() => {
     const attempt = current?.attempt;
     const started = active;
-    if (started === undefined || current?.pending === true) return;
-    if (attempt === undefined || attempt.id !== started) return;
+    if (current === undefined || busy) return;
+    if (current.pending) {
+      if (attempt?.outcome === 'pending' && attempt.id !== started) active = attempt.id;
+      return;
+    }
+    if (started === undefined) return;
     untrack(() => {
       active = undefined;
-      if (attempt.outcome === 'completed') {
+      if (attempt?.id === started && attempt.outcome === 'completed') {
         failure = '';
         refreshModels();
         void showToast('Signed in to ChatGPT');
-      } else {
+      } else if (attempt?.id === started || attempt === undefined) {
         failure = 'ChatGPT sign-in didn’t finish. Try again.';
       }
     });
@@ -212,7 +236,7 @@
         {current?.email ? `Signed in as ${current.email}. ` : ''}
         {current?.issue === 'not-eligible'
           ? 'This account’s plan is unavailable for agent runs.'
-          : 'Plan use wasn’t granted, so agents can’t run on this ChatGPT plan.'}
+          : 'This account’s plan doesn’t include use outside ChatGPT, so agents can’t run on it.'}
       </span>
     {:else if limited}
       <StatusDot status="warning" label="Plan limit reached" labelVisible />

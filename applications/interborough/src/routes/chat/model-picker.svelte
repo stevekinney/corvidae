@@ -128,7 +128,13 @@
     // so the person sees why it cannot be chosen. The policy's reason is the one named when both hold.
     ...choices.map((choice) => {
       const reason =
-        choice.denied === true ? COPY.policyDenied : choice.unpriced === true ? COPY.unpriced : '';
+        choice.unavailable === true
+          ? 'sign in again'
+          : choice.denied === true
+            ? COPY.policyDenied
+            : choice.unpriced === true
+              ? COPY.unpriced
+              : '';
       const label = modelDisplayName(choice.model, choice.displayName);
       return {
         value: keyOf(choice),
@@ -151,7 +157,7 @@
 
   async function choose(next: string): Promise<void> {
     const choice = choices.find((entry) => keyOf(entry) === next);
-    if (choice === undefined || next === shown) return;
+    if (choice === undefined || choice.unavailable === true || next === shown) return;
     const displayName = modelDisplayName(choice.model, choice.displayName);
     if (draft) {
       onDraft?.({

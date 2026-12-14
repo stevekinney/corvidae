@@ -334,6 +334,14 @@ describe('signing in (AC3)', () => {
     expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toEqual({
       version: 1,
       clientId: 'issued-client-1',
+      catalog: {
+        subject: 'subject-issued-client-1',
+        freshness: new Date(h.clock.time).toISOString(),
+        models: [
+          { slug: 'gpt-5', displayName: 'GPT-5' },
+          { slug: 'gpt-5-mini', displayName: 'GPT-5 mini' },
+        ],
+      },
     });
     const record = (await h.valueOf('issued-client-1')) as { tokens: unknown } | undefined;
     expect(record?.tokens).not.toBeNull();
@@ -631,6 +639,35 @@ describe('a credential that stops working (AC3)', () => {
     expect(h.chatgptRows().map((row) => row.availability)).toEqual(['available', 'available']);
     h.expectNoSecrets(result);
   });
+
+  test('restart after terminal renewal failure restores the same account’s unavailable models', async () => {
+    const h = await createHarness();
+    await h.signInThroughBrowser();
+    h.clock.time += 56 * MINUTE;
+    h.issuer.state.onToken = (form) =>
+      form.get('grant_type') === 'refresh_token'
+        ? Response.json({ error: 'invalid_grant' }, { status: 400 })
+        : undefined;
+
+    await h.failure(h.generate()(context()));
+    await h.plan.close();
+    const restarted = h.makePlan();
+    try {
+      await restarted.refresh();
+      expect(await restarted.status()).toMatchObject({ signedIn: false, expired: true });
+      expect(restarted.hostProviders()[0]?.showModelsWhenUnavailable).toBe(true);
+      expect(
+        restarted
+          .hostProviders()[0]
+          ?.rows.map(({ model, availability }) => ({ model, availability })),
+      ).toEqual([
+        { model: 'gpt-5', availability: 'unavailable' },
+        { model: 'gpt-5-mini', availability: 'unavailable' },
+      ]);
+    } finally {
+      await restarted.close();
+    }
+  });
 });
 
 describe('a plan failure never reaches for an API key (AC5)', () => {
@@ -760,6 +797,14 @@ describe('a sign-in again (decision: one account per home)', () => {
     expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toEqual({
       version: 1,
       clientId: 'issued-client-1',
+      catalog: {
+        subject: 'subject-issued-client-1',
+        freshness: new Date(h.clock.time).toISOString(),
+        models: [
+          { slug: 'gpt-5', displayName: 'GPT-5' },
+          { slug: 'gpt-5-mini', displayName: 'GPT-5 mini' },
+        ],
+      },
     });
     expect(await h.signedIn()).toBe(true);
     expect(h.chatgptRows().map((row) => row.availability)).toEqual(['available', 'available']);

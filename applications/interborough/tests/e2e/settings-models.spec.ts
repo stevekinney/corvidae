@@ -1400,6 +1400,8 @@ test.describe('ChatGPT plan in Models settings', () => {
       await signIn.click();
       const secondPopup = await secondPopupOpened;
       await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      await page.reload();
+      await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
       state = {
         pending: false,
         signedIn: true,
@@ -1409,6 +1411,7 @@ test.describe('ChatGPT plan in Models settings', () => {
       };
       await expect(row).toContainText('ada@example.test');
       await expect(row).toContainText('GPT models on your ChatGPT plan');
+      await expect(page.getByText('Signed in to ChatGPT', { exact: true })).toBeVisible();
       await expect(row.getByText('ChatGPT sign-in didn’t finish. Try again.')).toHaveCount(0);
       await expect(page.locator('tr[data-model="chatgpt/gpt-5"]')).toBeVisible();
       await captureForDesignReview(page, {
@@ -1430,6 +1433,8 @@ test.describe('ChatGPT plan in Models settings', () => {
         planUse: 'not_granted',
       };
       await expect(row).toContainText('Plan use not granted');
+      await expect(page.getByText('Agents can’t answer until one is connected.')).toBeVisible();
+      await expect(page.locator('tr[data-model="chatgpt/gpt-5"]')).toHaveCount(0);
       await captureForDesignReview(page, {
         route: ROUTE,
         state: 'chatgpt-plan-not-granted',
@@ -1438,6 +1443,7 @@ test.describe('ChatGPT plan in Models settings', () => {
 
       state = { ...state, planUse: 'granted', expired: true };
       await expect(row.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+      await expect(page.locator('tr[data-model="chatgpt/gpt-5"]')).toBeVisible();
       await captureForDesignReview(page, {
         route: ROUTE,
         state: 'chatgpt-expired',

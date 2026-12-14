@@ -14,6 +14,7 @@ import {
   EXPLAINER_AGENT_NAME,
   FAILING_AGENT_NAME,
   PLAN_LIMIT_AGENT_NAME,
+  PLAN_LIMIT_PARTIAL_REPLY,
 } from './failure-explanation-agents.ts';
 import { expect, test } from './fixtures.ts';
 import { tasksOfSession } from './task-support.ts';
@@ -89,4 +90,59 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
       await expect(page.getByRole('dialog', { name: 'Connect OpenAI' })).toBeVisible();
     });
   }
+
+  test('keeps a completed part of the reply when the next step reaches the ChatGPT plan limit', async ({
+    page,
+    request,
+  }) => {
+    const thread = newThreadId('chatgpt-plan-limit-partial');
+    threads.push(thread);
+    await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Two sections of my notes.');
+    await page.goto(`/chats/${thread}`);
+    await expect(page.getByText(PLAN_LIMIT_PARTIAL_REPLY, { exact: true })).toBeVisible();
+    const failure = page
+      .getByRole('alert')
+      .filter({ hasText: 'Your ChatGPT plan reached its usage limit' });
+    await expect(failure).toContainText('This answer is incomplete.');
+    await expect(failure.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'chatgpt-plan-limit-after-completed-step',
+      source: 'failure-explanation-chat.spec.ts',
+    });
+  });
+
+  test('the ineligible ChatGPT plan failure names the affected account and links to model settings', async ({
+    page,
+    request,
+  }) => {
+    const thread = newThreadId('chatgpt-plan-ineligible');
+    threads.push(thread);
+    await page.route('**/host/chatgpt', (route) =>
+      route.fulfill({
+        json: {
+          available: true,
+          pending: false,
+          signedIn: false,
+          email: 'ada@example.test',
+          planUse: 'not_granted',
+        },
+      }),
+    );
+    await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Ineligible account.');
+    await page.goto(`/chats/${thread}`);
+    const failure = page
+      .getByRole('alert')
+      .filter({ hasText: 'This ChatGPT account can’t be used for agent runs' });
+    await expect(failure).toContainText(
+      'The plan of ada@example.test doesn’t include use outside ChatGPT.',
+    );
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'chatgpt-plan-ineligible',
+      source: 'failure-explanation-chat.spec.ts',
+    });
+    await failure.getByRole('link', { name: 'Open model settings' }).click();
+    await expect(page).toHaveURL(/\/settings\/models$/);
+  });
 });

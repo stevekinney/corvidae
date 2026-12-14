@@ -1294,15 +1294,28 @@
   const retryNoteId = $derived(readOnly ? undefined : failedStopNoteId(shown));
   let reconnectAttempt = $state<string>();
   let openingChatgpt = $state(false);
+  const latestPlanFailure = $derived.by(() => {
+    if (lastStop?.state.kind === 'failed') return chatgptRunFailure(lastStop.state.cause);
+    if (retryNoteId === undefined) return undefined;
+    for (const id of shown.ids.slice(lastTurnStart(shown))) {
+      const row = shown.messages[id];
+      if (row === undefined) continue;
+      const note = resolveMessageNotes(row)?.find((entry) => entry.id === retryNoteId);
+      if (note?.kind === 'stopped') return chatgptRunFailure(note.reason);
+    }
+    return undefined;
+  });
   const chatgptConnection = createQuery(
     () => ({
       queryKey: ['host', 'chatgpt'],
       queryFn: ({ signal }) => getChatgptConnection(signal),
-      enabled: reconnectAttempt !== undefined,
+      enabled:
+        !readOnly && (reconnectAttempt !== undefined || latestPlanFailure === 'not-eligible'),
       // poll-reason: fallback
       refetchInterval: (query) =>
-        query.state.data?.attempt?.id === reconnectAttempt &&
-        query.state.data?.attempt?.outcome !== 'pending'
+        reconnectAttempt === undefined ||
+        (query.state.data?.attempt?.id === reconnectAttempt &&
+          query.state.data?.attempt?.outcome !== 'pending')
           ? false
           : 1000,
     }),
@@ -1333,6 +1346,12 @@
       openingChatgpt = false;
     }
   }
+  const ineligiblePlanCopy = $derived.by(() => {
+    const account = chatgptConnection.data;
+    return account?.email && (account.issue === 'not-eligible' || account.planUse === 'not_granted')
+      ? `The plan of ${account.email} doesn’t include use outside ChatGPT.`
+      : 'Agents can’t run on this account’s ChatGPT plan.';
+  });
   function planRecovery(cause: string): Extract<ChatTurnState, { kind: 'failed' }>['recovery'] {
     const failure = chatgptRunFailure(cause);
     if (failure === undefined || readOnly) return undefined;
@@ -1402,7 +1421,7 @@
       const failure = chatgptRunFailure(state.cause);
       const cause =
         failure === 'not-eligible'
-          ? 'Agents can’t run on this account’s ChatGPT plan.'
+          ? ineligiblePlanCopy
           : failure === 'sign-in-again' && !reconnectedChatgpt
             ? 'This answer is incomplete. Sign in again, then retry.'
             : 'This answer is incomplete.';
@@ -3261,7 +3280,7 @@
               <Alert variant="danger" heading={early.recovery.title}>
                 Failed before an answer.
                 {#if early.failure === 'not-eligible'}
-                  Agents can’t run on this account’s ChatGPT plan.
+                  {ineligiblePlanCopy}
                 {:else if early.failure === 'sign-in-again' && !reconnectedChatgpt}
                   Sign in again, then retry.
                 {/if}

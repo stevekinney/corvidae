@@ -258,6 +258,7 @@ export type AgentsOperationTypes = {
         readonly displayName: string;
         readonly model: string;
         readonly provider: string;
+        readonly unavailable?: true;
         readonly unpriced?: true;
       }>;
       readonly selectable: boolean;
