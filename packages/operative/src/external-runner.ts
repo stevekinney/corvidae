@@ -429,7 +429,7 @@ export function createExternalActiveRun(
     const resultMessageId = toolResultMessageIdentifier(runId, step, call.id)!;
     conversation.appendToolCalls([call], { messageIds: [callMessageId] });
     conversation.appendToolResults(
-      [{ callId: result.callId, outcome: result.outcome, content: result.content }],
+      [{ callId: call.id, outcome: event.outcome, content: event.output }],
       { messageIds: [resultMessageId] },
     );
     emitter.dispatch(new ToolsExecutingEvent(step, [call]));
