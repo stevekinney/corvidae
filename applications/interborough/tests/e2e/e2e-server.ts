@@ -55,6 +55,7 @@ import {
   reviewRememberTool,
 } from './access-provider.ts';
 import { createBarrier, createBarrierAgents } from './barrier-agent.ts';
+import { CODEX_DELEGATION_AGENT, codexDelegationAgent } from './codex-delegation-agent.ts';
 import { startConnectHost, type ConnectHost } from './connect-host.ts';
 import {
   E2E_BARRIER_PORT,
@@ -439,6 +440,7 @@ const host = await startHost({
       ...createModelAgents(),
       ...createRegenerationProofAgent(),
       ...createFailingAgents(),
+      [CODEX_DELEGATION_AGENT]: codexDelegationAgent(() => host.bureau, scratch),
     },
     withBureauTools: {
       'workflow-revision': workflowRevisionAgent,
