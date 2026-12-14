@@ -979,7 +979,8 @@ const toolOnlyOutcome = (page: Page, kind: string): Locator =>
 test.describe('A chat turn of only tool calls and how it ended (COR-2725)', () => {
   /**
    * A refusal is news only if it can be read: its line ends above the composer and the fade at the
-   * transcript's end (24 pixels of it), the controls it was pressed on start under the header, and
+   * transcript's end (as long as the transcript says: 24 pixels, 8 on a phone), the controls it was
+   * pressed on start under the header, and
    * those controls stand above their line. Read from one layout, and polled while the transcript
    * settles after a resize.
    */
@@ -992,7 +993,19 @@ test.describe('A chat turn of only tool calls and how it ended (COR-2725)', () =
         controls: toolOnlyOutcome(shown, 'stopped'),
         line: transcript(shown).locator('.chat-turn-command-failure'),
       });
-      const readableEnd = Math.min(timeline.y + timeline.height - 24, composer.y);
+      const fade = await shown.locator('.chat-timeline').evaluate((element) => {
+        // The size as the transcript resolves it (a token in rem or px), in pixels.
+        const value = getComputedStyle(element)
+          .getPropertyValue('--_chat-timeline-fade-size')
+          .trim();
+        const size = Number.parseFloat(value);
+        if (!Number.isFinite(size)) return 0;
+        if (value.endsWith('rem')) {
+          return size * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+        }
+        return size;
+      });
+      const readableEnd = Math.min(timeline.y + timeline.height - fade, composer.y);
       expect(line.y + line.height).toBeLessThanOrEqual(readableEnd + 1);
       expect(controls.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
       expect(controls.y + controls.height).toBeLessThanOrEqual(line.y + 1);

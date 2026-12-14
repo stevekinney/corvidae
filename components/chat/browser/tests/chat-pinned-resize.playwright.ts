@@ -186,12 +186,21 @@ async function painted(page: Page): Promise<Painted> {
         row.getBoundingClientRect().height >= 0.5,
     );
     if (firstRow === undefined) throw new Error('The transcript has no row.');
-    // The end edge fades over 1.5rem.
+    // The end edge fades over the size the transcript names (1.5rem, 0.5rem on a phone).
+    const fadeValue = getComputedStyle(timeline)
+      .getPropertyValue('--_chat-timeline-fade-size')
+      .trim();
+    const fadeNumber = Number.parseFloat(fadeValue);
+    const fade = !Number.isFinite(fadeNumber)
+      ? 0
+      : fadeValue.endsWith('rem')
+        ? fadeNumber * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+        : fadeNumber;
     return {
       scrollTop: timeline.scrollTop,
       overflow: timeline.scrollHeight - timeline.clientHeight,
       distanceToEnd: timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop,
-      inFade: lowest - (box.bottom - 24),
+      inFade: lowest - (box.bottom - fade),
       firstRowTop: firstRow.getBoundingClientRect().top - box.top,
     };
   });
@@ -271,18 +280,19 @@ async function setBox(page: Page, height: number): Promise<void> {
 
 /**
  * What the `settles` fixture's last row (the panel in the trailing slot, with no padding of its own)
- * leaves between the rest and the true end. The true end is 45 past the row's end: the row gap of 8,
- * the sentinel of 1 and the transcript's end padding of 36 (12 and the fade's 24). The rest puts the
- * row's end on the reading box's end, 32 above the box's end (8 of scroll padding and the fade's 24).
- * So a transcript at its rest is 45 - 32 = 13 short of its true end, not at it.
+ * leaves between the rest and the true end. The true end is 21 past the row's end: the sentinel of 1
+ * (it takes back the row gap before it) and the transcript's end padding of 20 (12 and the phone
+ * fade's 8). The rest puts the row's end on the reading box's end, 16 above the box's end (8 of
+ * scroll padding and the fade's 8). So a transcript at its rest is 21 - 16 = 5 short of its true
+ * end, not at it.
  */
-const SETTLES_DISTANCE_TO_END = 45 - 32;
+const SETTLES_DISTANCE_TO_END = 21 - 16;
 
 /**
  * The transcript rests from its start with its last row clear: where the rule says, and no further.
- * `distanceToEnd` is how far short of its true end the rule's position is: at least 16 where the last
- * row is an outcome anchor or a tool row (they keep padding of their own, which the row's end
- * excludes), or the given number, within 2 pixels, where the layout says exactly.
+ * `distanceToEnd` is how far short of its true end the rule's position is: at least 3 otherwise (a
+ * phone keeps 4 or 5 between the rest and the true end; a rest at the true end would read 0), or
+ * the given number, within 2 pixels, where the layout says exactly.
  */
 function expectStartSideRest(now: Painted, distanceToEnd?: number): void {
   expect(now.overflow, 'the setup must overflow').toBeGreaterThan(2);
@@ -290,7 +300,7 @@ function expectStartSideRest(now: Painted, distanceToEnd?: number): void {
   expect(now.scrollTop).toBeGreaterThan(0);
   // Not at its true end: that would push the start of the conversation out of view.
   if (distanceToEnd === undefined) {
-    expect(now.distanceToEnd).toBeGreaterThanOrEqual(16);
+    expect(now.distanceToEnd).toBeGreaterThanOrEqual(3);
   } else {
     expect(Math.abs(now.distanceToEnd - distanceToEnd)).toBeLessThanOrEqual(2);
   }
@@ -314,7 +324,7 @@ test.describe('a pinned transcript whose box shrinks', () => {
     expect(now.inFade).toBeLessThanOrEqual(1);
     expect(now.scrollTop).toBeGreaterThan(0);
     // Not at its true end: that would push the start of the conversation out of view.
-    expect(now.distanceToEnd).toBeGreaterThanOrEqual(16);
+    expect(now.distanceToEnd).toBeGreaterThanOrEqual(3);
   });
 
   test('a transcript whose rows still fit after the notice stays at its start', async ({
@@ -836,8 +846,8 @@ for (const viewport of [
             `chunk ${String(chunk)}`,
           ).toBeLessThanOrEqual(1);
           expect(now.inFade, `chunk ${String(chunk)}`).toBeLessThanOrEqual(1);
-          // Not at its true end: Jump to latest claimed nothing for the person.
-          expect(now.distanceToEnd, `chunk ${String(chunk)}`).toBeGreaterThanOrEqual(8);
+          // Not at its true end (which reads 0): Jump to latest claimed nothing for the person.
+          expect(now.distanceToEnd, `chunk ${String(chunk)}`).toBeGreaterThanOrEqual(3);
           rests.push(now.scrollTop);
         }
         // The reply streamed past the end of the box: every chunk moved the transcript on.

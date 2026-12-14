@@ -3264,7 +3264,9 @@
           participantCount={participantTypingCount}
         />
 
-        {#if trailing || hostQuestion}
+        <!-- Drawn only with something in it: an empty box would take a row gap of its own, a
+             band of empty space at the end of the transcript. -->
+        {#if trailing || (hostQuestion && inlineHostQuestions.length > 0)}
           <div class="chat-trailing">
             {#if trailing}
               {@render trailing()}
@@ -3938,10 +3940,12 @@
     min-inline-size: 0;
   }
 
-  /* Bottom Sentinel (invisible) */
+  /* Bottom Sentinel (invisible). It is not a row, so it takes back the row gap before it: that
+   * gap stood under the last row as a band of empty space above the composer. */
   .chat-bottom-sentinel {
     height: 1px;
     flex-shrink: 0;
+    margin-block-start: calc(-1 * var(--_cinder-chat-row-gap));
   }
 
   /* Typing Indicator */
@@ -4160,6 +4164,14 @@
     min-inline-size: 0;
   }
 
+  /* The band a step group keeps under itself stands it apart from the answer. An approval card in
+   * the same group is the step's own decision, not the answer, so the card follows the step at the
+   * group's gap: the band read as empty space between a waiting step and its card. */
+  .chat-tool-call-group
+    > :global(.chat-tool-call-timeline):has(+ .chat-approval-group-rows:not(:empty)) {
+    padding-block-end: 0;
+  }
+
   /* A group with no approval cards leaves no empty row at its end: the gap between its children
    * would otherwise stand under the step row as a band no one can see. */
   .chat-approval-group-rows:empty {
@@ -4261,12 +4273,6 @@
 
   .chat-container:has(.chat-host-question-dock)
     > .chat-timeline:not([data-cinder-overflows])
-    > .chat-bottom-sentinel {
-    margin-block-start: calc(-1 * var(--_cinder-chat-row-gap));
-  }
-
-  .chat-container:has(.chat-host-question-dock)
-    > .chat-timeline:not([data-cinder-overflows])
     > .chat-trailing:empty {
     display: none;
   }
@@ -4339,6 +4345,12 @@
     /* The start fade is as long as the timeline's top padding here too. */
     .chat-timeline-mask-fade {
       --_chat-timeline-fade-start-size: var(--cinder-chat-narrow-padding);
+    }
+
+    /* A phone keeps a short end fade, as it does with a question docked: the room kept clear of a
+     * 24px fade stood empty under the last row at the transcript's end, where no fade is drawn. */
+    .chat-timeline-mask-fade.chat-timeline-mask-fade {
+      --_chat-timeline-fade-size: var(--cinder-space-2);
     }
 
     .chat-timeline {

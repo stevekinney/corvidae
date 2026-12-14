@@ -457,6 +457,7 @@ export const CHAT_COPY = {
       title: 'No details were recorded',
       description: 'The host kept no model plan and no context for this reply.',
     },
+    model: 'Model',
     why: 'Why this model',
     planReasons: {
       cost: 'Lowest cost',
