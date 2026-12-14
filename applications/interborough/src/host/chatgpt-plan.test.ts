@@ -87,6 +87,7 @@ afterEach(async () => {
 });
 
 type HarnessOptions = {
+  readonly modelListSignal?: () => AbortSignal;
   /** The models the plan lists. */
   readonly models?: ReadonlyArray<{ slug: string; display_name: string; visibility: string }>;
   /** Wraps the credential store, to make a write fail the way a test says. */
@@ -152,6 +153,9 @@ async function createHarness(options: HarnessOptions = {}) {
       available: true,
       store: planStore,
       issuerFetch: issuer.fetch,
+      ...(options.modelListSignal === undefined
+        ? {}
+        : { modelListSignal: options.modelListSignal }),
       planFetch: async (_input, init) => {
         modelRequests.push(
           (init?.headers as Record<string, string> | undefined)?.['Authorization'],
@@ -424,6 +428,78 @@ describe('signing in (AC3)', () => {
     expect(await h.pending(restarted)).toBe(true);
     await restarted.close();
     h.expectNoSecrets(refusal);
+  });
+});
+
+describe('sign-in and sign-out ordering', () => {
+  test('sign-out invalidates a first sign-in whose browser has not returned', async () => {
+    const h = await createHarness();
+    const { authorizationUrl } = await h.plan.startSignIn();
+    expect(await h.plan.signOut()).toEqual({ clearedLocally: true, revocation: 'already_invalid' });
+    expect(await h.browser(authorizationUrl).catch(() => 'closed')).toBe('closed');
+    expect(await h.pending()).toBe(false);
+    expect(await h.signedIn()).toBe(false);
+  });
+
+  test('sign-out clears the credential of a callback already exchanging its code', async () => {
+    const h = await createHarness();
+    const exchanging = Promise.withResolvers<void>();
+    const reply = Promise.withResolvers<void>();
+    h.issuer.state.onToken = async (form) => {
+      if (form.get('grant_type') === 'authorization_code') {
+        exchanging.resolve();
+        await reply.promise;
+      }
+      return undefined;
+    };
+    const { authorizationUrl } = await h.plan.startSignIn();
+    await h.browser(authorizationUrl);
+    await exchanging.promise;
+    const signOut = h.plan.signOut();
+    reply.resolve();
+    expect(await signOut).toEqual({ clearedLocally: true, revocation: 'confirmed' });
+    expect(await h.signedIn()).toBe(false);
+    expect(h.issuer.revokedTokens).toHaveLength(1);
+  });
+
+  test('revokes and clears a newly exchanged credential when publishing its pointer fails', async () => {
+    const h = await createHarness({
+      wrapStore: (store) => ({
+        ...store,
+        write: (key, value, revision) => {
+          if (key === CHATGPT_ACCOUNT_KEY) return Promise.reject(new Error('write refused'));
+          return store.write(key, value, revision);
+        },
+      }),
+    });
+    await h.signInThroughBrowser();
+    expect(await h.valueOf(CHATGPT_ACCOUNT_KEY)).toBeUndefined();
+    expect(await h.valueOf('issued-client-1')).toMatchObject({ tokens: null });
+    expect(h.issuer.revokedTokens).toHaveLength(1);
+    expect(await h.signedIn()).toBe(false);
+  });
+
+  test('the model-list deadline also releases a refresh waiting for token renewal', async () => {
+    const deadline = new AbortController();
+    const h = await createHarness({ modelListSignal: () => deadline.signal });
+    await h.signInThroughBrowser();
+    const renewing = Promise.withResolvers<void>();
+    const reply = Promise.withResolvers<void>();
+    h.clock.time += 56 * MINUTE;
+    h.issuer.state.onToken = async (form) => {
+      if (form.get('grant_type') === 'refresh_token') {
+        renewing.resolve();
+        await reply.promise;
+      }
+      return undefined;
+    };
+    const refresh = h.plan.refresh();
+    await renewing.promise;
+    deadline.abort();
+    await refresh;
+    reply.resolve();
+    await h.generate()(context());
+    expect(h.modelRequests).toHaveLength(1);
   });
 });
 

@@ -122,6 +122,8 @@ export type ChatgptPlanOptions = {
   readonly planFetch?: FetchImplementation;
   /** Where plan requests and the model list go. Defaults to the plan's own endpoint. */
   readonly planBaseURL?: string;
+  /** Bounds a refresh, including obtaining the access token. */
+  readonly modelListSignal?: () => AbortSignal;
   /** A streaming client to send plan requests with, for a test. Defaults to the SDK's. */
   readonly planClient?: OpenAIResponsesStreamingClient;
   /** Sent to the issuer as the application's name on a first registration. */
@@ -236,9 +238,14 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   const { available } = options;
   const now = options.now ?? (() => Date.now());
   const store = options.store;
+  const issuerFetch = options.issuerFetch ?? ((input, init) => fetch(input, init));
   const signIn: ChatgptSignIn = createChatgptSignIn({
     store,
-    fetch: options.issuerFetch ?? ((input, init) => fetch(input, init)),
+    fetch: (input, init) => {
+      const deadline = AbortSignal.timeout(LIST_TIMEOUT_MILLISECONDS);
+      const signal = init?.signal == null ? deadline : AbortSignal.any([init.signal, deadline]);
+      return issuerFetch(input, { ...init, signal });
+    },
     applicationName: options.applicationName ?? 'Interborough',
     now,
     ...(options.renewalWindowMilliseconds === undefined
@@ -252,11 +259,23 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   let session: Session | undefined;
   let models: readonly OpenAIPlanModel[] | undefined;
   let freshness = new Date(now()).toISOString();
-  type Pending = { readonly listener: LoopbackListener; readonly state: string };
+  type Pending = {
+    readonly listener: LoopbackListener;
+    readonly state: string;
+    readonly existingClientId: string | undefined;
+    completing: boolean;
+    done?: Promise<void>;
+  };
   let pending: Pending | undefined;
   let applyChange: (() => Promise<unknown>) | undefined;
   const changes = new Set<Promise<unknown>>();
-  let starts: Promise<unknown> = Promise.resolve();
+  let operations: Promise<unknown> = Promise.resolve();
+
+  function inOrder<T>(operation: () => Promise<T>): Promise<T> {
+    const running = operations.then(operation, operation);
+    operations = running.catch(() => undefined);
+    return running;
+  }
   let closed = false;
 
   const usable = (candidate: Session | undefined): boolean =>
@@ -338,18 +357,29 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   }
 
   async function fetchModels(): Promise<void> {
+    const signal = options.modelListSignal?.() ?? AbortSignal.timeout(LIST_TIMEOUT_MILLISECONDS);
+    const aborted = Promise.withResolvers<never>();
+    const stop = () => aborted.reject(signal.reason);
+    signal.addEventListener('abort', stop, { once: true });
     try {
-      const listed = await listOpenAIPlanModels({
-        token: await accessToken(),
-        ...(options.planFetch === undefined ? {} : { fetch: options.planFetch }),
-        ...(options.planBaseURL === undefined ? {} : { baseURL: options.planBaseURL }),
-        signal: AbortSignal.timeout(LIST_TIMEOUT_MILLISECONDS),
-      });
+      signal.throwIfAborted();
+      const token = await Promise.race([accessToken(), aborted.promise]);
+      const listed = await Promise.race([
+        listOpenAIPlanModels({
+          token,
+          ...(options.planFetch === undefined ? {} : { fetch: options.planFetch }),
+          ...(options.planBaseURL === undefined ? {} : { baseURL: options.planBaseURL }),
+          signal,
+        }),
+        aborted.promise,
+      ]);
       const seen = new Set<string>();
       models = listed.filter((model) => !seen.has(model.slug) && seen.add(model.slug));
       freshness = new Date(now()).toISOString();
     } catch {
       // The previous list stands, and the error may name a request: nothing of it is kept.
+    } finally {
+      signal.removeEventListener('abort', stop);
     }
   }
 
@@ -383,8 +413,18 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   async function finish(attempt: Pending): Promise<void> {
     try {
       const query = await attempt.listener.callback;
+      if (pending !== attempt || closed) return;
+      attempt.completing = true;
       const completed = await signIn.complete(query);
-      await savePointer(completed.clientId);
+      if (completed.clientId !== attempt.existingClientId) {
+        try {
+          await savePointer(completed.clientId);
+        } catch (error) {
+          // The credential was saved by the exchange. Revoke and clear it if its pointer failed.
+          await signIn.signOut(completed.clientId);
+          throw error;
+        }
+      }
       await loadSession();
       await fetchModels();
       await queueChange();
@@ -396,6 +436,8 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   }
 
   async function start(): Promise<{ readonly authorizationUrl: string }> {
+    if (closed) throw new ChatgptSignInError('listener_closed', 'The host is closing.');
+    if (pending?.completing === true) await pending.done;
     const listener = await startListener(options.listener ?? {});
     try {
       const pointer = await readPointer();
@@ -418,12 +460,22 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
         begun = await begin(undefined);
       }
       listener.expectState(begun.attempt.state);
-      const attempt: Pending = { listener, state: begun.attempt.state };
       const previous = pending;
+      if (previous?.completing === true) await previous.done;
+      const attempt: Pending = {
+        listener,
+        state: begun.attempt.state,
+        existingClientId: begun.attempt.clientId,
+        completing: false,
+      };
       pending = attempt;
       if (previous !== undefined) await discard(previous);
-      if (closed) await discard(attempt);
+      if (closed) {
+        await discard(attempt);
+        throw new ChatgptSignInError('listener_closed', 'The host is closing.');
+      }
       const done = finish(attempt);
+      attempt.done = done;
       changes.add(done);
       void done.finally(() => changes.delete(done));
       return { authorizationUrl: begun.authorizationUrl.toString() };
@@ -435,6 +487,27 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   async function idle(): Promise<void> {
     while (changes.size > 0) await Promise.all(changes);
+  }
+
+  async function performSignOut(): Promise<SignOutResult> {
+    const waiting = pending;
+    if (waiting?.completing === true) await waiting.done;
+    else if (waiting !== undefined) {
+      pending = undefined;
+      await discard(waiting);
+    }
+    const pointer = await readPointer();
+    if (pointer === undefined) return { revocation: 'already_invalid', clearedLocally: true };
+    let result: SignOutResult;
+    try {
+      result = await signIn.signOut(pointer.clientId);
+    } catch (error) {
+      if (!(error instanceof ChatgptSignInError) || error.code !== 'account_unknown') throw error;
+      result = { revocation: 'already_invalid', clearedLocally: true };
+    }
+    await loadSession();
+    await queueChange();
+    return result;
   }
 
   return {
@@ -460,24 +533,11 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     startSignIn() {
       if (!available) return Promise.reject(new ChatgptUnavailableError());
       // One start at a time, so a second window's start finds the first one's attempt to close.
-      const running = starts.then(start, start);
-      starts = running.catch(() => undefined);
-      return running;
+      return inOrder(start);
     },
     async signOut() {
       if (!available) throw new ChatgptUnavailableError();
-      const pointer = await readPointer();
-      if (pointer === undefined) return { revocation: 'already_invalid', clearedLocally: true };
-      let result: SignOutResult;
-      try {
-        result = await signIn.signOut(pointer.clientId);
-      } catch (error) {
-        if (!(error instanceof ChatgptSignInError) || error.code !== 'account_unknown') throw error;
-        result = { revocation: 'already_invalid', clearedLocally: true };
-      }
-      await loadSession();
-      await queueChange();
-      return result;
+      return inOrder(performSignOut);
     },
     hostProviders() {
       if (!available || models === undefined) return [];
@@ -504,6 +564,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     idle,
     async close() {
       closed = true;
+      await operations;
       const waiting = pending;
       if (waiting !== undefined) await discard(waiting);
       await idle();
