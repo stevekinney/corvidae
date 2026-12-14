@@ -274,7 +274,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
 
   // What the host knows now, in memory: the saved account's session and the last list.
   let session: Session | undefined;
-  let signedOut = false;
+  let explicitlySignedOut = false;
   let models: readonly OpenAIPlanModel[] | undefined;
   let freshness = new Date(now()).toISOString();
   type Pending = {
@@ -347,7 +347,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     try {
       const pointer = await readPointer();
       session = pointer === undefined ? undefined : await signIn.getSession(pointer.clientId);
-      signedOut = pointer?.signedOut === true;
+      explicitlySignedOut = pointer?.signedOut === true;
     } catch {
       session = undefined;
     }
@@ -604,7 +604,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
           models: [],
         };
       const current = await loadSession();
-      const visible = signedOut ? undefined : current;
+      const visible = explicitlySignedOut ? undefined : current;
       const attempt =
         pending === undefined ? lastAttempt : { id: pending.id, outcome: 'pending' as const };
       return {
@@ -640,8 +640,6 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
     async signOut() {
       if (!available) throw new ChatgptUnavailableError();
       return inOrder(performSignOut);
-      connectionRevision += 1;
-      issue = undefined;
     },
     hostProviders() {
       if (!available || models === undefined) return [];
@@ -655,7 +653,7 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
           rows: models.map((model) => planRow(model, signedIn, freshness)),
           secretKey: undefined,
           signedIn,
-          showModelsWhenUnavailable: !signedOut && session?.signedIn === false,
+          showModelsWhenUnavailable: !explicitlySignedOut && session?.signedIn === false,
         },
       ];
     },
