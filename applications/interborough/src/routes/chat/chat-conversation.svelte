@@ -3258,7 +3258,7 @@
             {/if}
             {#if planFailureBeforeReply?.messageId === message.id}
               {@const early = planFailureBeforeReply}
-              <Alert variant="danger" title={early.recovery.title}>
+              <Alert variant="danger" heading={early.recovery.title}>
                 Failed before an answer.
                 {#if early.failure === 'not-eligible'}
                   Agents can’t run on this account’s ChatGPT plan.
