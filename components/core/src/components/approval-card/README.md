@@ -184,6 +184,7 @@ The card title defaults to an `h3` with section headings one level deeper. Pass 
 | `actionRenderer` | `(opaque)` | no | — | Wrap the existing action controls without replacing their guarded behavior. Not expressible in JSON Schema; see the component types for the signature. |
 | `context` | `(opaque)` | no | — | A line of context written above the question, such as "Test chat, this runs for real". Not expressible in JSON Schema; see the component types for the signature. |
 | `decisionReview` | `(opaque)` | no | — | An additional row-layout review control. It shares the row’s note, scope and guarded submit. Not expressible in JSON Schema; see the component types for the signature. |
+| `detailPreview` | `(opaque)` | no | — | Replaces the default operation preview below the risk line in the detail layout. Input fields remain visible. Not expressible in JSON Schema; see the component types for the signature. |
 | `onAskAgain` | `(opaque)` | no | — | Requests a fresh approval after this one has expired in the decision layout. Not expressible in JSON Schema; see the component types for the signature. |
 | `onResolve` | `(opaque)` | no | — | Called for approve, approve-with-edits, and deny with the complete resolution payload. Not expressible in JSON Schema; see the component types for the signature. |
 

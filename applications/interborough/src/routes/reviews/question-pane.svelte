@@ -109,7 +109,11 @@
             <p>{codex.reason}</p>
           </details>
         {/if}
-        <CodexFileChangePreview changes={codex.changes} fileCount={codex.fileCount} />
+      {/snippet}
+      {#snippet detailPreview()}
+        {#if codex.action !== 'command'}
+          <CodexFileChangePreview changes={codex.changes} fileCount={codex.fileCount} />
+        {/if}
       {/snippet}
     </ApprovalCard>
   {:else}

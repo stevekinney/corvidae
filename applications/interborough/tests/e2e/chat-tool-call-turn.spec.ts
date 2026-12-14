@@ -453,6 +453,9 @@ for (const width of [375, 1280]) {
       const patch = reviewPage.getByRole('region', { name: 'Changes to draft.txt' });
       await expect(patch.getByText('Removed line 1: unreviewed draft')).toBeAttached();
       await expect(patch.getByText('Added line 1: reviewed draft')).toBeAttached();
+      const risk = reviewPage.getByText('It wants to change 1 file in', { exact: false });
+      const boxes = await readBoxes(reviewPage, { risk, patch });
+      expect(boxes.risk.y + boxes.risk.height).toBeLessThan(boxes.patch.y);
       await captureForDesignReview(reviewPage, {
         route: '/reviews',
         state: 'codex file change approval',

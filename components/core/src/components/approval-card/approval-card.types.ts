@@ -305,6 +305,8 @@ export type ApprovalCardProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'chi
     inputLabel?: string;
     /** A line of context written above the question, such as "Test chat, this runs for real". */
     context?: Snippet;
+    /** Replaces the default operation preview below the risk line in the detail layout. Input fields remain visible. */
+    detailPreview?: Snippet;
     /**
      * Which view of the arguments the card and the detail page show, Fields or JSON; the row and
      * decision layouts write the input as rows in the open. Bindable, so one switch can govern

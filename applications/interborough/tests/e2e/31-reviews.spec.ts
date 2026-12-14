@@ -1772,6 +1772,7 @@ test('/reviews captures a Codex command approval on phone and desktop', async ({
     await expect(
       pane.getByRole('group', { name: 'Input' }).getByText('workbench', { exact: true }),
     ).toBeVisible();
+    await expect(pane.getByText('bun test', { exact: true })).toHaveCount(1);
     await captureApprovalAtWidths(page, 'pending Codex command approval');
     await pane.getByLabel('Note (optional)', { exact: true }).fill('Tests are already running.');
     await pane.getByRole('button', { name: 'Deny', exact: true }).click();
