@@ -1,3 +1,4 @@
+import type { CodexFileAgentResolver } from '../agent-file-catalog';
 import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts';
 import type { AgentContributions } from '../agent-contributions';
@@ -540,6 +541,8 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * `BureauError` (`BAD_REQUEST`).
    */
   agentSource?: AgentSource | readonly AgentSource[];
+  /** Local hosts can resolve the Codex configuration in an agent file. */
+  codexFileAgent?: CodexFileAgentResolver;
   /**
    * Proves this Bureau starts while an external, crash-released lock owns all
    * managed agent-source and schedule writers. It permits saved-agent ID

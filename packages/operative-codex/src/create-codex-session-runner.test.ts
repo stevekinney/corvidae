@@ -96,6 +96,10 @@ function harness() {
         calls.push(['resume', id]);
         return thread;
       },
+      forkThread: async (id, parameters) => {
+        calls.push(['fork', id, parameters?.lastTurnId ?? 'missing']);
+        return { id: 'forked-thread' };
+      },
       close: async () => {
         calls.push(['close']);
       },
@@ -123,7 +127,11 @@ describe('Codex session runner', () => {
     );
     expect(first).toEqual([
       { type: 'state', state: { threadId: 'thread-1' } },
-      { type: 'message', text: 'Ready.' },
+      {
+        type: 'message',
+        text: 'Ready.',
+        forkPoint: { threadId: 'thread-1', lastTurnId: 'turn-1' },
+      },
       { type: 'state', state: { threadId: 'thread-1', lastTurnId: 'turn-1' } },
     ]);
     const finalState = first.at(-1);
@@ -138,6 +146,20 @@ describe('Codex session runner', () => {
       ['client', '/codex-home'],
       ['resume', 'thread-1'],
       ['turn', 'Check the changelog.'],
+      ['close'],
+    ]);
+  });
+
+  test('forks through the selected turn rather than the latest turn in the thread', async () => {
+    const { calls, runner } = harness();
+    expect(
+      await runner().fork?.({ threadId: 'source-thread', lastTurnId: 'selected-turn' }),
+    ).toEqual({
+      threadId: 'forked-thread',
+    });
+    expect(calls).toEqual([
+      ['client', '/codex-home'],
+      ['fork', 'source-thread', 'selected-turn'],
       ['close'],
     ]);
   });

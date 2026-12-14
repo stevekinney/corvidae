@@ -356,6 +356,7 @@ export function createSessionHandle(
       // launder a session the guardrails flagged.
       const taint = readSessionTaint(session.metadata);
       const forkedMetadata = {
+        ...options?.metadata,
         ...(owner === undefined ? {} : { [SESSION_OWNER_METADATA_KEY]: owner }),
         ...lineage,
         ...(taint === undefined ? {} : { [SESSION_TAINT_METADATA_KEY]: { ...taint } }),

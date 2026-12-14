@@ -1,4 +1,5 @@
 import type { ThreadItem } from '@lostgradient/codex-app-server';
+import type { ExternalTurnEvent } from '@lostgradient/operative';
 
 /** The most characters one progress message holds. */
 const PROGRESS_MESSAGE_LIMIT = 500;
@@ -61,4 +62,50 @@ export function progressMessageOf(item: ThreadItem): string {
   }
   if (item.type === 'agentMessage') return clip(item.text, PROGRESS_MESSAGE_LIMIT);
   return clip(`Completed ${summary.type}`, PROGRESS_MESSAGE_LIMIT);
+}
+
+/** Projects completed command output and patches into the host's existing tool transcript. */
+export function sessionToolOf(
+  item: ThreadItem,
+): Extract<ExternalTurnEvent, { type: 'tool' }> | undefined {
+  if (item.type === 'commandExecution') {
+    return {
+      type: 'tool',
+      call: {
+        id: item.id,
+        name: 'codex:command',
+        arguments: { command: item.command, directory: item.cwd },
+      },
+      outcome:
+        item.status === 'completed' && (item.exitCode === 0 || item.exitCode === null)
+          ? 'success'
+          : 'error',
+      output: {
+        output: clip(item.aggregatedOutput ?? '', 64_000),
+        exitCode: item.exitCode,
+        status: item.status,
+        durationMs: item.durationMs,
+      },
+    };
+  }
+  if (item.type !== 'fileChange') return undefined;
+  return {
+    type: 'tool',
+    call: {
+      id: item.id,
+      name: 'codex:file-change',
+      arguments: {
+        paths: item.changes.slice(0, 100).map(({ path }) => path),
+      },
+    },
+    outcome: item.status === 'completed' ? 'success' : 'error',
+    output: {
+      changes: item.changes.slice(0, 100).map(({ path, diff, kind }) => ({
+        path,
+        kind,
+        diff: clip(diff, 16_000),
+      })),
+      status: item.status,
+    },
+  };
 }

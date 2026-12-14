@@ -8,7 +8,12 @@ import {
 import type { ExternalRunner, ExternalTurnInput, JSONValue } from '@lostgradient/operative';
 import { setTimeout as delay } from 'node:timers/promises';
 
-type SessionClient = Pick<CodexAppServerClient, 'startThread' | 'resumeThread' | 'close'>;
+import { sessionToolOf } from './codex-items.ts';
+
+type SessionClient = Pick<
+  CodexAppServerClient,
+  'startThread' | 'resumeThread' | 'forkThread' | 'close'
+>;
 type TurnPort = Pick<
   CodexTurn,
   'id' | 'result' | 'steer' | 'interrupt' | typeof Symbol.asyncIterator
@@ -26,9 +31,12 @@ export interface CodexSessionRunnerOptions {
     readonly codexHome: string;
   };
   readonly start?: (options: CodexAppServerOptions) => Promise<
-    Omit<SessionClient, 'startThread' | 'resumeThread'> & {
+    Omit<SessionClient, 'startThread' | 'resumeThread' | 'forkThread'> & {
       startThread(...arguments_: Parameters<SessionClient['startThread']>): Promise<ThreadPort>;
       resumeThread(...arguments_: Parameters<SessionClient['resumeThread']>): Promise<ThreadPort>;
+      forkThread(
+        ...arguments_: Parameters<SessionClient['forkThread']>
+      ): Promise<Pick<ThreadPort, 'id'>>;
     }
   >;
 }
@@ -88,8 +96,32 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
   const { directory, model, instructions, client: configuration } = options;
   const start = options.start ?? ((settings) => CodexAppServerClient.start(settings));
 
+  const threadOptions = {
+    cwd: directory,
+    model,
+    sandbox: 'workspace-write' as const,
+    approvalPolicy: 'untrusted' as const,
+    ...(instructions === undefined ? {} : { developerInstructions: instructions }),
+  };
   return {
     name: 'codex',
+    async fork(point) {
+      const threadId = threadIdOf(point);
+      const lastTurnId: unknown =
+        point !== null && typeof point === 'object' && Object.hasOwn(point, 'lastTurnId')
+          ? Reflect.get(point, 'lastTurnId')
+          : undefined;
+      if (threadId === undefined || typeof lastTurnId !== 'string' || lastTurnId === '') {
+        throw new Error('The Codex reply does not have a completed turn checkpoint.');
+      }
+      const client = await start({ ...configuration, cwd: directory });
+      try {
+        const forked = await client.forkThread(threadId, { ...threadOptions, lastTurnId });
+        return { threadId: forked.id };
+      } finally {
+        await client.close();
+      }
+    },
     async *runTurn(input) {
       const id = threadIdOf(input.state);
       input.signal.throwIfAborted();
@@ -106,13 +138,6 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
       const close = (): Promise<void> => client.close();
       try {
         input.signal.throwIfAborted();
-        const threadOptions = {
-          cwd: directory,
-          model,
-          sandbox: 'workspace-write' as const,
-          approvalPolicy: 'untrusted' as const,
-          ...(instructions === undefined ? {} : { developerInstructions: instructions }),
-        };
         const thread =
           id === undefined
             ? await client.startThread(threadOptions, { signal: input.signal })
@@ -143,11 +168,18 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
           for await (const notification of turn) {
             if (notification.method === 'item/agentMessage/delta') {
               yield { type: 'text-delta', delta: notification.params.delta };
-            } else if (
-              notification.method === 'item/completed' &&
-              notification.params.item.type === 'agentMessage'
-            ) {
-              yield { type: 'message', text: notification.params.item.text };
+            } else if (notification.method === 'item/completed') {
+              const { item } = notification.params;
+              if (item.type === 'agentMessage') {
+                yield {
+                  type: 'message',
+                  text: item.text,
+                  forkPoint: { threadId: thread.id, lastTurnId: turn.id },
+                };
+              } else {
+                const activity = sessionToolOf(item);
+                if (activity !== undefined) yield activity;
+              }
             }
           }
           const result = await turn.result;

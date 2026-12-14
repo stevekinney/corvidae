@@ -59,6 +59,8 @@ import {
   type BackendDescriptor,
   type ContextManagementOptions,
   createAgent,
+  createExternalAgent,
+  type ExternalRunner,
   type GenerateFunction,
   type GuardrailAdditions,
   shouldRetryProviderError,
@@ -538,9 +540,14 @@ export interface AgentFileSkills {
   readonly events?: TypedEventTarget<SkillEventMap> | undefined;
 }
 
+export type CodexFileAgentResolver = (
+  definition: AgentFileDefinition,
+) => { readonly runner: ExternalRunner; readonly descriptor: BackendDescriptor } | AgentFileProblem;
+
 export interface AgentFileCatalogOptions {
   /** Where the agent files come from and are written back to. */
   readonly source: AgentSource;
+  readonly codexFileAgent?: CodexFileAgentResolver | undefined;
   /** Identifiers a file may not take: the code-defined agents and the default agent. */
   readonly reservedIdentifiers: ReadonlySet<string>;
   /** The deployment's tool catalog, by the name an agent file uses. */
@@ -985,7 +992,10 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
    * an edit that keeps a forbidden model is refused, since the file would otherwise be re-saved
    * with a model no run of it could use.
    */
-  function checkModelPolicy(definition: AgentFileDefinition): AgentFileProblem | undefined {
+  function checkModelPolicy(
+    definition: AgentFileDefinition,
+    codexDescriptor?: BackendDescriptor,
+  ): AgentFileProblem | undefined {
     const policy = options.modelPolicy?.();
     if (policy === undefined) return undefined;
     const descriptors = options.models.catalog().descriptors;
@@ -995,7 +1005,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     ];
     const issues: Array<{ path: string; message: string; reference: string }> = entries.flatMap(
       ({ path, model }) => {
-        const resolved = resolveModelDescriptor(model, descriptors);
+        const resolved = codexDescriptor ?? resolveModelDescriptor(model, descriptors);
         if (isProblem(resolved)) return [];
         const denial = modelPolicyDenialOf(resolved, policy);
         if (denial === undefined) return [];
@@ -1079,6 +1089,35 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     };
   }
 
+  function resolveCodex(definition: AgentFileDefinition) {
+    if (
+      definition.tools.length > 0 ||
+      definition.models !== undefined ||
+      definition.effort !== undefined ||
+      definition.skills !== undefined ||
+      definition.children !== undefined ||
+      definition.compaction !== undefined ||
+      definition.limits !== undefined ||
+      definition.guardrails !== undefined ||
+      definition.escalations !== undefined ||
+      definition.interceptors !== undefined ||
+      definition.approvals !== undefined ||
+      definition.a2a
+    ) {
+      return {
+        code: 'invalid-frontmatter',
+        message: 'Codex agents cannot use Operative tools, limits, or policies.',
+      } satisfies AgentFileProblem;
+    }
+    return (
+      options.codexFileAgent?.(definition) ??
+      ({
+        code: 'needs-setup',
+        message: 'Codex is unavailable on this host.',
+      } satisfies AgentFileProblem)
+    );
+  }
+
   /** The model and the tools, which a snapshot is rebuilt against as much as a file is. */
   function checkResources(
     definition: AgentFileDefinition,
@@ -1092,6 +1131,10 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
      */
     guardrails?: readonly OwnerGuardrailCopy[],
   ): { readonly descriptor: BackendDescriptor } | { readonly problem: AgentFileProblem } {
+    if (definition.codex !== undefined) {
+      const resolved = resolveCodex(definition);
+      return 'code' in resolved ? { problem: resolved } : { descriptor: resolved.descriptor };
+    }
     const descriptors = options.models.catalog().descriptors;
     const resolved =
       pinned === undefined
@@ -1304,6 +1347,33 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
      */
     guardrails?: readonly OwnerGuardrailCopy[],
   ): AnyRunnableAgent {
+    if (definition.codex !== undefined) {
+      const resolved = resolveCodex(definition);
+      if ('code' in resolved) throw new Error(resolved.message);
+      const runner = resolved.runner;
+      const agent = createExternalAgent({
+        name: id,
+        description: definition.description ?? undefined,
+        runner: {
+          ...runner,
+          async *runTurn(input) {
+            const denial = modelPolicyDenialOf(descriptor, options.modelPolicy?.());
+            if (denial !== undefined) throw new ModelPolicyDeniedError(descriptor, denial);
+            yield* runner.runTurn(input);
+          },
+        },
+      });
+      if (bind) {
+        fileAgentBindings.set(agent, {
+          id,
+          hash,
+          definition,
+          resolvedModel: `${descriptor.provider}/${descriptor.model}`,
+          ...(revision === undefined ? {} : { definitionRevision: revision }),
+        });
+      }
+      return agent;
+    }
     const tools: Record<string, Tool> = {};
     for (const name of definition.tools) {
       tools[name] = (Object.hasOwn(options.tools, name) ? options.tools[name] : undefined) as Tool;
@@ -1952,14 +2022,17 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       if ('problem' in checked) return checked.problem;
       const refused = checkSkillGrants(definition, before);
       if (refused !== undefined) return refused;
-      const forbidden = checkModelPolicy(definition);
+      const forbidden = checkModelPolicy(
+        definition,
+        definition.codex === undefined ? undefined : checked.descriptor,
+      );
       if (forbidden !== undefined) return forbidden;
       const unsupported = checkDefaultEffort(definition);
       if (unsupported !== undefined) return unsupported;
       // The host's resolver is asked here too, so a write is refused for a model it cannot set
       // up rather than committed and then listed invalid.
       try {
-        options.resolveGenerate(checked.descriptor);
+        if (definition.codex === undefined) options.resolveGenerate(checked.descriptor);
       } catch (error) {
         return modelSetupProblem(definition, error);
       }
@@ -2154,7 +2227,10 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       if ('problem' in checked) return refuse(fieldNamed(checked.problem, parsedDefinition));
       const refused = checkSkillGrants(parsedDefinition, undefined);
       if (refused !== undefined) return refuse(refused);
-      const forbidden = checkModelPolicy(parsedDefinition);
+      const forbidden = checkModelPolicy(
+        parsedDefinition,
+        parsedDefinition.codex === undefined ? undefined : checked.descriptor,
+      );
       if (forbidden !== undefined) return refuse(forbidden);
       const unsupported = checkDefaultEffort(parsedDefinition);
       if (unsupported !== undefined) return refuse(unsupported);

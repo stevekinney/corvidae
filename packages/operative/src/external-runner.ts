@@ -15,6 +15,8 @@
 
 import type { RuntimeServices } from '@lostgradient/lifecycle';
 import { CompletableEventTarget, createDefaultRuntimeServices } from '@lostgradient/lifecycle';
+import type { ToolExecutionResult } from 'armorer';
+import type { ToolCall } from 'armorer/protocol';
 import type {
   Conversation,
   ConversationHistory,
@@ -44,12 +46,18 @@ import {
   RunStartedEvent,
   StepCompletedEvent,
   StepStartedEvent,
+  ToolsExecutedEvent,
+  ToolsExecutingEvent,
   type CombinedOperativeEventMap,
 } from './events';
 import type { RunIdentifierSeam, StallWatchdogClock } from './liveness';
 import { createActiveRunLiveness } from './liveness';
 import { createRunState } from './loop';
-import { appendFinalAssistantMessage, assistantMessageIdentifier } from './message-identifiers';
+import {
+  appendFinalAssistantMessage,
+  assistantMessageIdentifier,
+  toolResultMessageIdentifier,
+} from './message-identifiers';
 import { makeAbortResult, makeCompletedResult, makeErrorResult } from './run-lifecycle';
 import type { AgentInput, AgentRunContext, RunnableAgent } from './runnable-agent';
 import {
@@ -68,11 +76,20 @@ export const OPERATIVE_EXTERNAL_RUNNER: unique symbol = Symbol.for(
 );
 
 /** What a runner yields while it runs one turn. */
+export const EXTERNAL_RUNNER_FORK_POINT = 'operative:externalRunnerForkPoint';
+
 export type ExternalTurnEvent =
   /** A piece of the answer as it is produced. Carries no durable or wire effect. */
   | { readonly type: 'text-delta'; readonly delta: string }
   /** A finished answer: one step of the run. */
-  | { readonly type: 'message'; readonly text: string }
+  | { readonly type: 'message'; readonly text: string; readonly forkPoint?: JSONValue }
+  /** A tool that the external runtime has already executed. */
+  | {
+      readonly type: 'tool';
+      readonly call: ToolCall;
+      readonly outcome: 'success' | 'error';
+      readonly output: JSONValue;
+    }
   /** The runner's own resume state. The last one a turn yields is kept for the next turn. */
   | { readonly type: 'state'; readonly state: JSONValue };
 
@@ -104,6 +121,8 @@ export interface ExternalTurnInput {
 export interface ExternalRunner {
   readonly name: string;
   runTurn(input: ExternalTurnInput): AsyncIterable<ExternalTurnEvent>;
+  /** Creates the runtime's own fork through the opaque checkpoint recorded on a reply. */
+  fork?(point: JSONValue): Promise<JSONValue>;
 }
 
 /** What {@link createExternalActiveRun} needs beyond the runner. */
@@ -275,7 +294,8 @@ export function createExternalActiveRun(
       });
       for await (const event of turn) {
         if (event.type === 'state') options.onState?.(event.state);
-        else if (event.type === 'message') recordMessage(event.text);
+        else if (event.type === 'message') recordMessage(event.text, event.forkPoint);
+        else if (event.type === 'tool') recordTool(event);
         // A `text-delta` is the same answer arriving in pieces: the `message` that follows is the step.
       }
     } catch (error) {
@@ -325,7 +345,7 @@ export function createExternalActiveRun(
   }
 
   /** One `message` is one step of the run. */
-  function recordMessage(text: string): void {
+  function recordMessage(text: string, forkPoint: JSONValue | undefined): void {
     const step = runState.steps.length + 1;
     const started = runtime.monotonic.now();
     emitter.dispatch(new StepStartedEvent(conversation, step, claimedInputIds));
@@ -340,7 +360,20 @@ export function createExternalActiveRun(
     );
     liveness.recordProviderPulse({ phase: 'completed' });
     const messageId = assistantMessageIdentifier(runId, step);
-    appendFinalAssistantMessage(conversation, text, runId, step);
+    if (forkPoint === undefined || messageId === undefined) {
+      appendFinalAssistantMessage(conversation, text, runId, step);
+    } else {
+      conversation.appendMessages(
+        withMessageId(
+          {
+            role: 'assistant',
+            content: text,
+            metadata: { [EXTERNAL_RUNNER_FORK_POINT]: { runner: runner.name, point: forkPoint } },
+          },
+          messageId,
+        ),
+      );
+    }
     const parts: readonly MultiModalContent[] = text === '' ? [] : [{ type: 'text', text }];
     const stepResult: StepResult = {
       step,
@@ -356,6 +389,44 @@ export function createExternalActiveRun(
     runState.steps.push(stepResult);
     runState.lastContent = text;
     runState.lastParts = parts;
+    emitter.dispatch(new StepCompletedEvent(stepResult));
+  }
+
+  /** Persist an already executed tool as a call and result. Never dispatch it to the toolbox. */
+  function recordTool(event: Extract<ExternalTurnEvent, { type: 'tool' }>): void {
+    const step = runState.steps.length + 1;
+    const call = event.call;
+    const result: ToolExecutionResult = {
+      callId: call.id,
+      toolCallId: call.id,
+      toolName: call.name,
+      outcome: event.outcome,
+      content: event.output,
+      result: event.output,
+    };
+    emitter.dispatch(new StepStartedEvent(conversation, step, claimedInputIds));
+    claimedInputIds = [];
+    const callMessageId = assistantMessageIdentifier(runId, step)!;
+    const resultMessageId = toolResultMessageIdentifier(runId, step, call.id)!;
+    conversation.appendToolCalls([call], { messageIds: [callMessageId] });
+    conversation.appendToolResults(
+      [{ callId: result.callId, outcome: result.outcome, content: result.content }],
+      { messageIds: [resultMessageId] },
+    );
+    emitter.dispatch(new ToolsExecutingEvent(step, [call]));
+    emitter.dispatch(new ToolsExecutedEvent(step, [call], [result]));
+    const stepResult: StepResult = {
+      step,
+      runId,
+      conversation,
+      content: '',
+      parts: [],
+      messageId: undefined,
+      toolCalls: [call],
+      results: [result],
+      final: false,
+    };
+    runState.steps.push(stepResult);
     emitter.dispatch(new StepCompletedEvent(stepResult));
   }
 
