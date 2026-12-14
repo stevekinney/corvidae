@@ -62,6 +62,7 @@ import type {
   ResolvedReview,
   ReviewResolutionFields,
   BureauReviews,
+  ChildReviewOrigin,
   WorkflowReviewOrigin,
   ReviewPolicy,
 } from '../bureau-types/reviews.ts';
@@ -316,6 +317,28 @@ const humanWaitReviewSchema = z.object({
       stepTitle: z.string().optional(),
     })
     .optional(),
+  /**
+   * The child run that asks, for the approval a child run that is not an Operative agent (Codex,
+   * for one) puts to a person; absent for every other human wait. `runId` is then the parent run
+   * whose tool call started the child, and `signalName` is `child-approval`. Approving or denying
+   * answers the child directly: no `answer` is taken, and `remember` is refused.
+   */
+  child: z
+    .object({
+      /** The child's own run id. */
+      childRunId: z.string(),
+      /** The protocol the child speaks, such as `codex`. */
+      protocol: z.string(),
+      /** What the child asks to do. */
+      action: z.enum(['command', 'file-change']),
+      /** The command the child asks to run, when it names one. */
+      command: z.string().optional(),
+      /** The directory the command runs in, when the child names one. */
+      cwd: z.string().optional(),
+      /** Why the child asks, in its own words, when it says. */
+      reason: z.string().optional(),
+    })
+    .optional(),
 });
 
 /**
@@ -529,6 +552,26 @@ export function projectReview(
     ...(review.said === undefined ? {} : { said: review.said }),
     ...(review.inputSchema === undefined ? {} : { inputSchema: review.inputSchema }),
     ...(review.workflow === undefined ? {} : { workflow: projectWorkflowOrigin(review.workflow) }),
+    ...(review.child === undefined ? {} : { child: projectChildOrigin(review.child) }),
+  };
+}
+
+/** The child run a child approval review was asked by, as the wire carries it. */
+function projectChildOrigin(origin: ChildReviewOrigin): {
+  childRunId: string;
+  protocol: string;
+  action: 'command' | 'file-change';
+  command?: string;
+  cwd?: string;
+  reason?: string;
+} {
+  return {
+    childRunId: origin.childRunId,
+    protocol: origin.protocol,
+    action: origin.action,
+    ...(origin.command === undefined ? {} : { command: origin.command }),
+    ...(origin.cwd === undefined ? {} : { cwd: origin.cwd }),
+    ...(origin.reason === undefined ? {} : { reason: origin.reason }),
   };
 }
 

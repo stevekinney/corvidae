@@ -113,6 +113,7 @@ import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts'
 import type { createTryAgents } from '../agent-try';
 import type { RunOutcomeDetails } from '../run-outcome-details';
 import type { createWorkflowReviewWaits } from '../workflow-review-waits';
+import type { createChildApprovals } from '../child-approvals';
 
 /** How many times an append retries after losing a race to another process. */
 export const STEERING_APPEND_ATTEMPTS = 25;
@@ -645,6 +646,8 @@ export interface BureauCore<D extends AgentDefinitions> {
   readonly runHumanWaits: ReturnType<typeof createRunHumanWaits>;
   /** The review waits of workflows. */
   readonly workflowReviewWaits: ReturnType<typeof createWorkflowReviewWaits>;
+  /** The approvals child runs that are not Operative agents put to a person. */
+  readonly childApprovals: ReturnType<typeof createChildApprovals>;
   /** The child topology store. */
   readonly childTopologyStore: ReturnType<typeof createChildTopologyStore>;
   /** The child topology. */

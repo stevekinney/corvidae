@@ -128,6 +128,8 @@ export function snapshotOf(review: PendingReview, status: ReviewStatus): Pending
     ...(review.sessionId === undefined ? {} : { sessionId: review.sessionId }),
     signalName: review.signalName,
     prompt: review.prompt,
+    // The child run a child approval was asked by, which is what makes the record readable alone.
+    ...(review.child === undefined ? {} : { child: review.child }),
     // The fields of the answer the question marked secret, which a retry needs to keep out of a digest.
     ...(review.secretFields === undefined ? {} : { secretFields: review.secretFields }),
   };

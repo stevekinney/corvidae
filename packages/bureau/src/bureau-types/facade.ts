@@ -13,6 +13,7 @@ import type {
 import type { GovernedMemory } from '@lostgradient/memory';
 import type {
   AgentRunEventRegistry,
+  ChildApprovalGate,
   PeerCallJournal,
   SessionStore,
   Store,
@@ -543,6 +544,19 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    * write for a run this Bureau never knew is refused.
    */
   readonly peerCalls: PeerCallJournal;
+
+  /**
+   * Where a child run that is not an Operative agent puts an approval to a person: hand it to the
+   * tool that runs the child (`createCodexDelegationTool({ approvals })`). Each `request` opens a
+   * `human-wait` review of the parent run, with `signalName` `child-approval` and the child's
+   * details in `child`, which lists, reads and resolves under the parent run's owner. It resolves
+   * `approve` or `deny` when a person decides (`reject` is `deny`), and `closed` when the child
+   * stops waiting (its `signal` aborts), which closes the review `canceled`. A review is held by
+   * this process alone while its tool call waits, so a restart leaves none, and an answer to a
+   * review that has ended is `NOT_FOUND`. The decision's audit entry and resolved-review record
+   * are the durable trace.
+   */
+  readonly childApprovals: ChildApprovalGate;
 
   /**
    * COR-851 — durable goals: create a goal, read and list it, see what it has

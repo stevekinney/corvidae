@@ -1,0 +1,29 @@
+import type {
+  CodexAppServerOptions,
+  CodexTurnEvent,
+  CodexTurnParameters,
+  CodexTurnResult,
+  ThreadStartParams,
+} from '@lostgradient/codex-app-server';
+
+/** The turn a client runs: its events, its final result, and the way to ask it to stop. */
+export interface CodexTurnPort extends AsyncIterable<CodexTurnEvent> {
+  readonly id: string;
+  readonly result: Promise<CodexTurnResult>;
+  interrupt(): Promise<void>;
+}
+
+/** The thread a client started. */
+export interface CodexThreadPort {
+  readonly id: string;
+  startTurn(input: string, parameters?: CodexTurnParameters): Promise<CodexTurnPort>;
+}
+
+/** What the tool needs of `CodexAppServerClient`, so a test can stand in for the process. */
+export interface CodexClientPort {
+  startThread(parameters?: ThreadStartParams): Promise<CodexThreadPort>;
+  close(): Promise<void>;
+}
+
+/** Starts a client. The default is `CodexAppServerClient.start`. */
+export type StartCodexClient = (options: CodexAppServerOptions) => Promise<CodexClientPort>;

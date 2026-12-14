@@ -260,6 +260,10 @@
         "!src/**/*.bench.ts!"
       ]
     },
+    "packages/operative-codex": {
+      "entry": ["**/*.test.ts", "**/*.integration.test.ts"],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]
+    },
     "packages/operative-openai": {
       "entry": [
         "**/*.test.ts",

@@ -1,0 +1,26 @@
+{
+  "extends": "@lostgradient/typescript/library.json",
+  "compilerOptions": { "types": ["node", "bun"] },
+  "include": ["src"],
+  "exclude": ["node_modules", "coverage"],
+  "references": [
+    {
+      "path": "../lifecycle/tsconfig.source.json"
+    },
+    {
+      "path": "../operative/tsconfig.source.json"
+    },
+    {
+      "path": "../armorer/tsconfig.source.json"
+    },
+    {
+      "path": "../conversationalist/tsconfig.source.json"
+    },
+    {
+      "path": "../weft/tsconfig.source.json"
+    },
+    {
+      "path": "../../testing/testing/tsconfig.source.json"
+    }
+  ]
+}

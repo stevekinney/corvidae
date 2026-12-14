@@ -46,6 +46,9 @@ const NOT_STORAGE_KEYS = new Set([
   // COR-2099: what the kind of every event a hook delivery publishes starts with
   // (`hook.delivery.failed`), an event kind, not a storage key.
   'HOOK_DELIVERY_EVENT_PREFIX',
+  // COR-3132: what a Codex child approval's review id starts with, a review id, not a storage key:
+  // the review lives in this process only, and its decision is kept under the resolved-review key.
+  'CHILD_APPROVAL_ID_PREFIX',
 ]);
 
 /**
