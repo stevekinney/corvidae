@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { ModelListResponse } from './protocol/v2/ModelListResponse.ts';
 
 import {
   isCommandExecutionDecision,
@@ -516,6 +517,14 @@ export class CodexAppServerClient {
     } finally {
       timers.clearTimeout(handle);
     }
+  }
+
+  /** One page of the models offered by this App Server for its credential. */
+  listModels(cursor?: string): Promise<ModelListResponse> {
+    return this.request<ModelListResponse>('model/list', {
+      cursor: cursor ?? null,
+      includeHidden: false,
+    });
   }
 
   /** What Codex reports about the account it runs as. With a credential supplied, `account` is `null`. */

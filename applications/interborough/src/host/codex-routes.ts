@@ -4,7 +4,7 @@ import { unexpectedJsonRouteFailure } from './json-route-failure.ts';
 type Refuse = (request: Request) => Response | undefined;
 
 export function codexRoutes(
-  codex: Pick<ReturnType<typeof createCodexHost>, 'status' | 'install'>,
+  codex: Pick<ReturnType<typeof createCodexHost>, 'status' | 'install' | 'modelChoices'>,
   refuse: Refuse,
   log: ((message: string) => void) | undefined,
 ) {
@@ -21,6 +21,24 @@ export function codexRoutes(
             method: 'GET',
             route: '/host/codex',
             message: 'Could not check the Codex setup.',
+          });
+        }
+      },
+    },
+    '/host/codex/models': {
+      GET: async (request: Request) => {
+        const refused = refuse(request);
+        if (refused !== undefined) return refused;
+        try {
+          return Response.json(await codex.modelChoices(), {
+            headers: { 'cache-control': 'no-store' },
+          });
+        } catch {
+          return unexpectedJsonRouteFailure({
+            log,
+            method: 'GET',
+            route: '/host/codex/models',
+            message: 'Could not read the models available in Codex.',
           });
         }
       },

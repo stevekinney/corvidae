@@ -1292,3 +1292,34 @@ test('/agents/:agent/edit adds a reference document without dropping unsaved edi
     await removeAgent(request, id);
   }
 });
+
+test.describe('Codex agent editor', () => {
+  for (const width of [375, 1280]) {
+    test(`shows Codex model and folder fields at ${width} pixels`, async ({ page }) => {
+      await page.route('**/host/codex/models', (route) =>
+        route.fulfill({
+          json: {
+            enabled: true,
+            billing: 'plan-token',
+            models: [{ id: 'codex/gpt-5', displayName: 'GPT-5' }],
+          },
+        }),
+      );
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto('/agents/new');
+      await page.getByRole('radio', { name: 'Codex', exact: true }).click();
+      await expect(page.getByLabel('Working folder')).toBeVisible();
+      await expect(page.getByText('The models Codex can run, on your ChatGPT plan.')).toBeVisible();
+      await expect(page.getByRole('combobox', { name: 'Asks before' })).toBeVisible();
+      await expect(page.getByLabel('Default effort')).toHaveCount(0);
+      await expect(
+        page.getByText('Codex brings its own tools, so there are none to choose here.'),
+      ).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: 'codex-agent-editor',
+        source: 'agent-editor.spec.ts',
+      });
+    });
+  }
+});

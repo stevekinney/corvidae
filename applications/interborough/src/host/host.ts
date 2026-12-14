@@ -1268,6 +1268,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const codex = createCodexHost({
       home: localDatabaseHome(bungalow.database, databaseKinds),
       plan: chatgptPlan,
+      enabled: () =>
+        options.plugins === undefined && held.plugins?.settings()['codex']?.enabled !== false,
       readOpenAIKey: () => workspaceSecrets.read('openai-api-key'),
       bureau: () => held.bureau,
     });
@@ -1397,6 +1399,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // When signed in, the plan's models are listed before the catalog is first built; signed out,
     // this makes no request. A failed list is not a reason to stop the host.
     await chatgptPlan.refresh();
+    await codex.refreshModels().catch(() => undefined);
     const generateFor = (selection: ModelSelection): GenerateFunction =>
       providers.generateFor(selection);
     // The saved tool sources load before the Bureau is built, because an agent file names a tool
@@ -1557,6 +1560,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         peerCalls = journal;
       },
       recoverableStartedApprovals,
+      codexFileAgent: codex.resolveFileAgent,
       workspace,
       id: bungalow.workspaceId,
       chatSemanticEventExporter: options.chatSemanticEventExporter,

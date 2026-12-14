@@ -86,6 +86,7 @@ const routeClasses: Readonly<Record<string, WorkspaceOperationClass>> = {
   'GET /host/chatgpt': 'administrator-shared',
   'DELETE /host/chatgpt': 'administrator-shared',
   'POST /host/chatgpt/sign-in': 'administrator-shared',
+  'GET /host/codex/models': 'administrator-shared',
   'GET /host/codex': 'administrator-shared',
   'POST /host/codex/install': 'administrator-shared',
   'GET /host/plugins': 'administrator-shared',

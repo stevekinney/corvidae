@@ -36,3 +36,17 @@ export async function getCodexSetup(signal?: AbortSignal): Promise<CodexSetup> {
 export async function installCodex(): Promise<CodexSetup> {
   return read('/host/codex/install', { method: 'POST' });
 }
+
+const modelsSchema = z.object({
+  enabled: z.boolean(),
+  billing: z.enum(['plan-token', 'api-key']).optional(),
+  models: z.array(z.object({ id: z.string(), displayName: z.string() })),
+});
+
+export type CodexModelChoices = z.infer<typeof modelsSchema>;
+
+export async function getCodexModelChoices(signal?: AbortSignal): Promise<CodexModelChoices> {
+  const response = await fetch('/host/codex/models', signal === undefined ? undefined : { signal });
+  if (!response.ok) throw new Error('Codex models could not be read.');
+  return modelsSchema.parse(await response.json());
+}

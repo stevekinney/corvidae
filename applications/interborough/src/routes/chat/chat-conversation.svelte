@@ -54,6 +54,7 @@
     EmptyState,
     Link,
     PageHeader,
+    Select,
     Stack,
     ToolCallPanel,
     VisuallyHidden,
@@ -579,7 +580,7 @@
   const readiness = useChatReadiness();
   const chatMissing = $derived.by(() => {
     const ready = readiness();
-    return choosing && ready !== undefined && ready !== 'ready' ? ready : undefined;
+    return choosing && !codexAgent && ready !== undefined && ready !== 'ready' ? ready : undefined;
   });
 
   // An agent that a disabled plugin ships (`plugin:name`) cannot run, and the composer says so with
@@ -591,12 +592,18 @@
       // COR-2429: an agent the list leaves out may also be one a person disabled, which the
       // definition says.
       enabled:
-        !choosing &&
-        (agent.includes(':') ||
-          (agents.data !== undefined && !agents.data.some((entry) => entry.name === agent))),
+        agent !== '' &&
+        (agentSummary?.kind === 'file' ||
+          (!choosing &&
+            (agent.includes(':') ||
+              (agents.data !== undefined && !agents.data.some((entry) => entry.name === agent))))),
       retry: false,
     }),
     undefined,
+  );
+  const codexAgent = $derived(definition.data?.definition?.codex != null);
+  const codexModelName = $derived(
+    definition.data?.definition?.model.replace(/^codex\//u, '') ?? '',
   );
   const agentUnavailable = $derived(definition.data?.state === 'unavailable');
   // COR-2429: a person disabled the agent, so the chat is read-only until it is enabled again.
@@ -769,7 +776,7 @@
       disabledAgent: agentDisabled
         ? { agent: unavailableName, enable: () => void enableDisabledAgent() }
         : undefined,
-      ended: endedByRestart,
+      ended: endedByRestart && !codexAgent,
       // A missing model provider is Chat's `unconfigured` availability here (COR-2285 V4), not the
       // blocked row the other composers draw.
       noProvider: false,
@@ -783,8 +790,11 @@
         restoredDraftAt === undefined
           ? undefined
           : { when: draftTime(restoredDraftAt, clock()), discard: forgetDraft },
-      queuedFollowUps: session.queuedFollowUps,
-      note: appliesNote,
+      queuedFollowUps: codexAgent ? 0 : session.queuedFollowUps,
+      note:
+        codexAgent && session.streaming
+          ? `A message sent now reaches ${agentShown} while it works.`
+          : appliesNote,
       working: session.streaming && !choosing,
     }),
   );
@@ -3021,6 +3031,7 @@
                 : undefined}
           composerStarting={startingFirstMessage ? CHAT_COPY.newChatWelcome.starting : undefined}
           clearComposerOnSubmit={!choosing}
+          liveFollowUps={codexAgent}
           composerPlacement={choosing && !phone.current ? 'centered' : 'docked'}
           composerFormattingToolbar
           composerAnswering={answering}
@@ -3196,7 +3207,18 @@
        before it has a session (applied once the first message has started it). Rendered once, in
        the row or folded into the one Settings control. -->
     {#snippet settingControls()}
-      {#if usesModel}
+      {#if codexAgent}
+        <Select
+          id="codex-chat-model"
+          label="Model"
+          size="sm"
+          variant="ghost"
+          width="auto"
+          value={codexModelName}
+          options={[{ value: codexModelName, label: codexModelName }]}
+          readonly
+        />
+      {:else if usesModel}
         <ModelPicker
           {sessionId}
           agentName={agent}
@@ -3239,29 +3261,29 @@
           onDraft={(value) => (draftEffort = value)}
         />
       {/if}
-      <SettingSelect
-        {sessionId}
-        id="weft-chat-permission"
-        label={SETTINGS.permission}
-        options={SETTINGS.permissionOptions}
-        current={choosing ? (draftPermission ?? 'on-changes') : context.data?.permissionMode}
-        revision={context.data?.configVersion}
-        send={(value, commandId, expectedRevision) =>
-          steerContext({
-            contextId: sessionId,
-            commandId,
-            expectedRevision,
-            permissionMode: value as PermissionMode,
-          })}
-        notices={SETTINGS.permissionNotices}
-        reload={reloadContext}
-        locked={steering}
-        unavailable={cannotSteer}
-        onBusyChange={(busy) => (steering = busy)}
-        onApplied={(value) => noted('toolCall', SETTINGS.permission, value)}
-        draft={choosing}
-        onDraft={(value) => (draftPermission = value)}
-      />
+      {#if !codexAgent}<SettingSelect
+          {sessionId}
+          id="weft-chat-permission"
+          label={SETTINGS.permission}
+          options={SETTINGS.permissionOptions}
+          current={choosing ? (draftPermission ?? 'on-changes') : context.data?.permissionMode}
+          revision={context.data?.configVersion}
+          send={(value, commandId, expectedRevision) =>
+            steerContext({
+              contextId: sessionId,
+              commandId,
+              expectedRevision,
+              permissionMode: value as PermissionMode,
+            })}
+          notices={SETTINGS.permissionNotices}
+          reload={reloadContext}
+          locked={steering}
+          unavailable={cannotSteer}
+          onBusyChange={(busy) => (steering = busy)}
+          onApplied={(value) => noted('toolCall', SETTINGS.permission, value)}
+          draft={choosing}
+          onDraft={(value) => (draftPermission = value)}
+        />{/if}
     {/snippet}
 
     <!-- The prompts and the other agents to chat with, under a new chat's composer. -->

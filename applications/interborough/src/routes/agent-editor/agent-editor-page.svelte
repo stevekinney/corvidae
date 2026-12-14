@@ -107,6 +107,7 @@
     type ModelContext,
   } from './agent-editor-state.svelte.ts';
   import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
+  import { getCodexModelChoices } from '~/src/lib/host-codex.ts';
   import AgentEditorForm from './agent-editor-form.svelte';
   import AgentEditorLoading from './agent-editor-loading.svelte';
   import AgentEditorNoProvider from './agent-editor-no-provider.svelte';
@@ -150,6 +151,14 @@
   // While the catalog offers no model, coming back to the window reads it again: a person who left
   // to connect a provider returns to the form. Once it offers one, the form is built from it and a
   // refetch must not change its choices.
+  const codex = createQuery(() => ({
+    queryKey: ['host', 'codex', 'models'],
+    queryFn: ({ signal }) => getCodexModelChoices(signal),
+    enabled: agentId === undefined,
+    retry: false,
+  }));
+  const codexOffered = $derived(codex.data?.enabled === true);
+
   const catalog = createQuery(() => ({
     ...stable,
     refetchOnWindowFocus: () => {
@@ -324,6 +333,7 @@
   // reads it (row 42v).
   $effect(() => {
     const catalogData = catalog.data;
+    const offerCodex = codexOffered;
     const catalogFailed = catalog.isError;
     const detailData = detail.data;
     const sourceData = source.data;
@@ -333,9 +343,10 @@
       if (!settled) return;
       if (editor?.catalogMissing === true && catalogData !== undefined) {
         // A catalog with no model has nothing to fill the form from: the no-provider state shows.
-        editor = hasAvailableModel(catalogData)
-          ? editor.withCatalog(catalogData, context)
-          : undefined;
+        editor =
+          offerCodex || hasAvailableModel(catalogData)
+            ? editor.withCatalog(catalogData, context)
+            : undefined;
         return;
       }
       if (editor === undefined && catalogData === undefined && catalogFailed && freshAgent) {
@@ -346,7 +357,7 @@
       // A saved agent remains editable enough to try its current definition when every provider
       // is disconnected. `AgentTryDrawer` replaces its composer with the shared connection row;
       // only a fresh form needs a selectable model to be constructed.
-      if (!hasAvailableModel(catalogData) && agentId === undefined) return;
+      if (!offerCodex && !hasAvailableModel(catalogData) && agentId === undefined) return;
       if (agentId === undefined && copiedFrom !== null) {
         const seed = sourceData === undefined ? null : copySeedOf(sourceData);
         if (seed !== null) {
@@ -487,7 +498,17 @@
     onError: (error) => {
       // A save the page stopped waiting for already says so; the abort is not a second failure.
       if (timedOut) return;
-      failWith(agentFaultOf(error), copy.saveFailed, copy.newAgent.serverError(statusOf(error)));
+      const fault = agentFaultOf(error);
+      if (
+        editor?.codex &&
+        fault.kind === 'rejected' &&
+        fault.message.includes('Choose a folder that exists on this computer.')
+      ) {
+        editor.codexFolderRejected = true;
+        void focusField('agent-codex-folder');
+        return;
+      }
+      failWith(fault, copy.saveFailed, copy.newAgent.serverError(statusOf(error)));
     },
   }));
 
@@ -630,6 +651,7 @@
    */
   function submit(): void {
     if (editor === undefined || saving || removal.isPending) return;
+    if (editor.codex && editor.mode === 'create' && !codex.data?.models.length) return;
     editor.attempt();
     const problem = editor.firstProblem;
     if (editor.canSave) save.mutate(editor);
@@ -743,7 +765,8 @@
       invalidAgent === undefined &&
       editor === undefined &&
       catalog.data !== undefined &&
-      !hasAvailableModel(catalog.data),
+      !hasAvailableModel(catalog.data) &&
+      !codexOffered,
   );
   const loading = $derived(
     !loadFailed && !copyFailed && !noProvider && editor === undefined && invalidAgent === undefined,
@@ -963,6 +986,7 @@
         {#key editor}
           <AgentEditorForm
             {editor}
+            codex={codex.data}
             {busy}
             {saving}
             onSave={submit}

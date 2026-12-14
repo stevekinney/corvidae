@@ -153,6 +153,7 @@
     variant = 'bubble',
     notSent,
     composerCompact = false,
+    liveFollowUps = false,
     onRemoveQueued,
     noteAction,
     bottomThreshold = DEFAULT_SCROLL_CONFIGURATION.bottomThreshold,
@@ -2230,7 +2231,7 @@
   // Follow-ups typed while a run works wait in the Up next drawer, on this page, until the run
   // finishes; only Send now instead hands them to the run as live input (owner decision, COR-2289).
   const followUps = useChatFollowUpQueue({
-    isEnabled: () => followUpsEnabled && !composerCompact,
+    isEnabled: () => followUpsEnabled && !composerCompact && !liveFollowUps,
     isRunActive: () => composerSending || approvalWaiting,
     isSendNowAvailable: () => composerStatus?.kind !== 'offline',
     getRunOutcome: () => {
@@ -3384,7 +3385,7 @@
           id={inputId}
           bind:this={inputRef}
           bind:value={composerDraft}
-          queueNote={approvalWaiting ? chatLabels.approvalQueueNote : undefined}
+          queueNote={approvalWaiting && !liveFollowUps ? chatLabels.approvalQueueNote : undefined}
           onsubmit={handleComposerSubmit}
           placeholder={composerAnswerPlaceholder ?? composerPlaceholder}
           answering={questions.composerTarget !== undefined || composerAnswering}
@@ -3400,7 +3401,7 @@
           starting={composerStarting ?? composerWaitsForHistory}
           clearOnSubmit={clearComposerOnSubmit}
           allowFollowUp={followUpsEnabled && !composerCompact}
-          queueing={approvalWaiting || followUps.holding}
+          queueing={!liveFollowUps && (approvalWaiting || followUps.holding)}
           compact={composerCompact}
           actions={composerActions}
           toolbar={composerToolbar}

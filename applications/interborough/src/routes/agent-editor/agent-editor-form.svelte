@@ -34,6 +34,7 @@
    * and its default effort in `agent-editor-effort-field.svelte`.
    */
   import {
+    Alert,
     Button,
     EmptyState,
     FileUpload,
@@ -41,6 +42,9 @@
     FormSection,
     Input,
     Progress,
+    Segment,
+    SegmentedControl,
+    Select,
     Toggle,
     type FileUploadEntry,
   } from '@lostgradient/cinder';
@@ -52,6 +56,7 @@
   import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
   import { agentTabPath } from '~/src/lib/agent-paths.ts';
   import { listGuardrails } from '~/src/lib/bureau-guardrails.ts';
+  import type { CodexModelChoices } from '~/src/lib/host-codex.ts';
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
@@ -66,6 +71,7 @@
 
   interface Props {
     editor: AgentEditorState;
+    codex?: CodexModelChoices | undefined;
     /** A save or a delete is in flight. */
     busy: boolean;
     /** A save is in flight and has not timed out: Save shows its loading state. */
@@ -100,6 +106,7 @@
 
   let {
     editor,
+    codex,
     busy,
     saving = false,
     onSave,
@@ -123,6 +130,8 @@
   let pickerOpen = $state(false);
 
   const creating = $derived(editor.mode === 'create');
+  const codexLocked = $derived(creating && editor.codex && (codex?.models.length ?? 0) === 0);
+  const codexSetupReason = 'Install Codex and add a credential before you save a Codex agent.';
   const errors = $derived(editor.shownErrors);
   const accessPath = $derived(agentTabPath(editor.identifier, 'access'));
   const installedGuardrails = createQuery(
@@ -199,6 +208,35 @@
   onsubmit={submit}
 >
   <!-- New-agent identity fields share the desktop row, leaving the longer form sections readable in the first viewport. -->
+  {#if creating && codex?.enabled}
+    <SegmentedControl
+      id="agent-runtime"
+      label="Runs on"
+      value={editor.codex ? 'codex' : 'interborough'}
+      onValueChange={(value) => (editor.codex = value === 'codex')}
+      description={editor.codex
+        ? 'Codex runs commands and changes files on this computer, and asks before it does.'
+        : undefined}
+      disabled={saving}
+    >
+      <Segment value="interborough">Interborough</Segment>
+      <Segment value="codex">Codex</Segment>
+    </SegmentedControl>
+    {#if codexLocked}
+      <Alert variant="warning" title="Codex needs setup">
+        {codexSetupReason}
+        {#snippet actions()}
+          <Button
+            variant="secondary"
+            size="sm"
+            href={router.href('/settings/plugins?plugin=codex')}
+          >
+            Open plugin settings
+          </Button>
+        {/snippet}
+      </Alert>
+    {/if}
+  {/if}
   <FormSection heading={copy.sections.identity} columns={creating ? 2 : 1}>
     <Input
       id="agent-name"
@@ -280,7 +318,48 @@
 
   <!-- A new agent's model and default effort describe one choice and share the desktop row. -->
   <FormSection heading={copy.sections.model} columns={creating ? 2 : 1}>
-    {#if creating}
+    {#if creating && editor.codex}
+      <Select
+        id="agent-model"
+        label="Model"
+        description={codex?.billing === 'api-key'
+          ? 'The models Codex can run, on your OpenAI API key.'
+          : 'The models Codex can run, on your ChatGPT plan.'}
+        placeholder="Choose a model"
+        options={(codex?.models ?? []).map((model) => ({
+          value: model.id,
+          label: model.displayName,
+        }))}
+        bind:value={editor.codexModel}
+        error={errors.model}
+        disabled={saving || codexLocked}
+      />
+      <Input
+        id="agent-codex-folder"
+        label="Working folder"
+        description="Codex reads and changes files in this folder."
+        variant="code"
+        required
+        bind:value={editor.codexFolder}
+        oninput={() => (editor.codexFolderRejected = false)}
+        error={editor.codexFolderError}
+        readonly={saving}
+      />
+      <Select
+        id="agent-codex-approvals"
+        label="Asks before"
+        description="What Codex must have approved before it acts."
+        options={[
+          { value: 'commands-and-file-changes', label: 'Commands and file changes' },
+          { value: 'commands-only', label: 'Commands only' },
+        ]}
+        value={editor.codexApproval}
+        onValueChange={(value) => {
+          if (value !== undefined) editor.codexApproval = value;
+        }}
+        disabled={saving}
+      />
+    {:else if creating}
       <AgentEditorModelField
         {editor}
         error={errors.model}
@@ -398,7 +477,11 @@
     </div>
   {/if}
 
-  {#if creating && !editor.catalogMissing && editor.toolChoices.length === 0}
+  {#if editor.codex}
+    <p class="weft-agent-form__note">
+      Codex brings its own tools, so there are none to choose here.
+    </p>
+  {:else if creating && !editor.catalogMissing && editor.toolChoices.length === 0}
     <!-- No tool to choose: the empty state alone, in no fieldset and under no "Tools" heading
     (owner report, 2026-11-19). -->
     <EmptyState kind="first-use" headingLevel={2} title={copy.noTools} />
@@ -470,14 +553,21 @@
       </p>
     {/snippet}
     {#snippet start()}
-      <div class="weft-agent-form__a2a">
-        <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
-        <p class="weft-agent-form__note">{copy.a2aDescription}</p>
-      </div>
+      {#if !editor.codex}<div class="weft-agent-form__a2a">
+          <Toggle id="agent-a2a" label={copy.a2aLabel} bind:checked={editor.a2a} disabled={busy} />
+          <p class="weft-agent-form__note">{copy.a2aDescription}</p>
+        </div>{/if}
     {/snippet}
     {#snippet end()}
       <Button type="button" variant="ghost" onclick={onCancel} label={copy.cancelAction} />
-      <Button data-changes type="submit" variant="primary" loading={saving}>
+      <Button
+        data-changes
+        type="submit"
+        variant="primary"
+        loading={saving}
+        disabled={codexLocked}
+        title={codexLocked ? codexSetupReason : undefined}
+      >
         {creating ? copy.createAction : copy.saveAction}
       </Button>
     {/snippet}

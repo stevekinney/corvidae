@@ -750,6 +750,7 @@ The output is intentionally the base64 source payload for conversationalist's pr
 | `id` | `string` | yes | — | Unique identifier used to scope accessibility attributes across the chat surface. |
 | `jumpThreshold` | `number` | no | — | Distance in pixels scrolled up from the bottom required before the jump-to-latest button appears. Must be greater than `bottomThreshold` to prevent button flickering. Default `200`. |
 | `keepToolCallGroups` | `boolean` | no | — | Keeps Chat's group of contiguous tool calls, with its approvals, while {@link ChatProps.row} is set (COR-2723). `row` then sees every row but the calls Chat draws in a group, so a host that wraps rows keeps the one shared tool timeline and approval placement. Default `false`: with `row` set, each tool call keeps its own row. |
+| `liveFollowUps` | `boolean` | no | — | Deliver follow-ups to the current turn as soon as the person sends them. |
 | `loadEarlierLabel` | `string` | no | — | Label for the history pagination trigger. Default `"Load earlier messages"`. |
 | `loadingEarlierLabel` | `string` | no | — | Status text while older messages are loading. Default `"Loading earlier messages"`. |
 | `maxFileSize` | `number` | no | — | Largest file the composer takes, in bytes. A larger file shows as an `error` attachment and is never uploaded. Default 10 MiB. |

@@ -1,13 +1,16 @@
-import type { Bureau, BureauPluginEntry } from '@lostgradient/bureau';
+import type { Bureau, BureauOptions, BureauPluginEntry } from '@lostgradient/bureau';
 import {
   CodexAppServerClient,
   PINNED_CODEX_VERSION,
+  type CodexAppServerOptions,
   type CodexCredential,
 } from '@lostgradient/codex-app-server';
 import { definePlugin } from '@lostgradient/interborough-plugin';
-import { createCodexDelegationTool } from '@lostgradient/operative-codex';
+import { createCodexDelegationTool, createCodexSessionRunner } from '@lostgradient/operative-codex';
+import { openAIResponsesRows } from '@lostgradient/operative-openai';
+import { statSync } from 'node:fs';
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type { ChatgptPlan } from './chatgpt-plan.ts';
 
 const INSTALL_PACKAGE = `@openai/codex@${PINNED_CODEX_VERSION}`;
@@ -15,6 +18,7 @@ const INSTALL_PACKAGE = `@openai/codex@${PINNED_CODEX_VERSION}`;
 export interface CodexHostOptions {
   readonly home: string | undefined;
   readonly plan: Pick<ChatgptPlan, 'status' | 'accessToken'>;
+  readonly enabled: () => boolean;
   readonly readOpenAIKey: () => Promise<string | undefined>;
   readonly bureau: () => Pick<Bureau, 'childApprovals' | 'peerCalls'> | undefined;
 }
@@ -44,6 +48,10 @@ export function createCodexHost(options: CodexHostOptions) {
       ? undefined
       : join(installDirectory, 'node_modules', '.bin', 'codex');
   let installing: Promise<void> | undefined;
+  let fetchingModels: Promise<void> | undefined;
+  let billing: CodexCredential['kind'] | undefined;
+  let models: readonly { model: string; displayName: string }[] = [];
+  const baseDescriptor = openAIResponsesRows().find((row) => row.model === 'gpt-4o');
 
   async function binary() {
     let found: { executable: string; version: string } | undefined;
@@ -67,6 +75,112 @@ export function createCodexHost(options: CodexHostOptions) {
         : undefined;
     return { credential, email: plan.signedIn ? plan.email : undefined, hasApiKey };
   }
+
+  async function startClient(configuration: CodexAppServerOptions) {
+    const [executable, { credential }] = await Promise.all([binary(), credentials()]);
+    if (
+      !options.enabled() ||
+      executable?.version !== PINNED_CODEX_VERSION ||
+      credential === undefined
+    ) {
+      throw new Error('Install Codex and add a credential before using it.');
+    }
+    return CodexAppServerClient.start({
+      ...configuration,
+      executable: executable.executable,
+      credential,
+      extraArguments: ['-c', 'shell_environment_policy.exclude=["ACCESS_TOKEN","OPENAI_API_KEY"]'],
+      clientInfo: { name: 'interborough', title: 'Interborough', version: '1.0.0' },
+    });
+  }
+
+  async function loadModels(): Promise<void> {
+    if (directory === undefined || !options.enabled()) return;
+    const [executable, account] = await Promise.all([binary(), credentials()]);
+    const credential = account.credential?.kind;
+    if (credential !== billing) models = [];
+    billing = credential;
+    if (executable?.version !== PINNED_CODEX_VERSION || credential === undefined) {
+      models = [];
+      return;
+    }
+    const client = await startClient({ requestTimeoutMilliseconds: 5_000 });
+    try {
+      const entries = new Map<string, { model: string; displayName: string }>();
+      let cursor: string | undefined;
+      const seen = new Set<string>();
+      do {
+        const page = await client.listModels(cursor);
+        for (const model of page.data) {
+          if (!model.hidden)
+            entries.set(model.model, { model: model.model, displayName: model.displayName });
+        }
+        cursor = page.nextCursor ?? undefined;
+        if (cursor !== undefined && seen.has(cursor))
+          throw new Error('Codex repeated a model list page.');
+        if (cursor !== undefined) seen.add(cursor);
+      } while (cursor !== undefined);
+      models = [...entries.values()];
+    } finally {
+      await client.close();
+    }
+  }
+
+  async function refreshModels(): Promise<void> {
+    fetchingModels ??= loadModels().finally(() => {
+      fetchingModels = undefined;
+    });
+    await fetchingModels;
+  }
+
+  const resolveFileAgent: NonNullable<BureauOptions['codexFileAgent']> = (definition) => {
+    if (directory === undefined || !options.enabled() || baseDescriptor === undefined) {
+      return { code: 'needs-setup', message: 'Codex is unavailable on this host.' };
+    }
+    const workingDirectory = definition.codex?.workingDirectory;
+    if (
+      workingDirectory === undefined ||
+      !isAbsolute(workingDirectory) ||
+      statSync(workingDirectory, { throwIfNoEntry: false })?.isDirectory() !== true
+    ) {
+      const message = 'Choose a folder that exists on this computer.';
+      return {
+        code: 'invalid-frontmatter',
+        message,
+        issues: [{ path: 'codex.workingDirectory', message }],
+      };
+    }
+    const model = models.find((row) => `codex/${row.model}` === definition.model);
+    if (model === undefined) {
+      return { code: 'needs-setup', message: 'Choose a model that is available in Codex.' };
+    }
+    const { pricing: _pricing, ...descriptor } = baseDescriptor;
+    const codexHome = join(directory, 'sessions');
+    return {
+      descriptor: {
+        ...descriptor,
+        provider: billing === 'plan-token' ? 'chatgpt' : 'openai',
+        endpoint: 'codex',
+        aliases: [],
+        model: model.model,
+        modelClass: model.displayName,
+        parameterCompatibility: [],
+      },
+      runner: createCodexSessionRunner({
+        directory: workingDirectory,
+        model: model.model,
+        instructions: definition.instructions,
+        ...(definition.codex?.approvals === undefined
+          ? {}
+          : { approvals: definition.codex.approvals }),
+        client: { codexHome },
+        async start(configuration) {
+          await mkdir(codexHome, { recursive: true, mode: 0o700 });
+          return startClient(configuration);
+        },
+      }),
+    };
+  };
 
   async function install(): Promise<void> {
     if (directory === undefined || installDirectory === undefined)
@@ -132,22 +246,8 @@ export function createCodexHost(options: CodexHostOptions) {
             },
           },
           async start(configuration) {
-            const executable = await binary();
-            const { credential: selected } = await credentials();
-            if (executable?.version !== PINNED_CODEX_VERSION || selected === undefined) {
-              throw new Error('Install Codex and add a credential before delegating.');
-            }
             await mkdir(workspace, { recursive: true, mode: 0o700 });
-            return CodexAppServerClient.start({
-              ...configuration,
-              executable: executable.executable,
-              credential: selected,
-              extraArguments: [
-                '-c',
-                'shell_environment_policy.exclude=["ACCESS_TOKEN","OPENAI_API_KEY"]',
-              ],
-              clientInfo: { name: 'interborough', title: 'Interborough', version: '1.0.0' },
-            });
+            return startClient(configuration);
           },
         });
         return { tools: [tool] };
@@ -157,6 +257,16 @@ export function createCodexHost(options: CodexHostOptions) {
 
   return {
     plugin,
+    resolveFileAgent,
+    refreshModels,
+    async modelChoices() {
+      await refreshModels();
+      return {
+        enabled: directory !== undefined && options.enabled(),
+        billing,
+        models: models.map(({ model, displayName }) => ({ id: `codex/${model}`, displayName })),
+      };
+    },
     async status() {
       if (directory === undefined) return { available: false, release: PINNED_CODEX_VERSION };
       const [current, account] = await Promise.all([binary(), credentials()]);

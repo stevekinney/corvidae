@@ -26,6 +26,7 @@ export interface CodexSessionRunnerOptions {
   readonly directory: string;
   readonly model: string;
   readonly instructions?: string;
+  readonly approvals?: 'commands-and-file-changes' | 'commands-only';
   /** Use a persistent, host-owned Codex home so a new process can reopen the thread. */
   readonly client: Omit<CodexAppServerOptions, 'approvals' | 'cwd'> & {
     readonly codexHome: string;
@@ -50,7 +51,10 @@ function threadIdOf(state: JSONValue | undefined): string | undefined {
   throw new Error('The saved Codex thread identifier is invalid.');
 }
 
-function approvalsFor(input: ExternalTurnInput): CodexApprovalHandlers {
+function approvalsFor(
+  input: ExternalTurnInput,
+  mode: CodexSessionRunnerOptions['approvals'],
+): CodexApprovalHandlers {
   return {
     async commandExecution(request, { requestId }) {
       const outcome = await input.approvals.request({
@@ -66,6 +70,8 @@ function approvalsFor(input: ExternalTurnInput): CodexApprovalHandlers {
       return outcome === 'approve' ? 'accept' : outcome === 'deny' ? 'decline' : 'cancel';
     },
     async fileChange(request, { requestId }) {
+      // Extra write access still needs an explicit decision.
+      if (mode === 'commands-only' && request.grantRoot == null) return 'accept';
       const outcome = await input.approvals.request({
         protocol: 'codex',
         requestId: String(requestId),
@@ -128,7 +134,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
       const client = await start({
         ...configuration,
         cwd: directory,
-        approvals: approvalsFor(input),
+        approvals: approvalsFor(input, options.approvals),
       });
       const lifetime = new AbortController();
       const turnSignal = AbortSignal.any([input.signal, lifetime.signal]);
