@@ -1,0 +1,47 @@
+import { expect, test } from 'bun:test';
+
+import worker from './cloudflare-worker.ts';
+
+const origin = 'https://example.com';
+
+test('redirects legacy links before fetching an asset and preserves their query', async () => {
+  const response = await worker.fetch(new Request(`${origin}/c/button?view=playground`), {
+    ASSETS: {
+      fetch: () => {
+        throw new Error('Legacy link reached the asset binding');
+      },
+    },
+  });
+  expect(response.status).toBe(301);
+  expect(response.headers.get('location')).toBe('/page/button?view=playground');
+});
+
+test('overrides the static asset MIME type for Velveteen page data', async () => {
+  const response = await worker.fetch(new Request(`${origin}/_page-data/route.data`), {
+    ASSETS: {
+      fetch: async () =>
+        new Response('route data', {
+          headers: { 'content-type': 'application/octet-stream', etag: '"asset"' },
+        }),
+    },
+  });
+  expect(response.headers.get('content-type')).toBe('application/x-velveteen-data; charset=utf-8');
+  expect(response.headers.get('etag')).toBe('"asset"');
+  expect(await response.text()).toBe('route data');
+});
+
+test('preserves the preview framing exception and the asset binding’s 404 status', async () => {
+  const env = {
+    ASSETS: {
+      fetch: async (request: Request) =>
+        new URL(request.url).pathname === '/theme-builder/preview'
+          ? new Response('preview')
+          : new Response('missing', { status: 404 }),
+    },
+  };
+  const preview = await worker.fetch(new Request(`${origin}/theme-builder/preview`), env);
+  expect(preview.headers.get('content-security-policy')).toContain("frame-ancestors 'self'");
+  const missing = await worker.fetch(new Request(`${origin}/theme-builder/preview/missing`), env);
+  expect(missing.status).toBe(404);
+  expect(missing.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+});
