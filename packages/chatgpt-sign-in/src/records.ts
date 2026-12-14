@@ -1,0 +1,89 @@
+import { ChatgptSignInError } from './errors.ts';
+import type { CredentialRecord, HostRecord, StoredTokens } from './types.ts';
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function text(value: unknown): value is string {
+  return typeof value === 'string' && value !== '';
+}
+
+function malformed(): ChatgptSignInError {
+  return new ChatgptSignInError('record_malformed', 'The stored credential record is malformed.');
+}
+
+function unsupported(): ChatgptSignInError {
+  return new ChatgptSignInError(
+    'record_version_unsupported',
+    'The stored credential record has a version this package does not read.',
+  );
+}
+
+function parseTokens(value: unknown): StoredTokens | null {
+  if (value === null) return null;
+  if (
+    !isObject(value) ||
+    !text(value['accessToken']) ||
+    !text(value['refreshToken']) ||
+    typeof value['expiresAt'] !== 'number' ||
+    !Number.isFinite(value['expiresAt'])
+  )
+    throw malformed();
+  return {
+    accessToken: value['accessToken'],
+    refreshToken: value['refreshToken'],
+    expiresAt: value['expiresAt'],
+  };
+}
+
+/** Validates a stored value as a version 1 credential record, or throws a typed error. */
+export function parseCredentialRecord(value: unknown): CredentialRecord {
+  if (!isObject(value)) throw malformed();
+  if (value['version'] !== 1)
+    throw typeof value['version'] === 'number' ? unsupported() : malformed();
+  const scopes = value['scopes'];
+  if (
+    !text(value['clientId']) ||
+    !text(value['hostId']) ||
+    !text(value['issuer']) ||
+    !text(value['subject']) ||
+    !text(value['idToken']) ||
+    !text(value['tokenType']) ||
+    !Array.isArray(scopes) ||
+    !scopes.every((scope) => typeof scope === 'string') ||
+    typeof value['savedAt'] !== 'number' ||
+    !('tokens' in value)
+  )
+    throw malformed();
+  const email = value['email'];
+  if (email !== undefined && typeof email !== 'string') throw malformed();
+  const earliest = value['earliestRefreshAt'];
+  if (earliest !== undefined && typeof earliest !== 'number') throw malformed();
+  const record: CredentialRecord = {
+    version: 1,
+    clientId: value['clientId'],
+    hostId: value['hostId'],
+    issuer: value['issuer'],
+    subject: value['subject'],
+    idToken: value['idToken'],
+    tokenType: value['tokenType'],
+    scopes: scopes,
+    tokens: parseTokens(value['tokens']),
+    savedAt: value['savedAt'],
+  };
+  if (email !== undefined) record.email = email;
+  if (earliest !== undefined) record.earliestRefreshAt = earliest;
+  return record;
+}
+
+export function parseHostRecord(value: unknown): HostRecord {
+  if (!isObject(value)) throw malformed();
+  if (value['version'] !== 1)
+    throw typeof value['version'] === 'number' ? unsupported() : malformed();
+  const unclaimed = value['unclaimedClientId'];
+  if (!text(value['hostId']) || (unclaimed !== undefined && !text(unclaimed))) throw malformed();
+  const record: HostRecord = { version: 1, hostId: value['hostId'] };
+  if (unclaimed !== undefined) record.unclaimedClientId = unclaimed;
+  return record;
+}

@@ -1,0 +1,61 @@
+# @lostgradient/chatgpt-sign-in
+
+Signs a person in with their ChatGPT account through OpenAI's documented "Sign in with ChatGPT" flow and keeps a usable access token available. It registers the app, builds the authorization request, completes the callback, exchanges and renews tokens, and signs out. It depends on no other workspace, so any host can use it. The host supplies storage, a Fetch implementation and the callback listener.
+
+The root entry uses only Fetch, Web Crypto and URL, so it runs on Cloudflare Workers, Node and Bun. The `./loopback-listener` entry uses Node APIs only, so it runs on Node and Bun. The `./testing` entry holds `createMemoryCredentialStore`, an in-process store for tests only: nothing in it survives the process, so a host that ships supplies a durable store.
+
+```ts
+import { createChatgptSignIn } from '@lostgradient/chatgpt-sign-in';
+import { startLoopbackListener } from '@lostgradient/chatgpt-sign-in/loopback-listener';
+import { createMemoryCredentialStore } from '@lostgradient/chatgpt-sign-in/testing';
+
+const signIn = createChatgptSignIn({
+  store: createMemoryCredentialStore(), // a host supplies durable storage
+  fetch: (input, init) => fetch(input, init),
+  applicationName: 'My Application',
+});
+
+const listener = await startLoopbackListener();
+const { authorizationUrl, attempt } = await signIn.begin({ redirectPort: listener.port });
+listener.expectState(attempt.state);
+// Open authorizationUrl in the system browser. Never log it: it can carry an ID token hint.
+const session = await signIn.complete(await listener.callback);
+await listener.close();
+
+const { accessToken } = await signIn.getAccessToken(session.clientId);
+```
+
+To sign in again to a saved account, pass `clientId` to `begin`. To sign out, call `signOut(clientId)`.
+
+## Storage
+
+The package stores nothing itself. The host supplies a `CredentialStore` whose `read` returns a value with a revision and whose `write` takes the revision it expects (`undefined` for a key that must not exist) and answers `{ ok: false, reason: 'conflict' }` when the key has moved. A conflicting write loses; the package then re-reads and adopts the stored record. A write that fails for any other reason should throw: the package keeps the renewed record in memory, returns the renewed token, and saves it again on the next call without a second token request. Every failure of a store call reaches the caller as a `ChatgptSignInError` with code `store_failed`, retryable, carrying the original as `cause`.
+
+A started sign-in lives in the store too, so `begin` and `complete` may run in different processes or Worker isolates: `savePending(state, value, expiresAt)` keeps the attempt, and `takePending(state)` returns it and deletes it in one atomic step, which makes a state single-use. The pending value holds the PKCE verifier; protect it like a credential.
+
+There are two kinds of record:
+
+- The host identifier, under the key `chatgpt-sign-in-host`: `{ version: 1, hostId }` with `hostId` of the form `urn:uuid:<UUIDv4>`. It is created once, before the first authorization request, and shared by every registration.
+- One credential record per registration, under its issued client identifier: `{ version: 1, clientId, hostId, issuer, subject, email?, idToken, tokenType, scopes, tokens, earliestRefreshAt?, savedAt }`, where `tokens` is `{ accessToken, refreshToken, expiresAt }` or `null`.
+
+The credential record is a persisted format. A record with another `version` is refused with `record_version_unsupported`, never read.
+
+## Behavior
+
+- A first sign-in registers with `client_id=dynamic_agent_client`, sends `agent_name_hint` and the saved host identifier, and saves the client identifier the callback issues. `dynamic_agent_client` is never saved.
+- A sign-in that names a saved account reuses its client identifier, sends no name hint, and sends that account's kept ID token as `id_token_hint`. It sends no `login_hint`. A callback that omits `client_id` completes with the identifier the attempt named; a different one is refused.
+- The redirect is `http://127.0.0.1:<port>/auth/callback`, PKCE `S256`, with a fresh state, nonce and verifier per attempt. A state is accepted once and expires after ten minutes by default (`attemptLifetimeMilliseconds`). `complete` takes the attempt from the store once, so every failure after that is final: a network failure, a 5xx, a key fetch or a store conflict throws `begin_again` (not retryable, the original as `cause`), and the host begins a new sign-in. A store call that throws keeps its own code: `store_failed`, retryable when it failed before the attempt was taken and not retryable after. The issued client identifier is saved in the host record before the code exchange, so that new sign-in reuses it instead of registering a second client; it is cleared once the sign-in completes. A callback whose `error` parameter is set throws `authorization_denied`.
+- A stored account record that is malformed or has an unsupported version surfaces as `sign_in_again` with the specific reason in `reason`; `begin` and `complete` for that account replace it. A bad host record is treated as absent: a new host identifier is created and the `onDiagnostic` hook gets `{ kind: 'host_record_replaced', reason }`. It is never thrown from `begin`.
+- The ID token's signature (RS256 or ES256, against the keys at the `jwks_uri` of the OpenID configuration), issuer, audience (the issued client identifier), expiry (with a one-minute clock allowance) and nonce are verified before any record is saved. An ID token is not verified again on renewal: the kept one stays as it was.
+- An access token is renewed when it is within five minutes of expiry by default (`renewalWindowMilliseconds`; OpenAI states no number). Concurrent callers share one token request. A renewal replaces the access token, expiry, scopes and refresh token together and is saved, conditionally, before it is returned.
+- Terminal refresh errors (`invalid_grant`, `invalid_refresh_token`, `token_expired`, `refresh_token_expired`, `refresh_token_invalidated`, `refresh_token_reused`) clear the tokens, keep the client identifier, host identifier and ID token, and throw `sign_in_again`. Before clearing, the package re-reads the store: if another process saved a newer record than the one this call started from, it adopts that record instead. `invalid_client` throws `configuration` and keeps the record. A network failure, a 5xx or a 429 throws a retryable `retryable` error and keeps the record. The package never sends a refresh token it knows to be retired.
+- A session whose granted scopes lack `chatgpt.tokens.use.direct` is kept, and reports `planUse: 'not_granted'`. The package makes no inference call and never switches billing path; the host decides what to do with that.
+- `signOut` posts the refresh token to the `revocation_endpoint` of the OpenID configuration and clears the tokens locally whether or not the issuer confirms, unless the stored record keeps changing during sign-out, in which case the result says they were not cleared (`clearedLocally: false`). It reports `confirmed` (an HTTP 200, which OpenAI also answers for a token that was already invalid), `already_invalid` (a refusal that names the token as invalid, or no token held to revoke) or `not_confirmed` (any other answer, or no confirmation after the retries). A network failure or a 5xx is asked again, three attempts in all, with a delay (500 then 1000 milliseconds) that goes through the `wait` option; a 4xx is not retried. Sign-out first fences renewals in its own process: no renewal starts (a `getAccessToken` meanwhile throws `sign_in_again` with reason `signed_out`) and one in flight is awaited. Because the store is shared, the durable record is fenced too: sign-out reads the record, revokes its refresh token, and clears the tokens only by a write against the revision it read. If another process saved a newer record meanwhile (a renewal, or a completed sign-in), it reads again, revokes that refresh token as well and tries the clear again, up to four passes. If the record still keeps moving, the result is `{ revocation: 'not_confirmed', clearedLocally: false }` and the record is left as it stands; sign-out never clears a refresh token it has not sent for revocation. A second `signOut` for the same account while one runs joins it and gets its result or its failure.
+- `startLoopbackListener` takes `signal`, `lifetimeMilliseconds` (ten minutes) and `wait`. Call `listener.expectState(attempt.state)` after `begin`: a request without that state gets a 400 page and the listener keeps waiting. An abort, the lifetime running out or `close()` rejects `callback` with `listener_aborted`, `listener_timeout` or `listener_closed` and releases the port. A callback carrying `error` shows a failure page and resolves, so `complete` reports it.
+- `earliest_refresh_at` is kept in the record and never acted on; OpenAI does not state what it means.
+
+Errors are `ChatgptSignInError` values with a fixed `code`. Their messages never hold a token, a code or a response body; an issuer error code appears only when it is a plain lower-case word.
+
+## Out of scope
+
+Calling the Responses API, listing models, a device-code flow (OpenAI describes none), and any host screen.

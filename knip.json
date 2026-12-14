@@ -226,6 +226,15 @@
         "!src/workerd-d1-consent-fixture.ts!"
       ]
     },
+    "packages/chatgpt-sign-in": {
+      "entry": ["**/*.test.ts", "**/*.integration.test.ts", "src/workerd.workerd-suite.ts"],
+      "project": [
+        "src/**/*.ts!",
+        "!src/**/*.test.ts!",
+        "!src/**/*.test-support.ts!",
+        "!src/workerd.workerd-suite.ts!"
+      ]
+    },
     "packages/operative": {
       "entry": [
         "**/*.test.ts",

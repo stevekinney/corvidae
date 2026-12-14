@@ -558,6 +558,18 @@
         "svelte": "catalog:",
       },
     },
+    "packages/chatgpt-sign-in": {
+      "name": "@lostgradient/chatgpt-sign-in",
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/cinder-mcp": {
       "name": "@lostgradient/cinder-mcp",
       "version": "0.1.24",
@@ -2038,6 +2050,8 @@
     "@lostgradient/bureau-sdk": ["@lostgradient/bureau-sdk@workspace:packages/bureau-sdk"],
 
     "@lostgradient/chat": ["@lostgradient/chat@workspace:components/chat"],
+
+    "@lostgradient/chatgpt-sign-in": ["@lostgradient/chatgpt-sign-in@workspace:packages/chatgpt-sign-in"],
 
     "@lostgradient/cinder": ["@lostgradient/cinder@workspace:components/cinder"],
 
