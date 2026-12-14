@@ -29,6 +29,7 @@
     "@lostgradient/bureau-sdk": "workspace:*",
     "@lostgradient/hoard": "workspace:*",
     "@lostgradient/chat": "workspace:*",
+    "@lostgradient/chatgpt-sign-in": "workspace:*",
     "@lostgradient/cinder": "workspace:*",
     "@lostgradient/connected-apps": "workspace:*",
     "@lostgradient/credentials": "workspace:*",
