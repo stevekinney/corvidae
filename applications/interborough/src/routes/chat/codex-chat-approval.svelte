@@ -2,6 +2,7 @@
   import { Alert, Button, DescriptionList, RelativeTime, Textarea } from '@lostgradient/cinder';
   import type { BureauHumanWait } from '~/src/lib/bureau-reviews.ts';
   import { router } from '~/src/lib/router.svelte.ts';
+  import CodexFileChangePreview from '~/src/routes/reviews/codex-file-change-preview.svelte';
   import { reviewTitle } from '~/src/routes/reviews/review-items.ts';
 
   interface Props {
@@ -40,6 +41,9 @@
 <Alert variant="warning" heading={reviewTitle(review)}>
   <p>Approval from {agent} <RelativeTime date={review.requestedAt} /></p>
   {#if facts.length > 0}<DescriptionList variant="fields" items={facts} />{/if}
+  {#if child?.action === 'file-change'}
+    <CodexFileChangePreview changes={child.changes} fileCount={child.fileCount} />
+  {/if}
   {#if child?.reason !== undefined}
     <details>
       <summary>Why {agent} wants to do this</summary>

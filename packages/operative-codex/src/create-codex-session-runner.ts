@@ -53,7 +53,7 @@ function threadIdOf(state: JSONValue | undefined): string | undefined {
 
 function approvalsFor(
   input: ExternalTurnInput,
-  mode: CodexSessionRunnerOptions['approvals'],
+  { approvals: mode, directory }: Pick<CodexSessionRunnerOptions, 'approvals' | 'directory'>,
 ): CodexApprovalHandlers {
   return {
     async commandExecution(request, { requestId }) {
@@ -69,13 +69,15 @@ function approvalsFor(
       });
       return outcome === 'approve' ? 'accept' : outcome === 'deny' ? 'decline' : 'cancel';
     },
-    async fileChange(request, { requestId }) {
+    async fileChange(request, { requestId, fileChange }) {
       // Extra write access still needs an explicit decision.
       if (mode === 'commands-only' && request.grantRoot == null) return 'accept';
       const outcome = await input.approvals.request({
         protocol: 'codex',
         requestId: String(requestId),
         action: 'file-change',
+        cwd: request.grantRoot ?? directory,
+        ...fileChange,
         reason: request.reason ?? undefined,
         prompt: 'Codex asks to change files',
         signal: input.signal,
@@ -138,7 +140,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
       const client = await start({
         ...configuration,
         cwd: directory,
-        approvals: approvalsFor(input, options.approvals),
+        approvals: approvalsFor(input, options),
       });
       const lifetime = new AbortController();
       const turnSignal = AbortSignal.any([input.signal, lifetime.signal]);
