@@ -795,20 +795,25 @@
 {#snippet runtimePicker()}
   {#if codexOffered && editor !== undefined}
     {@const form = editor}
-    <SegmentedControl
-      id="agent-runtime"
-      label="Runs on"
-      size="sm"
-      value={form.codex ? 'codex' : 'interborough'}
-      onValueChange={(value) => (form.codex = value === 'codex')}
-      description={form.codex
-        ? 'Codex runs commands and changes files on this computer, and asks before it does.'
-        : undefined}
-      disabled={saving}
-    >
-      <Segment value="interborough">Interborough</Segment>
-      <Segment value="codex">Codex</Segment>
-    </SegmentedControl>
+    <div class="weft-agent-editor__runtime">
+      <span aria-hidden="true">Runs on</span>
+      <SegmentedControl
+        id="agent-runtime"
+        label="Runs on"
+        // hidden-label-allowed: the same visible label sits beside the runtime selector.
+        labelVisible={false}
+        size="sm"
+        value={form.codex ? 'codex' : 'interborough'}
+        onValueChange={(value) => (form.codex = value === 'codex')}
+        description={form.codex
+          ? 'Codex runs commands and changes files on this computer, and asks before it does.'
+          : undefined}
+        disabled={saving}
+      >
+        <Segment value="interborough">Interborough</Segment>
+        <Segment value="codex">Codex</Segment>
+      </SegmentedControl>
+    </div>
   {/if}
 {/snippet}
 
@@ -1101,6 +1106,17 @@
 />
 
 <style>
+  .weft-agent-editor__runtime {
+    display: flex;
+    align-items: baseline;
+    gap: var(--cinder-space-2) var(--cinder-space-3);
+    flex-wrap: wrap;
+  }
+
+  .weft-agent-editor__runtime > span {
+    font-weight: var(--cinder-font-medium);
+  }
+
   .weft-agent-editor {
     display: flex;
     flex-direction: column;
