@@ -1,0 +1,190 @@
+/**
+ * The approvals a child run that is not an Operative agent puts to a person. A tool that hands work
+ * to another agent runtime opens one with {@link ChildApprovals.request} and waits: the question
+ * lists as a `human-wait` review of the parent run (so the parent's owner reads and answers it), and
+ * the answer goes straight back to the waiting tool.
+ *
+ * Nothing here is persisted but what a decision and a closing already write: the audit entry and the
+ * resolved-review record. A review is pending only while its tool call waits in this process, so a
+ * restart leaves none, and an answer to a review that has ended finds nothing to answer.
+ *
+ * @module child-approvals
+ */
+
+import type {
+  ChildApprovalGate,
+  ChildApprovalOutcome,
+  ChildApprovalRequest,
+} from '@lostgradient/operative';
+
+import type {
+  PendingHumanWaitReview,
+  ResolveReviewInput,
+  ResolveReviewResult,
+} from './bureau-types/reviews';
+
+/** The prefix of a child approval review's id: `child-approval:<parentRunId>:<childRunId>:<requestId>`. */
+export const CHILD_APPROVAL_ID_PREFIX = 'child-approval:';
+
+/** The `signalName` of a child approval review. Nothing is signalled; it names the kind of question. */
+export const CHILD_APPROVAL_SIGNAL_NAME = 'child-approval';
+
+/** Who closes a review the child stopped waiting on. */
+export const CHILD_APPROVAL_CLOSING_ACTOR = 'system:child-run';
+
+/** The id of the review a request opens. */
+export function childApprovalReviewId(
+  input: Pick<ChildApprovalRequest, 'parentRunId' | 'childRunId' | 'requestId'>,
+): string {
+  return `${CHILD_APPROVAL_ID_PREFIX}${input.parentRunId}:${input.childRunId}:${input.requestId}`;
+}
+
+/** What {@link createChildApprovals} reads from the Bureau around it. */
+export type ChildApprovalsDependencies = {
+  readonly now: () => number;
+  /** The session and agent of the run whose tool call started the child, as this process holds them. */
+  readonly parentOf: (runId: string) => {
+    readonly sessionId?: string | undefined;
+    readonly agentName?: string | undefined;
+  };
+  /** Tells whoever follows the parent that a person is asked. */
+  readonly announce: (review: PendingHumanWaitReview) => void;
+  /**
+   * Records a decision: its audit entry, its resolved-review record and its live event. Throws when
+   * the decision could not be recorded, which leaves the review pending.
+   */
+  readonly recordDecision: (
+    review: PendingHumanWaitReview,
+    decision: ResolveReviewInput['decision'],
+    principal: string,
+    reason: string | undefined,
+  ) => Promise<void>;
+  /** Records the closing of a review nobody answered: its `canceled` audit entry and live event. */
+  readonly recordClosed: (review: PendingHumanWaitReview) => Promise<void>;
+  readonly createError: (message: string, code: 'BAD_REQUEST' | 'NOT_FOUND') => Error;
+};
+
+type Entry = {
+  readonly review: PendingHumanWaitReview;
+  readonly signal: AbortSignal;
+  readonly settle: (outcome: ChildApprovalOutcome) => void;
+  /** Closes the review unanswered, unless a decision is being recorded. */
+  readonly close: () => void;
+  /** `deciding` while a decision is being recorded: a close then waits for it. */
+  state: 'pending' | 'deciding';
+};
+
+/** The child approval reviews of this process. */
+export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
+  const open = new Map<string, Entry>();
+
+  function aged(review: PendingHumanWaitReview): PendingHumanWaitReview {
+    return { ...review, ageMilliseconds: dependencies.now() - review.requestedAt };
+  }
+
+  /** The pending reviews, oldest first. */
+  function list(): PendingHumanWaitReview[] {
+    return [...open.values()].map((entry) => aged(entry.review));
+  }
+
+  function find(id: string): PendingHumanWaitReview | undefined {
+    const entry = open.get(id);
+    return entry === undefined ? undefined : aged(entry.review);
+  }
+
+  function request(input: ChildApprovalRequest): Promise<ChildApprovalOutcome> {
+    // A child that no longer waits has nothing to ask a person.
+    if (input.signal.aborted) return Promise.resolve('closed');
+    const id = childApprovalReviewId(input);
+    if (open.has(id)) {
+      return Promise.reject(
+        dependencies.createError(`Review "${id}" is already open.`, 'BAD_REQUEST'),
+      );
+    }
+    const parent = dependencies.parentOf(input.parentRunId);
+    const review: PendingHumanWaitReview = {
+      kind: 'human-wait',
+      id,
+      runId: input.parentRunId,
+      ...(parent.sessionId === undefined ? {} : { sessionId: parent.sessionId }),
+      agentName: parent.agentName,
+      signalName: CHILD_APPROVAL_SIGNAL_NAME,
+      prompt: input.prompt,
+      child: {
+        childRunId: input.childRunId,
+        protocol: input.protocol,
+        action: input.action,
+        ...(input.command === undefined ? {} : { command: input.command }),
+        ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
+        ...(input.reason === undefined ? {} : { reason: input.reason }),
+      },
+      requestedAt: dependencies.now(),
+      ageMilliseconds: 0,
+      status: 'pending',
+    };
+    return new Promise<ChildApprovalOutcome>((resolve) => {
+      const close = (): void => {
+        // A decision being recorded is the review's end: the answer it holds is delivered.
+        if (open.get(id) !== entry || entry.state === 'deciding') return;
+        open.delete(id);
+        void dependencies.recordClosed(review).then(
+          () => resolve('closed'),
+          () => resolve('closed'),
+        );
+      };
+      const entry: Entry = {
+        review,
+        signal: input.signal,
+        close,
+        state: 'pending',
+        settle: (outcome) => {
+          input.signal.removeEventListener('abort', close);
+          resolve(outcome);
+        },
+      };
+      open.set(id, entry);
+      input.signal.addEventListener('abort', close, { once: true });
+      dependencies.announce(review);
+    });
+  }
+
+  /**
+   * Decides the review `input.id` names. A review that is not pending in this process (decided,
+   * closed because its child stopped waiting, or lost with a restart) is `NOT_FOUND`, and nothing is
+   * delivered or audited.
+   */
+  async function resolve(input: ResolveReviewInput): Promise<ResolveReviewResult> {
+    const entry = open.get(input.id);
+    if (entry === undefined || entry.state !== 'pending') {
+      throw dependencies.createError(`No pending review with id "${input.id}"`, 'NOT_FOUND');
+    }
+    if (input.remember === true) {
+      throw dependencies.createError(
+        'remember applies to approving a tool approval, and to nothing else',
+        'BAD_REQUEST',
+      );
+    }
+    // Claimed before the first await, so a second answer finds the review taken.
+    entry.state = 'deciding';
+    try {
+      await dependencies.recordDecision(
+        entry.review,
+        input.decision,
+        input.principal,
+        input.reason,
+      );
+    } catch (error) {
+      entry.state = 'pending';
+      // The child stopped waiting while the decision was being recorded, and its close was held back.
+      if (entry.signal.aborted) entry.close();
+      throw error;
+    }
+    open.delete(input.id);
+    entry.settle(input.decision === 'approve' ? 'approve' : 'deny');
+    return { id: input.id, kind: 'human-wait', decision: input.decision };
+  }
+
+  const gate: ChildApprovalGate = { request };
+
+  return { gate, list, find, resolve };
+}

@@ -909,6 +909,24 @@
         "zod": "catalog:",
       },
     },
+    "packages/operative-codex": {
+      "name": "@lostgradient/operative-codex",
+      "dependencies": {
+        "@lostgradient/codex-app-server": "workspace:*",
+        "@lostgradient/operative": "workspace:*",
+        "armorer": "workspace:*",
+        "conversationalist": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/operative-gemini": {
       "name": "@lostgradient/operative-gemini",
       "dependencies": {
@@ -2094,6 +2112,8 @@
     "@lostgradient/operative": ["@lostgradient/operative@workspace:packages/operative"],
 
     "@lostgradient/operative-anthropic": ["@lostgradient/operative-anthropic@workspace:packages/operative-anthropic"],
+
+    "@lostgradient/operative-codex": ["@lostgradient/operative-codex@workspace:packages/operative-codex"],
 
     "@lostgradient/operative-gemini": ["@lostgradient/operative-gemini@workspace:packages/operative-gemini"],
 

@@ -60,6 +60,7 @@ import { validateApprovalBinding, verifyToolboxPendingApproval } from 'armorer';
 import { recoveredRequestContextFromMetadata } from '../session-request-context';
 import type { SessionAgentRun } from '../runtime-composition-types';
 import { AGENT_SCHEDULE_WORKFLOW_TYPE } from '../workflow-schedule';
+import { CHILD_APPROVAL_ID_PREFIX } from '../child-approvals';
 
 /** The callables review records reads from elsewhere in `constructBureau`. */
 export interface ReviewRecordsPeers {
@@ -1025,6 +1026,11 @@ export function createReviewRecords<D extends AgentDefinitions>(
   async function resolveAnyReview(requested: ResolveReviewInput): Promise<ResolveReviewResult> {
     // COR-1828: the engine's human waits skip `resolveReview`, so the shape of the decision is refused here.
     peers.assertDecisionFitsInput(requested);
+    // A child run's approval is held by this process alone and answers the tool call that waits on
+    // it: it never reaches the engine or the session path, and a review that is gone is `NOT_FOUND`.
+    if (requested.id.startsWith(CHILD_APPROVAL_ID_PREFIX)) {
+      return core.childApprovals.resolve(requested);
+    }
     const input = await humanWaitAnswerFittingItsSchema(requested);
     if (
       input.id.startsWith('approval:') &&
@@ -1124,6 +1130,10 @@ export function createReviewRecords<D extends AgentDefinitions>(
       const current = await filterSettledApprovals([pending]);
       if (current[0]) return current[0];
     }
+    // A child run's approval, held while its tool call waits; once closed it is read from the audit
+    // trail like any other review.
+    const childApproval = core.childApprovals.find(id);
+    if (childApproval) return childApproval;
     // COR-1577: the park of a `bureau.run()` run, which no session holds.
     const runWait = core.runHumanWaits.find(id);
     if (runWait) return runWait;

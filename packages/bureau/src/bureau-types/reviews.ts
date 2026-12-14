@@ -135,6 +135,13 @@ export interface PendingHumanWaitReview {
    * workflow's instance.
    */
   workflow?: WorkflowReviewOrigin | undefined;
+  /**
+   * The child run that asks, for the approval a child run that is not an Operative agent puts to a
+   * person (`bureau.childApprovals`); absent for every other human wait. `runId` is then the
+   * parent run whose tool call started the child, `signalName` is `child-approval`, and nothing is
+   * signalled: the answer goes straight back to the child, which waits on it.
+   */
+  child?: ChildReviewOrigin | undefined;
   /** Epoch-ms timestamp the run parked. */
   requestedAt: number;
   /** Milliseconds elapsed since `requestedAt`, computed at read time. */
@@ -152,6 +159,21 @@ export interface WorkflowReviewOrigin {
   readonly step: number;
   /** The step's `title`, when it has one. */
   readonly stepTitle?: string | undefined;
+}
+/** The child run a child approval review was asked by. */
+export interface ChildReviewOrigin {
+  /** The child's own run id. */
+  readonly childRunId: string;
+  /** The protocol the child speaks, such as `codex`. */
+  readonly protocol: string;
+  /** What the child asks to do. */
+  readonly action: 'command' | 'file-change';
+  /** The command the child asks to run, when it names one. */
+  readonly command?: string | undefined;
+  /** The directory the command runs in, when the child names one. */
+  readonly cwd?: string | undefined;
+  /** Why the child asks, in its own words, when it says. */
+  readonly reason?: string | undefined;
 }
 /** A single item in the gateway's review queue (AB-20). */
 export type PendingReview = PendingToolApprovalReview | PendingHumanWaitReview;

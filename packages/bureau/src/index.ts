@@ -824,6 +824,7 @@ export type {
   ResolvedReview,
   ReviewResolutionFields,
   ResolveReviewResult,
+  ChildReviewOrigin,
   WorkflowReviewOrigin,
 } from './bureau-types/reviews';
 export type {

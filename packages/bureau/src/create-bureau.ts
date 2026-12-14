@@ -295,6 +295,7 @@ import { createReviewDecisionRecords } from './review-decision-record';
 import { createResolvedReviewStore } from './resolved-review-record';
 import { type SecretAnswerAuditEntry, secretResolverOf } from './secret-answers';
 import { createRunHumanWaits } from './run-human-waits';
+import { CHILD_APPROVAL_CLOSING_ACTOR, createChildApprovals } from './child-approvals';
 import { createWorkflowReviewWaits } from './workflow-review-waits';
 import { createChatSpendLedger } from './chat-spend-ledger';
 import { SESSION_INPUT_DELIVERY_RETENTION_MS } from './session-input-durability';
@@ -1984,6 +1985,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     },
     get workflowReviewWaits() {
       return workflowReviewWaits;
+    },
+    get childApprovals() {
+      return childApprovals;
     },
     get childTopologyStore() {
       return childTopologyStore;
@@ -4815,6 +4819,52 @@ async function constructBureau<const D extends AgentDefinitions>(
     diagnose,
   });
 
+  // The approvals a child run that is not an Operative agent puts to a person: each is a human-wait
+  // review of the parent run, held only while its tool call waits in this process.
+  const childApprovals = createChildApprovals({
+    now: runtimeServices.clock.now,
+    parentOf: (runId) => {
+      const run = store.getRun(runId);
+      const sessionId = run === undefined ? '' : getRunSessionIdentifier(run);
+      return {
+        ...(sessionId === '' ? {} : { sessionId }),
+        agentName: runAttribution.get(runId)?.agentName,
+      };
+    },
+    announce: (review) => {
+      emitter.dispatch(
+        new ReviewRequestedEvent(review.id, review.runId, ANONYMOUS_LOCAL_OWNER, 'human-wait', {
+          signalName: review.signalName,
+        }),
+      );
+    },
+    recordDecision: async (review, decision, principal, reason) => {
+      // COR-1622: a close follows the request it closes in the history.
+      await fireReviewSeeds.pending(review.runId);
+      const audit = buildReviewDecisionAuditRecord(
+        review,
+        decision,
+        principal,
+        reason,
+        [],
+        undefined,
+        await ownerForRecord(review.runId),
+      );
+      await auditTrailInstance?.record(audit);
+      await recordResolvedReviewBestEffort(audit);
+      if (decision === 'approve') {
+        emitter.dispatch(new ReviewApprovedEvent(review.id, review.runId, principal, review.kind));
+      } else if (decision === 'reject') {
+        emitter.dispatch(new ReviewRejectedEvent(review.id, review.runId, principal, review.kind));
+      } else {
+        emitter.dispatch(new ReviewDeniedEvent(review.id, review.runId, principal, review.kind));
+      }
+    },
+    recordClosed: (review) =>
+      recordReviewStatusTransition(review, 'canceled', CHILD_APPROVAL_CLOSING_ACTOR),
+    createError: (message, code) => new BureauError(message, code),
+  });
+
   const { planChildRun, startChildRun, startGoalAttemptRun, startWorkflowStepRun } =
     createCatalogDispatcher({
       workspace,
@@ -5027,7 +5077,11 @@ async function constructBureau<const D extends AgentDefinitions>(
     },
     listSessionReviews: listPendingReviews,
     mayRemember: grantLoosensReview,
-    listRunHumanWaits: () => [...runHumanWaits.list(), ...workflowReviewWaits.list()],
+    listRunHumanWaits: () => [
+      ...runHumanWaits.list(),
+      ...workflowReviewWaits.list(),
+      ...childApprovals.list(),
+    ],
     get: getReview,
     pendingOf: pendingReviewsOfRun,
     resolve: resolveAnyReview,
@@ -5459,6 +5513,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     // agent names a caller may pass.
     children: childTopology.children as BureauChildren<AgentNames<D>>,
     peerCalls,
+    childApprovals: childApprovals.gate,
     // COR-1707: a goal's history is the `goal` owner of the history the Bureau serves.
     goals: {
       ...goalsComposition.goals,
