@@ -1372,12 +1372,17 @@ test.describe('Codex Setup', () => {
   test('shows the pinned installation, then reflects the connected credential without a restart', async ({
     page,
   }) => {
-    let installed = false;
+    let installedVersion: string | undefined;
+    let billing: 'api-key' | 'plan-token' | undefined;
+    let hasApiKey = false;
+    const finishInstall = Promise.withResolvers<void>();
     const setup = () => ({
       available: true,
       release: '0.174.0',
-      ...(installed ? { installedVersion: '0.174.0' } : {}),
-      ...(installed ? { billing: 'plan-token', email: 'alex@example.test', hasApiKey: true } : {}),
+      installedVersion,
+      billing,
+      hasApiKey,
+      ...(billing === 'plan-token' ? { email: 'alex@example.test' } : {}),
     });
     await page.route('**/jsonrpc', async (route) => {
       const body = route.request().postDataJSON() as { id: unknown; method: string } | null;
@@ -1404,8 +1409,10 @@ test.describe('Codex Setup', () => {
       });
     });
     await page.route('**/host/codex', (route) => route.fulfill({ json: setup() }));
-    await page.route('**/host/codex/install', (route) => {
-      installed = true;
+    await page.route('**/host/codex/install', async (route) => {
+      await finishInstall.promise;
+      installedVersion = '0.174.0';
+      billing = 'plan-token';
       return route.fulfill({ json: setup() });
     });
 
@@ -1414,15 +1421,47 @@ test.describe('Codex Setup', () => {
     await expect(pane.getByText('Needs setup', { exact: true })).toBeVisible();
     await expect(pane.getByText('Part of Interborough, loaded at startup')).toBeVisible();
     await expect(pane.getByText('Codex 0.174.0 isn’t installed on this computer.')).toBeVisible();
-    await expect(pane.getByRole('link', { name: 'Open model settings' })).toBeVisible();
+    const settingsLink = pane.getByRole('link', { name: 'Open model settings' });
+    const credentialNote = pane.getByText('Sign in with ChatGPT or save an OpenAI API key.');
+    const desktop = await readBoxes(page, { action: settingsLink, note: credentialNote });
+    expect(desktop.action.x).toBeGreaterThan(desktop.note.x);
+    expect(desktop.action.y).toBeLessThan(desktop.note.y + desktop.note.height);
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    const phone = await readBoxes(page, { action: settingsLink, note: credentialNote });
+    expect(phone.action.y).toBeGreaterThan(phone.note.y);
+    expect(phone.action.height).toBeGreaterThanOrEqual(44);
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await captureAtEveryWidth(page, 'codex-needs-setup');
+
+    installedVersion = '0.173.0';
+    await page.reload();
+    await expect(pane.getByText('Wrong version', { exact: true })).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-wrong-version');
     await pane.getByRole('button', { name: 'Install Codex' }).click();
+    try {
+      await expect(pane.getByRole('button', { name: 'Installing…' })).toBeDisabled();
+      await captureAtEveryWidth(page, 'codex-installing');
+    } finally {
+      finishInstall.resolve();
+    }
     await expect(pane.getByText('Needs setup', { exact: true })).toHaveCount(0);
     await expect(pane.getByText('Installed', { exact: true })).toBeVisible();
     await expect(pane.getByText('Set', { exact: true })).toBeVisible();
     await expect(pane.getByText(/Runs on your ChatGPT plan, alex@example.test/)).toBeVisible();
     await expect(pane.getByText('Assistant uses Codex.')).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-ready-with-plan');
+
+    hasApiKey = true;
+    await page.reload();
+    await expect(
+      pane.getByText('The saved API key is used only if you sign out.', { exact: false }),
+    ).toBeVisible();
     await captureAtEveryWidth(page, 'codex-ready');
+
+    billing = 'api-key';
+    await page.reload();
+    await expect(pane.getByText('Runs on your OpenAI API key.')).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-ready-with-key');
   });
 
   test('shows the deployment restriction and disables the Codex switch', async ({ page }) => {

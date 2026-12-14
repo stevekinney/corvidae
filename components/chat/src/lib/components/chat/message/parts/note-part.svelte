@@ -208,7 +208,13 @@
         <div class="chat-note__review-action">
           <span>Codex continues once you decide.</span>
           {#if reviewHref !== undefined}
-            <Button href={reviewHref} size="sm" variant="secondary" label="Review" />
+            <Button
+              class="chat-note__review-button"
+              href={reviewHref}
+              size="sm"
+              variant="secondary"
+              label="Review"
+            />
           {/if}
         </div>
       </div>
@@ -285,6 +291,10 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .chat-note__review-action :global(.chat-note__review-button) {
+    margin-inline-start: auto;
   }
 
   .chat-note__activity ul {
