@@ -1294,6 +1294,7 @@
   const retryNoteId = $derived(readOnly ? undefined : failedStopNoteId(shown));
   let reconnectAttempt = $state<string>();
   let openingChatgpt = $state(false);
+  // The outcome reads chat controls declared below this query. Wait for initialization.
   let canInspectChatgptFailure = $state(false);
   onMount(() => {
     canInspectChatgptFailure = true;
@@ -1314,7 +1315,9 @@
       queryKey: ['host', 'chatgpt'],
       queryFn: ({ signal }) => getChatgptConnection(signal),
       enabled:
-        !readOnly && (reconnectAttempt !== undefined || latestPlanFailure === 'not-eligible'),
+        !readOnly &&
+        (reconnectAttempt !== undefined ||
+          (canInspectChatgptFailure && latestPlanFailure === 'not-eligible')),
       // poll-reason: fallback
       refetchInterval: (query) =>
         reconnectAttempt === undefined ||
