@@ -217,6 +217,7 @@
 
 <GroupedListItem
   data-provider="openai"
+  data-chatgpt-provider
   data-chatgpt-pending={pending || undefined}
   {actions}
   actionsTogether
@@ -273,9 +274,15 @@
 </GroupedListItem>
 
 <style>
-  :global([data-chatgpt-pending] .cinder-grouped-list-item__actions [data-changes]) {
+  :global([data-chatgpt-pending] [data-changes]) {
     flex-shrink: 0;
     white-space: nowrap;
+  }
+
+  @media (max-width: 639px) {
+    :global([data-chatgpt-provider] button) {
+      min-block-size: var(--cinder-touch-target-min);
+    }
   }
 
   .account {
