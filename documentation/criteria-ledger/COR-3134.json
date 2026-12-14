@@ -1,7 +1,7 @@
 {
   "issue": "COR-3134",
   "branch": "cor-3134",
-  "checkedAt": "7efe8f77b1",
+  "checkedAt": "2c4aa13fb8",
   "briefVersion": "56f0c586ca9f",
   "status": "BLOCKED",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "run-creation.ts external branch registers the run with store.register, admits local on a durable Bureau; row 1 test lists it in tasks.list and contexts.list, rows 6 to 8 list its reviews; Bureau imports no runner package (grep clean)"
+      "evidence": "run-creation.ts external branch registers the run with store.register, admits local on a durable Bureau; row 1 test lists it in tasks.list and contexts.list, rows 6 to 8 list its reviews; Bureau imports no runner package (grep clean). The context is claimed before its history is read: the test 'a start that read the context while an earlier turn held it' holds a start at its ledger write while the earlier turn ends, and the runner's history then holds that turn's answer and its state"
     },
     {
       "id": "AC4",
@@ -28,17 +28,17 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "five tests in external-session-runs.test.ts: fork, regenerate, discardTurn, resumeTurn throw UNSUPPORTED_CAPABILITY and leave the revision unchanged; steer answers external-runner and the steering log is unchanged"
+      "evidence": "five tests in external-session-runs.test.ts: fork, regenerate, discardTurn, resumeTurn throw UNSUPPORTED_CAPABILITY and leave the revision unchanged; steer answers external-runner and the steering log is unchanged. All five read the last run's task record, not the catalog"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "contextHasLiveTask in bureau-seams/sessions.ts reads the task record for an external agent; row 10 (two Bureaus over SQLite, manual clock past the lease) archives the context after owner-lost"
+      "evidence": "New optional field TaskRecord.external (true), written at task admission from the run's runner and kept in the task record (task-registry.ts: TaskRecord, TaskAdmission, isTaskRecord); a record without it reads as not external. contextHasLiveTask, the four refusals and steering read that record, never the catalog. Test: an external run settled owner-lost by a second Bureau, then a third Bureau with no external agent registered archives the context (fails on the previous sources); row 10 checks the same on a durable Bureau"
     },
     {
       "id": "AC7",
       "status": "needs-decision",
-      "evidence": "rows 1 to 11 each have a test titled 'row N' and pass; row 2 deviates from the issue's wording: input to an idle context answers outcome session-terminal (the existing admission contract for every agent, no receipt is created), not a canceled receipt. Row 8 reads openWaits through taskRegistry.get with refreshReviews, because the public tasks.get lists no child approvals"
+      "evidence": "rows 1 to 11 each have a test titled 'row N' and pass; row 11 is two concurrent tasks.start on one context (one starts, the other throws CONFLICT, no runner turn). Row 2 deviates from the issue's wording: input to an idle context answers outcome session-terminal (the existing admission contract for every agent, no receipt is created), not a canceled receipt. Row 8 reads openWaits through taskRegistry.get with refreshReviews, because the public tasks.get lists no child approvals"
     },
     {
       "id": "AC8",
