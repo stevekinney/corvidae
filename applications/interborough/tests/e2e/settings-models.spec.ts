@@ -1390,7 +1390,7 @@ test.describe('ChatGPT plan in Models settings', () => {
         const cancel = row.getByRole('button', { name: 'Cancel' });
         await expect(cancel).toHaveCSS('white-space', 'nowrap');
         await expect(cancel).toHaveCSS('flex-shrink', '0');
-        await expect(cancel).toHaveCSS('min-block-size', '44px');
+        await expect(cancel).toHaveAttribute('data-cinder-hit-target', '44');
         await resizeAndSettle(page, { width, height: 900 });
       }
       await captureForDesignReview(page, {
