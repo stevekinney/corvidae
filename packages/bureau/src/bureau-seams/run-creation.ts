@@ -30,7 +30,12 @@ import {
 } from '@lostgradient/operative';
 import { createToolbox } from 'armorer';
 import type { AgentDefinitions } from '../agent-catalog';
-import { externalRunnerOf, runnerStateMetadata, savedRunnerState } from '../external-runner-agent';
+import {
+  externalRunnerOf,
+  externalTurnSlotsOf,
+  runnerStateMetadata,
+  savedRunnerState,
+} from '../external-runner-agent';
 import { describeDefinitionDrift } from '../agent-definition-pin';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
@@ -406,9 +411,10 @@ export function createRunCreation<D extends AgentDefinitions>(
   /**
    * COR-3134 — the contexts of external agents that have a turn in this process, by context, to the
    * run that holds it. An external run lives in one process, so the fence is in memory: it is taken
-   * before the context is written and given back once the turn's end is recorded.
+   * before the context is written and given back once the turn's end is recorded. Shared with the
+   * reader of a context's liveness, which asks it while a record of the run may not exist yet.
    */
-  const externalTurnSlots = new Map<string, string>();
+  const externalTurnSlots = () => externalTurnSlotsOf(core.tasks);
 
   /**
    * A hold on a context's one external turn, released when the function that took it leaves unless
@@ -420,13 +426,13 @@ export function createRunCreation<D extends AgentDefinitions>(
     return {
       /** Takes the context for `runId`, or refuses: one turn at a time. No awaits between check and take. */
       claim(sessionId: string, runId: string): void {
-        if (externalTurnSlots.has(sessionId)) {
+        if (externalTurnSlots().has(sessionId)) {
           throw new BureauError(
             `Context "${sessionId}" already has a turn running, and its agent runs one at a time.`,
             'CONFLICT',
           );
         }
-        externalTurnSlots.set(sessionId, runId);
+        externalTurnSlots().set(sessionId, runId);
         held = { sessionId, runId };
       },
       /** The run owns the hold from here: it is released when the run settles. */
@@ -435,9 +441,8 @@ export function createRunCreation<D extends AgentDefinitions>(
       },
       [Symbol.dispose](): void {
         if (kept || held === undefined) return;
-        if (externalTurnSlots.get(held.sessionId) === held.runId) {
-          externalTurnSlots.delete(held.sessionId);
-        }
+        const slots = externalTurnSlots();
+        if (slots.get(held.sessionId) === held.runId) slots.delete(held.sessionId);
       },
     };
   }
@@ -526,7 +531,8 @@ export function createRunCreation<D extends AgentDefinitions>(
         .then(() => core.terminalSessionRecords.get(runId))
         .catch(() => undefined)
         .finally(() => {
-          if (externalTurnSlots.get(sessionId) === runId) externalTurnSlots.delete(sessionId);
+          const slots = externalTurnSlots();
+          if (slots.get(sessionId) === runId) slots.delete(sessionId);
         }),
     );
   }

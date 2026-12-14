@@ -165,7 +165,7 @@ export function createSessionDiscard<D extends AgentDefinitions>(
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
     // COR-3134 — a turn of an external agent is its runner's: Bureau cannot take it back out.
-    if (await isExternalSession(core.tasks, session)) {
+    if (await isExternalSession(core, session)) {
       throw new BureauError(
         `Session "${sessionId}" runs an agent outside Bureau, and its turn cannot be discarded.`,
         'UNSUPPORTED_CAPABILITY',

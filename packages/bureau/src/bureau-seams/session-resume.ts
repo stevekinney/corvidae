@@ -123,7 +123,7 @@ export function createSessionResume<D extends AgentDefinitions>(
     let session = await loadVisible(sessions, sessionId);
     // COR-3134 — a stopped turn of an external agent cannot go on: its runner resumes from the
     // state it saved, on the next turn, and never from a transcript Bureau replays.
-    if (await isExternalSession(core.tasks, session)) {
+    if (await isExternalSession(core, session)) {
       throw new BureauError(
         `Session "${sessionId}" runs an agent outside Bureau, and its turn cannot be resumed.`,
         'UNSUPPORTED_CAPABILITY',

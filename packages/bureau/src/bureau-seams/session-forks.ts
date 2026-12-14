@@ -260,7 +260,7 @@ export function createSessionForks<D extends AgentDefinitions>(
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
     // COR-3134 — the runner of an external agent keeps its own thread, which Bureau cannot branch.
-    if (await isExternalSession(core.tasks, session)) {
+    if (await isExternalSession(core, session)) {
       throw new BureauError(
         `Session "${sessionId}" runs an agent outside Bureau, and cannot be branched.`,
         'UNSUPPORTED_CAPABILITY',

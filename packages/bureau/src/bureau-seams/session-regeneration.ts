@@ -172,7 +172,7 @@ export function createSessionRegeneration<D extends AgentDefinitions>(
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
     // COR-3134 — the answers of an external agent are its runner's, which Bureau cannot replace.
-    if (await isExternalSession(core.tasks, session)) {
+    if (await isExternalSession(core, session)) {
       throw new BureauError(
         `Session "${sessionId}" runs an agent outside Bureau, and its answer cannot be regenerated.`,
         'UNSUPPORTED_CAPABILITY',

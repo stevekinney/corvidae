@@ -19,7 +19,8 @@ import { afterEach, describe, expect, it } from 'bun:test';
 
 import type { AgentDefinitions } from './agent-catalog';
 import { createMemoryAssetStorage } from './assets/storage';
-import { BureauError } from './bureau-errors';
+import { BureauError, ContextBusyError } from './bureau-errors';
+import { TASK_RECORD_KEY_PREFIX } from './task-registry';
 import type { Bureau } from './bureau-types/facade';
 import { createBureau } from './create-bureau';
 import { admitSessionInput, createSessionInputMailbox } from './session-input-durability';
@@ -72,6 +73,54 @@ async function openOver(
   });
   cleanups.push(() => bureau.dispose());
   return bureau;
+}
+
+/** A storage whose next write that names `marker` waits until the test lets it through. */
+function gatedStorage() {
+  const target = new MemoryStorage();
+  let gate:
+    | { readonly marker: string; readonly reached: () => void; readonly open: Promise<void> }
+    | undefined;
+  const storage = new Proxy(target, {
+    get(held, property) {
+      const member = Reflect.get(held, property, held) as unknown;
+      if (typeof member !== 'function') return member;
+      // Only the writes can be held; every other member is the storage's own.
+      if (property !== 'conditionalBatch' && property !== 'batch' && property !== 'put') {
+        return (member as (...given: unknown[]) => unknown).bind(held);
+      }
+      return async (...args: unknown[]) => {
+        const waiting = gate;
+        if (
+          waiting !== undefined &&
+          JSON.stringify(args, (_key, value) =>
+            typeof value === 'bigint' ? String(value) : (value as unknown),
+          ).includes(waiting.marker)
+        ) {
+          gate = undefined;
+          waiting.reached();
+          await waiting.open;
+        }
+        return (member as (...given: unknown[]) => unknown).apply(held, args);
+      };
+    },
+  });
+  return {
+    storage,
+    /** Holds the next write that names `marker`; `arrived` resolves once it is held. */
+    hold(marker: string) {
+      let reached!: () => void;
+      let release!: () => void;
+      const arrived = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const open = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      gate = { marker, reached, open };
+      return { arrived, release };
+    },
+  };
 }
 
 async function statusOf(bureau: Bureau, taskId: string) {
@@ -508,52 +557,6 @@ describe('the outcome matrix of an external agent’s session run', () => {
 });
 
 describe('a start that read the context while an earlier turn held it', () => {
-  /** A storage whose next write of a command ledger entry waits until the test lets it through. */
-  function gatedStorage() {
-    const target = new MemoryStorage();
-    let gate: { readonly reached: () => void; readonly open: Promise<void> } | undefined;
-    const storage = new Proxy(target, {
-      get(held, property) {
-        const member = Reflect.get(held, property, held) as unknown;
-        if (typeof member !== 'function') return member;
-        // Only the writes can hold a ledger entry; every other member is the storage's own.
-        if (property !== 'conditionalBatch' && property !== 'batch' && property !== 'put') {
-          return (member as (...given: unknown[]) => unknown).bind(held);
-        }
-        return async (...args: unknown[]) => {
-          const waiting = gate;
-          if (
-            waiting !== undefined &&
-            JSON.stringify(args, (_key, value) =>
-              typeof value === 'bigint' ? String(value) : (value as unknown),
-            ).includes('command-ledger:v1:entry:')
-          ) {
-            gate = undefined;
-            waiting.reached();
-            await waiting.open;
-          }
-          return (member as (...given: unknown[]) => unknown).apply(held, args);
-        };
-      },
-    });
-    return {
-      storage,
-      /** Holds the next ledger write; resolves `reached` once it is held, and `release` lets it go. */
-      hold() {
-        let reached!: () => void;
-        let release!: () => void;
-        const arrived = new Promise<void>((resolve) => {
-          reached = resolve;
-        });
-        const open = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        gate = { reached, open };
-        return { arrived, release };
-      },
-    };
-  }
-
   it('hands its runner the history with that turn’s answer, and the state it left', async () => {
     const controlled = createControlledRunner();
     const gated = gatedStorage();
@@ -565,7 +568,7 @@ describe('a start that read the context while an earlier turn held it', () => {
 
     // Turn A runs. Start B reads the context, and waits where it has yet to claim it.
     const running = await startTurn(bureau, controlled, 'a', seed.task.contextId);
-    const held = gated.hold();
+    const held = gated.hold('command-ledger:v1:entry:');
     const second = bureau.tasks.start('codex', 'b', {
       principal: PRINCIPAL,
       contextId: seed.task.contextId,
@@ -617,6 +620,81 @@ describe('a context whose external run the owner-lost sweep settled', () => {
       }),
     });
     expect(await bare.contexts.archive(lost.task.contextId)).toMatchObject({ changed: true });
+  });
+});
+
+describe('task retention removes the record of an external run', () => {
+  /**
+   * A context whose external turn was lost with its process and settled `owner-lost` by the next
+   * one, whose session still reads running, and whose task record retention then removed. The
+   * Bureau is a later process: it holds no run for the context.
+   */
+  async function contextWithExpiredRecord() {
+    const database = createSqliteStorageFixture();
+    cleanups.push(() => database.dispose());
+    const lostRunner = createControlledRunner();
+    const agents = (runner: ExternalRunner) => ({
+      codex: createExternalAgent({ name: 'codex', runner }),
+    });
+    const crashed = await openOver(database, ORIGIN_MS, agents(lostRunner.runner));
+    const lost = await startTurn(crashed, lostRunner);
+    const later = await openOver(
+      database,
+      ORIGIN_MS + 31 * SECOND,
+      agents(createControlledRunner().runner),
+    );
+    await later.recovery();
+    await waitUntil(async () => (await statusOf(later, lost.task.id)) === 'failed', {
+      message: 'the task of the lost process settled',
+    });
+    const removed = await later.internals.taskRegistry.expire(Number.MAX_SAFE_INTEGER, new Set());
+    expect(removed).toBeGreaterThan(0);
+    expect(await later.internals.taskRegistry.record(lost.task.id)).toBeUndefined();
+    return { bureau: later, contextId: lost.task.contextId };
+  }
+
+  it('leaves the context not live, so it archives', async () => {
+    const { bureau, contextId } = await contextWithExpiredRecord();
+    expect(await bureau.contexts.archive(contextId)).toMatchObject({ changed: true });
+  });
+
+  it('still refuses what a runner cannot do', async () => {
+    const { bureau, contextId } = await contextWithExpiredRecord();
+    const answer = await bureau.contexts.steer(contextId, {
+      id: 'steer-after-expiry',
+      principal: PRINCIPAL,
+      requestedValue: { target: 'pause' },
+    });
+    expect(answer).toEqual({ outcome: 'unsupported-capability', reason: 'external-runner' });
+    const refused = await rejectionOf(
+      bureau.contexts.fork(contextId, {
+        owner: PRINCIPAL,
+        commandId: 'fork-after-expiry',
+        throughMessageId: null,
+      }),
+    );
+    expect(refused).toBeInstanceOf(BureauError);
+    expect((refused as BureauError).code).toBe('UNSUPPORTED_CAPABILITY');
+  });
+
+  it('keeps a start still writing its record live: the session is saved before the record is', async () => {
+    const controlled = createControlledRunner();
+    const gated = gatedStorage();
+    const bureau = await openBureau(controlled.runner, gated.storage);
+    const held = gated.hold(TASK_RECORD_KEY_PREFIX);
+    const starting = bureau.tasks.start('codex', 'hello', {
+      principal: PRINCIPAL,
+      contextId: 'context-in-flight',
+    });
+    await held.arrived;
+
+    expect(await rejectionOf(bureau.contexts.archive('context-in-flight'))).toBeInstanceOf(
+      ContextBusyError,
+    );
+    held.release();
+    const task = await starting;
+    await finishTurn(controlled, 0);
+    await settled(bureau, task.id);
   });
 });
 

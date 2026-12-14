@@ -10,7 +10,7 @@ import {
   type ExternalRunner,
   type JSONValue,
 } from '@lostgradient/operative';
-import type { TaskRegistry } from './task-registry';
+import type { TaskRecord, TaskRegistry } from './task-registry';
 
 /**
  * The session metadata key of the runner's resume state, `{ runner: <runner name>, state: <JSON> }`.
@@ -31,19 +31,51 @@ export function externalRunnerOf(agent: object | undefined): ExternalRunner | un
 }
 
 /**
- * Whether the last run of `session` is the turn of an external agent, read from that run's task
- * record and never from the catalog: a Bureau that boots without the agent registered still reads
- * the run as external. A session with no run, a run with no record, and a record written before the
- * field was kept read as not external.
+ * Whether a run is the turn of an external agent: its task record says so, whether or not that
+ * agent is registered now. Where the record is missing, because task retention removed it or the
+ * run is still being started, the agent the catalog holds for the session decides. A record that
+ * exists without the field, as one written before it was kept, reads as not external.
  */
+export function isExternalRun(
+  record: Pick<TaskRecord, 'external'> | undefined,
+  agent: object | undefined,
+): boolean {
+  return (
+    record?.external === true || (record === undefined && externalRunnerOf(agent) !== undefined)
+  );
+}
+
+/** What {@link isExternalSession} reads: the task registry and the agent catalog of one Bureau. */
+interface ExternalSessionReaders {
+  readonly tasks: Pick<TaskRegistry, 'record'>;
+  readonly agentCatalog: { find(name: string): object | undefined };
+}
+
+/** Whether the last run of `session` is the turn of an external agent (see {@link isExternalRun}). */
 export async function isExternalSession(
-  tasks: Pick<TaskRegistry, 'record'>,
-  session: { readonly metadata: Readonly<Record<string, unknown>> },
+  readers: ExternalSessionReaders,
+  session: { readonly agentName: string; readonly metadata: Readonly<Record<string, unknown>> },
 ): Promise<boolean> {
   const lastRunId = session.metadata['lastRunId'];
-  if (typeof lastRunId !== 'string') return false;
-  const record = await tasks.record(lastRunId);
-  return record?.external === true;
+  const record = typeof lastRunId === 'string' ? await readers.tasks.record(lastRunId) : undefined;
+  return isExternalRun(record, readers.agentCatalog.find(session.agentName));
+}
+
+const turnSlotsByBureau = new WeakMap<object, Map<string, string>>();
+
+/**
+ * The contexts of external agents that have a turn in this process, by context, to the run that
+ * holds each: the one-live-turn fence, and what says a context is live while its run has no task
+ * record yet. `bureau` is any object one Bureau holds a single instance of, such as its task
+ * registry, so two Bureaus in a process keep separate slots.
+ */
+export function externalTurnSlotsOf(bureau: object): Map<string, string> {
+  let slots = turnSlotsByBureau.get(bureau);
+  if (slots === undefined) {
+    slots = new Map();
+    turnSlotsByBureau.set(bureau, slots);
+  }
+  return slots;
 }
 
 /**
