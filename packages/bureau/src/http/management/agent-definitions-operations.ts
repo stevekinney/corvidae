@@ -61,6 +61,7 @@ import {
   agentContributionIdsSchema,
   agentCostLimitSchema,
   agentDefaultEffortSchema,
+  codexAgentFileSchema,
   AgentFileConflictError,
   AgentFileError,
   agentFileFromSchema,
@@ -213,6 +214,7 @@ const definitionOutputSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   model: z.string(),
+  codex: codexAgentFileSchema.optional(),
   /** The models a session of the agent may be switched to (COR-1559); `null` when the file lists none. */
   models: z.array(z.string()).nullable(),
   /** The reasoning effort a chat of the agent starts at (COR-1961); `null` when the file sets none and no effort is sent. */
@@ -310,6 +312,7 @@ const definitionInputSchema = z
     name: z.string().optional(),
     description: z.string().nullable().optional(),
     model: z.string().min(1),
+    codex: codexAgentFileSchema.nullish(),
     /**
      * The models a session may be switched to (COR-1559), checked as a file's frontmatter is: each
      * entry `<provider>/<name>`, unique, the list not empty and including `model`. Omitting it (or
@@ -511,6 +514,7 @@ function definitionView(definition: AgentFileDefinition) {
     name: definition.name,
     description: definition.description,
     model: definition.model,
+    ...(definition.codex === undefined ? {} : { codex: definition.codex }),
     models: definition.models === undefined ? null : [...definition.models],
     effort: definition.effort ?? null,
     tools: [...definition.tools],

@@ -566,9 +566,12 @@ export function createRunCreation<D extends AgentDefinitions>(
     // COR-3134 — an external agent's turns come from its runner, not from a definition Bureau
     // resolves. Read without a wait first, so an ordinary run takes no extra turn; an external one
     // then confirms it is still enabled, and otherwise falls through to resolve as missing.
-    const knownRunner = triedRun ? undefined : externalRunnerOf(core.agentCatalog.find(agentName));
+    const known = triedRun
+      ? core.tryAgents.find(agentName, owner)
+      : core.agentCatalog.find(agentName);
+    const knownRunner = externalRunnerOf(known);
     if (knownRunner !== undefined) {
-      const startable = await core.agentCatalog.findToStart(agentName);
+      const startable = triedRun ? known : await core.agentCatalog.findToStart(agentName);
       if (startable !== undefined && externalRunnerOf(startable) === knownRunner) {
         return {
           agentName,
