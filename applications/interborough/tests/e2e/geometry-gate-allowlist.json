@@ -127,20 +127,6 @@
   },
   {
     "route": "/chats/:chat",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "control-height-mismatch",
-    "subject": "button.cinder-breadcrumbs__current and button.cinder-collapsible__trigger"
-  },
-  {
-    "route": "/chats/:chat",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "button.cinder-breadcrumbs__current and button.cinder-collapsible__trigger"
-  },
-  {
-    "route": "/chats/:chat",
     "width": 1280,
     "pointer": "fine",
     "rule": "control-height-mismatch",
