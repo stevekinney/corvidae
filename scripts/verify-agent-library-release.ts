@@ -20,6 +20,7 @@ const library = z
     'bungalow',
     'bureau-sdk',
     'chatgpt-sign-in',
+    'codex-app-server',
     'connected-apps',
     'conversationalist',
     'credentials',
@@ -1477,6 +1478,156 @@ try {
     } finally {
       process.chdir(workingDirectory);
     }
+  } else if (library === 'codex-app-server') {
+    // The installed manifest names the root entry alone and needs nothing installed beside it.
+    const installed = join(consumer, 'node_modules', packageName);
+    const manifest = (await Bun.file(join(installed, 'package.json')).json()) as Record<
+      string,
+      unknown
+    >;
+    const repository = manifest['repository'] as { directory?: string } | undefined;
+    const engines = manifest['engines'] as { node?: string; bun?: string } | undefined;
+    if (
+      typeof manifest['description'] !== 'string' ||
+      manifest['description'] === '' ||
+      manifest['license'] !== 'MIT' ||
+      repository?.directory !== 'packages/codex-app-server' ||
+      engines?.node !== '>=22' ||
+      engines.bun !== '>=1.4.0' ||
+      'private' in manifest ||
+      JSON.stringify(Object.keys(manifest['exports'] as object)) !== JSON.stringify(['.']) ||
+      Object.keys(Object(manifest['dependencies'])).length > 0 ||
+      Object.keys(Object(manifest['peerDependencies'])).length > 0
+    ) {
+      throw new Error(
+        'The installed Codex App Server manifest is not the one the release promises',
+      );
+    }
+    const shipped = await Array.fromAsync(new Bun.Glob('**/*').scan({ cwd: installed }));
+    const stray = shipped.filter(
+      (file) =>
+        /\.(test|test-support)\./u.test(file) ||
+        file.startsWith('dist/internal/') ||
+        file.startsWith('scripts/'),
+    );
+    if (stray.length > 0) {
+      throw new Error(
+        `The Codex App Server package ships files it should not: ${stray.join(', ')}`,
+      );
+    }
+    for (const declaration of [
+      'dist/protocol/ServerNotification.d.ts',
+      'dist/protocol/v2/Thread.d.ts',
+    ]) {
+      if (!shipped.includes(declaration)) {
+        throw new Error(`The Codex App Server package does not ship ${declaration}`);
+      }
+    }
+
+    // A stand-in for `codex app-server`, written into the consumer: it answers `initialize` with a
+    // `userAgent` naming the pinned release and `account/read` as Codex does for an environment
+    // credential, and ends when its input closes.
+    await Bun.write(
+      join(consumer, 'fake-app-server.mjs'),
+      `
+      import { createInterface } from 'node:readline';
+      const send = (message) => process.stdout.write(JSON.stringify(message) + '\\n');
+      createInterface({ input: process.stdin }).on('line', (line) => {
+        const message = JSON.parse(line);
+        if (message.method === 'initialize') {
+          send({
+            id: message.id,
+            result: {
+              userAgent: message.params.clientInfo.name + '/0.174.0 (Fake OS 1.0; arm64) fake (fake; 0)',
+              codexHome: '/fake/codex-home',
+              platformFamily: 'unix',
+              platformOs: 'macos',
+            },
+          });
+        } else if (message.method === 'account/read') {
+          send({ id: message.id, result: { account: null, requiresOpenaiAuth: false } });
+        }
+      });
+    `,
+    );
+    // The client starts the fake through the running runtime's own executable, under Node and then
+    // Bun, and reports a missing executable as its own error.
+    const clientScenario = `
+      import { deepStrictEqual, rejects, strictEqual } from 'node:assert';
+      import { join } from 'node:path';
+      import {
+        CodexAppServerClient,
+        CodexBinaryNotFoundError,
+        PINNED_CODEX_VERSION,
+      } from '@lostgradient/codex-app-server';
+
+      strictEqual(PINNED_CODEX_VERSION, '0.174.0');
+      await rejects(
+        CodexAppServerClient.start({ executable: join(import.meta.dirname, 'no-such-codex') }),
+        CodexBinaryNotFoundError,
+      );
+      const client = await CodexAppServerClient.start({
+        executable: process.execPath,
+        prefixArguments: [join(import.meta.dirname, 'fake-app-server.mjs')],
+      });
+      try {
+        strictEqual(client.server.version, '0.174.0');
+        deepStrictEqual(await client.readAccount(), { account: null, requiresOpenaiAuth: false });
+      } finally {
+        await client.close();
+      }
+    `;
+    const scenarioFile = join(consumer, 'verify-client.mjs');
+    await Bun.write(scenarioFile, clientScenario);
+    await $`node ${scenarioFile}`.cwd(consumer);
+    await $`bun ${scenarioFile}`.cwd(consumer);
+
+    // A TypeScript consumer type-checks against the shipped declarations with nothing skipped:
+    // `@types/node` comes from the consumer, at the versions the repository uses.
+    await $`npm install --ignore-scripts --no-audit --no-fund ${`typescript@${catalog.typescript}`} ${`@types/node@${catalog['@types/node']}`}`.cwd(
+      consumer,
+    );
+    await Bun.write(
+      join(consumer, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          noEmit: true,
+          skipLibCheck: false,
+          module: 'nodenext',
+          moduleResolution: 'nodenext',
+          target: 'es2022',
+          types: ['node'],
+        },
+        include: ['typed-consumer.ts'],
+      }),
+    );
+    await Bun.write(
+      join(consumer, 'typed-consumer.ts'),
+      `
+      import { CodexAppServerClient } from '@lostgradient/codex-app-server';
+      import type {
+        CodexAppServerOptions,
+        GetAccountResponse,
+        ServerNotification,
+        Thread,
+        ThreadItem,
+        Turn,
+      } from '@lostgradient/codex-app-server';
+
+      const options: CodexAppServerOptions = { executable: 'codex' };
+      export async function account(): Promise<GetAccountResponse> {
+        const client = await CodexAppServerClient.start(options);
+        return client.readAccount();
+      }
+      export function describe(notification: ServerNotification, thread: Thread, item: ThreadItem, turn: Turn): string {
+        return [notification.method, thread.id, item.type, turn.status].join(' ');
+      }
+    `,
+    );
+    await $`node ${join(consumer, 'node_modules/typescript/bin/tsc')} -p tsconfig.json`.cwd(
+      consumer,
+    );
   } else if (library === 'cryptography') {
     // The installed package seals a value and opens it under the exported, re-imported key, and its
     // synchronous hash finds `node:crypto`, on Node and on Bun.
