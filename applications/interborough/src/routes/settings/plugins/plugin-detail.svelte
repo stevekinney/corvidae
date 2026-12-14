@@ -45,7 +45,9 @@
   interface Props {
     plugin: PluginStanding;
     codexSetup?: CodexSetup | undefined;
-    codexUpdated: (setup: CodexSetup) => void;
+    installCodex: () => void;
+    codexInstalling: boolean;
+    codexInstallFailed: boolean;
     drafts: PluginDrafts;
     /** Whether the host keeps its plugin choices and secrets in its deployment. */
     locked: boolean;
@@ -74,7 +76,9 @@
   let {
     plugin,
     codexSetup,
-    codexUpdated,
+    installCodex,
+    codexInstalling,
+    codexInstallFailed,
     drafts,
     locked,
     onDisable,
@@ -257,7 +261,12 @@
 
   {#if codexSetup?.available}
     <section class="ib-plugin__section">
-      <CodexSetupSection setup={codexSetup} updated={codexUpdated} />
+      <CodexSetupSection
+        setup={codexSetup}
+        install={installCodex}
+        installing={codexInstalling}
+        failed={codexInstallFailed}
+      />
     </section>
   {/if}
 

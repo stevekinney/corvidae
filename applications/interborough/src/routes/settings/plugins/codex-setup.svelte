@@ -1,33 +1,22 @@
 <script lang="ts">
   import { Alert, Badge, Button, FormSection, GroupedList } from '@lostgradient/cinder';
 
-  import { installCodex, type CodexSetup } from '~/src/lib/host-codex.ts';
+  import type { CodexSetup } from '~/src/lib/host-codex.ts';
   import { router } from '~/src/lib/router.svelte.ts';
 
   interface Props {
     setup: CodexSetup;
-    updated: (setup: CodexSetup) => void;
+    install: () => void;
+    installing: boolean;
+    failed: boolean;
   }
 
-  let { setup, updated }: Props = $props();
-  let installing = $state(false);
-  let failed = $state(false);
+  let { setup, install, installing, failed }: Props = $props();
+  const pending = $derived(installing || setup.installing === true);
   const installed = $derived(setup.installedVersion === setup.release);
   const program = $derived(
     installed ? 'Installed' : setup.installedVersion ? 'Wrong version' : 'Missing',
   );
-
-  async function install(): Promise<void> {
-    installing = true;
-    failed = false;
-    try {
-      updated(await installCodex());
-    } catch {
-      failed = true;
-    } finally {
-      installing = false;
-    }
-  }
 </script>
 
 {#if setup.available}
@@ -56,9 +45,8 @@
           variant="primary"
           size="sm"
           data-changes
-          disabled={installing || setup.installing === true}
-          onclick={() => void install()}
-          >{installing || setup.installing === true ? 'Installing…' : 'Install Codex'}</Button
+          disabled={pending}
+          onclick={install}>{pending ? 'Installing…' : 'Install Codex'}</Button
         >
       {/if}
     </li>
