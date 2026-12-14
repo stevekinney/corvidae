@@ -2,9 +2,10 @@
  * COR-3126 AC1, AC2 and AC4: what a ChatGPT plan request carries (its own token, and only what the
  * plan endpoint takes), the model list, and the fake's refusals of what the endpoint refuses.
  */
-import { createToolbox } from 'armorer';
+import { createToolbox, createTool } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { Conversation } from 'conversationalist';
+import { z } from 'zod';
 
 import type { GenerateContext, GenerateResponse } from '@lostgradient/operative/provider-kit';
 import { ProviderError } from '@lostgradient/operative/provider-kit';
@@ -139,6 +140,34 @@ describe('the plan request (AC2)', () => {
         'stopSequences',
         'temperature',
         'topP',
+      ]);
+    });
+
+    it(`keeps strict tool schemas when supported and opts out for record parameters, ${mode}`, async () => {
+      const fake = createResponsesFake([{ text: 'ok' }], { plan: true });
+      const toolbox = createToolbox([
+        createTool({
+          name: 'find',
+          description: 'Find a record by its ID.',
+          input: z.strictObject({ id: z.string() }),
+          execute: ({ id }) => id,
+        }),
+        createTool({
+          name: 'save',
+          description: 'Save the named values.',
+          input: z.object({ values: z.record(z.string(), z.string()) }),
+          execute: ({ values }) => Object.keys(values),
+        }),
+      ]);
+
+      await planCall(mode, fake.sdk(), () => 'plan-token', {}, context({ toolbox }));
+      expect(fake.requests[0]?.body['tools']).toMatchObject([
+        { name: 'find', strict: true },
+        {
+          name: 'save',
+          strict: false,
+          parameters: { properties: { values: { propertyNames: { type: 'string' } } } },
+        },
       ]);
     });
 

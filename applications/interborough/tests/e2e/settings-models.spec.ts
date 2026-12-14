@@ -1396,6 +1396,24 @@ test.describe('ChatGPT plan in Models settings', () => {
       await expect(signIn).toBeEnabled();
       await popup.close();
 
+      const failedPopupOpened = page.waitForEvent('popup');
+      await signIn.click();
+      const failedPopup = await failedPopupOpened;
+      await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      state = {
+        pending: false,
+        signedIn: false,
+        attempt: { id: state.attempt?.id ?? '', outcome: 'failed' },
+      };
+      await expect(row.getByText('ChatGPT sign-in didn’t finish. Try again.')).toBeVisible();
+      await expect(signIn).toBeEnabled();
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-sign-in-failed',
+        source: SOURCE,
+      });
+      await failedPopup.close();
+
       const secondPopupOpened = page.waitForEvent('popup');
       await signIn.click();
       const secondPopup = await secondPopupOpened;
@@ -1447,6 +1465,26 @@ test.describe('ChatGPT plan in Models settings', () => {
       await captureForDesignReview(page, {
         route: ROUTE,
         state: 'chatgpt-expired',
+        source: SOURCE,
+      });
+
+      const renewPopupOpened = page.waitForEvent('popup');
+      await row.getByRole('button', { name: 'Sign in again' }).click();
+      const renewPopup = await renewPopupOpened;
+      await expect(row).toContainText('Waiting for you to sign in in your browser');
+      state = {
+        pending: false,
+        signedIn: true,
+        email: 'ada@example.test',
+        planUse: 'granted',
+        attempt: { id: state.attempt?.id ?? '', outcome: 'completed' },
+      };
+      await expect(row).toContainText('GPT models on your ChatGPT plan');
+      await expect(page.getByText('Signed in to ChatGPT', { exact: true })).toBeVisible();
+      await renewPopup.close();
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-sign-in-restored',
         source: SOURCE,
       });
 

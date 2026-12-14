@@ -12,6 +12,7 @@ import {
   assertProviderStop,
   concatenateTextParts,
   isProviderContractError,
+  isStrictCompatible,
   ProviderContractError,
   ProviderError,
   ProviderStopError,
@@ -193,7 +194,17 @@ async function buildRequest(
     params['instructions'] = instructions.map((entry) => entry.content).join('\n\n');
   }
   if (stepEffort !== undefined) params['reasoning'] = { effort: stepEffort };
-  if (hasTools && settings.toolChoice !== 'none') params['tools'] = tools;
+  if (hasTools && settings.toolChoice !== 'none') {
+    // The plan endpoint rejects function schemas outside its strict subset. The toolbox still
+    // validates every call against the original schema before execution in either mode.
+    params['tools'] = plan
+      ? tools.map((tool) =>
+          tool.strict === true && !isStrictCompatible(tool.parameters)
+            ? { ...tool, strict: false }
+            : tool,
+        )
+      : tools;
+  }
   if (hasTools && settings.toolChoice && settings.toolChoice !== 'none') {
     const choice = toOpenAIToolChoice(settings.toolChoice);
     params['tool_choice'] =
