@@ -15,7 +15,7 @@ import { MODELS_COPY } from '~/src/application/copy/models.ts';
 import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
-import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { sampleCatalogModels, withSampleCatalog } from './sample-catalog.ts';
 
 const SOURCE = 'settings-models.spec.ts';
@@ -330,6 +330,7 @@ test.describe('Settings › Models, provider connected', () => {
     });
     await withSampleCatalog(page);
     await withDecisionRows(page);
+    await holdBureauFeed(page);
     let failing = true;
     await page.route('**/jsonrpc', async (route) => {
       const body = route.request().postDataJSON() as { id?: unknown; method?: string } | null;
@@ -654,9 +655,7 @@ test.describe('Settings › Models, connect dialogs', () => {
   }) => {
     await withBaseUrlSetting(page, 'openai', true);
     await open(page, E2E_SHOWCASE_URL);
-    await providerRow(page, 'openai')
-      .getByRole('button', { name: /Connect/ })
-      .click();
+    await providerRow(page, 'openai').getByRole('button', { name: 'Use an API key' }).click();
     const dialog = page.getByRole('dialog', { name: copy.title('OpenAI') });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel(copy.keyLabel)).toBeVisible();
@@ -693,9 +692,7 @@ test.describe('Settings › Models, connect dialogs', () => {
         : route.fallback(),
     );
     await open(page, E2E_SHOWCASE_URL);
-    await providerRow(page, 'openai')
-      .getByRole('button', { name: /Connect/ })
-      .click();
+    await providerRow(page, 'openai').getByRole('button', { name: 'Use an API key' }).click();
     const dialog = page.getByRole('dialog', { name: copy.title('OpenAI') });
     await dialog.getByLabel(/base ?url/i).fill('not a url');
     await dialog.getByLabel(copy.keyLabel).fill(PASTED_KEY);
@@ -786,9 +783,7 @@ test.describe('Settings › Models, connect dialogs', () => {
     await withBaseUrlSetting(page, 'openai', true);
     await mockKeyRoutes(page, { ok: true, models: 1 });
     await open(page, E2E_SHOWCASE_URL);
-    await providerRow(page, 'openai')
-      .getByRole('button', { name: /Connect/ })
-      .click();
+    await providerRow(page, 'openai').getByRole('button', { name: 'Use an API key' }).click();
     const dialog = page.getByRole('dialog', { name: copy.title('OpenAI') });
     await dialog.getByLabel(/base ?url/i).fill('https://proxy.example/v1');
     await dialog.getByLabel(copy.keyLabel).fill(PASTED_KEY);
