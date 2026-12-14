@@ -157,13 +157,12 @@ describe('Codex session runner', () => {
   test('keeps a reply from a failed turn without recording a fork point', async () => {
     const turn = completed().turn;
     const { runner } = harness({ status: 'failed', turn: { ...turn, status: 'failed' } });
-    const events = runner()
-      .runTurn(
-        input({
-          claimInput: async (deliver) => ((await deliver?.('Carry on.')) ? ['Carry on.'] : []),
-        }),
-      )
-      [Symbol.asyncIterator]();
+    const turnEvents = runner().runTurn(
+      input({
+        claimInput: async (deliver) => ((await deliver?.('Carry on.')) ? ['Carry on.'] : []),
+      }),
+    );
+    const events = turnEvents[Symbol.asyncIterator]();
     const opening = await events.next();
     expect(opening.value).toEqual({
       type: 'state',
