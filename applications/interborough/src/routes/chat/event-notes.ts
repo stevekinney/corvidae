@@ -35,7 +35,7 @@ import { identifierPath } from '~/src/lib/identifier-paths.ts';
 export const MEMORY_WRITTEN_EVENT_NAME = 'bureau.memory-written';
 export const WAKEUP_SCHEDULED_EVENT_NAME = 'bureau.wakeup-scheduled';
 export const CHILD_RUN_STARTED_EVENT_NAME = 'bureau.child-run-started';
-export const CHILD_RUN_PROGRESS_EVENT_NAME = 'bureau.child-run-progress';
+const CHILD_RUN_PROGRESS_EVENT_NAME = 'bureau.child-run-progress';
 export const CHILD_RUN_SETTLED_EVENT_NAME = 'bureau.child-run-settled';
 /** What the Bureau says when a run's step took follow-ups the page sent (B06, row 18k); not a note. */
 export const INPUTS_DELIVERED_EVENT_NAME = 'bureau.inputs-delivered';

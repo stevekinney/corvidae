@@ -21,7 +21,6 @@ import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 
 import {
   carryLiveNotes,
-  CHILD_RUN_PROGRESS_EVENT_NAME,
   CHILD_RUN_SETTLED_EVENT_NAME,
   CHILD_RUN_STARTED_EVENT_NAME,
   holdStopLines,
@@ -42,6 +41,8 @@ import {
   withStoredMemoryNotes,
   type NoteAnnouncement,
 } from './event-notes.ts';
+
+const CHILD_RUN_PROGRESS_EVENT_NAME = 'bureau.child-run-progress';
 
 const THREAD = 'thread-1';
 const conversation = (): ConversationHistory =>
