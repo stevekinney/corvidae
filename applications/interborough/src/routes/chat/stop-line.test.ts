@@ -76,6 +76,20 @@ const FAILED = {
   reason: 'The model provider dropped the connection.',
 } as const;
 
+test('keeps a ChatGPT plan failure identifiable by the recovery controls', () => {
+  const reason = 'Your ChatGPT sign-in expired';
+  const input = conversation(
+    row({
+      id: 'u1',
+      role: 'user',
+      content: 'Summarize this.',
+      metadata: { [CINDER_NOTES_METADATA_KEY]: [{ ...FAILED, reason }] },
+    }),
+  );
+  const result = withStopLine(input, { tools });
+  expect(resolveMessageNotes(result.messages['u1']!)).toEqual([{ ...FAILED, reason }]);
+});
+
 describe('the cause of a stop', () => {
   test('is lower case with no full stop, and an acronym keeps its capitals', () => {
     expect(causeOf('The model provider dropped the connection.')).toBe(

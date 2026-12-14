@@ -811,6 +811,9 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
                 hasKey ||
                 (provider.secretKey === undefined &&
                   hostStatus.get(provider.name)?.signedIn !== false),
+              ...(hostStatus.get(provider.name)?.showModelsWhenUnavailable === true
+                ? { showModelsWhenUnavailable: true }
+                : {}),
               ...(models === undefined ? {} : { models }),
             };
           }),

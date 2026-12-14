@@ -69,6 +69,7 @@
     ChatContextMeter,
     ChatMessageAssets,
     ChatQuestion,
+    CINDER_NOTES_METADATA_KEY,
     classifyQuestion,
     createConversationHistory,
     DEFAULT_TURN_LABELS,
@@ -76,6 +77,7 @@
     hasTranscriptText,
     holdApprovalPlacement,
     McpApp,
+    resolveMessageNotes,
     resolveTurnOutcome,
     turnStateOf as turnStateFromOutcome,
     type ChatApprovalDetails,
@@ -1358,6 +1360,40 @@
           },
         };
   }
+  const planFailureBeforeReply = $derived.by(() => {
+    if (retryNoteId === undefined) return undefined;
+    for (const messageId of shown.ids.slice(lastTurnStart(shown))) {
+      const message = shown.messages[messageId];
+      if (message === undefined) continue;
+      const notes = resolveMessageNotes(message) ?? [];
+      const note = notes.find((entry) => entry.id === retryNoteId);
+      if (note?.kind !== 'stopped') continue;
+      const failure = chatgptRunFailure(note.reason);
+      const recovery = planRecovery(note.reason);
+      if (failure === undefined || recovery === undefined) return undefined;
+      return { messageId, message, notes, note, failure, recovery };
+    }
+    return undefined;
+  });
+
+  const transcript = $derived.by(() => {
+    const early = planFailureBeforeReply;
+    if (early === undefined) return shown;
+    return {
+      ...shown,
+      messages: {
+        ...shown.messages,
+        [early.messageId]: {
+          ...early.message,
+          metadata: {
+            ...early.message.metadata,
+            [CINDER_NOTES_METADATA_KEY]: early.notes.filter((note) => note.id !== early.note.id),
+          },
+        },
+      },
+    };
+  });
+
   function turnState(message: Message): ChatTurnState | undefined {
     const state = turnStateFromOutcome(outcome, message);
     if (state?.kind !== 'failed') return state;
@@ -3042,7 +3078,7 @@
           bind:this={chat}
           id={`chat-${sessionId}`}
           codeHighlighter={chatCodeHighlighter}
-          conversation={choosing ? unstartedConversation : shown}
+          conversation={choosing ? unstartedConversation : transcript}
           adapter={chatAdapter}
           {...mayRegenerate ? { onRegenerate: regenerateAnswer } : {}}
           messageStatus={regenerationStatus}
@@ -3219,6 +3255,43 @@
               <!-- A message of only files has no bubble to show. A row with no file is Chat's own;
                Chat draws the calls of a turn in one group, with their approvals. -->
               {@render renderDefault()}
+            {/if}
+            {#if planFailureBeforeReply?.messageId === message.id}
+              {@const early = planFailureBeforeReply}
+              <Alert variant="danger" title={early.recovery.title}>
+                Failed before an answer.
+                {#if early.failure === 'not-eligible'}
+                  Agents can’t run on this account’s ChatGPT plan.
+                {:else if early.failure === 'sign-in-again' && !reconnectedChatgpt}
+                  Sign in again, then retry.
+                {/if}
+                {#snippet actions()}
+                  {#if early.recovery.action?.href !== undefined}
+                    <Button variant="secondary" size="sm" href={early.recovery.action.href}>
+                      {early.recovery.action.label}
+                    </Button>
+                  {:else if early.recovery.action !== undefined}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={early.recovery.action.disabled ?? false}
+                      onclick={early.recovery.action.onclick}
+                    >
+                      {early.recovery.action.label}
+                    </Button>
+                  {/if}
+                  {#if !early.recovery.hideRetry}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={!session.canRetryTurn}
+                      onclick={() => void retryTurn()}
+                    >
+                      {CHAT_COPY.stopLine.retry}
+                    </Button>
+                  {/if}
+                {/snippet}
+              </Alert>
             {/if}
             <ChatMessageAssets
               assets={messageAssetsOf(assets)}
