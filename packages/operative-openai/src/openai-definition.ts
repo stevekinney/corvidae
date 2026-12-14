@@ -2,6 +2,16 @@ import type {
   ProviderConfigurationBase,
   ProviderDefinition,
 } from '@lostgradient/operative/provider-kit';
+import type {
+  OpenAIResponsesClient,
+  OpenAIResponsesPlanProviderOptions,
+  OpenAIResponsesProviderOptions,
+  OpenAIResponsesStreamingClient,
+} from './openai-responses-types.ts';
+import {
+  createOpenAIResponsesProvider,
+  createOpenAIResponsesProviderStream,
+} from './openai-responses.ts';
 import type { OpenAIClient, OpenAIProviderOptions, OpenAIStreamingClient } from './openai-types.ts';
 import { createOpenAIProvider, createOpenAIProviderStream } from './openai.ts';
 
@@ -46,6 +56,52 @@ export const openaiProvider: ProviderDefinition<
     pluginConfiguration?: OpenAIPluginConfiguration,
   ) =>
     createOpenAIProviderStream({
+      ...configuration,
+      baseURL: pluginConfiguration?.baseURL ?? configuration.baseURL,
+    }),
+};
+
+/**
+ * The configuration {@link openaiResponsesProvider} accepts: the shared base plus every option
+ * `createOpenAIResponsesProvider` takes. An injected `client` has to serve both calls, as for
+ * {@link OpenAIProviderConfiguration}.
+ */
+export type OpenAIResponsesProviderConfiguration = ProviderConfigurationBase &
+  (
+    | (Omit<OpenAIResponsesProviderOptions, 'client'> & {
+        client?: (OpenAIResponsesClient & OpenAIResponsesStreamingClient) | undefined;
+      })
+    | (Omit<OpenAIResponsesPlanProviderOptions, 'client'> & {
+        client?: (OpenAIResponsesClient & OpenAIResponsesStreamingClient) | undefined;
+      })
+  );
+
+/**
+ * The OpenAI Responses provider, ready to register with a host. It is named `openai-responses`,
+ * because a catalog refuses two rows with one provider and model and the Chat Completions rows hold
+ * `openai`; the errors it throws keep the provider `openai`.
+ */
+export const openaiResponsesProvider: ProviderDefinition<
+  'openai-responses',
+  OpenAIResponsesProviderConfiguration,
+  OpenAIPluginConfiguration
+> = {
+  name: 'openai-responses',
+  generate: (
+    configuration: OpenAIResponsesProviderConfiguration,
+    pluginConfiguration?: OpenAIPluginConfiguration,
+  ) => {
+    const baseURL = pluginConfiguration?.baseURL ?? configuration.baseURL;
+    // A `token` selects plan mode, whose injected client is a streaming one.
+    return configuration.token === undefined
+      ? createOpenAIResponsesProvider({ ...configuration, baseURL })
+      : createOpenAIResponsesProvider({ ...configuration, baseURL });
+  },
+  stream: (
+    configuration: OpenAIResponsesProviderConfiguration,
+    pluginConfiguration?: OpenAIPluginConfiguration,
+  ) =>
+    createOpenAIResponsesProviderStream({
       ...configuration,
       baseURL: pluginConfiguration?.baseURL ?? configuration.baseURL,
     }),

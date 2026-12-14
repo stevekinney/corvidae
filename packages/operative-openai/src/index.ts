@@ -21,17 +21,44 @@ export {
   OPENAI_MODEL_ALIASES,
   OPENAI_REASONING_MODELS,
   openAIPricingTable,
+  openAIResponsesRows,
   openAIRows,
   resolveOpenAIEffort,
   resolveOpenAIModel,
 } from './openai-catalog.ts';
 export type { OpenAIRowsOptions } from './openai-catalog.ts';
-export { openaiProvider } from './openai-definition.ts';
-export type { OpenAIProviderConfiguration } from './openai-definition.ts';
+export { openaiProvider, openaiResponsesProvider } from './openai-definition.ts';
+export type {
+  OpenAIProviderConfiguration,
+  OpenAIResponsesProviderConfiguration,
+} from './openai-definition.ts';
 export { OpenAIOutputLimitError, isOpenAIOutputLimitError } from './openai-errors.ts';
 export { mapOpenAIMessage, mergeAssembledField } from './openai-parts.ts';
 export type { OpenAIMessageMapping } from './openai-parts.ts';
+export { OpenAIPlanError, isOpenAIPlanError, listOpenAIPlanModels } from './openai-plan.ts';
+export type {
+  ListOpenAIPlanModelsOptions,
+  OpenAIPlanErrorKind,
+  OpenAIPlanModel,
+} from './openai-plan.ts';
 export { toOpenAIResponseFormat } from './openai-response-format.ts';
+export type {
+  OpenAIPlanTokenFunction,
+  OpenAIResponse,
+  OpenAIResponsesClient,
+  OpenAIResponsesCreateRequest,
+  OpenAIResponsesPlanProviderOptions,
+  OpenAIResponsesProviderOptions,
+  OpenAIResponsesRequestOptions,
+  OpenAIResponsesStreamEvent,
+  OpenAIResponsesStreamProviderOptions,
+  OpenAIResponsesStreamingClient,
+  OpenAIResponsesUsage,
+} from './openai-responses-types.ts';
+export {
+  createOpenAIResponsesProvider,
+  createOpenAIResponsesProviderStream,
+} from './openai-responses.ts';
 export { assertChatCompletionsStop, classifyChatCompletionsFinishReason } from './openai-stop.ts';
 export { parseFunctionToolCalls } from './openai-tool-calls.ts';
 export type { FunctionToolCallEntry } from './openai-tool-calls.ts';

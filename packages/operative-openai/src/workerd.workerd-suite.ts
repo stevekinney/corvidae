@@ -11,5 +11,6 @@ const countingFetch = ((...parameters: Parameters<typeof fetch>) => {
 
 test('operative-openai runtime smoke', async () => {
   await runRuntimeSmoke(countingFetch);
-  expect(outboundRequests).toBe(1);
+  // One Chat Completions request, one Responses request, and one on a ChatGPT plan.
+  expect(outboundRequests).toBe(3);
 });

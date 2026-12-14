@@ -471,11 +471,17 @@ function toResponsesText(
     .join('');
 }
 
-function readResponsesReasoningItem(message: Message): OpenAIResponsesReasoningItem | undefined {
+/** The reasoning items a row keeps: one item, or an array of them in output order. */
+function readResponsesReasoningItems(message: Message): OpenAIResponsesReasoningItem[] {
   const value = message.metadata[OPENAI_RESPONSES_REASONING_METADATA_KEY];
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const item = value as Record<string, unknown>;
-  return item['type'] === 'reasoning' ? (item as OpenAIResponsesReasoningItem) : undefined;
+  const entries: unknown[] = Array.isArray(value) ? value : [value];
+  return entries.filter(
+    (entry): entry is OpenAIResponsesReasoningItem =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      !Array.isArray(entry) &&
+      (entry as Record<string, unknown>)['type'] === 'reasoning',
+  );
 }
 
 function toResponsesItems(
@@ -489,8 +495,7 @@ function toResponsesItems(
     }
     case 'assistant': {
       const items: OpenAIResponsesInputItem[] = [];
-      const reasoning = readResponsesReasoningItem(message);
-      if (reasoning !== undefined) items.push(reasoning);
+      items.push(...readResponsesReasoningItems(message));
       const text = toResponsesText(message.content, context);
       if (text !== '') items.push({ type: 'message', role: 'assistant', content: text });
       return items;
@@ -499,6 +504,9 @@ function toResponsesItems(
       return message.toolCall === undefined
         ? []
         : [
+            // A response that was reasoning and a call, with no text, has no assistant row to keep
+            // the reasoning: the loop carries it on the first call's row, and it goes first.
+            ...readResponsesReasoningItems(message),
             {
               type: 'function_call',
               call_id: message.toolCall.id,
@@ -530,7 +538,7 @@ function toResponsesItems(
  * apart from the input items, in order and tagged with its role, because the Responses `input`
  * carries no system role: send it as `instructions` or as developer items. Each tool result is a
  * `function_call_output` keyed by the `call_id` of its call, and a reasoning item kept in an
- * assistant message's metadata is sent back unchanged, in its original position.
+ * assistant or tool-call row's metadata (one item, or an array) is sent back unchanged, ahead of the row's own item.
  *
  * @example
  * ```ts

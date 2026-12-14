@@ -229,7 +229,8 @@ function toResponsesFunctionCall(
  * output order, plus the tool calls among them and the items it left out. A reasoning item is
  * kept whole, minus its identifier, in the metadata of an assistant message with no content, so
  * {@link toOpenAIResponsesInput} sends it back unchanged in its original position. An item of any
- * other type, such as a hosted tool call, is returned in `skipped`. Append `messages` with
+ * other type, such as a hosted tool call, is returned in `skipped`, as is a message that holds a
+ * refusal and no text, which has no reply to convert. Append `messages` with
  * `appendMessages`.
  *
  * @throws ConversationalistError (`error:invalid-input`) when a function call has no `call_id`.
@@ -244,7 +245,13 @@ export function fromOpenAIResponsesOutput(
   output.forEach((entry, index) => {
     const item = entry as OpenAIResponsesOutputItem;
     if (item.type === 'message') {
-      messages.push(toResponsesMessage(item));
+      const message = toResponsesMessage(item);
+      // A refusal with no text is not an empty reply: it is listed, so the caller can fail on it.
+      if (message.content === '' && message.metadata?.['refusal'] !== undefined) {
+        skipped.push(entry);
+      } else {
+        messages.push(message);
+      }
     } else if (item.type === 'function_call') {
       const toolCall = toResponsesFunctionCall(item, index);
       toolCalls.push(toolCall);

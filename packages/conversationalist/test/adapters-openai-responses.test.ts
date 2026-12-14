@@ -277,3 +277,76 @@ describe('fromOpenAIResponsesOutput', () => {
     expect(fromOpenAIResponsesOutput([])).toEqual({ messages: [], toolCalls: [], skipped: [] });
   });
 });
+
+describe('reasoning replay on tool-call rows and as arrays (COR-3125 AC5)', () => {
+  const second = { type: 'reasoning' as const, summary: [], encrypted_content: 'second-opaque' };
+
+  it('sends a reasoning item kept on a tool-call row directly before its function call', () => {
+    const { input } = toOpenAIResponsesInput(
+      conversationOf(
+        { role: 'user', content: 'Hi' },
+        {
+          role: 'tool-call',
+          content: '',
+          toolCall: { id: 'call-1', name: 'lookup', arguments: {} },
+          metadata: { [OPENAI_RESPONSES_REASONING_METADATA_KEY]: reasoningWithoutIdentifier },
+        },
+      ),
+    );
+    expect(input.slice(1)).toEqual([
+      reasoningWithoutIdentifier,
+      { type: 'function_call', call_id: 'call-1', name: 'lookup', arguments: '{}' },
+    ]);
+  });
+
+  it('sends every item of a reasoning array, in order, before the row’s own item', () => {
+    const { input } = toOpenAIResponsesInput(
+      conversationOf(
+        { role: 'user', content: 'Hi' },
+        {
+          role: 'assistant',
+          content: 'Hello',
+          metadata: {
+            [OPENAI_RESPONSES_REASONING_METADATA_KEY]: [reasoningWithoutIdentifier, second],
+          },
+        },
+      ),
+    );
+    expect(input.slice(1)).toEqual([
+      reasoningWithoutIdentifier,
+      second,
+      { type: 'message', role: 'assistant', content: 'Hello' },
+    ]);
+  });
+});
+
+describe('a refusal in a Responses output (COR-3125 AC10)', () => {
+  const refusalOnly = {
+    type: 'message',
+    role: 'assistant',
+    content: [{ type: 'refusal', refusal: 'I cannot help with that.' }],
+  };
+
+  it('leaves a refusal-only message out of the messages and lists it as skipped', () => {
+    const imported = fromOpenAIResponsesOutput([refusalOnly]);
+    expect(imported.messages).toEqual([]);
+    expect(imported.skipped).toEqual([refusalOnly]);
+  });
+
+  it('converts a message with text and a refusal as before', () => {
+    const imported = fromOpenAIResponsesOutput([
+      {
+        type: 'message',
+        role: 'assistant',
+        content: [
+          { type: 'output_text', text: 'Partly.' },
+          { type: 'refusal', refusal: 'But not that.' },
+        ],
+      },
+    ]);
+    expect(imported.skipped).toEqual([]);
+    expect(imported.messages).toEqual([
+      { role: 'assistant', content: 'Partly.', metadata: { refusal: 'But not that.' } },
+    ]);
+  });
+});
