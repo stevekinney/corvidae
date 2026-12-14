@@ -495,7 +495,7 @@ export const codexAgentFileSchema = z.strictObject({
   approvals: z.enum(['commands-and-file-changes', 'commands-only']).optional(),
 });
 
-export type CodexAgentFileOptions = z.infer<typeof codexAgentFileSchema>;
+type CodexAgentFileOptions = z.infer<typeof codexAgentFileSchema>;
 
 /**
  * The frontmatter of an agent file. Unknown top-level keys are allowed so a file may carry
