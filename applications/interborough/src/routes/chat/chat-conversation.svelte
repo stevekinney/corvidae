@@ -1294,6 +1294,10 @@
   const retryNoteId = $derived(readOnly ? undefined : failedStopNoteId(shown));
   let reconnectAttempt = $state<string>();
   let openingChatgpt = $state(false);
+  let canInspectChatgptFailure = $state(false);
+  onMount(() => {
+    canInspectChatgptFailure = true;
+  });
   const latestPlanFailure = $derived.by(() => {
     if (lastStop?.state.kind === 'failed') return chatgptRunFailure(lastStop.state.cause);
     if (retryNoteId === undefined) return undefined;
