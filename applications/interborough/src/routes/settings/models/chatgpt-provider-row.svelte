@@ -256,7 +256,7 @@
       <StatusDot status="success" label="Connected" labelVisible />, GPT models on your ChatGPT plan
       <span class="account">
         {current.email ? `Signed in as ${current.email}. ` : ''}Your ChatGPT plan covers agent runs.
-        {#if hasKey}The saved API key is used only if you sign out.{/if}
+        {#if hasKey}The saved API key is used for OpenAI API models.{/if}
       </span>
     {:else}
       {#if hasKey}<StatusDot status="success" label="Connected" labelVisible />,

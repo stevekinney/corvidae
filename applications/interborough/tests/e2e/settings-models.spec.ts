@@ -1505,7 +1505,7 @@ test.describe('ChatGPT plan in Models settings', () => {
       await page.reload();
       const manageKey = row.getByRole('button', { name: 'Manage OpenAI' });
       await expect(manageKey).toBeVisible();
-      await expect(row).toContainText('The saved API key is used only if you sign out.');
+      await expect(row).toContainText('The saved API key is used for OpenAI API models.');
       await captureForDesignReview(page, {
         route: ROUTE,
         state: 'chatgpt-signed-in-with-saved-key',
