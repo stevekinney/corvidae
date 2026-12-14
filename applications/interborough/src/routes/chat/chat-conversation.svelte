@@ -2679,7 +2679,7 @@
 
   const conversationWithChildReviews = $derived(
     withChildReviewNotes(
-      shown,
+      transcript,
       (pendingReviews.data ?? []).flatMap((review) => {
         if (
           review.kind !== 'human-wait' ||
