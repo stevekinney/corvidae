@@ -6,7 +6,7 @@
  */
 import type { Mailbox } from '@lostgradient/weft';
 import type { AgentDefinitions } from '../agent-catalog';
-import { externalRunnerOf } from '../external-runner-agent';
+import { isExternalSession } from '../external-runner-agent';
 import type { BureauCore } from './core';
 import type { CreateRunRequest } from '../bureau-types/runs';
 import type { CreatedRunSummary } from '../command-ledger';
@@ -123,7 +123,7 @@ export function createSessionResume<D extends AgentDefinitions>(
     let session = await loadVisible(sessions, sessionId);
     // COR-3134 — a stopped turn of an external agent cannot go on: its runner resumes from the
     // state it saved, on the next turn, and never from a transcript Bureau replays.
-    if (externalRunnerOf(core.agentCatalog.find(session.agentName)) !== undefined) {
+    if (await isExternalSession(core.tasks, session)) {
       throw new BureauError(
         `Session "${sessionId}" runs an agent outside Bureau, and its turn cannot be resumed.`,
         'UNSUPPORTED_CAPABILITY',

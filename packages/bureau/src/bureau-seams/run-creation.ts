@@ -448,22 +448,27 @@ export function createRunCreation<D extends AgentDefinitions>(
    * write, and comes before anything of the context is written: a start that loses throws having
    * started no runner turn, and gives back the receipt it claimed. An exact retry of a command was
    * answered before this point.
+   *
+   * The context is read again once it is ours, and the start goes on with that read: a turn that
+   * held the context while this start first read it has recorded its end by the time it gives the
+   * context up, so the history this turn's runner gets holds every earlier turn's answer, and the
+   * state is the one that turn left. Nothing is read again for an agent that is not external.
    */
   async function claimExternalTurn(
     externalRunner: ExternalRunner | undefined,
     externalTurn: ReturnType<typeof holdExternalTurnSlot>,
-    session: AgentSession | undefined,
+    loaded: Awaited<ReturnType<RunCreationPeers['loadConversation']>>,
     sessionId: string,
     runId: string,
     ledgerClaim: Parameters<typeof releaseRunCreationClaim>[0],
-  ): Promise<JSONValue | undefined> {
-    if (externalRunner === undefined) return undefined;
+  ): Promise<
+    Awaited<ReturnType<RunCreationPeers['loadConversation']>> & { state: JSONValue | undefined }
+  > {
+    if (externalRunner === undefined) return { ...loaded, state: undefined };
     try {
       externalTurn.claim(sessionId, runId);
-      // Read now that the context is ours: the turn before this one has recorded its end, and
-      // with it the state it left, where the read at the top of this start may have come before.
-      const current = (await runtime.sessionStore?.load(sessionId)) ?? session;
-      return savedRunnerState(current?.metadata, externalRunner);
+      const fresh = await peers.loadConversation(sessionId);
+      return { ...fresh, state: savedRunnerState(fresh.session?.metadata, externalRunner) };
     } catch (refusal) {
       await releaseRunCreationClaim(ledgerClaim, refusal);
       throw refusal;
@@ -620,12 +625,13 @@ export function createRunCreation<D extends AgentDefinitions>(
     // COR-1577 — which agent this run is. A session is bound to the agent of the run that
     // created it, so an existing session decides; a new one takes the named agent, or the
     // default `bureau`. Every refusal here lands before anything is persisted.
-    const { session, conversation } = await peers.loadConversation(sessionId);
+    // Read again, for an external agent, once its context is claimed (`claimExternalTurn`).
+    let { session, conversation } = await peers.loadConversation(sessionId);
     const resumingReservedSession =
       request.reservation !== undefined && session?.metadata['lastRunId'] === runId;
     if (request.reservation !== undefined && session !== undefined && !resumingReservedSession)
       throw new BureauError('Reserved session belongs to another run', 'CONFLICT');
-    const baseConversationHistory = conversation.current;
+    let baseConversationHistory = conversation.current;
     rejectUnopenableNewSessionIdentifier('"sessionId"', sessionId, session !== undefined);
 
     const { agentName, sessionAgent, triedRun, externalRunner } = await resolveSessionStart(
@@ -740,14 +746,17 @@ export function createRunCreation<D extends AgentDefinitions>(
     // COR-3134 — one turn at a time on an external agent's context. Taken here, with no await
     // between the check and the take, and before anything of the context is written: a start that
     // loses throws having started no runner turn. An exact retry of a command was answered above.
-    const runnerState = await claimExternalTurn(
+    const claimed = await claimExternalTurn(
       externalRunner,
       externalTurn,
-      session,
+      { session, conversation },
       sessionId,
       runId,
       ledgerClaim,
     );
+    const runnerState = claimed.state;
+    ({ session, conversation } = claimed);
+    baseConversationHistory = conversation.current;
     /** The last state the runner yielded this turn; written to the session when the turn ends. */
     let lastRunnerState: JSONValue | undefined;
     // What drives the run: the durable engine as a workflow, or in this process (an in-memory
@@ -1168,6 +1177,8 @@ export function createRunCreation<D extends AgentDefinitions>(
           // The text the run began with, whether it came as `message` or as an appended user row.
           message: request.message ?? (requestText === '' ? undefined : requestText),
           tools: toolGrant,
+          // COR-3134 — recorded with the task, so a later read never asks the catalog.
+          ...(externalRunner === undefined ? {} : { external: true as const }),
           admissionFence: request.taskAdmissionFence?.(runId),
           ...(request.reservation === undefined
             ? {}

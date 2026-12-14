@@ -4,7 +4,7 @@
  * `createBureau`; the contexts facade, the review records and the steering admission call into it.
  */
 import type { AgentDefinitions } from '../agent-catalog';
-import { externalRunnerOf } from '../external-runner-agent';
+import { isExternalSession } from '../external-runner-agent';
 import type { AnyToolbox } from 'armorer';
 import type { BureauCore, SteeringCursor } from './core';
 import { BureauError, BureauShuttingDownError, UnpricedSwitchRefusedError } from '../bureau-errors';
@@ -260,7 +260,7 @@ export function createSessionForks<D extends AgentDefinitions>(
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
     // COR-3134 — the runner of an external agent keeps its own thread, which Bureau cannot branch.
-    if (externalRunnerOf(core.agentCatalog.find(session.agentName)) !== undefined) {
+    if (await isExternalSession(core.tasks, session)) {
       throw new BureauError(
         `Session "${sessionId}" runs an agent outside Bureau, and cannot be branched.`,
         'UNSUPPORTED_CAPABILITY',

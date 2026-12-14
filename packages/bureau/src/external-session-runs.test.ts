@@ -41,13 +41,32 @@ afterEach(async () => {
 });
 
 /** A durable Bureau whose only agent, `codex`, is an external agent over `runner`. */
-async function openBureau(runner: ExternalRunner, storage = new MemoryStorage()) {
+async function openBureau(runner: ExternalRunner, storage: Storage = new MemoryStorage()) {
   const bureau = await createBureau<AgentDefinitions>({
     id: 'external-session-runs',
     agents: { codex: createExternalAgent({ name: 'codex', runner }) },
     storage,
     durable: true,
     assets: { storage: createMemoryAssetStorage() },
+    onDiagnostic: () => undefined,
+  });
+  cleanups.push(() => bureau.dispose());
+  return bureau;
+}
+
+/** A Bureau over one shared SQLite file, whose manual clock starts at `atMilliseconds`. */
+async function openOver(
+  database: ReturnType<typeof createSqliteStorageFixture>,
+  atMilliseconds: number,
+  agents: AgentDefinitions,
+) {
+  const bureau = await createBureau<AgentDefinitions>({
+    id: 'external-session-runs',
+    agents,
+    storage: database.open(),
+    durable: true,
+    runtime: createManualRuntimeServices({ origin: new Date(atMilliseconds).toISOString() }),
+    maintenance: 'automatic',
     onDiagnostic: () => undefined,
   });
   cleanups.push(() => bureau.dispose());
@@ -404,19 +423,8 @@ describe('the outcome matrix of an external agent’s session run', () => {
   it('row 10', async () => {
     const database = createSqliteStorageFixture();
     cleanups.push(() => database.dispose());
-    const open = async (atMilliseconds: number, runner: ExternalRunner) => {
-      const bureau = await createBureau<AgentDefinitions>({
-        id: 'external-session-runs',
-        agents: { codex: createExternalAgent({ name: 'codex', runner }) },
-        storage: database.open(),
-        durable: true,
-        runtime: createManualRuntimeServices({ origin: new Date(atMilliseconds).toISOString() }),
-        maintenance: 'automatic',
-        onDiagnostic: () => undefined,
-      });
-      cleanups.push(() => bureau.dispose());
-      return bureau;
-    };
+    const open = (atMilliseconds: number, runner: ExternalRunner) =>
+      openOver(database, atMilliseconds, { codex: createExternalAgent({ name: 'codex', runner }) });
     const first = createControlledRunner();
     const crashed = await open(ORIGIN_MS, first.runner);
     // A turn that ends leaves its state; the next one starts and never ends.
@@ -466,49 +474,148 @@ describe('the outcome matrix of an external agent’s session run', () => {
   it('row 11', async () => {
     const controlled = createControlledRunner();
     const bureau = await openBureau(controlled.runner);
-    const first = await bureau.tasks.start('codex', 'one', { principal: PRINCIPAL });
-    const results = await Promise.allSettled([
-      bureau.tasks.start('codex', 'two', { principal: PRINCIPAL, contextId: first.contextId }),
-      bureau.tasks.start('codex', 'three', { principal: PRINCIPAL, contextId: first.contextId }),
-    ]);
-
-    expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
-    for (const result of results) {
-      if (result.status !== 'rejected') continue;
-      expect(result.reason).toBeInstanceOf(BureauError);
-      expect((result.reason as BureauError).code).toBe('CONFLICT');
-    }
-    expect(controlled.turns).toHaveLength(1);
-    await finishTurn(controlled, 0);
-    await settled(bureau, first.id);
-  });
-});
-
-describe('two starts at once on a context that has no turn', () => {
-  it('start one turn and refuse the other, and the slot is free once the turn is recorded', async () => {
-    const controlled = createControlledRunner();
-    const bureau = await openBureau(controlled.runner);
     const seed = await bureau.tasks.start('codex', 'seed', { principal: PRINCIPAL });
     await finishTurn(controlled, 0);
     await settled(bureau, seed.id);
 
+    // Two starts at once on a context with no turn: one starts, the other is refused.
     const results = await Promise.allSettled([
       bureau.tasks.start('codex', 'a', { principal: PRINCIPAL, contextId: seed.contextId }),
       bureau.tasks.start('codex', 'b', { principal: PRINCIPAL, contextId: seed.contextId }),
     ]);
     expect(results.map((result) => result.status).toSorted()).toEqual(['fulfilled', 'rejected']);
-    expect(controlled.turns).toHaveLength(2);
     const winner = results.find((result) => result.status === 'fulfilled');
-    if (winner?.status !== 'fulfilled') throw new Error('one start should have won');
+    const loser = results.find((result) => result.status === 'rejected');
+    if (winner?.status !== 'fulfilled' || loser?.status !== 'rejected') {
+      throw new Error('one start should have won and the other lost');
+    }
+    expect(loser.reason).toBeInstanceOf(BureauError);
+    expect((loser.reason as BureauError).code).toBe('CONFLICT');
+    // The seed turn and the winner's: the loser started no runner turn.
+    expect(controlled.turns).toHaveLength(2);
+
+    // The winner's turn holds the context; once its end is recorded, the context is free again.
     await finishTurn(controlled, 1);
     await settled(bureau, winner.value.id);
-
     const after = await bureau.tasks.start('codex', 'c', {
       principal: PRINCIPAL,
       contextId: seed.contextId,
     });
     await finishTurn(controlled, 2);
     await settled(bureau, after.id);
+  });
+});
+
+describe('a start that read the context while an earlier turn held it', () => {
+  /** A storage whose next write of a command ledger entry waits until the test lets it through. */
+  function gatedStorage() {
+    const target = new MemoryStorage();
+    let gate: { readonly reached: () => void; readonly open: Promise<void> } | undefined;
+    const storage = new Proxy(target, {
+      get(held, property) {
+        const member = Reflect.get(held, property, held) as unknown;
+        if (typeof member !== 'function') return member;
+        // Only the writes can hold a ledger entry; every other member is the storage's own.
+        if (property !== 'conditionalBatch' && property !== 'batch' && property !== 'put') {
+          return (member as (...given: unknown[]) => unknown).bind(held);
+        }
+        return async (...args: unknown[]) => {
+          const waiting = gate;
+          if (
+            waiting !== undefined &&
+            JSON.stringify(args, (_key, value) =>
+              typeof value === 'bigint' ? String(value) : (value as unknown),
+            ).includes('command-ledger:v1:entry:')
+          ) {
+            gate = undefined;
+            waiting.reached();
+            await waiting.open;
+          }
+          return (member as (...given: unknown[]) => unknown).apply(held, args);
+        };
+      },
+    });
+    return {
+      storage,
+      /** Holds the next ledger write; resolves `reached` once it is held, and `release` lets it go. */
+      hold() {
+        let reached!: () => void;
+        let release!: () => void;
+        const arrived = new Promise<void>((resolve) => {
+          reached = resolve;
+        });
+        const open = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        gate = { reached, open };
+        return { arrived, release };
+      },
+    };
+  }
+
+  it('hands its runner the history with that turn’s answer, and the state it left', async () => {
+    const controlled = createControlledRunner();
+    const gated = gatedStorage();
+    const bureau = await openBureau(controlled.runner, gated.storage);
+    const seed = await startTurn(bureau, controlled, 'seed');
+    seed.turn.emit({ type: 'message', text: 'first answer' });
+    seed.turn.finish();
+    await settled(bureau, seed.task.id);
+
+    // Turn A runs. Start B reads the context, and waits where it has yet to claim it.
+    const running = await startTurn(bureau, controlled, 'a', seed.task.contextId);
+    const held = gated.hold();
+    const second = bureau.tasks.start('codex', 'b', {
+      principal: PRINCIPAL,
+      contextId: seed.task.contextId,
+      commandId: 'start-b',
+    });
+    await held.arrived;
+
+    // Turn A ends, with its answer and its state recorded, while B is still waiting.
+    running.turn.emit({ type: 'state', state: 'left-by-a' });
+    running.turn.emit({ type: 'message', text: 'second answer' });
+    running.turn.finish();
+    await settled(bureau, running.task.id);
+    held.release();
+    const started = await second;
+    const turn = await controlled.turn(2);
+
+    expect(turn.input.history.ids).toContain(`${running.task.id}:step:1`);
+    expect(turn.input.state).toBe('left-by-a');
+    turn.finish();
+    await settled(bureau, started.id);
+  });
+});
+
+describe('a context whose external run the owner-lost sweep settled', () => {
+  it('is not live to a Bureau that has no such agent registered, so it archives', async () => {
+    const database = createSqliteStorageFixture();
+    cleanups.push(() => database.dispose());
+    const lostRunner = createControlledRunner();
+    const crashed = await openOver(database, ORIGIN_MS, {
+      codex: createExternalAgent({ name: 'codex', runner: lostRunner.runner }),
+    });
+    const lost = await startTurn(crashed, lostRunner);
+
+    const booted = await openOver(database, ORIGIN_MS + 31 * SECOND, {
+      codex: createExternalAgent({ name: 'codex', runner: createControlledRunner().runner }),
+    });
+    await booted.recovery();
+    await waitUntil(async () => (await statusOf(booted, lost.task.id)) === 'failed', {
+      message: 'the task of the lost process settled',
+    });
+    await booted.dispose();
+
+    // A Bureau that boots later without the external agent: the run's own record says it is
+    // external, so the engine, which never held it, is not asked and the context is not live.
+    const bare = await openOver(database, ORIGIN_MS + 62 * SECOND, {
+      other: createAgent({
+        generate: async () => ({ content: 'ok', toolCalls: [] }),
+        toolbox: createToolbox([]),
+      }),
+    });
+    expect(await bare.contexts.archive(lost.task.contextId)).toMatchObject({ changed: true });
   });
 });
 

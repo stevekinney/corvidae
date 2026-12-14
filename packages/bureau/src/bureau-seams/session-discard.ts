@@ -6,7 +6,7 @@
  */
 import type { Mailbox } from '@lostgradient/weft';
 import type { AgentDefinitions } from '../agent-catalog';
-import { externalRunnerOf } from '../external-runner-agent';
+import { isExternalSession } from '../external-runner-agent';
 import type { BureauCore, ReviewAuditAttachment } from './core';
 import { REVIEW_AUDIT_OUTBOX_NAMESPACE } from './core';
 import { BureauError, BureauShuttingDownError, ContextArchivedError } from '../bureau-errors';
@@ -165,7 +165,7 @@ export function createSessionDiscard<D extends AgentDefinitions>(
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
     // COR-3134 — a turn of an external agent is its runner's: Bureau cannot take it back out.
-    if (externalRunnerOf(core.agentCatalog.find(session.agentName)) !== undefined) {
+    if (await isExternalSession(core.tasks, session)) {
       throw new BureauError(
         `Session "${sessionId}" runs an agent outside Bureau, and its turn cannot be discarded.`,
         'UNSUPPORTED_CAPABILITY',

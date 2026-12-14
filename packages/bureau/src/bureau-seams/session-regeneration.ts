@@ -7,7 +7,7 @@
  * Bureau's identity prompt and guardrails (COR-567) bind it as they bind every run.
  */
 import type { AgentDefinitions } from '../agent-catalog';
-import { externalRunnerOf } from '../external-runner-agent';
+import { isExternalSession } from '../external-runner-agent';
 import type { BureauCore, SteeringCursor } from './core';
 import { BureauError, BureauShuttingDownError, ContextArchivedError } from '../bureau-errors';
 import {
@@ -172,7 +172,7 @@ export function createSessionRegeneration<D extends AgentDefinitions>(
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
     // COR-3134 — the answers of an external agent are its runner's, which Bureau cannot replace.
-    if (externalRunnerOf(core.agentCatalog.find(session.agentName)) !== undefined) {
+    if (await isExternalSession(core.tasks, session)) {
       throw new BureauError(
         `Session "${sessionId}" runs an agent outside Bureau, and its answer cannot be regenerated.`,
         'UNSUPPORTED_CAPABILITY',

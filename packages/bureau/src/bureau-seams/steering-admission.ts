@@ -52,7 +52,7 @@ import {
   readSteeringLogHead,
   steeringSessionRunTag,
 } from '../steering-log';
-import { externalRunnerOf } from '../external-runner-agent';
+import { isExternalSession } from '../external-runner-agent';
 import { isSessionAuthorityAuthorized, resolveSessionPreAdmission } from '../session-authority';
 import { modelPolicyDenialOf } from '../model-policy';
 import { modelPolicyOf } from '../settings/settings-options';
@@ -213,7 +213,7 @@ export function createSteeringAdmission<D extends AgentDefinitions>(
       // COR-3134: a runner Bureau does not drive reads no steering gate, so a command could never
       // apply. Answered after authorization and before the gate, and not logged: nothing was
       // decided, and no log entry would ever be read.
-      if (externalRunnerOf(core.agentCatalog.find(session.agentName)) !== undefined) {
+      if (await isExternalSession(core.tasks, session)) {
         return { outcome: 'unsupported-capability', reason: 'external-runner' };
       }
       if (preAdmission.verdict === 'session-terminal') {

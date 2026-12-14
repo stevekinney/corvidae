@@ -10,6 +10,7 @@ import {
   type ExternalRunner,
   type JSONValue,
 } from '@lostgradient/operative';
+import type { TaskRegistry } from './task-registry';
 
 /**
  * The session metadata key of the runner's resume state, `{ runner: <runner name>, state: <JSON> }`.
@@ -27,6 +28,22 @@ export function externalRunnerOf(agent: object | undefined): ExternalRunner | un
   return typeof candidate.name === 'string' && typeof candidate.runTurn === 'function'
     ? (runner as ExternalRunner)
     : undefined;
+}
+
+/**
+ * Whether the last run of `session` is the turn of an external agent, read from that run's task
+ * record and never from the catalog: a Bureau that boots without the agent registered still reads
+ * the run as external. A session with no run, a run with no record, and a record written before the
+ * field was kept read as not external.
+ */
+export async function isExternalSession(
+  tasks: Pick<TaskRegistry, 'record'>,
+  session: { readonly metadata: Readonly<Record<string, unknown>> },
+): Promise<boolean> {
+  const lastRunId = session.metadata['lastRunId'];
+  if (typeof lastRunId !== 'string') return false;
+  const record = await tasks.record(lastRunId);
+  return record?.external === true;
 }
 
 /**

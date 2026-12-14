@@ -7,7 +7,7 @@ import type { ExternalRunner, ExternalTurnEvent, ExternalTurnInput } from '@lost
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
 /** One turn the runner was asked to run, and the hand that drives it. */
-export interface ControlledTurn {
+interface ControlledTurn {
   /** What the runner was given: the message, the saved state, the approvals, `claimInput`, the signal. */
   readonly input: ExternalTurnInput;
   /** Yields an event from the turn. */
@@ -18,7 +18,7 @@ export interface ControlledTurn {
   fail(error: Error): void;
 }
 
-export interface ControlledRunner {
+interface ControlledRunner {
   readonly runner: ExternalRunner;
   /** Every turn asked of the runner, in order. */
   readonly turns: ControlledTurn[];
@@ -26,7 +26,7 @@ export interface ControlledRunner {
   turn(index: number): Promise<ControlledTurn>;
 }
 
-export interface ControlledRunnerOptions {
+interface ControlledRunnerOptions {
   /** Ends a turn's iterator as soon as its signal aborts, as a runner that stops when told. Default true. */
   readonly endOnAbort?: boolean;
 }
