@@ -1,7 +1,7 @@
 {
   "issue": "COR-3130",
   "branch": "cor-3130",
-  "checkedAt": "86df4bfcacb7174e9187d0295ac9fcc402f18a52",
+  "checkedAt": "80bedcd0fdeda2acb822c37bc3b49cf2468f7119",
   "briefVersion": "c9d04d473922",
   "status": "READY",
   "criteria": [
@@ -38,12 +38,12 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "connection.test.ts: aborted late response, out-of-order, notification before response, broken pipe keeps typed reason; client.integration.test.ts: child exit and close while streaming"
+      "evidence": "connection.test.ts: aborted late response, out-of-order, notification before response, broken pipe keeps typed reason; client.integration.test.ts: child exit and close while streaming, and close from the continuation of a response read in the same chunk as turn/start (startTurn rejects with the client-closed error; thread.ts re-checks its failure after the response)"
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "connection.test.ts and line-splitter.test.ts: invalid JSON, no method or id, unknown id, split and joined chunks, line limit; client.integration.test.ts: unknown notification, line limit closes the client"
+      "evidence": "connection.test.ts and line-splitter.test.ts: invalid JSON, no method or id, unknown id, split and joined chunks, line limit; client.integration.test.ts: an unknown method is reported and never yielded, even naming a live thread and turn (checked against notification-methods.ts, typed over the generated ServerNotification); unclaimed early events are reported; overlapping startTurn calls keep their own early events; line limit closes the client"
     },
     {
       "id": "AC9",
