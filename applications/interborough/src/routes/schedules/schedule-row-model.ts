@@ -97,8 +97,8 @@ export type ScheduleRow = {
   readonly workflowLabel: string;
   /** The next run as the right of line one says it. */
   readonly next: { readonly text: string; readonly tone?: 'warning' };
-  /** The next run on a phone, where a schedule with none says only a dash. */
-  readonly nextPhone: { readonly text: string; readonly tone?: 'warning' };
+  /** The next run on a phone, where a schedule with none says nothing of one. */
+  readonly nextPhone: { readonly text: string; readonly tone?: 'warning' } | undefined;
   /**
    * Line two before its tail: the kind, the workflow (with the reason it will not start), the
    * agents or where the schedule is defined, and the cadence. The last run follows it.
@@ -206,10 +206,6 @@ function missedOf(
 /** What a schedule whose agent needs a model says while no provider is connected. */
 const PROVIDER_REASON: RowSegment = [{ text: 'won’t run until a provider is connected' }];
 
-function shortDate(at: number): string {
-  return formatDate(at, 'en-US', { month: 'short', day: 'numeric' });
-}
-
 function nextText(
   schedule: ScheduleSummary,
   status: 'active' | 'paused' | 'cancelled',
@@ -232,7 +228,8 @@ function nextText(
       : formatDateTime(at, { dayWords: false, now });
   if (blocked) {
     const due = today ? `today, ${formatTimeOfDay(at)}` : when;
-    return { text: `Due ${due}, won’t start`, tone: 'warning' };
+    // The status and line two already say it will not start, so the time says only when it is due.
+    return { text: `Due ${due}` };
   }
   return { text: `Next ${when}` };
 }
@@ -309,10 +306,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     !fixedInput && agentNames.length > 0 ? [[{ text: agentNames.join(', ') }]] : [];
 
   const workflowSegment: RowSegment = cannotLoad
-    ? [
-        { text: type, monospace: true },
-        { text: ' can’t load', tone: 'danger' },
-      ]
+    ? [{ text: `${workflowLabel} can’t load` }]
     : deleted
       ? [{ text: type, monospace: true }, { text: ' was deleted' }]
       : [{ text: workflowLabel }];
@@ -326,11 +320,9 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
   ];
 
   const phoneWorkflow: RowSegment = [{ text: workflowLabel }];
-  const phoneLineTwo: RowSegment[] = [
-    [{ text: 'Workflow' }],
-    phoneWorkflow,
-    ...(fixedInput ? [definedInFile] : whoRuns),
-  ];
+  // A phone's line is narrow, so it opens with the workflow's name: the word "Workflow" before it
+  // says nothing.
+  const phoneLineTwo: RowSegment[] = [phoneWorkflow, ...(fixedInput ? [definedInFile] : whoRuns)];
 
   const reasonSegments: RowSegment[] = phoneBlockers.map((blocker) => {
     switch (blocker.kind) {
@@ -342,11 +334,8 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
         return PROVIDER_REASON;
     }
   });
+  // The count of missed runs is the status's qualifier, so the lines never say it again.
   const phoneLineThree: RowSegment[] = [...reasonSegments];
-  if (missed.count > 0 && statusKey === 'missed') {
-    const since = missed.since === undefined ? '' : ` since ${shortDate(missed.since)}`;
-    phoneLineThree.push([{ text: `Missed ${String(missed.count)} times${since}` }]);
-  }
 
   const blocked = blockers.length > 0;
   const next = nextText(schedule, status, blocked, context.now);
@@ -368,7 +357,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     next,
     nextPhone:
       next.text === 'No next run'
-        ? { text: '—' }
+        ? undefined
         : nextText(schedule, status, false, context.now, true),
     lineTwo,
     phoneLineTwo,

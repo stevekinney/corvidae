@@ -83,7 +83,7 @@ describe('a blocked composer', () => {
   test('says a chat the server stopped when it restarted has ended, with New chat', () => {
     expect(composerStatusOf(facts({ ended: true }))).toEqual({
       kind: 'blocked',
-      reason: 'This chat has ended. The server stopped it when it restarted.',
+      reason: 'Start a new chat to keep going.',
       action: { label: 'New chat', href: '/chats/new' },
     });
   });

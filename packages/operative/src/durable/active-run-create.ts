@@ -7,6 +7,7 @@ import type { ActiveRun } from '../create-run';
 import { toAgentRunError } from '../errors';
 import type { CombinedOperativeEventMap } from '../events';
 import { createActiveRunLiveness } from '../liveness';
+import { observeSemanticExecution } from '../semantic-events';
 import { type CleanupAcknowledgement, type RunResult, toRedactedRunResultSummary } from '../types';
 import type { DurableActiveRunContext, DurableActiveRunOptions } from './active-run-adapter';
 import { isTerminalWorkflowStatus } from './active-run-constants';
@@ -66,6 +67,14 @@ export function createDurableActiveRun(
   // inert (no events ever fire). Durable per-step conversation streaming is
   // therefore not exposed by this adapter.
   const cleanups: (() => void)[] = [];
+  if (durableRun.semanticEvents !== undefined) {
+    cleanups.push(
+      observeSemanticExecution(emitter, runId, runtime, {
+        ...durableRun.semanticEvents,
+        sessionId: durableRun.sessionId,
+      }),
+    );
+  }
   cleanups.push(wireHumanWaitLiveness(emitter, liveness));
   cleanups.push(wireChildWaitLiveness(emitter, liveness));
   // closed()'s not-required fast path (coordinator ruling, AB-204) — see the

@@ -22,7 +22,7 @@
     Timeline,
     type TimelineEntry,
   } from '@lostgradient/cinder';
-  import { Clock, SkipForward, Undo2 } from '@lucide/svelte';
+  import { SkipForward, Undo2 } from '@lucide/svelte';
   import type { ScheduleSummary } from '@lostgradient/weft';
   import { createQueries, createQuery } from '@tanstack/svelte-query';
 
@@ -31,6 +31,7 @@
   import { getClient } from '~/src/lib/client.ts';
   import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
   import { faultTreatment } from '~/src/lib/faults.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { browserTimeZone } from './cadence.ts';
   import FaultBanner from './fault-banner.svelte';
@@ -48,7 +49,7 @@
     scheduleMissedQueryKey,
     scheduleRunHistoryQueryKey,
   } from './schedule-queries.ts';
-  import type { RowBlocker, ScheduleRow } from './schedule-row-model.ts';
+  import type { ScheduleRow } from './schedule-row-model.ts';
   import { missedOf } from './schedule-writes.ts';
 
   interface Props {
@@ -135,6 +136,7 @@
   });
 
   let bandOpen = $state(false);
+  const phone = $derived(phoneViewport.current);
 
   const iso = (at: number): string => new Date(at).toISOString();
   const upcomingById = $derived(
@@ -190,7 +192,9 @@
         datetime: iso(band.newest),
         timestamp: band.title,
         title: band.title,
-        detail: band.detail,
+        // The band is one line, so on a phone the reason would be cut to a stub beside "Show each":
+        // the reason waits in each missed fire the band opens to.
+        ...(phone ? {} : { detail: band.detail }),
         expandLabel: copy.showEach,
         collapseLabel: copy.hide,
         expanded: bandOpen,
@@ -238,27 +242,14 @@
   });
 
   const runsEmpty = $derived(!pending && past.band === null && past.runs.length === 0);
+  // A schedule that will not start says why once, in the reasons above the summary line; the empty
+  // state then says nothing more than that no run has happened.
   const emptyDescription = $derived.by(() => {
     if (!active) return copy.empty.paused;
-    if (row.allBlockers.length > 0) return copy.empty.blocked(reasonsOf(row.allBlockers));
+    if (row.allBlockers.length > 0) return undefined;
     const first = upcoming.at(-1);
     return first === undefined ? copy.empty.paused : copy.empty.first(first.absolute);
   });
-
-  /** What has to happen before the schedule starts, as the end of a sentence: "Order refund loads and a provider is connected". */
-  function reasonsOf(blockers: readonly RowBlocker[]): string {
-    const parts = blockers.map((blocker) => {
-      switch (blocker.kind) {
-        case 'cannot-load':
-          return copy.empty.loads(blocker.label);
-        case 'deleted':
-          return copy.empty.workflowBack;
-        case 'provider':
-          return copy.empty.providerConnected;
-      }
-    });
-    return parts.join(' and ');
-  }
 
   function skipTarget(entry: TimelineEntry): UpcomingRow | undefined {
     return upcomingById.get(entry.id);
@@ -278,13 +269,11 @@
     onRetry={() => void missed.refetch()}
   />
 {/if}
-{#if !active}
-  <p class="ib-records__muted" data-testid="schedule-no-upcoming">{copy.pausedNote}</p>
-{/if}
 {#if entries.length > 0}
   <Timeline
     {entries}
     variant="list"
+    class="ib-schedule-timeline"
     label={copy.label}
     data-testid="schedule-runs"
     onExpandedChange={(entry, open) => {
@@ -308,12 +297,13 @@
               }}>{copy.runOnce}</Button
             >
           {/if}
-          <Timeline entries={missRows} variant="list" label={entry.title} />
+          <Timeline
+            entries={missRows}
+            variant="list"
+            class="ib-schedule-timeline"
+            label={entry.title}
+          />
         </div>
-      {:else if skipTarget(entry)?.note !== undefined}
-        <span class="ib-schedule__fire-note" data-tone="warning" data-testid="schedule-fire-note"
-          >{skipTarget(entry)?.note}</span
-        >
       {/if}
     {/snippet}
     {#snippet actions(entry)}
@@ -358,9 +348,7 @@
   <EmptyState
     kind="first-use"
     title={copy.empty.title}
-    description={emptyDescription}
+    {...emptyDescription === undefined ? {} : { description: emptyDescription }}
     headingLevel={3}
-  >
-    {#snippet icon()}<Clock />{/snippet}
-  </EmptyState>
+  />
 {/if}

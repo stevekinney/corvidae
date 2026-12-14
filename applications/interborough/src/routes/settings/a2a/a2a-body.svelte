@@ -293,7 +293,8 @@
 />
 
 <div class="ib-a2a" role="group" aria-label={SETTINGS_COPY.formLabel}>
-  <FormSection grouped heading={copy.heading}>
+  <!-- No heading of its own: the page title is the section, so naming it again would say it twice. -->
+  <FormSection grouped>
     {@render field(ENABLED, copy.enabled.label, copy.enabled.description, false)}
 
     <div class="ib-a2a__row" data-setting="agent-card-url">
@@ -336,7 +337,7 @@
         labelOverride={copy.agents.label}
         disabled={off}
         custom={agentSwitches}
-        controlWidth="16.25rem"
+        controlWidth="25rem"
         onEdit={() => revert.forget(AGENTS)}
       />
     {/if}
@@ -385,6 +386,14 @@
     inline-size: 100%;
     min-inline-size: 0;
     font-size: var(--cinder-text-sm);
+  }
+
+  /* A phone sets the address one step smaller so it takes the fewest lines: it still breaks only at
+     its separators, with the copy button at the end of the last line (as the MCP endpoint does). */
+  @media (width < 640px) {
+    .ib-a2a__card {
+      font-size: var(--cinder-text-xs);
+    }
   }
 
   .ib-a2a__agents {

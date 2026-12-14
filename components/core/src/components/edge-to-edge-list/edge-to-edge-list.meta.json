@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "layout",
+  "status": "alpha",
+  "purpose": "Layout wrapper that runs a list out to both screen edges below 640px while its rows keep their content on the page's gutter.",
+  "tags": ["layout", "list", "phone", "gutter"],
+  "useWhen": [
+    "A DataList or Skeleton list placeholder should reach the screen edges on a phone inside a page that has an inline gutter."
+  ],
+  "avoidWhen": [
+    { "reason": "The list should stay inside the page gutter at every width: render it directly." }
+  ],
+  "related": ["data-list", "skeleton", "stack"]
+}

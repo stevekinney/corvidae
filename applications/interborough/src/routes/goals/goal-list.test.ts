@@ -12,6 +12,7 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 import { GOALS_COPY } from '~/src/application/copy/goals.ts';
 import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { RETRY_LABEL } from '~/src/application/copy/views.ts';
@@ -373,6 +374,36 @@ describe('a read that failed with nothing to show', () => {
     ).toBe('true');
     expect(view.queryByRole('search')).toBeNull();
     expect(rows(view.container)).toHaveLength(0);
+  });
+
+  test('counts the connection’s tries under the description while the server is unreachable (row 68m)', async () => {
+    const monitor = new ConnectionMonitor({
+      probe: () => new Promise(() => {}),
+      probeDelayMs: () => 3_600_000,
+      browserOffline: false,
+    });
+    monitor.reportUnreachable();
+    stub = installBureauStub({
+      'bureau.agents.list': () => ({ agents: AGENTS }),
+      'bureau.goals.list': () => {
+        throw new StubFault('Unavailable', 503, 'The Bureau is down.');
+      },
+    });
+    landAt('/goals');
+    const view = render(RouteOutletHarness, {
+      props: {
+        client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+        scopes: AUTHORIZATION_SCOPES,
+        connection: monitor,
+      },
+    } as never);
+    try {
+      await view.findByRole('heading', { level: 2, name: GOALS_COPY.failed.title });
+      const error = view.container.querySelector('.cinder-error-state');
+      expect(error?.textContent).toMatch(/Retrying in \d+ s \(attempt 1 of 8\)\./);
+    } finally {
+      monitor.dispose();
+    }
   });
 
   test('reads the goals again when Try again is chosen', async () => {

@@ -83,6 +83,19 @@ test.describe('/hooks: the hooks list states', () => {
     });
   }
 
+  /** Answers the editor's read of the hook a list-row witness links to. */
+  async function answerHook(page: Page, hook: Record<string, unknown>) {
+    await page.route(BUREAU_CALLS, async (route) => {
+      const body = route.request().postData() ?? '';
+      if (!body.includes('"bureau.hooks.get"')) {
+        await route.fallback();
+        return;
+      }
+      const { id } = JSON.parse(body) as { id: unknown };
+      await route.fulfill({ json: { jsonrpc: '2.0', id, result: hook } });
+    });
+  }
+
   test('lists the sample world as status-first rows, in the order drawn, with Refund audit off', async ({
     page,
     checkA11y,
@@ -107,11 +120,11 @@ test.describe('/hooks: the hooks list states', () => {
       'Refund audit',
     ]);
     await expect(rows.nth(0)).toContainText(
-      'When a run fails, send a webhook to events.pagerduty.com',
+      'When a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
     );
-    // The hook that is off leads with Off, says no time, and keeps its switch off.
+    // The hook that is off says Off once, on its switch, says no time, and keeps its switch off.
     const refund = rows.nth(4);
-    await expect(refund.locator('[data-status-word="Off"]')).toBeVisible();
+    await expect(refund.locator('[data-status-word]')).toHaveCount(0);
     await expect(refund.locator('.cinder-stacked-list-item__time')).toHaveCount(0);
     await expect(refund.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
     await expect(refund).toContainText('only for Tool runner');
@@ -410,12 +423,59 @@ test.describe('/hooks: the hooks list states', () => {
       await expect(rows).toHaveCount(2);
       await expect(rows.first()).toHaveAttribute('data-hook', 'hook-gave-up');
       await expect(rows.first().locator('[data-status-word="Gave up"]')).toBeVisible();
+      // Line one's status word says Gave up; line two adds only how many tries it made.
       await expect(rows.first()).toContainText(
-        'When a run fails, send a webhook to events.pagerduty.com',
+        'After 5 tries, when a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
       );
+
+      // Gave up is said once, by the status word, and never again on line two.
+      const gaveUpText = await rows.first().innerText();
+      expect(gaveUpText.match(/Gave up/g)).toHaveLength(1);
 
       await captureForDesignReview(page, { route: '/hooks', state: 'gave up', source: SOURCE });
       await checkA11y(`hooks with a hook that gave up at ${width}px`);
+    });
+
+    test(`a delivery being retried reads Retrying and says when the next try is, at ${width} pixels (84j)`, async ({
+      page,
+      checkA11y,
+    }) => {
+      await page.clock.setFixedTime(SAMPLE_NOW);
+      await resizeAndSettle(page, { width, height: 900 });
+      const retrying = listedHook({
+        id: 'hook-retrying',
+        lastDelivery: {
+          id: 'delivery-retrying',
+          kind: 'schedule.failed',
+          test: false,
+          status: 'pending',
+          lastAttempt: {
+            number: 2,
+            startedAt: SAMPLE_NOW_MILLISECONDS - 60_000,
+            finishedAt: SAMPLE_NOW_MILLISECONDS - 59_000,
+            outcome: 'response',
+            status: 503,
+            error: null,
+          },
+          nextAttemptAt: SAMPLE_NOW_MILLISECONDS + 4 * 60_000,
+          createdAt: SAMPLE_NOW_MILLISECONDS - 120_000,
+          updatedAt: SAMPLE_NOW_MILLISECONDS - 59_000,
+        },
+      });
+      await answerList(page, [retrying]);
+      await page.goto('/hooks');
+      const row = page.locator('main li[data-hook="hook-retrying"]');
+
+      await expect(row.locator('[data-status-word="Retrying"]')).toBeVisible();
+      // Line two leads with when the next try is, then the sentence; Retrying is not repeated.
+      await expect(row).toContainText(
+        'Next try in 4 minutes, when a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
+      );
+      const retryingText = await row.innerText();
+      expect(retryingText.match(/Retrying/g)).toHaveLength(1);
+
+      await captureForDesignReview(page, { route: '/hooks', state: 'retrying', source: SOURCE });
+      await checkA11y(`hooks with a delivery being retried at ${width}px`);
     });
 
     if (CAPTURING) {
@@ -452,7 +512,7 @@ test.describe('/hooks: the hooks list states', () => {
         await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
         await expect(row.locator('.ib-hooks__event')).toHaveText('review.approved');
         await expect(row).toContainText(
-          'When a review is approved, send a webhook to audit.example.com, only for Tool runner',
+          'When a review is approved, send a webhook to https://audit.example.com/refunds, only for Tool runner',
         );
         await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('10:33 AM');
         await captureForDesignReview(page, {
@@ -494,29 +554,78 @@ test.describe('/hooks: the hooks list states', () => {
     }
   }
 
-  test('a very long webhook address ends line two at two lines and keeps the whole of it in the tooltip', async ({
+  test('/hooks and /hooks/:hook show a redacted long webhook address, its tooltip, and the full value in the editor', async ({
     page,
   }) => {
-    await resizeAndSettle(page, { width: 375, height: 900 });
-    const url = `https://events.example.com/v2/enqueue?token=${'t'.repeat(300)}`;
-    await answerList(page, [
-      listedHook({
-        id: 'hook-long',
-        name: 'Send a webhook to a very long address',
-        action: { type: 'webhook', url },
-        events: ['schedule.failed'],
-      }),
-    ]);
-    await page.goto('/hooks');
-    const row = page.locator('main li[data-hook="hook-long"]');
+    const token = 't'.repeat(300);
+    const url = `https://events.example.com/v2/enqueue?token=${token}`;
+    const redactedUrl = 'https://events.example.com/v2/enqueue?token=…';
+    const hook = listedHook({
+      id: 'hook-long',
+      name: 'Send a webhook to a very long address',
+      action: { type: 'webhook', url },
+      events: ['schedule.failed'],
+    });
+    await answerList(page, [hook]);
+    await answerHook(page, hook);
 
-    await expect(row).toBeVisible();
-    // A linked row's tooltip is the row's own, the title then line two (COR-2227).
-    expect(await row.getAttribute('title')).toContain(url);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      375,
-    );
+    for (const width of [320, 375] as const) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto('/hooks');
+      const row = page.locator('main li[data-hook="hook-long"]');
+      const lineTwo = row.locator('.ib-hooks__line');
+
+      await expect(row).toBeVisible();
+      await expect(lineTwo).toContainText(redactedUrl);
+      await expect(lineTwo).not.toContainText(token);
+      // The whole redacted destination is on screen, on the page's own edge under the count.
+      const fit = await row.evaluate((element) => {
+        const line = element.querySelector('.ib-hooks__line')!;
+        const heading = document.querySelector('main h1')!.getBoundingClientRect();
+        const title = element
+          .querySelector('.cinder-stacked-list-item__title')!
+          .getBoundingClientRect();
+        const count = document
+          .querySelector('[data-testid="hooks-count"]')!
+          .getBoundingClientRect();
+        return {
+          cut: line.scrollHeight > line.clientHeight + 1,
+          titleInset: title.left - heading.left,
+          countInset: count.left - heading.left,
+        };
+      });
+      expect(fit.cut).toBe(false);
+      expect(Math.abs(fit.titleInset)).toBeLessThanOrEqual(1);
+      expect(Math.abs(fit.countInset)).toBeLessThanOrEqual(1);
+      // A linked row owns the native tooltip: its full title and its redacted line two (COR-2227).
+      await row.hover();
+      expect(await row.getAttribute('title')).toContain(url);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+    }
 
     await captureForDesignReview(page, { route: '/hooks', state: 'long address', source: SOURCE });
+
+    const row = page.locator('main li[data-hook="hook-long"]');
+    await row.getByRole('link', { name: 'Send a webhook to a very long address' }).click();
+    const then = page.getByTestId('hook-step-summary-then');
+    await then.getByRole('button', { name: 'Edit', exact: true }).click();
+    const urlField = page.getByLabel('URL');
+    await expect(urlField).toHaveValue(url);
+    // The field wraps the address, so none of it is scrolled out of sight.
+    expect(
+      await urlField.evaluate(
+        (field) =>
+          field.scrollWidth <= field.clientWidth && field.scrollHeight <= field.clientHeight + 1,
+      ),
+    ).toBe(true);
+    // Browser-native title bubbles cannot be captured. Its title is asserted above; this witness
+    // instead records the editor's unredacted field at both supported phone widths.
+    await captureForDesignReview(page, {
+      route: '/hooks/:hook',
+      state: 'long address editor',
+      source: SOURCE,
+    });
   });
 });

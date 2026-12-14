@@ -50,12 +50,13 @@ Behind a TLS-terminating proxy, drop the loopback switch and list the proxy's ex
 - `@lostgradient/ventriloquist`: the platform-neutral wire protocol and session core. It has no Bun, Node, DOM, process, filesystem, or WebSocket implementation dependency, so browser code may import it.
 - `@lostgradient/ventriloquist/bun`: Bun pipe and PTY helpers. Bun processes and tests only.
 - `@lostgradient/ventriloquist/websocket`: the authorized Bun WebSocket server. Bun processes and tests only.
+- `@lostgradient/ventriloquist/conformance`: the suites a host runs against its own record store, process backend, environment verifier and persisted records, in the shape of `@lostgradient/bungalow/conformance` (`check…` and `describe…` for each seam, rules with stable ids). It is platform-neutral and imports no test runner. See [host conformance](../../documentation/workspace/host-conformance.md).
 
 Browser code must import only the root entry. `@lostgradient/terminal` enforces that with its `test:boundaries` script.
 
 ## How the neutral boundary is enforced
 
-`tsconfig.json` covers the whole package, including `src/bun/` and `src/websocket/`, with Bun's types. `tsconfig.neutral.json` checks `src/index.ts`, `src/protocol/`, and `src/session/` with `lib: ["ESNext"]` and `types: []`, so a Bun, Node, or DOM reference reachable from the root entry, including one imported from `src/bun/` or `src/websocket/`, fails `bun run typecheck`. Test files and `*.test-support.ts` scaffolding stay out of that program.
+`tsconfig.json` covers the whole package, including `src/bun/` and `src/websocket/`, with Bun's types. `tsconfig.neutral.json` checks `src/index.ts`, `src/protocol/`, `src/session/`, and the conformance suites (`src/conformance.ts` and what it imports, which includes `src/websocket/session-recorder.ts`, the one WebSocket-directory file that imports only session modules) with `lib: ["ESNext"]` and `types: []`, so a Bun, Node, or DOM reference reachable from the root entry, including one imported from `src/bun/` or `src/websocket/`, fails `bun run typecheck`. Test files and `*.test-support.ts` scaffolding stay out of that program.
 
 ## The byte protocol
 
@@ -74,7 +75,7 @@ An input acknowledgement means the operation entered the host FIFO. Consumed-out
 
 - `Session`: one terminal session. Its state is three independent axes (`process`, `connection`, `cleanup`) plus a `quarantined` flag, so an exit, a disconnect and a cleanup can race without any of them overwriting another. It takes at most one attachment, ever. The attachment is issued a fresh generation, and its capabilities are derived on the server: a read-only request or grant, or a session with no backend process, yields no input, resize or kill, and there is no safe-reply exception for automatic terminal replies.
 - Once that attachment is revoked, whether by stop, disconnect, liveness expiry, a protocol failure, a backend failure, overflow or a throwing callback, the session freezes input, runs the owner's cleanup policy and closes. It never issues a second generation, replays input or respawns the process.
-- `SessionSlot`: the host-side ownership slot. A replacement needs a new session identity and is refused until the old session has closed with a `complete` cleanup. `incomplete` and `unknown` leave the slot quarantined, and nothing in this package can clear it, because only a host-authorized attestation can.
+- `SessionSlot`: the host-side ownership slot. A replacement needs a new session identity and is refused until the old session has closed with a `complete` cleanup. `incomplete` and `unknown` leave the slot quarantined, and only `clear(attestation)` lifts it, given a host-authorized `CleanupAttestation` that names the quarantined session and generation: the package checks the shape and the match, and cannot manufacture the attestation or verify what it claims. `restore(records)` seeds a quarantine from durable records, so a host restart keeps it ([session records](#session-records-and-the-fate-of-a-session)).
 - `SessionConnection`: joins a transport to a session through `HostEndpoint`, so a stale or unauthorized frame never reaches the process, the view or cleanup.
 
 A backend that is known to have no input channel, such as a pipe opened without stdin, sets `acceptsInput: false`, and its attachments then advertise no input and refuse it as `unsupported`.
@@ -90,6 +91,113 @@ The session reports `processExit` at most once, which may arrive before trailing
 Owned streams are canceled and their reader released, owned async iterators receive `return()` when they have one, and borrowed subscriptions are only unsubscribed. A rejection, or a source that cannot be released, is `incomplete`. A release still running at the deadline is `unknown`.
 
 `src/session/fixtures/` is exported from the root entry for the conformance suite: `ManualClock`, `createDeferred`, scripted backends and sources, and `createFixtureTransport`, which pairs a real `ClientEndpoint` with a session in memory.
+
+## Session records and the fate of a session
+
+A client that returns after an interruption opens a new session; nothing reconnects, resumes or replays (COR-436). It can be told what became of the prior process, from a durable record of each session's final state, which the host reads out of band (the wire protocol is unchanged). The contract is [the workspace and process lifecycle contract](../../documentation/workspace/lifecycle-contract.md) (IDN-5 to IDN-7, PER-3 to PER-8, CLN-6, CLN-7, CAN-8).
+
+The host supplies the store. `SessionRecordStore` has `begin`, `finish`, `attest` and `readFate`; `MemorySessionRecordStore` is the reference, keeping the latest N records for each subject (`retainPerSubject`, 16 by default) and never evicting the newest record or one a restart would read as a quarantine. A `SessionRecord` carries a `version` and holds names and sizes only: never the launch's environment or arguments, input or output, a ticket or a secret, and the parser (`parseSessionRecord`) refuses any field it does not name. Its errors are `SessionRecordError`s that name a field and never its value.
+
+With `records` and `workspaceIdFor(subject)` set on `createTerminalWebSocketServer`:
+
+- The server maps the authenticated subject to a workspace before `authorize` runs. After the slot admits the session, and before the backend starts, it writes the `started` record with `begin`. A store that rejects closes the socket with 1013 and starts nothing; a key that already has a record closes it with 1008 (a session identity is never reused). Neither writes a `closed` record.
+- Once `begin` succeeded, the `closed` record is written with `finish` when the session closes, whatever ended it. `finish` is write-once: an identical repeat is accepted, different content is a conflict and the first record stands. The slot is held from admission until the record is durable. A `finish` that fails changes nothing about the session's outcome: `onRecordError` is called, the fate reads `unknown`, and the slot stays quarantined until `retryRecordWrites()` replays the same record and it succeeds. `close()` waits for the writes in flight.
+- `readFate(subject, sessionId)` answers with a `SessionFate`: `exited` (with the code and signal), `killed-by-cleanup` (with the cause), `failed-to-start`, `unknown` (no final record, or cleanup that did not complete) or `not-found`. It is keyed by the authenticated subject and workspace, so another's session reads `not-found`, never `forbidden`; a store outage rejects and is never read as `exited` or `not-found`. `deriveSessionFate(record)` is the same derivation for a host that reads records itself.
+- A backend may report `processIdentity()` (pid, `pidStartedAt`, `processGroup` and `processGroupStartedAt`, all required, the names process-lease records). The closed record stores it and the close cause that came first; the Bun helpers report none.
+
+A crashed host leaves a `started` record with no `closed` one. At start the host reads each subject's records from its store and calls `slot.restore(records)`, which quarantines a subject whose record has no `closed` phase or whose cleanup is not `complete`. Retiring what the crashed host left running is the host's, through process-lease, which this package never imports. It works only for a child the host launched under an owned lease and gate (`acquireOwnedProcessLease` with `runOwnedProcessGroup`, which records the group and its start time in the lease's owner file); a bare recorded pid is not enough, because process-lease signals only a group it can verify. The recipe, verified for a plain directory that is not a git worktree by `packages/process-lease/src/retire-non-worktree.integration.test.ts`:
+
+1. Call `cleanupOutcomeOf(retireOwnedProcessLease(lockDirectory, workspaceDirectory))`. A reused pid or group, an unverified lease, a group that cannot be shown gone and any failure it does not recognize come back `unknown` or `incomplete`, and the quarantine stands.
+2. On `complete`, the host authors a `CleanupAttestation` naming the session, the attachment generation (`null` for a quarantine restored from a record, which holds none), the recorded process identity, what it observed, its authority and the time.
+3. It calls `slot.clear(attestation)` first and, only when the slot accepted it, records the attestation with `store.attest(key, attestation)`. The order matters: an attestation in the record is what a restart reads as cleared, and only the slot knows a live session's attachment generation, so a clearance the slot refused must never reach the record. The store refuses what it can check itself: another session, or a generation other than `null` on a record with no `closed` phase. A restart reads only an attestation naming `null` as a clearance, so one that names a live generation holds for that process only, and after a restart the host clears again with a `null` one. The record gains an additive `attested` entry and its original cleanup outcome is never overwritten. Clearing a quarantine never lifts a record hold.
+
+## Mounts, limits, abort and cleanup steps
+
+A launch can ask for more than a process, and a session ends by the same close path whatever asked it to (`documentation/workspace/lifecycle-contract.md`, MNT, RES, CAN and CLN clauses). None of this adds a wire message: a limit or an abort reaches the client as the cleanup result and a normal close.
+
+- **Mounts.** `LaunchSnapshot.mounts` is an array of at most 32 `MountDeclaration`s (`id`, `source`, `target`, `access`, `lifetime`). A source is `{ kind: 'directory', path }` with an absolute, normalized path; Ventriloquist does not import Bungalow, and an `s3`, object-store or unknown source is refused. `access` is `read-only` or `read-write`, and `lifetime` is `session` or `workspace`. Targets are absolute and normalized, and none may equal or sit inside another. The array is validated, copied and frozen with the rest of the launch (`parseMounts` is the same check). Ventriloquist never touches the filesystem: the backend states `supportsMounts`, mounts, and releases the `session` mounts inside its own `cleanup()`, where a failed release is `incomplete` and quarantines the slot. The Bun helpers state `false`.
+- **Limits.** `LaunchSnapshot.limits` may name `wallClockMilliseconds`, `totalOutputBytes`, `cpuMilliseconds`, `memoryBytes` and `processCount`, each a positive safe integer (`parseResourceLimits`). The session core enforces the first two itself: the wall clock counts from the session's start on the injected clock, and every byte a source gave up counts toward the output limit, the ones dropped after a revoke included, so exactly the limit passes and one more byte trips it (the chunk that crosses it is delivered up to the limit and dropped beyond it). Expiry closes the session as `stop()` does, with the cause `deadline-exceeded` or `output-limit-exceeded`; whichever cause fired first is the one recorded. Once a close is under way, including a natural exit that is still draining, a limit has no effect. The backend states `enforcedLimits` for the others, and the Bun helpers list none.
+- **A launch the backend cannot honor never starts it.** Mounts on a backend that does not state `supportsMounts`, or a declared limit that is neither core-enforced nor listed in `enforcedLimits`, fails startup as `unsupported-runtime` before the client attaches: the client is told by name, no process runs, and the backend's `cleanup()` still runs once. A mount or limit is never silently ignored.
+- **Abort.** `SessionOptions.signal` takes an `AbortSignal` (typed structurally, as `AbortSignalLike`, because the neutral program has no DOM types). Aborting follows the path `stop()` does, with the cause `aborted`. The abort's `reason` is never read or stored, because a free-form reason can carry a secret. A signal already aborted closes the session before it starts, so no process runs and the fate is `failed-to-start`; an abort after the close does nothing. A server connection does not take a signal: the host that builds a `Session` itself passes it.
+- **Cleanup steps.** `LaunchSnapshot.cleanupSteps` (or `SessionOptions.cleanupSteps`) is up to 16 `{ name, run }` entries with distinct names of up to 64 characters. Every step runs once, after the sources and the backend are released and alongside the other steps, each bounded by `cleanupDeadlineMilliseconds`. A rejection or a synchronous throw is `incomplete`, and a step still running at the deadline is `unknown`. The session's cleanup outcome is the worst of its steps and the backend's, so a failed step quarantines the slot. The summary and the record keep each step's name and outcome, never an error. A step may return opaque artifact references: strings the host resolves later, recorded as given and never opened. A step returns at most 64 of them (65 is a failed step), each at most 1,024 UTF-8 bytes (1,025 is a failed step), non-empty, free of control characters, and distinct. Their checksum and retention are the host's (COR-3084).
+- **Usage.** The closing summary and the `closed` record carry `usage`: `wallClockMilliseconds` and `outputBytes`, which the core always measures, and `cpuMilliseconds` and `peakMemoryBytes` only when the backend's `usage()` reports a whole, non-negative figure. A figure the backend cannot measure is absent, never zero. A `closed` record written before `usage` and `steps` existed still reads: both are optional, so the record stays at version 1.
+- **The secret lifetime.** The host resolves a secret at `authorize` and the launch carries it in the profile's environment; there is no package hook for it. The environment lives in the frozen launch and the child, and nowhere a record, a message or an error reaches. `TerminalConnection.launch` holds the frozen launch, environment included, and `Session.launch` its mounts, limits and steps; both are held while the session lives and read `undefined` once `Session.closed` has resolved. The session also releases its backend reference then, and the Bun pipe and PTY helpers drop their profile copy, environment included, in `cleanup()`, so the packages hold no copy of the launch environment after `Session.closed` resolves. A host-supplied backend's own copy remains the host's responsibility.
+
+## Pinned environments and application checkpoints
+
+A session can be pinned to an environment, and a new session can restore the application state an earlier one left, in that same environment. The boundary, and what it leaves out, is [the checkpoint and restore boundary](../../documentation/workspace/checkpoint-restore-boundary.md) (OC-10, COR-3096). None of this adds a wire message.
+
+- **`environmentRef`.** `LaunchSnapshot.environmentRef` is an opaque string the host defines, such as an image digest, and the host verifies: the packages never interpret it. It is a non-empty string of at most 1,024 UTF-8 bytes with no control or broken character, and not only whitespace (`parseEnvironmentRef`). It is read once, as an own data property (an accessor, an inherited value and a `__proto__` key are refused unread), validated, copied and frozen with the rest of the launch, so a change the host makes to its object afterwards reaches neither the check nor the record. A malformed or unreadable one closes the socket with 1011 and starts nothing. With `records`, it is copied to the `started` and the `closed` record (both optional, so `SESSION_RECORD_VERSION` stays 1 and a record written before them still reads); a `closed` phase that names another ref than its `started` phase is refused.
+- **`verifyEnvironment(ref)`.** An option of `createTerminalWebSocketServer`. It runs after `authorize` and before the process is made, the slot taken or any record written, with exactly the ref that is then recorded. Only `true` accepts: any other answer closes 1008, and a throw or rejection closes 1013. A client that left while it decided starts nothing. A launch that declares a ref on a server with no `verifyEnvironment` is refused with 1011, so a record never claims an environment nobody checked.
+- **`CheckpointDescriptor`.** What a host persists to restore a checkpoint: `version` (1), `environmentRef`, the producing session's `ExecutionKey` as `key`, and `artifacts`, the host's opaque references to the state it serialized, with the bounds of a cleanup step's references (at most 64, each at most 1,024 UTF-8 bytes, distinct). `parseCheckpointDescriptor` refuses an unknown version, a missing or extra field, a wrong type, a `__proto__` key and an out-of-bound reference, each with a `ResourceDeclarationError` that names a field and never its value. It is a persisted format: its field names do not change within version 1.
+- **`LaunchSnapshot.restoreFrom`.** The descriptor a launch restores. It is parsed again before anything starts, and the launch's `environmentRef` must be present and equal the descriptor's: a missing or different ref closes 1008 without asking the verifier, and nothing starts. The session is a new one with its own identity, recorded under the same ref; the descriptor's session keeps its own record and fate. Opening the artifact references is the host's.
+- **One restore at a time, per subject.** The slot admits one session per subject, so two restores of one checkpoint by one subject race for it and the loser closes 1013 before its process starts. Single use of a checkpoint across subjects is the host's responsibility (OWN-2, SEM-109), through its checkpoint store.
+
+```ts
+import {
+  parseCheckpointDescriptor,
+  type CheckpointDescriptor,
+  type SessionSlot,
+} from '@lostgradient/ventriloquist';
+import {
+  createBunProcessFactory,
+  createTerminalWebSocketServer,
+  type Authentication,
+  type Authorization,
+  type AuthorizationRequest,
+} from '@lostgradient/ventriloquist/websocket';
+
+declare function authenticate(request: Request): Authentication;
+declare function slotFor(subject: string): SessionSlot;
+// Your own host decisions: whether this image digest is the one this deployment runs, and the
+// serialized checkpoint your store holds for a subject.
+declare function runsEnvironment(environmentRef: string): Promise<boolean>;
+declare function readCheckpoint(subject: string): Promise<unknown>;
+declare function launchFor(request: AuthorizationRequest, environmentRef: string): Authorization;
+
+const terminal = createTerminalWebSocketServer({
+  host: {
+    authenticate,
+    authorize: async (request) => {
+      // The stored value is untrusted until it parses. The restore path parses the descriptor again
+      // and refuses a malformed one, so this is the host's own early check.
+      const checkpoint: CheckpointDescriptor = parseCheckpointDescriptor(
+        await readCheckpoint(request.subject),
+      );
+      const authorization = launchFor(request, checkpoint.environmentRef);
+      if (!authorization.allowed) return authorization;
+      return {
+        ...authorization,
+        launch: {
+          ...authorization.launch,
+          environmentRef: checkpoint.environmentRef,
+          restoreFrom: checkpoint,
+        },
+      };
+    },
+  },
+  createProcess: createBunProcessFactory(),
+  allowedOrigins: ['https://terminal.example'],
+  slotFor,
+  verifyEnvironment: runsEnvironment,
+});
+```
+
+## Host conformance suites
+
+A host proves its record store, process backend, environment verifier and persisted records against the lifecycle contract with `@lostgradient/ventriloquist/conformance`, in the shape of Bungalow's: a `check…` function that rejects with the id of the first rule broken, and a `describe…` function that registers one test for each rule with a `{ describe, test }` runner from `bun:test` or `node:test`. The suites drive the real `Session` core and `SessionRecorder` over the fixture transport and a `ManualClock`, never a socket. Each rule has a stable id (`SRS-`, `PB-`, `INT-`, `ENV-`, `CMP-`), and [host conformance](../../documentation/workspace/host-conformance.md) maps each to its contract clause, defines the support matrix a host keeps (`supported`, `unsupported`, `not-applicable`) and lists Bungalow's suites too. [Host conformance examples](documentation/host-conformance-examples.md) holds a runnable example for each seam, type-checked by `release:check`.
+
+```ts
+import { describe, test } from 'bun:test';
+
+import { MemorySessionRecordStore } from '@lostgradient/ventriloquist';
+import { describeSessionRecordStore } from '@lostgradient/ventriloquist/conformance';
+
+describeSessionRecordStore(
+  { describe, test },
+  { create: ({ retainPerSubject }) => new MemorySessionRecordStore({ retainPerSubject }) },
+);
+```
 
 ## The Bun helpers
 
@@ -122,6 +230,8 @@ Cleanup ends the owned scope with TERM, then KILL once `terminationGraceMillisec
 - `authenticate(request)`: runs before the upgrade. The host reads its own HttpOnly session cookie from the request and answers with a trusted `subject` and a relative `expiresInMilliseconds`, or a typed denial (`unauthenticated`, `expired`, `forbidden`, `unavailable`). A callback that throws, or an answer without a subject and a positive finite lifetime, admits nothing. A lifetime longer than one timer can hold (about 24.8 days, since `setTimeout` treats a longer delay as 1 millisecond) is waited out in steps and ends on time.
 - `authorize(request)`: runs when the client's `hello` names a session, before any process exists. It receives the subject, the profile name the upgrade URL carried, the session identity, the requested mode, the operation (`attach`) and the `hello`'s `token` as `ticket`. It answers with a grant and the whole immutable launch (`mode`, a `ProcessProfile`, dimensions), which the package copies, freezes and validates, or with a typed denial. The client picks a profile name and nothing else: tenant identifiers and launch arguments in a `hello` are an unknown field and break the protocol.
 - `slotFor(subject)`: returns the `SessionSlot` that holds that subject's session.
+- `records` and `workspaceIdFor(subject)`, optional and set together: the durable record of each session's final state ([session records](#session-records-and-the-fate-of-a-session)).
+- `verifyEnvironment(ref)`, optional: the host's check of a launch's pinned environment, called after `authorize` and before anything starts ([pinned environments](#pinned-environments-and-application-checkpoints)).
 - `createProcess(launch)`: turns that launch into a `HostedProcess`. `createBunProcessFactory()` is the default, built on the Bun helpers.
 
 An upgrade is admitted only after these checks, in order. The method and `Upgrade` header must be a WebSocket handshake. The transport must be secure: only an `https:` request is admitted. A host that terminates TLS in a reverse proxy lists that proxy's exact IP addresses in `trustedProxies` (no hostnames, wildcards or ranges; an IPv4-mapped form matches the same address). Only when the connecting peer, from `server.requestIP`, is listed is `X-Forwarded-Proto` believed. The rule: if the header carries a list, the last value is the one the nearest trusted proxy appended, so earlier values (which a client or a hop beyond the trust boundary could have written) are ignored; case and padding do not matter; and only `https` counts as secure. `http`, an empty value, any other scheme, a missing header, `X-Forwarded-For` and `Forwarded` alone are refused. From a peer that is not listed the header is never read, and the default is no trusted proxies, so the scheme comes from the URL alone. Origin and authentication apply in every case. `allowInsecureLoopback` is the explicit development switch. It requires `boundHostname`, the hostname given to `Bun.serve`, to be `127.0.0.1` (any 127.x address), `::1` or `localhost`, and throws at construction otherwise (`serveTerminalWebSocket` passes its `hostname` and throws when it is missing). The server's own `hostname` is never trusted for this, because `Bun.serve({ port })` listens on every interface yet reports `localhost`. The peer must be loopback too. The `Origin` must be on the required allowlist; a missing, `null` or unparseable origin is denied, and an empty allowlist throws at construction. The URL must carry exactly one query parameter, `profile`, and nothing else: any other key (`sid`, `jwt`, `session`, `ticket` or any name at all) is refused unread, because a denylist of credential names is always one short. Then `authenticate` runs, under a deadline (`authenticateDeadlineMilliseconds`, 5 s by default) after which the upgrade is refused as `unavailable` and its place in the connection cap is freed. Every refusal is a status with a typed reason in the body and nothing else: no cookie, no ticket and no detail of which check failed is echoed or logged.

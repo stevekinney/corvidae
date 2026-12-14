@@ -22,7 +22,7 @@ function catalog(count: number): ProviderModel[] {
 }
 
 function props(models: ProviderModel[]) {
-  return { models, policy, onRetry: () => undefined, onGoToProviders: () => undefined } as never;
+  return { models, policy, onRetry: () => undefined } as never;
 }
 
 describe('the filter of the Models table', () => {

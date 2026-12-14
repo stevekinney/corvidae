@@ -273,6 +273,59 @@ test.describe('an open chat’s shared usage surfaces (COR-2726)', () => {
       source: SOURCE,
     });
   });
+
+  for (const width of [320, 1280] as const) {
+    test(`the context window is one segmented bar over a legend that ends with Free and a total footer, at ${String(width)} pixels (16w)`, async ({
+      page,
+    }) => {
+      // The chat's runs report what they used, so the footer has a total to say.
+      await page.route('**/jsonrpc', async (route) => {
+        const body = JSON.parse(route.request().postData() ?? '{}') as { method?: string };
+        if (body.method !== 'bureau.tasks.list') {
+          await route.fallback();
+          return;
+        }
+        const response = await route.fetch();
+        const answer = (await response.json()) as {
+          result?: { tasks?: Record<string, unknown>[] };
+        };
+        const tasks = (answer.result?.tasks ?? []).map((task) => ({
+          ...task,
+          usage: {
+            promptTokens: 9_000,
+            completionTokens: 3_000,
+            totalTokens: 12_000,
+            costUsd: 0.12,
+          },
+        }));
+        await route.fulfill({
+          response,
+          json: { ...answer, result: { ...answer.result, tasks } },
+        });
+      });
+      await openRefundChat(page, { width, height: 900 });
+      await page.locator('.chat-input-footer-right .cinder-chat-context-meter').click();
+
+      const panel = page.getByTestId('context-window');
+      await expect(panel).toBeVisible();
+      // One bar, drawn as a segment for each part that holds tokens.
+      await expect(panel.locator('.cinder-chat-context-window__bar')).toHaveCount(1);
+      expect(
+        await panel.locator('.cinder-chat-context-window__segment').count(),
+      ).toBeGreaterThanOrEqual(2);
+      // The legend names every part, and the capacity still free is its last row.
+      const rows = panel.locator('.cinder-chat-context-window__legend [data-category]');
+      await expect(rows.last()).toHaveAttribute('data-category', 'free');
+      await expect(rows.last()).toContainText('Free');
+      await expect(panel.getByTestId('context-window-total')).toBeVisible();
+
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'context window open',
+        source: SOURCE,
+      });
+    });
+  }
 });
 
 /** The product of the opacities from `locator` up to the page: 1 when nothing dims it. */
@@ -327,8 +380,8 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
     await expect(crumbs).not.toContainText(SAMPLE_WORLD_THREADS.refund);
     // The slow notice is for a read that is slow.
     await expect(state).not.toHaveAttribute('data-slow');
-    // The list beside it is live: the sample world's six chats.
-    await expect(page.locator('[data-chat]')).toHaveCount(6);
+    // The list beside it is live: the sample world's seven chats.
+    await expect(page.locator('[data-chat]')).toHaveCount(7);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'loading',
@@ -500,7 +553,7 @@ test.describe('an open chat that cannot be loaded (17c, 17e)', () => {
     await expect(trail(page).getByRole('link', { name: 'Chat' })).toBeVisible();
     await expect(trail(page).getByText('This chat', { exact: true })).toBeVisible();
     await expect(trail(page)).not.toContainText(SAMPLE_WORLD_THREADS.refund);
-    await expect(page.locator('[data-chat]')).toHaveCount(6);
+    await expect(page.locator('[data-chat]')).toHaveCount(7);
     await expect(page.getByRole('searchbox', { name: 'Search chats' })).toBeEnabled();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
@@ -1343,12 +1396,14 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
         `You denied this refund and said: “${NOTE}” I haven’t issued it, and I’ll wait for the claim before trying again.`,
       ),
     ).toBeVisible();
-    // The reply's line reads the time, then the names of Copy, Quote message and Regenerate (the
-    // latest reply offers all three, each an icon-only button), then the model the host adds
-    // (COR-2281).
+    // The reply's line reads the time, Copy, the model and Reply details the host adds (COR-2281),
+    // then Quote message and Regenerate (the latest reply offers all three, each an icon-only
+    // button; 16k).
     const details = conversationArea(page)
       .getByRole('group', { name: 'Message details' })
-      .filter({ hasText: /^\s*10:40 AM\s*Copy\s*Quote message\s*Regenerate\s*Claude Sonnet 5\.5/ });
+      .filter({
+        hasText: /^\s*10:40 AM\s*Copy\s*Claude Sonnet 5\.5[\s\S]*Quote message\s*Regenerate/,
+      });
     await expect(details).toHaveCount(1);
     await expect(details.getByRole('button', { name: 'Copy' })).toBeVisible();
     await expect(details.getByRole('button', { name: 'Quote message' })).toBeVisible();

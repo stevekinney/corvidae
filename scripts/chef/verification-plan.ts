@@ -10,7 +10,11 @@ import { captureProducer, registeredCaptures, type CaptureData } from './capture
 
 const INTERFACE_PATH =
   /^(?:applications\/interborough\/src\/(?:application|routes|styles)\/|components\/[^/]+\/src\/)/;
-const NOT_INTERFACE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$/;
+// A documentation example (`<component>/examples/<name>.example.svelte`) is rendered by the
+// playground alone: no Interborough capture or component fixture can witness it, and it carried no
+// design gate while it lived in the playground (owner decision, 2026-12-12, COR-2081).
+const NOT_INTERFACE =
+  /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$|\/examples\/[^/]+\.example\.svelte$/;
 
 /** Whether the path owns user interface behavior that requires review. */
 export function isInterfacePath(path: string): boolean {
@@ -302,7 +306,7 @@ export type UnitSelectionMode = 'partial' | 'full';
 
 /** The test files one workspace must run, as `scripts/affected-tests.ts` selects them. */
 export interface UnitSelection {
-  /** The workspace folder (`components/cinder`), or '' for the repository root. */
+  /** The workspace folder (`components/core`), or '' for the repository root. */
   directory: string;
   mode: UnitSelectionMode;
   /** Repository-relative test paths. */
@@ -383,12 +387,12 @@ export interface VisualEvidencePlan {
 }
 
 const COMPONENT_DIRECTORIES = [
-  /^components\/cinder\/src\/components\/([\w-]+)\//,
+  /^components\/core\/src\/components\/([\w-]+)\//,
   /^components\/chat\/src\/lib\/components\/([\w-]+)\//,
   /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
 ];
 
-const CINDER_SOURCE = 'components/cinder/src/';
+const CINDER_SOURCE = 'components/core/src/';
 const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
@@ -410,7 +414,7 @@ const runsUnderBunTest = (path: string): boolean =>
 const TEST_FILE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$/;
 const SOURCE_TEST_ID = /data-testid=(?:\{\s*)?["'`]([\w:.-]+)["'`]/g;
 
-const TOKEN_PATH = /^components\/cinder\/src\/(?:tokens\/|styles\/tokens-base\.css$)/;
+const TOKEN_PATH = /^components\/core\/src\/(?:tokens\/|styles\/tokens-base\.css$)/;
 
 /** One-way-door paths, per AGENTS.md: persisted formats, wire protocols, published specs. */
 export const oneWayDoorRules: readonly { rule: string; pattern: RegExp }[] = [
@@ -1460,13 +1464,26 @@ export function concreteFixtureSlugs(
   return [...fixtureComponentNames(changed)].filter((slug) => knownSlugs.has(slug)).toSorted();
 }
 
+/**
+ * The fixture slugs a diff plans: every known slug for a token change, otherwise the components
+ * its paths name. The one derivation behind the evidence plan and the fixture selection, so a
+ * caller that drops identical moves from `changed` plans from the same paths the gate checks.
+ */
+export function plannedFixtureSlugs(
+  changed: readonly string[],
+  knownSlugs: ReadonlySet<string>,
+): string[] {
+  return changed.some((path) => TOKEN_PATH.test(path))
+    ? [...knownSlugs].toSorted()
+    : concreteFixtureSlugs(changed, knownSlugs);
+}
+
 /** The evidence a diff requires, computed from its changed files. Pure. */
 export function computeEvidencePlan(
   changed: readonly string[],
   context: EvidenceContext,
 ): EvidencePlan {
   const names = fixtureComponentNames(changed);
-  const tokenChange = changed.some((path) => TOKEN_PATH.test(path));
   const fixtureSpecs = new Set(fixtureSpecsFor(names, context));
   for (const path of changed) if (FIXTURE_SPEC_PATH.test(path)) fixtureSpecs.add(path);
   const matches = [...oneWayDoorMatches(changed), ...wholeSuiteMatches(changed)];
@@ -1476,9 +1493,7 @@ export function computeEvidencePlan(
     unit_tests: unitTestsFor(changed, context),
     isolated_tests: isolatedTestsFor(changed, context),
     root_checks: ['lint:root', 'typecheck:root'],
-    fixture_slugs: tokenChange
-      ? [...context.knownSlugs].toSorted()
-      : [...names].filter((slug) => context.knownSlugs.has(slug)).toSorted(),
+    fixture_slugs: plannedFixtureSlugs(changed, context.knownSlugs),
     fixture_specs: [...fixtureSpecs].toSorted(),
     e2e_specs: e2eSpecsFor(changed, context),
     visual_comparisons: visual.comparisons,

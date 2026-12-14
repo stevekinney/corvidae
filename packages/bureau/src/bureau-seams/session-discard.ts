@@ -6,6 +6,7 @@
  */
 import type { Mailbox } from '@lostgradient/weft';
 import type { AgentDefinitions } from '../agent-catalog';
+import { isExternalSession } from '../external-runner-agent';
 import type { BureauCore, ReviewAuditAttachment } from './core';
 import { REVIEW_AUDIT_OUTBOX_NAMESPACE } from './core';
 import { BureauError, BureauShuttingDownError, ContextArchivedError } from '../bureau-errors';
@@ -162,6 +163,13 @@ export function createSessionDiscard<D extends AgentDefinitions>(
     // operator's command mutate another person's chat.
     if (sessionOwnerOf(session.metadata) !== owner) {
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
+    }
+    // COR-3134 — a turn of an external agent is its runner's: Bureau cannot take it back out.
+    if (await isExternalSession(core, session)) {
+      throw new BureauError(
+        `Session "${sessionId}" runs an agent outside Bureau, and its turn cannot be discarded.`,
+        'UNSUPPORTED_CAPABILITY',
+      );
     }
     // An archive that commits after this read moves the revision the removal is fenced on.
     if (sessionArchivedAtOf(session.metadata) !== null) throw new ContextArchivedError(sessionId);

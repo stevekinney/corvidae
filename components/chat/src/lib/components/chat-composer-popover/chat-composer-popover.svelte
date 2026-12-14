@@ -136,7 +136,7 @@
             document.getElementById(listboxId)?.querySelectorAll<HTMLElement>('[role="option"]') ??
               [],
           )[optionIndex];
-          option?.dispatchEvent(new Event('pointerenter'));
+          option?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
         }
       })();
     }

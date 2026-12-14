@@ -1,0 +1,69 @@
+# Codex App Server
+
+`@lostgradient/codex-app-server` is a standalone client for OpenAI's Codex App Server. It starts `codex app-server` as a child process, speaks its JSON-RPC protocol over stdio, and gives a caller typed threads and turns. It uses `node:child_process` only, so it runs on Node 22 and Bun, and it depends on no other workspace.
+
+It pins Codex 0.174.0 (`PINNED_CODEX_VERSION`). A missing binary raises `CodexBinaryNotFoundError`, a binary older than the pin raises `CodexVersionError`, and a newer binary starts and reports `newer-server` through the diagnostics hook. No experimental capability is requested.
+
+```ts
+import { CodexAppServerClient } from '@lostgradient/codex-app-server';
+
+const client = await CodexAppServerClient.start({
+  approvals: {
+    // Without a handler, an approval request is declined. Nothing is accepted by default.
+    commandExecution: (params) => (params.command === 'bun test' ? 'accept' : 'decline'),
+  },
+  onDiagnostic: (diagnostic) => console.warn(diagnostic),
+});
+try {
+  const thread = await client.startThread({ sandbox: 'read-only' });
+  const turn = await thread.startTurn('Reply with the word ready.');
+  for await (const event of turn) {
+    if (event.method === 'item/completed') console.log(event.params.item.type);
+  }
+  console.log((await turn.result).status); // completed, interrupted or failed
+} finally {
+  await client.close();
+}
+```
+
+- Threads. `startThread`, `resumeThread(id)` and `forkThread(id)` each return a `CodexThread`. `client.request(method, params)` sends any other request by name.
+- Turns. `thread.startTurn(input)` takes text or the protocol's `UserInput` list and resolves once the server accepts the turn. Iterating the `CodexTurn` yields every notification the server scoped to it, in order, and ends with `turn/completed`; `turn.result` settles with the final `Turn` and its status. `turn.steer(input)` adds input to the running turn and `turn.interrupt()` ends it with the `interrupted` status.
+- Approvals. `approvals.commandExecution` and `approvals.fileChange` receive the typed request and return one of the decisions the pinned schema allows. A missing handler, a handler that throws, or a decision the schema does not allow is answered with `decline`; the last two are also reported. Other server requests are refused with a JSON-RPC method-not-found error and reported.
+- Failure. A request or open turn ends with `CodexClientClosedError` when the caller closes the client (no interrupt is sent first), with `CodexProcessExitedError` when the child ends, and with `CodexLineLimitError` when a line passes `maxLineBytes` (8 MiB by default), which also closes the client.
+- Diagnostics. A line that is not JSON, a message with neither `method` nor `id`, a response for an unknown id and a notification whose method the pinned protocol does not define (never routed, even for a live turn), a notification no thread or turn claims, and an early event no starting turn claims are skipped and reported through `onDiagnostic`, never thrown. A response to a request the caller already aborted is dropped without a report.
+- Environment. The child gets exactly `environment`, or `PATH` and `HOME` only when none is passed; the host's environment is never inherited wholesale.
+- Process ownership. The child leads its own process group; `close()` closes its input, sends SIGTERM to the group and sends SIGKILL after `terminationGraceMilliseconds`. The child is also ended when the parent exits or takes SIGTERM, SIGINT or SIGHUP, and when the parent is killed outright it ends because its input closes.
+
+## Credentials, renewal and time limits
+
+```ts
+const client = await CodexAppServerClient.start({
+  credential: { kind: 'plan-token', token: () => readTokenFromYourStore() },
+});
+// When the host has a renewed token (or a turn came back with isCredentialRejected(result)):
+await client.restart();
+```
+
+- Credential. `credential: { kind: 'plan-token' | 'api-key', token }` runs Codex on a ChatGPT plan's access token or an OpenAI API key. The client asks `token` once for each child it starts and puts the answer only in that child's environment (`ACCESS_TOKEN` or `OPENAI_API_KEY`), never in its arguments, an error or a diagnostic: standard-error text and the exit error's tail show `[redacted]` for it. After `extraArguments` it adds `-c` overrides that select a custom provider (`openai_chatgpt_plan` or `openai_api_key`) reading that variable, so `extraArguments` that set `model_provider` or `model_providers.*` are a `TypeError`. A token function that throws, or returns an empty string or a non-string, fails `start` and `restart` with `CodexCredentialError` before any child starts. The host signs in and renews; the client never does.
+- Codex home. With a credential and no `codexHome`, the client makes a new temporary directory as `CODEX_HOME` (so no user-level Codex configuration, MCP servers or sign-in reach the child), keeps it across restarts and removes it on close. A `codexHome` you pass must exist, becomes `CODEX_HOME` with or without a credential, and is never removed.
+- Account. `client.readAccount()` and `client.readRateLimits()` return what Codex reports. With a credential supplied through the environment, `account` is `null` and `requiresOpenaiAuth` is `false`, and `readRateLimits()` rejects with `CodexRequestError` -32600: Codex does not know the account behind an environment token.
+- Rejection. A rejected token surfaces as a `failed` turn whose `result` still resolves. `isCredentialRejected(result)` is true for a 401 (`"unauthorized"` or a `codexErrorInfo` variant with `httpStatusCode: 401`); renew the token and call `restart()`.
+- Restart. `restart()` asks the token function again (before anything stops), starts a new child on the same `CODEX_HOME`, runs the handshake, ends the old child, and calls `thread/resume` for every thread the client routes. The same `CodexThread` objects keep working, `processId` and `server` name the current child, and `closed` settles only when the client ends. Turns and requests in flight on the old child end with `CodexRestartedError`; requests made while it runs go to the new child after the resumes; concurrent calls share one restart. A token function that fails rejects with `CodexCredentialError` and the old child keeps serving; a new child that fails its handshake ends the client with that error; a thread that cannot be resumed (Codex keeps no rollout for a thread that never ran a turn) fails alone with its `CodexRequestError`, after every thread was tried, and `restart` rejects with the first. `close()` during a restart rejects it with `CodexClientClosedError` and leaves no child. Resume sends only the thread id: the thread's cwd, model and approval settings are whatever Codex restores from its rollout.
+- Time limits. `requestTimeoutMilliseconds` (default 60000) and `RequestOptions.timeoutMilliseconds` bound every request, `initialize` included; an unanswered request rejects with `CodexRequestTimeoutError`, its late response is dropped without a diagnostic, and the client stays usable. A value that is not a positive, finite number is a `TypeError`. A `turn.result` is not bound by it: a turn runs as long as Codex runs it. A request's limit starts when it is made and also covers any wait behind a restart. `restart()` gives the token function the same limit and rejects with `CodexCredentialError` (the timeout as its cause) when it has not settled, leaving the old child serving.
+
+`bun packages/codex-app-server/scripts/live-check.ts --rejected-token < /dev/null` needs no account: it starts Codex on the token `invalid`, runs one turn, and exits 0 only when `isCredentialRejected` is true for it. `--plan-token-file <path>` and `--api-key-file <path>` run a real turn, `restart()`, and a second turn on the same thread with a credential read from that file; run them by hand.
+
+## Protocol types
+
+`src/protocol/` is the exact output of `codex app-server generate-ts` for the pinned release. Regenerate it, never edit it:
+
+```sh
+bun packages/codex-app-server/scripts/protocol.ts           # regenerate
+bun packages/codex-app-server/scripts/protocol.ts --check   # fail when the installed binary generates something else
+```
+
+Run it by hand, and when the pin is raised. No package script, `bun run check`, `bun run validate` or `lint:guards` runs it.
+
+`bun packages/codex-app-server/scripts/live-check.ts` performs one real turn against the installed Codex in a new empty temporary directory under a read-only sandbox, with every approval declined, prints the item types it saw, and confirms the real binary ends when its SIGKILLed parent's input closes. It needs a signed-in Codex and is not part of any test lane.
+
+The suite runs against a scripted fake App Server (`src/fake-app-server.test-support.ts`), so CI needs no Codex install or account.

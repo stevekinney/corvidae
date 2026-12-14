@@ -22,9 +22,20 @@
   color: var(--cinder-status-warning-text);
 }
 
-/* The next run at the right of a row's first line; amber when the schedule is due and won't start. */
+/* The next run at the right of a row's first line (a phone's third line); it is never broken, and
+   amber when the schedule is due and won't start. */
+.ib-schedule-next {
+  white-space: nowrap;
+}
+
 .ib-schedule-next[data-tone='warning'] {
   color: var(--cinder-status-warning-text);
+}
+
+/* A phone row says each fact on a line of its own, whatever line two does around it. */
+.ib-schedule-fact,
+.ib-schedule-facts {
+  display: block;
 }
 
 /* The sentence under the heading, and the line under it that says when the schedule runs next. */
@@ -68,6 +79,29 @@
 .ib-schedule__file > svg {
   flex-shrink: 0;
   color: var(--cinder-text-muted);
+}
+
+/* The label reads whole beside its lock, and the path reads whole after it, on a line of its own
+   when it does not fit beside them; a path breaks only at its own separators. */
+.ib-schedule__file {
+  flex-wrap: wrap;
+}
+
+.ib-schedule__file > span {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ib-schedule__file > code {
+  min-inline-size: 0;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+@media (width < 640px) {
+  .ib-schedule__file > code {
+    flex-basis: 100%;
+  }
 }
 
 /* The header's actions in one column: the buttons. */
@@ -159,12 +193,6 @@
   margin: 0;
 }
 
-/* The second line of the run that is due and will not start, in the warning tone. */
-.ib-schedule__fire-note {
-  color: var(--cinder-status-warning-text);
-  font-size: var(--cinder-text-sm);
-}
-
 /* A skipped run says so where its Skip button was. */
 .ib-schedule__skipped {
   color: var(--cinder-text-muted);
@@ -183,29 +211,52 @@
   align-self: flex-start;
 }
 
-/* Why the schedule will not start: a bordered card of reasons, each with the link that fixes it. */
+/* Why the schedule will not start: flat rows of reasons, each with the link that fixes it, with a
+   hairline between them and no box around them. */
 .ib-schedule__blockers {
   display: flex;
   flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--cinder-border);
-  border-radius: var(--cinder-radius-lg);
-  background: var(--cinder-surface);
 }
 
 .ib-schedule__blocker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'glyph text link';
+  align-items: start;
   gap: var(--cinder-space-1) var(--cinder-space-3);
-  padding: var(--cinder-space-2) var(--cinder-space-3);
+  padding-block: var(--cinder-space-3);
   font-size: var(--cinder-text-md);
 }
 
 .ib-schedule__blocker + .ib-schedule__blocker {
   border-block-start: 1px solid var(--cinder-border-faint);
+}
+
+.ib-schedule__blocker > .ib-schedule__blocker-glyph {
+  grid-area: glyph;
+  padding-block-start: var(--cinder-space-0-5);
+}
+
+.ib-schedule__blocker > :last-child:not(.ib-schedule__blocker-text) {
+  grid-area: link;
+  align-self: center;
+}
+
+/* On a phone the fixing link takes its own line under the reason, at the reason's left edge. */
+@media (width < 640px) {
+  .ib-schedule__blocker {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'glyph text'
+      '. link';
+  }
+
+  .ib-schedule__blocker > :last-child:not(.ib-schedule__blocker-text) {
+    justify-self: start;
+  }
 }
 
 .ib-schedule__blocker-glyph {
@@ -222,9 +273,20 @@
 }
 
 .ib-schedule__blocker-text {
-  flex: 1 1 12rem;
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cinder-space-0-5);
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+}
+
+/* Where the file went wrong ("order-refund.json, line 12") is its own line under the reason, whole,
+   and breaks only at the comma. */
+.ib-schedule__blocker-where {
+  color: var(--cinder-text-muted);
+  font-size: var(--cinder-text-sm);
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .ib-schedule__blocker-title[data-tone='danger'] {
@@ -333,12 +395,32 @@
 }
 
 .ib-schedule-new__summary {
+  display: flex;
+  gap: var(--cinder-space-2);
+  align-items: flex-start;
   margin: 0;
   min-width: 0;
   flex: 1 1 16rem;
   color: var(--cinder-text-muted);
   font-size: var(--cinder-text-sm);
   line-height: var(--cinder-leading-normal);
+}
+
+/* The line beside the actions says whether the form is ready: a dashed circle while it waits on
+ * the person, a green check and full-strength text once pressing the button will go through. */
+.ib-schedule-new__readiness {
+  flex: none;
+  inline-size: var(--cinder-space-4);
+  block-size: var(--cinder-space-4);
+  margin-block-start: calc((1lh - var(--cinder-space-4)) / 2);
+}
+
+.ib-schedule-new__summary[data-ready] {
+  color: var(--cinder-text-default);
+}
+
+.ib-schedule-new__summary[data-ready] .ib-schedule-new__readiness {
+  color: var(--cinder-status-success-text);
 }
 
 .ib-schedule-new__actions {
@@ -348,16 +430,14 @@
   margin-inline-start: auto;
 }
 
-/* On a phone the summary takes its own line and the actions stack, Create schedule above Cancel. */
+/* On a phone the summary takes its own line while the two touch-sized actions keep their natural widths. */
 @media (max-width: 639.98px) {
   .ib-schedule-new__summary {
     flex-basis: 100%;
   }
 
   .ib-schedule-new__actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    inline-size: 100%;
+    align-items: center;
     margin-inline-start: 0;
   }
 }
@@ -413,6 +493,8 @@
 .ib-schedule-card__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  /* A label with an info button is taller than its value: both sit on one centre line. */
+  align-items: center;
   gap: var(--cinder-space-3);
   padding-block: var(--cinder-space-2);
   border-block-end: 1px solid var(--cinder-border-muted);

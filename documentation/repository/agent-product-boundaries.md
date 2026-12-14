@@ -2,6 +2,8 @@
 
 The [team roadmap](https://docs.google.com/document/d/1jrE65Dkn5R4gnxV5i7BsgECmNAttleNNFj9nY1IUqTw/edit) assigns the reusable agent foundations to COR and the native Temporal and commercial paths to SEM. The [C01.1 inventory](https://linear.app/lost-gradient/document/cor-3033-corvidae-roadmap-baseline-evidence-a6378e9cd9d5) records the source and publication evidence at Corvidae commit `5064e6f91129487b58338b02ca0d73db29da0553`. These boundaries describe responsibility and permitted dependency direction. Package selection and entry-point qualification belong to C02.1.
 
+The [C01.5 backlog reconciliation](https://linear.app/lost-gradient/document/cor-3037-roadmap-reconciliation-and-initial-work-order-4ec66bb9e09b) records the recommended disposition for each roadmap candidate and the proposed initial work order.
+
 ## Ownership and dependencies
 
 | Surface | Owner | Dependency direction and present state |

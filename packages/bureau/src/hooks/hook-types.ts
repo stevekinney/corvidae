@@ -374,6 +374,8 @@ export interface HookDeliverySummary {
   readonly status: HookDeliveryStatus;
   /** The attempt made last; absent before the first. */
   readonly lastAttempt?: HookDeliverySummaryAttempt;
+  /** Epoch milliseconds the next attempt is due; present only while a `pending` delivery waits out its backoff. */
+  readonly nextAttemptAt?: number;
   /** Epoch milliseconds the delivery was created. */
   readonly createdAt: number;
   /** Epoch milliseconds the delivery was last changed. */

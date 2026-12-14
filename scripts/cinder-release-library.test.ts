@@ -7,11 +7,13 @@ import {
   editorEntries,
   emitLibrary,
   importTargets,
+  isExampleDirectory,
   libraryImports,
   librarySideEffect,
   missingTargets,
   publishedSourcePath,
   releaseExportTarget,
+  releaseWorkspaceDirectories,
   rewriteModuleSpecifiers,
   sourceConditionViolations,
   stripTypeScript,
@@ -199,6 +201,15 @@ describe('the editor entries of a packed release', () => {
   });
 });
 
+describe('the sources a packed release leaves out', () => {
+  test('leaves out a documentation example directory and its files, not a name that contains one', () => {
+    expect(isExampleDirectory('src/components/card/examples')).toBe(true);
+    expect(isExampleDirectory('src/components/card/examples/basic.example.svelte')).toBe(true);
+    expect(isExampleDirectory('src/components/card/card.examples.json')).toBe(false);
+    expect(isExampleDirectory('src/components/card/card.svelte')).toBe(false);
+  });
+});
+
 describe('the library of a packed release', () => {
   test('names the JavaScript a relative import becomes', async () => {
     const root = await stage({ 'a.ts': '', 'b/index.ts': '', 'c.svelte.ts': '' });
@@ -267,5 +278,16 @@ describe('the library of a packed release', () => {
     expect(await rejectionOf(emitLibrary(join(root, 'src'), join(root, 'lib')))).toBeInstanceOf(
       Error,
     );
+  });
+});
+
+describe('releaseWorkspaceDirectories', () => {
+  test('each release package packs the directory that holds its own package.json', async () => {
+    for (const [name, directory] of Object.entries(releaseWorkspaceDirectories)) {
+      const manifest = (await Bun.file(
+        join(import.meta.dir, '..', directory, 'package.json'),
+      ).json()) as { name: string };
+      expect(manifest.name).toBe(`@lostgradient/${name}`);
+    }
   });
 });

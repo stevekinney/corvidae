@@ -312,6 +312,9 @@ type TopLevelMembers =
   | 'signal'
   | 'runtimeServices'
   | 'peerCalls'
+  // COR-3132: where a child run that is not an Operative agent puts an approval to a person.
+  | 'childApprovals'
+  | 'execution'
   // COR-1813: the worker rollouts.
   | 'deployments'
   // COR-1939: the user-defined hooks.

@@ -24,8 +24,9 @@ import { readBoxes } from './read-boxes.ts';
 import { openJsonTab, openTab } from './workflow-support.ts';
 
 const BUILDER = WORKFLOW_COPY.builder;
-const WIDTHS = designReviewCaptureDirectory() === undefined ? [1280, 375] : [1280, 768, 375];
-/** Below this the builder is read-only (`PHONE_VIEWPORT_BREAKPOINT`). */
+// A new workflow cannot be made below 640 pixels, so the cards are drawn at the widths that can.
+const WIDTHS = designReviewCaptureDirectory() === undefined ? [1280] : [1280, 768];
+/** Below this a new workflow shows only its empty state (`PHONE_VIEWPORT_BREAKPOINT`). */
 const PHONE_BELOW = 640;
 
 /** The step of a plugin's activity, which the scenes that hold or refuse the catalog draw. */
@@ -140,9 +141,10 @@ async function openWith(page: Page, document: unknown): Promise<void> {
   await replaceJsonEditorText(json, JSON.stringify(document, null, 2));
   if (size.width < PHONE_BELOW) {
     await resizeAndSettle(page, size);
-    await expect(root.locator('.cinder-page-header__description')).toHaveText(
-      BUILDER.readOnlyOnScreen,
-    );
+    await expect(
+      root.getByRole('heading', { level: 2, name: WORKFLOW_COPY.creator.onPhone.title }),
+    ).toBeVisible();
+    return;
   }
   await openTab(root, BUILDER.builderTab);
 }
@@ -474,31 +476,30 @@ test.describe('the workflow builder’s read-only step cards', () => {
     );
 
     await resizeAndSettle(page, { width: 375, height: 900 });
-    await expect(root.locator('.cinder-page-header__description')).toHaveText(
-      BUILDER.readOnlyOnScreen,
-    );
-    await expect(root.locator('.weft-workflow-builder__read-only')).toHaveCount(0);
-    const phone = await readBoxes(page, { builder, tabList });
-    expect(Math.round(phone.tabList.x + phone.tabList.width)).toBe(
-      Math.round(phone.builder.x + phone.builder.width),
-    );
-    await expect(root.getByRole('link', { name: /Back to (the workflow|Workflows)/ })).toHaveCount(
-      0,
-    );
+    // On a phone the page is the state that says so, with no builder and no tabs.
+    await expect(
+      root.getByRole('heading', { level: 2, name: WORKFLOW_COPY.creator.onPhone.title }),
+    ).toBeVisible();
+    await expect(root.getByTestId('workflow-builder')).toHaveCount(0);
+    await expect(root.getByRole('tablist')).toHaveCount(0);
   });
 
-  test('workflow builder cards: read-only below 640 pixels, at 375 pixels', async ({ page }) => {
+  test('workflow builder cards: a new workflow is only an empty state below 640 pixels, at 375 pixels', async ({
+    page,
+  }) => {
     await resizeAndSettle(page, { width: 375, height: 900 });
     await openWith(page, EVERY_KIND);
     const root = page.locator('[data-page="workflow-creator"]');
-    await expect(root.locator('.weft-workflow-builder__body')).toHaveAttribute('inert', '');
-    await expect(root.getByText(BUILDER.addField, { exact: true })).toHaveCount(0);
-    const primary = root.locator('button').filter({ hasText: WORKFLOW_COPY.creator.saveAction });
-    await expect(primary).toBeVisible();
-    await expect(primary).toBeDisabled();
+    await expect(root.getByTestId('workflow-builder')).toHaveCount(0);
+    await expect(
+      root.getByRole('link', { name: WORKFLOW_COPY.creator.onPhone.action }),
+    ).toBeVisible();
+    await expect(
+      root.locator('button').filter({ hasText: WORKFLOW_COPY.creator.saveAction }),
+    ).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/workflows/new (step cards)',
-      state: 'read-only',
+      state: 'on a phone',
       source: 'workflow-builder-cards.spec.ts',
     });
   });

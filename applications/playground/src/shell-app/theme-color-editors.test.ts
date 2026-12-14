@@ -373,6 +373,7 @@ describe('the border-ink editor previews every tier it drives', () => {
       { path: 'border.muted', alpha: 0.09 },
       { path: 'skeleton.background', alpha: 0.12 },
       { path: 'border', alpha: 0.16 },
+      { path: 'control.border.disabled', alpha: 0.16 },
       { path: 'border.strong', alpha: 0.24 },
       { path: 'border.control.quiet', alpha: 0.48 },
       { path: 'border.control', alpha: 0.5 },
@@ -432,6 +433,7 @@ describe('the border-ink editor previews every tier it drives', () => {
       'border.muted',
       'skeleton.background',
       'border',
+      'control.border.disabled',
       'border.strong',
       'border.control.quiet',
       'border.control',
@@ -444,6 +446,7 @@ describe('the border-ink editor previews every tier it drives', () => {
     const ratios = shipped.map((step) => step.ratio);
     expect(ratios).toEqual(ratios.toSorted((left, right) => left - right));
     expect(ratios.map((ratio) => ratio >= 3)).toEqual([
+      false,
       false,
       false,
       false,

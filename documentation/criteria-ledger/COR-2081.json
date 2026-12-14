@@ -1,0 +1,39 @@
+{
+  "issue": "COR-2081",
+  "branch": "HEAD",
+  "checkedAt": "ab08d12cb91dc53bcb7fedbd0c455ab40548a68c",
+  "briefVersion": "e48ee210316e",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "git ls-files applications/playground/src/examples is empty and the directory is removed from disk"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "git grep 'src/examples' over the four AC paths returns nothing; discover, watcher, loader, server, design-system previews and browser-fixture URLs read the package examples directories"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "base: 801 files and discoverAll 801 examples across 246 components; branch discover.test asserts the sum equals files on disk (801)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "turbo.json: metadata dependsOn ^transit (was transit) so cinder#metadata no longer hashes cinder examples via cinder#transit. bunx turbo run lint typecheck test --dry=json task hashes, clean tree vs one example touched (reverted, uncommitted). cinder example: changed packages api-key-settings browser-fixtures bureau-sdk chat cinder cinder-mcp connected-apps editor interborough playground plugin-inspectors terminal terminal-example (all cinder or dependents). chat example: browser-fixtures chat interborough playground. editor example: browser-fixtures cinder (cinder#test reads components/editor/src by declared input) editor interborough playground. component-tooling appears in none. Regression: scripts/task-cache.integration.test.ts metadata folds in its dependencies through ^transit: fails on ad8faba82f, passes after. Hash lists in tmp/chef/scratch/COR-2081-5cb5bc30/h-*"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "bunx turbo run build --filter=@lostgradient/playground exit 0 at final head; log tmp/chef/scratch/COR-2081-5cb5bc30/ac5-build.log"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "design-system:build at final head: 376 tokens, 240 guideline pages, 199 live previews, 8 static, 207 cards, 33 without a card; exit 1 from the same 2 VideoPlayer ERR_FILE_NOT_FOUND render problems recorded earlier as present on base (base exit code not re-run this round); log tmp/chef/scratch/COR-2081-5cb5bc30/ac6-design-system.log"
+    }
+  ]
+}

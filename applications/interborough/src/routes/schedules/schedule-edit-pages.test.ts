@@ -135,7 +135,7 @@ describe('editing a chat', () => {
     );
     expect(
       form.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(['What runs', 'Input', 'When']);
+    ).toEqual(['What runs', 'Input', 'When', 'Name']);
     // What runs, Input, When, then Name, each filled in from the schedule.
     expect(form.getByRole('combobox', { name: /^Workflow/ }).textContent).toContain(
       'Chat with an agent',

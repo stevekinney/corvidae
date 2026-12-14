@@ -1,0 +1,40 @@
+# Temporal-backed Bureau execution
+
+Install the source archive for a [Bureau Temporal release](https://github.com/stevekinney/corvidae/releases) and run `bun install --frozen-lockfile` in its extracted root. Use the release's Bun and Node versions and keep the host, Worker, Workflow source, and lockfile on the same revision. The driver ships as a Corvidae source workspace. The public Bureau SDK is the client for the host's served operation catalog. The Temporal integration is an in-process host API under `bureau.execution`.
+
+## Compose the host and Worker
+
+Give `createBureau` a stable `id` and set `execution` to `createTemporalBureauExecution({ client, taskQueue, resolveAgent })` from `@lostgradient/bureau/temporal`. Supply a Temporal client for the host's namespace. Derive the principal from trusted host authentication and use the same Bureau ID across restarts. Keep namespace write access with trusted hosts and Workers.
+
+Run a Node Worker in the same namespace and task queue. Resolve `@lostgradient/bureau/temporal/workflow` as the Worker Workflow entry. Register the Activities from `createTemporalSessionActivities` from `@lostgradient/bureau/temporal`. The host resolver selects an admitted agent revision. The Worker resolver loads that exact revision and provides its generation, toolbox, and other Activity dependencies. The [installed-source smoke test](../src/temporal/session-scenario.test-support.ts) shows the composition with deterministic providers.
+
+## Supported operations
+
+| Capability | Behavior |
+| --- | --- |
+| Session | Start a new owner-scoped session with a message or supplied conversation. The admission receipt carries the application session reference and exact Workflow Run reference. |
+| Input and results | Queue or steer input at step boundaries, with up to 64 retained inputs per Run. Each whole-step Activity runs Operative generation and tools. Temporal commits the conversation checkpoint and promoted input receipts together. Tool results cross the Activity boundary as JSON snapshots. |
+| Review | A definition with `reviewBeforeStart` holds the first step for an owner decision. Use the review ID and revision returned by `wait` and send `review` with a stable decision ID. |
+| Scheduling | Admit one UTC occurrence using `schedule`. Use `scheduleOccurrence` to resolve the reference for the original Run chosen by Temporal. |
+| Goal attempt | With `authorizeGoalAttempt` and a Worker `resolveValidator`, admit the initial attempt of an authorized goal. Use `goalAttemptVerdict` to read the pinned validator's verdict. Full goal orchestration reports `unverified`. |
+
+Existing Weft sessions stay on their original host. Continue using the configured Weft application services for fleet management, the standard review catalog, recurring schedules, and goal control. Start fresh Temporal sessions through `bureau.execution`.
+
+## Recover and upgrade
+
+1. Persist the full admitted reference and the original command ID and payload. After a host restart, reconnect to the same namespace and Bureau ID and query that reference as the same owner. Repeat an uncertain start, input, or review using the original ID and intent. Corrected intent needs a new ID.
+2. Keep a compatible Worker available for receipt and wait queries, including closed histories within Temporal's retention window. Preserve the admitted agent and validator revisions while their runs can need those Activities. Missing definitions fail the Activity. Restore revision coverage before admitting more work.
+3. If a Run fails or its Activity result is lost, inspect its exact history, last committed result and input receipts before starting another Run. Step Activities make one attempt. A provider or tool effect can complete before the corresponding checkpoint, so reconcile that effect with its owning system before retrying at the application level.
+4. Request cancellation using the original Run reference. Read back the cancellation state and last committed result before treating the Run as settled. A canceled Run can retain earlier completed steps.
+5. Replay representative retained histories before upgrading Workflow code. Drain in-flight runs on a compatible Worker or keep that Worker serving their task queue while fresh runs use the replacement. Keep release and revision identifiers available for recovery.
+
+## Verify an installation
+
+From a freshly extracted source archive, run the smoke test after the frozen install:
+
+```sh
+cd packages/bureau
+bun ../../scripts/bun-test.ts src/temporal/session.integration.test.ts
+```
+
+The test resolves the installed Bureau exports, starts an ordinary local Temporal server and a native Node Worker, and exercises the supported journey with deterministic providers. It verifies ownership, mailbox and review receipts, committed results, exact Run cancellation, a native scheduled occurrence, an initial goal verdict, and Workflow history replay.

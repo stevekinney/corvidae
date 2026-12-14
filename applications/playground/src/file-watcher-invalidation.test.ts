@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 
 import {
   COMPONENT_SOURCES,
@@ -9,7 +9,12 @@ import {
   componentExportNameFor,
   type ComponentSource,
 } from './component-sources.ts';
-import { invalidateCachesForChange, startWatcher, waitForPendingRebuild } from './file-watcher.ts';
+import {
+  classifyPackageSourceChange,
+  invalidateCachesForChange,
+  startWatcher,
+  waitForPendingRebuild,
+} from './file-watcher.ts';
 import { getRebuildGeneration } from './rebuild-generation.ts';
 
 describe('invalidateCachesForChange', () => {
@@ -40,6 +45,52 @@ describe('invalidateCachesForChange', () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+});
+
+describe('classifyPackageSourceChange', () => {
+  // The same relative path `startWatcher` derives for each package it watches.
+  const componentsDirectories = COMPONENT_SOURCES.map((source) =>
+    relative(join(source.packageRoot, 'src'), source.componentsRoot).replaceAll('\\', '/'),
+  );
+
+  it('watches a package whose component directories are not directly under src', () => {
+    expect(componentsDirectories).toContain('lib/components');
+  });
+
+  for (const directory of componentsDirectories) {
+    describe(directory, () => {
+      const examples = (path: string) => classifyPackageSourceChange(path, directory);
+
+      it('scopes an example edit to the one component that owns it', () => {
+        expect(examples(`${directory}/button/examples/basic.example.svelte`)).toEqual({
+          kind: 'examples',
+          names: new Set(['button']),
+        });
+        expect(
+          examples(`${directory.replaceAll('/', '\\')}\\button\\examples\\basic.example.svelte`),
+        ).toEqual({ kind: 'examples', names: new Set(['button']) });
+      });
+
+      it('ignores an example directory test file, which never reaches a page', () => {
+        expect(examples(`${directory}/image/examples/basic.example.test.ts`)).toBeNull();
+      });
+
+      it('widens a dotfile inside an example directory to every page, as it did before the move', () => {
+        expect(examples(`${directory}/image/examples/.DS_Store`)).toEqual({ kind: 'components' });
+      });
+
+      it('widens to every page for a file the examples scope cannot name', () => {
+        expect(examples(`${directory}/button/button.svelte`)).toEqual({ kind: 'components' });
+        expect(examples(`${directory}/button/examples/notes.md`)).toEqual({ kind: 'components' });
+        expect(examples(`${directory}/button/examples`)).toEqual({ kind: 'components' });
+        expect(examples('basic.example.svelte')).toEqual({ kind: 'components' });
+        expect(examples('utilities/examples/basic.example.svelte')).toEqual({
+          kind: 'components',
+        });
+        expect(classifyPackageSourceChange(null, directory)).toEqual({ kind: 'components' });
+      });
+    });
+  }
 });
 
 describe('startWatcher with watch events that carry no filename', () => {

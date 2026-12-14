@@ -59,6 +59,12 @@
   font-size: var(--cinder-text-sm);
 }
 
+/* The phone's link to the types Interborough runs itself, under the list. */
+.ib-workflows__internal {
+  margin: 0;
+  padding-block: var(--cinder-space-2);
+}
+
 .ib-workflows__hint {
   margin: 0;
   color: var(--cinder-text-muted);
@@ -154,11 +160,18 @@
   overflow-wrap: anywhere;
 }
 
-/* Line two is a spaced facts group; the run in progress stays on one line. */
+/* The identifier beside a title is secondary: smaller, muted and not bold. */
+.ib-workflow-row__slug {
+  font-family: var(--cinder-font-mono);
+  font-size: var(--cinder-text-xs);
+  font-weight: var(--cinder-font-normal);
+  color: var(--cinder-text-muted);
+}
+
+/* Line two is a run of facts told apart by commas, which wraps between them; each fact (the run
+   in progress included) is one unit that never breaks inside. */
 .ib-workflow-line {
-  display: inline-flex;
-  flex-wrap: wrap;
-  column-gap: var(--cinder-space-2);
+  display: inline;
 }
 
 .ib-workflow-line__part {
@@ -296,6 +309,15 @@
   display: inline;
 }
 
+/* A line of whole clauses puts each fact on a short line of its own, each starting with a capital. */
+.ib-workflow__line[data-stacked] .ib-workflow-line__part {
+  display: block;
+}
+
+.ib-workflow__line[data-stacked] .ib-workflow-line__part::first-letter {
+  text-transform: uppercase;
+}
+
 .ib-workflow__line code {
   font-family: var(--cinder-font-mono);
 }
@@ -371,7 +393,7 @@
 /* The file beside its outline where there is room, and the outline's select above it where not. */
 .ib-workflow-source {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14rem;
+  grid-template-columns: minmax(0, 1fr) 11rem;
   gap: var(--cinder-space-5);
   align-items: start;
   min-width: 0;
@@ -437,15 +459,40 @@
   overflow-wrap: anywhere;
 }
 
+/* The saved versions start one section space and a half step under the tab divider on a phone as on
+ * a desktop, so the panel keeps its top padding where a narrow tab bar would drop it (rows 62n to
+ * 62p). */
+.ib-workflow-history {
+  padding-block-start: var(--cinder-space-2);
+}
+
+/* A bar collapsed to a select keeps the one section space every other tab has under it. */
+[data-cinder-collapsed] > .ib-workflow-history {
+  padding-block-start: 0;
+}
+
 /* ── A workflow's Runs tab and its "⋯" menu ───────────────────────────────── */
 
 /* The Runs list's bar and rows, limited to one workflow, under the tabs. */
+/* The filter bar, the list and the link under it are spaced as the Runs list spaces them. */
 .ib-workflow-runs {
+  gap: var(--cinder-space-4);
   padding-block-start: var(--cinder-space-4);
 }
 
 .ib-workflow-runs__list {
   min-width: 0;
+}
+
+/* On a phone the tab select stands above the panel, and the Runs section's top padding would add
+   a band to the select's one gap (Cinder's Tabs already close the panel's own): close it too, so
+   every tab sits one normal section space under the select. */
+@media (width < 640px) {
+  .ib-workflow-runs,
+  .ib-workflow__overview,
+  .ib-workflow__code {
+    padding-block-start: 0;
+  }
 }
 
 /* The empty state's plain hint, which names the header's action rather than repeating it. */

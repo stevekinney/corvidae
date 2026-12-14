@@ -46,6 +46,7 @@ for (const width of WIDTHS) {
       'What runs',
       'Input',
       'When',
+      'Name',
     ]);
     await expect(main.getByRole('combobox', { name: /^Workflow/ })).toContainText(
       'Chat with an agent',

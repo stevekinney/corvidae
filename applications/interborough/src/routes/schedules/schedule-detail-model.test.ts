@@ -70,16 +70,14 @@ describe('nextSummary', () => {
     expect(parts[0]?.text).toMatch(/^Next [A-Z][a-z]{2} Nov 3, .* \(in \d+ hours\)$/);
   });
 
-  test('says there is no next run while paused, and for a schedule that has none', () => {
-    expect(nextSummary(schedule(), { status: 'paused', blockers: [] }, NOW)).toEqual([
-      { text: 'No next run while paused' },
-    ]);
+  test('says nothing of a next run while paused, which the status says, and says so for a schedule that has none', () => {
+    expect(nextSummary(schedule(), { status: 'paused', blockers: [] }, NOW)).toEqual([]);
     expect(
       nextSummary(schedule({ nextFireAt: null }), { status: 'active', blockers: [] }, NOW),
     ).toEqual([{ text: 'No next run' }]);
   });
 
-  test('says a run that is due and will not start as due, with the due part and “won’t start” in amber', () => {
+  test('says a run that is due and will not start as due, in amber, and leaves “won’t start” to the reasons above it', () => {
     const due = nextSummary(
       schedule({ nextFireAt: NOW + 14 * 60_000 }),
       { status: 'active', blockers: [{ kind: 'provider' }] },
@@ -87,10 +85,9 @@ describe('nextSummary', () => {
     );
 
     // The clock is the viewer's, so the words are checked and not the hour.
-    expect(due).toHaveLength(2);
+    expect(due).toHaveLength(1);
     expect(due[0]?.text).toMatch(/^Due (today, )?.* \(in 14 minutes\)$/);
     expect(due[0]?.tone).toBe('warning');
-    expect(due[1]).toEqual({ text: 'won’t start', tone: 'warning' });
   });
 });
 
@@ -215,10 +212,7 @@ describe('nextSummary while the page shows old data', () => {
       true,
     );
 
-    expect(parts.map((part) => part.text)).toEqual([
-      expect.stringMatching(/^Due today, .*[AP]M$/),
-      'won’t start',
-    ]);
+    expect(parts.map((part) => part.text)).toEqual([expect.stringMatching(/^Due today, .*[AP]M$/)]);
   });
 });
 
@@ -236,7 +230,7 @@ describe('where a workflow file stopped parsing', () => {
   });
 
   test('says the file and the line, or the type alone when no line is known', () => {
-    expect(problemLocation('order-refund', 12)).toBe('order-refund, order-refund.json line 12');
+    expect(problemLocation('order-refund', 12)).toBe('order-refund.json, line 12');
     expect(problemLocation('order-refund', undefined)).toBe('order-refund');
   });
 });

@@ -21,6 +21,7 @@ import {
   createAgentFile,
   faultCodeOf,
   newAgentModelField,
+  openEveryPickerGroup,
   openToolPicker,
   readAgent,
   readCatalog,
@@ -306,14 +307,20 @@ for (const viewport of PICKER_VIEWPORTS) {
       release.resolve();
       await expect(picker.locator('[data-skill="personal/release-notes"]')).toBeVisible();
       await search.fill('');
+      // With this many tools only the first group is open; a person opens the saved source's.
+      await openEveryPickerGroup(picker);
 
       const savedTools = picker.locator('fieldset[data-group="saved:e2e-petstore"]');
       await savedTools.scrollIntoViewIfNeeded();
-      await expectInViewport(savedTools.locator('legend'));
+      await expectInViewport(savedTools.locator('.weft-tool-picker__legend'));
       const longTool = savedTools.locator(`[data-tool="${LONG_SAVED_SOURCE_TOOL}"]`);
-      const checkbox = longTool.getByRole('checkbox', { name: LONG_SAVED_SOURCE_TOOL });
+      // The checkbox is named by the tool's heading; the identifier shows once beside it in monospace.
+      const checkbox = longTool.getByRole('checkbox');
       const label = longTool.locator('.cinder-form-field__label');
-      await expect(label).toHaveText(LONG_SAVED_SOURCE_TOOL);
+      await expect(label).not.toHaveText(LONG_SAVED_SOURCE_TOOL);
+      const labelText = await label.textContent();
+      await expect(checkbox).toHaveAccessibleName(labelText?.trim() ?? '');
+      await expect(longTool.getByTestId('agent-picker-name')).toHaveText(LONG_SAVED_SOURCE_TOOL);
       await expect(checkbox).not.toBeChecked();
       await label.click();
       await expect(checkbox).toBeChecked();
@@ -340,7 +347,7 @@ for (const viewport of PICKER_VIEWPORTS) {
               .locator('fieldset[data-group^="saved:"]')
               .first();
             await currentSavedTools.scrollIntoViewIfNeeded();
-            await expectInViewport(currentSavedTools.locator('legend'));
+            await expectInViewport(currentSavedTools.locator('.weft-tool-picker__legend'));
           },
         });
       }

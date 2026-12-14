@@ -281,7 +281,7 @@ test.describe('the server stops answering while a page with data is open', () =>
     // While the host is down the offline drawer sits above the composer (COR-2284 C5): the box keeps
     // what was typed, Send is off, and Enter sends nothing.
     const offline = page.locator('[data-chat-composer-drawer="offline"]');
-    await expect(offline).toContainText('Your draft is saved here');
+    await expect(offline).toContainText('Draft saved here');
     await expect(composer).toHaveValue('Sent after the host is back');
     await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();
     await composer.press('Enter');

@@ -1234,7 +1234,7 @@
                         {/each}
                       </div>
                       <span class="dx-viewport__readout" aria-live="polite">
-                        {previewWidth === null ? 'Full' : `${previewWidth}px`}
+                        {previewWidth === null ? '' : `${previewWidth}px`}
                       </span>
                     {/if}
                     <button
@@ -2805,6 +2805,7 @@
   /* Stage controls: a compact instrument strip above the stage. */
   .dx-viewport {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-2);
     padding: var(--cinder-space-1);
@@ -2814,6 +2815,7 @@
   }
   .dx-viewport__sizes {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
   }
   .dx-viewport__size,
@@ -2849,6 +2851,27 @@
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-2xs);
     font-variant-numeric: tabular-nums;
+  }
+  .dx-viewport__readout:empty {
+    position: absolute;
+  }
+  @media (max-width: 720px) {
+    .dx-viewport,
+    .dx-viewport__sizes {
+      row-gap: var(--cinder-space-3);
+    }
+    .dx-viewport__size,
+    .dx-viewport__expand {
+      position: relative;
+      min-block-size: 2rem;
+    }
+    .dx-viewport__size::after,
+    .dx-viewport__expand::after {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: 0;
+    }
   }
   .dx-viewport__size:focus-visible,
   .dx-viewport__expand:focus-visible {
@@ -2956,10 +2979,12 @@
     z-index: 60;
     display: flex;
     height: 100vh;
+    height: 100dvh;
     padding: var(--cinder-space-5);
     background: var(--cinder-surface-canvas);
   }
   .dx.is-focus-mode .dx-playground__panel,
+  .dx.is-focus-mode .dx-stage__note,
   .dx.is-focus-mode .dx-views,
   .dx.is-focus-mode .dx-toc,
   .dx.is-focus-mode .dx-content,
@@ -3108,6 +3133,12 @@
     color: var(--cinder-text-muted);
     line-height: var(--cinder-leading-relaxed);
     text-wrap: pretty;
+  }
+
+  .dx-prose > :global(p),
+  .dx-prose > :global(ul),
+  .dx-prose > :global(ol) {
+    max-inline-size: 70ch;
   }
 
   /* README prose */

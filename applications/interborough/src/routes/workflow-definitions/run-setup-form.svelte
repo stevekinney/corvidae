@@ -772,6 +772,18 @@
     padding-block-end: var(--cinder-space-2);
   }
 
+  /* A phone's fields sit closer, so a field's help text is whole above the bar. */
+  @media (width < 640px) {
+    .ib-run-setup__body,
+    .ib-run-setup__fields {
+      gap: var(--cinder-space-4);
+    }
+
+    .ib-run-setup__body {
+      padding-block-end: var(--cinder-space-4);
+    }
+  }
+
   /* On desktop, keep a short setup's action with its final field; long forms can still shrink and scroll. */
   @media (min-width: 64rem) {
     .ib-run-setup__body {

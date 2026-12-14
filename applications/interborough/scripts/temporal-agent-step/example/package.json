@@ -1,0 +1,17 @@
+{
+  "name": "corvidae-temporal-agent-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build worker.ts run.ts --packages external --target node --format esm --outdir dist"
+  },
+  "dependencies": {
+    "@lostgradient/operative": "0.18.0",
+    "@temporalio/client": "1.26.0",
+    "@temporalio/worker": "1.26.0",
+    "@temporalio/workflow": "1.26.0",
+    "armorer": "3.0.0",
+    "conversationalist": "2.2.0",
+    "zod": "4.6.7"
+  }
+}

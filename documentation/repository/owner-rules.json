@@ -11,8 +11,9 @@
         "test": "scripts/check-middle-dot-separators.test.ts"
       },
       "scans": [
-        "components/cinder",
+        "components/core",
         "components/chat",
+        "components/editor/src/lib/components/*/examples",
         "applications/playground",
         "applications/interborough",
         "testing/browser-fixtures/src"
@@ -75,7 +76,7 @@
         "test": "scripts/check-group-label-fill.test.ts",
         "allowlist": "scripts/group-label-fill-allowlist.json"
       },
-      "scans": ["components/cinder/src"]
+      "scans": ["components/core/src"]
     },
     {
       "id": "spacing-from-the-scale",
@@ -87,7 +88,7 @@
         "test": "scripts/check-spacing-tokens.test.ts",
         "allowlist": "scripts/spacing-tokens-allowlist.json"
       },
-      "scans": ["components/cinder/src", "components/chat/src", "applications/interborough/src"]
+      "scans": ["components/core/src", "components/chat/src", "applications/interborough/src"]
     },
     {
       "id": "cinder-term-value-lists",
@@ -114,6 +115,8 @@
       "scans": [
         "applications/interborough/src",
         "components/chat/src",
+        "components/core/src/components/*/examples",
+        "components/editor/src/lib/components/*/examples",
         "applications/playground/src"
       ]
     },
@@ -130,6 +133,8 @@
       "scans": [
         "applications/interborough/src",
         "components/chat/src",
+        "components/core/src/components/*/examples",
+        "components/editor/src/lib/components/*/examples",
         "applications/playground/src"
       ]
     },

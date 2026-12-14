@@ -27,7 +27,7 @@ interface FakeComment {
 }
 
 /** A tiny in-memory Linear. Switches inject the ways a write can silently not take. */
-export function fakeLinear() {
+export function fakeLinear(featureLabel = 'Feature') {
   const teams = [
     { id: 'team-cor', key: 'COR', parent: { id: 'team-eng' } },
     { id: 'team-eng', key: 'ENG', parent: null },
@@ -39,7 +39,7 @@ export function fakeLinear() {
     { id: 's-canceled', name: 'Canceled', type: 'canceled', team: { id: 'team-eng' } },
   ];
   const labels = [
-    { id: 'l-feature', name: 'Feature', team: { id: 'team-eng' } },
+    { id: 'l-feature', name: featureLabel, team: { id: 'team-eng' } },
     { id: 'l-bug', name: 'Bug', team: { id: 'team-other' } },
   ];
   const issues: FakeIssue[] = [
@@ -285,15 +285,6 @@ export function fakeLinear() {
           },
         };
       }
-      case 'LabelByName':
-        return {
-          issueLabels: {
-            nodes: labels.filter(
-              (label) =>
-                label.name.toLowerCase() === variables['filter'].name.eqIgnoreCase.toLowerCase(),
-            ),
-          },
-        };
       case 'IssueMake': {
         const input = variables['input'];
         const issue: FakeIssue = {

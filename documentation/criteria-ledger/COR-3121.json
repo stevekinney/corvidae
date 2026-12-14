@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3121",
+  "branch": "chef/weft-next-due-at",
+  "checkedAt": "3d7e5dd5ae291af2b0a0ab94866ab9a238e50465",
+  "briefVersion": "bdee689293a5",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/core/engine/next-due-at.test.ts: idle undefined; right after start (no wait) due now, then the timer; undefined after the work completes. A completed run someone awaited also owns a terminal-cleanup timer one minute out, which is reported until it runs."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "next-due-at.test.ts has one test per source: workflow timer, executionTimeout on a signal wait, active schedule, delayed start, retry backoff, retention sweep. Each asserts nextDueAt equals the due time and runMaintenance at that time does the work."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "manual-background-tasks-timer-handles.test.ts gained a case that calls nextDueAt() while parked and with retention configured, and asserts no live timer handle; both tests pass."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Fixture nextWakeup uses engine.nextDueAt(); cadence, hasOpenRuns and retainedType removed. Workerd suite 42 pass 0 fail including the new one-hour parked-timer scenario (alarm equals the timer due time) and the parked-on-signal scenario (no alarm)."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "bench parked-run case: alarm wakes before the one-hour timer's due time 0, alarm set equals the timer due time, exit 0. Output saved in the scratch directory (bench-final.out). The COR-3061 cost-report revision is the coordinator's."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "operating-contract.md: runtime-matrix Cloudflare row, Request-scoped hosts Maintenance and Wake-ups bullets, and the Ownership and maintenance paragraph name nextDueAt(); engine.nextDueAt() is documented beside runMaintenance in index.ts and in the README maintenance paragraph."
+    }
+  ]
+}

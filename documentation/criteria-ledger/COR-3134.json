@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3134",
+  "branch": "cor-3134",
+  "checkedAt": "d8d952ae5b",
+  "briefVersion": "56f0c586ca9f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/operative/src/external-runner.ts exports OPERATIVE_EXTERNAL_RUNNER, createExternalAgent and the types; packages/operative/src/external-runner.test.ts (13 tests)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "createExternalActiveRun in packages/operative/src/external-runner.ts; step events, ids, completed/error/aborted, claimInput and approvals covered in external-runner.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "run-creation.ts external branch registers the run with store.register, admits local on a durable Bureau; row 1 test lists it in tasks.list and contexts.list, rows 6 to 8 list its reviews; Bureau imports no runner package (grep clean). The context is claimed before its history is read, tested by holding a start at its ledger write while the earlier turn ends"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "external-session-runs.test.ts 'the runner's state' tests: written on complete, abort and failure, unchanged when none came, handed over only when the runner name matches"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "five tests in external-session-runs.test.ts: fork, regenerate, discardTurn, resumeTurn throw UNSUPPORTED_CAPABILITY and leave the revision unchanged; steer answers external-runner and the steering log is unchanged. The refusals still hold after retention removed the run's task record (test 'still refuses what a runner cannot do')"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Optional field TaskRecord.external (true), written at task admission (task-registry.ts: TaskRecord, TaskAdmission, isTaskRecord); a record without it reads as not external. isExternalRun in external-runner-agent.ts is the one reader: the record says so, and where the record is missing (retention removed it, or the start has not written it yet) the catalog's agent for the session decides. contextHasLiveTask reads settled from the record, and for a missing record asks this process's turn slots (externalTurnSlotsOf, per Bureau), so a start between its session save and its record write reads live, and an expired record reads not live. Tests: owner-lost sweep then a Bureau without the agent archives; record expired by taskRegistry.expire then archive succeeds; start held at its record write reads live (ContextBusyError); row 10"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "rows 1 to 11 each have a test titled 'row N' and pass; row 2 asserts outcome session-terminal for input to an idle context, per the coordinator's decision on the issue (the existing admission contract for every agent, no receipt created); row 11 is two concurrent tasks.start on one context (one starts, the other throws CONFLICT, no runner turn). Row 8 reads openWaits through taskRegistry.get with refreshReviews, because the public tasks.get lists no child approvals"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "agent-file.ts unchanged against origin/main; seam-imports and reserved-key-prefixes tests pass unedited; the full Operative and Bureau suites are CI evidence, not run locally"
+    }
+  ]
+}

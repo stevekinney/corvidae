@@ -192,10 +192,9 @@ if (CAPTURING) {
       expect(order.reply).toBeGreaterThanOrEqual(0);
       expect(order.notice).toBeGreaterThan(order.reply);
 
-      // The one blocked row says the chat has ended, with New chat; there is no text box.
-      await expect(blockedRow(page)).toContainText(
-        'This chat has ended. The server stopped it when it restarted.',
-      );
+      // The one blocked row offers the way on, with New chat; the notice above said why; there is
+      // no text box.
+      await expect(blockedRow(page)).toContainText('Start a new chat to keep going.');
       await expect(blockedRow(page).getByRole('link', { name: 'New chat' })).toBeVisible();
       await expect(page.getByRole('textbox', { name: /^Message/ })).toHaveCount(0);
       await captureForDesignReview(page, {
@@ -306,11 +305,11 @@ if (CAPTURING) {
       await expect(railGroup(lookup).locator('.chat-tool-call-summary-duration')).toHaveText(
         '0.4s',
       );
-      // The reply is stamped with when it was written and, after Copy and Quote (COR-2281), the
-      // model that wrote it.
+      // The reply is stamped with when it was written and reads Copy, the model that wrote it
+      // (COR-2281) and its Reply details, then Quote and Regenerate (16k).
       await expect(
         conversation.getByRole('group', { name: 'Message details' }).filter({
-          hasText: /^\s*10:42 AM\s*Copy\s*Quote message\s*Regenerate\s*Claude Sonnet 5\.5/,
+          hasText: /^\s*10:42 AM\s*Copy\s*Claude Sonnet 5\.5[\s\S]*Quote message\s*Regenerate/,
         }),
       ).toBeVisible();
       // The composer is the one blocked row, not a banner.
@@ -980,7 +979,8 @@ const toolOnlyOutcome = (page: Page, kind: string): Locator =>
 test.describe('A chat turn of only tool calls and how it ended (COR-2725)', () => {
   /**
    * A refusal is news only if it can be read: its line ends above the composer and the fade at the
-   * transcript's end (24 pixels of it), the controls it was pressed on start under the header, and
+   * transcript's end (as long as the transcript says: 24 pixels, 8 on a phone), the controls it was
+   * pressed on start under the header, and
    * those controls stand above their line. Read from one layout, and polled while the transcript
    * settles after a resize.
    */
@@ -993,7 +993,19 @@ test.describe('A chat turn of only tool calls and how it ended (COR-2725)', () =
         controls: toolOnlyOutcome(shown, 'stopped'),
         line: transcript(shown).locator('.chat-turn-command-failure'),
       });
-      const readableEnd = Math.min(timeline.y + timeline.height - 24, composer.y);
+      const fade = await shown.locator('.chat-timeline').evaluate((element) => {
+        // The size as the transcript resolves it (a token in rem or px), in pixels.
+        const value = getComputedStyle(element)
+          .getPropertyValue('--_chat-timeline-fade-size')
+          .trim();
+        const size = Number.parseFloat(value);
+        if (!Number.isFinite(size)) return 0;
+        if (value.endsWith('rem')) {
+          return size * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+        }
+        return size;
+      });
+      const readableEnd = Math.min(timeline.y + timeline.height - fade, composer.y);
       expect(line.y + line.height).toBeLessThanOrEqual(readableEnd + 1);
       expect(controls.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
       expect(controls.y + controls.height).toBeLessThanOrEqual(line.y + 1);

@@ -7,6 +7,7 @@ export {
   attenuateDelegatedAuthority,
   createChildRunRegistry,
   dispatchChildRun,
+  isMutableChildRunRegistry,
   listChildRuns,
 } from './child-run';
 export type {
@@ -96,6 +97,12 @@ export type {
 } from './agent-policy';
 export * from './agent-skill-descriptor';
 export * from './bureau-invariants';
+export type {
+  ChildApprovalAction,
+  ChildApprovalGate,
+  ChildApprovalOutcome,
+  ChildApprovalRequest,
+} from './child-approvals';
 export { RUN_COST_BUDGET_MAXIMUM_WARNINGS } from './cost-budget';
 export type { RunCostBudget } from './cost-budget';
 export * from './cost-budget-monitor';
@@ -221,6 +228,21 @@ export type {
   OperativeEvents,
 } from './events';
 export {
+  EXTERNAL_RUNNER_FORK_POINT,
+  OPERATIVE_EXTERNAL_RUNNER,
+  createExternalActiveRun,
+  createExternalAgent,
+} from './external-runner';
+export type {
+  CreateExternalAgentOptions,
+  ExternalActiveRunOptions,
+  ExternalAgent,
+  ExternalApprovalGate,
+  ExternalRunner,
+  ExternalTurnEvent,
+  ExternalTurnInput,
+} from './external-runner';
+export {
   admitInlineMedia,
   admitMediaPart,
   createStepGeneratedMediaAdmitter,
@@ -238,6 +260,8 @@ export type {
   StepMediaAdmissionRequest,
 } from './generated-media';
 export * from './generation-profile';
+export * from './mediated-budget';
+export * from './mediated-operation';
 export {
   concatenateTextParts,
   deriveParts,
@@ -245,9 +269,20 @@ export {
   rowContentForParts,
   runWideParts,
 } from './response-parts';
-export { runScopedExecutionContextOf } from './run-scoped-execution-context';
+export {
+  CHILD_EVENT_EMITTER_EXECUTION_KEY,
+  runScopedExecutionContextOf,
+} from './run-scoped-execution-context';
 export * from './runnable-agent';
 export * from './selection-gate';
+export {
+  createSemanticEventExporter,
+  observeSemanticExecution,
+  type SemanticEventExporter,
+  type SemanticEventExporterOptions,
+  type SemanticEventOptions,
+  type SemanticExecutionObservation,
+} from './semantic-events';
 export { admitToolResultMedia } from './tool-result-media';
 // RuntimeServices is part of this package's public execution contract.
 // Its implementation and types have one source owner: @lostgradient/lifecycle,

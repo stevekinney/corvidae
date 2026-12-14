@@ -21,6 +21,7 @@
     ListDetail,
     SelectableRow,
   } from '@lostgradient/cinder';
+  import { ChevronRight } from '@lucide/svelte';
   import { useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
   import { onDestroy, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -360,7 +361,6 @@
   {flow}
   {revert}
   restartVariant="primary"
-  collapseOnPhone={snapshot !== undefined && snapshot.plugins.length > 0}
   extra={{
     labels: waiting.map((plugin) => plugin.descriptor.title),
     revert: revertWaiting,
@@ -437,12 +437,11 @@
       >
         {#snippet header()}
           <div class="ib-plugins__list-top">
-            <h2 class="ib-plugins__heading" data-testid={loading ? undefined : 'plugins-count'}>
-              {copy.listHeader.heading}
-              {#if snapshot !== undefined}
-                <span class="ib-plugins__total">{snapshot.plugins.length}</span>
-              {/if}
-            </h2>
+            {#if snapshot !== undefined}
+              <h2 class="ib-plugins__heading" data-testid="plugins-count">
+                {copy.listHeader.count(snapshot.plugins.length)}
+              </h2>
+            {/if}
             {#if !loading}
               <Link href={copy.listHeader.howToAddHref} external>{copy.listHeader.howToAdd}</Link>
             {/if}
@@ -458,6 +457,7 @@
               selected={row.selected}
               selectedState="current"
               onclick={row.open}
+              clampDescription={false}
               data-plugin-row={plugin.descriptor.name}
             >
               {#snippet title()}
@@ -466,6 +466,10 @@
                   {#if showVersions}
                     <span class="ib-plugins__row-version">{plugin.descriptor.version}</span>
                   {/if}
+                  <!-- The cue that the row opens, shown only where the list is a pane of its own. -->
+                  <span class="ib-plugins__row-chevron" aria-hidden="true">
+                    <ChevronRight size={16} />
+                  </span>
                 </span>
               {/snippet}
               {#snippet description()}
@@ -475,6 +479,9 @@
                     <span class="ib-plugins__row-kind">{sourceWord(plugin.source)}</span>
                   {/if}
                 </span>
+                {#if plugin.descriptor.description !== ''}
+                  <span class="ib-plugins__row-summary">{plugin.descriptor.description}</span>
+                {/if}
               {/snippet}
             </SelectableRow>
           {/if}
@@ -597,11 +604,6 @@
     font-weight: 600;
   }
 
-  .ib-plugins__total {
-    color: var(--cinder-text-muted);
-    font-weight: 400;
-  }
-
   .ib-plugins__row-line {
     display: flex;
     align-items: baseline;
@@ -619,5 +621,41 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     white-space: nowrap;
+  }
+
+  /* With the list beside the open plugin, the selected row says which plugin is open. With the list
+     alone, a row says it opens: a chevron at its end and the plugin's first line under its status. */
+  .ib-plugins__row-chevron,
+  .ib-plugins__row-summary {
+    display: none;
+  }
+
+  .ib-plugins__row-chevron {
+    margin-inline-start: auto;
+    color: var(--cinder-text-muted);
+  }
+
+  .ib-plugins__row-summary {
+    margin-block-start: var(--cinder-space-1);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ib-plugins__frame
+    :global(
+      :is([data-cinder-layout='stacked'], [data-cinder-layout='below']) .ib-plugins__row-chevron
+    ) {
+    display: inline-flex;
+    align-self: center;
+  }
+
+  .ib-plugins__frame
+    :global(
+      :is([data-cinder-layout='stacked'], [data-cinder-layout='below']) .ib-plugins__row-summary
+    ) {
+    display: block;
   }
 </style>

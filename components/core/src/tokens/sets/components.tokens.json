@@ -1,0 +1,2089 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "button": {
+    "$description": "Button component tokens. Most values alias shared foundation/semantic tokens (kept here, per component, for discoverability and ownership reporting); each height aliases the shared `control.height.*` scale, so a Button and a field of one size are the same height.",
+    "background": {
+      "$type": "color",
+      "$value": "{surface.raised}",
+      "$description": "Secondary (default) button fill: the raised surface keeps a visible face without competing with the one primary action in the same group.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-button-background",
+          "public": true,
+          "category": "color",
+          "component": "button",
+          "cssRecipe": null
+        }
+      }
+    },
+    "foreground": {
+      "$type": "color",
+      "$value": "{text.default}",
+      "$description": "Secondary (default) button label color: default text stays legible on the raised fill in both themes and does not rely on the border for its meaning.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-button-foreground",
+          "public": true,
+          "category": "color",
+          "component": "button",
+          "cssRecipe": null
+        }
+      }
+    },
+    "border": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.2, 0.02, 255],
+        "alpha": 0.5
+      },
+      "$description": "Secondary (default) button border: `border.control` separates its raised fill from the surrounding surface in both themes, reads heavier than a container edge, and becomes the 3:1 `border.contrast` tier under `prefers-contrast: more`.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-button-border",
+          "public": true,
+          "category": "color",
+          "component": "button",
+          "cssRecipe": "var(--cinder-border-control)"
+        }
+      }
+    },
+    "radius": {
+      "$type": "dimension",
+      "$root": {
+        "$value": "{radius.full}",
+        "$description": "Default button corner radius.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-button-radius",
+            "public": true,
+            "category": "radius",
+            "component": "button",
+            "cssRecipe": null
+          }
+        }
+      },
+      "xs": {
+        "$value": "{radius.full}",
+        "$description": "Extra-small button corner radius.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-button-radius-xs",
+            "public": true,
+            "category": "radius",
+            "component": "button",
+            "cssRecipe": null
+          }
+        }
+      },
+      "sm": {
+        "$value": "{radius.full}",
+        "$description": "Small button corner radius.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-button-radius-sm",
+            "public": true,
+            "category": "radius",
+            "component": "button",
+            "cssRecipe": null
+          }
+        }
+      },
+      "md": {
+        "$value": "{radius.full}",
+        "$description": "Medium button corner radius.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-button-radius-md",
+            "public": true,
+            "category": "radius",
+            "component": "button",
+            "cssRecipe": null
+          }
+        }
+      },
+      "lg": {
+        "$value": "{radius.full}",
+        "$description": "Large button corner radius.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-button-radius-lg",
+            "public": true,
+            "category": "radius",
+            "component": "button",
+            "cssRecipe": null
+          }
+        }
+      }
+    },
+    "height": {
+      "$type": "dimension",
+      "$description": "Button heights, one alias per step of the shared `control.height.*` scale.",
+      "xs": {
+        "$value": "{control.height.xs}",
+        "$description": "Extra-small button height: `control.height.xs` (24px).",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-button-height-xs",
+            "public": true,
+            "category": "size",
+            "component": "button",
+            "cssRecipe": null
+          }
+        }
+      },
+      "sm": {
+        "$value": "{control.height.sm}",
+        "$description": "Small button height: `control.height.sm` (28px), so a small Button lines up with a toolbar SegmentedControl and a toolbar Chip.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-button-height-sm",
+            "public": true,
+            "category": "size",
+            "component": "button",
+            "cssRecipe": null
+          }
+        }
+      },
+      "md": {
+        "$value": "{control.height.md}",
+        "$description": "Medium button height: `control.height.md` (32px).",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-button-height-md",
+            "public": true,
+            "category": "size",
+            "component": "button",
+            "cssRecipe": null
+          }
+        }
+      },
+      "lg": {
+        "$value": "{control.height.lg}",
+        "$description": "Large button height: `control.height.lg` (40px).",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-button-height-lg",
+            "public": true,
+            "category": "size",
+            "component": "button",
+            "cssRecipe": null
+          }
+        }
+      }
+    },
+    "padding": {
+      "$type": "dimension",
+      "x": {
+        "xs": {
+          "$value": "{space.1-5}",
+          "$description": "Extra-small button horizontal padding.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-padding-x-xs",
+              "public": true,
+              "category": "spacing",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        },
+        "sm": {
+          "$value": "{space.3}",
+          "$description": "Small button horizontal padding.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-padding-x-sm",
+              "public": true,
+              "category": "spacing",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        },
+        "md": {
+          "$value": "{space.4}",
+          "$description": "Medium button horizontal padding.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-padding-x-md",
+              "public": true,
+              "category": "spacing",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        },
+        "lg": {
+          "$value": "{space.3}",
+          "$description": "Large button horizontal padding.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-padding-x-lg",
+              "public": true,
+              "category": "spacing",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        }
+      },
+      "y": {
+        "xs": {
+          "$value": "{space.0-5}",
+          "$description": "Extra-small button vertical padding.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-padding-y-xs",
+              "public": true,
+              "category": "spacing",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        },
+        "sm": {
+          "$value": "{space.one}",
+          "$description": "Small button vertical padding (4px), so a 16px icon, the padding and the border fit inside the 28px `control.height.sm`.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-padding-y-sm",
+              "public": true,
+              "category": "spacing",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        },
+        "md": {
+          "$value": "{space.1-5}",
+          "$description": "Medium button vertical padding.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-padding-y-md",
+              "public": true,
+              "category": "spacing",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        },
+        "lg": {
+          "$value": "{space.2}",
+          "$description": "Large button vertical padding.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-padding-y-lg",
+              "public": true,
+              "category": "spacing",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        }
+      }
+    },
+    "font": {
+      "size": {
+        "$type": "dimension",
+        "xs": {
+          "$value": "{font.size.xs}",
+          "$description": "Extra-small button label font size.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-font-size-xs",
+              "public": true,
+              "category": "typography",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        },
+        "sm": {
+          "$value": "{font.size.sm}",
+          "$description": "Small button label font size.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-font-size-sm",
+              "public": true,
+              "category": "typography",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        },
+        "md": {
+          "$value": "{font.size.sm}",
+          "$description": "Medium button label font size.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-font-size-md",
+              "public": true,
+              "category": "typography",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        },
+        "lg": {
+          "$value": "{font.size.md}",
+          "$description": "Large button label font size.",
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssProperty": "--cinder-button-font-size-lg",
+              "public": true,
+              "category": "typography",
+              "component": "button",
+              "cssRecipe": null
+            }
+          }
+        }
+      }
+    }
+  },
+  "toggle": {
+    "$type": "color",
+    "$description": "Toggle-track tokens. Single-consumer (toggle.css); encode the dark-arm contrast improvement here so toggle.css uses only var() references and stays theme-guard clean.",
+    "track": {
+      "off-resting": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.2, 0.02, 255],
+          "alpha": 0.66
+        },
+        "$description": "Toggle track color in the off, resting state. The track is the switch's only visible shape, so the light arm is the 3:1 tier (`border.contrast`); the dark arm raises lightness for >=3:1 shape contrast against the surface.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-toggle-track-off-resting",
+            "public": true,
+            "category": "color",
+            "component": "toggle",
+            "cssRecipe": "light-dark(var(--cinder-border-contrast), oklch(58% 0.02 265))"
+          }
+        }
+      },
+      "off-hover-resting": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.2, 0.02, 255],
+          "alpha": 0.76
+        },
+        "$description": "Toggle track color in the off state on hover: `border.contrast.hover` in the light arm, one step heavier than `off-resting`.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-toggle-track-off-hover-resting",
+            "public": true,
+            "category": "color",
+            "component": "toggle",
+            "cssRecipe": "light-dark(var(--cinder-border-contrast-hover), oklch(64% 0.02 265))"
+          }
+        }
+      }
+    }
+  },
+  "accordion-item": {
+    "$description": "AccordionItem trigger and panel tokens.",
+    "trigger": {
+      "gap": {
+        "$type": "dimension",
+        "$value": "{space.4}",
+        "$description": "Gap between the trigger's disclosure icon and label.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-accordion-item-trigger-gap",
+            "public": true,
+            "category": "spacing",
+            "component": "accordion-item",
+            "cssRecipe": null
+          }
+        }
+      },
+      "padding-block": {
+        "$type": "dimension",
+        "$value": "{space.4}",
+        "$description": "Trigger block padding.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-accordion-item-trigger-padding-block",
+            "public": true,
+            "category": "spacing",
+            "component": "accordion-item",
+            "cssRecipe": null
+          }
+        }
+      },
+      "padding-inline": {
+        "$type": "dimension",
+        "$value": "{space.5}",
+        "$description": "Trigger inline padding.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-accordion-item-trigger-padding-inline",
+            "public": true,
+            "category": "spacing",
+            "component": "accordion-item",
+            "cssRecipe": null
+          }
+        }
+      },
+      "font-size": {
+        "$type": "dimension",
+        "$value": "{font.size.base}",
+        "$description": "Trigger label font size.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-accordion-item-trigger-font-size",
+            "public": true,
+            "category": "typography",
+            "component": "accordion-item",
+            "cssRecipe": null
+          }
+        }
+      },
+      "font-weight": {
+        "$type": "fontWeight",
+        "$value": "{font.semibold}",
+        "$description": "Trigger label font weight.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-accordion-item-trigger-font-weight",
+            "public": true,
+            "category": "typography",
+            "component": "accordion-item",
+            "cssRecipe": null
+          }
+        }
+      }
+    },
+    "panel": {
+      "inner-padding-block-start": {
+        "$type": "dimension",
+        "$value": "{space.4}",
+        "$description": "Panel content padding, block-start edge.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-accordion-item-panel-inner-padding-block-start",
+            "public": true,
+            "category": "spacing",
+            "component": "accordion-item",
+            "cssRecipe": null
+          }
+        }
+      },
+      "inner-padding-block-end": {
+        "$type": "dimension",
+        "$value": "{space.5}",
+        "$description": "Panel content padding, block-end edge.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-accordion-item-panel-inner-padding-block-end",
+            "public": true,
+            "category": "spacing",
+            "component": "accordion-item",
+            "cssRecipe": null
+          }
+        }
+      },
+      "inner-padding-inline": {
+        "$type": "dimension",
+        "$value": "{space.5}",
+        "$description": "Panel content inline padding.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-accordion-item-panel-inner-padding-inline",
+            "public": true,
+            "category": "spacing",
+            "component": "accordion-item",
+            "cssRecipe": null
+          }
+        }
+      },
+      "font-size": {
+        "$type": "dimension",
+        "$value": "{font.size.base}",
+        "$description": "Panel content font size.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-accordion-item-panel-font-size",
+            "public": true,
+            "category": "typography",
+            "component": "accordion-item",
+            "cssRecipe": null
+          }
+        }
+      },
+      "line-height": {
+        "$type": "number",
+        "$value": "{leading.normal}",
+        "$description": "Panel content line height.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-accordion-item-panel-line-height",
+            "public": true,
+            "category": "typography",
+            "component": "accordion-item",
+            "cssRecipe": null
+          }
+        }
+      }
+    }
+  },
+  "action-row": {
+    "$description": "ActionRow default (non-condensed) density tokens. `[data-cinder-density='condensed']` overrides padding-block/padding-inline locally in action-row.css; that variant is a component-owned density state, not a separate corpus token.",
+    "padding-block": {
+      "$type": "dimension",
+      "$value": "{space.3}",
+      "$description": "Row block padding (default density).",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-action-row-padding-block",
+          "public": true,
+          "category": "spacing",
+          "component": "action-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "padding-inline": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "Row inline padding (default density).",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-action-row-padding-inline",
+          "public": true,
+          "category": "spacing",
+          "component": "action-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "layout": {
+      "column-gap": {
+        "$type": "dimension",
+        "$value": "{space.3}",
+        "$description": "Grid column gap between leading/body/trailing regions.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-action-row-layout-column-gap",
+            "public": true,
+            "category": "spacing",
+            "component": "action-row",
+            "cssRecipe": null
+          }
+        }
+      },
+      "row-gap": {
+        "$type": "dimension",
+        "$value": "{space.2}",
+        "$description": "Grid row gap between leading/body/trailing regions.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-action-row-layout-row-gap",
+            "public": true,
+            "category": "spacing",
+            "component": "action-row",
+            "cssRecipe": null
+          }
+        }
+      }
+    },
+    "body-gap": {
+      "$type": "dimension",
+      "$value": "{space.one}",
+      "$description": "Gap between title, description, and meta lines.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-action-row-body-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "action-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "title-font-size": {
+      "$type": "dimension",
+      "$value": "{font.size.sm}",
+      "$description": "Title font size.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-action-row-title-font-size",
+          "public": true,
+          "category": "typography",
+          "component": "action-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "description-font-size": {
+      "$type": "dimension",
+      "$value": "{font.size.sm}",
+      "$description": "Description font size.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-action-row-description-font-size",
+          "public": true,
+          "category": "typography",
+          "component": "action-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "meta-font-size": {
+      "$type": "dimension",
+      "$value": "{font.size.xs}",
+      "$description": "Meta line font size.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-action-row-meta-font-size",
+          "public": true,
+          "category": "typography",
+          "component": "action-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "trailing-gap": {
+      "$type": "dimension",
+      "$value": "{space.2}",
+      "$description": "Gap between items in the trailing region.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-action-row-trailing-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "action-row",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "alert": {
+    "info": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.45, 0.14, 245]
+      },
+      "$description": "Alert `info` tone ring/status-base color, single-consumer (alert.css); encodes the light/dark pair directly here so alert.css stays var()-only.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-alert-info",
+          "public": true,
+          "category": "color",
+          "component": "alert",
+          "cssRecipe": "light-dark(oklch(45% 0.14 245), oklch(78% 0.15 245))"
+        }
+      }
+    }
+  },
+  "avatar-group": {
+    "overlap": {
+      "$type": "dimension",
+      "$value": "{space.3}",
+      "$description": "Horizontal overlap between stacked avatars.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-avatar-group-overlap",
+          "public": true,
+          "category": "spacing",
+          "component": "avatar-group",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "card": {
+    "mobile-bleed": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "Horizontal bleed a card's mobile layout extends past its container on each side.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-card-mobile-bleed",
+          "public": true,
+          "category": "spacing",
+          "component": "card",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "carousel": {
+    "$description": "Carousel layout tokens. `slide-size` and `aspect-ratio` have no DTCG-representable dimension shape (a bare percentage and a ratio, not a `{value, unit}` pair) -- `$value` is a nominal numeric placeholder; `cssRecipe` is authoritative for emission. Flagged in the CIN-472 PR body.",
+    "slide-size": {
+      "$type": "number",
+      "$value": 100,
+      "$description": "Slide inline-size as a percentage of the viewport. `$value` (100) is the percentage number, not a dimension -- CSS `100%` has no DTCG dimension representation. Excluded from the published resolved-context JSON (`nonRepresentableValue`) so a generic consumer does not apply a bare unitless `100` as a CSS length.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-carousel-slide-size",
+          "public": true,
+          "category": "layout",
+          "component": "carousel",
+          "nonRepresentableValue": true,
+          "cssRecipe": "100%"
+        }
+      }
+    },
+    "gap": {
+      "$type": "dimension",
+      "$value": "{space.3}",
+      "$description": "Gap between slides.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-carousel-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "carousel",
+          "cssRecipe": null
+        }
+      }
+    },
+    "aspect-ratio": {
+      "$type": "number",
+      "$value": 1.7778,
+      "$description": "Slide aspect ratio (16:9). `$value` is the ratio as a number (16/9); `cssRecipe` emits the exact `16 / 9` CSS `aspect-ratio` syntax. Excluded from the published resolved-context JSON (`nonRepresentableValue`) so a generic consumer does not apply the bare ratio number as a CSS `aspect-ratio` value.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-carousel-aspect-ratio",
+          "public": true,
+          "category": "layout",
+          "component": "carousel",
+          "nonRepresentableValue": true,
+          "cssRecipe": "16 / 9"
+        }
+      }
+    },
+    "dot-size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.5,
+        "unit": "rem"
+      },
+      "$description": "Pagination dot painted size (the current dot is two and a half times as wide); its 24px hit area, 44px on a coarse pointer, is a pseudo-element.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-carousel-dot-size",
+          "public": true,
+          "category": "size",
+          "component": "carousel",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "code-block": {
+    "background": {
+      "$type": "color",
+      "$value": "{surface.inset}",
+      "$description": "Code surface background: the recessed inset well in both themes (owner, 2026-11-16), so a code block inside a white card or panel reads as sunk into it rather than as a second white box. Shiki's github-light colors that fall under AA on the light inset are lifted to Cinder text roles in code-block.css; see check-token-contrast-code-block.test.ts.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-code-block-background",
+          "public": true,
+          "category": "color",
+          "component": "code-block",
+          "cssRecipe": null
+        }
+      }
+    },
+    "edge": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0, 0, 0],
+        "alpha": 0
+      },
+      "$description": "The block's edge against the page. Transparent in both themes: the inset field sets the block apart by its fill alone, so the block never carries two cues and never draws a box inside a card. A consumer can set it to draw a hairline.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-code-block-edge",
+          "public": true,
+          "category": "color",
+          "component": "code-block",
+          "cssRecipe": "transparent"
+        }
+      }
+    },
+    "font-size": {
+      "$type": "dimension",
+      "$value": "{font.size.sm}",
+      "$description": "Code text font size.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-code-block-font-size",
+          "public": true,
+          "category": "typography",
+          "component": "code-block",
+          "cssRecipe": null
+        }
+      }
+    },
+    "height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0,
+        "unit": "rem"
+      },
+      "$description": "Block height. Real value is CSS `auto` (intrinsic content height); DTCG's dimension type has no keyword form, so `$value` is a non-authoritative placeholder and `cssRecipe` governs emission. Flagged in the CIN-472 PR body as a type-system limitation, not a design decision. Excluded from the published resolved-context JSON (`nonRepresentableValue`) so a generic consumer applying `$value` literally does not collapse the block to zero height.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-code-block-height",
+          "public": true,
+          "category": "size",
+          "component": "code-block",
+          "nonRepresentableValue": true,
+          "cssRecipe": "auto"
+        }
+      }
+    },
+    "line-height": {
+      "$type": "number",
+      "$value": "{leading.relaxed}",
+      "$description": "Code text line height.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-code-block-line-height",
+          "public": true,
+          "category": "typography",
+          "component": "code-block",
+          "cssRecipe": null
+        }
+      }
+    },
+    "padding": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "Code viewport padding.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-code-block-padding",
+          "public": true,
+          "category": "spacing",
+          "component": "code-block",
+          "cssRecipe": null
+        }
+      }
+    },
+    "number": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.82, 0.14, 75]
+      },
+      "$description": "The amber a numeric literal is drawn in on the dark theme, where Shiki's `github-dark` paints a number in the same blue as a key. Read only by the dark swap, so the light theme keeps the highlighter's own color. Close to the dark warning fill, but its own token, because the fill must not be consumed as text.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-code-block-number",
+          "public": true,
+          "category": "color",
+          "component": "code-block",
+          "cssRecipe": "oklch(82% 0.14 75)"
+        }
+      }
+    }
+  },
+  "data-table": {
+    "height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 24,
+        "unit": "rem"
+      },
+      "$description": "Default scroll-viewport height.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-data-table-height",
+          "public": true,
+          "category": "size",
+          "component": "data-table",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "docked-action-bar": {
+    "shadow-color": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0, 0, 0],
+        "alpha": 0.08
+      },
+      "$description": "The color of the card variant's upward shadow. Black in both themes; the dark arm is denser, because a shadow has to be to read against a dark surface.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-docked-action-bar-shadow-color",
+          "public": true,
+          "category": "color",
+          "component": "docked-action-bar",
+          "cssRecipe": "light-dark(oklch(0% 0 0 / 0.08), oklch(0% 0 0 / 0.4))"
+        }
+      }
+    }
+  },
+  "feed-event": {
+    "rail-size": {
+      "$type": "dimension",
+      "$value": "{space.6}",
+      "$description": "Rail marker box size (width and height).",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-feed-event-rail-size",
+          "public": true,
+          "category": "size",
+          "component": "feed-event",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "file-upload": {
+    "background": {
+      "$type": "color",
+      "$value": "{surface.base}",
+      "$description": "Dropzone background.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-file-upload-background",
+          "public": true,
+          "category": "color",
+          "component": "file-upload",
+          "cssRecipe": null
+        }
+      }
+    },
+    "border-color": {
+      "$type": "color",
+      "$value": "{border.control}",
+      "$description": "Dropzone border color.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-file-upload-border-color",
+          "public": true,
+          "category": "color",
+          "component": "file-upload",
+          "cssRecipe": null
+        }
+      }
+    },
+    "progress": {
+      "background": {
+        "$type": "color",
+        "$value": "{surface.inset}",
+        "$description": "Progress bar track background.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-file-upload-progress-background",
+            "public": true,
+            "category": "color",
+            "component": "file-upload",
+            "cssRecipe": null
+          }
+        }
+      },
+      "fill": {
+        "$type": "color",
+        "$value": "{accent.solid}",
+        "$description": "Progress bar fill.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-file-upload-progress-fill",
+            "public": true,
+            "category": "color",
+            "component": "file-upload",
+            "cssRecipe": null
+          }
+        }
+      }
+    }
+  },
+  "kanban-board": {
+    "$description": "KanbanBoard column and card tokens.",
+    "column": {
+      "width": {
+        "$type": "dimension",
+        "$value": {
+          "value": 18,
+          "unit": "rem"
+        },
+        "$description": "Column inline-size.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-kanban-column-width",
+            "public": true,
+            "category": "size",
+            "component": "kanban-board",
+            "cssRecipe": null
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": "{space.4}",
+        "$description": "Gap between columns.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-kanban-column-gap",
+            "public": true,
+            "category": "spacing",
+            "component": "kanban-board",
+            "cssRecipe": null
+          }
+        }
+      },
+      "background": {
+        "$type": "color",
+        "$value": "{surface.raised}",
+        "$description": "Column background.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-kanban-column-background",
+            "public": true,
+            "category": "color",
+            "component": "kanban-board",
+            "cssRecipe": null
+          }
+        }
+      }
+    },
+    "card": {
+      "background": {
+        "$type": "color",
+        "$value": "{surface.base}",
+        "$description": "Card background.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-kanban-card-background",
+            "public": true,
+            "category": "color",
+            "component": "kanban-board",
+            "cssRecipe": null
+          }
+        }
+      }
+    },
+    "board": {
+      "scroll-edge": {
+        "$type": "color",
+        "$value": "{scroll-shadow.color}",
+        "$description": "Horizontal scroll-edge fade gradient color -- the scroll-shadow color, black in both themes, so the edge darkens what is under it instead of glowing.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-kanban-board-scroll-edge",
+            "public": true,
+            "category": "color",
+            "component": "kanban-board",
+            "cssRecipe": "var(--cinder-scroll-shadow-color)"
+          }
+        }
+      }
+    }
+  },
+  "map-marker": {
+    "$type": "color",
+    "fill": {
+      "$value": "{surface.raised}",
+      "$description": "The marker's body and anchor fill: the raised surface, so a marker reads as a chip over the map.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-map-marker-fill",
+          "public": true,
+          "category": "color",
+          "component": "map-marker",
+          "cssRecipe": null
+        }
+      }
+    },
+    "ink": {
+      "$value": "{text.default}",
+      "$description": "The marker's text color on its fill.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-map-marker-ink",
+          "public": true,
+          "category": "color",
+          "component": "map-marker",
+          "cssRecipe": null
+        }
+      }
+    },
+    "live": {
+      "fill": {
+        "$value": "{surface.inverse}",
+        "$description": "A live marker's fill: the inverse surface, so the one that is happening now stands out from the rest.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-map-marker-live-fill",
+            "public": true,
+            "category": "color",
+            "component": "map-marker",
+            "cssRecipe": null
+          }
+        }
+      },
+      "ink": {
+        "$value": "{text.inverse}",
+        "$description": "A live marker's text color on its inverse fill.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-map-marker-live-ink",
+            "public": true,
+            "category": "color",
+            "component": "map-marker",
+            "cssRecipe": null
+          }
+        }
+      }
+    }
+  },
+  "marquee": {
+    "$description": "Marquee layout/timing tokens. The play-state channel is not modeled here: it is the component's own hover/focus/manual-pause/ready state wiring, not a theming knob, and was renamed from the public `--cinder-marquee-play-state` to the private `--_cinder-marquee-play-state` (see marquee.css) so its naming honestly reflects that it is internal implementation state, not part of the public token contract.",
+    "duration": {
+      "$type": "duration",
+      "$value": {
+        "value": 24,
+        "unit": "s"
+      },
+      "$description": "Default scroll duration for one full loop.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-marquee-duration",
+          "public": true,
+          "category": "motion",
+          "component": "marquee",
+          "cssRecipe": null
+        }
+      }
+    },
+    "gap": {
+      "$type": "dimension",
+      "$value": "{space.6}",
+      "$description": "Gap between marquee items.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-marquee-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "marquee",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "modal": {
+    "backdrop": {
+      "$type": "color",
+      "$value": "{overlay.backdrop}",
+      "$description": "`::backdrop` fill color override point. A consumer override should target `::backdrop` directly for cross-engine reliability.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-modal-backdrop",
+          "public": true,
+          "category": "color",
+          "component": "modal",
+          "cssRecipe": null
+        }
+      }
+    },
+    "edge": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.2, 0.02, 255],
+        "alpha": 0.16
+      },
+      "$description": "The Modal panel's one-pixel structural edge. `border` in the light arm; a 5% step over `border.ink` in dark, quieter than `border.muted`, so the edge stays at most 1.5:1 against the page under the dimmed backdrop.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-modal-edge",
+          "public": true,
+          "category": "color",
+          "component": "modal",
+          "cssRecipe": "light-dark(var(--cinder-border), color-mix(in oklch, var(--cinder-border-ink), transparent 95%))"
+        }
+      }
+    }
+  },
+  "selectable-row": {
+    "$description": "SelectableRow default (non-condensed) density tokens. `.cinder-selectable-row--condensed` overrides padding-block/padding-inline locally in selectable-row.css; that variant is a component-owned density state, not a separate corpus token.",
+    "padding-block": {
+      "$type": "dimension",
+      "$value": "{space.3}",
+      "$description": "Row block padding (default density).",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-selectable-row-padding-block",
+          "public": true,
+          "category": "spacing",
+          "component": "selectable-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "padding-inline": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "Row inline padding (default density).",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-selectable-row-padding-inline",
+          "public": true,
+          "category": "spacing",
+          "component": "selectable-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "column-gap": {
+      "$type": "dimension",
+      "$value": "{space.2}",
+      "$description": "Gap between the row's leading/primary/trailing regions.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-selectable-row-column-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "selectable-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "content-gap": {
+      "$type": "dimension",
+      "$value": "{space.one}",
+      "$description": "Gap between primary content lines.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-selectable-row-content-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "selectable-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "leading-gap": {
+      "$type": "dimension",
+      "$value": "{space.3}",
+      "$description": "Gap between the leading control and label.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-selectable-row-leading-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "selectable-row",
+          "cssRecipe": null
+        }
+      }
+    },
+    "trailing-actions-gap": {
+      "$type": "dimension",
+      "$value": "{space.2}",
+      "$description": "Gap between trailing action items.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-selectable-row-trailing-actions-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "selectable-row",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "side-navigation": {
+    "list-gap": {
+      "$type": "dimension",
+      "$value": "{space.0-5}",
+      "$description": "Gap between top-level navigation items: 2px, so a 30px row sits on a 32px pitch.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-side-navigation-list-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "side-navigation",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "spinner": {
+    "$description": "Spinner default (unsized, `md`) tokens. `[data-cinder-size='sm'|'md'|'lg']` locally override `size` per variant in spinner.css, the same way Button's own height ladder is component-owned rather than aliased to the shared `control.height.*` tier.",
+    "indicator": {
+      "$type": "color",
+      "$value": "{text.default}",
+      "$description": "Spinner arc color. Default is `currentColor` (inherits from context); the reduced-motion static state re-asserts the same track-color fallback explicitly. `$value` aliases `text.default` as the closest resolvable stand-in for `currentColor`'s typical resolution. Excluded from the published resolved-context JSON (`nonRepresentableValue`) so a generic consumer does not apply this fixed color in place of the real, context-inheriting `currentColor`.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-spinner-indicator",
+          "public": true,
+          "category": "color",
+          "component": "spinner",
+          "nonRepresentableValue": true,
+          "cssRecipe": "currentColor"
+        }
+      }
+    },
+    "size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1.5,
+        "unit": "rem"
+      },
+      "$description": "Spinner diameter (md default; 24px).",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-spinner-size",
+          "public": true,
+          "category": "size",
+          "component": "spinner",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "stacked-sections": {
+    "gap": {
+      "$type": "dimension",
+      "$value": "{space.2}",
+      "$description": "Gap between sections before they stack.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-stacked-sections-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "stacked-sections",
+          "cssRecipe": null
+        }
+      }
+    },
+    "inset": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "How far each covered section's side edges step in per section stacked above it.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-stacked-sections-inset",
+          "public": true,
+          "category": "spacing",
+          "component": "stacked-sections",
+          "cssRecipe": null
+        }
+      }
+    },
+    "offset": {
+      "$type": "dimension",
+      "$value": "{space.12}",
+      "$description": "How much of each covered section stays visible above the next one.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-stacked-sections-offset",
+          "public": true,
+          "category": "spacing",
+          "component": "stacked-sections",
+          "cssRecipe": null
+        }
+      }
+    },
+    "runway": {
+      "$type": "dimension",
+      "$value": "{space.0}",
+      "$description": "Extra scroll space after the last section, so it stays pinned for a while.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-stacked-sections-runway",
+          "public": true,
+          "category": "spacing",
+          "component": "stacked-sections",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "statistic": {
+    "row-gap": {
+      "$type": "dimension",
+      "$value": "{space.one}",
+      "$description": "Gap between label/value/change rows.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-statistic-row-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "statistic",
+          "cssRecipe": null
+        }
+      }
+    },
+    "column-gap": {
+      "$type": "dimension",
+      "$value": "{space.3}",
+      "$description": "Gap between statistic columns when laid out inline.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-statistic-column-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "statistic",
+          "cssRecipe": null
+        }
+      }
+    },
+    "label-font-size": {
+      "$type": "dimension",
+      "$value": "{font.size.sm}",
+      "$description": "Label font size.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-statistic-label-font-size",
+          "public": true,
+          "category": "typography",
+          "component": "statistic",
+          "cssRecipe": null
+        }
+      }
+    },
+    "value": {
+      "font-size": {
+        "$type": "dimension",
+        "$value": "{font.size.4xl}",
+        "$description": "Value font size.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-statistic-value-font-size",
+            "public": true,
+            "category": "typography",
+            "component": "statistic",
+            "cssRecipe": null
+          }
+        }
+      },
+      "font-weight": {
+        "$type": "fontWeight",
+        "$value": "{font.semibold}",
+        "$description": "Value font weight.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-statistic-value-font-weight",
+            "public": true,
+            "category": "typography",
+            "component": "statistic",
+            "cssRecipe": null
+          }
+        }
+      },
+      "line-height": {
+        "$type": "number",
+        "$value": 1.1,
+        "$description": "Value line height (unitless).",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-statistic-value-line-height",
+            "public": true,
+            "category": "typography",
+            "component": "statistic",
+            "cssRecipe": null
+          }
+        }
+      }
+    },
+    "change": {
+      "gap": {
+        "$type": "dimension",
+        "$value": "{space.one}",
+        "$description": "Gap between the change indicator icon and its label.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-statistic-change-gap",
+            "public": true,
+            "category": "spacing",
+            "component": "statistic",
+            "cssRecipe": null
+          }
+        }
+      },
+      "font-size": {
+        "$type": "dimension",
+        "$value": "{font.size.sm}",
+        "$description": "Change indicator font size.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-statistic-change-font-size",
+            "public": true,
+            "category": "typography",
+            "component": "statistic",
+            "cssRecipe": null
+          }
+        }
+      }
+    }
+  },
+  "statistic-group": {
+    "$description": "StatisticGroup default (card layout) tokens. The shared-border layout mode overrides `gap` to `1px` locally in statistic-group.css to create hairline dividers between cells; that variant is a component-owned layout mode, not a separate corpus token.",
+    "gap": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "Gap between statistic cards.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-statistic-group-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "statistic-group",
+          "cssRecipe": null
+        }
+      }
+    },
+    "card-padding": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "Padding inside each statistic card.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-statistic-group-card-padding",
+          "public": true,
+          "category": "spacing",
+          "component": "statistic-group",
+          "cssRecipe": null
+        }
+      }
+    },
+    "shared-cell-padding": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "Padding inside each cell in the shared-border layout mode.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-statistic-group-shared-cell-padding",
+          "public": true,
+          "category": "spacing",
+          "component": "statistic-group",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "status-dot": {
+    "$description": "StatusDot default (unstatused, `md`) tokens. `[data-cinder-status='*']` and `[data-cinder-size='sm'|'md']` locally override `color`/`size` per variant in status-dot.css -- component-owned state, not separate corpus tokens.",
+    "color": {
+      "$type": "color",
+      "$value": "{text.muted}",
+      "$description": "Dot fill color (default, no status set).",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-status-dot-color",
+          "public": true,
+          "category": "color",
+          "component": "status-dot",
+          "cssRecipe": null
+        }
+      }
+    },
+    "size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0.625,
+        "unit": "rem"
+      },
+      "$description": "Dot diameter (md default; 10px).",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-status-dot-size",
+          "public": true,
+          "category": "size",
+          "component": "status-dot",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "table": {
+    "header": {
+      "background": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0, 0, 0],
+          "alpha": 0
+        },
+        "$description": "Fill painted by header cells over the table header surface. The default is transparent, so sticky headers retain their opaque backdrop.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-header-background",
+            "public": true,
+            "category": "color",
+            "component": "table",
+            "cssRecipe": null
+          }
+        }
+      },
+      "foreground": {
+        "$type": "color",
+        "$value": "{text.muted}",
+        "$description": "Text color in unsorted header cells.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-header-foreground",
+            "public": true,
+            "category": "color",
+            "component": "table",
+            "cssRecipe": null
+          }
+        }
+      },
+      "sorted-foreground": {
+        "$type": "color",
+        "$value": "{text.default}",
+        "$description": "Text color in the currently sorted header cell.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-header-sorted-foreground",
+            "public": true,
+            "category": "color",
+            "component": "table",
+            "cssRecipe": null
+          }
+        }
+      },
+      "font-size": {
+        "$type": "dimension",
+        "$value": "{font.size.xs}",
+        "$description": "Font size of a column header and its sort button.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-header-font-size",
+            "public": true,
+            "category": "typography",
+            "component": "table",
+            "cssRecipe": null
+          }
+        }
+      },
+      "padding-block": {
+        "$type": "dimension",
+        "$value": "{space.2}",
+        "$description": "Block padding of a comfortable header cell.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-header-padding-block",
+            "public": true,
+            "category": "spacing",
+            "component": "table",
+            "cssRecipe": null
+          }
+        }
+      },
+      "padding-inline": {
+        "$type": "dimension",
+        "$value": "{space.3}",
+        "$description": "Inline padding of a comfortable or condensed header cell.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-header-padding-inline",
+            "public": true,
+            "category": "spacing",
+            "component": "table",
+            "cssRecipe": null
+          }
+        }
+      },
+      "padding-block-condensed": {
+        "$type": "dimension",
+        "$value": "{space.one}",
+        "$description": "Block padding of a condensed header cell.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-header-padding-block-condensed",
+            "public": true,
+            "category": "spacing",
+            "component": "table",
+            "cssRecipe": null
+          }
+        }
+      },
+      "padding-block-spacious": {
+        "$type": "dimension",
+        "$value": "{space.3}",
+        "$description": "Block padding of a spacious header cell.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-header-padding-block-spacious",
+            "public": true,
+            "category": "spacing",
+            "component": "table",
+            "cssRecipe": null
+          }
+        }
+      },
+      "padding-inline-spacious": {
+        "$type": "dimension",
+        "$value": "{space.4}",
+        "$description": "Inline padding of a spacious header cell.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-header-padding-inline-spacious",
+            "public": true,
+            "category": "spacing",
+            "component": "table",
+            "cssRecipe": null
+          }
+        }
+      }
+    }
+  },
+  "table-of-contents": {
+    "link": {
+      "color": {
+        "$type": "color",
+        "$value": "{text.muted}",
+        "$description": "Inactive link color.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-of-contents-link-color",
+            "public": true,
+            "category": "color",
+            "component": "table-of-contents",
+            "cssRecipe": null
+          }
+        }
+      },
+      "active-color": {
+        "$type": "color",
+        "$value": "{text.default}",
+        "$description": "Active link color.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-of-contents-link-active-color",
+            "public": true,
+            "category": "color",
+            "component": "table-of-contents",
+            "cssRecipe": null
+          }
+        }
+      },
+      "indent-step": {
+        "$type": "dimension",
+        "$value": "{space.3}",
+        "$description": "Indent added per heading-depth level.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-table-of-contents-link-indent-step",
+            "public": true,
+            "category": "spacing",
+            "component": "table-of-contents",
+            "cssRecipe": null
+          }
+        }
+      }
+    }
+  },
+  "theme-switch": {
+    "$type": "color",
+    "$description": "ThemeSwitch's sky and night swatches. The track of the switch is a pale sky while Light is selected and a deep night while Dark is, whichever theme the page is in, so these are fixed values with no dark arm; System uses the page's own surface and text tokens.",
+    "sky": {
+      "track": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.93, 0.04, 235]
+        },
+        "$description": "The track while Light is selected: a pale sky.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-sky-track",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(93% 0.04 235)"
+          }
+        }
+      },
+      "border": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.84, 0.05, 235]
+        },
+        "$description": "The track's edge while Light is selected.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-sky-border",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(84% 0.05 235)"
+          }
+        }
+      },
+      "icon": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.32, 0.014, 245]
+        },
+        "$description": "An unselected icon on the sky track.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-sky-icon",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(32% 0.014 245)"
+          }
+        }
+      },
+      "icon-hover": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.2, 0.018, 245]
+        },
+        "$description": "A hovered icon on the sky track.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-sky-icon-hover",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(20% 0.018 245)"
+          }
+        }
+      },
+      "icon-selected": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.2, 0.018, 245]
+        },
+        "$description": "The selected icon on the sky track, over the thumb.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-sky-icon-selected",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(20% 0.018 245)"
+          }
+        }
+      },
+      "thumb": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [1, 0, 255]
+        },
+        "$description": "The thumb behind the selected icon on the sky track.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-sky-thumb",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(100% 0 255)"
+          }
+        }
+      }
+    },
+    "night": {
+      "track": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.25, 0.05, 265]
+        },
+        "$description": "The track while Dark is selected: a deep night.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-night-track",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(25% 0.05 265)"
+          }
+        }
+      },
+      "border": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.38, 0.05, 265]
+        },
+        "$description": "The track's edge while Dark is selected.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-night-border",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(38% 0.05 265)"
+          }
+        }
+      },
+      "icon": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.8, 0.03, 265]
+        },
+        "$description": "An unselected icon on the night track.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-night-icon",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(80% 0.03 265)"
+          }
+        }
+      },
+      "icon-hover": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.97, 0.01, 265]
+        },
+        "$description": "A hovered icon on the night track.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-night-icon-hover",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(97% 0.01 265)"
+          }
+        }
+      },
+      "icon-selected": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.97, 0.01, 265]
+        },
+        "$description": "The selected icon on the night track, over the thumb.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-night-icon-selected",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(97% 0.01 265)"
+          }
+        }
+      },
+      "thumb": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.42, 0.06, 265]
+        },
+        "$description": "The thumb behind the selected icon on the night track.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-theme-switch-night-thumb",
+            "public": true,
+            "category": "color",
+            "component": "theme-switch",
+            "cssRecipe": "oklch(42% 0.06 265)"
+          }
+        }
+      }
+    },
+    "thumb-shadow-color": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0, 0, 0],
+        "alpha": 0.25
+      },
+      "$description": "The color of the thumb's small drop shadow, in every track and theme.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-theme-switch-thumb-shadow-color",
+          "public": true,
+          "category": "color",
+          "component": "theme-switch",
+          "cssRecipe": "oklch(0% 0 0 / 0.25)"
+        }
+      }
+    }
+  },
+  "tree": {
+    "$description": "Tree drag-and-drop indicator tokens. `drop-line-color` switches to the `Highlight` system color under `forced-colors: active` -- a standard accessibility fallback kept local to tree.css, not a separate corpus token.",
+    "drop-line-color": {
+      "$type": "color",
+      "$value": "{accent.solid}",
+      "$description": "Drop-target indicator line/ring color.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-tree-drop-line-color",
+          "public": true,
+          "category": "color",
+          "component": "tree",
+          "cssRecipe": null
+        }
+      }
+    },
+    "drop-line-thickness": {
+      "$type": "dimension",
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      },
+      "$description": "Drop-target indicator line thickness.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-tree-drop-line-thickness",
+          "public": true,
+          "category": "size",
+          "component": "tree",
+          "cssRecipe": null
+        }
+      }
+    },
+    "item-dragging-opacity": {
+      "$type": "number",
+      "$value": 0.55,
+      "$description": "Opacity of an item's row while being dragged.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-tree-item-dragging-opacity",
+          "public": true,
+          "category": "opacity",
+          "component": "tree",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "virtual-list": {
+    "height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 20,
+        "unit": "rem"
+      },
+      "$description": "Default scroll-viewport height.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-virtual-list-height",
+          "public": true,
+          "category": "size",
+          "component": "virtual-list",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
+  "week-schedule": {
+    "today": {
+      "background": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.17, 0.018, 245],
+          "alpha": 0.08
+        },
+        "$description": "Today's row fill -- `text-default` at 8% opacity, so the row stays visibly separate on a raised card and on the page canvas in both themes.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-week-schedule-today-background",
+            "public": true,
+            "category": "color",
+            "component": "week-schedule",
+            "cssRecipe": "color-mix(in oklch, var(--cinder-text-default), transparent 92%)"
+          }
+        }
+      }
+    }
+  }
+}

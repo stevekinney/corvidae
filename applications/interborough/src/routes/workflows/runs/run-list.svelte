@@ -30,6 +30,7 @@
     Banner,
     Button,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -43,7 +44,7 @@
     type FilterSegment,
   } from '@lostgradient/cinder';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
   import {
@@ -271,8 +272,28 @@
   const filterKey = $derived(serializeRunFilter(filter));
   let paging = $state({ filterKey: '', shown: RUN_PAGE_SIZE });
   const shown = $derived(paging.filterKey === filterKey ? paging.shown : RUN_PAGE_SIZE);
-  function showMore(): void {
-    paging = { filterKey, shown: shown + RUN_PAGE_SIZE };
+  // Cinder announces insertions and preserves the reader's scroll anchor. Suppress it for a
+  // deliberate page expansion: Load more reveals existing rows; it does not mean new runs arrived.
+  let suppressPageRevealAnnouncement = $state(false);
+  async function showMore(): Promise<void> {
+    const requestedFilterKey = filterKey;
+    const requestedShown = shown;
+    // The Bureau only exposes a complete task listing. Re-reading it here makes Load more a
+    // recoverable data operation instead of a local counter, and leaves the already read rows
+    // intact when the next read fails.
+    await tasks.refetch({ throwOnError: true });
+    // A filter change starts its own read while this one is in flight; do not apply the old page
+    // size when it returns.
+    if (filterKey !== requestedFilterKey) return;
+    // Let the refreshed first page render before the deliberate page reveal. If it brought a live
+    // run with it, DataList announces that insertion and restores the reader's anchor on this tick.
+    await tick();
+    // Only the deliberate reveal is quiet. A live insertion while the read is in flight remains
+    // visible to DataList, so it still announces and keeps the reader's anchor.
+    suppressPageRevealAnnouncement = true;
+    paging = { filterKey: requestedFilterKey, shown: requestedShown + RUN_PAGE_SIZE };
+    await tick();
+    suppressPageRevealAnnouncement = false;
   }
   // The missed runs are a schedule's, not a filter's: a filtered list leaves them out.
   const entries = $derived(
@@ -692,12 +713,20 @@
           onClearFilters={clearFilters}
         />
       {:else}
-        <div class="ib-runs__list">
+        <EdgeToEdgeList gutter="var(--weft-outlet-gutter)" class="ib-runs__list">
           <DataList
             items={entries}
             key={(entry: RunListEntry) => entry.key}
             aria-label={TASK_COPY.list.rowsLabel}
             groupBy={(entry: RunListEntry) => runDayGroup(entry.at, now, zone)}
+            {...connection.unreachable
+              ? {}
+              : {
+                  insertionAnnouncement: (count: number) =>
+                    suppressPageRevealAnnouncement
+                      ? ''
+                      : `${String(count)} new run${count === 1 ? '' : 's'}`,
+                }}
             {...costColumn}
           >
             {#snippet children(entry: RunListEntry)}
@@ -726,11 +755,11 @@
               totalCount={rows.length}
               buttonLabel={TASK_COPY.loadMore}
               endOfListMessage=""
-              maxRetries={0}
+              itemLabel="runs"
               onLoadMore={showMore}
             />
           {/if}
-        </div>
+        </EdgeToEdgeList>
       {/if}
     {/if}
   </StaleRegion>
@@ -740,7 +769,7 @@
   @media (width < 640px) {
     /* A populated list needs its tighter row rhythm. First use stays on the shared list-page
        rhythm, so its EmptyState begins 16px below the header like every other list. */
-    .ib-runs:has(.ib-runs__list) {
+    .ib-runs:has(:global(.ib-runs__list)) {
       gap: var(--cinder-space-2);
     }
   }

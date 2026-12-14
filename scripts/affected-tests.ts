@@ -2,7 +2,7 @@
 /**
  * Run only the tests a change can reach.
  *
- * `bun run check` calls `bun scripts/affected-tests.ts run`. This script finds the files that
+ * `bun run check` calls `bun scripts/affected-tests.ts run --fast-only`. This script finds the files that
  * differ from the merge base with `origin/main` (committed, staged, unstaged, and untracked),
  * selects the test files whose import graph reaches them (`affected-tests-selection.ts`), and runs
  * each workspace's own lanes through Turborepo:
@@ -13,13 +13,12 @@
  *   narrows to the selected files.
  * - A workspace with nothing selected runs nothing.
  *
- * This is the quick tier. It never runs `test:coverage` (coverage is a report, `bun run coverage`,
- * with no floor), and it never runs the serial isolated lanes (`test:slow`,
- * `test:self:slow`), which hold the `*.slow.test.ts` and `*.integration.test.ts` files: tests that
- * start a process or an out-of-process service, and so depend on how loaded the host is. The
- * isolated lanes run, narrowed to the selection, only with `--isolated` or when a changed file is
- * itself one of those tests. Explicit `--fast-only` keeps both kinds out even when edited, apart from
- * the root lane `--isolated-chef` adds back for a Chef change (below).
+ * The selector never runs `test:coverage` (coverage is a report, `bun run coverage`, with no floor).
+ * The quick tier uses `--fast-only` to keep the serial isolated lanes (`test:slow`,
+ * `test:self:slow`) out even when the change edits a `*.slow.test.ts` or `*.integration.test.ts`.
+ * A direct invocation without `--fast-only` runs those lanes, narrowed to the selection, with
+ * `--isolated` or when a changed file is itself an isolated test. `--isolated-chef` can add the
+ * root isolated lane for a Chef change (below).
  *
  * `--isolated-chef` is the one exception pull request CI makes: when a changed file is under
  * `scripts/chef/`, it also runs the root isolated lane (`test:self:slow`), narrowed to the files the

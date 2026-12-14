@@ -28,7 +28,13 @@
   const rowState = $derived(
     row.file?.state === 'invalid' ? 'invalid' : row.failure === null ? 'ready' : 'failed',
   );
-  /** Diagnostics stay normal inline text, so Cinder can apply its line-two ellipsis. */
+  /** A title that only spells the identifier out ("Release notes" for release-notes) says it all. */
+  const titleSaysName = $derived(
+    model.title !== null &&
+      model.title.toLowerCase().replaceAll(/[^a-z0-9]/g, '') ===
+        model.name.toLowerCase().replaceAll(/[^a-z0-9]/g, ''),
+  );
+  /** Diagnostics stay normal inline text, which wraps so a diagnostic reads whole (`wrapMeta`). */
   const diagnostic = $derived(
     model.line.some(
       (part) => part.testId === 'workflow-problem' || part.testId === 'workflow-failure',
@@ -48,13 +54,18 @@
   data-kind={row.kind}
   data-state={rowState}
   data-status={model.statusWord ?? undefined}
+  wrapMeta={diagnostic}
 >
   {#snippet title()}
     {#if model.title === null}
       <code class="ib-workflow-row__id">{model.name}</code>
     {:else}
       {model.title}
-      <code class="ib-identifier" data-testid="workflow-identifier">{model.name}</code>
+      {#if !titleSaysName}
+        <code class="ib-identifier ib-workflow-row__slug" data-testid="workflow-identifier"
+          >{model.name}</code
+        >
+      {/if}
     {/if}
   {/snippet}
   {#snippet time()}
@@ -66,14 +77,14 @@
         <span data-testid={part.testId}>{part.text}</span>{index < model.line.length - 1 ? ' ' : ''}
       {/each}
     {:else}
-      <span class="ib-workflow-line" aria-label={model.line.map((part) => part.text).join(' ')}>
+      <span class="ib-workflow-line" aria-label={model.line.map((part) => part.text).join(', ')}>
         {#each model.line as part, index (index)}
           <span class="ib-workflow-line__part" data-testid={part.testId}>
             {#if part.status !== undefined}<StatusDot
                 word={part.status}
                 size="sm"
-              />{:else}{part.text}{/if}
-          </span>
+              />{:else}{part.text}{/if}</span
+          >{index < model.line.length - 1 ? ', ' : ''}
         {/each}
       </span>
     {/if}

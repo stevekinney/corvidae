@@ -1426,7 +1426,9 @@ test.describe('/reviews: a question a run asks', () => {
     await expect(paneOf(page)).toContainText('The agent continues as soon as you answer.');
     const disclosure = paneOf(page).getByTestId('review-said');
     await expect(disclosure).toBeVisible();
-    await expect(disclosure.getByRole('button')).toContainText(`Request human input said ${said}`);
+    await expect(disclosure.getByRole('button')).toContainText(
+      `Request human input said “${said}”`,
+    );
     await expect(disclosure.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
     await expect(disclosure.locator('.ib-review-detail__said-text')).not.toBeVisible();
     await checkA11y('a question in the inbox');

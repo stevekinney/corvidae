@@ -96,6 +96,7 @@
   import { getProviders } from '~/src/lib/host-providers.ts';
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { queryKeys } from '~/src/lib/query.ts';
+  import { phoneViewport as phoneScreen } from '~/src/lib/phone-viewport.svelte.ts';
   import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import { restrictionsOf } from './agent-editor-models.ts';
   import { MODEL_POLICY_KEY } from '~/src/routes/settings/settings-controls.ts';
@@ -342,7 +343,10 @@
         return;
       }
       if (editor !== undefined || catalogData === undefined) return;
-      if (!hasAvailableModel(catalogData)) return;
+      // A saved agent remains editable enough to try its current definition when every provider
+      // is disconnected. `AgentTryDrawer` replaces its composer with the shared connection row;
+      // only a fresh form needs a selectable model to be constructed.
+      if (!hasAvailableModel(catalogData) && agentId === undefined) return;
       if (agentId === undefined && copiedFrom !== null) {
         const seed = sourceData === undefined ? null : copySeedOf(sourceData);
         if (seed !== null) {
@@ -513,8 +517,25 @@
     },
   }));
 
+  /** The document on its way in, shown as an arriving row until it lands or is cancelled (row 43b). */
+  let arrivingReference = $state<File | null>(null);
+  let uploadAbort: AbortController | null = null;
+
+  function addReference(file: File): void {
+    uploadAbort?.abort();
+    uploadAbort = new AbortController();
+    arrivingReference = file;
+    referenceUpload.mutate({ file, signal: uploadAbort.signal });
+  }
+
+  /** Stops the upload: the request is aborted and no document is added. */
+  function cancelReferenceUpload(): void {
+    uploadAbort?.abort();
+    arrivingReference = null;
+  }
+
   const referenceUpload = createMutation(() => ({
-    mutationFn: async (file: File) => {
+    mutationFn: async ({ file, signal }: { file: File; signal: AbortSignal }) => {
       const subject = editor;
       const savedAgentId = subject?.identifier;
       const expectedHash = subject?.hash;
@@ -532,14 +553,27 @@
       } catch {
         throw new Error('A reference document must be valid UTF-8 text.');
       }
-      const result = await addAgentReference(savedAgentId, expectedHash, file.name, content);
+      const result = await addAgentReference(savedAgentId, expectedHash, file.name, content, {
+        signal,
+      });
       return { subject, result };
     },
-    onSuccess: ({ subject, result }) => {
+    onSuccess: ({ subject, result }, variables) => {
+      // A document whose upload was cancelled is not added, even if the write had already landed.
+      if (variables.signal.aborted) return;
       if (editor === subject) subject.addReference(result.path, result.hash);
       wasWritten();
     },
-    onError: (error) => {
+    onSettled: (_data, _error, variables) => {
+      // A newer upload replaced this one's controller; only the settling upload clears the row.
+      if (uploadAbort?.signal === variables.signal) {
+        arrivingReference = null;
+        uploadAbort = null;
+      }
+    },
+    onError: (error, variables) => {
+      // A cancel is the person's own choice, not a failure.
+      if (variables.signal.aborted) return;
       failure = {
         title: copy.saveFailed,
         message: error instanceof Error ? error.message : String(error),
@@ -645,10 +679,11 @@
     const catalogData = catalogResult.data;
     const detailData = detailResult.data;
     if (catalogData === undefined || detailData === undefined) return;
-    // A catalog that has lost its last model offers nothing to fill the form from.
+    // A catalog that has lost its last model still lets a saved agent expose its Try panel; the
+    // panel's shared blocked composer explains how to connect a provider.
     const context = modelContext(providersResult.data, policyResult.data);
     editor =
-      hasAvailableModel(catalogData) &&
+      (hasAvailableModel(catalogData) || agentId !== undefined) &&
       detailData.state === 'ready' &&
       detailData.definition !== null
         ? AgentEditorState.edit(detailData, catalogData, context)
@@ -736,7 +771,9 @@
   <PageHeader title={heading} headingLevel={1}>
     {#snippet description()}
       {#if agentId === undefined}
-        <span data-testid="agent-new-subtitle">{newAgentSubtitle}</span>
+        <span data-testid="agent-new-subtitle"
+          >{noProvider ? copy.newAgent.subtitleNoProvider : newAgentSubtitle}</span
+        >
       {:else}
         <span data-testid="agent-edit-subtitle">{editSubtitle}</span>
       {/if}
@@ -747,8 +784,9 @@
         {#if tryPlacement !== 'beside'}
           <Button variant="secondary" onclick={() => (trying = true)} label={copy.try.action} />
         {/if}
-      {:else if noProvider}
-        <!-- Nothing to save without a model, so Save is not here; Cancel stays (row 42a). -->
+      {:else if noProvider && !phoneScreen.current}
+        <!-- Nothing to save without a model, so Save is not here; Cancel stays (row 42a). On a phone
+             it sits beside the state's own action instead of alone under the description. -->
         <Button variant="secondary" onclick={cancel} label={copy.cancelAction} />
       {/if}
       <!-- With the form on screen, its footer holds the delete; a file the form cannot show keeps it here. -->
@@ -848,12 +886,12 @@
       <p class="weft-agent-editor__alert-body">{copy.invalid.description}</p>
       {#if invalidAgent.problem !== null}
         <p class="weft-agent-editor__alert-body" data-testid="agent-problem">
-          <code>{invalidAgent.problem.code}</code>: {invalidAgent.problem.message}
+          <code>{invalidAgent.problem.code}</code>
         </p>
         {#if invalidAgent.problem.issues !== null}
           <ul class="weft-agent-editor__issues">
             {#each keyedByOccurrence(invalidAgent.problem.issues, (issue) => `${issue.path}:${issue.message}`) as { key, item: issue } (key)}
-              <li><code>{issue.path}</code>: {issue.message}</li>
+              <li><code>{issue.path}</code></li>
             {/each}
           </ul>
         {/if}
@@ -864,6 +902,7 @@
     <AgentEditorNoProvider
       paths={hostPaths.data}
       onReload={reloadProviders}
+      onCancel={phoneScreen.current ? cancel : undefined}
       reloading={catalog.isFetching || hostPaths.isFetching}
     />
   {:else if loading && agentId !== undefined}
@@ -945,7 +984,9 @@
             {savedName}
             referenceSizes={detail.data?.referenceSizes ?? null}
             uploadingReference={referenceUpload.isPending}
-            onAddReference={(file) => referenceUpload.mutate(file)}
+            {arrivingReference}
+            onCancelReferenceUpload={cancelReferenceUpload}
+            onAddReference={addReference}
           />
         {/key}
       </div>

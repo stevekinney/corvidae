@@ -277,6 +277,36 @@ export interface OpenAIRowsOptions {
 }
 
 /**
+ * The provider name of the Responses rows and definition. A catalog refuses two rows with one
+ * provider and model, so a model that both endpoints serve is two rows under two provider names;
+ * errors keep the provider `openai`.
+ */
+export const OPENAI_RESPONSES_PROVIDER = 'openai-responses';
+
+/**
+ * The catalog rows of the same models on the Responses endpoint: one per model of
+ * {@link openAIRows}, with the same limits, modalities, prices, aliases, effort and base-URL rule,
+ * under the provider name `openai-responses`. The endpoint takes no `stop` field, so
+ * `stopSequences` is not a compatible parameter, and it offers no batch inference here.
+ */
+export function openAIResponsesRows(options?: OpenAIRowsOptions): readonly BackendDescriptor[] {
+  const parameterCompatibility = FULL_PARAMETER_COMPATIBILITY.filter(
+    (field) => field !== 'stopSequences',
+  );
+  return Object.freeze(
+    openAIRows(options).map((row) =>
+      deepFreeze({
+        ...row,
+        provider: OPENAI_RESPONSES_PROVIDER,
+        endpoint: 'responses',
+        parameterCompatibility,
+        batchInference: false,
+      }),
+    ),
+  );
+}
+
+/**
  * The catalog rows of the OpenAI models, one per model, frozen. The OpenAI plugin passes them as
  * its provider's `rows`.
  */

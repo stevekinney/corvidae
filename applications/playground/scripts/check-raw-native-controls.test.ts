@@ -2,8 +2,8 @@ import { beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
+import { COMPONENT_SOURCES } from '../src/component-sources.ts';
 import {
   allowlistKey,
   buildAllowlistIndex,
@@ -18,10 +18,8 @@ import {
   type ScanResult,
 } from './check-raw-native-controls.ts';
 
-// Resolve via fileURLToPath (not `new URL(...).pathname`) so the path is a valid
-// filesystem path on every platform — `.pathname` yields a broken `/C:/...` on
-// Windows. Mirrors the script's own `fileURLToPath(import.meta.url)` usage.
-const examplesDirectory = fileURLToPath(new URL('../src/examples', import.meta.url));
+// Every package that owns playground examples keeps them beside each component.
+const componentsRoots = COMPONENT_SOURCES.map((source) => source.componentsRoot);
 
 // ── stripCommentsAndStrings ───────────────────────────────────────────────────
 
@@ -369,10 +367,10 @@ describe('enforcement — real examples have no un-allowlisted raw controls', ()
   // per-test would duplicate that work.
   let resultPromise: Promise<ScanResult>;
   beforeAll(() => {
-    resultPromise = scan(examplesDirectory);
+    resultPromise = scan(componentsRoots);
   });
 
-  test('scan of src/examples reports zero flagged controls', async () => {
+  test('scan of every component example directory reports zero flagged controls', async () => {
     const result = await resultPromise;
     expect(
       result.flagged.map((occurrence) => `${occurrence.relativePath}:${occurrence.lineNumber}`),
@@ -480,8 +478,10 @@ describe('scan — partitioning against a fixture directory', () => {
   ): Promise<ScanResult> {
     const directory = await mkdtemp(join(tmpdir(), 'raw-native-guard-'));
     try {
+      // A fixture key is `<component>/<file>`; the file sits in the component's `examples/`.
       for (const [relativePath, contents] of Object.entries(files)) {
-        await Bun.write(join(directory, relativePath), contents);
+        const [component, fileName] = relativePath.split('/');
+        await Bun.write(join(directory, component!, 'examples', fileName!), contents);
       }
       return await scan(directory, allowlist);
     } finally {

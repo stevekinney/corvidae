@@ -181,7 +181,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
 
       await list.getByRole('button', { name: 'Cancel' }).click();
       await expect(
-        page.getByRole('heading', { level: 2, name: AGENT_PAGE_COPY.tabState.failedTitle }),
+        page.getByRole('heading', { level: 2, name: MEMORY_COPY.listFailedTitle }),
       ).toBeVisible();
       await captureForDesignReviewWithPhone(page, {
         route: '/agents/:agent/memory',
@@ -245,16 +245,14 @@ test.describe('the memory page /agents/:agent/memory', () => {
       name: MEMORY_COPY.heading.title('Release helper'),
     });
     await expect(memoryHeading).toBeVisible();
-    const noticeMeasure = notice.locator('xpath=..');
-    await expect(noticeMeasure).toHaveAttribute('data-cinder-max-width', 'prose');
-    await expect(noticeMeasure).not.toHaveAttribute('data-cinder-centered', '');
-    await expect(noticeMeasure).not.toHaveAttribute('data-cinder-padded', '');
+    // The notice is the shared amber banner every tab of a disabled plugin's agent carries, with
+    // Enable and restart in it, not a grey prose callout in its own measure.
+    await expect(notice).toHaveClass(/cinder-banner/);
+    await expect(notice.getByRole('button', { name: 'Enable and restart' })).toBeVisible();
     const { notice: desktopNotice, heading: desktopHeading } = await readBoxes(page, {
       notice,
       heading: memoryHeading,
     });
-    // Prose is 65ch: at desktop the note stays a readable column rather than filling Memory's pane.
-    expect(desktopNotice.width).toBeLessThanOrEqual(800);
     expect(desktopNotice.x).toBe(desktopHeading.x);
     await resizeAndSettle(page, { width: 320, height: 640 });
     const { notice: phoneNotice, heading: phoneHeading } = await readBoxes(page, {

@@ -2,13 +2,14 @@
  * Discovery utilities for the cinder component playground.
  *
  * Scans every configured component package for public Svelte components and
- * `applications/playground/src/examples/` for their associated scenario files.
+ * each component's `examples/` directory for its scenario files.
  * All scanning uses `Bun.Glob` with absolute paths derived from `import.meta.dirname`.
  */
 
-import { basename, dirname, join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, join } from 'node:path';
 
-import { COMPONENT_SOURCES, type ComponentSource } from './component-sources.ts';
+import { COMPONENT_SOURCES, exampleDirectory, type ComponentSource } from './component-sources.ts';
 /**
  * Compose-only leaf components (`composeOnly: true` in their `<name>.meta.json`) and the compound
  * families. Compose-only leaves are public components with no meaningful standalone usage: they
@@ -21,9 +22,6 @@ import {
 } from './shell-app/compound-families.generated.ts';
 
 export { COMPOSE_ONLY_COMPONENTS, COMPOUND_COMPONENT_FAMILIES };
-
-// import.meta.dirname is applications/playground/src/
-const PLAYGROUND_ROOT = dirname(import.meta.dirname); // applications/playground/
 
 export type DiscoveredComponent = {
   name: string;
@@ -202,13 +200,14 @@ export async function discoverComponents(): Promise<string[]> {
  * for a given component name.
  */
 export async function discoverExamples(componentName: string): Promise<string[]> {
-  const glob = new Bun.Glob(`${componentName}/*.example.svelte`);
+  const definition = await discoverComponentDefinition(componentName);
+  if (definition === undefined) return [];
+  const directory = exampleDirectory(definition.source, componentName);
+  if (!existsSync(directory)) return [];
   const scenarios: string[] = [];
 
-  for await (const file of glob.scan({ cwd: join(PLAYGROUND_ROOT, 'src', 'examples') })) {
-    const fileName = file.split('/').pop()!;
-    const scenario = fileName.replace(/\.example\.svelte$/, '');
-    scenarios.push(scenario);
+  for await (const file of new Bun.Glob('*.example.svelte').scan({ cwd: directory })) {
+    scenarios.push(file.replace(/\.example\.svelte$/, ''));
   }
 
   return scenarios.toSorted();

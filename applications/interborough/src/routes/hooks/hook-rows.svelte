@@ -151,13 +151,18 @@
         tooltip={whole.title}
         {...hook.declaredBy === null ? {} : { badge: pluginBadge }}
         {...delivered === undefined ? {} : { time: delivered }}
+        compactTimeBeforeTitle
         metaTooltip={whole.line}
         wrapMeta
         data-hook={hook.id}
         data-enabled={hook.enabled ? 'true' : 'false'}
       >
         {#snippet status()}
-          {#if word !== undefined}
+          <!-- A hook that is off says Off once, on its switch: the status column is left empty, and the
+               last delivery stays on line two. -->
+          {#if !hook.enabled}
+            {null}
+          {:else if word !== undefined}
             <StatusDot {word} size="sm" data-status-word={word} />
           {:else}
             <StatusDot status="pending" label={HOOKS_COPY.row.noDelivery} size="sm" />
@@ -171,9 +176,9 @@
                 {#each keyedByOccurrence(hook.events, (event) => event) as { key, item: event }, index (key)}
                   {#if index > 0},
                   {/if}<code class="ib-hooks__event">{event}</code>
-                {/each}
-                {hook.events.length > 0 ? ': ' : ''}
-              {/if}{text.line}
+                {/each}{hook.events.length > 0 ? ': ' : ''}
+              {/if}<!-- An address breaks only after its separators, never inside a word. -->{#each text.line.split(/(?<=[/?&])(?!\/)/) as part, index (index)}{part}<wbr
+                />{/each}
             </span>
           {/if}
         {/snippet}
@@ -233,6 +238,18 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+
+  /* On a phone the sentence wraps in full: the destination is the end of it, and two lines cut it
+     off. Query values are already redacted, so what wraps is the address a person needs. */
+  @media (width < 640px) {
+    .ib-hooks__line {
+      display: block;
+      overflow: visible;
+      overflow-wrap: break-word;
+      -webkit-line-clamp: unset;
+      line-clamp: unset;
+    }
   }
 
   .ib-hooks__event {

@@ -125,12 +125,18 @@
       <Select
         id="api-key-target"
         label="Target"
-        placeholder="Choose a target"
+        disabled={list.data.targets.length === 0}
         bind:value={subject}
-        options={list.data.targets.map((target) => ({
-          value: target.subject,
-          label: target.subject,
-        }))}
+        options={[
+          {
+            value: '',
+            label: list.data.targets.length ? 'Choose a target' : 'No targets available',
+          },
+          ...list.data.targets.map((target) => ({
+            value: target.subject,
+            label: target.subject,
+          })),
+        ]}
         onchange={() => {
           scopes = [];
         }}
@@ -155,10 +161,17 @@
         id="api-key-expires-at"
         label="Expires at"
         granularity="minute"
+        placeholder="Pick a date and time"
+        description="Optional. Leave empty for a key that does not expire."
         bind:value={expiresAt}
       />
-      <Button type="submit" disabled={secretPending || secret !== undefined}>Issue key</Button>
+      <Button type="submit" variant="primary" disabled={secretPending || secret !== undefined}
+        >Issue key</Button
+      >
     </form>
+    {#if list.data.keys.length === 0}
+      <p class="key-empty">No keys yet. Issued keys appear here.</p>
+    {/if}
     <ul class="key-list">
       {#each list.data.keys as key (key.id)}
         <li>
@@ -232,6 +245,11 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .key-empty {
+    margin: 0;
+    color: var(--cinder-text-muted);
   }
 
   code {

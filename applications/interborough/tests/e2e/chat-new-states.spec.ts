@@ -527,13 +527,19 @@ test.describe('New chat at 375 pixels (24v)', () => {
       welcome(page).getByText('Looks an order up, then asks for approval to refund it.'),
     ).toBeVisible();
 
-    // The Try pills are stacked, each on its own line and as wide as the column.
+    // The Try chips are stacked, each on its own line, soft and centred, and as wide as its own
+    // words rather than stretched to the column (a full-width outline reads as a text field).
     const prompts = page.getByRole('group', { name: 'Example prompts' }).getByRole('button');
     await expect(prompts).toHaveText([REFUND_ASK, 'Look up order 4398']);
     const first = await boxOf(prompts.nth(0));
     const second = await boxOf(prompts.nth(1));
     expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
-    expect(Math.abs(first.width - second.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(first.x + first.width / 2 - (second.x + second.width / 2))).toBeLessThanOrEqual(
+      2,
+    );
+    const column = await boxOf(page.getByRole('group', { name: 'Example prompts' }));
+    expect(second.width).toBeLessThan(column.width - 40);
+    expect(first.x).toBeGreaterThanOrEqual(0);
     expect(first.x + first.width).toBeLessThanOrEqual(375);
 
     // Or chat with wraps over more than one line, and holds the other five agents.

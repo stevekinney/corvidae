@@ -176,6 +176,7 @@
               languageLabelVisible={false}
               copyable
               lineNumbers
+              wrap
               {annotations}
             />
           </div>

@@ -357,8 +357,7 @@ describe('a file the composer refuses', () => {
     unmount(instance);
   });
 
-  // COR-2277: a refused file blocks Send until it is removed, as any failed file does.
-  test('says why in the default words when no formatter is given, and blocks Send until it is removed', async () => {
+  test('says why in the default words when no formatter is given and keeps text sendable', async () => {
     const { target, instance } = mountInput({ maxFileSize: 4, value: 'hello' });
 
     instance.addFiles([png()]);
@@ -368,7 +367,7 @@ describe('a file the composer refuses', () => {
     expect(target.querySelector('.chat-attachment-preview')?.getAttribute('title')).toContain(
       'exceeds',
     );
-    expect(target.querySelector<HTMLButtonElement>('.chat-input-send')?.disabled).toBe(true);
+    expect(target.querySelector<HTMLButtonElement>('.chat-input-send')?.disabled).toBe(false);
 
     await fireEvent.click(
       target.querySelector<HTMLButtonElement>('[aria-label="Remove photo.png"]')!,
@@ -665,7 +664,7 @@ describe('attachments already in the composer when its limits change', () => {
     return { target, instance };
   }
 
-  test('a ready attachment the new limits refuse becomes an error row, is not sent, and tells the failure hook', async () => {
+  test('a ready attachment the new limits refuse becomes an error row, is omitted, and tells the failure hook', async () => {
     const failed: Array<{ file: File; error: string }> = [];
     const submitted: ChatAttachment[][] = [];
     const { target, instance } = await mountFixture({
@@ -689,13 +688,7 @@ describe('attachments already in the composer when its limits change', () => {
       'refused type-not-accepted',
     );
     expect(failed.map((entry) => entry.error)).toEqual(['refused type-not-accepted']);
-    // COR-2277: the refused file blocks Send until it is removed, and then the text sends alone.
-    await fireEvent.submit(target.querySelector('form')!);
-    expect(submitted).toEqual([]);
-    await fireEvent.click(
-      target.querySelector<HTMLButtonElement>('[aria-label="Remove photo.png"]')!,
-    );
-    await tick();
+    // The refused file is left out, so the existing text sends alone.
     await fireEvent.submit(target.querySelector('form')!);
     expect(submitted).toEqual([[]]);
   });

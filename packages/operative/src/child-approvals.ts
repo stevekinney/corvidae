@@ -1,0 +1,47 @@
+/**
+ * The port a child run that is not an Operative agent uses to put an approval to a person. A tool
+ * that hands work to another agent runtime (Codex, for one) cannot park its own run on the question
+ * that runtime asks, so it opens a review through this port and waits for the answer. Bureau
+ * implements it as `bureau.childApprovals`; it lives here, beside {@link PeerCallJournal}, so the
+ * tool imports no Bureau.
+ */
+
+/** What the child asks to do: a command, or a change to files. */
+export type ChildApprovalAction = 'command' | 'file-change';
+
+/** What a person is asked to decide, and which child asks. */
+export interface ChildApprovalRequest {
+  /** The run whose tool call started the child. The review belongs to it and to its owner. */
+  readonly parentRunId: string;
+  /** The child's own run id, as its registry entry names it. */
+  readonly childRunId: string;
+  /** The child's own id for the request (the JSON-RPC request id, as text). */
+  readonly requestId: string;
+  /** The protocol the child speaks, for a reader: `codex`. */
+  readonly protocol: string;
+  readonly action: ChildApprovalAction;
+  /** The command the child asks to run, when it names one. */
+  readonly command?: string | undefined;
+  /** The directory the command runs in, when the child names one. */
+  readonly cwd?: string | undefined;
+  /** Why the child asks, in its own words, when it says. */
+  readonly reason?: string | undefined;
+  /** The question shown to the person. */
+  readonly prompt: string;
+  /** Aborting it closes the review: the child no longer waits for an answer. */
+  readonly signal: AbortSignal;
+}
+
+/**
+ * How a request ended: a person approved it (`approve`), a person denied or rejected it (`deny`), or
+ * it was closed unanswered because the child no longer waits (`closed`).
+ */
+export type ChildApprovalOutcome = 'approve' | 'deny' | 'closed';
+
+/**
+ * Where a child run's approval becomes a review. `request` resolves once the review is decided or
+ * closed, and never resolves while a person has yet to answer a review that is still open.
+ */
+export interface ChildApprovalGate {
+  request(input: ChildApprovalRequest): Promise<ChildApprovalOutcome>;
+}

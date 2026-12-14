@@ -23,6 +23,7 @@
    * ghost Cancel (row 68l).
    */
   import {
+    EdgeToEdgeList,
     FilterBar,
     Skeleton,
     type AppliedFilter,
@@ -99,7 +100,11 @@
   stillLoadingLabel={GOALS_COPY.stillLoading}
   {onCancel}
 >
-  <div class="ib-goal-loading" data-testid="goal-list-loading">
+  <EdgeToEdgeList
+    gutter="var(--weft-outlet-gutter)"
+    class="ib-goal-loading"
+    data-testid="goal-list-loading"
+  >
     <div class="ib-goal-loading__band">
       <Skeleton width="9rem" height="0.625rem" />
       <Skeleton width="4.5rem" height="0.5rem" />
@@ -125,24 +130,19 @@
         <Skeleton width="2.75rem" height="0.625rem" />
       </div>
     {/each}
-  </div>
+  </EdgeToEdgeList>
 </Skeleton>
 
 <style>
-  .ib-goal-loading {
-    overflow: hidden;
-    border: 1px solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-lg);
-    background: var(--cinder-surface);
-  }
-
+  /* Flat like the loaded list: no frame, and on a phone the edge-to-edge list gives it the same
+     edges, and the rows below the page's own gutter as their text inset, like the rows that
+     replace it. */
   .ib-goal-loading__band {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding-block: var(--cinder-space-2);
     padding-inline: var(--cinder-space-3-5);
-    background: color-mix(in oklch, var(--cinder-surface), var(--cinder-surface-inset) 40%);
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
@@ -153,6 +153,13 @@
     column-gap: var(--cinder-space-3);
     padding-block: var(--cinder-space-2-5);
     padding-inline: var(--cinder-space-3-5);
+  }
+
+  @media (width < 640px) {
+    .ib-goal-loading__band,
+    .ib-goal-loading__row {
+      padding-inline: var(--weft-outlet-gutter);
+    }
   }
 
   .ib-goal-loading__row + .ib-goal-loading__row {

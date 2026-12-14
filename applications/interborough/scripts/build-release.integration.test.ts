@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { digestOf } from '~/src/host/panel-build.ts';
 import { prebuiltPanelSchema } from '~/src/host/panel-mounts.ts';
-import { CINDER_GENERATED_OUTPUTS } from '../../../components/cinder/scripts/ensure-cinder-generated.ts';
+import { CINDER_GENERATED_OUTPUTS } from '../../../components/core/scripts/ensure-cinder-generated.ts';
 import {
   PANEL_RUNTIME_PACKAGES,
   buildRelease,
@@ -727,9 +727,9 @@ describe('release arguments', () => {
       await buildRelease(['--version', '0.0.0-test', '--outdir', output], fixture.operations);
       expect(fixture.commands).toEqual(
         expect.arrayContaining([
-          expect.arrayContaining(['components/cinder/scripts/tokens/generate-validators.ts']),
+          expect.arrayContaining(['components/core/scripts/tokens/generate-validators.ts']),
           expect.arrayContaining([
-            'components/cinder/scripts/tokens/generate-artifacts.ts',
+            'components/core/scripts/tokens/generate-artifacts.ts',
             '--ignored-only',
           ]),
         ]),

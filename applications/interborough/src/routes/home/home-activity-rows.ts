@@ -104,6 +104,33 @@ export interface ActivityEntry {
   readonly href?: string | undefined;
 }
 
+/**
+ * Folds the events that say nothing more than their title (no body, no link) into one row each,
+ * newest first: the row keeps the newest event's key and time, and its line two counts them
+ * ("3 times"). An event that carries a detail or a link keeps its own row, so nothing is hidden.
+ */
+export function groupRepeats(entries: readonly ActivityEntry[]): ActivityEntry[] {
+  const grouped = new Map<string, { entry: ActivityEntry; count: number }>();
+  const rows: { entry: ActivityEntry; count: number }[] = [];
+  for (const entry of entries) {
+    const group =
+      entry.body !== undefined || entry.href !== undefined
+        ? undefined
+        : `${entry.tier}\u0000${entry.title}`;
+    const seen = group === undefined ? undefined : grouped.get(group);
+    if (seen !== undefined) {
+      seen.count += 1;
+      continue;
+    }
+    const row = { entry, count: 1 };
+    rows.push(row);
+    if (group !== undefined) grouped.set(group, row);
+  }
+  return rows.map(({ entry, count }) =>
+    count === 1 ? entry : { ...entry, body: HOME_COPY.activity.repeated(count) },
+  );
+}
+
 /** The status label that says a row's tier: none for an info row. */
 export function tierWord(tier: ActivityTier): 'Warning' | 'Critical' | undefined {
   if (tier === 'warning') return 'Warning';

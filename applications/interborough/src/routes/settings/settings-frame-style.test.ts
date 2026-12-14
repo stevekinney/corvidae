@@ -17,33 +17,23 @@ describe('the settings frame', () => {
     expect(ruleOf('.weft-settings')).not.toMatch(/padding/);
   });
 
-  test('takes the wide measure from its measure property, and knows no page by name (COR-2509)', () => {
+  test('gives every section the one reading width and knows no page by name (COR-2509)', () => {
     const style = source.slice(source.indexOf('<style>'));
-    // A page is never selected by its name: the page asks for the measure.
+    // A page is never selected by its name.
     expect(style).not.toMatch(/data-page/);
-    expect(ruleOf(".weft-settings[data-measure='wide']")).toMatch(/--ib-settings-measure:\s*64rem/);
-    // Every section keeps the one reading width unless it asks.
     expect(ruleOf('.weft-settings')).toMatch(
       /--ib-settings-measure:\s*var\(--ib-settings-content-width\)/,
     );
-    expect(source).toMatch(/measure = 'default'/);
+    // No section asks for a wider column: the list beside a detail sits in the same one.
+    expect(source).not.toMatch(/data-measure/);
   });
 
-  test('only the Plugins page asks for the wide measure', async () => {
-    const pages = [
-      './index.svelte',
-      './plugins/index.svelte',
-      './models/index.svelte',
-      './a2a/index.svelte',
-      './retention/index.svelte',
-      './api-reference/index.svelte',
-      './allowed-models.svelte',
-    ];
-    const wide: string[] = [];
-    for (const path of pages) {
-      const text = await Bun.file(new URL(path, import.meta.url)).text();
-      if (/measure="wide"/.test(text)) wide.push(path);
-    }
-    expect(wide).toEqual(['./plugins/index.svelte']);
+  test('puts the restart strip across both columns, above the navigation and the page', () => {
+    // The strip describes all of Settings, so it spans the navigation and content columns and
+    // meets the top bar (COR-2023).
+    const rule = ruleOf('.weft-settings');
+    expect(rule).toMatch(/'banner banner'/);
+    expect(rule).toMatch(/'nav header'/);
+    expect(rule).toMatch(/'nav content'/);
   });
 });

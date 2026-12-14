@@ -17,6 +17,7 @@ import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
 import { agentLabel } from '~/src/lib/agent-label.ts';
 import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
 import { getContext, listAgents } from '~/src/lib/bureau-client.ts';
+import { listHooks } from '~/src/lib/bureau-hooks.ts';
 import { getBureauReview, type BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
 import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
 import { getMemory } from '~/src/lib/memory-client.ts';
@@ -87,6 +88,16 @@ export function useAuditLookups(
     }),
     undefined,
   );
+  const hooks = createQuery(
+    () => ({
+      queryKey: [...queryKeys.hooks.list(), scope()],
+      queryFn: ({ signal }) => listHooks(undefined, { signal }),
+      enabled: requests.hookIds.length > 0,
+      retry: false,
+      staleTime: 60_000,
+    }),
+    undefined,
+  );
   const reviews = createQueries(() => ({
     queries: requests.reviewIds.map((reviewId) => ({
       queryKey: [...queryKeys.bureauReviews.detail(reviewId), scope()],
@@ -146,6 +157,10 @@ export function useAuditLookups(
     for (const schedule of schedules.data ?? []) {
       if (schedule.description !== null) scheduleNames.set(schedule.id, schedule.description);
     }
+    const hookNames = new Map<string, string>();
+    for (const hook of hooks.data ?? []) {
+      if (hook.name !== null && hook.name !== '') hookNames.set(hook.id, hook.name);
+    }
     const toolsByName = new Map<string, AuditTool>();
     for (const tool of tools.data?.tools ?? []) {
       toolsByName.set(tool.name, { title: tool.title, tier: tool.tier });
@@ -154,6 +169,7 @@ export function useAuditLookups(
     return {
       chatTitles,
       scheduleNames,
+      hookNames,
       reviews: reviewsById,
       memories: memoryText,
       tools: toolsByName,

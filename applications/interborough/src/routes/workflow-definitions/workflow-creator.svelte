@@ -15,7 +15,8 @@
    * button reads Creating. A save lands on the new workflow's page. Leaving with what was typed
    * asks first.
    */
-  import { Button, ConfirmDialog, PageHeader } from '@lostgradient/cinder';
+  import { Button, ConfirmDialog, EmptyState, PageHeader } from '@lostgradient/cinder';
+  import { Monitor } from '@lucide/svelte';
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
 
@@ -198,47 +199,59 @@
 </script>
 
 <div class="ib-workflow" data-page="workflow-creator">
-  <PageHeader
-    title={creator.heading}
-    headingLevel={1}
-    description={phoneViewport.current ? copy.builder.readOnlyOnScreen : creator.description}
-  />
-
-  <form class="ib-workflow__section" onsubmit={(event) => event.preventDefault()}>
-    <WorkflowBuilder
-      bind:this={builder}
-      {text}
-      mode="create"
-      error=""
-      showProblems={checked}
-      {...takenId === undefined ? {} : { takenId }}
-      {saving}
-      {failure}
-      {documentProblem}
-      jsonId="workflow-creator-text"
-      jsonLabel={creator.textLabel}
-      jsonDescription={creator.textDescription}
-      onTextChange={(next) => {
-        text = next;
-        documentProblem = null;
-      }}
+  {#if phoneViewport.current}
+    <!-- A new workflow cannot be made on a phone, so there is no form: the state says so, once. -->
+    <PageHeader title={creator.heading} headingLevel={1} />
+    <EmptyState
+      kind="first-use"
+      headingLevel={2}
+      title={creator.onPhone.title}
+      description={creator.onPhone.description}
+      actions={[{ label: creator.onPhone.action, href: router.href('/workflows') }]}
     >
-      {#snippet actions(readOnly: boolean)}
-        <Button variant="secondary" size="sm" disabled={saving} onclick={cancel}
-          >{creator.cancelAction}</Button
-        >
-        <Button
-          data-changes
-          type="button"
-          onclick={() => void submit()}
-          variant="primary"
-          size="sm"
-          disabled={saving || readOnly}
-          >{saving ? creator.creatingAction : creator.saveAction}</Button
-        >
-      {/snippet}
-    </WorkflowBuilder>
-  </form>
+      {#snippet icon()}<Monitor aria-hidden="true" />{/snippet}
+    </EmptyState>
+  {:else}
+    <PageHeader title={creator.heading} headingLevel={1} description={creator.description} />
+  {/if}
+
+  {#if !phoneViewport.current}
+    <form class="ib-workflow__section" onsubmit={(event) => event.preventDefault()}>
+      <WorkflowBuilder
+        bind:this={builder}
+        {text}
+        mode="create"
+        error=""
+        showProblems={checked}
+        {...takenId === undefined ? {} : { takenId }}
+        {saving}
+        {failure}
+        {documentProblem}
+        jsonId="workflow-creator-text"
+        jsonLabel={creator.textLabel}
+        jsonDescription={creator.textDescription}
+        onTextChange={(next) => {
+          text = next;
+          documentProblem = null;
+        }}
+      >
+        {#snippet actions(readOnly: boolean)}
+          <Button variant="secondary" size="sm" disabled={saving} onclick={cancel}
+            >{creator.cancelAction}</Button
+          >
+          <Button
+            data-changes
+            type="button"
+            onclick={() => void submit()}
+            variant="primary"
+            size="sm"
+            disabled={saving || readOnly}
+            >{saving ? creator.creatingAction : creator.saveAction}</Button
+          >
+        {/snippet}
+      </WorkflowBuilder>
+    </form>
+  {/if}
 </div>
 
 <!-- Asked before what was typed is left behind (row 66h): Cancel, the breadcrumb, a link, back. -->

@@ -487,6 +487,8 @@ stop();
 
 ### Tasks (`bureau.tasks`)
 
+The [execution authority map](./documentation/execution-authority.md) identifies the owner, durable state source, and reconciliation policy for task and session operations.
+
 A task is one run of a catalog agent inside a context (a session). `bureau.tasks.start(agentName, input, options?)` loads the context `options.contextId` names, or creates one when it is omitted, appends `input` to the context's conversation, and resolves with a `TaskHandle` once the run exists. `input` is a string, an ordered list of user text and media parts, `{ conversation }` (seeds a new context), `{ append }` (conversation rows with their own ids, as an A2A continuation sends them), or `{ continue: true }` (answers the conversation as it stands, as an AG-UI resume does). A start for a name in the typed catalog resolves to a `TaskHandle` typed by that agent's output, and a start for a name known only at run time (such as a file agent) resolves to an untyped one. The agent's own definition decides its system prompt, step and token caps, tools, and stop conditions; a start has no per-request override of any of them. A start that refuses does so before anything is persisted: an unknown agent is `NOT_FOUND`, an agent with no definition resolver is `UNSUPPORTED_CAPABILITY`, malformed input or options are `BAD_REQUEST`, and a chat whose recorded spend cannot be read (an agent with `limits.cost.chat`) is `STORAGE_UNAVAILABLE`.
 
 ```ts
@@ -535,6 +537,46 @@ const answered = await bureau.tasks.respond({
 });
 console.log(answered.receipt); // 'applied'
 ```
+
+### Durable execution (`bureau.execution`)
+
+Use this in-process driver with the authenticated principal supplied by the host. It reports the availability of start, input, wait, cancel, and result in `capabilities`. Configure a stable Bureau ID when callers carry execution references across restarts.
+
+- `start({ agentName, input, principal, commandId })` durably admits a catalog task. Keep the returned versioned reference for subsequent operations and reuse the same command ID to retry the start.
+- `input(reference, request)` admits input for the referenced run in its session's durable mailbox. A queued receipt records admission. Read `inputReceipt(reference, principal, id)` to see when the checkpoint commits the input in the transcript. The shared session queue remains available through `bureau.contexts.input`.
+- `wait(reference, principal)` reads the current human waits or wakeup of the run. `result(reference, principal)` reads the durable outcome and reconstructs its contents from the checkpoint once the run ends.
+- `cancel(reference, principal)` returns the native request, cleanup, or refusal receipt. An uncertain outcome remains separate from those receipts.
+
+#### Adopt the Weft-backed driver
+
+In Interborough, take the driver from `host.bureau.execution` after host initialization. The host's Bureau constructs it over its configured Weft engine. `@lostgradient/bureau` exports `AgentExecutionDriver` and `AgentExecutionReference` for in-process consumers. This boundary ships with the Weft-backed Bureau and can be adopted independently of the Temporal adapter.
+
+1. Reopen the existing Bungalow home with the same storage adapter and Bureau ID. Keep the host's configured request authority and recovery ordering. Review `await bureau.recovery()` before declaring an upgrade healthy. The [pre-extraction captures](src/__fixtures__/compatibility/README.md) exercise direct reopen of the saved checkpoint, mailbox, schedule, and review records.
+2. Pass the authenticated principal to the driver. On a new start, keep the returned `AgentExecutionReference` with its original run and session scopes. Use a stable command ID and the same arguments when retrying an uncertain start. For an already saved run, obtain its original run and session IDs from an authorized read and use the same Bureau ID for both scopes. An input addressed to a session becomes visible through the run receipt lookup after that run durably promotes it.
+3. Use the run reference for input, inspection, and cancellation. Persist the input ID before retrying and keep it tied to the same run and payload. Read `inputReceipt` to distinguish queued input from committed delivery. Handle `unsupported` and `unverified` capabilities explicitly and keep `unknown` outcomes open for reconciliation. Continue sending input addressed to a whole session through `bureau.contexts.input`.
+
+```ts
+import type { Bureau } from '@lostgradient/bureau';
+
+declare const bureau: Bureau;
+declare const principal: string;
+declare const startCommandId: string;
+
+const admission = await bureau.execution.start({
+  agentName: 'researcher',
+  input: 'Summarize the latest run.',
+  principal,
+  commandId: startCommandId,
+});
+
+if (admission.status === 'admitted') {
+  console.log(await bureau.execution.wait(admission.reference, principal));
+}
+```
+
+#### Run a Temporal-backed session
+
+Use the [Temporal-backed Bureau integration guide](documentation/temporal-execution.md) to install the versioned source integration, compose a host and Worker, and recover an exact Run.
 
 ### Reviews (`bureau.reviews`)
 

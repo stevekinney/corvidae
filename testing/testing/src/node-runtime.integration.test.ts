@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -6,8 +6,8 @@ import { describe, expect, test } from 'bun:test';
 
 import { environmentConfiguration } from './environment-configuration.ts';
 import { runWithHangGuard } from './hang-guard.ts';
-import { throwingRejectionOf } from './helpers/promise-outcome.ts';
-import { resolveNativeNode, runNodeTests } from './node-runtime.ts';
+import { rejectionOf, throwingRejectionOf } from './helpers/promise-outcome.ts';
+import { bundleForNode, resolveNativeNode, runNodeTests } from './node-runtime.ts';
 
 const fixture = (name: string) =>
   new URL(`./node-runtime-fixtures/${name}`, import.meta.url).pathname;
@@ -57,7 +57,28 @@ const fakeNodeRefusal = await (async () => {
   }
 })();
 
+// Bundle from a scratch working directory so the directory `bundleForNode` makes is the only one.
+const failedBundle = await (async () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'corvidae-node-runtime-failed-bundle-'));
+  const original = process.cwd();
+  try {
+    const entry = join(scratch, 'entry.ts');
+    writeFileSync(entry, "import 'corvidae-no-such-package';\n");
+    process.chdir(scratch);
+    const reason = await rejectionOf(bundleForNode([entry]));
+    return { reason, left: readdirSync(scratch).filter((name) => name !== 'entry.ts') };
+  } finally {
+    process.chdir(original);
+    rmSync(scratch, { recursive: true, force: true });
+  }
+})();
+
 describe('runNodeTests', () => {
+  test('removes its bundle directory when the bundle fails', () => {
+    expect(failedBundle.reason).toBeInstanceOf(Error);
+    expect(failedBundle.left).toEqual([]);
+  });
+
   test('runs two bun:test cases through the Node shim', () => {
     expect(passing.exitCode).toBe(0);
     expect(passing.passCount).toBe(2);

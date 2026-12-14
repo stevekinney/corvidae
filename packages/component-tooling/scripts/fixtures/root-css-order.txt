@@ -157,6 +157,7 @@ src/components/sortable-list/sortable-list.css
 src/components/slider/slider.css
 src/components/source-diff-viewer/source-diff-viewer.css
 src/components/stacked-list-item/stacked-list-item.css
+src/components/stacked-sections/stacked-sections.css
 src/components/stale-region/stale-region.css
 src/components/stack/stack.css
 src/components/spectrogram/spectrogram.css

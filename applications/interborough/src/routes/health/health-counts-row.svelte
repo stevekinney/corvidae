@@ -40,6 +40,7 @@
         label={card.label}
         value={card.value ?? copy.unavailable}
         caption={card.value === null ? copy.unreadable : card.caption}
+        aligned
         attention={card.bad && card.value !== null && card.value !== undefined && card.value > 0}
         data-count={card.key}
       />
@@ -52,6 +53,19 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--cinder-space-4);
+  }
+
+  /* Two counts a row: each is an aligned statistic and takes the row's three lines (label, number,
+   * caption) from the grid, so labels, numbers and captions line up across a row however a label
+   * wraps. */
+  @media (width < 30rem) {
+    .ib-health-counts {
+      row-gap: var(--cinder-space-1);
+    }
+
+    .ib-health-counts > :global(:nth-child(n + 3)) {
+      margin-block-start: var(--cinder-space-4);
+    }
   }
 
   @media (min-width: 30rem) {

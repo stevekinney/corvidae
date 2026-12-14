@@ -206,14 +206,16 @@ describe('the list (rows R10-01 to R10-03)', () => {
     });
     expect(
       [...(wordOf('default-off') ?? [])].map((dot) => dot.getAttribute('data-status-word')),
-    ).toEqual(['Off']);
+    ).toEqual([]);
     expect(
       [...(wordOf('default-calendar') ?? [])].map((dot) => dot.getAttribute('data-status-word')),
     ).toEqual(['Needs setup']);
-    // One dot per row: no second status word.
+    // At most one dot per row, and none on a hook that is off, whose switch says Off.
     for (const id of ['default-on', 'default-off', 'default-pager', 'default-calendar']) {
       const row = [...rows].find((candidate) => candidate.getAttribute('data-hook') === id);
-      expect(row?.querySelectorAll('.cinder-status-dot').length, id).toBe(1);
+      expect(row?.querySelectorAll('.cinder-status-dot').length, id).toBe(
+        id === 'default-off' ? 0 : 1,
+      );
     }
   });
 

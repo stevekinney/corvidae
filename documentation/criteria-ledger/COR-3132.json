@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3132",
+  "branch": "cor-3132",
+  "checkedAt": "8989e01bed27359c09326df8c196df9f69653704",
+  "briefVersion": "a5365c55cbf6",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "codex-delegation.test.ts: refusal, one client/thread/turn, registration, journal, progress, 200-item cap, reviews per approval request, bounded interrupt wait"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "codex-delegation.test.ts one test per row; rows 4 and 8 accepted as proven across two packages (fake gate in operative-codex, pending and canceled review in bureau child-approvals.test.ts)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "codex-delegation.test.ts outcome matrix incl. interrupt never answered with and without a pending review; bureau child-approvals.test.ts review sides"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "child-approvals.test.ts shape, pendingOf, owner rule over HTTP; child-approvals-resumed-call.test.ts proves a call resumed after its tool approval carries parentRunId"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "greps: no bureau or operative import in codex-app-server; no codex literal in bureau src or package.json"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "git diff origin/main -- packages/bureau/src/agent-file.ts is empty"
+    }
+  ]
+}

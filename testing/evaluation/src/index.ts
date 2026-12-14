@@ -172,6 +172,8 @@ export {
 export type { EvaluationRunCase, EvaluationRunRecord, EvaluationRunTrial } from './evaluation-run';
 export { createEvaluator } from './evaluator';
 export type { CreateEvaluatorOptions, Evaluator } from './evaluator';
+export { agentScenarioFixtures, matchesAgentScenario } from './fixtures/agent-scenarios';
+export type { AgentScenario } from './fixtures/agent-scenarios';
 export {
   GATE_DECISIONS,
   GATE_RECORD_SCHEMA_VERSION,

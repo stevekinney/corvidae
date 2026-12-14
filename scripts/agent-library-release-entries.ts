@@ -4,6 +4,9 @@ import backchannelMcp from '../packages/backchannel-mcp/package.json';
 import backchannelSvelte from '../packages/backchannel-svelte/package.json';
 import backchannel from '../packages/backchannel/package.json';
 import bungalow from '../packages/bungalow/package.json';
+import bureauSdk from '../packages/bureau-sdk/package.json';
+import chatgptSignIn from '../packages/chatgpt-sign-in/package.json';
+import codexAppServer from '../packages/codex-app-server/package.json';
 import connectedApps from '../packages/connected-apps/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
 import credentials from '../packages/credentials/package.json';
@@ -27,6 +30,9 @@ export const libraryManifests = {
   'backchannel-mcp': backchannelMcp,
   'backchannel-svelte': backchannelSvelte,
   bungalow,
+  'bureau-sdk': bureauSdk,
+  'chatgpt-sign-in': chatgptSignIn,
+  'codex-app-server': codexAppServer,
   'connected-apps': connectedApps,
   conversationalist,
   credentials,
@@ -49,6 +55,13 @@ export const libraryManifests = {
 export const releaseEntries = {
   hoard: hoard.exports,
   bungalow: bungalow.exports,
+  'bureau-sdk': {
+    '.': bureauSdk.exports['.'],
+    './fetch': bureauSdk.exports['./fetch'],
+    './reviews': bureauSdk.exports['./reviews'],
+  },
+  'chatgpt-sign-in': chatgptSignIn.exports,
+  'codex-app-server': codexAppServer.exports,
   operative: operative.exports,
   'operative-openai': operativeOpenai.exports,
   'operative-openrouter': operativeOpenrouter.exports,
@@ -61,6 +74,7 @@ export const releaseEntries = {
     './client': backchannel.exports['./client'],
     './generator': backchannel.exports['./generator'],
     './internals': backchannel.exports['./internals'],
+    './semantic-events': backchannel.exports['./semantic-events'],
   },
   // `./provider` is a Svelte component with a hand-written declaration, so the manifest's
   // condition object stays as it is.

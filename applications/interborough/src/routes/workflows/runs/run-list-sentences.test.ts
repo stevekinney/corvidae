@@ -154,7 +154,7 @@ describe('run list phone layout', () => {
   test('limits compact spacing to a populated list so first use keeps the shared empty-state gap', () => {
     const source = readFileSync(new URL('./run-list.svelte', import.meta.url), 'utf8');
 
-    expect(source).toContain('.ib-runs:has(.ib-runs__list) {');
+    expect(source).toContain('.ib-runs:has(:global(.ib-runs__list)) {');
     expect(source).toContain('gap: var(--cinder-space-2);');
   });
 });

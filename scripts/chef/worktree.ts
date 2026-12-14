@@ -77,6 +77,12 @@ import {
   readProcessPaths,
 } from '../process-paths.ts';
 import { ancestorsOf } from '../process-table.ts';
+import {
+  createCheckout,
+  LifecycleRefusal,
+  removeCheckout,
+  stopCheckout,
+} from '../worktree/lifecycle.ts';
 import { onDemandObjectReport } from './candidate-preflight.ts';
 import { readLedgerHeads } from './delivery-ledger.ts';
 import { findWorktreeProcesses, ProbeError } from './leftovers.ts';
@@ -326,8 +332,14 @@ export function createWorktree(
 
   const fetch = remoteGit(runner, checkout)('fetch', 'origin', config.defaultBranch);
   if (fetch.code !== 0) throw failure(`git fetch origin ${config.defaultBranch}`, fetch);
-  const add = git(runner, checkout, 'worktree', 'add', '-b', branch, path, base);
-  if (add.code !== 0) throw failure('git worktree add', add);
+  // Worktrunk creates it (plain Git when `wt` is not installed), without its project hooks: the
+  // install below is the bootstrap those hooks would run (`scripts/worktree/lifecycle.ts`).
+  try {
+    createCheckout({ checkout, branch, base, path }, runner);
+  } catch (error) {
+    if (error instanceof LifecycleRefusal) throw new Refusal(error.message);
+    throw error;
+  }
 
   const manifestPath = join(path, 'package.json');
   let manifest: unknown;
@@ -527,6 +539,16 @@ export function removeWorktree(
     );
   }
   let ended: WorkingDirectoryProcess[] = [];
+  // A development host this worktree's Pueue task runs is stopped through that task, once nothing
+  // else refuses the removal; a host started by hand is left alone and refuses it below.
+  if (reasons.length === 0 && !entry.locked) {
+    try {
+      stopCheckout(path, runner);
+    } catch (error) {
+      if (!(error instanceof LifecycleRefusal)) throw error;
+      reasons.push(error.message);
+    }
+  }
   try {
     // Only once nothing else refuses the removal: a refused worktree keeps its processes.
     // Never in a locked worktree: an Agent lock names a live session, so a process inside means
@@ -560,8 +582,12 @@ export function removeWorktree(
       if (unlocked.code !== 0) throw failure('git worktree unlock', unlocked);
       unlockedFrom = entry.lockReason ?? '';
     }
-    const removed = git(runner, checkout, 'worktree', 'remove', path);
-    if (removed.code !== 0) throw failure('git worktree remove', removed);
+    try {
+      removeCheckout({ checkout, path }, runner);
+    } catch (error) {
+      if (error instanceof LifecycleRefusal) throw new Refusal(error.message);
+      throw error;
+    }
     unlockedFrom = undefined;
   } catch (error) {
     // Put the Agent tool's lock back with its reason: a worktree this did not remove keeps what it had.

@@ -71,7 +71,7 @@ describe('the ownership slot', () => {
   });
 
   test.each(['incomplete', 'unknown'] as const)(
-    'a %s cleanup quarantines the slot and nothing in the package clears it',
+    'a %s cleanup quarantines the slot until a matching attestation clears it',
     async (outcome) => {
       const slot = new SessionSlot();
       const first = slot.create(options(SESSION_ID, { cleanup: () => Promise.resolve(outcome) }));

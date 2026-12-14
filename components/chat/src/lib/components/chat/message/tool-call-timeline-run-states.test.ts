@@ -531,7 +531,7 @@ describe('R7: a failed step', () => {
   test('the status is never clipped: a failed row wraps and its status never shrinks', async () => {
     const source = await Bun.file(new URL('./tool-call-timeline.svelte', import.meta.url)).text();
     expect(source).toMatch(
-      /\.chat-tool-call-item\[data-cinder-tool-call-status='failed'\] \.chat-tool-call-row\s*\{\s*flex-wrap:\s*wrap;/u,
+      /\.chat-tool-call-item\[data-cinder-tool-call-status='failed'\]\) \.chat-tool-call-row\s*\{\s*flex-wrap:\s*wrap;/u,
     );
     expect(source).toMatch(
       /\.chat-tool-call-status,\s*\.chat-tool-call-duration\s*\{\s*flex:\s*none;/u,
@@ -559,5 +559,24 @@ describe('R7: a failed step', () => {
       /data-has-repeated-summary='true'\]\s+\.chat-tool-call-summary-tools\s*\{[\s\S]*?grid-column:\s*1;[\s\S]*?grid-row:\s*2;[\s\S]*?flex:\s*none;/su,
     );
     expect(source).toMatch(/\.chat-tool-call-summary-duration\s*\{\s*flex:\s*0 0 auto;/su);
+  });
+});
+
+describe('a time too short to read', () => {
+  test('is not drawn: a call that took under 50 ms says no "0s", one that took a second does', async () => {
+    const quick = render(ToolCallTimeline, {
+      props: { pairs: [done('q1')], describeToolCall, durations: new Map([['q1', 12]]) },
+    });
+    await tick();
+    expect(quick.container.querySelector('.chat-tool-call-summary-duration')).toBeNull();
+    expect(quick.container.querySelector('.chat-tool-call-duration')).toBeNull();
+    cleanup();
+    const slow = render(ToolCallTimeline, {
+      props: { pairs: [done('q2')], describeToolCall, durations: new Map([['q2', 1000]]) },
+    });
+    await tick();
+    expect(slow.container.querySelector('.chat-tool-call-summary-duration')?.textContent).toBe(
+      '1s',
+    );
   });
 });

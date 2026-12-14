@@ -55,6 +55,22 @@ export function segmentCounts(rows: readonly CatalogRow[]): Record<ListSegment, 
 }
 
 /**
+ * The sentence under "No workflows match these filters" (row 60y): when Starts, on a schedule, is
+ * the only thing narrowing the list it says why, and otherwise it points at the segment.
+ */
+export function noMatchDescription(filters: {
+  readonly starts: string;
+  readonly segment: string;
+  readonly search: string;
+}): string {
+  const onlyStarts =
+    filters.starts === 'schedule' && filters.segment === 'all' && filters.search.trim() === '';
+  return onlyStarts
+    ? WORKFLOW_COPY.list.noMatch.scheduleOnly
+    : WORKFLOW_COPY.list.noMatch.description;
+}
+
+/**
  * Whether a workflow starts itself on a schedule. Files carry their saved trigger; code workflows
  * carry schedules only in the engine activity read, so both sources are required for the list's
  * Starts facet.
@@ -98,7 +114,9 @@ function hasBureauRunReceipts(runs: ListRunCounts): runs is WorkflowRunCounts {
 
 /** The two words a row's status column can carry. */
 export type ListStatusWord =
-  typeof WORKFLOW_COPY.list.statusCantLoad | typeof WORKFLOW_COPY.list.statusPaused;
+  | typeof WORKFLOW_COPY.list.statusCantLoad
+  | typeof WORKFLOW_COPY.list.statusPaused
+  | typeof WORKFLOW_COPY.list.statusFailed;
 
 /** What the list shows of one workflow, as Cinder's status-first row says it. */
 export type WorkflowListRow = {
@@ -195,12 +213,10 @@ function lastRunLine(runs: WorkflowRunCounts): LinePart | null {
     case 'completed':
       return { text: WORKFLOW_COPY.list.lastRunDone };
     case 'failed':
-      return {
-        text:
-          runs.last.failedStep === null
-            ? WORKFLOW_COPY.list.lastRunFailed
-            : WORKFLOW_COPY.list.lastRunFailedAtStep(runs.last.failedStep),
-      };
+      // The Failed status word says it failed; the line says only where.
+      return runs.last.failedStep === null
+        ? null
+        : { text: WORKFLOW_COPY.list.lastRunFailedAtStep(runs.last.failedStep) };
     case 'cancelled':
       return { text: WORKFLOW_COPY.list.lastRunCanceled };
     case 'timed-out':
@@ -299,7 +315,13 @@ export function workflowListRow(
         ? WORKFLOW_COPY.list.statusCantLoad
         : segment === 'paused'
           ? WORKFLOW_COPY.list.statusPaused
-          : null,
+          : runs !== null &&
+              runs !== undefined &&
+              hasBureauRunReceipts(runs) &&
+              runs.current === null &&
+              runs.last?.status === 'failed'
+            ? WORKFLOW_COPY.list.statusFailed
+            : null,
     date: rowDate(row.kind, runs, now, zone),
     line: rowLine(row, runs, now),
   };

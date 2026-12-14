@@ -3,6 +3,7 @@ import { writeSync } from 'node:fs';
 import type { ProcessBackend } from '../session/session-types.ts';
 import { attempt, combineOutcomes } from '../session/settle.ts';
 import { createDeferredByteStream } from './deferred-byte-stream.ts';
+import { dropProfile, heldProfile, holdProfile } from './held-profile.ts';
 import {
   assembleHostedProcess,
   createOwnedProcess,
@@ -31,10 +32,13 @@ const writeDescriptor: DescriptorWrite = (descriptor, bytes, offset) =>
  * Nothing is spawned until the session starts the backend.
  */
 export function createPipeProcess(options: PipeProcessOptions): HostedProcess {
+  // No closure below names `options`, which carries the caller's own profile: the copy is the only
+  // reference to the environment this backend keeps, so that `cleanup()` can drop it (CLN-9).
+  const { profile: requestedProfile, loadDevice, writeInput, ...hostOptions } = options;
   // The copy is what is validated and what later spawns, whatever the caller does to its own object.
-  const profile = snapshotProfile(options.profile);
-  validateProcessProfile(profile);
-  const settings = resolveHostSettings(options);
+  const snapshot = snapshotProfile(requestedProfile);
+  validateProcessProfile(snapshot);
+  const settings = resolveHostSettings(hostOptions);
   const acceptsInput = options.acceptsInput === true;
   const owned = createOwnedProcess(settings);
   let startFailure: ProcessStartFailure | undefined;
@@ -51,14 +55,19 @@ export function createPipeProcess(options: PipeProcessOptions): HostedProcess {
   const backend: ProcessBackend = {
     mode: 'pipe',
     acceptsInput,
+    // The helper spawns one process group and mounts nothing; a host that needs either supplies its own backend.
+    supportsMounts: false,
+    enforcedLimits: [],
     start: async () => {
+      const profile = heldProfile(backend);
+      if (profile === undefined) throw new Error('the process was cleaned up and cannot start');
       // The child's input is a pipe this process holds the write end of, not Bun's stdin sink: the
       // sink buffers without a bound the session can see, so a child that never reads would hold
       // half a mebibyte. With the descriptor, the kernel's pipe buffer is the only buffer.
       let pipe: PipePair | undefined;
       if (acceptsInput) {
         try {
-          device = (options.loadDevice ?? loadPipeDevice)();
+          device = (loadDevice ?? loadPipeDevice)();
         } catch (cause) {
           startFailure = new ProcessStartFailure(
             'unsupported-runtime',
@@ -103,7 +112,7 @@ export function createPipeProcess(options: PipeProcessOptions): HostedProcess {
         inputEnd = pipe;
         input = createInputWriter({
           descriptor: pipe.writeFd,
-          write: options.writeInput ?? writeDescriptor,
+          write: writeInput ?? writeDescriptor,
           // A closed reader is an ordinary failure of the write: the child is gone.
           isHungUp: () => false,
         });
@@ -117,6 +126,8 @@ export function createPipeProcess(options: PipeProcessOptions): HostedProcess {
       return input.write(bytes, hold);
     },
     cleanup: async () => {
+      // Nothing spawns after cleanup, so the environment is not kept past it.
+      dropProfile(backend);
       // What is queued is dropped before the child is signaled: whether any of it arrived cannot be
       // known, so the write stays unsettled and the session reports unknown delivery.
       input?.abandon();
@@ -133,6 +144,7 @@ export function createPipeProcess(options: PipeProcessOptions): HostedProcess {
     },
   };
 
+  holdProfile(backend, snapshot);
   return assembleHostedProcess({
     mode: 'pipe',
     backend,

@@ -144,8 +144,6 @@ export const SCHEDULE_COPY = {
       /** The same lines while the page shows old data: no relative time, which would be a claim it cannot keep. */
       nextStale: (day: string): string => `Next ${day}`,
       dueStale: (day: string): string => `Due ${day}`,
-      wontStart: 'won’t start',
-      pausedNext: 'No next run while paused',
       noNext: 'No next run',
       neverRun: 'Never run',
       /** The start of the line while a run is going, in the info tone, then when it started and a link to it. */
@@ -169,11 +167,6 @@ export const SCHEDULE_COPY = {
       undo: 'Undo',
       undoLabel: (when: string): string => `Undo skipping ${when}`,
       now: 'Now',
-      wontStart: 'won’t start',
-      noteCannotLoad: (workflow: string): string => `${workflow} can’t load`,
-      noteDeleted: (workflow: string): string => `${workflow} was deleted`,
-      noteProvider: 'no provider',
-      pausedNote: 'No upcoming runs while the schedule is paused.',
       soFar: (duration: string): string => `${duration} so far`,
       missedTitle: (count: number, since: string): string =>
         count === 1 ? `Missed once on ${since}` : `Missed ${String(count)} times since ${since}`,
@@ -181,6 +174,11 @@ export const SCHEDULE_COPY = {
       missedReason: {
         late: 'Interborough was off',
         'dst-gap': 'The clock skipped this time',
+      },
+      /** Why, as the rest of the band's sentence after "Missed 4 times since Oct 30". */
+      missedBecause: {
+        late: 'while Interborough was off',
+        'dst-gap': 'because the clock skipped this time',
       },
       missedRow: (count: number, reason: string): string =>
         count > 1 ? `Missed ${String(count)} times, ${reason}` : `Missed, ${reason}`,
@@ -196,10 +194,6 @@ export const SCHEDULE_COPY = {
       /** The compact empty state below Now when the schedule has not run. */
       empty: {
         title: 'No runs yet.',
-        blocked: (reasons: string): string => `It won’t start until ${reasons}.`,
-        loads: (workflow: string): string => `${workflow} loads`,
-        workflowBack: 'its workflow is back',
-        providerConnected: 'a provider is connected',
         first: (when: string): string => `The first run starts ${when}.`,
         paused: 'It runs again when the schedule is turned on.',
       },

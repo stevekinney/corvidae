@@ -518,8 +518,10 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     await expect(rows(page)).toHaveCount(3);
     // Each scored row is named by its check; the one that could not check has no score to list (C2-09).
     const scored = (title: string) => rows(page).filter({ hasText: title });
-    await expect(scored('Politeness')).toContainText(/Scorer, .*score 0\.82, version 2/);
-    await expect(scored('Accuracy')).toContainText(/Scorer, .*score 0\.31, version 1/);
+    // "version" and its number are joined by a no-break space, which a pattern sees as written
+    // (a string is normalized, a pattern is not). The agent's name sits between kind and score.
+    await expect(scored('Politeness')).toContainText(/Scorer, .*score 0\.82, version\s2/);
+    await expect(scored('Accuracy')).toContainText(/Scorer, .*score 0\.31, version\s1/);
     const unchecked = scored('Groundedness');
     await expect(unchecked).toContainText("Couldn't check");
     await expect(unchecked).toContainText('Scorer, Tool runner, version 1');

@@ -57,6 +57,14 @@ export const CLASSIFIED_OVERSIZED_IMPLEMENTATION_FILES = [
       'The shared client contract harness intentionally keeps cross-transport behavior assertions in one reusable test-support module.',
   },
   {
+    path: 'src/testing/multi-engine-fencing-scenarios.test-support.ts',
+    classification: 'justified-exception',
+    rationale:
+      'The multi-engine fencing suite is one shared harness that the BunSQLite fixture here and ' +
+      'the Postgres fixture in testing/weft-postgres both run, so every backend executes the same ' +
+      'scenario rows (COR-3053).',
+  },
+  {
     path: 'src/core/engine/state-utilities.ts',
     classification: 'justified-exception',
     rationale:

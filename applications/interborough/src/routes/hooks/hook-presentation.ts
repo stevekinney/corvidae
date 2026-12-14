@@ -20,6 +20,7 @@ import {
   type ListedHook,
 } from '~/src/lib/bureau-hooks.ts';
 import { isNetworkFailure } from '~/src/lib/faults.ts';
+import { nextTryWords } from '~/src/lib/format/next-try.ts';
 import { humanizeName } from '~/src/lib/plugin-presentation.ts';
 import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
 import type { StatusWord } from '~/src/lib/status.ts';
@@ -558,6 +559,23 @@ export function webhookHost(url: string): string {
   }
 }
 
+/**
+ * The address a webhook row can show safely: its destination and query keys identify where it goes,
+ * while query values stay in the editor and the row tooltip. A malformed address stays visible so
+ * the person can correct it.
+ */
+function webhookRowAddress(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.host === '') return url;
+    const query = [...parsed.searchParams.keys()];
+    const suffix = query.length === 0 ? '' : `?${query.map((key) => `${key}=…`).join('&')}`;
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname}${suffix}`;
+  } catch {
+    return url;
+  }
+}
+
 /** The part of a hook a list row's sentence reads. */
 type RowHook = {
   readonly events: readonly string[];
@@ -575,7 +593,7 @@ function rowActionPhrase(action: Hook['action'], fullAddress: boolean): string {
   const row = HOOKS_COPY.row;
   switch (action.type) {
     case 'webhook':
-      return row.webhook(fullAddress ? action.url : webhookHost(action.url));
+      return row.webhook(fullAddress ? action.url : webhookRowAddress(action.url));
     case 'start-workflow':
       return row.startWorkflow(subjectName(action.workflowId));
     case 'notify':
@@ -587,8 +605,8 @@ function rowActionPhrase(action: Hook['action'], fullAddress: boolean): string {
 
 /**
  * A hook as the sentence on line two of its list row: `When a run fails, send a webhook to
- * events.pagerduty.com`. A hook limited to a workflow reads it inside the sentence (`When a run
- * finishes in Triage inbox, notify me`). The row says the host of a webhook; `fullAddress` says all of it.
+ * https://events.pagerduty.com/v2/enqueue?token=…`. A hook limited to a workflow reads it inside the sentence (`When a run
+ * finishes in Triage inbox, notify me`). The row redacts query values; `fullAddress` says all of it.
  */
 export function hookRowSentence(
   hook: RowHook,
@@ -610,10 +628,31 @@ export type HookRowText = {
 };
 
 /**
+ * What line two says of an enabled hook's newest delivery: when the next try is while it is being
+ * retried, or how many tries it made before it gave up (with no next time). Line one's status word
+ * says the state itself (Retrying, Gave up), so line two never repeats it. Nothing otherwise.
+ */
+function deliveryStanding(
+  hook: Pick<ListedHook, 'enabled' | 'lastDelivery'>,
+  now: number,
+): string[] {
+  const last = hook.lastDelivery;
+  if (!hook.enabled || last === null) return [];
+  if (last.status === 'exhausted') {
+    const tries = last.lastAttempt?.number;
+    return tries === undefined ? [] : [HOOKS_COPY.row.gaveUp(tries)];
+  }
+  if (hookStatusWord(hook) === 'Retrying' && last.nextAttemptAt !== null) {
+    return [HOOKS_COPY.row.retrying(nextTryWords(last.nextAttemptAt, now))];
+  }
+  return [];
+}
+
+/**
  * What a hook's list row says. The title is the hook's name, or its sentence when it has none. Line
  * two is the sentence (unless the title is it), then what else the hook is limited to, then, for a
  * hook that is off, when it last delivered, which line one does not say. The parts are joined by
- * commas. The row says the host of a webhook; `fullAddress` says all of it, for the tooltips.
+ * commas. The row redacts webhook query values; `fullAddress` says all of it, for the tooltips.
  */
 export function hookRowText(
   hook: Pick<ListedHook, 'name' | 'events' | 'action' | 'scope' | 'enabled' | 'lastDelivery'> & {
@@ -627,9 +666,11 @@ export function hookRowText(
   // A plugin kind that is missing is said on line two, and nowhere on line one (row R6). It leads
   // the line, so a line the row cuts at two lines never cuts it on a phone.
   const causes = [...new Set(missingEventsOf(hook.problems).map(missingEventCause))];
-  const lead =
-    causes.length === 0 ? sentence : `${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`;
-  const parts = [...causes, ...(hook.name === null ? [] : [lead])];
+  // Then how the newest delivery stands, when a person has something to wait for or act on.
+  const delivery = deliveryStanding(hook, now);
+  const leading = causes.length + delivery.length > 0;
+  const lead = leading ? `${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}` : sentence;
+  const parts = [...causes, ...delivery, ...(hook.name === null ? [] : [lead])];
   if (hook.scope !== null && hook.scope.kind !== 'workflow') {
     parts.push(HOOKS_COPY.row.onlyFor(subjectName(hook.scope.id)));
   }

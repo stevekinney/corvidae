@@ -278,10 +278,11 @@
 </div>
 
 <style>
-  /* Stack frame names and source locations remain readable units on narrow screens. Long frames
-     use this named region's existing horizontal scrolling instead of splitting mid-token. */
+  /* Stack frame names and source locations remain readable units on narrow screens: lines break at
+     spaces first, and only a run with no space in it (the engine's JSON) breaks inside itself, so
+     nothing is cut off at the block's edge and nothing needs a sideways scroll. */
   .ib-run-failure-explanation__stack {
-    overflow-wrap: normal;
+    overflow-wrap: anywhere;
     word-break: normal;
   }
 

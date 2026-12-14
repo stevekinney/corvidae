@@ -397,26 +397,20 @@ describe('the models', () => {
     expect(order()).toEqual(['anthropic/claude-sonnet-5', 'anthropic/claude-haiku-4-5']);
   });
 
-  test('are the one empty state alone with no provider connected: a title, the reason and a button up to Providers', async () => {
-    const { container, findByRole } = open({
+  test('are one plain sentence with no provider connected: no state, no button back up to Providers', async () => {
+    const { container, findByTestId } = open({
       keys: { anthropic: false, openai: false, gemini: false },
     });
-    const empty = await findByRole('group', { name: MODELS_COPY.models.empty.title });
+    const empty = await findByTestId('models-empty');
 
-    expect(empty.textContent).toContain(MODELS_COPY.models.empty.description);
+    expect(empty.textContent?.trim()).toBe(MODELS_COPY.models.empty.description);
     expect(container.querySelector('table')).toBeNull();
-    // No grouped box and no "Models" heading over it (owner report, 2026-11-19).
+    // No grouped box, no "Models" heading and no control over it (owner report, 2026-11-19).
     expect(empty.closest('.cinder-form-section')).toBeNull();
+    expect(within(empty).queryByRole('link')).toBeNull();
+    expect(within(empty).queryByRole('button')).toBeNull();
     expect(container.textContent).not.toContain(MODELS_COPY.models.emptyDescription);
     expect(container.textContent).not.toContain(MODELS_COPY.models.description);
-
-    // A button, never a text link, and it goes to the Providers section of this page.
-    const link = within(empty).getByRole('link', { name: MODELS_COPY.models.empty.action });
-    expect(link.classList.contains('cinder-button')).toBe(true);
-    expect(link.getAttribute('href')).toBe('#ib-models-providers');
-    await fireEvent.click(link);
-    expect(container.ownerDocument.activeElement?.id).toBe('ib-models-providers');
-    expect(router.pathname).toBe('/settings/models');
   });
 
   test('say they could not load right after a connect: the provider stays Connected and the error is in the catalog', async () => {

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'svelte/compiler';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const sourceRoot = resolve(scriptDirectory, '../../../components/cinder/src');
+const sourceRoot = resolve(scriptDirectory, '../../../components/core/src');
 
 type SvelteNode = {
   type?: string;
@@ -188,6 +188,9 @@ async function scan(): Promise<Array<StaticStyleAttributeViolation & { filePath:
   const glob = new Glob('**/*.svelte');
 
   for await (const relativePath of glob.scan({ cwd: sourceRoot })) {
+    // A documentation example is not component source: it ships in no package and the
+    // playground's own policy governs it.
+    if (relativePath.endsWith('.example.svelte')) continue;
     const absolutePath = resolve(sourceRoot, relativePath);
     const source = await Bun.file(absolutePath).text();
 

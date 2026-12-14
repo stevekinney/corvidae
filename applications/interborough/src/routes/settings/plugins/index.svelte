@@ -25,12 +25,7 @@
   );
 </script>
 
-<SettingsFrame
-  title={PLUGINS_COPY.title}
-  intro={PLUGINS_COPY.intro}
-  page="settings-plugins"
-  measure="wide"
->
+<SettingsFrame title={PLUGINS_COPY.title} intro={PLUGINS_COPY.intro} page="settings-plugins">
   {#snippet body({ schema, snapshot })}
     <PluginsBody {plugins} {schema} {snapshot} />
   {/snippet}

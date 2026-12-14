@@ -1,0 +1,129 @@
+{
+  "issue": "COR-3125_COR-3126",
+  "branch": "cor-3125-3126",
+  "checkedAt": "6a18dd83a2615a0b4d47d510d54bce8ef783fc9e",
+  "briefVersion": "fda0e75e0307",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3125 AC1",
+      "status": "met-on-branch",
+      "evidence": "test/responses-contract.test.ts exports test; typecheck"
+    },
+    {
+      "id": "COR-3125 AC2",
+      "status": "met-on-branch",
+      "evidence": "test/responses-contract.test.ts (runProviderContract, runProviderStopContract)"
+    },
+    {
+      "id": "COR-3125 AC3",
+      "status": "met-on-branch",
+      "evidence": "test/responses-turns.test.ts request body, whole and streamed"
+    },
+    {
+      "id": "COR-3125 AC4",
+      "status": "met-on-branch",
+      "evidence": "test/responses-turns.test.ts agent turns"
+    },
+    {
+      "id": "COR-3125 AC5",
+      "status": "met-on-branch",
+      "evidence": "test/responses-turns.test.ts reasoning replay; operative test/responses-reasoning-carry.test.ts"
+    },
+    {
+      "id": "COR-3125 AC6",
+      "status": "met-on-branch",
+      "evidence": "test/responses-turns.test.ts ending rows; stop contract"
+    },
+    {
+      "id": "COR-3125 AC7",
+      "status": "met-on-branch",
+      "evidence": "test/responses-turns.test.ts usage"
+    },
+    {
+      "id": "COR-3125 AC8",
+      "status": "met-on-branch",
+      "evidence": "test/responses-turns.test.ts streaming"
+    },
+    {
+      "id": "COR-3125 AC9",
+      "status": "met-on-branch",
+      "evidence": "test/responses-turns.test.ts malformed-stream matrix"
+    },
+    {
+      "id": "COR-3125 AC10",
+      "status": "met-on-branch",
+      "evidence": "conversationalist test/adapters-openai-responses.test.ts"
+    },
+    {
+      "id": "COR-3125 AC11",
+      "status": "met-on-branch",
+      "evidence": "test/responses-contract.test.ts rows tests"
+    },
+    {
+      "id": "COR-3125 AC12",
+      "status": "met-on-branch",
+      "evidence": "src/runtime-smoke.ts and workerd suite (test:slow passes); workerd count 3 after COR-3126"
+    },
+    {
+      "id": "COR-3126 AC1",
+      "status": "met-on-branch",
+      "evidence": "test/plan-requests.test.ts the token"
+    },
+    {
+      "id": "COR-3126 AC2",
+      "status": "met-on-branch",
+      "evidence": "test/plan-requests.test.ts the plan request"
+    },
+    {
+      "id": "COR-3126 AC3",
+      "status": "met-on-branch",
+      "evidence": "test/plan-contract.test.ts whole call; src/openai-plan-client-typing.test-d.ts"
+    },
+    {
+      "id": "COR-3126 AC4",
+      "status": "met-on-branch",
+      "evidence": "test/plan-requests.test.ts the model list"
+    },
+    {
+      "id": "COR-3126 AC5",
+      "status": "met-on-branch",
+      "evidence": "test/plan-failures.test.ts HTTP rows and in-stream rows"
+    },
+    {
+      "id": "COR-3126 AC6",
+      "status": "met-on-branch",
+      "evidence": "test/plan-failures.test.ts AC6 (injected client, Bun.serve built client) and \"the provider never resends a plan failure (AC6)\": an injected client at the SDK default retries sends a 429 usage limit and a 503 exactly once; red on eeca6ba3 (3 requests)"
+    },
+    {
+      "id": "COR-3126 AC7",
+      "status": "met-on-branch",
+      "evidence": "test/plan-failures.test.ts AC7"
+    },
+    {
+      "id": "COR-3126 AC8",
+      "status": "met-on-branch",
+      "evidence": "test/plan-contract.test.ts and test/plan-requests.test.ts fake refusals; anthropic, gemini, openrouter contract suites pass"
+    },
+    {
+      "id": "COR-3126 AC9",
+      "status": "met-on-branch",
+      "evidence": "test/plan-failures.test.ts failure() serializes error and console per row"
+    },
+    {
+      "id": "COR-3126 AC10",
+      "status": "met-on-branch",
+      "evidence": "git diff 58ac7d6df5..HEAD over the five COR-3125 test files is empty; they pass"
+    },
+    {
+      "id": "COR-3126 AC11",
+      "status": "met-on-branch",
+      "evidence": "grep chatgpt-sign-in packages/operative-openai/package.json finds nothing"
+    },
+    {
+      "id": "COR-3126 AC12",
+      "status": "met-on-branch",
+      "evidence": "src/runtime-smoke.ts plan generate; workerd suite expects 3 requests; test:slow passes"
+    }
+  ]
+}

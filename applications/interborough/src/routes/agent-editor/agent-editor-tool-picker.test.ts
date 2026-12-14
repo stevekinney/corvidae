@@ -17,11 +17,14 @@ import {
   type CatalogToolFixture,
 } from '~/src/lib/bureau-stub.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
+import { toolHeading } from '~/src/routes/capabilities/capability-presentation.ts';
 import { chooseModel } from './agent-editor-model-support.test-support.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 import { AGENT_EDITOR_TOOL_PICKER_COPY } from './agent-editor-tool-picker-copy.ts';
 
 const copy = AGENT_EDITOR_COPY;
+/** What names a tool's checkbox in the picker: its heading, with the identifier shown beside it. */
+const boxName = (name: string): string => toolHeading({ name, title: null });
 let stub: BureauStub | undefined;
 
 beforeEach(() => {
@@ -122,7 +125,7 @@ function chosenNames(): string[] {
 async function pick(view: ReturnType<typeof mountEditor>['view'], names: readonly string[]) {
   await fireEvent.click(await view.findByRole('button', { name: copy.addToolsAction }));
   for (const name of names) {
-    await fireEvent.click(await view.findByRole('checkbox', { name }));
+    await fireEvent.click(await view.findByRole('checkbox', { name: boxName(name) }));
   }
   await fireEvent.click(view.getByRole('button', { name: copy.toolPicker.done }));
 }
@@ -158,7 +161,7 @@ describe('the chosen tools', () => {
     expect(view.queryByRole('button', { name: /^Remove / })).toBeNull();
 
     await fireEvent.click(await view.findByRole('button', { name: copy.addToolsAction }));
-    await fireEvent.click(await view.findByRole('checkbox', { name: 'lookup-order' }));
+    await fireEvent.click(await view.findByRole('checkbox', { name: boxName('lookup-order') }));
     await fireEvent.click(view.getByRole('button', { name: copy.toolPicker.done }));
     expect(chosenNames()).toEqual(['issue-refund']);
   });
@@ -179,11 +182,9 @@ describe('the Add tools picker', () => {
       'saved:github',
       'saved:petstore',
     ]);
-    expect(groups.map((group) => group.querySelector('legend span')?.textContent)).toEqual([
-      'Built in',
-      'github',
-      'petstore',
-    ]);
+    expect(
+      groups.map((group) => group.querySelector('.weft-tool-picker__legend span')?.textContent),
+    ).toEqual(['Built in', 'github', 'petstore']);
     expect(
       groups.map((group) =>
         Array.from(group.querySelectorAll('[data-tool]')).map((row) =>
@@ -218,25 +219,82 @@ describe('the Add tools picker', () => {
     expect(shown()).toEqual(['github__create_issue', 'github__list_repos']);
     expect(view.getByTestId('agent-tool-matches').textContent?.trim()).toBe('0 of 6 tools chosen');
 
+    // The empty state names the term, suggests a shorter one, and clears the search (row 43p).
     await fireEvent.input(search, { target: { value: 'zzz' } });
     expect(shown()).toEqual([]);
     expect(
-      view.getByRole('heading', { level: 3, name: copy.toolPicker.noMatchesTitle }),
+      view.getByRole('heading', { level: 3, name: copy.toolPicker.noMatchesTitle('zzz') }),
     ).not.toBeNull();
-
-    await fireEvent.input(search, { target: { value: '' } });
+    expect(view.getByText(copy.toolPicker.noMatchesDescription)).not.toBeNull();
+    // The search field has its own clear button of the same name; the state's sits after it.
+    const clears = view.getAllByRole('button', { name: copy.toolPicker.clearSearch });
+    expect(clears.length).toBe(2);
+    await fireEvent.click(clears[1]!);
+    expect((search as HTMLInputElement).value).toBe('');
     expect(shown()).toHaveLength(6);
+  });
+
+  test('says what each tool is, its identifier once, how risky it is and where it starts asking (rows 42h to 42j)', async () => {
+    const { view } = mountEditor();
+    await openPicker(view);
+    const row = (name: string) =>
+      document.querySelector<HTMLElement>(`fieldset [data-tool="${name}"]`);
+
+    expect(
+      row('issue-refund')?.querySelector('[data-testid="agent-picker-name"]')?.textContent,
+    ).toBe('issue-refund');
+    expect(
+      row('issue-refund')?.querySelector('[data-testid="agent-picker-risk"]')?.textContent,
+    ).toBe('Changes things');
+    expect(
+      row('issue-refund')?.querySelector('[data-testid="agent-picker-asks"]')?.textContent,
+    ).toBe('Asks: On changes');
+    // A tool that only reads asks Never, and the picker has no select for it: Access owns that.
+    expect(
+      row('lookup-order')?.querySelector('[data-testid="agent-picker-asks"]')?.textContent,
+    ).toBe('Asks: Never');
+    expect(document.querySelector('fieldset [role="combobox"]')).toBeNull();
+    // The title counts the tools on offer.
+    expect(view.getByTestId('agent-tool-total').textContent).toBe(copy.toolPicker.resultCount(6));
+  });
+
+  test('opens every group of a short catalog, and only the first of a long one', async () => {
+    const many: CatalogToolFixture[] = [
+      ...TOOLS,
+      ...Array.from({ length: 36 }, (_, index) => ({
+        name: `petstore__tool_${String(index)}`,
+        description: 'One more.',
+        shortDescription: null,
+      })),
+    ];
+    const { view } = mountEditor(many);
+    const search = await openPicker(view);
+    const shown = (group: string) =>
+      document.querySelectorAll(`fieldset[data-group="${group}"] [data-tool]`).length;
+    expect(shown('built-in')).toBe(3);
+    expect(shown('saved:github')).toBe(0);
+    expect(shown('saved:petstore')).toBe(0);
+
+    await fireEvent.click(
+      document.querySelector<HTMLElement>(
+        'fieldset[data-group="saved:github"] .cinder-collapsible__trigger',
+      )!,
+    );
+    expect(shown('saved:github')).toBe(2);
+    // A search opens the groups it matches.
+    await fireEvent.input(search, { target: { value: 'petstore' } });
+    expect(shown('saved:petstore')).toBe(37);
   });
 
   test('marks a tool that asks first, and shows how many of a source’s tools are chosen', async () => {
     const { view } = mountEditor();
     await openPicker(view);
-    await fireEvent.click(view.getByRole('checkbox', { name: 'github__list_repos' }));
+    await fireEvent.click(view.getByRole('checkbox', { name: boxName('github__list_repos') }));
     const github = document.querySelector<HTMLElement>('fieldset[data-group="saved:github"]');
     if (github === null) throw new Error('expected the github group');
-    expect(github.querySelector('legend')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'github 1 of 2',
-    );
+    expect(
+      github.querySelector('.weft-tool-picker__legend')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('github 1 of 2');
     expect(standingIn(github, 'github__create_issue')).toBe('asks-first');
     expect(standingIn(github, 'github__list_repos')).toBeNull();
   });
@@ -244,10 +302,10 @@ describe('the Add tools picker', () => {
   test('keeps selection in the picker draft until Done, and Cancel leaves the editor unchanged', async () => {
     const { view } = mountEditor();
     await openPicker(view);
-    await fireEvent.click(view.getByRole('checkbox', { name: 'lookup-order' }));
-    expect((view.getByRole('checkbox', { name: 'lookup-order' }) as HTMLInputElement).checked).toBe(
-      true,
-    );
+    await fireEvent.click(view.getByRole('checkbox', { name: boxName('lookup-order') }));
+    expect(
+      (view.getByRole('checkbox', { name: boxName('lookup-order') }) as HTMLInputElement).checked,
+    ).toBe(true);
     expect(chosenNames()).toEqual([]);
     const picker = view.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
     const cancel = Array.from(picker.querySelectorAll('button')).find(
@@ -258,14 +316,14 @@ describe('the Add tools picker', () => {
     expect(chosenNames()).toEqual([]);
 
     await openPicker(view);
-    await fireEvent.click(view.getByRole('checkbox', { name: 'lookup-order' }));
+    await fireEvent.click(view.getByRole('checkbox', { name: boxName('lookup-order') }));
     const reopenedPicker = view.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
     await fireEvent.pointerDown(reopenedPicker);
     await fireEvent.click(reopenedPicker);
     expect(chosenNames()).toEqual([]);
 
     await openPicker(view);
-    await fireEvent.click(view.getByRole('checkbox', { name: 'petstore__get_pet' }));
+    await fireEvent.click(view.getByRole('checkbox', { name: boxName('petstore__get_pet') }));
     await fireEvent.click(view.getByRole('button', { name: copy.toolPicker.done }));
     expect(chosenNames()).toEqual(['petstore__get_pet']);
     expect(view.getByRole('group', { name: /^Tools/ }).textContent).toContain(
@@ -315,7 +373,9 @@ describe('saving the tools', () => {
       target: { value: 'Helper' },
     });
     await fireEvent.click(view.getByRole('button', { name: copy.addToolsAction }));
-    await fireEvent.click(await view.findByRole('checkbox', { name: 'github__list_repos' }));
+    await fireEvent.click(
+      await view.findByRole('checkbox', { name: boxName('github__list_repos') }),
+    );
     await fireEvent.click(view.getByRole('button', { name: copy.toolPicker.done }));
     await chooseModel(view.getByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     await fireEvent.click(view.getByRole('button', { name: copy.createAction }));

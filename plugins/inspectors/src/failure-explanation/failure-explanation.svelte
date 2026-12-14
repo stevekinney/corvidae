@@ -70,7 +70,7 @@
 {#if model !== undefined}
   <Stack gap="var(--cinder-space-3)" data-explanation="root">
     <Text variant="body" data-explanation="summary">{model.summary}</Text>
-    <DescriptionList items={facts} variant="two-column" />
+    <DescriptionList items={facts} variant="two-column" sideBySide />
     <Text variant="body" data-explanation="remediation">
       <strong>{labels.next}.</strong>
       {model.remediation}

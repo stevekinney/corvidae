@@ -60,7 +60,8 @@ Mechanics: [Turborepo stage mechanics](documentation/repository/turborepo-stage-
 
 ## Worktrees and agents
 
-- Each worktree is an isolated checkout; a fresh one runs `bun install --frozen-lockfile` first. Claude Code uses `claude --worktree <name>`; Codex its managed Worktree mode.
+- By hand, `wt switch --create <branch> --base origin/main` installs the worktree ([lifecycle](documentation/repository/worktree-lifecycle.md)); a Claude Code or Codex one runs `bun install --frozen-lockfile` first.
+- Start a dev host only on need: `bun scripts/worktree/dev.ts start|status|logs|stop`.
 - Never copy `.env`, credentials, `node_modules`, caches, or other ignored state between worktrees.
 - Preserve unrelated worktrees and branches; remove only a clean worktree this task created, once its branch is merged or retired. `bun run audit:processes` lists leftover processes; `--kill` stops orphans.
 - Agents never run a bare `git stash` or `git stash pop`: the stash stack is shared by every worktree (`scripts/chef/stash-guard.ts`).

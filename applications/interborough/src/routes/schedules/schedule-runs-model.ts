@@ -14,7 +14,7 @@ import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import type { MissedFire } from '~/src/lib/bureau-schedules.ts';
 import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
 import { pastRows, type PastRowsTruncation } from './past-runs-model.ts';
-import type { RowBlocker, ScheduleRow } from './schedule-row-model.ts';
+import type { ScheduleRow } from './schedule-row-model.ts';
 import { upcomingFires, zoneOffsetMinutes } from './schedule-time.ts';
 
 /** How many upcoming runs the list shows at most. */
@@ -34,8 +34,6 @@ export type UpcomingRow = {
   readonly relative: string;
   /** Whether a person asked to skip it. */
   readonly skipped: boolean;
-  /** The second line of a run that will not start: "won't start, Order refund can't load, no provider". */
-  readonly note: string | undefined;
 };
 
 /** "in 16 hours", or nothing for a run so far off that the relative time says its date, which its row already does. */
@@ -44,29 +42,14 @@ function relativeOf(at: number, now: number): string {
   return text.startsWith('in ') ? text : '';
 }
 
-/** The reasons, said short, on the second line of the run that is due and will not start. */
-function blockerNote(blockers: readonly RowBlocker[]): string {
-  const reasons = blockers.map((blocker) => {
-    switch (blocker.kind) {
-      case 'cannot-load':
-        return SCHEDULE_COPY.detail.runs.noteCannotLoad(blocker.label);
-      case 'deleted':
-        return SCHEDULE_COPY.detail.runs.noteDeleted(blocker.workflowType);
-      case 'provider':
-        return SCHEDULE_COPY.detail.runs.noteProvider;
-    }
-  });
-  return [SCHEDULE_COPY.detail.runs.wontStart, ...reasons].join(', ');
-}
-
 /**
  * The runs a schedule has coming, farthest first. Any of them can be skipped, and a skipped one
- * taken back. An occurrence that is due and will not start says why on a second line, because
- * skipping it still prevents the start once things are fixed.
+ * taken back. A schedule that will not start says why once, in the reasons above its summary line,
+ * so no run repeats them.
  */
 export function upcomingRows(
   schedule: ScheduleSummary,
-  row: Pick<ScheduleRow, 'status' | 'allBlockers'>,
+  row: Pick<ScheduleRow, 'status'>,
   now: number,
 ): readonly UpcomingRow[] {
   if (row.status !== 'active') return [];
@@ -76,15 +59,12 @@ export function upcomingRows(
   const fires = upcomingFires({ ...schedule, status: 'active' }, UPCOMING_RUN_LIMIT, now).filter(
     (fire, index) => index === 0 || fire.at - now <= UPCOMING_HORIZON_MS,
   );
-  const wontStart = row.allBlockers.length > 0;
   return fires
-    .map((fire, index) => ({
+    .map((fire) => ({
       at: fire.at,
       absolute: formatDateTime(fire.at, { dayWords: false, now }),
       relative: relativeOf(fire.at, now),
       skipped: fire.skipped,
-      // Only the run that is due next is said to be held, the one the blockers keep from starting.
-      note: wontStart && index === 0 && !fire.skipped ? blockerNote(row.allBlockers) : undefined,
     }))
     .toReversed();
 }
@@ -171,7 +151,7 @@ export type MissedRow = {
 export type MissedBand = {
   /** "Missed 4 times since Oct 30". */
   readonly title: string;
-  /** "Interborough was off". */
+  /** "while Interborough was off": the rest of the band's sentence. */
   readonly detail: string;
   readonly rows: readonly MissedRow[];
   /** The newest and the oldest fire the band holds, which place it among the rows around it. */
@@ -190,7 +170,9 @@ export function missedBand(missed: readonly MissedFire[], now: number): MissedBa
   const newest = sorted[0]?.occurrence ?? now;
   const oldest = sorted.at(-1)?.occurrence ?? now;
   const count = sorted.reduce((sum, fire) => sum + fire.count, 0);
-  const reasons = [...new Set(sorted.map((fire) => reasonOf(fire.reason)))];
+  const reasons = [
+    ...new Set(sorted.map((fire) => SCHEDULE_COPY.detail.runs.missedBecause[fire.reason])),
+  ];
   return {
     title: SCHEDULE_COPY.detail.runs.missedTitle(
       count,

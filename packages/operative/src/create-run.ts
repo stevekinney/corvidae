@@ -35,6 +35,7 @@ import {
 import type { AgentRunLivenessSnapshot, RunIdentifierSeam, StallWatchdogClock } from './liveness';
 import { createActiveRunLiveness } from './liveness';
 import { executeLoop } from './loop';
+import { observeSemanticExecution, type SemanticEventOptions } from './semantic-events';
 import { toOutputJsonSchema } from './structured-output/response-schema';
 import { createToolboxEventForwarder } from './toolbox-event-forwarding';
 import {
@@ -159,11 +160,8 @@ export interface ActiveRun {
 }
 
 /**
- * Dependencies for the liveness identifier/clock seams (AB-88's Amendment 1,
- * corrected by AB-214's coordinator rulings). Composition-root only — never
- * reached from inside run logic a test would need to replace. Tests inject
- * their own {@link RunIdentifierSeam} and/or clock instead of relying on the
- * process-wide defaults.
+ * Composition dependencies for liveness identity, clocks, and semantic observations.
+ * Tests can supply a {@link RunIdentifierSeam} or clock for deterministic runs.
  */
 export interface CreateActiveRunDependencies {
   identifiers?: RunIdentifierSeam | undefined;
@@ -175,6 +173,8 @@ export interface CreateActiveRunDependencies {
    * here when starting a run.
    */
   owner?: string | undefined;
+  /** Optional metadata observations and delivery for this run. */
+  semanticEvents?: SemanticEventOptions | undefined;
 }
 
 /**
@@ -253,6 +253,7 @@ export function createActiveRun(
         prompt: durable.prompt === undefined ? undefined : snapshotPayload(durable.prompt),
         ...(dependencies?.clock ? { livenessClock: dependencies.clock } : {}),
         ...(dependencies?.owner !== undefined ? { livenessOwner: dependencies.owner } : {}),
+        semanticEvents: dependencies?.semanticEvents,
         ...(durable.emitter
           ? {
               emitter: durable.emitter,
@@ -321,6 +322,9 @@ export function createActiveRun(
   };
 
   const cleanups: (() => void)[] = [];
+  if (dependencies?.semanticEvents !== undefined) {
+    cleanups.push(observeSemanticExecution(emitter, runId, runtime, dependencies.semanticEvents));
+  }
 
   // closed()'s not-required fast path (coordinator ruling, AB-204): until
   // AB-88 ships a `cancellable` snapshot field, in-flight tool executions are

@@ -60,7 +60,7 @@ describe('the chat composer while the server does not answer', () => {
     monitor.reportUnreachable();
 
     await waitFor(() => expect(drawerShown()).toBe(true));
-    expect(drawer()?.textContent).toContain('Your draft is saved here');
+    expect(drawer()?.textContent).toContain('Draft saved here');
     expect(present(view.container, '.chat-input-blocked')).toBe(false);
     expect(composer()?.value).toBe('What did I approve yesterday?');
     expect(send()?.disabled).toBe(true);

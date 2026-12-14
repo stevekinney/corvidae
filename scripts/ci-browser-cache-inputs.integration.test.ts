@@ -7,7 +7,7 @@ import { analyzeSource, isCodeFile, resolveSpecifier } from './affected-tests-gr
 import { discoverWorkspaces } from './affected-tests.ts';
 
 const root = resolve(import.meta.dir, '..');
-const ENSURE_CINDER_GENERATED = 'components/cinder/scripts/ensure-cinder-generated.ts';
+const ENSURE_CINDER_GENERATED = 'components/core/scripts/ensure-cinder-generated.ts';
 const listing = await runWithHangGuard([
   'git',
   '-C',
@@ -150,9 +150,9 @@ describe.each([
         {
           // The helper walks Cinder's `src` and `scripts`, and reads the root `workspaces` and the
           // workspace manifests they list only to find the one named `@lostgradient/cinder`.
-          fingerprint: 'f99a56721b306c8ec8b3647946c265b7763ea3a8bb3127062ea871c11384a74a',
+          fingerprint: '806f9003efd36ba02c6776c3207b2b32a218e19827c523f1499c0e55ae71be5a',
           inputs: [
-            '$TURBO_ROOT$/components/cinder/{src,scripts}/**',
+            '$TURBO_ROOT$/components/core/{src,scripts}/**',
             '$TURBO_ROOT$/package.json',
             '$TURBO_ROOT$/bun.lock',
           ],
@@ -162,7 +162,7 @@ describe.each([
       [
         'packages/process-lease/src/owned-process-lease.ts',
         {
-          fingerprint: '72c042ee3e3f8289aad77b48f89e5d1b6fcaeddce01e59942a10a3b5157c5c06',
+          fingerprint: 'fd8d0ac010580f30d03ef1341ecc92b83eafa223eadcd40f94842c724b85b5c1',
           inputs: [],
         },
       ],
@@ -189,18 +189,17 @@ describe.each([
       for (const input of classification.inputs) expect(inputs).toContain(input);
     }
     if (dynamicRootHelpers.has(ENSURE_CINDER_GENERATED)) {
-      // The Cinder metadata task keys tooling sources and its own manifest. Its transit dependency
-      // keys the tooling manifest. Verify the effective Turbo graph for both suite entrypoints.
+      // The Cinder metadata task keys tooling sources and its own manifest. It reaches the tooling
+      // manifest through the tooling package's transit task (`^transit`, never its own package's,
+      // so an example edit does not reach it). Verify the effective Turbo graph for both suite entrypoints.
       const workspace = job === 'fixtures' ? 'browser-fixtures' : 'interborough';
       const suite = plannedTask(task);
       const metadata = plannedTask(`@lostgradient/${workspace}#metadata`);
       const cinder = plannedTask('@lostgradient/cinder#metadata');
-      const transit = plannedTask('@lostgradient/cinder#transit');
       const tooling = plannedTask('@lostgradient/component-tooling#transit');
       expect(suite.dependencies).toContain(metadata.taskId);
       expect(metadata.dependencies).toContain(cinder.taskId);
-      expect(cinder.dependencies).toContain(transit.taskId);
-      expect(transit.dependencies).toContain(tooling.taskId);
+      expect(cinder.dependencies).toContain(tooling.taskId);
       expect(Object.hasOwn(cinder.inputs, 'package.json')).toBe(true);
       expect(
         Object.hasOwn(
@@ -218,7 +217,7 @@ describe.each([
           /\.test\.[cm]?[jt]s$/u.test(path)
         )
           continue;
-        const input = relative('components/cinder', path).split(sep).join('/');
+        const input = relative('components/core', path).split(sep).join('/');
         expect(Object.hasOwn(cinder.inputs, input), `${path} is absent from Cinder metadata`).toBe(
           true,
         );

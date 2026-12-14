@@ -16,8 +16,24 @@ export type ChatContextReport = {
   readonly maxTokens: number | null;
   /** The count the provider reported for the latest step; `null` when it has not reported one. */
   readonly reportedTokens: number | null;
-  /** What fills the window, one meter each. */
+  /** What fills the window, one segment of the bar each, in order; free capacity follows them. */
   readonly categories: readonly ChatContextCategory[];
+  /**
+   * What the chat's runs have used in all, for the footer; `undefined` leaves the footer out (a
+   * chat that has not run, or a total still being read).
+   */
+  readonly total?: ChatContextTotal | undefined;
+};
+
+/** The footer's figures: the tokens the chat's runs used and what they cost. */
+export type ChatContextTotal = {
+  /** The tokens the chat's runs used in all. */
+  readonly tokens: number;
+  /**
+   * The cost as the host says it, such as `$0.31` or `at least $0.31`; `null` when no run of the
+   * chat was priced, which the footer says in words and never as `$0.00`.
+   */
+  readonly cost: string | null;
 };
 
 /** The words the meter prints; a host translates them. Counts arrive already formatted. */
@@ -34,10 +50,18 @@ export type ChatContextMeterLabels = {
   readonly reported: (tokens: string) => string;
   /** The line shown while the provider has not reported a count. */
   readonly notReported: string;
-  /** The accessible name of the list of parts. */
+  /** The accessible name of the legend. */
   readonly breakdown: string;
-  /** A part's meter name. */
-  readonly category: (name: string, tokens: string) => string;
+  /** The name of the free capacity, the last part of the bar. */
+  readonly free: string;
+  /** A part's name, its tokens and its share of the window as the legend reads them. */
+  readonly category: (name: string, tokens: string, share: string) => string;
+  /** The bar's text alternative: every part, as {@link category} reads it, in order. */
+  readonly barDescription: (parts: readonly string[]) => string;
+  /** A part's share of the window: `<1%` for a part too small to round to a percent. */
+  readonly share: (percent: number, tokens: number) => string;
+  /** The footer: tokens in all and the cost, or why there is none. */
+  readonly total: (tokens: string, cost: string | null) => string;
   /** What stands where the meter would be when the report could not be read. */
   readonly unavailable: string;
   /** The bar's own name. */
@@ -63,7 +87,14 @@ export const DEFAULT_CONTEXT_METER_LABELS: ChatContextMeterLabels = {
   reported: (tokens) => `The provider counted ${tokens} input tokens for the latest step.`,
   notReported: 'The provider has not reported a count for this chat yet.',
   breakdown: 'What fills it',
-  category: (name, tokens) => `${name}: ${tokens} tokens`,
+  free: 'Free',
+  category: (name, tokens, share) => `${name}, ${tokens} tokens, ${share}`,
+  barDescription: (parts) => `What fills the window: ${parts.join('; ')}`,
+  share: (percent, tokens) => (percent === 0 && tokens > 0 ? '<1%' : `${String(percent)}%`),
+  total: (tokens, cost) =>
+    cost === null
+      ? `Used in total: ${tokens} tokens, cost unknown because no price is known for this model`
+      : `Used in total: ${tokens} tokens, ${cost}`,
   unavailable: 'Context window unavailable',
   barLabel: (percent, used) =>
     percent === null ? `Context ${used} tokens` : `Context ${String(percent)}%`,

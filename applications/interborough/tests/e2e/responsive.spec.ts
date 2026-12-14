@@ -164,7 +164,8 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
     /Compatibility says whether|No version of this workflow has run yet/,
   '/workflows/:workflow/runs/:run': /Input and output/,
   // The builder's summary prints the file's trigger and steps; the JSON tab's editor text does not count.
-  '/workflows/new': /In plain words/,
+  // A phone has no builder for a new workflow: it prints the state that says so.
+  '/workflows/new': /In plain words|Workflows are built on a larger screen/,
   '/workflows/:workflow/edit': /In plain words/,
   // The form prints the field's description, which is the long word.
   '/workflows/:workflow/run': /dddddddddd/,
@@ -199,7 +200,8 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
   '/goals/:goal/edit': /Changes apply to future attempts only/,
   // A row's status is what the seeded hook's failed test delivery came to.
   '/hooks': /Retrying|Gave up/,
-  '/hooks/new': /Pick an event to see what this hook does/,
+  // A new hook has no summary box until it has an event: the header's line is what the page prints.
+  '/hooks/new': /Pick an event, then what should happen/,
   // The delivery log lists the test delivery, which `reveal` opens to its tries.
   '/hooks/:hook': /Test event/,
   // This host's engine holds none of the Bureau's own types; the Bureau's host lists them (26-workflows).
@@ -428,15 +430,9 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   },
   '/health/runs': async (page) => {
     const table = page.locator('table.weft-workflows-table');
-    const tag = table.locator('.cinder-badge__label', { hasText: LONG_TAG }).first();
-    await expect(tag).toBeAttached();
-    // The long tag still seeds the desktop overflow check. Stacked rows deliberately omit detail.
-    await expect
-      .poll(async () => {
-        const stacked = (await table.getAttribute('data-cinder-stacked')) !== null;
-        return (await tag.isVisible()) === !stacked;
-      })
-      .toBe(true);
+    // The long tag is shown whole, wrapping inside its chip, at every width (stacked rows too).
+    const tag = table.locator('.weft-workflows-table__tag', { hasText: LONG_TAG }).first();
+    await expect(tag).toBeVisible();
   },
   // The test delivery's line opens to the tries, each of which got no answer from the address.
   '/hooks/:hook': async (page) => {
@@ -970,37 +966,21 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
     expect(fit.headerWhole && fit.headerInside).toBe(true);
     expect(fit.valuesWhole).toBe(true);
 
-    // Every tag is whole, or keeps at least six characters before its ellipsis.
-    const tagReads = await table
-      .locator('tbody .weft-workflows-table__tags .cinder-badge__label')
-      .evaluateAll((labels) =>
-        labels.map((label) => {
-          const text = (label.textContent ?? '').trim();
-          if (label.scrollWidth <= label.clientWidth + 1) return { text, kept: text.length };
-          const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
-          let node = walker.nextNode();
-          while (node !== null && (node.textContent ?? '').trim() === '') node = walker.nextNode();
-          const box = label.getBoundingClientRect();
-          const room = box.right - Number.parseFloat(getComputedStyle(label).fontSize);
-          let kept = 0;
-          if (node !== null) {
-            const raw = node.textContent ?? '';
-            const offset = raw.length - raw.trimStart().length;
-            for (let index = 0; index < text.length; index += 1) {
-              const range = document.createRange();
-              range.setStart(node, offset + index);
-              range.setEnd(node, offset + index + 1);
-              if (range.getBoundingClientRect().right > room) break;
-              kept += 1;
-            }
-          }
-          return { text, kept };
-        }),
-      );
-    for (const { text, kept } of tagReads) {
-      expect(kept, `tag "${text}" keeps ${kept} characters`).toBeGreaterThanOrEqual(
-        Math.min(6, text.length),
-      );
+    // Every tag is whole: it wraps inside its chip, and nothing in it is cut or clipped.
+    const tagReads = await table.locator('tbody .weft-workflows-table__tag').evaluateAll((tags) =>
+      tags.map((tag) => {
+        const cell = tag.closest('th, td') as HTMLElement;
+        return {
+          text: (tag.textContent ?? '').trim(),
+          overflowing: tag.scrollWidth > tag.clientWidth + 1,
+          insideCell: tag.getBoundingClientRect().right <= cell.getBoundingClientRect().right + 1,
+          ellipsis: getComputedStyle(tag).textOverflow === 'ellipsis',
+        };
+      }),
+    );
+    for (const read of tagReads) {
+      expect(read.overflowing || read.ellipsis, `tag "${read.text}" is whole`).toBe(false);
+      expect(read.insideCell, `tag "${read.text}" stays inside its cell`).toBe(true);
     }
 
     const times = table.locator('tbody .weft-workflows-table__time');
@@ -1011,47 +991,34 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
       expect(title).toMatch(/Created \d{4}-\d{2}-\d{2}T/);
     }
 
-    // Type shows enough of its text that two runs of different types never read the same.
+    // Each row leads with the workflow's name, whole, and shows its run identifier whole beside it
+    // as secondary monospace text (never cut in the middle).
     const typeColumn = headers.indexOf('Type');
+    const idColumn = headers.indexOf('Workflow ID');
     expect(typeColumn).toBeGreaterThanOrEqual(0);
-    const shown = await table.locator('tbody tr').evaluateAll((rows, column) => {
-      return rows.map((row) => {
-        const text = row.children[column]?.querySelector<HTMLElement>('.cinder-table__cell-text');
-        if (text === null || text === undefined) return { full: '', visible: '' };
-        const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
-        let node = walker.nextNode();
-        while (node !== null && (node.textContent ?? '').trim() === '') node = walker.nextNode();
-        const full = (node?.textContent ?? '').trim();
-        if (node === null || text.scrollWidth <= text.clientWidth) return { full, visible: full };
-        // A character is shown when it ends inside the box, less room for the ellipsis.
-        const box = text.getBoundingClientRect();
-        const room = box.right - Number.parseFloat(getComputedStyle(text).fontSize);
-        const characters = (node.textContent ?? '').trimStart();
-        const offset = (node.textContent ?? '').length - characters.length;
-        let count = 0;
-        for (let index = 0; index < full.length; index += 1) {
-          const range = document.createRange();
-          range.setStart(node, offset + index);
-          range.setEnd(node, offset + index + 1);
-          if (range.getBoundingClientRect().right > room) break;
-          count += 1;
-        }
-        return { full, visible: `${full.slice(0, count)}…` };
-      });
-    }, typeColumn);
-    expect(shown.length).toBeGreaterThan(0);
-    for (const { full, visible } of shown) {
-      const kept = visible.endsWith('…') && visible !== full ? visible.length - 1 : visible.length;
-      expect(kept, `type "${full}" shows "${visible}"`).toBeGreaterThanOrEqual(
-        Math.min(6, full.length),
-      );
+    expect(typeColumn).toBeLessThan(idColumn);
+    const reads = await table.locator('tbody tr').evaluateAll((rows) =>
+      rows.map((row) => {
+        const link = row.querySelector<HTMLElement>('.weft-workflows-table__run-link');
+        const id = row.querySelector<HTMLElement>('.weft-workflows-table__id');
+        return {
+          name: (link?.textContent ?? '').trim(),
+          nameWhole: link !== null && link.scrollWidth <= link.clientWidth + 1,
+          nameFamily: link === null ? '' : getComputedStyle(link).fontFamily,
+          id: (id?.textContent ?? '').trim(),
+          idWhole: id !== null && id.scrollWidth <= id.clientWidth + 1,
+          idFamily: id === null ? '' : getComputedStyle(id).fontFamily,
+          idCut: (id?.textContent ?? '').includes('…'),
+        };
+      }),
+    );
+    expect(reads.length).toBeGreaterThan(0);
+    for (const read of reads) {
+      expect(read.name, 'a row leads with its workflow name').not.toBe('');
+      expect(read.nameWhole, `name "${read.name}" is whole`).toBe(true);
+      expect(read.idWhole && !read.idCut, `id "${read.id}" is whole`).toBe(true);
+      expect(read.idFamily, 'the identifier is monospace').not.toBe(read.nameFamily);
     }
-    const visibleByType = new Map<string, string>();
-    for (const { full, visible } of shown) visibleByType.set(full, visible);
-    expect(
-      new Set(visibleByType.values()).size,
-      `Type shows ${JSON.stringify([...visibleByType])}`,
-    ).toBe(visibleByType.size);
 
     // The shortened revision is one line in its column.
     const revision = table.locator('.weft-workflows-table__revision').first();
@@ -1278,15 +1245,21 @@ for (const width of [320, 375]) {
   });
 }
 
-test('the scoped engine workflow table keeps its table layout and header at 320 pixels', async ({
+test('the scoped engine workflow table stacks its runs at 320 pixels, with no sideways scroll and no selection box', async ({
   page,
 }) => {
   await settle(page, '/workflows/:workflow/runs', 320);
   const table = page.locator('table.weft-workflows-table');
   await expect(table).toBeVisible();
-  expect(await table.evaluate((element) => getComputedStyle(element).display)).toBe('table');
-  await expect(table.locator('thead th', { hasText: 'Status' })).toBeVisible();
-  await expect(table.locator('thead th', { hasText: 'Workflow ID' })).toBeVisible();
+  // A phone shows each run as stacked lines, the name first, and no row selection (no bulk action there).
+  expect(await table.evaluate((element) => getComputedStyle(element).display)).not.toBe('table');
+  await expect(table.getByRole('checkbox')).toHaveCount(0);
+  await expect(table.locator('tbody .weft-workflows-table__run-link').first()).toBeVisible();
+  const scroller = page.locator('.cinder-table-scroll');
+  expect(await scroller.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+    true,
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 // The names do not depend on the seed's values, only the addresses do.

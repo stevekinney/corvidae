@@ -20,12 +20,12 @@ describe('the reasons a schedule will not start', () => {
   test('a workflow that cannot load names its file problem and links to the workflow', () => {
     const view = renderBlockers(
       [{ kind: 'cannot-load', workflowType: 'order-refund', label: 'Order refund' }],
-      new Map([['order-refund', 'order-refund.json line 12']]),
+      new Map([['order-refund', 'order-refund.json, line 12']]),
     );
     const list = view.getByRole('list', { name: 'Why this schedule will not start' });
     expect(list.id).toBe('why');
     expect(view.getByText('Order refund can’t load')).not.toBeNull();
-    expect(view.getByText('order-refund.json line 12')).not.toBeNull();
+    expect(view.getByText('order-refund.json, line 12')).not.toBeNull();
     expect(view.getByRole('link', { name: 'Open workflow' }).getAttribute('href')).toBe(
       router.href(workflowEditPath('order-refund')),
     );

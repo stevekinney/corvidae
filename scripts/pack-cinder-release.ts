@@ -7,8 +7,8 @@ import { parseArgs } from 'node:util';
 import ts from 'typescript';
 import { z } from 'zod';
 import chatManifest from '../components/chat/package.json';
-import cinderManifest from '../components/cinder/package.json';
-import { ensureCinderGenerated } from '../components/cinder/scripts/ensure-cinder-generated.ts';
+import cinderManifest from '../components/core/package.json';
+import { ensureCinderGenerated } from '../components/core/scripts/ensure-cinder-generated.ts';
 import editorManifest from '../components/editor/package.json';
 import repositoryManifest from '../package.json';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
@@ -18,10 +18,12 @@ import {
   emitLibrary,
   exportConditionTargets,
   importTargets,
+  isExampleDirectory,
   libraryImports,
   librarySideEffect,
   missingTargets,
   releaseExportTarget,
+  releaseWorkspaceDirectories,
   sourceConditionViolations,
   type ExportTarget,
 } from './cinder-release-library.ts';
@@ -250,7 +252,7 @@ if (
   );
 }
 const isCinder = name === 'cinder';
-const workspaceDirectory = `components/${name}`;
+const workspaceDirectory = releaseWorkspaceDirectories[name];
 const workspaceRoot = join(repositoryRoot, workspaceDirectory);
 const manifests = { cinder: cinderManifest, editor: editorManifest, chat: chatManifest };
 const sourceManifest = manifests[name];
@@ -283,7 +285,7 @@ if (!isCinder) {
   }
 }
 
-const cinderWorkspace = join(repositoryRoot, 'components/cinder');
+const cinderWorkspace = join(repositoryRoot, 'components/core');
 await ensureCinderGenerated({ stdout: 2 });
 await $`bun run types 1>&2`.cwd(cinderWorkspace);
 if (!isCinder) {
@@ -316,7 +318,7 @@ try {
   for (const directory of ['src', '.types', '.metadata']) {
     await cp(join(workspaceRoot, directory), join(stage, directory), {
       recursive: true,
-      filter: (path) => !testOnly.test(path),
+      filter: (path) => !testOnly.test(path) && !isExampleDirectory(relative(workspaceRoot, path)),
     });
   }
   await stageSchemas(stage);

@@ -1,6 +1,5 @@
 import { type Storage } from '@lostgradient/storage';
 import { KEYS } from '../../storage/keys.ts';
-import { decode } from '../codec.ts';
 import { isWorkflowLogEntry } from '../event-log-shared.ts';
 import type {
   Checkpoint,
@@ -9,6 +8,7 @@ import type {
 } from '../types.ts';
 import { WORKER_REPLAY_SIGNATURE_FORMAT } from '../types/checkpoint.ts';
 import { isUpstreamHttpFailure } from '../upstream-http-failure.ts';
+import { decodeStoredEventRow } from './stored-record-decode.ts';
 
 export const CHECKPOINT_REPLAY_PAYLOAD_KEY = '__weftCheckpointReplay';
 
@@ -108,8 +108,8 @@ export async function hydrateCheckpointReplayState(
     replayPayloads.push(compactedReplayPayload);
   }
 
-  for await (const [, entryBytes] of storage.scan(KEYS.eventPrefix(workflowId))) {
-    const decoded = decode(entryBytes);
+  for await (const [entryKey, entryBytes] of storage.scan(KEYS.eventPrefix(workflowId))) {
+    const decoded = decodeStoredEventRow(entryKey, entryBytes);
     if (!isWorkflowLogEntry(decoded)) continue;
     const entry = decoded;
     // Only a checkpoint's own event carries a checkpoint step. Other events can carry a `step` of
@@ -339,9 +339,10 @@ async function readCompactedCheckpointReplayPayload(
   storage: Storage,
   workflowId: string,
 ): Promise<CheckpointReplayPayload | undefined> {
-  const watermarkBytes = await storage.get(KEYS.eventWatermark(workflowId));
+  const watermarkKey = KEYS.eventWatermark(workflowId);
+  const watermarkBytes = await storage.get(watermarkKey);
   if (watermarkBytes === null) return undefined;
-  const watermark = decode(watermarkBytes);
+  const watermark = decodeStoredEventRow(watermarkKey, watermarkBytes);
   if (!isRecord(watermark)) return undefined;
   const replayPayload = watermark['checkpointReplay'];
   return isRecord(replayPayload) ? readCheckpointReplayPayloadRecord(replayPayload) : undefined;

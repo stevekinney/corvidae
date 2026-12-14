@@ -25,6 +25,7 @@ import {
 } from './session-authority';
 import type { DiagnosticSink } from './bureau-types/options';
 import { ContextArchivedError } from './bureau-errors';
+import { RUNNER_STATE_METADATA_KEY } from './external-runner-agent';
 
 const BUREAU_AGENT_NAME = 'bureau';
 const SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS = 3;
@@ -189,6 +190,9 @@ const LAST_RUN_MARKER_KEYS = [
   'lastFinishReason',
   'lastError',
   'lastRunEndReason',
+  // COR-3134 — the state an external agent's turn left belongs to the turn that holds the marker:
+  // a stalled turn that ends after a newer one started must not put its older state over it.
+  RUNNER_STATE_METADATA_KEY,
 ] as const;
 
 /**

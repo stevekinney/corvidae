@@ -42,7 +42,7 @@
 
 /* The outlet is the one place a page is padded: a route adds none of its own, so padding never
  * doubles. `data-width` comes from the route's kind of page in `views.ts`
- * (`route-outlet.svelte`) and centres a reading page in Cinder's reading column; every page has the
+ * (`route-outlet.svelte`) and bounds a reading page to Cinder's reading column at the leading gutter, the same left edge as a list; every page has the
  * one density. The column is built from padding
  * rather than a max width on the children, so a page root keeps its own layout (the chat is
  * a column with a definite height) and a dialog or popover inside is never constrained.
@@ -74,9 +74,9 @@
 }
 
 .weft-shell-outlet[data-width='reading'] {
-  padding-inline: max(
+  padding-inline-end: max(
     var(--weft-outlet-gutter),
-    calc((100% - var(--weft-outlet-reading-width)) / 2)
+    calc(100% - var(--weft-outlet-reading-width) - var(--weft-outlet-gutter))
   );
 }
 
@@ -366,6 +366,12 @@
   }
 
   .weft-shell-search-trigger__kbd {
+    display: none;
+  }
+
+  /* A page named by a title switcher (an open chat) gives the title the bar's room: the search
+   * icon moves into the quick settings menu (`topbar.svelte`, `quick-settings.svelte`). */
+  .weft-shell-topbar[data-titled] .weft-shell-search-trigger {
     display: none;
   }
 

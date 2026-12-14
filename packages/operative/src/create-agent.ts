@@ -1220,11 +1220,10 @@ export function createAgent(options: CreateAgentOptions): StandaloneAgent<unknow
       // snapshot reporting `owner: undefined` regardless of the supplied
       // principal, contradicting the promised branch-independent attribution.
       const runOptions = buildRunOptions(input, context);
-      const activeRun = createActiveRun(
-        runOptions,
-        undefined,
-        runOptions.principal !== undefined ? { owner: runOptions.principal } : undefined,
-      );
+      const activeRun = createActiveRun(runOptions, undefined, {
+        owner: runOptions.principal,
+        semanticEvents: context?.semanticEvents,
+      });
       return createAgentRun<unknown, boolean>(activeRun, {
         hasOutput: output !== undefined,
         // AB-50 — opt-in: only present when the caller supplied one.

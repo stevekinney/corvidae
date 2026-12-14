@@ -295,6 +295,7 @@ import { createReviewDecisionRecords } from './review-decision-record';
 import { createResolvedReviewStore } from './resolved-review-record';
 import { type SecretAnswerAuditEntry, secretResolverOf } from './secret-answers';
 import { createRunHumanWaits } from './run-human-waits';
+import { CHILD_APPROVAL_CLOSING_ACTOR, createChildApprovals } from './child-approvals';
 import { createWorkflowReviewWaits } from './workflow-review-waits';
 import { createChatSpendLedger } from './chat-spend-ledger';
 import { SESSION_INPUT_DELIVERY_RETENTION_MS } from './session-input-durability';
@@ -332,6 +333,7 @@ import { purgeChatLedgerEntries } from './chat-ledger-purge';
 import { createNotifications } from './notifications/create-notifications';
 import { createContexts } from './contexts/create-contexts';
 import { createTasks } from './tasks/create-tasks';
+import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
 import { createReviews } from './reviews/create-reviews';
 import { createSchedules } from './schedules/create-schedules';
@@ -584,6 +586,9 @@ function validateBureauConstructionOptions<const D extends AgentDefinitions>(
   validateLogsMaximumLinesPerRun(options.logs?.maximumLinesPerRun, toBadRequest);
   validateChildrenOption(options.children, toBadRequest);
   assertMemoryTenantIsStable(options);
+  if (options.execution !== undefined && !options.id?.trim()) {
+    toBadRequest('A selected execution driver requires a stable Bureau id');
+  }
   // `bureau` is the Bureau-wide default agent on the session path, so a catalog entry with that
   // name would be shadowed there and run under another name through `bureau.run()`.
   if (options.agents !== undefined && Object.hasOwn(options.agents, BUREAU_AGENT_NAME)) {
@@ -1170,7 +1175,9 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       onScheduledFireSettled: async (settlement) => {
         const handler = await scheduledFireSettledHandler.promise;
-        await handler(settlement);
+        // The engine dispatches terminal events without awaiting their listeners.
+        // Track the task write so it can finish before Bureau closes its storage.
+        await catalogSettlements.commit(() => handler(settlement));
       },
       onScheduledSessionKnown: async (session) => {
         const handler = await scheduledSessionKnownHandler.promise;
@@ -1979,6 +1986,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     get workflowReviewWaits() {
       return workflowReviewWaits;
     },
+    get childApprovals() {
+      return childApprovals;
+    },
     get childTopologyStore() {
       return childTopologyStore;
     },
@@ -2541,6 +2551,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     deliverHumanWaitDecision,
     signalSession,
     submitSessionInput,
+    readRunInputReceipt,
     retractSessionInput,
     forgetSessionGrants,
   } = createSessionInputAdmission<D>(core, peers);
@@ -3249,6 +3260,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         : createFileAgentRuntime({
             files: createAgentFileCatalog({
               source: options.agentSource,
+              codexFileAgent: options.codexFileAgent,
               reservedIdentifiers: new Set(Object.keys(agentsSnapshot)),
               tools: agentToolCatalog,
               bureauToolNames,
@@ -3814,14 +3826,14 @@ async function constructBureau<const D extends AgentDefinitions>(
             const session = await runtime.sessionStore?.load(sessionId);
             return session?.incarnation;
           },
-          liveRunIds: async (sessionId, incarnation) => {
+          liveRunIds: async (sessionId, incarnation, runId) => {
             const steeringKv = durableSteeringStore();
             if (steeringKv !== undefined) {
               await enqueueSteering(sessionId, () =>
                 catchUpSteering(steeringKv, sessionId, incarnation),
               );
             }
-            return liveSessionRunIdsEverywhere(sessionId, incarnation);
+            return liveSessionRunIdsEverywhere(sessionId, incarnation, runId);
           },
           mailboxOf: tryGetSessionInputMailbox,
           isClosed: isSessionInputClosed,
@@ -4808,6 +4820,53 @@ async function constructBureau<const D extends AgentDefinitions>(
     diagnose,
   });
 
+  // The approvals a child run that is not an Operative agent puts to a person: each is a human-wait
+  // review of the parent run, held only while its tool call waits in this process.
+  const childApprovals = createChildApprovals({
+    now: runtimeServices.clock.now,
+    parentOf: (runId) => {
+      const run = store.getRun(runId);
+      const sessionId = run === undefined ? '' : getRunSessionIdentifier(run);
+      return {
+        ...(sessionId === '' ? {} : { sessionId }),
+        agentName: runAttribution.get(runId)?.agentName,
+      };
+    },
+    ownerOf: ownerForRecord,
+    announce: (review, owner) => {
+      emitter.dispatch(
+        new ReviewRequestedEvent(review.id, review.runId, owner, 'human-wait', {
+          signalName: review.signalName,
+        }),
+      );
+    },
+    recordDecision: async (review, decision, principal, reason) => {
+      // COR-1622: a close follows the request it closes in the history.
+      await fireReviewSeeds.pending(review.runId);
+      const audit = buildReviewDecisionAuditRecord(
+        review,
+        decision,
+        principal,
+        reason,
+        [],
+        undefined,
+        await ownerForRecord(review.runId),
+      );
+      await auditTrailInstance?.record(audit);
+      await recordResolvedReviewBestEffort(audit);
+      if (decision === 'approve') {
+        emitter.dispatch(new ReviewApprovedEvent(review.id, review.runId, principal, review.kind));
+      } else if (decision === 'reject') {
+        emitter.dispatch(new ReviewRejectedEvent(review.id, review.runId, principal, review.kind));
+      } else {
+        emitter.dispatch(new ReviewDeniedEvent(review.id, review.runId, principal, review.kind));
+      }
+    },
+    recordClosed: (review) =>
+      recordReviewStatusTransition(review, 'canceled', CHILD_APPROVAL_CLOSING_ACTOR),
+    createError: (message, code) => new BureauError(message, code),
+  });
+
   const { planChildRun, startChildRun, startGoalAttemptRun, startWorkflowStepRun } =
     createCatalogDispatcher({
       workspace,
@@ -5020,7 +5079,11 @@ async function constructBureau<const D extends AgentDefinitions>(
     },
     listSessionReviews: listPendingReviews,
     mayRemember: grantLoosensReview,
-    listRunHumanWaits: () => [...runHumanWaits.list(), ...workflowReviewWaits.list()],
+    listRunHumanWaits: () => [
+      ...runHumanWaits.list(),
+      ...workflowReviewWaits.list(),
+      ...childApprovals.list(),
+    ],
     get: getReview,
     pendingOf: pendingReviewsOfRun,
     resolve: resolveAnyReview,
@@ -5252,6 +5315,20 @@ async function constructBureau<const D extends AgentDefinitions>(
     ownerOf: ({ runId, detail }) => ownerOf({ kind: 'audit', runId, detail }),
     refusal: (message, code) => new BureauError(message, code),
   });
+  const durable = runtime.durable;
+  const execution =
+    options.execution?.(bureauId) ??
+    createWeftExecutionDriver({
+      scope: bureauId,
+      tasks: bureauTasks,
+      submitInput: submitSessionInput,
+      readInputReceipt: readRunInputReceipt,
+      inputSupported: sessionInputSettlement !== undefined,
+      readResult:
+        durable === undefined
+          ? undefined
+          : (runId) => readDurableRunResult(durable, runId, { runtime: runtimeServices }),
+    });
 
   const bureau: Bureau<D> = {
     workspaceBinding: workspace,
@@ -5275,6 +5352,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     schedules,
     contexts,
     tasks: bureauTasks,
+    execution,
     audit,
     notifications: notificationsComposition.notifications,
     internals: {
@@ -5437,6 +5515,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     // agent names a caller may pass.
     children: childTopology.children as BureauChildren<AgentNames<D>>,
     peerCalls,
+    childApprovals: childApprovals.gate,
     // COR-1707: a goal's history is the `goal` owner of the history the Bureau serves.
     goals: {
       ...goalsComposition.goals,

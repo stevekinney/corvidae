@@ -95,7 +95,10 @@ test.describe('what each schedule starts', () => {
       await expect(row(page, id)).toHaveAttribute('data-kind', 'agent-run');
       // What it is called, the kind first, and how often in words; never the identifier.
       await expect(row(page, id)).toContainText(SEEDED_DESCRIPTION);
-      await expect(row(page, id)).toContainText('Workflow, Chat with an agent');
+      // A desktop line two says the kind first; a phone's opens with the workflow's name.
+      await expect(row(page, id)).toContainText(
+        width < 640 ? 'Chat with an agent' : 'Workflow, Chat with an agent',
+      );
       await expect(row(page, id)).toContainText(/every day at/i);
       await expect(row(page, id)).not.toContainText(id);
       const link = row(page, id).getByRole('link', { name: SEEDED_DESCRIPTION });

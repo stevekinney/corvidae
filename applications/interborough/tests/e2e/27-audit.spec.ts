@@ -9,6 +9,7 @@ import type { Page } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
 import { assertedWidths } from './asserted-widths.ts';
+import { chooseAuditFilter, expectAuditFilter } from './audit-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -30,8 +31,8 @@ for (const width of WIDTHS) {
     await checkA11y(`audit — the log at ${width}px`);
 
     // The action reaches the Bureau as the types of one kind, and is held in the address.
-    await page.getByLabel(AUDIT_COPY.actionLabel, { exact: true }).click();
-    await page.getByRole('option', { name: 'Started', exact: true }).click();
+    // At a desktop width it is the row's select; on a phone it is the Filter sheet's radio.
+    await chooseAuditFilter(page, AUDIT_COPY.actionLabel, 'Started');
     await expect(page).toHaveURL(/action=started/);
     await expect(events(page).first()).toBeVisible();
     await expect(events(page).filter({ hasNotText: /Started|Server started/ })).toHaveCount(0);
@@ -76,29 +77,41 @@ test.describe('/health/audit compact controls on touch', () => {
       await resizeAndSettle(page, { width, height: width === 320 ? 640 : 667 });
       await page.goto('/health/audit');
       await expect(events(page).first()).toBeVisible();
-      for (const label of [
-        'Section',
-        AUDIT_COPY.actorLabel,
-        AUDIT_COPY.periodLabel,
-        AUDIT_COPY.actionLabel,
+      // On a phone Who, the period and the action are in the Filter sheet, so the page's own
+      // controls are the Health section select, the Filter button and Export, besides the search.
+      const section = page.getByRole('combobox', { name: 'Section', exact: true });
+      const sectionGeometry = await section.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const hit = getComputedStyle(element, '::before');
+        const top = Number.parseFloat(hit.top);
+        const bottom = Number.parseFloat(hit.bottom);
+        return {
+          height: bounds.height,
+          target: bounds.height - top - bottom,
+          reaches:
+            document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top - 5) === element,
+        };
+      });
+      expect(sectionGeometry.height).toBeGreaterThanOrEqual(31);
+      expect(sectionGeometry.height).toBeLessThanOrEqual(33);
+      expect(sectionGeometry.target).toBeGreaterThanOrEqual(44);
+      expect(sectionGeometry.reaches).toBe(true);
+      // The Filter button and Export are buttons: each paints at its own height and reaches 44px
+      // with its hit region.
+      for (const button of [
+        page.locator('main').getByRole('button', { name: /^Filter/ }),
+        page.getByRole('button', { name: AUDIT_COPY.exportAction }),
       ]) {
-        const control = page.getByRole('combobox', { name: label, exact: true });
-        const geometry = await control.evaluate((element) => {
+        const target = await button.evaluate((element) => {
           const bounds = element.getBoundingClientRect();
           const hit = getComputedStyle(element, '::before');
           const top = Number.parseFloat(hit.top);
           const bottom = Number.parseFloat(hit.bottom);
-          return {
-            height: bounds.height,
-            target: bounds.height - top - bottom,
-            reaches:
-              document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top - 5) === element,
-          };
+          return (
+            bounds.height - (Number.isNaN(top) ? 0 : top) - (Number.isNaN(bottom) ? 0 : bottom)
+          );
         });
-        expect(geometry.height).toBeGreaterThanOrEqual(31);
-        expect(geometry.height).toBeLessThanOrEqual(33);
-        expect(geometry.target).toBeGreaterThanOrEqual(44);
-        expect(geometry.reaches).toBe(true);
+        expect(target).toBeGreaterThanOrEqual(44);
       }
       const search = page.getByRole('searchbox', { name: AUDIT_COPY.textLabel });
       const searchFace = page.locator('.ib-audit__search');
@@ -162,33 +175,13 @@ test.describe('/health/audit compact controls on touch', () => {
       await page.keyboard.type('probe');
       await expect(search).toHaveValue('probe');
       await search.fill('');
-      await page.getByRole('combobox', { name: AUDIT_COPY.actionLabel, exact: true }).focus();
-      await page.keyboard.press('ArrowDown');
-      await expect(
-        page.getByRole('combobox', { name: AUDIT_COPY.actionLabel, exact: true }),
-      ).toHaveAttribute('aria-expanded', 'true');
-      await expect(page.getByRole('option', { name: 'Started', exact: true })).toBeVisible();
-      await page.getByRole('option', { name: 'Started', exact: true }).click();
+      // The action is chosen in the Filter sheet, held in the address, and cleared the same way.
+      await chooseAuditFilter(page, AUDIT_COPY.actionLabel, 'Started');
       await expect(page).toHaveURL(/action=started/);
-      const action = page.getByRole('combobox', { name: AUDIT_COPY.actionLabel, exact: true });
-      await action.focus();
-      await expect(action).toBeFocused();
-      await page.keyboard.press('ArrowDown');
-      const started = page.getByRole('option', { name: 'Started', exact: true });
-      await expect(action).toHaveAttribute('aria-expanded', 'true');
-      await expect(started).toBeVisible();
-      await expect(started).toHaveAttribute('aria-selected', 'true');
-      const startedId = await started.getAttribute('id');
-      if (startedId === null) throw new Error('Started action option has no id');
-      await expect(action).toHaveAttribute('aria-activedescendant', startedId);
-      await page.keyboard.press('Home');
-      const anyAction = page.getByRole('option', { name: 'Any action', exact: true });
-      const anyActionId = await anyAction.getAttribute('id');
-      if (anyActionId === null) throw new Error('Any action option has no id');
-      await expect(action).toHaveAttribute('aria-activedescendant', anyActionId);
-      await page.keyboard.press('Enter');
-      await expect(action).toHaveText('Any action');
+      await expectAuditFilter(page, AUDIT_COPY.actionLabel, 'Started');
+      await chooseAuditFilter(page, AUDIT_COPY.actionLabel, 'Any action');
       await expect(page).not.toHaveURL(/action=/);
+      await expectAuditFilter(page, AUDIT_COPY.actionLabel, 'Any action');
     });
   }
 });

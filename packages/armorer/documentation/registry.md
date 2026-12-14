@@ -224,7 +224,7 @@ Available middleware in `armorer`:
 Testing agentic systems is easier with mock tools and test registries from `armorer`.
 
 ```typescript
-import { createMockTool, createTestRegistry } from 'armorer';
+import { createMockTool, createTestRegistry } from 'armorer/testing';
 
 // Create a mock tool with canned responses
 const weatherMock = createMockTool({ name: 'get_weather' });

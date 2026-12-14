@@ -71,38 +71,57 @@ for (const width of WIDTHS) {
     const words = main.locator('li[data-schedule]');
     await expect(words.nth(0)).toHaveAttribute('data-status-word', 'Missed runs');
     await expect(words.nth(0).locator('.cinder-status-dot__qualifier')).toHaveText('4');
-    await expect(words.nth(phone ? 3 : 1)).toHaveAttribute('data-status-word', 'Active');
+    // A desktop row of a schedule that will not start says so as its status; a phone keeps Active.
+    await expect(words.nth(phone ? 3 : 1)).toHaveAttribute(
+      'data-status-word',
+      phone ? 'Active' : 'Needs attention',
+    );
     await expect(words.nth(phone ? 1 : 3)).toHaveAttribute('data-status-word', 'Paused');
 
     const refund = words.nth(phone ? 3 : 1);
     await expect(refund).toContainText('can’t load');
     const release = words.filter({ hasText: 'Release notes digest' });
     const releaseMetadata = release.locator('.cinder-stacked-list-item__meta');
-    await expect(releaseMetadata).toHaveCSS('white-space', 'nowrap');
-    await expect(releaseMetadata).toHaveCSS('text-overflow', 'ellipsis');
-    if (!phone) await expect(releaseMetadata).toContainText('Last run Oct 30, failed');
-    const visibleMetadata = await releaseMetadata.innerText();
-    expect(await release.getAttribute('title')).toBe(
-      `Release notes digest\n${phone ? 'Active ' : ''}${visibleMetadata}`,
-    );
+    if (phone) {
+      // A phone's line two is one run of text that wraps to the row's leading edge, so nothing on
+      // it is cut and it never starts with the word "Workflow".
+      await expect(releaseMetadata).toHaveCSS('white-space', 'normal');
+      await expect(releaseMetadata).not.toContainText('Workflow,');
+      expect(await release.getAttribute('title')).toContain('Active Release notes');
+    } else {
+      await expect(releaseMetadata).toHaveCSS('white-space', 'nowrap');
+      await expect(releaseMetadata).toHaveCSS('text-overflow', 'ellipsis');
+      await expect(releaseMetadata).toContainText('Last run Oct 30, failed');
+      const visibleMetadata = await releaseMetadata.innerText();
+      expect(await release.getAttribute('title')).toBe(`Release notes digest\n${visibleMetadata}`);
+    }
     if (width >= 640) {
-      await expect(refund).toContainText(/Due .+, won’t start/);
+      // The problem is said once, on line two; the time says only when the run is due.
+      await expect(refund.getByTestId('schedule-next')).toHaveText(/^Due /);
+      await expect(refund.getByTestId('schedule-next')).not.toContainText('won’t start');
       await expect(refund).not.toContainText('provider');
     } else {
-      // A phone's third line says the workflow first, then the provider, then the cadence.
-      await expect(refund.getByTestId('schedule-line-three')).toContainText(
-        'Order refund can’t load, won’t run until a provider is connected, Mondays at',
-      );
+      // A phone says each fact on a line of its own: the cadence, the workflow, then the provider.
+      const facts = refund.getByTestId('schedule-line-three').locator('.ib-schedule-fact');
+      await expect(facts.filter({ hasText: /^Mondays at/ })).toHaveCount(1);
+      await expect(facts.filter({ hasText: 'Order refund can’t load' })).toHaveCount(1);
+      await expect(
+        facts.filter({ hasText: 'won’t run until a provider is connected' }),
+      ).toHaveCount(1);
       // Rows are at least 44px tall.
       for (const row of await words.all()) {
         const box = await row.boundingBox();
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
-      // A row with no control at its end has room for its next run on line one, so the time is
-      // never broken ("Next Fri Nov / 6, 11:00 AM", COR-2181).
+      // The next run leads the third line and is never broken ("Next Fri Nov / 6, 11:00 AM",
+      // COR-2181); a title keeps line one to itself, so it is never squeezed into two lines.
       for (const next of await main.getByTestId('schedule-next').all()) {
         const { lines } = await textLines(next);
         expect(lines, await next.innerText()).toBeLessThanOrEqual(1);
+      }
+      for (const title of await titles.all()) {
+        const { lines } = await textLines(title);
+        expect(lines, await title.innerText()).toBeLessThanOrEqual(1);
       }
     }
     await captureForDesignReview(page, { route: '/schedules', state: 'ready', source: SOURCE });
@@ -326,7 +345,8 @@ for (const width of WIDTHS) {
     await expect(cleanup).toContainText('weekly-cleanup was deleted');
     // A desktop row sets the identifier small and monospaced; a phone says it on its third line.
     if (width >= 640) await expect(cleanup.locator('code')).toHaveText('weekly-cleanup');
-    await expect(cleanup).toContainText(width >= 640 ? 'No next run' : '—');
+    if (width >= 640) await expect(cleanup).toContainText('No next run');
+    else await expect(cleanup).not.toContainText('—');
     // The dot and the word are red, because it can't run at all.
     await expect(cleanup.locator('[data-cinder-status="danger"]')).toBeVisible();
     // The frame's own counts: All 5, Active 4, Paused 1, and the Missed runs chip.

@@ -111,6 +111,7 @@ export type MCPToolExecutionRequest = {
   signal: AbortSignal;
   elicit?: ToolElicitationRequester;
   executionContext: { mcp: MCPRequestExecutionContext };
+  /** Authorization context supplied by the MCP host for this tool request. */
   requestContext?: ToolRequestContext;
   traceContext?: Context;
 };

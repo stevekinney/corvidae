@@ -17,7 +17,7 @@ import type { Page, Route } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { assertedWidths } from './asserted-widths.ts';
-import { chooseAuditFilter } from './audit-support.ts';
+import { chooseAuditFilter, expectAuditFilter } from './audit-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, pressRecorder, test } from './fixtures.ts';
@@ -157,8 +157,8 @@ for (const width of WIDTHS) {
 
       await clear.click();
       await expect(page).toHaveURL(/\/health\/audit(\?record=[^&]+)?$/);
-      await expect(main.getByLabel('Who', { exact: true })).toHaveText('Anyone');
-      await expect(main.getByLabel('Period', { exact: true })).toHaveText('Last 7 days');
+      await expectAuditFilter(page, 'Who', 'Anyone');
+      await expectAuditFilter(page, 'Period', 'Last 7 days');
     });
 
     test('an unavailable event in an empty Audit log has one missing detail and a way back', async ({
@@ -213,7 +213,7 @@ for (const width of WIDTHS) {
       // 83i: Clear filters resets the search as well as Who, the period and the action.
       await main.getByRole('button', { name: 'Clear filters' }).click();
       await expect(box).toHaveValue('');
-      await expect(main.getByLabel('Who', { exact: true })).toHaveText('Anyone');
+      await expectAuditFilter(page, 'Who', 'Anyone');
       await expect(page).toHaveURL(/\/health\/audit(\?record=[^&]*)?$/);
       await expect(rows(page).first()).toBeVisible();
     });
@@ -335,8 +335,9 @@ for (const width of WIDTHS) {
       await expect(banner.getByRole('button', { name: /dismiss/i })).toHaveCount(0);
       // 83b: the filter row and the rows stay, at full contrast.
       await expect(rows(page)).toHaveCount(count);
-      await expect(main.getByRole('search')).toBeVisible();
-      for (const target of [main.locator('table'), main.getByRole('search')]) {
+      const filterRow = main.getByRole('search', { name: 'Filter the audit log' });
+      await expect(filterRow).toBeVisible();
+      for (const target of [main.locator('table'), filterRow]) {
         expect(
           await target.evaluate((element) => {
             for (let node: Element | null = element; node !== null; node = node.parentElement) {
@@ -350,10 +351,12 @@ for (const width of WIDTHS) {
       const exportButton = main.getByRole('button', { name: 'Export' });
       await expect(exportButton).toHaveAttribute('aria-disabled', 'true');
       await expect(exportButton).toHaveAccessibleDescription('Off until the audit log loads again');
-      await expect(main.getByLabel('Period', { exact: true })).not.toHaveAttribute(
-        'aria-disabled',
-        'true',
-      );
+      // The period is the row's select, or, on a phone, the Filter button that opens its sheet.
+      await expect(
+        width < 640
+          ? main.getByRole('button', { name: /^Filter/ })
+          : main.getByLabel('Period', { exact: true }),
+      ).not.toHaveAttribute('aria-disabled', 'true');
       await expect(banner.getByRole('button', { name: 'Try again' })).not.toHaveAttribute(
         'aria-disabled',
         'true',
@@ -504,7 +507,7 @@ test.describe('Health › Audit log export and loading states', () => {
         'aria-disabled',
         'true',
       );
-      await expect(main.getByLabel('Period', { exact: true })).toHaveText('Last 7 days');
+      await expectAuditFilter(page, 'Period', 'Last 7 days');
       await captureForDesignReview(page, {
         route: '/health/audit',
         state: 'export-failed',

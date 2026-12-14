@@ -1149,7 +1149,7 @@ test('/runs: a server that stops answering over the list keeps it at full contra
 
 test.describe('COR-2886 phone Runs', () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
-  test('/runs shows four retained runs after a connection refusal', async ({
+  test('/runs keeps the full-width list readable after a connection refusal', async ({
     page,
     pageErrors,
   }) => {
@@ -1173,80 +1173,52 @@ test.describe('COR-2886 phone Runs', () => {
     await expect(notice).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Runs' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Main tabs', exact: true })).toBeVisible();
-    const measurement = await page.evaluate(() => {
-      const rectangle = (element: Element) => {
-        const box = element.getBoundingClientRect();
-        return {
-          top: box.top,
-          bottom: box.bottom,
-          left: box.left,
-          right: box.right,
-          height: box.height,
-        };
-      };
+    await expect(notice).toContainText('Can’t reach the Interborough server.');
+    await expect(notice).toContainText('Changes are off until it’s back.');
+    await expect(headerCreate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByText(/^\d+ new runs?$/)).toHaveCount(0);
+    const layout = await page.locator('main [data-page="runs"]').evaluate((view) => {
+      const header = view.querySelector('h1')!.getBoundingClientRect();
+      const filter = view.querySelector('.cinder-filter-bar')!.getBoundingClientRect();
+      const list = view.querySelector('.cinder-data-list')!.getBoundingClientRect();
+      const title = view
+        .querySelector('li[data-run] .cinder-stacked-list-item__title')!
+        .getBoundingClientRect();
       const outlet = document.querySelector('.weft-shell-outlet')!;
-      const outletTop = outlet.getBoundingClientRect().top;
-      const bar = rectangle(document.querySelector('nav[aria-label="Main tabs"]')!);
-      const notice = rectangle(document.querySelector('[aria-label="Connection problem"]')!);
-      const rows = Array.from(document.querySelectorAll('main li[data-run]'), (row) => ({
-        ...rectangle(row),
-        text: (row as HTMLElement).innerText.trim(),
-      }));
-      const fullyVisible = rows.filter(
-        (row) =>
-          row.text &&
-          row.height > 0 &&
-          row.top >= Math.max(0, outletTop) &&
-          row.bottom <= bar.top &&
-          row.left >= 0 &&
-          row.right <= window.innerWidth,
-      ).length;
+      const scroller = [outlet, document.documentElement].find(
+        (element) => element.scrollHeight > element.clientHeight,
+      );
+      const lastRow = [...view.querySelectorAll('li[data-run]')].at(-1)!;
+      lastRow.scrollIntoView({ block: 'end' });
+      const scrolled = (scroller?.scrollTop ?? 0) > 0;
+      scroller?.scrollTo(0, 0);
       return {
-        bar,
-        notice,
-        rows: rows.slice(0, 5),
-        fullyVisible,
-        horizontalOverflow: [document.documentElement, outlet].some(
-          (element) => element.scrollWidth > element.clientWidth,
-        ),
-        scrollY: window.scrollY,
-        outletScrollTop: outlet.scrollTop,
-        viewport: { width: window.innerWidth, height: window.innerHeight },
-        coarsePointer: matchMedia('(pointer: coarse)').matches,
+        titleInset: title.left - header.left,
+        scrolled,
+        left: list.left,
+        right: list.right,
+        width: window.innerWidth,
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+        headerGap: filter.top - header.bottom,
+        listGap: list.top - filter.bottom,
       };
     });
-    console.log('COR-2886 offline Runs', JSON.stringify(measurement));
-    expect(measurement.viewport).toEqual({ width: 320, height: 640 });
-    expect(measurement.coarsePointer).toBe(true);
-    expect(measurement.scrollY).toBe(0);
-    expect(measurement.outletScrollTop).toBe(0);
-    expect(measurement.horizontalOverflow).toBe(false);
-    expect(measurement.fullyVisible).toBeGreaterThanOrEqual(4);
-    for (const row of measurement.rows.slice(0, 4)) {
-      expect(row.height).toBeGreaterThanOrEqual(60.18);
-    }
+    expect(layout.width).toBe(320);
+    expect(layout.left).toBeCloseTo(0);
+    expect(layout.right).toBeCloseTo(layout.width);
+    expect(layout.overflow).toBe(false);
+    // Row text keeps the page's own edge, and the list scrolls to its last row instead of
+    // fitting a fixed number of rows above the tab bar.
+    expect(Math.abs(layout.titleInset)).toBeLessThanOrEqual(1);
+    expect(layout.scrolled).toBe(true);
+    // A filled phone list keeps the compact 8px rhythm (COR-3016).
+    expect(layout.headerGap).toBeGreaterThanOrEqual(8);
+    expect(layout.listGap).toBeGreaterThanOrEqual(8);
     await captureForDesignReview(page, {
       route: '/runs',
       state: 'offline at 320px',
       source: SOURCE,
     });
-
-    const details = notice.locator('details');
-    const summary = details.locator('summary');
-    await expect(summary).toHaveText('Can’t reach the Interborough server.');
-    await expect(details).not.toHaveAttribute('open');
-    const lowerTouch = await summary.evaluate((element) => {
-      const rectangle = element.getBoundingClientRect();
-      const x = rectangle.x + rectangle.width / 2;
-      const y = rectangle.y + rectangle.height / 2 + 20;
-      return { x, y, ownsPoint: element.contains(document.elementFromPoint(x, y)) };
-    });
-    expect(lowerTouch.ownsPoint).toBe(true);
-    await page.touchscreen.tap(lowerTouch.x, lowerTouch.y);
-    await expect(details).toHaveAttribute('open');
-    await expect(details.getByText(/Changes are off until/)).toBeVisible();
-    await summary.press('Enter');
-    await expect(details).not.toHaveAttribute('open');
 
     const retry = notice.getByRole('button', { name: 'Try again' });
     await expect(retry).toBeInViewport({ ratio: 1 });

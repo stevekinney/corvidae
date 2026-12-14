@@ -248,7 +248,8 @@ test('shows a durable specialist child while held, then restores its completed c
     await childLink.click();
     await expect(page).toHaveURL(new RegExp(`/runs/${childRunId}$`));
     const details = page.getByRole('complementary', { name: 'Details' });
-    await expect(details).not.toContainText(childRunId);
+    // The rail shows the run's whole identifier, never a stub: it is what a person pastes into a search.
+    await expect(details).toContainText(childRunId);
     await expect(details.getByRole('link', { name: 'Review the fixture workflow' })).toBeVisible();
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.getByRole('button', { name: 'More actions', exact: true }).click();

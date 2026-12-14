@@ -158,7 +158,9 @@ function blockedRefundApprovalIsReady(): boolean {
     return box.top >= bounds.top && box.bottom <= bounds.bottom;
   };
   const toolBox = tool.getBoundingClientRect();
-  const inset = 1;
+  // The row is rounded and hit testing follows the curve, so a point 1px inside its box corner is
+  // outside the row. Step in past the curve (0.3 of the radius) before asking what is there.
+  const inset = Math.ceil(Number.parseFloat(getComputedStyle(tool).borderTopLeftRadius) * 0.3) + 1;
   const toolCorners: readonly (readonly [number, number])[] = [
     [toolBox.left + inset, toolBox.top + inset],
     [toolBox.right - inset, toolBox.top + inset],
@@ -606,7 +608,7 @@ for (const width of [320, 375, 1280] as const) {
     // COR-2284 C5: the offline warning drawer sits above the composer while the host is
     // unreachable; the box keeps the typed text and Send is off.
     const offlineDrawer = page.locator('[data-chat-composer-drawer="offline"]');
-    await expect(offlineDrawer).toContainText('Your draft is saved here');
+    await expect(offlineDrawer).toContainText('Draft saved here');
     await expect(offlineDrawer).toBeVisible();
     const drawerBox = await offlineDrawer.boundingBox();
     expect(drawerBox).not.toBeNull();

@@ -796,8 +796,10 @@
     font-size: var(--_cinder-chat-text-sm, var(--cinder-text-sm));
   }
 
+  /* The field for an answer of the person's own stands a step clear of the last choice above it. */
   .chat-question-own {
     inline-size: 100%;
+    margin-block-start: var(--cinder-space-2);
   }
 
   .chat-question-row {

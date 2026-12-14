@@ -1,0 +1,747 @@
+import { randomToken, sha256Base64Url } from './encoding.ts';
+import type { ChatgptSignInErrorCode } from './errors.ts';
+import { ChatgptSignInError } from './errors.ts';
+import type { JsonWebKeyWithIdentifier } from './id-token.ts';
+import { verifyIdToken } from './id-token.ts';
+import type { DiscoveryDocument, TokenFailure } from './issuer.ts';
+import {
+  authorizationEndpoint,
+  dynamicClientIdentifier,
+  fetchDiscovery,
+  fetchKeys,
+  issuerUrl,
+  planUseScope,
+  postRevocation,
+  postTokenRequest,
+  requestedScopes,
+  resourceIdentifier,
+  terminalRefreshCodes,
+} from './issuer.ts';
+import { parseCredentialRecord, parseHostRecord } from './records.ts';
+import type {
+  AccessToken,
+  BeginSignInResult,
+  CredentialRecord,
+  CredentialStore,
+  Diagnostic,
+  FetchImplementation,
+  HostRecord,
+  PendingAttempt,
+  RevocationOutcome,
+  Session,
+  SignOutResult,
+} from './types.ts';
+
+/** The store key of the host identifier record, which every registration shares. */
+export const hostRecordKey = 'chatgpt-sign-in-host';
+
+export interface ChatgptSignInOptions {
+  store: CredentialStore;
+  fetch: FetchImplementation;
+  /** Sent as `agent_name_hint` on a first registration. Display metadata, not identity. */
+  applicationName: string;
+  /** Milliseconds since the epoch. Defaults to `Date.now`. */
+  now?: () => number;
+  /** How long before expiry a token is renewed. Defaults to five minutes. */
+  renewalWindowMilliseconds?: number;
+  /** How long a started sign-in accepts its callback. Defaults to ten minutes. */
+  attemptLifetimeMilliseconds?: number;
+  /** Waits between attempts to revoke a token. Defaults to a timer; tests inject their own. */
+  wait?: (milliseconds: number) => Promise<void>;
+  /** Told about a stored record the package replaced instead of reading. Never given a token. */
+  onDiagnostic?: (diagnostic: Diagnostic) => void;
+}
+
+export interface BeginSignInOptions {
+  /** The port of the loopback listener, which must already be accepting connections. */
+  redirectPort: number;
+  /** An issued client identifier saved by an earlier sign-in. Omit it to register a new account. */
+  clientId?: string;
+}
+
+export interface ChatgptSignIn {
+  begin(options: BeginSignInOptions): Promise<BeginSignInResult>;
+  /** Completes the attempt the callback's `state` names, from the callback's query string. */
+  complete(query: string | URLSearchParams): Promise<Session>;
+  /** The saved account, or `undefined` when none is saved under that client identifier. */
+  getSession(clientId: string): Promise<Session | undefined>;
+  /** The stored access token while valid, a renewed one once it is within the renewal window. */
+  getAccessToken(clientId: string): Promise<AccessToken>;
+  signOut(clientId: string): Promise<SignOutResult>;
+}
+
+/** What `begin` keeps in the store for `complete`: absent values are `null`, so it is plain JSON. */
+interface PendingState {
+  redirectUri: string;
+  /** The saved account the attempt reauthorizes. */
+  clientId: string | null;
+  /** The registered but unclaimed client the attempt reuses for a new account. */
+  registeredClientId: string | null;
+  expiresAt: number;
+  nonce: string;
+  verifier: string;
+}
+
+interface Snapshot {
+  record: CredentialRecord;
+  /** The store revision the record derives from; the next write names it. */
+  revision: string;
+}
+
+/** A stored account record: readable, or the typed reason it is not. */
+interface Stored {
+  revision: string;
+  record: CredentialRecord | undefined;
+  problem: ChatgptSignInError | undefined;
+}
+
+interface HostSnapshot {
+  record: HostRecord;
+  revision: string;
+}
+
+const defaultRenewalWindow = 5 * 60_000;
+const defaultAttemptLifetime = 10 * 60_000;
+const adoptionRounds = 4;
+const signOutPasses = 4;
+const revocationAttempts = 3;
+const revocationBackoff = 500;
+
+function signInAgain(reason?: ChatgptSignInErrorCode): ChatgptSignInError {
+  return new ChatgptSignInError(
+    'sign_in_again',
+    'Sign in again: the saved sign-in is no longer usable.',
+    false,
+    reason === undefined ? {} : { reason },
+  );
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string' && value !== '';
+}
+
+function parsePending(value: unknown): PendingState | undefined {
+  if (value === null || typeof value !== 'object') return undefined;
+  const fields = value as Record<string, unknown>;
+  const optionalText = (name: string): string | null | undefined => {
+    const field = Object.hasOwn(fields, name) ? fields[name] : undefined;
+    return field === null || isText(field) ? field : undefined;
+  };
+  const clientId = optionalText('clientId');
+  const registeredClientId = optionalText('registeredClientId');
+  const redirectUri = Object.hasOwn(fields, 'redirectUri') ? fields['redirectUri'] : undefined;
+  const nonce = Object.hasOwn(fields, 'nonce') ? fields['nonce'] : undefined;
+  const verifier = Object.hasOwn(fields, 'verifier') ? fields['verifier'] : undefined;
+  const expiresAt = Object.hasOwn(fields, 'expiresAt') ? fields['expiresAt'] : undefined;
+  if (
+    clientId === undefined ||
+    registeredClientId === undefined ||
+    !isText(redirectUri) ||
+    !isText(nonce) ||
+    !isText(verifier) ||
+    typeof expiresAt !== 'number'
+  )
+    return undefined;
+  return { redirectUri, clientId, registeredClientId, expiresAt, nonce, verifier };
+}
+
+function planUseOf(scopes: readonly string[]): AccessToken['planUse'] {
+  return scopes.includes(planUseScope) ? 'granted' : 'not_granted';
+}
+
+function sessionOf(record: CredentialRecord): Session {
+  return {
+    clientId: record.clientId,
+    subject: record.subject,
+    email: record.email,
+    scopes: [...record.scopes],
+    planUse: planUseOf(record.scopes),
+    signedIn: record.tokens !== null,
+    expiresAt: record.tokens?.expiresAt,
+  };
+}
+
+function failureError(failure: TokenFailure, step: string): ChatgptSignInError {
+  if (failure.kind === 'network')
+    return new ChatgptSignInError('retryable', `The ${step} request got no response.`, true);
+  if (failure.status >= 500 || failure.status === 429)
+    return new ChatgptSignInError(
+      'retryable',
+      `The issuer could not serve the ${step} request (status ${failure.status}).`,
+      true,
+    );
+  if (failure.code === 'invalid_client')
+    return new ChatgptSignInError(
+      'configuration',
+      `The issuer rejected the client configuration during the ${step} request.`,
+    );
+  return new ChatgptSignInError(
+    'retryable',
+    `The issuer refused the ${step} request${failure.code === undefined ? '' : ` (${failure.code})`}.`,
+    true,
+  );
+}
+
+export function createChatgptSignIn(options: ChatgptSignInOptions): ChatgptSignIn {
+  const { applicationName } = options;
+  const send = options.fetch;
+  const now = options.now ?? (() => Date.now());
+  const renewalWindow = options.renewalWindowMilliseconds ?? defaultRenewalWindow;
+  const attemptLifetime = options.attemptLifetimeMilliseconds ?? defaultAttemptLifetime;
+  const wait =
+    options.wait ??
+    ((milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
+
+  /** Every host store failure becomes one typed error that keeps the original as its cause. */
+  async function guarded<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation();
+    } catch (error) {
+      if (error instanceof ChatgptSignInError) throw error;
+      throw new ChatgptSignInError('store_failed', 'The credential store failed.', true, {
+        cause: error,
+      });
+    }
+  }
+  const hostStore = options.store;
+  const store: CredentialStore = {
+    read: (key) => guarded(() => hostStore.read(key)),
+    write: (key, value, expectedRevision) =>
+      guarded(() => hostStore.write(key, value, expectedRevision)),
+    savePending: (state, value, expiresAt) =>
+      guarded(() => hostStore.savePending(state, value, expiresAt)),
+    takePending: (state) => guarded(() => hostStore.takePending(state)),
+  };
+
+  function report(diagnostic: Diagnostic): void {
+    try {
+      options.onDiagnostic?.(diagnostic);
+    } catch {
+      // A host's diagnostics hook must not break a sign-in.
+    }
+  }
+
+  const renewals = new Map<string, Promise<AccessToken>>();
+  /** Accounts being signed out: no renewal starts for them until the sign-out finishes. */
+  const signingOut = new Set<string>();
+  const signOutRuns = new Map<string, Promise<SignOutResult>>();
+  /** A renewed record whose save failed: the issuer retired the token it replaced. */
+  const unsaved = new Map<string, Snapshot>();
+  let discoveryPromise: Promise<DiscoveryDocument> | undefined;
+  let keysCache: JsonWebKeyWithIdentifier[] | undefined;
+
+  function discovery(): Promise<DiscoveryDocument> {
+    discoveryPromise ??= fetchDiscovery(send).catch((error: unknown) => {
+      discoveryPromise = undefined;
+      throw error;
+    });
+    return discoveryPromise;
+  }
+
+  async function publishedKeys(refresh: boolean): Promise<JsonWebKeyWithIdentifier[]> {
+    if (keysCache !== undefined && !refresh) return keysCache;
+    const { jwksUri } = await discovery();
+    if (jwksUri === undefined)
+      throw new ChatgptSignInError(
+        'response_malformed',
+        "The issuer's configuration names no key set.",
+      );
+    keysCache = await fetchKeys(send, jwksUri);
+    return keysCache;
+  }
+
+  /** The host record, created when absent. One that cannot be read is replaced and reported. */
+  async function hostSnapshot(): Promise<HostSnapshot> {
+    for (let round = 0; round < 3; round += 1) {
+      const stored = await store.read(hostRecordKey);
+      let expected: string | undefined;
+      if (stored !== undefined) {
+        expected = stored.revision;
+        try {
+          return { record: parseHostRecord(stored.value), revision: stored.revision };
+        } catch (error) {
+          const reason =
+            error instanceof ChatgptSignInError && error.code === 'record_version_unsupported'
+              ? 'record_version_unsupported'
+              : 'record_malformed';
+          report({ kind: 'host_record_replaced', reason });
+        }
+      }
+      const created: HostRecord = { version: 1, hostId: `urn:uuid:${crypto.randomUUID()}` };
+      const written = await store.write(hostRecordKey, created, expected);
+      if (written.ok) return { record: created, revision: written.revision };
+    }
+    throw new ChatgptSignInError('store_conflict', 'The host identifier could not be saved.', true);
+  }
+
+  /** Saves a change to the host record, re-reading when another process moved it. */
+  async function updateHost(change: (record: HostRecord) => HostRecord | undefined): Promise<void> {
+    for (let round = 0; round < 3; round += 1) {
+      const current = await hostSnapshot();
+      const next = change(current.record);
+      if (next === undefined) return;
+      const written = await store.write(hostRecordKey, next, current.revision);
+      if (written.ok) return;
+    }
+    throw new ChatgptSignInError('store_conflict', 'The host record could not be saved.', true);
+  }
+
+  async function readStored(clientId: string): Promise<Stored | undefined> {
+    const stored = await store.read(clientId);
+    if (stored === undefined) return undefined;
+    try {
+      return {
+        revision: stored.revision,
+        record: parseCredentialRecord(stored.value),
+        problem: undefined,
+      };
+    } catch (error) {
+      if (error instanceof ChatgptSignInError)
+        return { revision: stored.revision, record: undefined, problem: error };
+      throw error;
+    }
+  }
+
+  /** The saved account, or the "sign in again" failure when its record cannot be read. */
+  async function readSnapshot(clientId: string): Promise<Snapshot | undefined> {
+    const stored = await readStored(clientId);
+    if (stored === undefined) return undefined;
+    if (stored.record === undefined) throw signInAgain(stored.problem?.code);
+    return { record: stored.record, revision: stored.revision };
+  }
+
+  async function begin(input: BeginSignInOptions): Promise<BeginSignInResult> {
+    const { redirectPort, clientId } = input;
+    if (!Number.isInteger(redirectPort) || redirectPort < 1 || redirectPort > 65_535)
+      throw new ChatgptSignInError(
+        'redirect_port_invalid',
+        'The redirect port is not a valid port.',
+      );
+    // A record that cannot be read does not block a new sign-in: it is replaced on completion.
+    const saved = clientId === undefined ? undefined : await readStored(clientId);
+    if (clientId !== undefined && saved === undefined)
+      throw new ChatgptSignInError(
+        'account_unknown',
+        'No account is saved under that client identifier.',
+      );
+    const host = await hostSnapshot();
+    let registeredClientId: string | undefined;
+    const unclaimed = host.record.unclaimedClientId;
+    if (clientId === undefined && unclaimed !== undefined)
+      // A claimed client is no longer unclaimed, whatever a failed cleanup left behind.
+      registeredClientId = (await store.read(unclaimed)) === undefined ? unclaimed : undefined;
+    const hostId = host.record.hostId;
+    const state = randomToken(32);
+    const nonce = randomToken(32);
+    const verifier = randomToken(48);
+    const redirectUri = `http://127.0.0.1:${redirectPort}/auth/callback`;
+    const parameters = new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId ?? registeredClientId ?? dynamicClientIdentifier,
+      redirect_uri: redirectUri,
+      scope: requestedScopes.join(' '),
+      resource: resourceIdentifier,
+      state,
+      nonce,
+      code_challenge: await sha256Base64Url(verifier),
+      code_challenge_method: 'S256',
+      ext_agent_host_id: hostId,
+    });
+    if (clientId === undefined && registeredClientId === undefined)
+      parameters.set('agent_name_hint', applicationName);
+    else if (saved?.record !== undefined) parameters.set('id_token_hint', saved.record.idToken);
+    const attempt: PendingAttempt = {
+      state,
+      redirectUri,
+      clientId,
+      expiresAt: now() + attemptLifetime,
+    };
+    const stored: PendingState = {
+      redirectUri,
+      clientId: clientId ?? null,
+      registeredClientId: registeredClientId ?? null,
+      expiresAt: attempt.expiresAt,
+      nonce,
+      verifier,
+    };
+    await store.savePending(state, stored, attempt.expiresAt);
+    return {
+      authorizationUrl: new URL(`${authorizationEndpoint}?${parameters.toString()}`),
+      attempt,
+    };
+  }
+
+  /**
+   * The attempt is taken from the store once, so no failure after that can succeed on a second call
+   * with the same callback: a failure that would otherwise say "retry" says "begin again" instead.
+   */
+  async function complete(query: string | URLSearchParams): Promise<Session> {
+    // A copy: the caller owns `query` and may change it while this function awaits.
+    const parameters = new URLSearchParams(
+      typeof query === 'string' ? query.replace(/^\?/, '') : query,
+    );
+    const state = parameters.get('state');
+    if (state === null)
+      throw new ChatgptSignInError('state_unknown', 'The callback names no sign-in in progress.');
+    // The state is single use: taking it removes it, whatever happens next. A take that throws
+    // removed nothing the store can vouch for, so that failure stays retryable.
+    const taken = parsePending(await store.takePending(state));
+    if (taken === undefined)
+      throw new ChatgptSignInError('state_unknown', 'The callback names no sign-in in progress.');
+    try {
+      return await completeAttempt(parameters, taken);
+    } catch (error) {
+      // A store failure keeps its own code, but the attempt is spent: it is no longer retryable.
+      if (error instanceof ChatgptSignInError && error.code === 'store_failed')
+        throw new ChatgptSignInError('store_failed', error.message, false, { cause: error.cause });
+      if (error instanceof ChatgptSignInError && error.retryable)
+        throw new ChatgptSignInError(
+          'begin_again',
+          'The sign-in could not be completed and its attempt is spent: begin a new sign-in.',
+          false,
+          { cause: error },
+        );
+      throw error;
+    }
+  }
+
+  async function completeAttempt(
+    parameters: URLSearchParams,
+    attempt: PendingState,
+  ): Promise<Session> {
+    if (now() >= attempt.expiresAt)
+      throw new ChatgptSignInError(
+        'state_expired',
+        'The sign-in attempt expired before its callback.',
+      );
+    if (parameters.has('error'))
+      throw new ChatgptSignInError('authorization_denied', 'The authorization was refused.');
+    const code = parameters.get('code');
+    if (code === null || code === '')
+      throw new ChatgptSignInError('code_missing', 'The callback carries no authorization code.');
+    const callbackClient = parameters.get('client_id');
+    let clientId: string;
+    if (attempt.clientId === null) {
+      const issued = callbackClient ?? attempt.registeredClientId;
+      if (issued === null || issued === '' || issued === dynamicClientIdentifier)
+        throw new ChatgptSignInError(
+          'registration_incomplete',
+          'The callback issued no client identifier.',
+        );
+      if (attempt.registeredClientId !== null && issued !== attempt.registeredClientId)
+        throw new ChatgptSignInError(
+          'client_mismatch',
+          'The callback names a different client identifier than the sign-in did.',
+        );
+      clientId = issued;
+      // Keep the issued client before the exchange: if the exchange fails, the next sign-in reuses it.
+      await updateHost((record) =>
+        record.unclaimedClientId === clientId
+          ? undefined
+          : { ...record, unclaimedClientId: clientId },
+      );
+    } else {
+      if (callbackClient !== null && callbackClient !== attempt.clientId)
+        throw new ChatgptSignInError(
+          'client_mismatch',
+          'The callback names a different client identifier than the sign-in did.',
+        );
+      clientId = attempt.clientId;
+    }
+    const exchanged = await postTokenRequest(send, {
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code,
+      code_verifier: attempt.verifier,
+      redirect_uri: attempt.redirectUri,
+      resource: resourceIdentifier,
+    });
+    if (!exchanged.ok) {
+      const { failure } = exchanged;
+      if (failure.kind === 'issuer' && failure.code === 'invalid_grant')
+        throw new ChatgptSignInError(
+          'code_rejected',
+          'The issuer rejected the authorization code: start a new sign-in with the same client identifier.',
+        );
+      throw failureError(failure, 'code exchange');
+    }
+    const { response } = exchanged;
+    if (response.idToken === undefined || response.refreshToken === undefined)
+      throw new ChatgptSignInError(
+        'response_malformed',
+        "The issuer's token response is malformed.",
+      );
+    const identity = await verifyIdToken(response.idToken, {
+      issuer: issuerUrl,
+      audience: clientId,
+      nonce: attempt.nonce,
+      now: now(),
+      keys: publishedKeys,
+    });
+    // A record that cannot be read is replaced by this sign-in.
+    const existing = await readStored(clientId);
+    if (existing?.record !== undefined && existing.record.subject !== identity.subject)
+      throw new ChatgptSignInError(
+        'account_mismatch',
+        'The signed-in account is not the one saved under this client identifier.',
+      );
+    const saved = now();
+    const host = await hostSnapshot();
+    const record: CredentialRecord = {
+      version: 1,
+      clientId,
+      hostId: host.record.hostId,
+      issuer: issuerUrl,
+      subject: identity.subject,
+      idToken: response.idToken,
+      tokenType: response.tokenType,
+      scopes: response.scopes ?? parameters.get('scope')?.split(/\s+/).filter(Boolean) ?? [],
+      tokens: {
+        accessToken: response.accessToken,
+        refreshToken: response.refreshToken,
+        expiresAt: saved + response.expiresInSeconds * 1000,
+      },
+      savedAt: saved,
+    };
+    if (identity.email !== undefined) record.email = identity.email;
+    if (response.earliestRefreshAt !== undefined)
+      record.earliestRefreshAt = response.earliestRefreshAt;
+    const written = await store.write(clientId, record, existing?.revision);
+    if (!written.ok)
+      throw new ChatgptSignInError(
+        'store_conflict',
+        'The credential record changed while the sign-in completed.',
+        true,
+      );
+    unsaved.delete(clientId);
+    try {
+      await updateHost((current) => {
+        if (current.unclaimedClientId !== clientId) return undefined;
+        const { unclaimedClientId: _claimed, ...rest } = current;
+        return rest;
+      });
+    } catch {
+      // `begin` ignores an unclaimed client that has a record, so a failed cleanup is harmless.
+    }
+    return sessionOf(record);
+  }
+
+  async function getSession(clientId: string): Promise<Session | undefined> {
+    const held = unsaved.get(clientId);
+    if (held !== undefined) return sessionOf(held.record);
+    const snapshot = await readSnapshot(clientId);
+    return snapshot === undefined ? undefined : sessionOf(snapshot.record);
+  }
+
+  function tokenOf(record: CredentialRecord): AccessToken {
+    if (record.tokens === null) throw signInAgain();
+    return {
+      accessToken: record.tokens.accessToken,
+      expiresAt: record.tokens.expiresAt,
+      planUse: planUseOf(record.scopes),
+      scopes: [...record.scopes],
+    };
+  }
+
+  /** Tries to save a renewed record the last call could not. Returns the snapshot to continue from. */
+  async function settleUnsaved(clientId: string, held: Snapshot): Promise<Snapshot | undefined> {
+    try {
+      const written = await store.write(clientId, held.record, held.revision);
+      if (written.ok) {
+        unsaved.delete(clientId);
+        return { record: held.record, revision: written.revision };
+      }
+      // Another process renewed first: its record wins, and ours holds a retired token.
+      unsaved.delete(clientId);
+      return undefined;
+    } catch {
+      return held;
+    }
+  }
+
+  async function clearTokens(clientId: string, snapshot: Snapshot): Promise<boolean> {
+    const written = await store.write(
+      clientId,
+      { ...snapshot.record, tokens: null, savedAt: now() },
+      snapshot.revision,
+    );
+    return written.ok;
+  }
+
+  async function resolveToken(clientId: string): Promise<AccessToken> {
+    let held = unsaved.get(clientId);
+    let snapshot: Snapshot | undefined;
+    for (let round = 0; round < adoptionRounds; round += 1) {
+      if (held !== undefined) {
+        snapshot = await settleUnsaved(clientId, held);
+        held = unsaved.get(clientId);
+      }
+      snapshot ??= await readSnapshot(clientId);
+      if (snapshot === undefined)
+        throw new ChatgptSignInError(
+          'account_unknown',
+          'No account is saved under that client identifier.',
+        );
+      const { record } = snapshot;
+      if (record.tokens === null) throw signInAgain();
+      if (record.tokens.expiresAt - renewalWindow > now()) return tokenOf(record);
+      const sent = record.tokens.refreshToken;
+      const answer = await postTokenRequest(send, {
+        grant_type: 'refresh_token',
+        client_id: clientId,
+        refresh_token: sent,
+        resource: resourceIdentifier,
+      });
+      if (!answer.ok) {
+        const { failure } = answer;
+        const code = failure.kind === 'issuer' && failure.status < 500 ? failure.code : undefined;
+        if (code === undefined || !terminalRefreshCodes.has(code))
+          throw failureError(failure, 'renewal');
+        const stored = await readSnapshot(clientId);
+        const based = snapshot;
+        snapshot = undefined;
+        if (stored !== undefined && stored.revision !== based.revision) {
+          // Another process saved a newer record than the one we sent from: adopt it.
+          unsaved.delete(clientId);
+          held = undefined;
+          continue;
+        }
+        if (stored === undefined || !(await clearTokens(clientId, held ?? stored))) continue;
+        unsaved.delete(clientId);
+        throw signInAgain();
+      }
+      const { response } = answer;
+      const renewed: CredentialRecord = {
+        ...record,
+        tokenType: response.tokenType,
+        scopes: response.scopes ?? record.scopes,
+        tokens: {
+          accessToken: response.accessToken,
+          refreshToken: response.refreshToken ?? sent,
+          expiresAt: now() + response.expiresInSeconds * 1000,
+        },
+        savedAt: now(),
+      };
+      if (response.earliestRefreshAt !== undefined)
+        renewed.earliestRefreshAt = response.earliestRefreshAt;
+      const baseRevision = snapshot.revision;
+      try {
+        const written = await store.write(clientId, renewed, baseRevision);
+        if (written.ok) {
+          unsaved.delete(clientId);
+          return tokenOf(renewed);
+        }
+        // The write lost to another process: adopt what it stored.
+        unsaved.delete(clientId);
+        held = undefined;
+        snapshot = undefined;
+      } catch {
+        // The renewed token is the only live one: hold it, return it, and save it on the next call.
+        unsaved.set(clientId, { record: renewed, revision: baseRevision });
+        return tokenOf(renewed);
+      }
+    }
+    throw new ChatgptSignInError(
+      'store_conflict',
+      'The credential record kept changing during renewal.',
+      true,
+    );
+  }
+
+  function getAccessToken(clientId: string): Promise<AccessToken> {
+    // A sign-out in progress fences renewals: a rotated token would outlive its revocation.
+    if (signingOut.has(clientId)) return Promise.reject(signInAgain('signed_out'));
+    const running = renewals.get(clientId);
+    if (running !== undefined) return running;
+    const started = resolveToken(clientId).finally(() => {
+      renewals.delete(clientId);
+    });
+    renewals.set(clientId, started);
+    return started;
+  }
+
+  /** Asks the issuer to revoke a token, again after a pause when it could not be reached. */
+  async function revoke(clientId: string, refreshToken: string): Promise<RevocationOutcome> {
+    for (let attempt = 1; attempt <= revocationAttempts; attempt += 1) {
+      let answer: Awaited<ReturnType<typeof postRevocation>> = 'unavailable';
+      try {
+        const { revocationEndpoint } = await discovery();
+        if (revocationEndpoint === undefined) return 'not_confirmed';
+        answer = await postRevocation(send, revocationEndpoint, {
+          token: refreshToken,
+          token_type_hint: 'refresh_token',
+          client_id: clientId,
+        });
+      } catch {
+        answer = 'unavailable';
+      }
+      if (answer !== 'unavailable') return answer;
+      if (attempt < revocationAttempts) await wait(revocationBackoff * 2 ** (attempt - 1));
+    }
+    return 'not_confirmed';
+  }
+
+  /** One outcome for several revocations: a token the issuer did not confirm outweighs the rest. */
+  function combine(
+    first: RevocationOutcome | undefined,
+    next: RevocationOutcome,
+  ): RevocationOutcome {
+    if (first === undefined) return next;
+    if (first === 'not_confirmed' || next === 'not_confirmed') return 'not_confirmed';
+    return first === 'confirmed' || next === 'confirmed' ? 'confirmed' : 'already_invalid';
+  }
+
+  /**
+   * The store is shared, so the durable record is what is fenced: the tokens are cleared only by a
+   * write against the revision whose refresh token was just revoked. A write that loses means another
+   * process saved a newer record, whose token is revoked in the next pass. No token is ever cleared
+   * without a revocation attempt, and a record that keeps moving is left as it is.
+   */
+  async function performSignOut(clientId: string): Promise<SignOutResult> {
+    // Fence first: no renewal starts here from now on.
+    signingOut.add(clientId);
+    try {
+      await renewals.get(clientId)?.catch(() => undefined);
+      const held = unsaved.get(clientId);
+      let current: Snapshot | undefined = held ?? (await readSnapshot(clientId));
+      if (current === undefined)
+        throw new ChatgptSignInError(
+          'account_unknown',
+          'No account is saved under that client identifier.',
+        );
+      let revocation: RevocationOutcome | undefined;
+      for (let pass = 0; pass < signOutPasses; pass += 1) {
+        if (current === undefined || current.record.tokens === null) break;
+        revocation = combine(
+          revocation,
+          await revoke(clientId, current.record.tokens.refreshToken),
+        );
+        if (await clearTokens(clientId, current)) {
+          unsaved.delete(clientId);
+          return { revocation, clearedLocally: true };
+        }
+        current = await readSnapshot(clientId);
+      }
+      if (current === undefined || current.record.tokens === null) {
+        unsaved.delete(clientId);
+        return { revocation: revocation ?? 'already_invalid', clearedLocally: true };
+      }
+      return { revocation: 'not_confirmed', clearedLocally: false };
+    } finally {
+      signingOut.delete(clientId);
+    }
+  }
+
+  /** A second call while one runs joins it and gets its result, or its failure. */
+  function signOut(clientId: string): Promise<SignOutResult> {
+    const running = signOutRuns.get(clientId);
+    if (running !== undefined) return running;
+    const started = performSignOut(clientId).finally(() => {
+      signOutRuns.delete(clientId);
+    });
+    signOutRuns.set(clientId, started);
+    return started;
+  }
+
+  return { begin, complete, getSession, getAccessToken, signOut };
+}

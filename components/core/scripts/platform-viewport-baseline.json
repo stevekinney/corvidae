@@ -1,0 +1,37 @@
+[
+  {
+    "filePath": "src/components/breadcrumbs/breadcrumbs.css",
+    "query": "@media (width < 640px)",
+    "allowedCount": 1
+  },
+  {
+    "filePath": "src/components/card/card.css",
+    "query": "@media (width < 640px)",
+    "allowedCount": 1
+  },
+  {
+    "filePath": "src/components/edge-to-edge-list/edge-to-edge-list.css",
+    "query": "@media (width < 640px)",
+    "allowedCount": 1
+  },
+  {
+    "filePath": "src/components/payload-inspector/payload-inspector.css",
+    "query": "@media (max-width: 30rem)",
+    "allowedCount": 1
+  },
+  {
+    "filePath": "src/components/segmented-control/segmented-control.css",
+    "query": "@media (pointer: coarse) and (max-width: 480px)",
+    "allowedCount": 1
+  },
+  {
+    "filePath": "src/components/sidebar/sidebar.css",
+    "query": "@media (max-width: 639.98px)",
+    "allowedCount": 1
+  },
+  {
+    "filePath": "src/components/sidebar/sidebar.svelte",
+    "query": "@media (max-width: $",
+    "allowedCount": 1
+  }
+]

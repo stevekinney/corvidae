@@ -2024,7 +2024,7 @@ scenarios.describe('deliver --branch refuses to land without evidence', () => {
     },
   );
 
-  const TOKEN_PATH = 'components/cinder/src/tokens/sets/colors.tokens.json';
+  const TOKEN_PATH = 'components/core/src/tokens/sets/colors.tokens.json';
   const passingVerdicts = '11a | matches |\n';
 
   scenarios.scenario('a whole-suite change widens the run and is no one-way door', async () => {

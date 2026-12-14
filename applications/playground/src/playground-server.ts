@@ -23,6 +23,7 @@ import {
 import {
   documentationComponentStylesheetUrl,
   documentationExampleStylesheetUrls,
+  examplePath,
 } from './component-sources.ts';
 import {
   COMPOSE_ONLY_COMPONENTS,
@@ -295,19 +296,16 @@ async function loadExampleMetadata(componentName: string) {
       : documentationExampleStylesheetUrls(componentDefinition.source, componentName, scenarios)),
     ...(componentStylesheetUrl === null ? [] : [componentStylesheetUrl]),
   ].filter((stylesheetUrl, index, urls) => urls.indexOf(stylesheetUrl) === index);
-  const examples = await Promise.all(
-    scenarios.map(async (scenario) => {
-      const filePath = join(
-        PLAYGROUND_ROOT,
-        'src',
-        'examples',
-        componentName,
-        `${scenario}.example.svelte`,
-      );
-      const meta = await readExampleMetadata(filePath);
-      return { scenario, ...meta };
-    }),
-  );
+  const examples =
+    componentDefinition === undefined
+      ? []
+      : await Promise.all(
+          scenarios.map(async (scenario) => {
+            const filePath = examplePath(componentDefinition.source, componentName, scenario);
+            const meta = await readExampleMetadata(filePath);
+            return { scenario, ...meta };
+          }),
+        );
 
   return { componentStylesheetUrls, examples };
 }
@@ -600,14 +598,9 @@ async function handleFixturePageRoute(url: URL, componentName: string): Promise<
 
 async function handleExampleSrcRoute(componentName: string, scenario: string): Promise<Response> {
   if (!isSafeSegment(componentName) || !isSafeSegment(scenario)) return notFound();
-  const examplePath = join(
-    PLAYGROUND_ROOT,
-    'src',
-    'examples',
-    componentName,
-    `${scenario}.example.svelte`,
-  );
-  const exampleFile = Bun.file(examplePath);
+  const definition = await discoverComponentDefinition(componentName);
+  if (definition === undefined) return notFound(`Example "${componentName}/${scenario}" not found`);
+  const exampleFile = Bun.file(examplePath(definition.source, componentName, scenario));
   if (!(await exampleFile.exists()))
     return notFound(`Example "${componentName}/${scenario}" not found`);
   const source = await exampleFile.text();

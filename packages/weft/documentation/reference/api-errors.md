@@ -196,6 +196,7 @@ The registered public vocabulary—every code `isWeftErrorCode` accepts—with t
 | `DynamicWorkflowSourceUnavailableError` | `core/engine/dynamic-source-errors.ts` |
 | `WorkflowRevisionUnavailableError` | `core/engine/revision-errors.ts` |
 | `EagerRecoveryRevisionRefusedError` | `core/engine/revision-errors.ts` |
+| `PinnedWorkflowRevisionDivergedError` | `core/engine/revision-errors.ts` |
 | `ForkSourceReplacedError` | `core/engine/fork-source-replaced-error.ts` |
 | `WorkflowCheckpointConflictError` | `core/engine/checkpoint-conflict-error.ts` |
 | `ScheduleOccurrenceNotNextError` | `core/engine/schedule-occurrence-not-next-error.ts` |

@@ -11,7 +11,7 @@ import { describe, expect, it } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
+import { CINDER_COMPONENT_SOURCE, examplePath } from './component-sources.ts';
 
 const COMPONENTS_WITH_EVERY_DECLARED_EXAMPLE = [
   'approval-card',
@@ -22,8 +22,6 @@ const COMPONENTS_WITH_EVERY_DECLARED_EXAMPLE = [
   'tool-call-panel',
   'tool-call-rail',
 ] as const;
-
-const EXAMPLES_ROOT = join(import.meta.dirname, 'examples');
 
 describe('declared examples', () => {
   for (const component of COMPONENTS_WITH_EVERY_DECLARED_EXAMPLE) {
@@ -37,7 +35,7 @@ describe('declared examples', () => {
 
       const missing = artifact.examples
         .map((example) => example.id)
-        .filter((id) => !existsSync(join(EXAMPLES_ROOT, component, `${id}.example.svelte`)));
+        .filter((id) => !existsSync(examplePath(CINDER_COMPONENT_SOURCE, component, id)));
 
       expect(missing).toEqual([]);
     });

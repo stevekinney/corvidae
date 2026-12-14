@@ -208,7 +208,7 @@ test.describe('a workflow built from cards', () => {
     expect(saved.state).toBe('ready');
   });
 
-  test('is read-only below 640 pixels with the explanation below the page heading', async ({
+  test('shows only the empty state below 640 pixels: no form, and a way back to Workflows', async ({
     page,
     checkA11y,
   }) => {
@@ -216,14 +216,15 @@ test.describe('a workflow built from cards', () => {
     await page.goto('/workflows/new');
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = creator(page);
-    const description = root.locator('.cinder-page-header__description');
-    await expect(description).toHaveText(BUILDER.readOnlyOnScreen);
-    await expect(root.getByRole('tablist')).not.toContainText(BUILDER.readOnlyOnScreen);
-    await expect(root.locator('.weft-workflow-builder__body')).toHaveAttribute('inert', '');
-    await expect(root.locator('#workflow-builder-add')).toHaveCount(0);
-    await expect(root.locator('button[data-changes]')).toBeVisible();
-    await expect(root.locator('button[data-changes]')).toBeDisabled();
-    await checkA11y('the builder at 375px');
+    await expect(
+      root.getByRole('heading', { level: 2, name: WORKFLOW_COPY.creator.onPhone.title }),
+    ).toBeVisible();
+    await expect(
+      root.getByRole('link', { name: WORKFLOW_COPY.creator.onPhone.action }),
+    ).toHaveAttribute('href', '/workflows');
+    await expect(root.getByTestId('workflow-builder')).toHaveCount(0);
+    await expect(root.locator('input, textarea, select')).toHaveCount(0);
+    await checkA11y('the new workflow state at 375px');
   });
 });
 

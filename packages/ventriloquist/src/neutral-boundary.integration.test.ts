@@ -97,8 +97,13 @@ const coveredFiles = await outcomeOf(async () => {
   const relative = files.map((file) => file.slice(packageRoot.length + 1));
   expect(relative).toContain('src/session/session.ts');
   expect(relative).toContain('src/session/fixtures/fixture-transport.ts');
+  expect(relative).toContain('src/conformance.ts');
   expect(relative.some((file) => file.startsWith('src/bun/'))).toBe(false);
-  expect(relative.some((file) => file.startsWith('src/websocket/'))).toBe(false);
+  // The exported conformance suites drive `SessionRecorder`, which imports only session modules, so
+  // it is the one file of the WebSocket directory the program covers.
+  expect(relative.filter((file) => file.startsWith('src/websocket/'))).toEqual([
+    'src/websocket/session-recorder.ts',
+  ]);
   expect(
     relative.some((file) => file.endsWith('.test.ts') || file.endsWith('.test-support.ts')),
   ).toBe(false);
@@ -112,6 +117,6 @@ describe('platform-neutral TypeScript program', () => {
 });
 
 describe('files the neutral program covers', () => {
-  test('include the session core and its fixtures, and exclude the Bun and WebSocket entries', () =>
+  test('include the session core, its fixtures and the conformance suites, and exclude the Bun and WebSocket entries', () =>
     rethrow(coveredFiles));
 });

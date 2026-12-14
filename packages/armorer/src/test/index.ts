@@ -9,13 +9,17 @@ import type { AnyToolbox } from '../toolbox-interface';
 import type { ToolExecutionResult } from '../types';
 
 // Deterministic runtime services are owned by @lostgradient/lifecycle and exposed
-// with these test fixtures through the package root.
+// alongside these fixtures through armorer/testing.
 export { createManualRuntimeServices } from '@lostgradient/lifecycle';
 export type { ManualRuntimeServices } from '@lostgradient/lifecycle';
 
+/** Options for a mock tool created by {@link createMockTool}. */
 export type MockToolOptions<TInput = any, TOutput = any> = {
+  /** Tool name, which defaults to `mock-tool`. */
   name?: string;
+  /** Schema for the mock tool's arguments. Defaults to an empty object schema. */
   input?: z.ZodType<TInput>;
+  /** Default execution behavior until the test sets a mock response or error. */
   impl?: (params: TInput) => Promise<TOutput> | TOutput;
 };
 
@@ -76,13 +80,17 @@ export function createMockTool<TInput extends object = any, TOutput = any>(
   return mockTool;
 }
 
+/** Toolbox that records finished executions and can clear its history between assertions. */
 export type TestRegistry = AnyToolbox & {
   history: { call: ToolCallWithArguments; result?: ToolExecutionResult; error?: unknown }[];
   clearHistory: () => void;
 };
 
+/** Records call, completion, and error events from a toolbox. */
 export type ToolboxRecorder = {
+  /** Recorded events in the order the toolbox emitted them. */
   events: Array<ToolboxEventMap[keyof ToolboxEventMap]>;
+  /** Empties the event list while keeping the recorder subscribed. */
   clear: () => void;
 };
 
@@ -114,10 +122,12 @@ export function createTestToolbox(entries: ToolboxEntries = []): TestRegistry {
   return testRegistry;
 }
 
+/** Creates a toolbox seeded with the supplied entries and records its execution history. */
 export function createTestRegistry(entries: ToolboxEntries = []): TestRegistry {
   return createTestToolbox(entries);
 }
 
+/** Subscribes to call, completion, and error events on an existing toolbox. */
 export function createToolboxRecorder(toolbox: AnyToolbox): ToolboxRecorder {
   const events: ToolboxRecorder['events'] = [];
   const subscriptions = [

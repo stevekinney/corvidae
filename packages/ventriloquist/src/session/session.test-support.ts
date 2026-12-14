@@ -15,6 +15,7 @@ import type {
   SessionAttachment,
   SessionBudgets,
   SessionEvent,
+  SessionOptions,
 } from './session-types.ts';
 import { Session } from './session.ts';
 
@@ -68,6 +69,8 @@ export type HarnessOptions = {
   readonly budgets?: Partial<SessionBudgets>;
   readonly clock?: ManualClock;
   readonly issueGeneration?: () => number;
+  /** What the launch declared beyond the process: a signal, mounts, limits and cleanup steps. */
+  readonly declared?: Pick<SessionOptions, 'signal' | 'mounts' | 'limits' | 'cleanupSteps'>;
 };
 
 /** A session over a scripted PTY backend and one scripted stream, unless the options say otherwise. */
@@ -87,6 +90,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     ...(backend === undefined ? {} : { backend }),
     ...(options.budgets === undefined ? {} : { budgets: options.budgets }),
     ...(options.issueGeneration === undefined ? {} : { issueGeneration: options.issueGeneration }),
+    ...options.declared,
   });
   return { clock, session, recorder: new Recorder(), backend, stream };
 }

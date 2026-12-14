@@ -22,7 +22,37 @@
   flex-wrap: wrap;
 }
 
+/* Under a page that owns its title, the section's own title is for assistive technology only. */
+.weft-workflow-list__section-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cinder-space-2) var(--cinder-space-4);
+}
+
+.weft-workflow-list__section-title {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.weft-workflow-list__snapshot {
+  margin: 0;
+  flex: 1 1 auto;
+  font-size: var(--cinder-text-sm);
+  color: var(--cinder-text-subtle);
+}
+
+/* The filters react to their own width, not the window's: the sidebar, the page gutter and the pane
+ * decide how much room they have. */
 .weft-workflow-filters {
+  container: weft-workflow-filters / inline-size;
+}
+
+.weft-workflow-filters__layout {
   display: flex;
   flex-direction: column;
   gap: var(--cinder-space-2);
@@ -32,6 +62,91 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--cinder-space-1-5, 6px);
+}
+
+/*
+ * On a phone the status chips share the width of their rows (each row fills the line, so there is
+ * no ragged edge). The filter bar below them stacks its own controls at one width.
+ */
+@media (width < 640px) {
+  .weft-workflow-filters__layout {
+    gap: var(--cinder-space-3);
+  }
+
+  .weft-workflow-filters__status-row {
+    gap: var(--cinder-space-2);
+  }
+
+  .weft-workflow-filters__status-row > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+.weft-workflow-filters__label {
+  align-self: center;
+  font-size: var(--cinder-text-xs);
+  font-weight: 600;
+  color: var(--cinder-text-subtle);
+  padding-inline-end: var(--cinder-space-1);
+}
+
+/* The filter row: the search and facets take the width, the live toggle and the attribute search
+ * sit at its inline end, and the row wraps as one on a narrow pane. */
+.weft-workflow-filters__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cinder-space-2) var(--cinder-space-3);
+}
+
+/* In the row the bar takes the width the actions leave. (Outside the row, on a phone, the bar is a
+ * flex item of a column, where a flex basis would be a height.) */
+.weft-workflow-filters__row > .weft-workflow-filters__bar {
+  flex: 1 1 24rem;
+  min-inline-size: 0;
+}
+
+.weft-workflow-filters__bar {
+  min-inline-size: 0;
+}
+
+.weft-workflow-filters__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cinder-space-3);
+  margin-inline-start: auto;
+}
+
+/* Under about 62rem the bar needs the whole line to stay one row of inputs (Cinder stacks a bar
+ * narrower than 40rem), so the status chips and the actions share the first line, the actions at
+ * its inline end, and the bar takes the line under them. The actions wrap to a line of their own
+ * only when the chips and they cannot share one. */
+@container weft-workflow-filters (width < 62rem) {
+  .weft-workflow-filters__layout {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cinder-space-2) var(--cinder-space-3);
+  }
+
+  .weft-workflow-filters__row {
+    display: contents;
+  }
+
+  .weft-workflow-filters__label {
+    display: none;
+  }
+
+  .weft-workflow-filters__actions {
+    order: 1;
+  }
+
+  .weft-workflow-filters__layout .weft-workflow-filters__bar {
+    order: 2;
+    flex: 1 1 100%;
+  }
 }
 
 .weft-workflow-filters__query-builder-toggle {
@@ -46,8 +161,9 @@
   font-weight: 600;
   color: var(--cinder-text-subtle);
   padding: var(--cinder-space-1) 0;
-  align-self: flex-start;
-  min-height: 40px;
+  /* The toggle shares the filter row with the small buttons and the fields, so it takes the small
+   * control height they do, not a taller one of its own. */
+  min-height: var(--cinder-control-height-sm);
 }
 
 .weft-workflow-filters__condition-count {
@@ -67,9 +183,6 @@
   display: flex;
   align-items: center;
   gap: var(--cinder-space-3, 12px);
-  padding: var(--cinder-space-2-5) 0;
-  border-top: 1px solid var(--cinder-border);
-  border-bottom: 1px solid var(--cinder-border);
   flex-wrap: wrap;
 }
 
@@ -100,67 +213,39 @@
   gap: var(--cinder-space-2);
 }
 
-/* The table fits its container (Cinder's `fit`), so a long value never widens it. Six columns need
- * room to be read: below this floor the table scrolls inside its frame, by its column count and
- * never by a value, within two screens at a phone's width. The floor is no wider than the
- * container at 768px (about 642px), so there the table fills it with no sideways scroll, and Type,
- * which carries the tags as its second line, takes what the fixed columns leave. */
-.weft-workflows-table--with-floor {
-  min-inline-size: 40rem;
+/* The list holds the content width the main Runs page holds, so a wide pane never spreads the
+ * columns apart. */
+.weft-workflow-list {
+  max-inline-size: var(--cinder-content-width);
 }
 
-.weft-workflows-table__id-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--cinder-space-1-5, 6px);
-  min-width: 0;
-}
+/* The table fits its container (Cinder's `fit`), so a long value never widens it, and below its
+ * stack width each run stacks as flat lines, with no sideways scroll. */
 
-.weft-workflows-table__id-line {
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  gap: var(--cinder-space-1-5, 6px);
-  min-width: 0;
-}
-
-.weft-workflows-table__id-link {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The run's name is its primary text, in the normal face; a long name wraps. */
+.weft-workflows-table__run-link {
   color: inherit;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 @media (hover: hover) {
-  .weft-workflows-table__id-link:hover {
+  .weft-workflows-table__run-link:hover {
     text-decoration: underline;
   }
 }
 
-/* In the phone Health table, keep the run link's extension inside its inline width. */
-@media (max-width: 639.98px) and (any-pointer: coarse) {
-  .weft-workflows-table:not(.weft-workflows-table--with-floor) .weft-workflows-table__run-identity {
+/* On a touch screen the link's reach grows to the touch target, so its cell does not clip it. */
+@media (any-pointer: coarse) {
+  .weft-workflows-table__run-name {
     overflow: visible;
   }
 
-  .weft-workflows-table:not(.weft-workflows-table--with-floor) .weft-workflows-table__id-link {
+  .weft-workflows-table__run-link {
     position: relative;
-    overflow: visible;
   }
 
-  .weft-workflows-table:not(.weft-workflows-table--with-floor)
-    .weft-workflows-table__id-link
-    > code {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .weft-workflows-table:not(.weft-workflows-table--with-floor)
-    .weft-workflows-table__id-link::before {
+  .weft-workflows-table__run-link::before {
     content: '';
     position: absolute;
     inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
@@ -168,8 +253,44 @@
   }
 }
 
-.weft-workflows-table__id-link code {
+.weft-workflows-table__id-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cinder-space-1-5, 6px);
+  min-width: 0;
+}
+
+.weft-workflows-table__id-line {
+  display: flex;
+  align-items: flex-start;
+  align-self: stretch;
+  gap: var(--cinder-space-1-5, 6px);
+  min-width: 0;
+}
+
+/* Only the identifier gives way: a shrunk wrapper let the copy button poke past the row. */
+.weft-workflows-table__id-line > :not(.weft-workflows-table__id) {
+  flex: none;
+}
+
+/* On a touch screen the copy button's 44px hit area reaches past its glyph; with the row's own end
+ * padding this keeps it inside the table, which would otherwise scroll sideways. */
+@media (any-pointer: coarse) {
+  .weft-workflows-table__id-line {
+    padding-inline-end: var(--cinder-space-2);
+  }
+}
+
+/* The run identifier is secondary text: monospace, shown whole, and broken only after a separator
+ * (the markup puts a break opportunity after each), never cut in the middle. */
+.weft-workflows-table__id {
+  flex: 1 1 auto;
+  min-inline-size: 0;
   font-family: var(--cinder-font-mono);
+  font-size: var(--cinder-text-xs);
+  font-weight: var(--cinder-font-normal);
+  color: var(--cinder-text-subtle);
+  overflow-wrap: anywhere;
 }
 
 .weft-workflows-table__origin {
@@ -186,17 +307,34 @@
   color: var(--cinder-text-subtle);
 }
 
-/* The tags are the Type cell's second line: small badges that wrap, each cut at the cell's width. */
+/* The tags are the Type cell's second line: small chips that wrap, each shown whole. */
 .weft-workflows-table__tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--cinder-space-1);
   min-inline-size: 0;
   margin-block-start: var(--cinder-space-1);
 }
 
+/* A chip shows its whole tag, and a long one wraps inside the chip (at its separators first), so
+ * it is never cut to a stub. */
+.weft-workflows-table__tag {
+  display: inline-block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 0 var(--cinder-space-2);
+  border-radius: var(--cinder-radius-sm);
+  background: var(--cinder-surface-inset);
+  color: var(--cinder-text-default);
+  font-size: var(--cinder-text-xs);
+  font-weight: var(--cinder-font-normal);
+  line-height: var(--cinder-leading-normal);
+  overflow-wrap: anywhere;
+}
+
 .weft-workflows-table__time {
   position: relative;
+  white-space: nowrap;
   font-size: var(--cinder-text-xs);
   color: var(--cinder-text-subtle);
   font-family: var(--cinder-font-mono);

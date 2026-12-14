@@ -57,6 +57,11 @@
      */
     asking?: boolean;
     /**
+     * Whether the next message of the conversation was written in the same minute, so that one
+     * carries the time and this one draws none: the time is said once. Default `false`.
+     */
+    timeShared?: boolean;
+    /**
      * Which part of a message this renders, for a turn the container draws in two places. A
      * stopped or failed turn that said only what it was doing sits its step row between the two:
      * `'body'` is the text alone, and `'outcome'` the notice, the line under it and the run's notes.
@@ -306,6 +311,7 @@
     presentation = 'default',
     narration = false,
     asking = false,
+    timeShared = false,
     section = 'whole',
     notSent,
     notSentOpen = $bindable(false),
@@ -654,7 +660,9 @@
   const endsInTerminalPunctuation = $derived(/[.!?…。！？][\s"'”’)\]*_`~]*$/u.test(textContent));
   const messageDirection = $derived(/[\u0590-\u08ff]/u.test(textContent) ? 'rtl' : 'ltr');
   const roleLabel = $derived(getMessageRoleLabel(message));
-  const formattedCreatedAt = $derived(formatMessageTimestamp(message.createdAt));
+  const formattedCreatedAt = $derived(
+    timeShared ? undefined : formatMessageTimestamp(message.createdAt),
+  );
   const createdAtValue = $derived(
     typeof message.createdAt === 'string' && formattedCreatedAt ? message.createdAt : undefined,
   );
@@ -988,10 +996,13 @@
     {/if}
     {#if !isPending && !streaming && !bareNarration}
       <span class="chat-message-line-actions">
-        {@render messageIconActions()}
+        <!-- Copy, then the host's model and Reply details, then Quote and Regenerate; a host's
+             Branch is ordered last in the line by its class (see the style rule). -->
+        {@render copyAction()}
         {#if actions}
           {@render actions()}
         {/if}
+        {@render replyActions()}
         {#if metadata}
           {@render metadata()}
         {/if}
@@ -1013,6 +1024,11 @@
 {/snippet}
 
 {#snippet messageIconActions()}
+  {@render copyAction()}
+  {@render replyActions()}
+{/snippet}
+
+{#snippet copyAction()}
   {#if showDefaultActions && copyValue}
     <Tooltip text={messageLabels.copy} placement="bottom" describe={false}>
       <CopyButton
@@ -1026,6 +1042,9 @@
       />
     </Tooltip>
   {/if}
+{/snippet}
+
+{#snippet replyActions()}
   {#if showQuoteAction}
     <Tooltip text={messageLabels.quoteMessage} placement="bottom" describe={false}>
       <button
@@ -2392,6 +2411,41 @@
     direction: ltr;
     /* 24px boxes 8px apart: the 10px glyphs pitch at 32px, with 22px of air between them. */
     gap: var(--cinder-space-2);
+  }
+
+  /* A host's Branch follows Quote and Regenerate, whatever order the host renders it in. */
+  .chat-message-line-actions > :global(.cinder-chat-branch-action) {
+    order: 1;
+  }
+
+  /* In a narrow chat an assistant's line is one left-aligned group that wraps where the width runs
+   * out: the time and the actions are items of the line itself (the actions' own box is dropped), so
+   * a wrapped row starts on the message's left edge and no item hangs at a ragged indent under a
+   * sibling box. The host's Branch still follows Quote and Regenerate by its `order`. */
+  @container (max-width: 480px) {
+    .chat-message-wrapper:not([data-role='user']) .chat-message-line-actions {
+      display: contents;
+    }
+  }
+
+  @container (max-width: 480px) {
+    @media (any-pointer: coarse) {
+      .chat-message-wrapper:not([data-role='user']) .chat-message-line {
+        column-gap: var(--cinder-space-3);
+      }
+
+      .chat-message-wrapper:not([data-role='user']) .chat-message-line-actions > :global(*) {
+        pointer-events: auto;
+      }
+    }
+  }
+
+  /* On a touch screen the glyphs are as far apart as a fingertip needs to tell them apart: 12px
+   * between the 24px boxes, so each action's hit region (below) stops short of its neighbour's. */
+  @media (any-pointer: coarse) {
+    .chat-message-line-actions {
+      gap: var(--cinder-space-3);
+    }
   }
 
   /* Message actions stay visible beside the timestamp. */

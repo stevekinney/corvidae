@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { componentExportNameFor } from './component-sources.ts';
+import { componentExportNameFor, examplePath } from './component-sources.ts';
 import { discoverComponentDefinitions, discoverExamples } from './discover.ts';
 import { PLAYGROUND_ROOT } from './playground-paths.ts';
 
@@ -14,7 +14,7 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
         component: `export { ${componentExportNameFor(source, kebabName)} } from ${JSON.stringify(importPath)};`,
         scenarios: scenarios.map(
           (scenario) =>
-            `${JSON.stringify(scenario)}: () => import(${JSON.stringify(`./examples/${kebabName}/${scenario}.example.svelte`)})`,
+            `${JSON.stringify(scenario)}: () => import(${JSON.stringify(examplePath(source, kebabName, scenario))})`,
         ),
       };
     }),
@@ -54,7 +54,7 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
 export const routeStylesPlugin: Bun.BunPlugin = {
   name: 'cinder-route-styles',
   setup(build) {
-    build.onLoad({ filter: /[/\\]components[/\\](?:cinder|chat|editor)[/\\].*\.css$/ }, () => ({
+    build.onLoad({ filter: /[/\\]components[/\\](?:core|chat|editor)[/\\].*\.css$/ }, () => ({
       loader: 'css',
       contents: '',
     }));

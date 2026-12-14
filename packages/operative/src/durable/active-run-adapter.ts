@@ -1,5 +1,6 @@
 import type { OperativeEventEmitter } from '../events';
 import type { StallWatchdogClock } from '../liveness';
+import type { SemanticEventOptions } from '../semantic-events';
 import type { CleanupAcknowledgement, RunOptions } from '../types';
 import type { CheckpointStore } from './checkpoint-store';
 import type { RegistryAgnosticEngine } from './create-run-engine';
@@ -48,6 +49,7 @@ export interface DurableActiveRunOptions {
   options: RunOptions;
   prompt?: SessionInputPayload | undefined;
   emitter?: OperativeEventEmitter | undefined;
+  semanticEvents?: SemanticEventOptions | undefined;
   /**
    * Receives the run's `DurableRunDeps` (the exact object Weft hands back as
    * `ctx.services`) immediately before `engine.prepare` commits the run, so

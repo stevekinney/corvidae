@@ -29,11 +29,9 @@ export const AUDIT_COPY = {
   /** The count at the right of the search box. */
   count: (count: number, more: boolean): string =>
     `${count.toLocaleString('en-US')} ${count === 1 ? 'event' : 'events'}${more ? ' so far' : ''}`,
-  /** The footer of the table. */
-  footer: (loaded: number, total: number | undefined, more: boolean): string =>
-    total === undefined || !more
-      ? `${loaded.toLocaleString('en-US')} ${loaded === 1 ? 'event' : 'events'}, newest first.`
-      : `Showing ${loaded.toLocaleString('en-US')} of ${Math.max(total, loaded).toLocaleString('en-US')} events, newest first. Scroll to load more.`,
+  /** The footer of the table: the order and how to read more. The count is the one beside the search, said once. */
+  footer: (more: boolean): string =>
+    more ? 'Newest first. Scroll to load more.' : 'Newest first.',
   /** The name of the table, which also says how it is ordered. */
   caption: 'Audit events, newest first',
   /** The name of the open event's pane. */

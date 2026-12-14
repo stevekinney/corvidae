@@ -1,5 +1,5 @@
 import { existsSync, watch, type FSWatcher } from 'node:fs';
-import { dirname, join, posix } from 'node:path';
+import { dirname, join, posix, relative } from 'node:path';
 
 import { resetProject } from './analyze.ts';
 import { fixtureBuildPromiseByKey } from './build-artifacts-shared.ts';
@@ -161,13 +161,50 @@ export function invalidateCachesForChange(scope: ChangeScope): void {
 }
 
 /**
+ * Classify a raw `fs.watch` filename reported for a component package's `src` tree, relative to
+ * that `src`, into a {@link ChangeScope}, or `null` when the change should be ignored.
+ *
+ * `componentsDirectory` is where the package keeps its component directories, relative to `src`
+ * (`components` for Cinder, `lib/components` for Chat and Editor). A component's examples sit in
+ * `<componentsDirectory>/<name>/examples/`, and an edit to one of them can only ever affect that
+ * one component's page bundle, so a `*.example.svelte` file is the precise `examples` scope
+ * naming the component. A test file or dotfile there is ignored, as it never reaches a page; any
+ * other file there, and every file elsewhere in the package, widens to the `components` scope, as
+ * does a change with no filename, since its owner is unknown. A bare basename (reported by a
+ * recursive watch on some platforms) names no component directory, so it falls to `components`
+ * too instead of being taken for a component name.
+ */
+export function classifyPackageSourceChange(
+  rawFilename: string | null | undefined,
+  componentsDirectory: string,
+): ChangeScope | null {
+  if (!rawFilename) return { kind: 'components' };
+  const segments = rawFilename.replaceAll('\\', '/').split('/');
+  const prefix = componentsDirectory.replaceAll('\\', '/').split('/');
+  const inExamples =
+    segments.length > prefix.length + 2 &&
+    prefix.every((segment, index) => segments[index] === segment) &&
+    segments[prefix.length + 1] === 'examples';
+  if (!inExamples) return { kind: 'components' };
+
+  const name = segments[prefix.length]!;
+  const withinExamples = segments.slice(prefix.length + 2);
+  const fileName = withinExamples.at(-1)!;
+  // Before the move the watcher ignored a path whose first segment (the component directory)
+  // began with a dot; a dotfile inside a component's examples still widened to `components`.
+  if (fileName.endsWith('.test.ts') || name.startsWith('.')) return null;
+  return fileName.endsWith('.example.svelte')
+    ? { kind: 'examples', names: new Set([name]) }
+    : { kind: 'components' };
+}
+
+/**
  * Classify a raw `fs.watch` filename reported for the playground `src` tree
  * (component-page.svelte, render-shell.ts, the shell-app/ directory,
  * analyze.ts, etc.) into a {@link ChangeScope}, or `null` when the change
  * should be ignored entirely.
  *
- * Excludes example files (handled by a separate, more precise watcher),
- * `.tmp-`-prefixed and dotfile paths (editor swap/lock files), `.test.ts`
+ * Excludes `.tmp-`-prefixed and dotfile paths (editor swap/lock files), `.test.ts`
  * files, and `*-mock.svelte`/`*-fixture.svelte` files (exist only to support
  * their sibling `.test.ts`, never reached by a real page render).
  *
@@ -183,10 +220,9 @@ export function invalidateCachesForChange(scope: ChangeScope): void {
  * rebuild.
  */
 export function classifyPlaygroundSrcChange(rawFilename: string): ChangeScope | null {
-  // Normalized before any prefix check: a Windows watcher reports `examples\button\x.svelte`.
+  // Normalized before any prefix check: a Windows watcher reports `shell-app\shell.svelte`.
   const normalizedFilename = rawFilename.replaceAll('\\', '/');
   if (
-    normalizedFilename.startsWith('examples/') ||
     normalizedFilename.startsWith('.tmp-') ||
     normalizedFilename.endsWith('.test.ts') ||
     normalizedFilename.startsWith('.') ||
@@ -263,12 +299,16 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
     // cross-component-import / shared-utility fan-out), so this always uses
     // the 'components' scope — which ALSO marks the shell stale (shell-app
     // UI imports the full component barrel; see `ChangeScope`'s doc comment).
+    //
+    // A component's examples sit in that tree (`<component>/examples/`), so an edit to one
+    // classifies as the precise `examples` scope instead (see `classifyPackageSourceChange`).
     for (const componentSource of COMPONENT_SOURCES) {
       const srcPath = join(componentSource.packageRoot, 'src');
+      const componentsDirectory = relative(srcPath, componentSource.componentsRoot);
       created.push(
-        // The tree alone decides the scope, so a missing filename changes nothing.
-        watchPath(srcPath, { recursive: true }, () => {
-          scheduleRebuild({ kind: 'components' });
+        watchPath(srcPath, { recursive: true }, (_event, filename) => {
+          const scope = classifyPackageSourceChange(filename, componentsDirectory);
+          if (scope) scheduleRebuild(scope);
         }),
       );
     }
@@ -302,44 +342,6 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
           scheduleRebuild({ kind: 'components' });
         },
       ),
-    );
-
-    // Examples directory: an edit to `<name>/<scenario>.example.svelte` can
-    // only ever affect that one component's page bundle, so the scope is
-    // precisely the touched component name (the first path segment). A file
-    // directly under `examples/` isn't scoped to one component, so it falls
-    // back to 'components' scope rather than being silently treated as a bogus
-    // per-component name.
-    const examplesPath = join(PLAYGROUND_ROOT, 'src', 'examples');
-    created.push(
-      watchPath(examplesPath, { recursive: true }, (_event, filename) => {
-        // Without a filename the owning component is unknown, so widen to the components scope
-        // rather than dropping the change (the same fallback a bare basename gets below).
-        if (!filename) {
-          scheduleRebuild({ kind: 'components' });
-          return;
-        }
-        const normalizedFilename = filename.replaceAll('\\', '/');
-        if (normalizedFilename.endsWith('.test.ts') || normalizedFilename.startsWith('.')) return;
-        if (normalizedFilename.endsWith('.example.svelte')) {
-          const segments = normalizedFilename.split('/');
-          // Recursive `fs.watch` can report a nested edit as a bare basename
-          // with no directory segment on some platforms (observed on Linux
-          // with certain Bun versions) — in that case we can't tell which
-          // component owns it, so fall back to 'components' scope rather
-          // than treating the whole filename as a bogus per-component name
-          // (which would invalidate nothing real and leave the actual
-          // component's stale cache entry untouched).
-          if (segments.length < 2) {
-            scheduleRebuild({ kind: 'components' });
-            return;
-          }
-          const name = segments[0];
-          if (name) scheduleRebuild({ kind: 'examples', names: new Set([name]) });
-          return;
-        }
-        scheduleRebuild({ kind: 'components' });
-      }),
     );
 
     const playgroundSrcPath = join(PLAYGROUND_ROOT, 'src');

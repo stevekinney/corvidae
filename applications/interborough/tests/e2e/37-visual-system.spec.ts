@@ -185,6 +185,29 @@ test.describe('each route says what kind of page it is, and every page has one d
       const listWidth = await runsList.evaluate((element) => element.getBoundingClientRect().width);
       expect(listWidth).toBe(expected);
     }
+    // A form column starts where a list does, at the outlet's leading gutter, never centred: the
+    // empty space is on the right. Each offset is read in one evaluation on its own page.
+    const offsetFromGutter = (element: Element): number => {
+      const outlet = element.closest('.weft-shell-outlet');
+      if (outlet === null) return Number.NaN;
+      const gutter = Number.parseFloat(getComputedStyle(outlet).paddingInlineStart);
+      return element.getBoundingClientRect().left - outlet.getBoundingClientRect().left - gutter;
+    };
+    for (const width of [1280, 1920] as const) {
+      await resizeAndSettle(page, { ...DESKTOP, width });
+      await page.goto('/runs');
+      await expect(runsList).toBeVisible();
+      expect(Math.abs(await runsList.evaluate(offsetFromGutter)), `list at ${width}`).toBeLessThan(
+        1,
+      );
+      await page.goto('/schedules/new');
+      const formColumn = page.locator('[data-page="schedule-new"]');
+      await expect(formColumn).toBeVisible();
+      expect(
+        Math.abs(await formColumn.evaluate(offsetFromGutter)),
+        `form at ${width}`,
+      ).toBeLessThan(1);
+    }
   });
 
   test('every page reads the same row height, the comfortable one', async ({ page }) => {

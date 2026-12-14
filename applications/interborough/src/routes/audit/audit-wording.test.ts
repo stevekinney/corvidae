@@ -59,6 +59,31 @@ describe('the words of each kind of record', () => {
     expect(unknown.target).toBe('A schedule');
   });
 
+  test('a settings change names the settings it changed, and a hook is called by its name', () => {
+    expect(
+      worded({
+        type: 'settings.changed',
+        resource: 'settings',
+        detail: { keys: 'retention.audit,engine.history,decisions.model', revision: 4 },
+      }).target,
+    ).toBe('Retention audit, Engine history and 1 more');
+    expect(
+      worded({
+        type: 'settings.changed',
+        resource: 'settings',
+        detail: { keys: 'retention.audit', revision: 5 },
+      }).target,
+    ).toBe('Retention audit');
+    const named = { ...LOOKUPS, hookNames: new Map([['h-1', 'Page on-call']]) };
+    expect(worded({ type: 'hook.updated', detail: { hookId: 'h-1' } }, named).target).toBe(
+      'Page on-call',
+    );
+    expect(worded({ type: 'hook.updated', resource: 'hook:h-1' }, named).target).toBe(
+      'Page on-call',
+    );
+    expect(worded({ type: 'hook.updated', detail: { hookId: 'h-9' } }, named).target).toBe('h-9');
+  });
+
   test('missed runs are counted, and one is singular', () => {
     expect(
       worded({ type: 'schedule.missed', detail: { scheduleId: 's-1', missedCount: 3 } }).action,

@@ -4,6 +4,7 @@
  */
 import { formatDateTime } from '@lostgradient/cinder';
 
+import { jsonErrorLocation } from './json-error-location.ts';
 import { previewStorageValue } from './value-preview.ts';
 
 /** The text of a value that is valid UTF-8, or `undefined` for binary bytes. An empty value is the empty text. */
@@ -60,6 +61,18 @@ export function isJson(text: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Why `text` is not valid JSON, or `undefined` when it is. */
+export function jsonProblem(
+  text: string,
+): { token: string | undefined; line: number | undefined } | undefined {
+  try {
+    JSON.parse(text);
+    return undefined;
+  } catch (error) {
+    return jsonErrorLocation(error instanceof Error ? error.message : '', text);
   }
 }
 

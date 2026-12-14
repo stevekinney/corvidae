@@ -12,10 +12,13 @@
         "scripts/**/*.playwright.ts",
         "scripts/affected-tests.ts",
         "scripts/chef/evaluate-outcomes.ts",
+        "scripts/chef/identical-moves-command.ts",
         "scripts/chef/process-deadline.ts",
         "scripts/chef/report.ts",
         "scripts/chef/staged-check.ts",
         "scripts/cinder-release-consumer.ts",
+        "scripts/worktree/bootstrap.ts",
+        "scripts/verify-consumable-release-set.ts",
         "scripts/ensure-cinder-owned.test-support.ts"
       ],
       "project": ["scripts/**/*.ts"]
@@ -60,7 +63,7 @@
         "!src/lib/components/chat/host-question-dock-harness.test.svelte!"
       ]
     },
-    "components/cinder": {
+    "components/core": {
       "entry": [
         "src/index.ts",
         "src/web-components/browser-renderer.svelte.ts!",
@@ -140,6 +143,23 @@
         "!src/**/*.bench.ts!"
       ]
     },
+    "packages/codex-app-server": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "scripts/*.ts",
+        "src/fake-app-server.test-support.ts",
+        "src/ownership-parent.test-support.ts"
+      ],
+      "project": [
+        "src/**/*.ts!",
+        "!src/**/*.test.ts!",
+        "!src/**/*.test-support.ts!",
+        "!src/test-environment-configuration.ts!",
+        "!src/protocol/**!"
+      ],
+      "ignore": ["src/protocol/**"]
+    },
     "packages/process-lease": {
       "entry": [
         "**/*.test.ts",
@@ -207,6 +227,15 @@
         "!src/workerd-d1-consent-fixture.ts!"
       ]
     },
+    "packages/chatgpt-sign-in": {
+      "entry": ["**/*.test.ts", "**/*.integration.test.ts", "src/workerd.workerd-suite.ts"],
+      "project": [
+        "src/**/*.ts!",
+        "!src/**/*.test.ts!",
+        "!src/**/*.test-support.ts!",
+        "!src/workerd.workerd-suite.ts!"
+      ]
+    },
     "packages/operative": {
       "entry": [
         "**/*.test.ts",
@@ -226,6 +255,37 @@
         "!src/workerd.workerd-suite.ts!",
         "!src/**/*.test-support.ts!",
         "!src/human-input-schema.workerd-fixture.test-support.ts!",
+        "!src/**/*.spec.ts!",
+        "!src/**/*.fixture.svelte!",
+        "!src/**/*.bench.ts!"
+      ]
+    },
+    "packages/operative-codex": {
+      "entry": ["**/*.test.ts", "**/*.integration.test.ts"],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "!src/**/*.test-support.ts!"]
+    },
+    "packages/operative-openai": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "**/*.bench.ts",
+        "src/runtime-smoke.ts",
+        "src/node-runtime.test-support.ts",
+        "src/workerd-fixture.test-support.ts",
+        "src/workerd.workerd-suite.ts",
+        "src/*.test-d.ts",
+        "**/*.fixture.svelte",
+        "**/*.playwright.ts",
+        "**/*.spec.ts"
+      ],
+      "project": [
+        "src/**/*.ts!",
+        "scripts/**/*.ts",
+        "!src/**/*.test.ts!",
+        "!src/workerd.workerd-suite.ts!",
+        "!src/node-runtime.test-support.ts!",
+        "!src/**/*.test-d.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!"
@@ -315,7 +375,8 @@
         "**/*.slow.test.ts",
         "**/*.bench.ts",
         "src/r2-fixture.test-support.ts",
-        "src/multipart-fixture.test-support.ts"
+        "src/multipart-fixture.test-support.ts",
+        "scripts/conformance.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -325,7 +386,9 @@
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
         "!src/r2-fixture.test-support.ts!",
-        "!src/multipart-fixture.test-support.ts!"
+        "!src/multipart-fixture.test-support.ts!",
+        "!src/conformance.test-support.ts!",
+        "!src/conformance-environment.test-support.ts!"
       ]
     },
     "packages/backchannel-mcp": {
@@ -401,6 +464,7 @@
         "src/node-runtime.test-support.ts",
         "src/test/{refund-admission-child,refund-crash-child,refund-review-crash-child}.ts",
         "src/test/review-peer-child.ts",
+        "src/temporal/session-scenario.test-support.ts",
         "src/hooks/recipient-recovery-child.ts"
       ],
       "project": [
@@ -411,6 +475,7 @@
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
         "!src/node-runtime.test-support.ts!",
+        "!src/external-runner.test-support.ts!",
         "!src/test/{refund-admission-child,refund-crash-child,refund-review-crash-child}.ts!",
         "!src/test/review-peer-child.ts!",
         "!src/hooks/recipient-recovery-child.ts!"
@@ -513,6 +578,15 @@
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
+    "testing/evaluation": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "src/fixtures/agent-engine-scenario.ts"
+      ],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
+    },
     "testing/terminal": {
       "entry": ["**/*.test.ts", "**/*.integration.test.ts", "**/*.slow.test.ts"],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
@@ -523,6 +597,11 @@
         "src/weft-durable-object.workerd-suite.ts",
         "src/weft-durable-object.workerd-fixture.ts"
       ],
+      "project": ["src/**/*.ts"]
+    },
+    "testing/weft-postgres": {
+      "ignoreDependencies": ["@lostgradient/weft"],
+      "entry": ["src/**/*.test.ts", "src/multi-engine-fencing-postgres-storage.ts"],
       "project": ["src/**/*.ts"]
     },
     "testing/workerd": {
@@ -602,6 +681,11 @@
         "scripts/build-native-documents.ts!",
         "scripts/build.ts!",
         "scripts/startup-process-control.ts",
+        "scripts/temporal-agent-step/example/{run,worker}.ts",
+        "scripts/temporal-agent-step/failure-worker.ts",
+        "scripts/temporal-agent-step/scenario.ts",
+        "scripts/temporal-agent-step/verify-deployment.ts",
+        "scripts/temporal-agent-step/workflow.ts",
         "src/application/native-document.svelte!",
         "src/private-routes/**/+layout.server.ts!",
         "src/private-routes/**/+layout.svelte!",
@@ -633,7 +717,6 @@
         "**/*.spec.ts",
         "scripts/export-tailwind-theme.ts!",
         "scripts/static-export.ts!",
-        "src/examples/**/*.example.svelte!",
         "src/playground-server.ts!",
         "src/routes/**/+*.{ts,svelte}!",
         "src/shell-app/theme-runtime-worker.ts!"
@@ -644,7 +727,8 @@
         "!src/**/*.test.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
-        "!src/**/*.bench.ts!"
+        "!src/**/*.bench.ts!",
+        "!src/**/*.test-support.ts!"
       ]
     }
   }

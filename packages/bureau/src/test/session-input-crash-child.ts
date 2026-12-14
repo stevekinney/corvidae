@@ -30,6 +30,7 @@ import { z } from 'zod';
 import { createBureau } from '../create-bureau';
 import { admitsSessionInput, savesSessionAs, seamStorage } from './session-input-fixtures';
 import type { AgentDefinitions } from '../agent-catalog';
+import type { AgentExecutionReference } from '../weft-execution-driver';
 import { startTaskFrom } from './task-start-request.ts';
 import { awakeTurns } from '@lostgradient/testing/wait-until';
 
@@ -61,9 +62,14 @@ const durableOwnership = {
   workflowClaimRenewIntervalMs: 50,
 } as const;
 
-function killNow(sessionId: string, incarnation: string, runId: string): never {
+function killNow(
+  sessionId: string,
+  incarnation: string,
+  runId: string,
+  reference?: AgentExecutionReference,
+): never {
   // Written synchronously so it is on disk before the kill.
-  publishChildFile(markerPath!, JSON.stringify({ sessionId, incarnation, runId }));
+  publishChildFile(markerPath!, JSON.stringify({ sessionId, incarnation, runId, reference }));
   // No `bureau.dispose()`, deliberately: SIGKILL cannot be trapped, so no cleanup
   // or flush runs after this line.
   process.kill(process.pid, 'SIGKILL');
@@ -88,6 +94,7 @@ async function submit(
 if (mode === 'running') {
   let stepOneStarted = false;
   const bureau = await createBureau<AgentDefinitions>({
+    id: 'session-input-crash-recovery',
     agents: {
       default: createAgent({
         generate: async ({ step }) => {
@@ -104,7 +111,13 @@ if (mode === 'running') {
     durableOwnership,
   });
 
-  const run = await bureau.tasks.start('default', 'Start', { principal: 'alice' });
+  const run = await bureau.execution.start({
+    agentName: 'default',
+    input: 'Start',
+    principal: 'alice',
+    commandId: 'start-before-crash',
+  });
+  if (run.status !== 'admitted') throw new Error(`Could not start the run: ${run.status}`);
   for await (const _turn of awakeTurns()) {
     if (stepOneStarted) break;
     await new Promise<void>((resolve) => runtime.timers.setTimeout(resolve, 10));
@@ -119,14 +132,21 @@ if (mode === 'running') {
     ['input-a', 'first'],
     ['input-b', 'second'],
   ] as const) {
-    outcomes.push(await submit(bureau, run.contextId, id, payload));
+    const input = await bureau.execution.input(run.reference, {
+      id,
+      principal: 'alice',
+      deliveryMode: 'steer',
+      payload,
+    });
+    outcomes.push(input.status === 'recorded' ? input.admission.outcome : input.status);
   }
   if (outcomes.some((outcome) => outcome !== 'admitted')) {
     process.stderr.write(`child: expected both inputs admitted, got ${outcomes.join(',')}\n`);
     process.exit(4);
   }
-  const session = await bureau.contexts.get(run.contextId);
-  killNow(run.contextId, session?.incarnation ?? '', run.id);
+  const { reference } = run;
+  const session = await bureau.contexts.get(reference.session.id);
+  killNow(reference.session.id, session?.incarnation ?? '', reference.run.id, reference);
 }
 
 // `ended`: the run finishes; its terminal session write is held so the session

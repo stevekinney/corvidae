@@ -4,10 +4,12 @@ import { posix } from 'node:path';
 import { parseFixtureFileStatic } from '@lostgradient/testing';
 import ts from 'typescript';
 
+import { identicalMoves } from '../../../scripts/chef/identical-moves.ts';
 import { interfacePaths } from '../../../scripts/chef/landing-plan.ts';
 import { defaultRunner, type Runner } from '../../../scripts/chef/process-runner.ts';
 import {
   concreteFixtureSlugs,
+  plannedFixtureSlugs,
   type EvidencePlan,
 } from '../../../scripts/chef/verification-plan.ts';
 import { componentSlug } from './visual-diff.ts';
@@ -16,7 +18,7 @@ const applicationFixtures = 'testing/browser-fixtures/src/app-fixture-declaratio
 const applicationFixturePath =
   /^(?:testing\/browser-fixtures\/src\/fixtures\/|components\/(?:chat|editor|terminal)\/browser\/fixtures\/)([\w-]+)\.svelte$/;
 const componentFixturePath =
-  /^components\/(?:cinder\/src\/components|chat\/src\/lib\/components)\/([\w-]+)\/\1-fixtures\.ts$/;
+  /^components\/(?:core\/src\/components|chat\/src\/lib\/components)\/([\w-]+)\/\1-fixtures\.ts$/;
 
 function readGit(runner: Runner, args: string[], cwd?: string, input?: string): string {
   const result = runner(['git', ...args], { cwd, input });
@@ -149,7 +151,7 @@ export function planFixtureComparison(
   base: string,
   head: string,
   components: string,
-  plan: Pick<EvidencePlan, 'full_run_rules' | 'fixture_slugs'>,
+  plan: Pick<EvidencePlan, 'full_run_rules'>,
   runner: Runner,
 ) {
   const slugs = [
@@ -170,13 +172,19 @@ export function planFixtureComparison(
     (candidate.size > 0 && armComponentSlugs.after.length === candidate.size)
   )
     throw new Error('The full fixture suite requires the scheduled Main workflow.');
+  // A file identical to one removed at the merge base asks for no fixture witness (owner decision,
+  // 2026-12-13), the rule the landing gate applies to the same diff.
+  const moves = identicalMoves(runner, process.cwd(), base, head);
+  if (typeof moves === 'string') throw new Error(moves);
   const changed = readGit(runner, ['diff', '--name-only', '-z', '--no-renames', base, head])
     .split('\0')
-    .filter(Boolean);
+    .filter((path) => path !== '' && !moves.has(path));
   const changedInterfacePaths = interfacePaths(changed).toSorted();
   const wildcard = plan.full_run_rules.some(({ rule }) => rule.includes('fixture slug'));
   const concrete = concreteFixtureSlugs(changed, available);
-  const required = new Set(wildcard ? concrete : [...plan.fixture_slugs, ...concrete]);
+  // The plan's own slugs came from every changed path, a moved one included, so plan from the
+  // move-narrowed paths the gate checks instead.
+  const required = new Set(wildcard ? concrete : plannedFixtureSlugs(changed, available));
   const shared = changedInterfacePaths.some(
     (path) =>
       path.startsWith('components/') && concreteFixtureSlugs([path], available).length === 0,

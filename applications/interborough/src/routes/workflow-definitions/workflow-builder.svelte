@@ -28,6 +28,7 @@
     Alert,
     Button,
     Callout,
+    DescriptionList,
     FormSection,
     Input,
     JsonEditor,
@@ -683,228 +684,269 @@
           inert={locked}
           data-read-only={readOnly ? '' : undefined}
         >
-          <FormSection>
-            <Input
-              id="workflow-builder-title"
-              label={copy.titleLabel}
-              optional
-              placeholder={copy.titlePlaceholder}
-              value={view.title}
-              onValueChange={changeTitle}
+          {#if readOnly}
+            <!-- Nothing here can be typed into, so the top of the form is plain text, not boxes. -->
+            {#snippet idDefinition()}
+              <span data-testid="workflow-builder-id-line">
+                {#if view.name === ''}
+                  {copy.readOnlyEmpty.id}
+                {:else}
+                  <code class="weft-workflow-builder__id">{view.name}</code>
+                {/if}
+              </span>
+            {/snippet}
+            {#snippet descriptionDefinition()}
+              <span class="weft-workflow-builder__description">{view.description}</span>
+            {/snippet}
+            <DescriptionList
+              variant="fields"
+              data-testid="workflow-builder-facts"
+              items={[
+                {
+                  term: copy.titleLabel,
+                  definition:
+                    view.title.trim() === ''
+                      ? { type: 'empty', label: copy.readOnlyEmpty.title }
+                      : view.title,
+                },
+                { term: copy.idLabel, definition: idDefinition },
+                {
+                  term: copy.descriptionLabel,
+                  definition:
+                    view.description.trim() === ''
+                      ? { type: 'empty', label: copy.readOnlyEmpty.description }
+                      : descriptionDefinition,
+                },
+              ]}
             />
-            {#if mode === 'edit'}
-              <!-- An existing workflow's ID is its file's name, so it is read, never changed (row 65p). -->
-              <p class="weft-workflow-builder__id-line" data-testid="workflow-builder-id-line">
-                <span class="weft-workflow-builder__id-label">{copy.idLabel}</span>
-                <code id="workflow-builder-name" class="weft-workflow-builder__id">{view.name}</code
+          {:else}
+            <FormSection>
+              <Input
+                id="workflow-builder-title"
+                label={copy.titleLabel}
+                optional
+                placeholder={copy.titlePlaceholder}
+                value={view.title}
+                onValueChange={changeTitle}
+              />
+              {#if mode === 'edit'}
+                <!-- An existing workflow's ID is its file's name, so it is read, never changed (row 65p). -->
+                <p class="weft-workflow-builder__id-line" data-testid="workflow-builder-id-line">
+                  <span class="weft-workflow-builder__id-label">{copy.idLabel}</span>
+                  <code id="workflow-builder-name" class="weft-workflow-builder__id"
+                    >{view.name}</code
+                  >
+                  <span class="weft-workflow-builder__note">{copy.idFixed}</span>
+                </p>
+              {:else if idCollapsed}
+                <p class="weft-workflow-builder__id-line" data-testid="workflow-builder-id-line">
+                  <span class="weft-workflow-builder__id-label">{copy.idLabel}</span>
+                  <code class="weft-workflow-builder__id">{view.name}</code>
+                  <Button
+                    id={ID_CHANGE_ID}
+                    variant="ghost-accent"
+                    size="sm"
+                    onclick={() => (idOpen = true)}
+                    label={copy.idChange}
+                  />
+                  <span class="weft-workflow-builder__note">{copy.idFixedOnCreate}</span>
+                </p>
+              {:else if view.title.trim() === '' || derivedId === ''}
+                <Input
+                  id="workflow-builder-name"
+                  label={copy.idLabel}
+                  placeholder={copy.idPlaceholder}
+                  description={copy.idDescription}
+                  variant="code"
+                  required
+                  {...idProblem?.kind === 'id' ? { error: idProblem.message } : {}}
+                  value={view.name}
+                  onValueChange={(next) => write(setName(text, next))}
+                />
+              {:else}
+                <Input
+                  id="workflow-builder-name"
+                  label={copy.idLabel}
+                  placeholder={copy.idPlaceholder}
+                  description={copy.idChangedDescription.before}
+                  variant="code"
+                  required
+                  {...idProblem?.kind === 'id' ? { error: idProblem.message } : {}}
+                  value={view.name}
+                  onValueChange={(next) => write(setName(text, next))}
+                  trailing={resetIdAction}
+                  trailingInteractive
                 >
-                <span class="weft-workflow-builder__note">{copy.idFixed}</span>
-              </p>
-            {:else if readOnly && view.title.trim() !== '' && derivedId !== ''}
-              <p class="weft-workflow-builder__id-line" data-testid="workflow-builder-id-line">
-                <span class="weft-workflow-builder__id-label">{copy.idLabel}</span>
-                <code class="weft-workflow-builder__id">{view.name}</code>
-                <span class="weft-workflow-builder__note">{copy.idFixedOnCreate}</span>
-              </p>
-            {:else if idCollapsed}
-              <p class="weft-workflow-builder__id-line" data-testid="workflow-builder-id-line">
-                <span class="weft-workflow-builder__id-label">{copy.idLabel}</span>
-                <code class="weft-workflow-builder__id">{view.name}</code>
-                <Button
-                  id={ID_CHANGE_ID}
-                  variant="ghost-accent"
-                  size="sm"
-                  onclick={() => (idOpen = true)}
-                  label={copy.idChange}
+                  {#snippet descriptionAction()}
+                    {' '}<code>{copy.idFile(view.name)}</code>{copy.idChangedDescription.after}
+                  {/snippet}
+                </Input>
+              {/if}
+              {#if idProblem?.kind === 'id-taken'}
+                {@const takenPath = workflowTypePath(view.name)}
+                {@const at = idProblem.message.lastIndexOf(takenLink)}
+                <p
+                  class="weft-workflow-builder__field-error"
+                  role="alert"
+                  data-testid="workflow-builder-id-taken"
+                >
+                  {idProblem.message.slice(0, at)}<a href={router.href(takenPath)}>{takenLink}</a
+                  >{idProblem.message.slice(at + takenLink.length)}
+                </p>
+              {/if}
+              <div class="weft-workflow-builder__wide">
+                <Textarea
+                  id="workflow-builder-description"
+                  label={copy.descriptionLabel}
+                  placeholder={copy.descriptionPlaceholder}
+                  rows={2}
+                  value={view.description}
+                  oninput={(event) => write(setDescription(text, event.currentTarget.value))}
                 />
-                <span class="weft-workflow-builder__note">{copy.idFixedOnCreate}</span>
-              </p>
-            {:else if view.title.trim() === '' || derivedId === ''}
-              <Input
-                id="workflow-builder-name"
-                label={copy.idLabel}
-                placeholder={copy.idPlaceholder}
-                description={copy.idDescription}
-                variant="code"
-                required
-                {...idProblem?.kind === 'id' ? { error: idProblem.message } : {}}
-                value={view.name}
-                onValueChange={(next) => write(setName(text, next))}
-              />
-            {:else}
-              <Input
-                id="workflow-builder-name"
-                label={copy.idLabel}
-                placeholder={copy.idPlaceholder}
-                description={copy.idChangedDescription.before}
-                variant="code"
-                required
-                {...idProblem?.kind === 'id' ? { error: idProblem.message } : {}}
-                value={view.name}
-                onValueChange={(next) => write(setName(text, next))}
-                trailing={resetIdAction}
-                trailingInteractive
-              >
-                {#snippet descriptionAction()}
-                  {' '}<code>{copy.idFile(view.name)}</code>{copy.idChangedDescription.after}
-                {/snippet}
-              </Input>
-            {/if}
-            {#if idProblem?.kind === 'id-taken'}
-              {@const takenPath = workflowTypePath(view.name)}
-              {@const at = idProblem.message.lastIndexOf(takenLink)}
-              <p
-                class="weft-workflow-builder__field-error"
-                role="alert"
-                data-testid="workflow-builder-id-taken"
-              >
-                {idProblem.message.slice(0, at)}<a href={router.href(takenPath)}>{takenLink}</a
-                >{idProblem.message.slice(at + takenLink.length)}
-              </p>
-            {/if}
-            <Textarea
-              id="workflow-builder-description"
-              label={copy.descriptionLabel}
-              placeholder={copy.descriptionPlaceholder}
-              rows={2}
-              value={view.description}
-              oninput={(event) => write(setDescription(text, event.currentTarget.value))}
-            />
-          </FormSection>
+              </div>
+            </FormSection>
+          {/if}
 
-          <!-- One column: the trigger's choices, then its When block under them in the section's
+          {#if !readOnly}
+            <!-- One column: the trigger's choices, then its When block under them in the section's
                width, as run setup lays it out (rows 65d, 65q). -->
-          <FormSection heading={copy.startsHeading} columns={1}>
-            <SegmentedControl
-              id="workflow-builder-trigger-kind"
-              label={copy.triggerKindLabel}
-              {...hiddenLabel}
-              value={triggerValue}
-              disabled={view.trigger?.kind === 'other' ||
-                (view.trigger?.kind === 'contributed' && contributedTrigger === undefined)}
-              onValueChange={(kind: string) => changeTriggerKind(kind)}
-            >
-              {#each triggerOptions as option (option.value)}
-                <Segment value={option.value}>{option.label}</Segment>
-              {/each}
-            </SegmentedControl>
-            {#if view.trigger?.kind === 'manual'}
-              <p class="weft-workflow-builder__note" data-testid="workflow-builder-manual">
-                {copy.manualHint}
-              </p>
-            {:else if view.trigger?.kind === 'signal'}
-              <Input
-                id="workflow-builder-trigger-field"
-                label={copy.signalNameLabel}
-                description={copy.signalNameDescription}
-                variant="code"
-                required
-                {...errorOf('workflow-builder-trigger-field')}
-                value={view.trigger.name}
-                onValueChange={(next) => write(setTrigger(text, 'signal', next))}
-              />
-            {:else if view.trigger?.kind === 'contributed' && contributedTrigger !== undefined}
-              <div class="weft-workflow-builder__contributed" data-testid="contributed-trigger">
-                <p class="weft-workflow-builder__note">{contributedTrigger.description}</p>
-                <ContributedConfigurationForm
-                  kindId={contributedTrigger.id}
-                  schema={contributedTrigger.configuration}
-                  value={view.trigger.configuration}
-                  hosted
-                  onChange={(next) =>
-                    write(setContributedTrigger(text, contributedTrigger.id, next))}
-                />
-              </div>
-            {:else if view.trigger?.kind === 'contributed' && contributed.isPending}
-              <p class="weft-workflow-builder__note" data-testid="contributed-trigger-loading">
-                {copy.checkingTrigger(view.trigger.id)}
-              </p>
-            {:else if view.trigger?.kind === 'contributed' && contributed.isError}
-              <div
-                class="weft-workflow-builder__contributed"
-                data-testid="contributed-trigger-error"
+            <FormSection heading={copy.startsHeading} columns={1}>
+              <SegmentedControl
+                id="workflow-builder-trigger-kind"
+                label={copy.triggerKindLabel}
+                {...hiddenLabel}
+                value={triggerValue}
+                disabled={view.trigger?.kind === 'other' ||
+                  (view.trigger?.kind === 'contributed' && contributedTrigger === undefined)}
+                onValueChange={(kind: string) => changeTriggerKind(kind)}
               >
-                <p class="weft-workflow-builder__note" role="alert">
-                  {copy.triggersFailed(view.trigger.id)}
+                {#each triggerOptions as option (option.value)}
+                  <Segment value={option.value}>{option.label}</Segment>
+                {/each}
+              </SegmentedControl>
+              {#if view.trigger?.kind === 'manual'}
+                <p class="weft-workflow-builder__note" data-testid="workflow-builder-manual">
+                  {copy.manualHint}
                 </p>
-                <Button
-                  variant="secondary"
-                  onclick={() => void contributed.refetch()}
-                  label={copy.retryTriggers}
+              {:else if view.trigger?.kind === 'signal'}
+                <Input
+                  id="workflow-builder-trigger-field"
+                  label={copy.signalNameLabel}
+                  description={copy.signalNameDescription}
+                  variant="code"
+                  required
+                  {...errorOf('workflow-builder-trigger-field')}
+                  value={view.trigger.name}
+                  onValueChange={(next) => write(setTrigger(text, 'signal', next))}
                 />
-              </div>
-            {:else if view.trigger?.kind === 'contributed'}
-              <p class="weft-workflow-builder__note">
-                {copy.unavailableTrigger(view.trigger.id)}
-              </p>
-            {:else if view.trigger?.kind === 'other'}
-              <p class="weft-workflow-builder__note">{view.trigger.label}. {copy.otherTrigger}</p>
-            {:else if view.trigger?.kind === 'schedule' && scheduleValue !== undefined}
-              <!-- Repeats, At, Time zone, the next runs and the two policy selects (row 65q); what
-                   they write is the file's spec, timezone, overlap and catchUp (row 65d). -->
-              {@const trigger = view.trigger}
-              <ScheduleWhen
-                bind:this={scheduleWhen}
-                value={scheduleValue}
-                onValueChange={(next) => write(setScheduleFields(text, scheduleFieldsOf(next)))}
-                label={copy.scheduleLabel}
-                overlap={trigger.overlap ?? DEFAULT_OVERLAP}
-                onOverlapChange={(next) => write(setScheduleFields(text, { overlap: next }))}
-                catchUp={trigger.catchUp ?? false}
-                onCatchUpChange={(next) => write(setScheduleFields(text, { catchUp: next }))}
-                catchUpLabel={WORKFLOW_COPY.runSetup.catchUpLabel}
-                fireZone
-              />
-              {#if mode === 'edit' && trigger.name !== null && trigger.name.trim() !== ''}
-                <div data-testid="workflow-builder-schedule-note">
-                  <Callout variant="info">{copy.scheduleDefinedNote(trigger.name.trim())}</Callout>
+              {:else if view.trigger?.kind === 'contributed' && contributedTrigger !== undefined}
+                <div class="weft-workflow-builder__contributed" data-testid="contributed-trigger">
+                  <p class="weft-workflow-builder__note">{contributedTrigger.description}</p>
+                  <ContributedConfigurationForm
+                    kindId={contributedTrigger.id}
+                    schema={contributedTrigger.configuration}
+                    value={view.trigger.configuration}
+                    hosted
+                    onChange={(next) =>
+                      write(setContributedTrigger(text, contributedTrigger.id, next))}
+                  />
                 </div>
-              {/if}
-            {:else if view.trigger?.kind === 'schedule'}
-              <Input
-                id="workflow-builder-trigger-field"
-                label={copy.scheduleLabel}
-                description={copy.scheduleDescription}
-                variant="code"
-                required
-                {...errorOf('workflow-builder-trigger-field')}
-                value={view.trigger.spec}
-                onValueChange={(next) => write(setTrigger(text, 'schedule', next))}
-              />
-            {/if}
-          </FormSection>
-
-          <!-- One column: the steps and the Add a step under them are one list, not two grid cells. -->
-          <FormSection heading={copy.stepsHeading} description={copy.stepsDescription} columns={1}>
-            {#if !view.stepsEditable}
-              <p
-                class="weft-workflow-builder__note"
-                data-testid="workflow-builder-steps-unreadable"
-              >
-                {copy.stepsUnreadable}
-              </p>
-            {:else}
-              {#if view.steps.length === 0}
-                <p class="weft-workflow-builder__note" data-testid="workflow-builder-no-steps">
-                  {copy.noSteps}
+              {:else if view.trigger?.kind === 'contributed' && contributed.isPending}
+                <p class="weft-workflow-builder__note" data-testid="contributed-trigger-loading">
+                  {copy.checkingTrigger(view.trigger.id)}
                 </p>
+              {:else if view.trigger?.kind === 'contributed' && contributed.isError}
+                <div
+                  class="weft-workflow-builder__contributed"
+                  data-testid="contributed-trigger-error"
+                >
+                  <p class="weft-workflow-builder__note" role="alert">
+                    {copy.triggersFailed(view.trigger.id)}
+                  </p>
+                  <Button
+                    variant="secondary"
+                    onclick={() => void contributed.refetch()}
+                    label={copy.retryTriggers}
+                  />
+                </div>
+              {:else if view.trigger?.kind === 'contributed'}
+                <p class="weft-workflow-builder__note">
+                  {copy.unavailableTrigger(view.trigger.id)}
+                </p>
+              {:else if view.trigger?.kind === 'other'}
+                <p class="weft-workflow-builder__note">{view.trigger.label}. {copy.otherTrigger}</p>
+              {:else if view.trigger?.kind === 'schedule' && scheduleValue !== undefined}
+                <!-- Repeats, At, Time zone, the next runs and the two policy selects (row 65q); what
+                   they write is the file's spec, timezone, overlap and catchUp (row 65d). -->
+                {@const trigger = view.trigger}
+                <ScheduleWhen
+                  bind:this={scheduleWhen}
+                  value={scheduleValue}
+                  onValueChange={(next) => write(setScheduleFields(text, scheduleFieldsOf(next)))}
+                  label={copy.scheduleLabel}
+                  overlap={trigger.overlap ?? DEFAULT_OVERLAP}
+                  onOverlapChange={(next) => write(setScheduleFields(text, { overlap: next }))}
+                  catchUp={trigger.catchUp ?? false}
+                  onCatchUpChange={(next) => write(setScheduleFields(text, { catchUp: next }))}
+                  catchUpLabel={WORKFLOW_COPY.runSetup.catchUpLabel}
+                  fireZone
+                />
+                {#if mode === 'edit' && trigger.name !== null && trigger.name.trim() !== ''}
+                  <div data-testid="workflow-builder-schedule-note">
+                    <Callout variant="info">{copy.scheduleDefinedNote(trigger.name.trim())}</Callout
+                    >
+                  </div>
+                {/if}
+              {:else if view.trigger?.kind === 'schedule'}
+                <Input
+                  id="workflow-builder-trigger-field"
+                  label={copy.scheduleLabel}
+                  description={copy.scheduleDescription}
+                  variant="code"
+                  required
+                  {...errorOf('workflow-builder-trigger-field')}
+                  value={view.trigger.spec}
+                  onValueChange={(next) => write(setTrigger(text, 'schedule', next))}
+                />
               {/if}
-              <WorkflowStepList steps={view.steps} list={ROOT_LIST} address={ROOT_ADDRESS} />
-            {/if}
-          </FormSection>
+            </FormSection>
 
-          {@render schemaSection(
-            'inputSchema',
-            copy.inputHeading,
-            copy.inputDescription,
-            copy.inputEmpty,
-          )}
-          {@render schemaSection(
-            'outputSchema',
-            copy.outputHeading,
-            copy.outputDescription,
-            copy.outputEmpty,
-          )}
+            <!-- One column: the steps and the Add a step under them are one list, not two grid cells. -->
+            <FormSection
+              heading={copy.stepsHeading}
+              description={copy.stepsDescription}
+              columns={1}
+            >
+              {#if !view.stepsEditable}
+                <p
+                  class="weft-workflow-builder__note"
+                  data-testid="workflow-builder-steps-unreadable"
+                >
+                  {copy.stepsUnreadable}
+                </p>
+              {:else}
+                {#if view.steps.length === 0}
+                  <p class="weft-workflow-builder__note" data-testid="workflow-builder-no-steps">
+                    {copy.noSteps}
+                  </p>
+                {/if}
+                <WorkflowStepList steps={view.steps} list={ROOT_LIST} address={ROOT_ADDRESS} />
+              {/if}
+            </FormSection>
+
+            {@render schemaSection(
+              'inputSchema',
+              copy.inputHeading,
+              copy.inputDescription,
+              copy.inputEmpty,
+            )}
+            {@render schemaSection(
+              'outputSchema',
+              copy.outputHeading,
+              copy.outputDescription,
+              copy.outputEmpty,
+            )}
+          {/if}
         </div>
       {/if}
     </Tabs.Panel>
@@ -968,8 +1010,9 @@
         <span class="cinder-sr-only">{copy.readBack.label}: </span>{view?.readBack ?? ''}
       {/if}
     </p>
-    {#if actions !== undefined}
-      <div class="weft-workflow-builder__actions" inert={readOnly}>{@render actions(readOnly)}</div>
+    <!-- A read-only builder has nothing to save or cancel: the page's header says where to edit. -->
+    {#if actions !== undefined && !readOnly}
+      <div class="weft-workflow-builder__actions">{@render actions(readOnly)}</div>
     {/if}
   </footer>
 </div>
@@ -992,6 +1035,18 @@
   /* A read-only builder offers nothing to type: its fields show their values, never a prompt. */
   .weft-workflow-builder__body[data-read-only] :global(::placeholder) {
     color: transparent;
+  }
+
+  /* A saved description keeps the line breaks it was written with. */
+  .weft-workflow-builder__description {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  /* The description spans both columns of the Title and ID section, so its edge is the form's. */
+  .weft-workflow-builder__wide {
+    grid-column: 1 / -1;
+    min-width: 0;
   }
 
   .weft-workflow-builder__notice {

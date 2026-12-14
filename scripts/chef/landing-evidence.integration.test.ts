@@ -304,7 +304,7 @@ test('keeps pinned, failed, incomplete, and wrong-tree evidence blocking', async
 });
 
 const UI_PATH = 'applications/interborough/src/routes/schedules/page.svelte';
-const SHARED_PATHS = ['components/cinder/src/button.ts', 'components/cinder/src/input.ts'];
+const SHARED_PATHS = ['components/core/src/button.ts', 'components/core/src/input.ts'];
 
 function withComparisonArtifacts(evidenceHead?: string) {
   const { request, state } = loadedVerification();
@@ -389,6 +389,27 @@ function withComparisonArtifacts(evidenceHead?: string) {
       rmSync(join(state.stateDirectory, 'design-verdicts'), { recursive: true, force: true }),
   };
 }
+
+// A pure move is proven by the full run and structural comparison, not by pixels (owner, 2026-12-13).
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
+test('a head whose only interface changes are identical moves needs no comparison', async () => {
+  const base = 'a'.repeat(40);
+  const head = 'b'.repeat(40);
+  const moved = [
+    ['components/predecessor/src/button.ts', 'components/core/src/button.ts'],
+    ['components/predecessor/src/input.ts', 'components/core/src/input.ts'],
+  ] as const;
+  const paths = moved.flat();
+  const answers = changedAnswer(base, head, paths, moved);
+  expect(
+    await evidence(paths, undefined, undefined, undefined, undefined, undefined, answers),
+  ).toBe(undefined);
+  // One moved file that also changed is a rename below R100: both sides stay interface paths.
+  const edited = changedAnswer(base, head, paths, [moved[0]]);
+  expect(
+    await evidence(paths, undefined, undefined, undefined, undefined, undefined, edited),
+  ).toContain('requires');
+});
 
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('an Interborough-only change requires the comparison even with passing rows', async () => {
@@ -1489,7 +1510,7 @@ test('lands the real Health visual plan without importing behavioral-only specif
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test.each([
   [SHARED_PATHS[0]!, true],
-  ['components/cinder/src/components/button/button.svelte', false],
+  ['components/core/src/components/button/button.svelte', false],
 ] as const)(
   'requires exact, nonempty and symmetric fixture evidence for %s',
   async (path, shared) => {
@@ -1721,21 +1742,29 @@ test.each([
   [false, false],
   [true, true],
   [false, true],
+  // The button is exactly moved, not edited: the gate asks a witness for the edited component only.
+  [true, 'moved'],
+  [false, 'moved'],
 ] as const)('lands reviewed structural evidence (added=%s, mixed=%s)', async (added, mixed) => {
   const comparison = withComparisonArtifacts();
   try {
     const { baseline, head } = comparison;
     const slug = 'segmented-control';
-    const component = `components/cinder/src/components/${slug}/`;
+    const component = `components/core/src/components/${slug}/`;
     const fixturePath = `${component}${slug}-fixtures.ts`;
+    const moved = mixed === 'moved';
+    const button = 'components/core/src/components/button/button.svelte';
+    const buttonMoved = 'components/core/src/components/button/button-moved.svelte';
     const paths = [
       mixed ? `${component}${slug}.svelte` : fixturePath,
-      ...(mixed ? ['components/cinder/src/components/button/button.svelte'] : []),
+      ...(mixed && !moved ? [button] : []),
     ].toSorted();
+    // The Git diff lists both sides of the move, which the gate leaves out of the interface paths.
+    const diffPaths = moved ? [...paths, button, buttonMoved].toSorted() : paths;
     const status = added ? 'added' : 'removed';
     const viewport = `${slug}/primary.png`;
     const selected = captureScope(baseline, head, paths);
-    const common = mixed ? ['button'] : [];
+    const common = mixed && !moved ? ['button'] : [];
     const fixtureComponentSlugs = [...common, slug];
     const run = (sha: string, scope: string[]) =>
       scope.length === 0
@@ -1797,7 +1826,18 @@ test.each([
         ? { [fixturePath]: hasFixture ? VALID_FIXTURE : "export const helper = 'Café';" }
         : {}),
     });
+    const names = (list: string[]) => ({
+      code: 0,
+      stdout: list.map((entry) => `${entry}\0`).join(''),
+      stderr: '',
+    });
     const overrides = {
+      ...(moved
+        ? {
+            ...changedAnswer(baseline, head, diffPaths, [[button, buttonMoved]]),
+            [`diff --name-only -z --no-renames ${baseline} ${head}`]: names(diffPaths),
+          }
+        : {}),
       [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
       [`ls-tree -r --name-only -z ${head}`]: tree(added || !mixed),
       [`ls-tree -r --name-only -z ${baseline}`]: tree(!added || !mixed),

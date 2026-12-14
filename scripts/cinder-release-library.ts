@@ -14,6 +14,16 @@ export type ExportTarget =
       default: string;
     };
 
+/**
+ * The workspace directory each Cinder-family release packs. It is a table because a directory is
+ * not its package's short name: `@lostgradient/cinder` lives in `components/core`.
+ */
+export const releaseWorkspaceDirectories = {
+  cinder: 'components/core',
+  editor: 'components/editor',
+  chat: 'components/chat',
+} as const;
+
 /** Where the stripped-TypeScript library lives in a packed release, beside `dist` and `src`. */
 const libraryDirectory = './lib/';
 
@@ -57,6 +67,16 @@ function libraryModulePath(sourcePath: string): string {
 export function publishedSourcePath(target: string): string {
   if (!target.startsWith(libraryDirectory)) return target;
   return target.replace(libraryDirectory, './src/').replace(/\.js$/, '.ts');
+}
+
+/**
+ * Whether a path, relative to the workspace, lies in a documentation example directory. The
+ * metadata already carries each example's code and no published export imports the files, so the
+ * package leaves them out; their sample identifiers would otherwise read as credentials to the
+ * release secret scan.
+ */
+export function isExampleDirectory(relativePath: string): boolean {
+  return relativePath.split(/[\\/]/).includes('examples');
 }
 
 /** An export or import target must stay inside the package and name a file there. */

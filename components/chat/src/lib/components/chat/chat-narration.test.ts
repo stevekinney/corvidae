@@ -142,10 +142,14 @@ describe('Chat — narration and answer', () => {
 
     const list = container.querySelector<HTMLElement>('.chat-tool-call-list')!;
     expect(list.hidden).toBe(false);
-    expect([...list.children].map((item) => item.className.split(' ')[0])).toEqual([
-      'chat-tool-call-narration',
-      'chat-tool-call-item',
-    ]);
+    // Each is a Timeline list item that carries the class this component hands the entry.
+    expect(
+      [...list.children].map((item) =>
+        item.classList.contains('cinder-timeline-item')
+          ? [...item.classList].find((name) => name.startsWith('chat-tool-call-'))
+          : undefined,
+      ),
+    ).toEqual(['chat-tool-call-narration', 'chat-tool-call-item']);
     expect(
       container
         .querySelector('.chat-tool-call-timeline')

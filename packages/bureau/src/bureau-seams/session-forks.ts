@@ -4,7 +4,9 @@
  * `createBureau`; the contexts facade, the review records and the steering admission call into it.
  */
 import type { AgentDefinitions } from '../agent-catalog';
+import { externalRunnerOf, isExternalSession, runnerStateMetadata } from '../external-runner-agent';
 import type { AnyToolbox } from 'armorer';
+import { getOwn } from 'conversationalist';
 import type { BureauCore, SteeringCursor } from './core';
 import { BureauError, BureauShuttingDownError, UnpricedSwitchRefusedError } from '../bureau-errors';
 import { BureauLedgerConflictError, digestCommandPayload } from '../command-ledger';
@@ -36,7 +38,9 @@ import {
   assertBranchPoint,
 } from '../session-fork';
 import {
+  EXTERNAL_RUNNER_FORK_POINT,
   ForkThroughMessageError,
+  type JSONValue,
   OPERATIVE_RESOLVE_RUN_OPTIONS,
   type SessionStore,
   type SteeringRequestedValue,
@@ -258,6 +262,37 @@ export function createSessionForks<D extends AgentDefinitions>(
     if (session === undefined || sessionOriginOf(session.metadata) === 'try') {
       throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
+    const external = await isExternalSession(core, session);
+    const runner = external
+      ? externalRunnerOf(core.agentCatalog.find(session.agentName))
+      : undefined;
+    if (external && runner?.fork === undefined) {
+      throw new BureauError(
+        `Session "${sessionId}" runs an agent outside Bureau, and cannot be branched.`,
+        'UNSUPPORTED_CAPABILITY',
+      );
+    }
+    let forkPoint: JSONValue | undefined;
+    if (runner?.fork !== undefined && request.throughMessageId !== null) {
+      const metadata = getOwn(
+        session.conversationHistory.messages,
+        request.throughMessageId,
+      )?.metadata;
+      const held = metadata?.[EXTERNAL_RUNNER_FORK_POINT];
+      if (
+        held === undefined ||
+        held === null ||
+        typeof held !== 'object' ||
+        !Object.hasOwn(held, 'point') ||
+        Reflect.get(held, 'runner') !== runner.name
+      ) {
+        throw new SessionForkRefusedError(
+          'not-a-branch-point',
+          'The runner did not record a checkpoint for this reply.',
+        );
+      }
+      forkPoint = Reflect.get(held, 'point') as JSONValue;
+    }
     if (retained === undefined) {
       await assertBranchPoint(session, request.throughMessageId, {
         record: (runId) => core.tasks.record(runId),
@@ -293,6 +328,11 @@ export function createSessionForks<D extends AgentDefinitions>(
     // The identifier is the claim's, so an attempt that died after forking finds its fork, and one
     // that died before it makes the fork under the identifier the ledger already holds.
     try {
+      const existing = forkPoint === undefined ? undefined : await sessions.load(claim.contextId);
+      const forkedState =
+        forkPoint === undefined || existing !== undefined
+          ? undefined
+          : await runner?.fork?.(forkPoint);
       await createSessionHandle(sessionId, {
         store: sessions,
         agentName: session.agentName,
@@ -301,6 +341,7 @@ export function createSessionForks<D extends AgentDefinitions>(
         throughMessageId: request.throughMessageId,
         id: claim.contextId,
         owner: request.owner,
+        metadata: runnerStateMetadata(runner, forkedState),
       });
     } catch (error) {
       // The parent was deleted, or the message with it, after the checks: nothing was created. The

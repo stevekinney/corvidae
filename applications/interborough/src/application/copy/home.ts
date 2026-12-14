@@ -103,6 +103,8 @@ export const HOME_COPY = {
    * StatusDot words, not page copy.
    */
   activity: {
+    /** Line two of a row that stands for the same event happening more than once. */
+    repeated: (count: number): string => `${String(count)} times`,
     /** The band of workflow runs, steps and workers. */
     fleet: {
       title: 'Workflow activity',

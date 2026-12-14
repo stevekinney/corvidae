@@ -438,11 +438,11 @@ const scenario8 = await outcomeOf(async () => {
       }),
     );
     await Bun.write(
-      join(directory, 'components/cinder/package.json'),
+      join(directory, 'components/core/package.json'),
       JSON.stringify({ name: '@fixture/cinder', private: true }),
     );
     for (const [path, text] of [
-      ['components/cinder/src/index.ts', 'export const value = 1;\n'],
+      ['components/core/src/index.ts', 'export const value = 1;\n'],
       ['testing/browser-fixtures/scripts/fixture.test.ts', 'export const fixture = 1;\n'],
       ['scripts/bun-test-junit.ts', 'export const runner = 1;\n'],
       ['packages/process-lease/src/owned-process-gate.ts', 'export const gate = 1;\n'],
@@ -492,7 +492,7 @@ const scenario8 = await outcomeOf(async () => {
 
     // Provider source, the fixtures' own files, and the root runner it executes each move it.
     const changes: Array<[string, string]> = [
-      ['components/cinder/src/index.ts', 'export const value = 2;\n'],
+      ['components/core/src/index.ts', 'export const value = 2;\n'],
       ['testing/browser-fixtures/scripts/fixture.test.ts', 'export const fixture = 2;\n'],
       ['scripts/bun-test-junit.ts', 'export const runner = 2;\n'],
       ['packages/process-lease/src/owned-process-gate.ts', 'export const gate = 2;\n'],
@@ -730,7 +730,7 @@ test('a test task whose files read generated .metadata waits for a metadata task
     (directory) => directory.split('/').length === 2 && !directory.startsWith('scripts/'),
   );
   const libraries = new Set(
-    ['components/cinder', 'components/chat', 'components/editor', 'components/terminal']
+    ['components/core', 'components/chat', 'components/editor', 'components/terminal']
       .map(manifestOf)
       .filter((manifest) => manifest.scripts?.['metadata'] !== undefined)
       .map((manifest) => manifest.name),
@@ -818,6 +818,20 @@ test('every cacheable package task reaches transit, so its key follows its depen
   expect(uncovered).toEqual([]);
 });
 
+test('metadata folds in its dependencies through ^transit, never its own package transit', async () => {
+  // `transit` has no `inputs`, so it hashes every file of its package, documentation examples
+  // included. A `metadata` that depended on its own package's `transit` would pass an example edit
+  // to every task downstream of that package's metadata (a dependency's `#test`, for one), even
+  // though `metadata` excludes `*.example.svelte` from its own inputs. `^transit` still follows
+  // each dependency's sources; the package's own files are `metadata`'s declared inputs.
+  const configuration = await Bun.file(join(root, 'turbo.json')).json();
+  const tasks: Record<string, { dependsOn?: string[] }> = configuration.tasks;
+  const dependsOn = tasks['metadata']?.dependsOn;
+  expect(dependsOn).not.toContain('transit');
+  expect(dependsOn).toContain('^transit');
+  expect(dependsOn).toContain('^metadata');
+});
+
 test('the validate gate runs every suite through the same `test` task the per-pull-request checks run', async () => {
   // `test:gate` and the per-package overrides that swapped a package's `test` for its coverage run
   // are gone (COR-2370): a suite `bun scripts/affected-tests.ts run` just ran is a cache hit in
@@ -852,7 +866,7 @@ test('the check gate is the quick tier: no coverage run and no isolated lane', a
   // narrowed, and never names a coverage task. Coverage runs include each workspace's integration
   // tests (a process or an out-of-process service), which would make `check` depend on host load.
   const { scripts } = await Bun.file(join(root, 'package.json')).json();
-  expect(scripts.check as string).toContain('bun scripts/affected-tests.ts run');
+  expect(scripts.check as string).toContain('bun scripts/affected-tests.ts run --fast-only');
   for (const invocation of (scripts.check as string).match(/turbo run [^&']+/g) ?? []) {
     const names = invocation.split(/\s+/).slice(2);
     expect(names).not.toContain('test');

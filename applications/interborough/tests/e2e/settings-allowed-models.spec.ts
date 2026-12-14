@@ -78,7 +78,7 @@ async function restorePolicy(request: APIRequestContext, original: unknown) {
 }
 
 test.describe('Settings › Allowed models, no provider connected', () => {
-  test('is the empty page: the one empty state with a button to Providers, then the preferences', async ({
+  test('is the empty page: the one empty state with a button to Models, and no preferences', async ({
     page,
     checkA11y,
   }) => {
@@ -86,13 +86,10 @@ test.describe('Settings › Allowed models, no provider connected', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Allowed models' })).toBeVisible();
     await expect(page.getByText(ALLOWED_MODELS_COPY.intro)).toBeVisible();
     // The empty state stands for the Models section, under no "Models" heading (owner report, 2026-11-19).
-    await expect(page.locator('main h2')).toHaveText([
-      ALLOWED_MODELS_COPY.models.empty.title,
-      'Preferences',
-    ]);
+    await expect(page.locator('main h2')).toHaveText([ALLOWED_MODELS_COPY.models.empty.title]);
     const empty = page.getByTestId('allowed-models-empty');
     await expect(empty).toContainText(ALLOWED_MODELS_COPY.models.empty.description);
-    await expect(empty.getByRole('link', { name: 'Go to Providers' })).toHaveAttribute(
+    await expect(empty.getByRole('link', { name: 'Go to Models' })).toHaveAttribute(
       'href',
       '/settings/models',
     );
@@ -101,14 +98,11 @@ test.describe('Settings › Allowed models, no provider connected', () => {
     await expect(page.locator('main .cinder-alert')).toHaveCount(0);
     await expect(actionsBar(page)).toHaveCount(0);
 
-    await expect(page.getByText(ALLOWED_MODELS_COPY.preferences.description)).toBeVisible();
-    await expect(preferRow(page)).toContainText('Prefer');
-    await expect(preferRow(page)).toContainText('preferences.prefer');
-    await expect(preferRow(page).getByRole('combobox')).toHaveValue('neither');
-    await expect(effortRow(page)).toContainText('Default effort');
-    await expect(effortRow(page)).toContainText('preferences.effort');
-    await expect(effortRow(page).getByRole('combobox')).toHaveValue('high');
-    await expect(page.getByText(ALLOWED_MODELS_COPY.note)).toBeVisible();
+    // With no model there is nothing to prefer among, so Preferences are not drawn.
+    await expect(page.getByText(ALLOWED_MODELS_COPY.preferences.description)).toHaveCount(0);
+    await expect(preferRow(page)).toHaveCount(0);
+    await expect(effortRow(page)).toHaveCount(0);
+    await expect(page.getByText(ALLOWED_MODELS_COPY.note)).toHaveCount(0);
 
     // The shell: breadcrumb, Settings active, and the section navigation with the current section marked.
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Settings');

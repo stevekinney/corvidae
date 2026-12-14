@@ -335,6 +335,7 @@ export type {
   ApplicationCommandCleanupResult,
   ApplicationCommandRenewalResult,
   ApplicationCommandSettleResult,
+  MailboxClaimOptions,
   MailboxClaimResult,
   MailboxMaintenanceReport,
   MailboxWaitOptions,

@@ -411,6 +411,30 @@ describe('the decision model row', () => {
     );
   });
 
+  test('says the chosen model’s provider is not connected, with a link to connect it, instead of claiming no model can answer', async () => {
+    const served = servedSettings();
+    served.values['decisions.model'] = 'typesafe/jev';
+    const { container, findByRole } = open({
+      served,
+      rows: [{ ...JEV, availability: 'needs-setup' }],
+      plugins: [{ name: 'typesafe', title: 'TypeSafe', status: 'needs-setup' }],
+    });
+    await findByRole('group', { name: SETTINGS_COPY.formLabel });
+
+    await waitFor(() =>
+      expect(row(container, 'decisions.model').textContent).toContain(
+        copy.model.providerNotConnected('Jev', 'TypeSafe'),
+      ),
+    );
+    expect(row(container, 'decisions.model').textContent).not.toContain(copy.model.nothingAnswers);
+    // The select still names the chosen model.
+    expect(trigger(container, 'decisions.model').textContent).toContain('Jev');
+    const link = within(row(container, 'decisions.model')).getByRole('link', {
+      name: copy.model.connectProvider('TypeSafe'),
+    });
+    expect(link.getAttribute('href')).toBe('/settings/plugins?plugin=typesafe');
+  });
+
   test('leaves out Connect TypeSafe once its plugin is running', async () => {
     const { container, findByRole } = open({ rows: [] });
     await findByRole('group', { name: SETTINGS_COPY.formLabel });

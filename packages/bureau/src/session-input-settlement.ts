@@ -1,7 +1,7 @@
 import { type ConditionalTextValueStore, encodeStorageKeyComponent } from '@lostgradient/storage';
-import type { Mailbox } from '@lostgradient/weft';
+import type { ApplicationCommandReceipt, Mailbox } from '@lostgradient/weft';
 
-import { walkSessionInputMailbox } from './session-input-durability';
+import { isRunTargetedSessionInput, walkSessionInputMailbox } from './session-input-durability';
 
 /**
  * COR-1476 — what becomes of session input that no run delivered. Bureau never
@@ -16,7 +16,7 @@ import { walkSessionInputMailbox } from './session-input-durability';
  * it is acknowledged), then catches up steering, reads the session's liveness
  * without itself, and, when no other run is live or starting, cancels every
  * open input whose turn is not in its checkpoint transcript. With another run
- * live, it only releases what it held: that run's end cancels what is left.
+ * live, it cancels only input addressed to itself and releases shared input.
  *
  * `submitSessionInput` runs the mirror image: it writes the marker below, commits
  * the admission, writes the marker again, catches up steering, and reads
@@ -46,8 +46,8 @@ import { walkSessionInputMailbox } from './session-input-durability';
  * prove an empty mailbox.
  *
  * The boot sweep and the periodic sweep visit every marked incarnation. A
- * current incarnation has its open input cancelled only when
- * `liveSessionRunIdsEverywhere` reports no run at all: input under an orphaned
+ * current incarnation keeps shared input while any run is live or starting.
+ * Input addressed to one run follows that run's liveness. Input under an orphaned
  * `running` workflow of a dead process stays open until that workflow is
  * recovered (its run then delivers it) or marked terminal. A retired
  * incarnation (its session deleted, or recreated under the same id) has every
@@ -88,6 +88,7 @@ interface MarkerRecord {
   readonly sessionId: string;
   readonly incarnation: string;
   readonly version: number;
+  readonly hasRunTargets?: true;
 }
 
 export interface SessionInputSettlementDependencies {
@@ -99,7 +100,11 @@ export interface SessionInputSettlementDependencies {
    * after the steering log has been caught up, so a run whose `run-ended`
    * another process wrote is not counted.
    */
-  readonly liveRunIds: (sessionId: string, incarnation: string) => Promise<readonly string[]>;
+  readonly liveRunIds: (
+    sessionId: string,
+    incarnation: string,
+    runId?: string,
+  ) => Promise<readonly string[]>;
   /** The mailbox of one incarnation of a session. */
   readonly mailboxOf: (sessionId: string, incarnation: string) => Mailbox | undefined;
   /** Whether the bureau is shutting down, when open input is released, never cancelled. */
@@ -112,19 +117,21 @@ export interface SessionInputSettlement {
    * Records that the session may have open input, BEFORE the input is admitted,
    * so admitted input is never missing from the sweep's index.
    */
-  markOpen(sessionId: string, incarnation: string): Promise<void>;
+  markOpen(sessionId: string, incarnation: string, runTargeted?: boolean): Promise<void>;
   /**
    * Runs the mailbox's maintenance, so a lease a dead holder left behind is
    * released and a cancellation it never settled completes, then cancels every
    * open input of the session except the commands in `delivered`, in admission
    * order, with {@link SESSION_INPUT_RUN_ENDED_REASON}, then removes the marker
-   * if nothing is left open. The caller has established that no run of the
-   * session is live or starting. Returns the cancelled command ids.
+   * if nothing is left open. When another run is still live or starting,
+   * `onlyRunId` narrows cancellation to commands addressed to the ended run.
+   * Returns the cancelled command ids.
    */
   cancelUndelivered(
     sessionId: string,
     incarnation: string,
     delivered: ReadonlySet<string>,
+    onlyRunId?: string,
   ): Promise<string[]>;
   /**
    * Removes the marker of an incarnation whose mailbox has been purged (COR-1934), which the sweep
@@ -154,7 +161,12 @@ function parseMarker(raw: string | null): MarkerRecord | undefined {
   ) {
     return undefined;
   }
-  return { sessionId: record.sessionId, incarnation: record.incarnation, version: record.version };
+  return {
+    sessionId: record.sessionId,
+    incarnation: record.incarnation,
+    version: record.version,
+    ...(record.hasRunTargets === true ? { hasRunTargets: true } : {}),
+  };
 }
 
 /**
@@ -170,11 +182,11 @@ function parseMarker(raw: string | null): MarkerRecord | undefined {
  */
 export async function forEachOpenReceipt(
   mailbox: Mailbox,
-  action: (commandId: string) => Promise<unknown>,
+  action: (commandId: string, receipt: ApplicationCommandReceipt) => Promise<unknown>,
 ): Promise<void> {
   await walkSessionInputMailbox(mailbox, async (receipt) => {
     if (!CANCELLABLE_SESSION_INPUT_STATES.has(receipt.state)) return undefined;
-    await action(receipt.commandId);
+    await action(receipt.commandId, receipt);
     return undefined;
   });
 }
@@ -187,10 +199,11 @@ export async function forEachOpenReceipt(
 export async function cancelOpenSessionInput(
   mailbox: Mailbox,
   keep: ReadonlySet<string>,
+  canCancel?: (receipt: ApplicationCommandReceipt) => boolean | Promise<boolean>,
 ): Promise<string[]> {
   const cancelled: string[] = [];
-  await forEachOpenReceipt(mailbox, async (commandId) => {
-    if (keep.has(commandId)) return;
+  await forEachOpenReceipt(mailbox, async (commandId, receipt) => {
+    if (keep.has(commandId) || (canCancel !== undefined && !(await canCancel(receipt)))) return;
     await mailbox.requestCancellation({ commandId, reason: SESSION_INPUT_RUN_ENDED_REASON });
     cancelled.push(commandId);
   });
@@ -202,14 +215,20 @@ export function createSessionInputSettlement(
 ): SessionInputSettlement {
   const { kv, diagnose } = dependencies;
 
-  async function bumpMarker(sessionId: string, incarnation: string): Promise<void> {
+  async function bumpMarker(
+    sessionId: string,
+    incarnation: string,
+    runTargeted = false,
+  ): Promise<void> {
     const key = markerKey(sessionId, incarnation);
     for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt += 1) {
       const raw = await kv.get(key);
+      const marker = parseMarker(raw);
       const next: MarkerRecord = {
         sessionId,
         incarnation,
-        version: (parseMarker(raw)?.version ?? 0) + 1,
+        version: (marker?.version ?? 0) + 1,
+        ...(runTargeted || marker?.hasRunTargets ? { hasRunTargets: true } : {}),
       };
       if (
         await kv.conditionalBatch(
@@ -272,14 +291,28 @@ export function createSessionInputSettlement(
     sessionId: string,
     incarnation: string,
     delivered: ReadonlySet<string>,
+    onlyRunId?: string,
   ): Promise<string[]> {
     const mailbox = dependencies.mailboxOf(sessionId, incarnation);
     if (mailbox === undefined) return [];
+    if (onlyRunId !== undefined) {
+      const marker = parseMarker(await kv.get(markerKey(sessionId, incarnation)));
+      if (marker?.hasRunTargets !== true) return [];
+    }
     // Maintenance before the cancel pass, so a lease a gone holder left and
     // that has lapsed is cancelled outright rather than merely requested; the
     // marker check then needs no second pass.
     await mailbox.runMaintenance();
-    return cancelMaintained(sessionId, incarnation, mailbox, delivered, 'nothing-open');
+    return cancelMaintained(
+      sessionId,
+      incarnation,
+      mailbox,
+      delivered,
+      'nothing-open',
+      onlyRunId === undefined
+        ? undefined
+        : (receipt) => isRunTargetedSessionInput(receipt.kind) && receipt.target === onlyRunId,
+    );
   }
 
   /** The cancel pass of {@link cancelUndelivered}, after maintenance has run. */
@@ -289,13 +322,18 @@ export function createSessionInputSettlement(
     mailbox: Mailbox,
     delivered: ReadonlySet<string>,
     idle: Idle,
+    canCancel?: Parameters<typeof cancelOpenSessionInput>[2],
   ): Promise<string[]> {
-    const cancelled = await cancelOpenSessionInput(mailbox, delivered);
+    const cancelled = await cancelOpenSessionInput(mailbox, delivered, canCancel);
     await removeMarkerOnceMaintained(sessionId, incarnation, mailbox, idle);
     return cancelled;
   }
 
-  async function sweepIncarnation(sessionId: string, incarnation: string): Promise<void> {
+  async function sweepIncarnation({
+    sessionId,
+    incarnation,
+    hasRunTargets,
+  }: MarkerRecord): Promise<void> {
     const mailbox = dependencies.mailboxOf(sessionId, incarnation);
     if (mailbox === undefined) return;
     const current = await dependencies.incarnationOf(sessionId);
@@ -322,11 +360,28 @@ export function createSessionInputSettlement(
     // timeout keeps the sweep away from its input, so this is where that
     // input's deadline is enforced (dead-lettered, receipt `expired`).
     await mailbox.runMaintenance();
-    const live = await dependencies.liveRunIds(sessionId, incarnation);
-    // A live run delivers the input at its next boundary, and its end cancels
-    // what it never delivered; a starting one is live in a moment.
-    if (live.length > 0) return;
-    await cancelMaintained(sessionId, incarnation, mailbox, new Set(), 'nothing-open');
+    const live = new Set(await dependencies.liveRunIds(sessionId, incarnation));
+    if (live.size > 0 && hasRunTargets !== true) return;
+    // The general liveness lookup can stop once it finds more than one run.
+    // A run missing from that result needs its own lookup before cancellation.
+    const byTarget = new Map<string, boolean>();
+    await cancelMaintained(
+      sessionId,
+      incarnation,
+      mailbox,
+      new Set(),
+      'nothing-open',
+      async ({ kind, target }) => {
+        if (!isRunTargetedSessionInput(kind)) return live.size === 0;
+        if (live.has(target)) return false;
+        const known = byTarget.get(target);
+        if (known !== undefined) return !known;
+        const liveForTarget = await dependencies.liveRunIds(sessionId, incarnation, target);
+        const active = liveForTarget.includes(target);
+        byTarget.set(target, active);
+        return !active;
+      },
+    );
   }
 
   return {
@@ -341,7 +396,7 @@ export function createSessionInputSettlement(
         try {
           const marker = parseMarker(await kv.get(key));
           if (marker === undefined) continue;
-          await sweepIncarnation(marker.sessionId, marker.incarnation);
+          await sweepIncarnation(marker);
         } catch (error) {
           diagnose(`Could not settle the open session input behind marker "${key}".`, error);
         }

@@ -330,6 +330,7 @@ export type {
   ChatContextMeterLabels,
   ChatContextMeterProps,
   ChatContextReport,
+  ChatContextTotal,
   ChatReplyDetailsContent,
   ChatReplyDetailsLabels,
   ChatReplyDetailsProps,

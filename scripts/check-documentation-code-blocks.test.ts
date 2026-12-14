@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { discoverWorkspaces } from './affected-tests.ts';
 import {
   checkCodeBlocks,
   extractCodeBlocks,
@@ -285,30 +286,12 @@ describe('publishedModuleMap', () => {
     const surface: PublishedPackageSurface = await Bun.file(
       join(repositoryRoot, 'scripts/published-exports.json'),
     ).json();
-    const roots: Record<string, string> = {
-      '@lostgradient/api-key-settings': 'packages/api-key-settings',
-      '@lostgradient/backchannel': 'packages/backchannel',
-      '@lostgradient/backchannel-mcp': 'packages/backchannel-mcp',
-      '@lostgradient/backchannel-svelte': 'packages/backchannel-svelte',
-      '@lostgradient/cinder': 'components/cinder',
-      '@lostgradient/connected-apps': 'packages/connected-apps',
-      '@lostgradient/credentials': 'packages/credentials',
-      '@lostgradient/cryptography': 'packages/cryptography',
-      '@lostgradient/editor': 'components/editor',
-      '@lostgradient/hoard': 'packages/hoard',
-      '@lostgradient/markdown': 'packages/markdown',
-      '@lostgradient/mcp': 'packages/mcp',
-      '@lostgradient/storage': 'packages/storage',
-      '@lostgradient/storage-cloudflare': 'packages/storage-cloudflare',
-      '@lostgradient/storage-d1': 'packages/storage-d1',
-      '@lostgradient/storage-postgres': 'packages/storage-postgres',
-      '@lostgradient/velveteen': 'packages/velveteen',
-      '@lostgradient/weft': 'packages/weft',
-      '@lostgradient/workerd-testing': 'testing/workerd',
-    };
-    expect(Object.keys(surface.packages).toSorted()).toEqual(Object.keys(roots));
-
-    for (const [name, directory] of Object.entries(roots)) {
+    const roots = new Map(
+      discoverWorkspaces(repositoryRoot).map(({ name, directory }) => [name, directory]),
+    );
+    for (const name of Object.keys(surface.packages)) {
+      const directory = roots.get(name);
+      if (directory === undefined) throw new Error(`Published package ${name} has no workspace`);
       const modules = publishedModuleMap(surface, name, join(repositoryRoot, directory));
       // Cinder's snapshot names the generator that derives its map, so it resolves through its manifest.
       if (name === '@lostgradient/cinder') {
@@ -368,6 +351,10 @@ describe('publishedModuleMap', () => {
             './review-editor/styles': {
               types: './dist/stylesheet.d.ts',
               default: './lib/lib/components/review-editor/review-editor.css',
+            },
+            './schema': {
+              types: './.metadata/fixture/schema.d.ts',
+              default: './.metadata/fixture/schema.js',
             },
             './package.json': './package.json',
           },

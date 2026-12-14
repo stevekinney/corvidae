@@ -43,7 +43,7 @@
   import { faultTreatment, isNetworkFailure } from '~/src/lib/faults.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { formatBytes } from '~/src/lib/format/index.ts';
-  import { isJson, sameBytes, textOf } from './key-value.ts';
+  import { isJson, jsonProblem, sameBytes, textOf } from './key-value.ts';
   import {
     DEFAULT_WATCH_INTERVAL_MILLISECONDS,
     STORAGE_WATCH_INTERVAL,
@@ -181,7 +181,20 @@
       : formatTimeOfDay(newer.updatedAt),
   );
 
-  const draftInvalid = $derived(editing && text !== undefined && isJson(text) && !isJson(draft));
+  // A value that was JSON must stay JSON. The problem keeps Save pressable: pressing it moves focus
+  // to the editor and its message instead of opening the confirmation (row 80n).
+  const draftProblem = $derived(
+    editing && text !== undefined && isJson(text) ? jsonProblem(draft) : undefined,
+  );
+  const draftInvalid = $derived(draftProblem !== undefined);
+
+  function trySave(): void {
+    if (draftInvalid) {
+      document.getElementById('ib-storage-edit')?.focus();
+      return;
+    }
+    confirmSave = true;
+  }
 
   function startEditing(): void {
     if (stored === undefined) return;
@@ -410,14 +423,14 @@
           {copy.copyValue}
         </CopyButton>
         {#if writable && text !== undefined}
-          <Button variant="secondary" onclick={startEditing}>
+          <Button data-changes variant="secondary" onclick={startEditing}>
             {#snippet leadingIcon()}<Pencil aria-hidden="true" size={14} />{/snippet}
             {copy.edit}
           </Button>
         {/if}
         {#if writable}
           <Dropdown id="ib-storage-key-actions" placement="bottom-end">
-            <Dropdown.Trigger caretVisible={false}>
+            <Dropdown.Trigger data-changes caretVisible={false}>
               <Ellipsis aria-hidden="true" size={16} />
               <VisuallyHidden>{copy.moreActions}</VisuallyHidden>
             </Dropdown.Trigger>
@@ -505,7 +518,7 @@
         rows={editorRows}
         bind:value={draft}
         {...saveFailed ? { 'aria-label': copy.editLabel } : { label: copy.editLabel }}
-        {...draftInvalid ? { error: copy.notJson } : {}}
+        {...draftProblem === undefined ? {} : { error: copy.invalidJson(draftProblem) }}
       />
       {#if newer !== undefined}
         <!-- The three ways on sit in one row under the editor, as the rewritten frame draws them, not inside the alert. Small buttons keep the row on one line in the detail pane at 1280 pixels. -->
@@ -539,9 +552,9 @@
           <Button
             data-changes
             variant="primary"
-            disabled={draftInvalid || draft === text}
+            disabled={draft === text}
             loading={saveMutation.isPending}
-            onclick={() => (confirmSave = true)}
+            onclick={trySave}
             label={copy.save}
           />
         </div>

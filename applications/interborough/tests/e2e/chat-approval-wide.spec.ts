@@ -106,10 +106,11 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
           composerBox.x + composerBox.width + 0.5,
         );
 
-        // 2. The step is the group's child: its marker, where its visible row starts, stands one
-        // step (16px) in from the card's inline edge, the group header's own edge; the row's own
-        // box reaches no further out than that.
-        expect(Math.abs(markerBox.x - (cardBox.x + 16))).toBeLessThanOrEqual(1);
+        // 2. The step lines up with its group header: its marker, where its visible row starts,
+        // stands in the header's chevron column on the card's inline edge (owner, 2026-12-12: an
+        // indent of its own left the marker and the words between the header's two edges); the
+        // row's own box reaches no further out than that.
+        expect(Math.abs(markerBox.x - cardBox.x)).toBeLessThanOrEqual(1);
         expect(rowBox.x).toBeLessThanOrEqual(markerBox.x);
 
         // 3. The step's status badge follows the sentence that names the tool, on the same line.

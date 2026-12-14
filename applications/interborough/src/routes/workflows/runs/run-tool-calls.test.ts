@@ -1,6 +1,49 @@
 import { describe, expect, test } from 'bun:test';
 
-import { toolCallsOfRun } from './run-tool-calls.ts';
+import { callIdsOfRun, toolCallsOfRun } from './run-tool-calls.ts';
+
+// An approved call's outcome is written by the continuation run, under its own identifier (56l).
+describe('a call answered by another run of the thread', () => {
+  const ask = {
+    id: 'run-1:step:0',
+    role: 'assistant',
+    toolCalls: [
+      { id: 'c1', type: 'function', function: { name: 'issue-refund', arguments: '{}' } },
+    ],
+  };
+  const waiting = {
+    id: 'run-1:step:0:result:c1',
+    role: 'tool',
+    toolCallId: 'c1',
+    metadata: { 'conversationalist:toolResult': { outcome: 'action_required' } },
+  };
+  const answer = {
+    id: 'run-2:step:0:result:c1',
+    role: 'tool',
+    toolCallId: 'c1',
+    metadata: { 'conversationalist:toolResult': { outcome: 'success', content: 'Refunded' } },
+  };
+
+  test('belongs to the run that asked, with the later run’s outcome', () => {
+    const calls = toolCallsOfRun('run-1', [ask, waiting, answer]);
+    expect(calls.map((call) => [call.callId, call.state])).toEqual([['c1', 'done']]);
+    expect(toolCallsOfRun('run-2', [ask, waiting, answer])).toEqual([]);
+  });
+
+  test('a stale waiting row never takes back the outcome', () => {
+    expect(toolCallsOfRun('run-1', [ask, answer, waiting])[0]?.state).toBe('done');
+  });
+
+  test('a call another run declared first is not this run’s', () => {
+    const again = {
+      id: 'run-2:step:0',
+      role: 'assistant',
+      toolCalls: ask.toolCalls,
+    };
+    expect([...callIdsOfRun('run-2', [ask, again])]).toEqual([]);
+    expect([...callIdsOfRun('run-1', [ask, again])]).toEqual(['c1']);
+  });
+});
 
 const thread = [
   { id: 'u', role: 'user', content: 'Refund' },

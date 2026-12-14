@@ -69,6 +69,12 @@ export interface ProviderContractFixtures<Call extends object = object> {
   readModel(call: Call): unknown;
   /** Reads the response-token cap a recorded request carried. */
   readMaximumTokens(call: Call): unknown;
+  /**
+   * Whether the provider sends the configured response-token cap. Defaults to `true`; a provider
+   * whose endpoint rejects the field (a ChatGPT plan's) sets `false`, and the suite then asserts
+   * that no cap was sent.
+   */
+  readonly sendsMaximumTokens?: boolean | undefined;
   /** Reads the names of the tools a recorded request offered, or `undefined` when it offered none. */
   readToolNames(call: Call): readonly string[] | undefined;
 }
@@ -115,6 +121,13 @@ export function runProviderContract<Call extends object>(
 ): void {
   const { definition, fixtures } = subject;
 
+  // The configured cap reaches the request, unless the provider declares its endpoint takes none.
+  const expectConfiguredCap = (call: Call) => {
+    const sent = fixtures.readMaximumTokens(call);
+    if (fixtures.sendsMaximumTokens === false) expect(sent).toBeUndefined();
+    else expect(sent).toBe(MAXIMUM_TOKENS);
+  };
+
   // A variable, not a literal at the call site: `client` is not a field of the shared base
   // configuration, which is exactly the point of passing the whole object through.
   const configure = (model: string, client: unknown, maximumTokens?: number) => ({
@@ -147,7 +160,7 @@ export function runProviderContract<Call extends object>(
 
       expect(mock.calls).toHaveLength(1);
       expect(fixtures.readModel(mock.calls[0]!)).toBe(fixtures.model);
-      expect(fixtures.readMaximumTokens(mock.calls[0]!)).toBe(MAXIMUM_TOKENS);
+      expectConfiguredCap(mock.calls[0]!);
       expect(response.content).toBe(fixtures.text);
     });
 
@@ -159,7 +172,7 @@ export function runProviderContract<Call extends object>(
 
       expect(mock.calls).toHaveLength(1);
       expect(fixtures.readModel(mock.calls[0]!)).toBe(fixtures.model);
-      expect(fixtures.readMaximumTokens(mock.calls[0]!)).toBe(MAXIMUM_TOKENS);
+      expectConfiguredCap(mock.calls[0]!);
     });
 
     it('attaches exactly the backend descriptor matching the resolved model', () => {

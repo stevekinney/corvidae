@@ -818,6 +818,26 @@
   const lastMessageId = $derived(transcript.lastMessageId);
   const rollbackBoundaryIndex = $derived(transcript.rollbackBoundaryIndex);
   const messageIndexById = $derived(transcript.messageIndexById);
+  // A reply written in the same minute as the next reply of its turn draws no time when that one
+  // visibly says it (the minute is the first 16 characters of the ISO timestamp). The person's
+  // message always keeps its own. Narration, a tool row and a streaming reply draw no time of
+  // their own, so nothing is hidden in favour of them.
+  function sharesTimeWithNext(message: Message): boolean {
+    if (message.role !== 'assistant' || message.toolCall !== undefined) return false;
+    if (typeof message.createdAt !== 'string') return false;
+    const next = messages[(messageIndexById.get(message.id) ?? -2) + 1];
+    return (
+      next !== undefined &&
+      next.role === 'assistant' &&
+      !next.hidden &&
+      next.toolCall === undefined &&
+      typeof next.createdAt === 'string' &&
+      next.createdAt.slice(0, 16) === message.createdAt.slice(0, 16) &&
+      assistantTextRoles.get(next.id) !== 'narration' &&
+      !(streaming && next.id === lastMessageId) &&
+      streamingState.messageId !== next.id
+    );
+  }
   // Regenerate rewrites the latest answer, so only the last assistant message offers it.
   const lastAssistantMessageId = $derived(
     messages.findLast((candidate) => candidate.role === 'assistant')?.id,
@@ -2890,6 +2910,7 @@
           presentation={variant === 'transcript' ? 'transcript' : 'default'}
           narration={['narration', 'asking'].includes(assistantTextRoles.get(message.id) ?? '')}
           asking={assistantTextRoles.get(message.id) === 'asking'}
+          timeShared={sharesTimeWithNext(message)}
           section={rowPart === 'outcome'
             ? 'outcome'
             : deferredOutcomeIds.has(message.id)
@@ -3243,7 +3264,9 @@
           participantCount={participantTypingCount}
         />
 
-        {#if trailing || hostQuestion}
+        <!-- Drawn only with something in it: an empty box would take a row gap of its own, a
+             band of empty space at the end of the transcript. -->
+        {#if trailing || (hostQuestion && inlineHostQuestions.length > 0)}
           <div class="chat-trailing">
             {#if trailing}
               {@render trailing()}
@@ -3917,10 +3940,12 @@
     min-inline-size: 0;
   }
 
-  /* Bottom Sentinel (invisible) */
+  /* Bottom Sentinel (invisible). It is not a row, so it takes back the row gap before it: that
+   * gap stood under the last row as a band of empty space above the composer. */
   .chat-bottom-sentinel {
     height: 1px;
     flex-shrink: 0;
+    margin-block-start: calc(-1 * var(--_cinder-chat-row-gap));
   }
 
   /* Typing Indicator */
@@ -4139,6 +4164,14 @@
     min-inline-size: 0;
   }
 
+  /* The band a step group keeps under itself stands it apart from the answer. An approval card in
+   * the same group is the step's own decision, not the answer, so the card follows the step at the
+   * group's gap: the band read as empty space between a waiting step and its card. */
+  .chat-tool-call-group
+    > :global(.chat-tool-call-timeline):has(+ .chat-approval-group-rows:not(:empty)) {
+    padding-block-end: 0;
+  }
+
   /* A group with no approval cards leaves no empty row at its end: the gap between its children
    * would otherwise stand under the step row as a band no one can see. */
   .chat-approval-group-rows:empty {
@@ -4228,8 +4261,48 @@
     overflow-y: auto;
   }
 
+  /* A host's docked question follows the transcript at one ordinary message gap, at every width,
+     instead of waiting at the bottom of the surface behind an empty band: the transcript takes its
+     content's height (and still scrolls once the dock leaves it less room), and what is left over
+     falls below the dock. While the transcript does not scroll, nothing reserves room after its
+     last row: no end padding, no end fade, and no gap before the empty trailing wrapper or the
+     sentinel; the input area's top padding supplies the one gap. */
+  .chat-container:has(.chat-host-question-dock) > .chat-timeline {
+    flex: 0 1 auto;
+  }
+
+  .chat-container:has(.chat-host-question-dock)
+    > .chat-timeline:not([data-cinder-overflows])
+    > .chat-trailing:empty {
+    display: none;
+  }
+
+  .chat-container:has(.chat-host-question-dock) > .chat-timeline:not([data-cinder-overflows]) {
+    --_chat-timeline-clear-end: 0px;
+    padding-block-end: 0;
+  }
+
+  .chat-input-area[data-question-docked] {
+    padding-block-start: var(--cinder-chat-message-gap);
+  }
+
+  @container (max-width: 480px) {
+    .chat-input-area[data-question-docked] {
+      padding-block-start: var(--cinder-chat-narrow-gap);
+    }
+  }
+
   .chat-composer-drawers {
     display: contents;
+  }
+
+  /* A narrow conversation with a host's question docked: the dock takes most of the screen, so the
+     transcript keeps a short end fade, and its last message rests whole above the dock rather
+     than under the header. */
+  @container (max-width: 480px) {
+    .chat-container:has(.chat-host-question-dock) .chat-timeline-mask-fade {
+      --_chat-timeline-fade-size: var(--cinder-space-2);
+    }
   }
 
   @container (max-width: 480px) {
@@ -4272,6 +4345,12 @@
     /* The start fade is as long as the timeline's top padding here too. */
     .chat-timeline-mask-fade {
       --_chat-timeline-fade-start-size: var(--cinder-chat-narrow-padding);
+    }
+
+    /* A phone keeps a short end fade, as it does with a question docked: the room kept clear of a
+     * 24px fade stood empty under the last row at the transcript's end, where no fade is drawn. */
+    .chat-timeline-mask-fade.chat-timeline-mask-fade {
+      --_chat-timeline-fade-size: var(--cinder-space-2);
     }
 
     .chat-timeline {

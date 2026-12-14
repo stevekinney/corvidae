@@ -32,23 +32,23 @@ describe('the tables that hold long values', () => {
     }
   });
 
-  test('the engine workflow table keeps its table layout for scoped workflow runs', async () => {
+  test('the engine workflow table stacks on a phone on every route, with no floor that scrolls it sideways', async () => {
     const table = await read('../routes/workflows/list/workflow-table.svelte');
-    expect(table).toContain('{...stackTable ? {} : { stackBelow: false }}');
+    expect(table).not.toContain('stackBelow');
+    expect(table).not.toContain('with-floor');
+    expect(await read('./workflows.css')).not.toContain('with-floor');
   });
 
-  test('the workflow table fits its box above a floor no wider than 768px gives it, and its tags are Type’s second line', async () => {
-    const floor = /(?:^|\n)\s*min-inline-size:\s*(\d+(?:\.\d+)?)rem/.exec(
-      ruleOf(await read('./workflows.css'), '.weft-workflows-table--with-floor'),
-    );
-    // The 768px container is about 642px, 40.1rem: a wider floor makes the table scroll sideways.
-    expect(Number(floor?.[1])).toBeLessThanOrEqual(40);
+  test('the workflow table fits its box, leads with the name, and its tags are Type’s second line', async () => {
     const table = await read('../routes/workflows/list/workflow-table.svelte');
     expect(table).toMatch(/<Table\s[\s\S]*?\bfit\b[\s\S]*?weft-workflows-table/);
-    expect(table).toContain("stackTable ? '' : ' weft-workflows-table--with-floor'");
     // No Tags column of its own, so Type takes what the fixed columns leave.
     expect(table).not.toMatch(/<Table\.HeaderCell>Tags<\/Table\.HeaderCell>/);
-    expect(table).toMatch(/\{#snippet detail\(\)\}[\s\S]*weft-workflows-table__tags/);
+    // The name is the row header; the run identifier is a later, secondary cell.
+    expect(table.indexOf('weft-workflows-table__run-name')).toBeLessThan(
+      table.indexOf('weft-workflows-table__id-line'),
+    );
+    expect(table).toMatch(/weft-workflows-table__run-name[\s\S]*weft-workflows-table__tags/);
     expect(table).not.toContain('hover a time');
   });
 

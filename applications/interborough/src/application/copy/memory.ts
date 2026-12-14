@@ -27,6 +27,8 @@ export const MEMORY_COPY = {
   loadMore: 'Load more',
   loading: 'Loading memories',
   listFailed: 'The memories could not be loaded.',
+  /** The title of the Memory tab's error state when its first read fails (row 45z). */
+  listFailedTitle: 'Couldn’t load memories',
   /** The retained-data warning after an already visible Memory list cannot refresh. */
   refreshFailed: {
     title: 'Couldn’t refresh memories.',

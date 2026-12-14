@@ -34,6 +34,7 @@ import {
   type PersistentBureauStorageFixture,
 } from './test/storage-fixtures';
 import { readChildJson } from './test/child-output-file';
+import type { AgentExecutionReference } from './weft-execution-driver';
 
 const CHILD = join(import.meta.dir, 'test', 'session-input-crash-child.ts');
 
@@ -58,6 +59,7 @@ interface Marker {
   readonly sessionId: string;
   readonly incarnation: string;
   readonly runId: string;
+  readonly reference?: AgentExecutionReference;
 }
 
 async function runCrashingChild(
@@ -101,18 +103,20 @@ function recoveredScenario(backend: Backend): ReturnType<typeof settleScenario> 
     scope.onHang(remove);
     try {
       const storagePath = store.path;
-      const { sessionId, incarnation, runId } = await runCrashingChild(
+      const { sessionId, incarnation, runId, reference } = await runCrashingChild(
         scope,
         backend,
         storagePath,
         join(directory, 'marker.json'),
       );
+      if (reference === undefined) throw new Error('The child omitted the execution reference.');
       // The killed child's workflow claim must lapse before this process may
       // recover its run; there is no event for that, only its TTL.
       await Bun.sleep(CLAIM_TTL_MS * 10);
 
       const prompts: { step: number; texts: string[] }[] = [];
       const recovering = await createBureau<AgentDefinitions>({
+        id: 'session-input-crash-recovery',
         agents: {
           default: createAgent({
             generate: async ({ step, conversation }) => {
@@ -136,6 +140,27 @@ function recoveredScenario(backend: Backend): ReturnType<typeof settleScenario> 
       try {
         await recovering.recovery();
         await recovering.tasks.wait(runId);
+        expect(await recovering.execution.result(reference, 'alice')).toMatchObject({
+          status: 'completed',
+          result: { content: 'done' },
+        });
+        expect(await recovering.execution.result(reference, 'bob')).toEqual({
+          status: 'not-found',
+        });
+        for (const id of ['input-a', 'input-b']) {
+          expect(await recovering.execution.inputReceipt(reference, 'alice', id)).toMatchObject({
+            status: 'recorded',
+            receipt: { id, state: 'promoted' },
+          });
+        }
+        expect(
+          await recovering.execution.start({
+            agentName: 'default',
+            input: 'Start',
+            principal: 'alice',
+            commandId: 'start-before-crash',
+          }),
+        ).toMatchObject({ status: 'admitted', reference });
         // Step 0 was checkpointed by the child, so only step 1 generates again,
         // and it sees each input exactly once, oldest first.
         expect(prompts).toEqual([{ step: 1, texts: ['Start', 'first', 'second'] }]);

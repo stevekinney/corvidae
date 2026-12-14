@@ -4,8 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
 
-const PLAYGROUND_ROOT = dirname(import.meta.dirname);
-
 /**
  * Resolve a workspace package's root directory from its package name. Each
  * component package's `exports` map is the single key `"."` pointing at
@@ -185,6 +183,23 @@ export function componentExportNameFor(source: ComponentSource, componentName: s
     throw new Error(`[playground] ${componentName} has no exportName in ${source.manifestPath}`);
   }
   return exportName;
+}
+
+/**
+ * The directory holding a component's `*.example.svelte` files: `examples/` beside the component
+ * in the package that owns it, so an example edit reaches only that package and its dependents.
+ */
+export function exampleDirectory(source: ComponentSource, componentName: string): string {
+  return join(source.componentsRoot, componentName, 'examples');
+}
+
+/** The absolute path of one example file, keyed the way the playground names it. */
+export function examplePath(
+  source: ComponentSource,
+  componentName: string,
+  scenario: string,
+): string {
+  return join(exampleDirectory(source, componentName), `${scenario}.example.svelte`);
 }
 
 function stylesheetOwner(componentName: string): string {
@@ -392,14 +407,7 @@ export function documentationExampleStylesheetUrls(
   const cinderDependencyNames = new Set<string>();
   const packageDependencyNames = new Set<string>([componentName]);
   for (const scenario of scenarios) {
-    const examplePath = join(
-      PLAYGROUND_ROOT,
-      'src',
-      'examples',
-      componentName,
-      `${scenario}.example.svelte`,
-    );
-    const source = readFileSync(examplePath, 'utf8');
+    const source = readFileSync(examplePath(componentSource, componentName, scenario), 'utf8');
     cinderComponentDependenciesFromSource(source, cinderDependencyNames);
     extractedPackageComponentDependenciesFromSource(
       componentSource,

@@ -116,7 +116,9 @@ for (const width of WIDTHS) {
     await page.goto(`/agents/${encodeURIComponent(SOURCE)}/instructions`);
     const header = page.locator('main .cinder-page-header');
     const duplicate = header.getByRole('button', { name: words.duplicate });
-    await expect(duplicate).toHaveAttribute('data-cinder-icon-only', '');
+    // Duplicate is a labelled button now (row: header actions), not an icon alone.
+    await expect(duplicate).toHaveText(words.duplicate);
+    await expect(duplicate).not.toHaveAttribute('data-cinder-icon-only', '');
     await expect(duplicate).toContainClass('button-variant-secondary');
     const primary = header.locator('.button-variant-primary');
     await expect(primary).toHaveCount(1);
@@ -167,7 +169,8 @@ for (const width of WIDTHS) {
     // The copy as it was made: its source is at the version it recorded, so the page says nothing.
     await page.goto(`/agents/${COPY}`);
     await expect(page.getByTestId('agent-header')).toBeVisible();
-    await expect(page.getByTestId('agent-status')).toBeVisible();
+    // A copy with no chats says so once, in its empty Chats tab, so the header has no status line.
+    await expect(page.getByTestId('agent-status')).toHaveCount(0);
     await expect(page.getByTestId('agent-copied-from')).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/agents/:agent (copy of an unchanged source)',

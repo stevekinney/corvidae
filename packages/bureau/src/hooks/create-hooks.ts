@@ -625,6 +625,9 @@ function deliverySummaryOf(record: HookDeliveryRecord): HookDeliverySummary {
             ...(last.error === undefined ? {} : { error: last.error }),
           },
         }),
+    ...(record.status === 'pending' && record.nextAttemptAt !== undefined
+      ? { nextAttemptAt: record.nextAttemptAt }
+      : {}),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };

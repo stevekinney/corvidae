@@ -294,7 +294,6 @@ export const ALLOWED_INSTANCES: Record<string, { count: number; reason: string }
         'run-page.spec.ts': 4,
         'run-steps.spec.ts': 2,
         'schedules-detail.spec.ts': 7,
-        'schedules-new.spec.ts': 3,
         'schedules-states.spec.ts': 2,
         'settings-allowed-models.spec.ts': 1,
         'settings-general.spec.ts': 1,

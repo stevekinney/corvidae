@@ -496,6 +496,51 @@ describe("a retired incarnation's marker beside the current incarnation (COR-147
   });
 });
 
+it('sweeps an ended run’s commands while retaining shared input and other runs’ commands', async () => {
+  const storage = new MemoryStorage();
+  const kv = textValueStore(storage, { disposeUnderlyingStorage: false });
+  const mailbox = createSessionInputMailbox(storage, SESSION_ID, INCARNATION, 100);
+  const settlement = createSessionInputSettlement({
+    kv,
+    incarnationOf: () => Promise.resolve(INCARNATION),
+    liveRunIds: (_id, _incarnation, target) =>
+      Promise.resolve(target === 'live-target' ? [target] : ['other-a', 'other-b']),
+    mailboxOf: () => mailbox,
+    isClosed: () => false,
+    diagnose: (_, cause) => {
+      throw cause;
+    },
+  });
+  try {
+    await settlement.markOpen(SESSION_ID, INCARNATION, true);
+    for (const [kind, target] of [
+      ['run-input:queue', 'ended-target'],
+      ['run-input:queue', 'live-target'],
+      ['session-input:queue', SESSION_ID],
+    ] as const) {
+      const admission = await mailbox.admit({
+        caller: 'alice',
+        kind,
+        target,
+        payload: { form: 'inline', value: { payload: 'input' } },
+      });
+      expect(admission.status).toBe('admitted');
+    }
+    // A shared admission bumps the same marker and must retain its run-target flag.
+    await settlement.markOpen(SESSION_ID, INCARNATION);
+    await settlement.sweep();
+
+    const receipts = await mailbox.list({ limit: 10 });
+    expect(receipts.map(({ target, state }) => [target, state])).toEqual([
+      ['ended-target', 'cancelled'],
+      ['live-target', 'available'],
+      [SESSION_ID, 'available'],
+    ]);
+  } finally {
+    mailbox.dispose();
+  }
+});
+
 describe("the retired-incarnation sweep's cost (COR-1476)", () => {
   it('makes no cancel-walk listing when nothing is open: the open count short-circuits the walk', async () => {
     const now = Date.parse('2026-10-17T12:00:00.000Z');

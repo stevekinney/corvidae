@@ -37,7 +37,7 @@ export interface ComputedPathRule {
   specs?: readonly string[];
 }
 
-const CINDER = 'components/cinder/';
+const CINDER = 'components/core/';
 const CHAT = 'components/chat/';
 const EDITOR = 'components/editor/';
 const TERMINAL = 'components/terminal/';
@@ -59,33 +59,33 @@ const BUREAU_OPERATION_CONTRACT: readonly (string | RegExp)[] = [
 export const computedPathRules: readonly ComputedPathRule[] = [
   {
     changed: [CINDER],
-    workspace: 'components/cinder',
-    tests: [/^components\/cinder\/src\/[^/]+\.test\.ts$/],
+    workspace: 'components/core',
+    tests: [/^components\/core\/src\/[^/]+\.test\.ts$/],
     reads: 'Cinder component files by a path it computes',
   },
   {
     changed: [`${CINDER}src/`],
-    workspace: 'components/cinder',
+    workspace: 'components/core',
     tests: [
-      'components/cinder/src/styles/component-variables-contract.test.ts',
-      'components/cinder/src/styles/source-style-imports.test.ts',
-      'components/cinder/src/styles/check-token-contrast-border-indicators.test.ts',
-      'components/cinder/src/styles/components/row-item.test.ts',
-      'components/cinder/src/styles/components/label-value.test.ts',
-      'components/cinder/src/components/banner/banner-warning-tint.test.ts',
+      'components/core/src/styles/component-variables-contract.test.ts',
+      'components/core/src/styles/source-style-imports.test.ts',
+      'components/core/src/styles/check-token-contrast-border-indicators.test.ts',
+      'components/core/src/styles/components/row-item.test.ts',
+      'components/core/src/styles/components/label-value.test.ts',
+      'components/core/src/components/banner/banner-warning-tint.test.ts',
     ],
     reads: 'Cinder component sources and stylesheets by a path it computes',
   },
   {
     changed: ['applications/interborough/src/'],
-    workspace: 'components/cinder',
-    tests: ['components/cinder/src/styles/check-token-contrast-border-indicators.test.ts'],
+    workspace: 'components/core',
+    tests: ['components/core/src/styles/check-token-contrast-border-indicators.test.ts'],
     reads: 'Interborough component sources by a path it computes',
   },
   {
     changed: [CINDER, CHAT, EDITOR],
-    workspace: 'components/cinder',
-    tests: ['components/cinder/src/styles/border-tier-corpus-audit.test.ts'],
+    workspace: 'components/core',
+    tests: ['components/core/src/styles/border-tier-corpus-audit.test.ts'],
     reads: 'every component library source file by a path it computes',
   },
   {
@@ -101,9 +101,11 @@ export const computedPathRules: readonly ComputedPathRule[] = [
       'applications/playground/src/component-page-overview-stage.test.ts',
       'applications/playground/src/shell-app/compound-parts.test.ts',
       'applications/playground/src/declared-examples.test.ts',
-      'applications/playground/src/examples/image/basic.example.test.ts',
+      'applications/playground/src/example-heading-levels.test.ts',
+      'applications/playground/src/example-metadata.test.ts',
     ],
-    reads: 'component library sources and example manifests by a path it computes',
+    reads:
+      'component library sources, the examples beside each component, and example manifests by a path it computes',
   },
   {
     changed: [`${PLAYGROUND}src/`],
@@ -113,7 +115,7 @@ export const computedPathRules: readonly ComputedPathRule[] = [
       'applications/playground/src/declared-examples.test.ts',
       'applications/playground/src/example-metadata.test.ts',
     ],
-    reads: 'the playground examples by a path it computes',
+    reads: 'the component examples the playground discovers, by a path it computes',
   },
   {
     changed: [`${CINDER}src/styles/`],
@@ -167,8 +169,8 @@ export const computedPathRules: readonly ComputedPathRule[] = [
   },
   {
     changed: [`${CINDER}src/components/`, `${CINDER}src/styles/`],
-    workspace: 'components/cinder',
-    tests: ['components/cinder/src/components/skeleton/skeleton-footprint.test.ts'],
+    workspace: 'components/core',
+    tests: ['components/core/src/components/skeleton/skeleton-footprint.test.ts'],
     reads: 'the stylesheets of the rows its placeholders stand in for, by a relative URL',
   },
   {

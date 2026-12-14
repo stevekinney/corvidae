@@ -212,24 +212,26 @@ describe('the rows', () => {
     ]);
     expect(listedRows.map((row) => row.dataset['statusWord'])).toEqual([
       'Missed runs',
-      'Active',
+      // The refund audit will not start, so its desktop row says so and not Active.
+      'Needs attention',
       'Active',
       'Paused',
     ]);
     expect(listedRows[0]?.querySelector('.cinder-status-dot__qualifier')?.textContent).toBe('4');
   });
 
-  test('say the next run at the right: the day and time, due and won’t start, or no next run', async () => {
+  test('say the next run at the right: the day and time, when it is due, or no next run', async () => {
     const { container } = open();
     const [daily, refund, release, inbox] = await listed(container);
 
     expect(nextOf(daily as HTMLElement)).toMatch(/^Next /);
-    expect(nextOf(refund as HTMLElement)).toMatch(/^Due .+, won’t start$/);
+    // The status and line two say it will not start; the time says only when it is due.
+    expect(nextOf(refund as HTMLElement)).toMatch(/^Due [^,]+(, [^,]+)?$/);
     expect(
       (refund as HTMLElement)
         .querySelector('[data-testid="schedule-next"]')
-        ?.getAttribute('data-tone'),
-    ).toBe('warning');
+        ?.hasAttribute('data-tone'),
+    ).toBe(false);
     expect(nextOf(release as HTMLElement)).toMatch(/^Next /);
     expect(nextOf(inbox as HTMLElement)).toBe('No next run');
   });
@@ -242,16 +244,13 @@ describe('the rows', () => {
       /^Workflow, Chat with an agent, Assistant, Every day at .+, Last run [A-Z][a-z]{2} \d{1,2}$/,
     );
     expect(lineTwoOf(refund as HTMLElement)).toMatch(
-      /^Workflow, order-refund can’t load, Tool runner, Every Monday at .+, Never run$/,
+      /^Workflow, Order refund can’t load, Tool runner, Every Monday at .+, Never run$/,
     );
-    // The workflow's file name is small and monospaced, and "can't load" is in red.
-    const reason = (refund as HTMLElement).querySelector('code.ib-identifier');
-    expect(reason?.textContent).toBe('order-refund');
+    // The reason is plain words, with no slug in monospace and no red in the grey line.
+    expect((refund as HTMLElement).querySelector('code.ib-identifier')).toBeNull();
     expect(
-      (refund as HTMLElement)
-        .querySelector('.ib-schedule-line__part[data-tone="danger"]')
-        ?.textContent?.trim(),
-    ).toBe('can’t load');
+      (refund as HTMLElement).querySelector('.ib-schedule-line__part[data-tone="danger"]'),
+    ).toBeNull();
     expect(lineTwoOf(release as HTMLElement)).toMatch(
       /^Workflow, Release notes, Every Friday at .+, From a workflow file, Last run /,
     );
@@ -458,27 +457,50 @@ describe('on a phone', () => {
     ]);
     const [daily, inbox, release, refund] = rows(container);
 
-    expect(lineTwoOf(daily as HTMLElement)).toBe('Workflow, Chat with an agent, Assistant');
-    expect(nextOf(inbox as HTMLElement)).toBe('—');
+    // Each fact is a line of its own: the workflow and agent open it, with no "Workflow" before
+    // them, and the next run is a line after them with no comma between.
+    const facts = (row: HTMLElement): string[] =>
+      [...row.querySelectorAll('.ib-schedule-fact')].map((fact) =>
+        (fact.textContent ?? '').replaceAll(/\s+/g, ' ').trim(),
+      );
+    expect(facts(daily as HTMLElement)[0]).toBe('Chat with an agent');
+    expect(facts(daily as HTMLElement)[1]).toBe('Assistant');
+    expect(facts(daily as HTMLElement)[2]).toMatch(/^Next /);
+    for (const row of rows(container)) {
+      for (const fact of facts(row)) expect(fact).not.toMatch(/,$/);
+    }
+    // A paused schedule says nothing of a next run, not a dash.
+    expect(nextOf(inbox as HTMLElement)).toBe('');
+    expect((inbox as HTMLElement).textContent).not.toContain('—');
     // Tomorrow's run is named by its weekday alone, and a later one keeps its date (row 10w).
     expect(nextOf(daily as HTMLElement)).toMatch(/^Next [A-Z][a-z]{2} \d{1,2}:\d{2} (AM|PM)$/);
     expect(nextOf(release as HTMLElement)).toMatch(
       /^Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM)$/,
     );
-    const third = (row: HTMLElement | undefined) =>
-      (row?.querySelector('[data-testid="schedule-line-three"]')?.textContent ?? '')
-        .replaceAll(/\s+/g, ' ')
-        .trim();
-    expect(third(daily)).toMatch(/^Missed 4 times since [A-Z][a-z]{2} \d{1,2}, every day at /);
-    expect(third(refund)).toMatch(
-      /^Order refund can’t load, won’t run until a provider is connected, Mondays at /,
-    );
-    expect(
-      refund?.querySelector('[data-testid="schedule-line-three"] [data-tone="danger"]')
-        ?.textContent,
-    ).toBe('Order refund can’t load');
+    const third = (row: HTMLElement | undefined): string[] =>
+      [
+        ...(row?.querySelectorAll('[data-testid="schedule-line-three"] .ib-schedule-fact') ?? []),
+      ].map((fact) => (fact.textContent ?? '').replaceAll(/\s+/g, ' ').trim());
+    // The missed count is the status's qualifier alone, so no line repeats it.
+    expect(third(daily)).toHaveLength(2);
+    expect(third(daily)[0]).toMatch(/^Next [A-Z][a-z]{2} \d{1,2}:\d{2} (AM|PM)$/);
+    expect(third(daily)[1]).toMatch(/^every day at /);
+    expect((daily as HTMLElement).textContent).not.toContain('Missed 4 times');
+    expect(third(refund)[0]).toMatch(/^Next /);
+    expect(third(refund).slice(1, 3)).toEqual([
+      expect.stringMatching(/^Mondays at /),
+      'Order refund can’t load',
+    ]);
+    expect(third(refund)[3]).toBe('won’t run until a provider is connected');
     // A workflow file words its own cadence, so its schedule says "every Friday" (row 10x).
-    expect(third(release)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}, every Friday at /);
-    expect(third(inbox)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}, every day at /);
+    expect(third(release)).toEqual([
+      expect.stringMatching(/^Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM)$/),
+      expect.stringMatching(/^every Friday at /),
+      expect.stringMatching(/^Last ran [A-Z][a-z]{2} \d{1,2}/),
+    ]);
+    expect(third(inbox)).toEqual([
+      expect.stringMatching(/^every day at /),
+      expect.stringMatching(/^Last ran [A-Z][a-z]{2} \d{1,2}$/),
+    ]);
   });
 });

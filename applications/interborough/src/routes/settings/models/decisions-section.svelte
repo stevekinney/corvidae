@@ -122,6 +122,17 @@
   );
   const fallbackAnswers = $derived(listed !== undefined && !inForceAnswers);
 
+  /**
+   * The row the person chose when the Bureau lists it but its provider is not connected, so it
+   * cannot answer yet. The select names it as chosen, so the sentence under it says why it does not
+   * answer instead of claiming no model can.
+   */
+  const unconnectedChoice = $derived.by(() => {
+    if (!fallbackAnswers || answering !== undefined || storedName === undefined) return undefined;
+    const row = selectedRow(storedName, 'configured');
+    return row !== undefined && row.availability === 'needs-setup' ? row : undefined;
+  });
+
   /** What the decision model row says, including when a host model handles part of the routing. */
   const modelDescription = $derived.by(() => {
     if (hostAnswers && configuredHost !== undefined && configuredHost !== null) {
@@ -129,6 +140,12 @@
       return answering === undefined
         ? copy.model.hostAnswers(hostName)
         : copy.model.hostAndFallback(hostName, modelDisplayName(answering.model));
+    }
+    if (unconnectedChoice !== undefined) {
+      return copy.model.providerNotConnected(
+        modelDisplayName(unconnectedChoice.model),
+        providerTitle(unconnectedChoice.provider),
+      );
     }
     if (!fallbackAnswers) return copy.model.description;
     return answering === undefined
@@ -241,6 +258,20 @@
   <Link href={router.href(TYPESAFE_PATH)} underline="always">{copy.model.connect}</Link>
 {/snippet}
 
+{#snippet connectChosen()}
+  {#if unconnectedChoice !== undefined}
+    <Link
+      href={router.href(
+        unconnectedChoice.provider === 'typesafe'
+          ? TYPESAFE_PATH
+          : `/settings/plugins?plugin=${unconnectedChoice.provider}`,
+      )}
+      underline="always"
+      >{copy.model.connectProvider(providerTitle(unconnectedChoice.provider))}</Link
+    >
+  {/if}
+{/snippet}
+
 {#snippet field(
   key: string,
   label: string,
@@ -287,7 +318,13 @@
   <FormSection grouped heading={copy.heading} description={copy.description}>
     {@render field('decisions.model', copy.model.label, modelDescription, {
       descriptionAction:
-        connectOffered && modelWarning === undefined && !failed ? connectTypesafe : undefined,
+        modelWarning !== undefined || failed
+          ? undefined
+          : unconnectedChoice !== undefined
+            ? connectChosen
+            : connectOffered
+              ? connectTypesafe
+              : undefined,
       loadFailure: failed
         ? {
             message: copy.model.loadFailed,

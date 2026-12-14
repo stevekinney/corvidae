@@ -108,6 +108,7 @@
     aria-labelledby={`workflow-detail-tags-label-${workflow.id}`}
     placeholder={RUN_PAGE_COPY.addTag}
     disabled={tagGate.disabled}
+    flat
     onkeydown={(event) => {
       if (event.key === 'Escape') onClose?.();
     }}

@@ -138,11 +138,12 @@ describe('a schedule that runs an agent', () => {
     expect(row.next.tone).toBeUndefined();
   });
 
-  test('on a phone the third line says what was missed and since when, then the cadence', () => {
+  test('on a phone the missed count is said once, in the status, and the lines add only the cadence', () => {
     const { summary, attention, overlay: bureau } = dailySummary();
     const row = scheduleRowOf(summary, context({ overlay: bureau, attention }));
-    expect(text(row.phoneLineTwo)).toBe('Workflow, Chat with an agent, Assistant');
-    expect(text(row.phoneLineThree)).toMatch(/^Missed 4 times since [A-Z][a-z]{2} \d{1,2}$/);
+    expect(text(row.phoneLineTwo)).toBe('Chat with an agent, Assistant');
+    expect(row.missedCount).toBe(4);
+    expect(row.phoneLineThree).toEqual([]);
     expect(row.phoneCadence).toMatch(/^every day at /);
   });
 
@@ -172,7 +173,7 @@ describe('a schedule that runs an agent', () => {
     expect(row.statusWord).toBe('Missed runs');
     expect(row.missedCount).toBe(4);
     expect(row.missedSince).toBeUndefined();
-    expect(text(row.phoneLineThree)).toBe('Missed 4 times');
+    expect(row.phoneLineThree).toEqual([]);
     const caughtUp = scheduleRowOf(
       { ...summary, lastMissedFireAt: NOW - 5 * DAY },
       context({
@@ -194,8 +195,10 @@ describe('a schedule that runs an agent', () => {
     );
     expect(model.blockers).toEqual([{ kind: 'provider' }]);
     expect(text(model.lineTwo)).toContain('won’t run until a provider is connected');
-    expect(model.next).toMatchObject({ tone: 'warning' });
-    expect(model.next.text).toMatch(/^Due .*, won’t start$/);
+    // Line two says it will not start, so the time says only when it is due.
+    expect(model.next.tone).toBeUndefined();
+    expect(model.next.text).toMatch(/^Due [^,]*(, [^,]*)?$/);
+    expect(model.next.text).not.toContain('won’t start');
     const connected = scheduleRowOf(
       summary,
       context({
@@ -287,7 +290,7 @@ describe('a schedule that is a workflow file’s trigger', () => {
     expect(row.agentIds).toEqual(['assistant', 'tool-runner']);
   });
 
-  test('a paused one says Paused and no next run, an em dash on a phone', () => {
+  test('a paused one says Paused and no next run, and nothing of one on a phone', () => {
     const { summary, bureau } = release();
     const row = scheduleRowOf(
       { ...summary, status: 'paused' },
@@ -298,7 +301,7 @@ describe('a schedule that is a workflow file’s trigger', () => {
     );
     expect(row.statusWord).toBe('Paused');
     expect(row.next).toEqual({ text: 'No next run' });
-    expect(row.nextPhone).toEqual({ text: '—' });
+    expect(row.nextPhone).toBeUndefined();
   });
 
   test('whose file can’t load stays Active, says so in red straight after the kind, and won’t start', () => {
@@ -327,13 +330,11 @@ describe('a schedule that is a workflow file’s trigger', () => {
     ]);
     // One reason on a desktop row, the file; the provider is the second, on the schedule's page.
     expect(text(row.lineTwo)).toMatch(
-      /^Workflow, release-notes can’t load, Tool runner, Every Friday at /,
+      /^Workflow, Release notes can’t load, Tool runner, Every Friday at /,
     );
-    expect(row.lineTwo[1]).toEqual([
-      { text: 'release-notes', monospace: true },
-      { text: ' can’t load', tone: 'danger' },
-    ]);
-    expect(row.next.tone).toBe('warning');
+    // The reason is plain words in the line's own style: no slug in monospace, no red.
+    expect(row.lineTwo[1]).toEqual([{ text: 'Release notes can’t load' }]);
+    expect(row.next.tone).toBeUndefined();
     // A phone says both reasons on its third line, the workflow first, and the cadence last.
     expect(row.phoneLineThree).toEqual([
       [{ text: 'Release notes can’t load', tone: 'danger' }],
@@ -493,10 +494,10 @@ describe('the next run', () => {
   });
 
   test('on a phone tomorrow is named by its weekday alone and a later day keeps its date (row 10w)', () => {
-    expect(row(NOW + DAY).nextPhone.text).toMatch(/^Next Tue \d{1,2}:\d{2} (AM|PM)$/);
+    expect(row(NOW + DAY).nextPhone?.text).toMatch(/^Next Tue \d{1,2}:\d{2} (AM|PM)$/);
     // The same run on a wider row says its calendar day, as the board draws it.
     expect(row(NOW + DAY).next.text).toMatch(/^Next Tue Nov 3, \d{1,2}:\d{2} (AM|PM)$/);
-    expect(row(NOW + 4 * DAY).nextPhone.text).toMatch(/^Next Fri Nov 6, \d{1,2}:\d{2} (AM|PM)$/);
-    expect(row(NOW + 2 * 60_000).nextPhone.text).toMatch(/^Next today \d{1,2}:\d{2} (AM|PM)$/);
+    expect(row(NOW + 4 * DAY).nextPhone?.text).toMatch(/^Next Fri Nov 6, \d{1,2}:\d{2} (AM|PM)$/);
+    expect(row(NOW + 2 * 60_000).nextPhone?.text).toMatch(/^Next today \d{1,2}:\d{2} (AM|PM)$/);
   });
 });

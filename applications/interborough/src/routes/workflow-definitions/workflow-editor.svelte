@@ -49,6 +49,7 @@
     connectionBannerPreset,
     getConnection,
   } from '~/src/application/connection.svelte.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
   import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
   import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
@@ -173,6 +174,8 @@
     const own = (loaded === undefined ? (listedTitle ?? '') : (loaded.title ?? '')).trim();
     return own === '' ? type : own;
   });
+  // The trail reads "Workflows › Release notes › Edit": the title in place of the identifier.
+  usePageLabel(() => ({ path: workflowTypePath(type), label: name }));
 
   /**
    * The file on disk no longer has the hash the form writes against: it changed after the form was

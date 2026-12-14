@@ -11,7 +11,7 @@ const repository = resolve(import.meta.dir, '../../..');
 const baselinePath = join(import.meta.dir, 'browser-fixture-token-literals-baseline.json');
 const fixtureLocations = [
   { directory: 'testing/browser-fixtures/src/fixtures', pattern: '**/*.{css,svelte}' },
-  { directory: 'components/cinder/src/components', pattern: '**/*.fixture.svelte' },
+  { directory: 'components/core/src/components', pattern: '**/*.fixture.svelte' },
 ];
 
 type FixtureLiteral = { line: number; property: string; value: string };

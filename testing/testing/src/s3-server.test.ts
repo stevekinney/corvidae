@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { crc32 } from 'node:zlib';
 
 import { createS3TestServer, S3_LIST_PAGE_SIZE, type S3TestServer } from './s3-server.ts';
 
@@ -384,5 +385,307 @@ describe('request validation', () => {
     await using server = createS3TestServer();
     expect(await statusOf(`${server.endpoint}/test-bucket/key`, { method: 'POST' })).toBe(405);
     expect(await statusOf(`${server.endpoint}/test-bucket`, { method: 'PUT' })).toBe(501);
+  });
+});
+
+const encoder = new TextEncoder();
+
+function crc32Base64(bytes: Uint8Array): string {
+  const value = Buffer.alloc(4);
+  value.writeUInt32BE(crc32(bytes));
+  return value.toString('base64');
+}
+
+async function sha256Base64(bytes: Uint8Array): Promise<string> {
+  return new Bun.CryptoHasher('sha256').update(bytes).digest('base64');
+}
+
+async function textOf(response: Response): Promise<string> {
+  return response.text();
+}
+
+describe('checksums', () => {
+  it('stores a write whose body matches its declared SHA-256 and reports it on request', async () => {
+    await using server = createS3TestServer();
+    const body = encoder.encode('checksummed');
+    const checksum = await sha256Base64(body);
+    const write = await fetch(`${server.endpoint}/test-bucket/key`, {
+      method: 'PUT',
+      headers: { 'x-amz-checksum-sha256': checksum },
+      body,
+    });
+    expect(write.status).toBe(200);
+    expect(write.headers.get('x-amz-checksum-sha256')).toBe(checksum);
+    const plain = await fetch(`${server.endpoint}/test-bucket/key`);
+    expect(plain.headers.get('x-amz-checksum-sha256')).toBe(checksum);
+    await plain.arrayBuffer();
+    const plainHead = await fetch(`${server.endpoint}/test-bucket/key`, { method: 'HEAD' });
+    expect(plainHead.headers.get('x-amz-checksum-sha256')).toBe(checksum);
+    const asked = await fetch(`${server.endpoint}/test-bucket/key`, {
+      headers: { 'x-amz-checksum-mode': 'ENABLED' },
+    });
+    expect(asked.headers.get('x-amz-checksum-sha256')).toBe(checksum);
+    expect(asked.headers.get('x-amz-checksum-type')).toBe('COMPOSITE');
+    await asked.arrayBuffer();
+  });
+
+  it('refuses a body that does not hash to its declaration with 400 BadDigest and stores nothing', async () => {
+    await using server = createS3TestServer();
+    const checksum = await sha256Base64(encoder.encode('declared'));
+    const response = await fetch(`${server.endpoint}/test-bucket/key`, {
+      method: 'PUT',
+      headers: { 'x-amz-checksum-sha256': checksum },
+      body: 'something else',
+    });
+    expect(response.status).toBe(400);
+    expect(await textOf(response)).toContain('<Code>BadDigest</Code>');
+    expect(server.objects().size).toBe(0);
+  });
+
+  it('refuses a declaration that is not a base64 SHA-256 digest with 400 InvalidDigest', async () => {
+    await using server = createS3TestServer();
+    const response = await fetch(`${server.endpoint}/test-bucket/key`, {
+      method: 'PUT',
+      headers: { 'x-amz-checksum-sha256': 'nope' },
+      body: 'x',
+    });
+    expect(response.status).toBe(400);
+    expect(await textOf(response)).toContain('<Code>InvalidDigest</Code>');
+  });
+});
+
+describe('multipart uploads', () => {
+  async function start(server: S3TestServer, key: string): Promise<string> {
+    const response = await fetch(`${server.endpoint}/test-bucket/${key}?uploads`, {
+      method: 'POST',
+    });
+    expect(response.status).toBe(200);
+    return /<UploadId>(.*?)<\/UploadId>/.exec(await response.text())?.[1] ?? '';
+  }
+
+  async function part(
+    server: S3TestServer,
+    key: string,
+    uploadId: string,
+    partNumber: number,
+    body: string,
+  ): Promise<{ etag: string; checksum: string }> {
+    const checksum = crc32Base64(encoder.encode(body));
+    const response = await fetch(
+      `${server.endpoint}/test-bucket/${key}?partNumber=${partNumber}&uploadId=${uploadId}`,
+      { method: 'PUT', headers: { 'x-amz-checksum-crc32': checksum }, body },
+    );
+    expect(response.status).toBe(200);
+    await response.arrayBuffer();
+    return { etag: response.headers.get('etag') ?? '', checksum };
+  }
+
+  it('assembles parts into one object with a composite ETag and no checksum header', async () => {
+    await using server = createS3TestServer();
+    const uploadId = await start(server, 'big');
+    const first = await part(server, 'big', uploadId, 1, 'hello ');
+    const second = await part(server, 'big', uploadId, 2, 'world');
+    expect(server.incompleteUploads()).toHaveLength(1);
+    const body =
+      '<CompleteMultipartUpload>' +
+      `<Part><PartNumber>1</PartNumber><ETag>${first.etag}</ETag><ChecksumCRC32>${first.checksum}</ChecksumCRC32></Part>` +
+      `<Part><PartNumber>2</PartNumber><ETag>${second.etag}</ETag></Part>` +
+      '</CompleteMultipartUpload>';
+    const complete = await fetch(`${server.endpoint}/test-bucket/big?uploadId=${uploadId}`, {
+      method: 'POST',
+      body,
+    });
+    expect(complete.status).toBe(200);
+    expect(await complete.text()).toContain('<CompleteMultipartUploadResult');
+    expect(await storedText(server, 'big')).toBe('hello world');
+    expect(server.incompleteUploads()).toEqual([]);
+    const read = await fetch(`${server.endpoint}/test-bucket/big`, {
+      headers: { 'x-amz-checksum-mode': 'ENABLED' },
+    });
+    expect(read.headers.get('etag')).toMatch(/^"[0-9a-f]{32}-2"$/);
+    expect([...read.headers.keys()].filter((name) => name.startsWith('x-amz-checksum'))).toEqual(
+      [],
+    );
+    await read.arrayBuffer();
+    const head = await fetch(`${server.endpoint}/test-bucket/big`, { method: 'HEAD' });
+    expect([...head.headers.keys()].filter((name) => name.startsWith('x-amz-checksum'))).toEqual(
+      [],
+    );
+  });
+
+  it('answers 501 to a part with a SHA-256 checksum and 400 BadDigest to a wrong CRC32', async () => {
+    await using server = createS3TestServer();
+    const uploadId = await start(server, 'k');
+    const url = `${server.endpoint}/test-bucket/k?partNumber=1&uploadId=${uploadId}`;
+    const sha = await fetch(url, {
+      method: 'PUT',
+      headers: { 'x-amz-checksum-sha256': await sha256Base64(encoder.encode('p')) },
+      body: 'p',
+    });
+    expect(sha.status).toBe(501);
+    expect(await sha.text()).toContain('<Code>NotImplemented</Code>');
+    const wrong = await fetch(url, {
+      method: 'PUT',
+      headers: { 'x-amz-checksum-crc32': crc32Base64(encoder.encode('other')) },
+      body: 'p',
+    });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.text()).toContain('<Code>BadDigest</Code>');
+  });
+
+  it('refuses a completion whose ChecksumCRC32 differs from the stored part', async () => {
+    await using server = createS3TestServer();
+    const uploadId = await start(server, 'k');
+    const one = await part(server, 'k', uploadId, 1, 'one');
+    const response = await fetch(`${server.endpoint}/test-bucket/k?uploadId=${uploadId}`, {
+      method: 'POST',
+      body: `<CompleteMultipartUpload><Part><PartNumber>1</PartNumber><ETag>${one.etag}</ETag><ChecksumCRC32>${crc32Base64(encoder.encode('two'))}</ChecksumCRC32></Part></CompleteMultipartUpload>`,
+    });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('<Code>InvalidPart</Code>');
+  });
+
+  it('refuses a part with a wrong ETag, a missing part and a completed upload', async () => {
+    await using server = createS3TestServer();
+    const uploadId = await start(server, 'k');
+    await part(server, 'k', uploadId, 1, 'one');
+    const complete = (etag: string, number = 1) =>
+      fetch(`${server.endpoint}/test-bucket/k?uploadId=${uploadId}`, {
+        method: 'POST',
+        body: `<CompleteMultipartUpload><Part><PartNumber>${number}</PartNumber><ETag>${etag}</ETag></Part></CompleteMultipartUpload>`,
+      });
+    const wrong = await complete('"deadbeef"');
+    expect(wrong.status).toBe(400);
+    expect(await wrong.text()).toContain('<Code>InvalidPart</Code>');
+    const missing = await complete('"deadbeef"', 2);
+    expect(missing.status).toBe(400);
+    await missing.arrayBuffer();
+    expect(server.objects().size).toBe(0);
+  });
+
+  it('answers an unknown or aborted upload with 404 NoSuchUpload', async () => {
+    await using server = createS3TestServer();
+    const uploadId = await start(server, 'k');
+    const abort = () =>
+      fetch(`${server.endpoint}/test-bucket/k?uploadId=${uploadId}`, { method: 'DELETE' });
+    const aborted = await abort();
+    expect(aborted.status).toBe(204);
+    const again = await abort();
+    expect(again.status).toBe(404);
+    expect(await textOf(again)).toContain('<Code>NoSuchUpload</Code>');
+    const upload = await fetch(
+      `${server.endpoint}/test-bucket/k?partNumber=1&uploadId=${uploadId}`,
+      { method: 'PUT', body: 'x' },
+    );
+    expect(upload.status).toBe(404);
+    await upload.arrayBuffer();
+  });
+
+  it('lists incomplete uploads by prefix, in pages, with the clock it was given', async () => {
+    let now = new Date('2026-12-11T10:00:00.000Z');
+    await using server = createS3TestServer({ now: () => now });
+    const first = await start(server, 'a/one');
+    now = new Date('2026-12-11T10:00:05.000Z');
+    const second = await start(server, 'a/two');
+    await start(server, 'b/other');
+    const list = async (query: string) =>
+      textOf(await fetch(`${server.endpoint}/test-bucket?uploads&${query}`));
+    const page = await list('prefix=a/&max-uploads=1');
+    expect(page).toContain('<IsTruncated>true</IsTruncated>');
+    // An upload ID is opaque and differs between responses for the same upload (observed live
+    // against R2, COR-3047, 2026-12-12), so the listing is matched by key.
+    const listedFirst = /<Key>a\/one<\/Key><UploadId>(.*?)<\/UploadId>/.exec(page)?.[1] ?? '';
+    expect(listedFirst).not.toBe('');
+    expect(listedFirst).not.toBe(first);
+    expect(page).toContain('<Initiated>2026-12-11T10:00:00.000Z</Initiated>');
+    const marker = /<NextUploadIdMarker>(.*?)<\/NextUploadIdMarker>/.exec(page)?.[1] ?? '';
+    const next = await list(`prefix=a/&max-uploads=1&key-marker=a/one&upload-id-marker=${marker}`);
+    expect(next).toContain('<Key>a/two</Key>');
+    const relisted = /<Key>a\/two<\/Key><UploadId>(.*?)<\/UploadId>/.exec(next)?.[1] ?? '';
+    expect(relisted).not.toBe(second);
+    // Every operation accepts any form the server issued: the listed one and the created one.
+    for (const [key, issued] of [
+      ['a/one', listedFirst],
+      ['a/two', second],
+    ] as const) {
+      const aborted = await fetch(`${server.endpoint}/test-bucket/${key}?uploadId=${issued}`, {
+        method: 'DELETE',
+      });
+      expect(aborted.status).toBe(204);
+    }
+    expect(next).toContain('<IsTruncated>false</IsTruncated>');
+    expect(next).toContain('<Initiated>2026-12-11T10:00:05.000Z</Initiated>');
+    expect(next).not.toContain('b/other');
+    const invalid = await fetch(`${server.endpoint}/test-bucket?uploads&max-uploads=many`);
+    expect(invalid.status).toBe(400);
+    await invalid.arrayBuffer();
+  });
+});
+
+describe('queued failures', () => {
+  it('answers the next matching requests with the documented code, then recovers', async () => {
+    await using server = createS3TestServer();
+    server.failNext({ status: 503, method: 'GET', times: 2 });
+    server.failNext({ status: 429 });
+    const get = async () => {
+      const response = await fetch(`${server.endpoint}/test-bucket/missing`);
+      return { status: response.status, body: await response.text() };
+    };
+    const put = await fetch(`${server.endpoint}/test-bucket/k`, { method: 'PUT', body: 'x' });
+    expect(put.status).toBe(429);
+    expect(await textOf(put)).toContain('<Code>TooManyRequests</Code>');
+    const first = await get();
+    expect(first.status).toBe(503);
+    expect(first.body).toContain('<Code>ServiceUnavailable</Code>');
+    const second = await get();
+    expect(second.status).toBe(503);
+    const recovered = await get();
+    expect(recovered.status).toBe(404);
+    expect(() => server.failNext({ status: 500, times: 0 })).toThrow(TypeError);
+  });
+});
+
+describe('presigned verification', () => {
+  it('checks signatures only when asked to', async () => {
+    await using lax = createS3TestServer();
+    const client = new Bun.S3Client(lax.clientOptions());
+    const url = client.presign('k', { method: 'GET', expiresIn: 300 });
+    expect(await statusOf(url.replace(/X-Amz-Signature=[0-9a-f]/, 'X-Amz-Signature=0'))).toBe(404);
+  });
+
+  it('accepts a request another signer presigned and refuses a tampered or expired one', async () => {
+    await using server = createS3TestServer({ verifySignatures: true });
+    server.put('k', 'v');
+    const client = new Bun.S3Client(server.clientOptions());
+    const url = client.presign('k', { method: 'GET', expiresIn: 300 });
+    expect(await statusOf(url)).toBe(200);
+    const flipped = url.replace(
+      /X-Amz-Signature=([0-9a-f])/,
+      (_whole, head: string) => `X-Amz-Signature=${head === '0' ? '1' : '0'}`,
+    );
+    const tampered = await fetch(flipped);
+    expect(tampered.status).toBe(403);
+    expect(await textOf(tampered)).toContain('<Code>SignatureDoesNotMatch</Code>');
+    expect(await statusOf(url.replace('/k?', '/other?'))).toBe(403);
+    expect(await statusOf(url, { method: 'DELETE' })).toBe(403);
+    const wrongKey = new Bun.S3Client({ ...server.clientOptions(), accessKeyId: 'someone-else' });
+    const stranger = await fetch(wrongKey.presign('k', { method: 'GET' }));
+    expect(stranger.status).toBe(403);
+    expect(await textOf(stranger)).toContain('<Code>InvalidAccessKeyId</Code>');
+  });
+
+  it('refuses a URL after its lifetime on the server clock', async () => {
+    let now = new Date();
+    await using server = createS3TestServer({ verifySignatures: true, now: () => now });
+    server.put('k', 'v');
+    const url = new Bun.S3Client(server.clientOptions()).presign('k', {
+      method: 'GET',
+      expiresIn: 60,
+    });
+    expect(await statusOf(url)).toBe(200);
+    now = new Date(now.getTime() + 61_000);
+    const expired = await fetch(url);
+    expect(expired.status).toBe(403);
+    expect(await textOf(expired)).toContain('<Code>AccessDenied</Code>');
   });
 });

@@ -317,9 +317,10 @@ describe('the hold across the activity region (F7-39)', () => {
     );
     world.hub.write(
       'bureau',
+      // Three different events: ones that say the same and nothing more fold into one counted row.
       bureauEnvelope('b:1', 'chat.started', OLDER),
-      bureauEnvelope('b:2', 'chat.started', YESTERDAY),
-      bureauEnvelope('b:3', 'chat.started', TODAY),
+      bureauEnvelope('b:2', 'chat.renamed', YESTERDAY),
+      bureauEnvelope('b:3', 'chat.archived', TODAY),
       REPLAY_COMPLETE_CHUNK,
     );
     await waitUntil(
@@ -398,7 +399,7 @@ describe('the hold across the activity region (F7-39)', () => {
     world.hub.write(
       'bureau',
       bureauEnvelope('b:1', 'chat.started', OLDER),
-      bureauEnvelope('b:2', 'chat.started', TODAY),
+      bureauEnvelope('b:2', 'chat.renamed', TODAY),
       REPLAY_COMPLETE_CHUNK,
     );
     await waitUntil(() => rowsOf(agents(container)).length === 2);

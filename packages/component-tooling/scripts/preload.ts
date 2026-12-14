@@ -2,7 +2,7 @@ import { plugin } from 'bun';
 import { afterEach } from 'bun:test';
 import { resolve } from 'node:path';
 
-import { ensureCinderGenerated } from '../../../components/cinder/scripts/ensure-cinder-generated.ts';
+import { ensureCinderGenerated } from '../../../components/core/scripts/ensure-cinder-generated.ts';
 
 import {
   configureAsyncUtilityDeadline,
@@ -21,6 +21,9 @@ export function allowCinderTestStyleBlock(path: string): boolean {
   const relativePath = normalizedPath.slice(sourceDirectory.length + 1);
   return (
     relativePath.startsWith('test/fixtures/') ||
+    // A documentation example may carry its own `<style>` block; the shared every-example-mounts
+    // test imports each one, so it must compile here as it does in the playground.
+    /^(?:lib\/)?components\/[^/]+\/examples\/[^/]+\.example\.svelte$/.test(relativePath) ||
     /^components\/[^/]+\/[^/]+\.fixture\.svelte$/.test(relativePath)
   );
 }

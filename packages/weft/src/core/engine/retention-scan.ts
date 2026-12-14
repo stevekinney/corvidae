@@ -10,7 +10,7 @@ import {
 } from './registration.ts';
 import { decodeWorkflowState, isTerminalWorkflowStatus } from './validation.ts';
 
-function getMinimumRetentionMs(internals: EngineInternals): number | null {
+export function getMinimumRetentionMs(internals: EngineInternals): number | null {
   let minimumRetentionMs: number | null = null;
 
   const considerRetentionPolicy = (policy: NormalizedRetentionPolicy | null | undefined): void => {

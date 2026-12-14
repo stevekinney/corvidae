@@ -398,7 +398,14 @@ export const RUN_DETAIL_COPY = {
     /** A hook that threw: its one status word, with how many times when it was more than once. */
     failed: (count: number): StatusDotWordLabel =>
       count > 1 ? `Failed, ${String(count)} times` : 'Failed',
-    priority: (priority: number): string => `priority ${String(priority)}`,
+    // A guardrail registers at the extreme of the integer range to run first or last; a person
+    // reads that as an order, never as sixteen digits.
+    priority: (priority: number): string =>
+      Math.abs(priority) >= 1_000_000_000
+        ? priority < 0
+          ? 'runs last'
+          : 'runs first'
+        : `priority ${String(priority)}`,
     replay: { safe: 'no side effects', effectful: 'has side effects' },
     /** Who registered a hook, for the sources that are not a plugin or the run’s agent. */
     sources: { bureau: 'Interborough', direct: 'This run' },
@@ -488,6 +495,8 @@ export const RUN_DETAIL_COPY = {
     /** Which attempt of its goal a run is, and how long the agent took inside it. */
     attempt: (number: number, of: number): string => `attempt ${String(number)} of ${String(of)}`,
     agentTook: (duration: string): string => `Agent took ${duration}`,
+    /** Done with this qualifier when a denied approval stopped the refund (rows 54k, 56p). */
+    refundNotIssued: 'Done, refund not issued',
   },
   /**
    * What the page says of an instance of a workflow file, from the history the Bureau keeps of it
@@ -501,6 +510,29 @@ export const RUN_DETAIL_COPY = {
     startedAgo: (duration: string): string => `Started ${duration} ago`,
     /** After the time of a run still going: "step 2 of 4". */
     stepOf: (at: number, total: number): string => `step ${String(at)} of ${String(total)}`,
+    /**
+     * What Cancel run asks about a run in a step (row 54q): "Release notes is on step 2 of 4.
+     * Canceling stops it now. Step 1’s result is kept; steps 3 and 4 won’t run."
+     */
+    cancelOnStep: (name: string, at: number, total: number): string => {
+      const on = `${name} is on step ${String(at)} of ${String(total)}. Canceling stops it now.`;
+      const kept =
+        at <= 1
+          ? 'No step has a result to keep yet'
+          : at === 2
+            ? 'Step 1’s result is kept'
+            : `The results of steps 1 to ${String(at - 1)} are kept`;
+      const later = total - at;
+      const wont =
+        later <= 0
+          ? ''
+          : later === 1
+            ? `; step ${String(total)} won’t run`
+            : later === 2
+              ? `; steps ${String(at + 1)} and ${String(total)} won’t run`
+              : `; steps ${String(at + 1)} to ${String(total)} won’t run`;
+      return `${on} ${kept}${wont}.`;
+    },
     /** After the word Failed: "at step 2 of 4". */
     failedAt: (at: number, total: number): string => `at step ${String(at)} of ${String(total)}`,
     /** The block on the step that failed: "Step 2, Collect merged changes, failed after 2 tries". */
@@ -611,6 +643,9 @@ export const RUN_DETAIL_COPY = {
     started: (clock: string): string => `Started ${clock}`,
     /** Under Started: what set the run going, when the message in is known. */
     startedByMessage: (clock: string): string => `You sent a message in the chat at ${clock}`,
+    /** Under Started: the schedule and actual occurrence that fired this run. */
+    startedBySchedule: (name: string, occurrence: string): string =>
+      `The ${name} schedule started this run ${occurrence}`,
     /** The entry of a run waiting for a person, and what it waits for. */
     askedApproval: 'Asked for approval',
     askedAnswer: 'Asked a question',
@@ -629,8 +664,50 @@ export const RUN_DETAIL_COPY = {
       failed: (clock: string): string => `Failed ${clock}`,
       canceled: (clock: string): string => `Canceled ${clock}`,
     },
+    /** Under a successful terminal entry: a completion carries no failure detail. */
+    finishedWithoutErrors: 'Finished without errors',
+    /** Under a finished run's Done when a tool call of it failed (row 56o): the run still finished. */
+    finishedWithFailedCalls: (count: number): string =>
+      count === 1
+        ? 'Finished; one tool call failed'
+        : `Finished; ${String(count)} tool calls failed`,
+    /** The entry of a run's reply, once the run is over and wrote one (rows 54h, 56o, 56q). */
+    repliedDelivered: 'Reply delivered to the chat',
+    /** The Done entry of a run whose approval was denied, which stopped the refund (rows 54k, 56q). */
+    doneRefundNotIssued: 'Done, refund not issued',
+    finishedWithoutRefund: 'The run finished without issuing the refund',
+    /** The goal check is under way (row 56j): the entry the run is on, and what the check decides. */
+    checkingTheResult: 'Checking the result now',
+    checkingDetail: 'Waiting for the check to say whether the result meets the goal',
+    /** Under Started for a goal's attempt (row 56j). */
+    attemptBegan: (goal: string, attempt: number): string =>
+      `Goal ${goal} began attempt ${String(attempt)}`,
+    /**
+     * A decided approval, with who, where when it was not the chat, and when (rows 56f, 56q):
+     * "Approved by you in Reviews at 10:44 AM".
+     */
+    decided: (
+      outcome: 'approved' | 'denied',
+      who: string,
+      place: string | undefined,
+      clock: string,
+    ): string =>
+      `${outcome === 'approved' ? 'Approved' : 'Denied'} by ${who}${place === undefined ? '' : ` in ${place}`} at ${clock}`,
+    /** The title of a decided approval's entry, and the note the person left (row 56q). */
+    you: 'you',
+    reviews: 'Reviews',
+    approvedTitle: 'Approved',
+    deniedTitle: 'Denied',
+    yourNote: (note: string): string => `Your note: ${note}`,
+    /** Under the current step of a run parked on a signal (row 56h). */
+    waitingForSignalDetail: (signal: string): string =>
+      `Waiting for signal ${signal}. It starts again when something sends it.`,
     /** Under a tool call: how long it ran. */
     ranIn: (name: string, duration: string): string => `${name}, ran in ${duration}`,
+    /** Under an approved call whose duration the Bureau did not record (row 56l). */
+    usedTool: (name: string): string => `Used ${name}`,
+    /** Over a streaming step's partial output (row 54m): the label, never read out as it grows. */
+    partialOutput: 'Output so far',
   },
   /** The header's links to the goal or the schedule a run belongs to, and to set up another run. */
   openGoal: 'Open goal',

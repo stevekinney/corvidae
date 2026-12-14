@@ -114,6 +114,7 @@ describe('object-store operations contract', () => {
     const operations = createS3ObjectOperations({
       bucket: 'bucket',
       contentType: 'text/plain',
+      retry: { delay: async () => {} },
       presigner: createSigV4Presigner({
         endpoint: 'http://127.0.0.1:1',
         region: 'us-east-1',

@@ -54,7 +54,6 @@
     ". HelloMessage.token",
     ". HelloMessage.version",
     ". HostEndpoint.phase",
-    ". ManualClock.now",
     ". ManualClock.schedule",
     ". ProcessBackend.cleanup",
     ". ProcessBackend.mode",

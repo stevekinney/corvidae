@@ -1,0 +1,69 @@
+{
+  "issue": "COR-3131",
+  "branch": "cor-3131",
+  "checkedAt": "348daf6e9823f240f5b4bed4e5c42e22e9d40406",
+  "briefVersion": "11382158b699",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "credential.integration.test.ts: plan token starts the child with ACCESS_TOKEN and the seven -c settings after extraArguments; token absent from arguments. Passes under test:slow."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "credential.integration.test.ts: an API key uses OPENAI_API_KEY and provider openai_api_key."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "credential.integration.test.ts: token function called once per start; a throw (cause kept), an empty string and a non-string each fail as CodexCredentialError with a missing binary proving no child spawned; extraArguments setting model_provider or model_providers.* are a TypeError; unit cases in credential.test.ts."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "credential.integration.test.ts: own home reused across restart and removed on close (also on a failed start); caller codexHome becomes CODEX_HOME with and without a credential and is never removed."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "connection.test.ts (request time limits, manual timers) and credential.integration.test.ts against the fake for thread/start and initialize (start fails and the child ends); late response dropped without a diagnostic; TypeError for bad values at start and per request."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "credential.test.ts: probed 401 shape, unauthorized, 403, 429, null status, completed and interrupted turns."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "credential.integration.test.ts: readAccount resolves account null; readRateLimits rejects CodexRequestError -32600. Both take no arguments, by the round-one decision."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "restart.integration.test.ts tests row 1 to row 10 all pass; row 7 swap-phase check shown failing with the two throwIfEnded calls removed."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "Sentinel token across AC3 (non-string value carrying it), AC5 timeout error and diagnostics, standard error redacted at ingestion (token written twice, token split across chunks), a token in a notification method and in the user agent via one shield, rows 3 to 5, and a fake writing it to standard error (diagnostics and exit-error tail show [redacted]); Redactor stream-split unit tests."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "client.integration.test.ts, process-ownership.integration.test.ts, line-splitter and version tests pass unedited; connection.test.ts harness gained an optional parameter, no existing expectation changed."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "grep for chatgpt-sign-in in packages/codex-app-server/package.json finds nothing."
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "bun packages/codex-app-server/scripts/live-check.ts --rejected-token < /dev/null against the real codex 0.174.0: exit 0, turn status failed, credential rejected: true."
+    }
+  ]
+}

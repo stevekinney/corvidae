@@ -11,6 +11,7 @@
 import type { BungalowEnvironment } from '@lostgradient/bungalow';
 import { reviewedToolOperations } from '@lostgradient/bureau/tool-operations';
 import { oidc } from '@lostgradient/credentials/browser-sign-in';
+import { createSemanticEventExporter } from '@lostgradient/operative';
 import { approvalOnlyPolicy, createTool, createToolbox, validateApprovalBinding } from 'armorer';
 import { stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
@@ -25,13 +26,17 @@ import { installShutdownSignals } from './shutdown-signals.ts';
 
 type DeploymentOptions = Pick<
   HostOptions,
-  'workspaceAuthentication' | 'sharedBrowserSignIn' | 'reviewedOperations'
+  | 'workspaceAuthentication'
+  | 'sharedBrowserSignIn'
+  | 'reviewedOperations'
+  | 'chatSemanticEventExporter'
 >;
 
 const deploymentOptionNames = [
   'workspaceAuthentication',
   'sharedBrowserSignIn',
   'reviewedOperations',
+  'chatSemanticEventExporter',
 ] as const satisfies readonly (keyof DeploymentOptions)[];
 
 const deploymentFactories = Object.freeze({
@@ -41,10 +46,11 @@ const deploymentFactories = Object.freeze({
   createToolbox,
   approvalOnlyPolicy,
   validateApprovalBinding,
+  createSemanticEventExporter,
 });
 
 /**
- * An operator may configure shared authentication and reviewed operations with a local module.
+ * An operator may configure authentication, reviewed operations, and Chat observations with a local module.
  * A deployed module runs as trusted code. Use the host's factories so its identity proofs and
  * tool policies belong to the same module instances the listener uses to validate requests.
  */

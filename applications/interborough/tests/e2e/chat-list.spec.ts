@@ -29,9 +29,10 @@ const REFUND_LIST_PREVIEW =
 /**
  * The chats the sample world holds: the 4471 refund, the 4472 refund (a chat of its own), the
  * release question, Say hello, Look up order 4468 (the chat behind Runs' Friday row) and Rename
- * the billing tables. The boards' chat list draws four of them.
+ * the billing tables, and Draft notes for 2.4 (the disabled Demo plugin's held chat). The boards'
+ * chat list draws four of them.
  */
-const CHAT_COUNT = 6;
+const CHAT_COUNT = 7;
 
 /** Where ListDetail remembers the divider (`storageKey` of the chat list). */
 const DIVIDER_KEY = 'interborough-chats';
@@ -122,20 +123,20 @@ test.describe('the chat list on the sample world', () => {
     await captureForDesignReview(page, { route: '/chats', state: 'ready', source: SOURCE });
   });
 
-  test('has the status segments All 6, Waiting on you 2 and Done 3, and Ended is under All only (11g)', async ({
+  test('has the status segments All 7, Waiting on you 2 and Done 4, and Ended is under All only (11g)', async ({
     page,
   }) => {
     await openChats(page);
     const segments = list(page).getByRole('radiogroup', { name: 'Status' });
     await expect(segments.getByRole('radio')).toHaveText([
-      /^\s*All\s*,?\s*6\s*$/,
+      /^\s*All\s*,?\s*7\s*$/,
       /^\s*Waiting on you\s*,?\s*2\s*$/,
-      /^\s*Done\s*,?\s*3\s*$/,
+      /^\s*Done\s*,?\s*4\s*$/,
     ]);
     await segments.locator('[data-cinder-segment-value="waiting"]').click();
     await expect(page.locator('[data-chat]')).toHaveCount(2);
     await segments.locator('[data-cinder-segment-value="done"]').click();
-    await expect(page.locator('[data-chat]')).toHaveCount(3);
+    await expect(page.locator('[data-chat]')).toHaveCount(4);
     await expect(row(page, 'Rename the billing tables')).toHaveCount(0);
     await segments.locator('[data-cinder-segment-value="all"]').click();
     await expect(page.locator('[data-chat]')).toHaveCount(CHAT_COUNT);
@@ -516,9 +517,9 @@ test.describe('the chat list at other widths', () => {
     const waiting = segments.getByRole('radio', { name: /^Waiting on you/ });
     const done = segments.getByRole('radio', { name: /^Done/ });
     await expect(segments.getByRole('radio')).toHaveText([
-      /^\s*All\s*,?\s*6\s*$/,
+      /^\s*All\s*,?\s*7\s*$/,
       /^\s*Waiting on you\s*,?\s*2\s*$/,
-      /^\s*Done\s*,?\s*3\s*$/,
+      /^\s*Done\s*,?\s*4\s*$/,
     ]);
     await expect(all).toBeChecked();
     const widths = await phoneList.evaluate((region) => ({
@@ -544,7 +545,7 @@ test.describe('the chat list at other widths', () => {
     await expect(page.locator('[data-chat]')).toHaveCount(2);
     await done.click();
     await expect(done).toBeChecked();
-    await expect(page.locator('[data-chat]')).toHaveCount(3);
+    await expect(page.locator('[data-chat]')).toHaveCount(4);
     await search.fill('Say hello');
     await expect(search).toBeFocused();
     await expect(page.locator('[data-chat]')).toHaveCount(1);
@@ -562,7 +563,7 @@ test.describe('the chat list at other widths', () => {
     });
 
     await search.clear();
-    await expect(page.locator('[data-chat]')).toHaveCount(3);
+    await expect(page.locator('[data-chat]')).toHaveCount(4);
     await all.click();
     await expect(page.locator('[data-chat]')).toHaveCount(CHAT_COUNT);
     await expect(row(page, 'Rename the billing tables')).toBeVisible();

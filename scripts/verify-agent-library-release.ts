@@ -1,10 +1,12 @@
 import { $ } from 'bun';
-import { appendFile, mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { catalog } from '../package.json';
+import { verifyInstalledBureauSdk } from '../packages/bureau-sdk/scripts/verify-installed.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
+import { withWorker } from '../testing/workerd/src/index.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 import { rootScriptEnvironment } from './environment-configuration.ts';
 
@@ -16,6 +18,9 @@ const library = z
     'backchannel-mcp',
     'backchannel-svelte',
     'bungalow',
+    'bureau-sdk',
+    'chatgpt-sign-in',
+    'codex-app-server',
     'connected-apps',
     'conversationalist',
     'credentials',
@@ -375,6 +380,130 @@ const openRouterScenarios = chatCompletionsScenarios(
   `,
 );
 
+/**
+ * COR-3129: the Responses provider and its ChatGPT plan mode, through an installed Operative agent
+ * and the real OpenAI SDK over a fake `fetch`: a whole and a streamed turn with an API key, the same
+ * two on a plan (which always streams) with the bearer token and `store: false` on the wire, and a
+ * 429 usage limit that fails the run typed after exactly one request.
+ */
+const openAiResponsesScenarios = `
+  import { ok, strictEqual } from 'node:assert';
+  import OpenAI from 'openai';
+  import { createAgent, withStreaming } from '@lostgradient/operative';
+  import {
+    createOpenAIResponsesProvider,
+    createOpenAIResponsesProviderStream,
+    isOpenAIPlanError,
+  } from '@lostgradient/operative-openai';
+
+  const message = (text) => ({
+    type: 'message',
+    id: 'msg_release',
+    role: 'assistant',
+    status: 'completed',
+    content: [{ type: 'output_text', text, annotations: [] }],
+  });
+  const usage = { input_tokens: 10, output_tokens: 5, total_tokens: 15 };
+  const completed = (text) => ({
+    id: 'resp_release',
+    object: 'response',
+    created_at: 1,
+    status: 'completed',
+    model: 'gpt-5',
+    output: [message(text)],
+    usage,
+  });
+  const events = (text) =>
+    [
+      { type: 'response.output_text.delta', output_index: 0, delta: text },
+      { type: 'response.output_item.done', output_index: 0, item: message(text) },
+      { type: 'response.completed', response: completed(text) },
+    ]
+      .map((event) => 'event: ' + event.type + '\\ndata: ' + JSON.stringify(event) + '\\n\\n')
+      .join('');
+
+  /** A fetch that records each request and answers it with \`answer\`. */
+  function recording(answer) {
+    const requests = [];
+    const fetch = async (input, init) => {
+      const request = new Request(input, init);
+      requests.push({
+        authorization: request.headers.get('authorization'),
+        body: JSON.parse(await request.text()),
+      });
+      return answer(requests.at(-1).body);
+    };
+    return { requests, fetch };
+  }
+  const answering = (text) => (body) =>
+    body.stream === true
+      ? new Response(events(text), { headers: { 'content-type': 'text/event-stream' } })
+      : Response.json(completed(text));
+  const client = (fetch) =>
+    new OpenAI({ apiKey: 'sk-release', fetch, maxRetries: 0, baseURL: 'https://release.invalid/v1' });
+  const content = async (generate) => (await createAgent({ generate }).run('Go.').result()).content;
+  const token = () => 'plan-token-release';
+
+  // An API key: the whole turn is one JSON response, the streamed turn one event stream.
+  const whole = recording(answering('whole answer'));
+  strictEqual(
+    await content(createOpenAIResponsesProvider({ model: 'gpt-5', client: client(whole.fetch) })),
+    'whole answer',
+  );
+  strictEqual(whole.requests.length, 1, 'the whole turn is one request');
+  strictEqual(whole.requests[0].body.store, false, 'the whole turn is stateless');
+  ok(whole.requests[0].body.stream !== true, 'the whole turn does not stream');
+  const streamed = recording(answering('streamed answer'));
+  strictEqual(
+    await content(
+      withStreaming(createOpenAIResponsesProviderStream({ model: 'gpt-5', client: client(streamed.fetch) })),
+    ),
+    'streamed answer',
+  );
+  strictEqual(streamed.requests[0].body.stream, true, 'the streamed turn streams');
+  strictEqual(streamed.requests[0].body.store, false, 'the streamed turn is stateless');
+
+  // A plan: the token is the request's bearer, the request is stateless, and it always streams.
+  const plan = recording(answering('plan answer'));
+  strictEqual(
+    await content(createOpenAIResponsesProvider({ model: 'gpt-5', token, client: client(plan.fetch) })),
+    'plan answer',
+  );
+  strictEqual(
+    await content(
+      withStreaming(createOpenAIResponsesProviderStream({ model: 'gpt-5', token, client: client(plan.fetch) })),
+    ),
+    'plan answer',
+  );
+  strictEqual(plan.requests.length, 2, 'each plan turn is one request');
+  for (const request of plan.requests) {
+    strictEqual(request.authorization, 'Bearer plan-token-release', 'the plan token is the bearer');
+    strictEqual(request.body.store, false, 'a plan request is stateless');
+    strictEqual(request.body.stream, true, 'a plan request streams');
+  }
+
+  // A usage limit fails the run typed and is never retried.
+  for (const [mode, build] of [
+    ['whole', (fetch) => createOpenAIResponsesProvider({ model: 'gpt-5', token, client: client(fetch) })],
+    [
+      'streamed',
+      (fetch) => withStreaming(createOpenAIResponsesProviderStream({ model: 'gpt-5', token, client: client(fetch) })),
+    ],
+  ]) {
+    const limited = recording(() =>
+      Response.json(
+        { error: { code: 'subscription_sharing_usage_limit_exceeded', message: 'Usage limit reached', type: 'usage_limit' } },
+        { status: 429 },
+      ),
+    );
+    const result = await createAgent({ generate: build(limited.fetch) }).run('Go.').result();
+    strictEqual(result.finishReason, 'error', mode + ' usage limit fails the run');
+    ok(isOpenAIPlanError(result.error?.cause), mode + ' usage limit is a plan error');
+    strictEqual(result.error.cause.kind, 'usage-limit', mode + ' usage limit kind');
+    strictEqual(limited.requests.length, 1, mode + ' usage limit is sent once');
+  }
+`;
+
 /** Fails unless the consumer holds exactly one installed copy of the package. */
 async function assertSingleInstalledCopy(root: string, name: string): Promise<void> {
   const copies = await Array.fromAsync(
@@ -410,7 +539,10 @@ try {
   ) {
     await assertSingleInstalledCopy(consumer, '@lostgradient/operative');
   }
-  if (library === 'hoard') {
+  if (library === 'bureau-sdk') {
+    await assertSingleInstalledCopy(consumer, '@lostgradient/backchannel');
+    await verifyInstalledBureauSdk(consumer);
+  } else if (library === 'hoard') {
     // The installed package presigns an upload without the network, in Node and in Bun. It imports
     // `node:crypto`, which a Worker reaches through `nodejs_compat`, so it has no browser build.
     const verificationFile = join(consumer, 'verify.mjs');
@@ -663,7 +795,68 @@ try {
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
     await assertSingleStorage(consumer, ['credentials']);
-    for (const browserSpecifier of [packageName, packageName + '/client']) {
+
+    const semanticSpecifier = packageName + '/semantic-events';
+    const semanticLeaf = join(consumer, 'node_modules', packageName, 'dist/semantic-events.js');
+    const semanticImports = new Bun.Transpiler({ loader: 'js' }).scanImports(
+      await Bun.file(semanticLeaf).text(),
+    );
+    if (semanticImports.some(({ path }) => path !== 'zod')) {
+      throw new Error('The installed semantic event schema must depend only on Zod');
+    }
+    const semanticVerificationFile = join(consumer, 'verify-semantic-events.mjs');
+    await Bun.write(
+      semanticVerificationFile,
+      `
+      import { deepStrictEqual, notStrictEqual, ok, strictEqual } from 'node:assert';
+      import { readFile } from 'node:fs/promises';
+      import {
+        compareSemanticEventOrder,
+        SemanticEventIdentitySchema,
+        SemanticEventSchema,
+        semanticEventKey,
+        semanticObservationKey,
+      } from ${JSON.stringify(semanticSpecifier)};
+
+      const packageDirectory = new URL('./node_modules/' + ${JSON.stringify(packageName)} + '/', import.meta.url);
+      const readme = await readFile(new URL('README.md', packageDirectory), 'utf8');
+      async function readFixture(name) {
+        const path = 'src/__fixtures__/' + name + '-v1.json';
+        ok(readme.includes('](' + path + ')'), 'Missing installed README fixture link to ' + path);
+        return JSON.parse(await readFile(new URL(path, packageDirectory), 'utf8'));
+      }
+      const events = await readFixture('semantic-events');
+      const outcomes = await readFixture('semantic-event-outcomes');
+      const first = events[0];
+      const second = events[1];
+      for (const event of events) {
+        const retransmission = SemanticEventSchema.parse(JSON.parse(JSON.stringify(event)));
+        deepStrictEqual(retransmission, event);
+        deepStrictEqual(SemanticEventIdentitySchema.parse(retransmission.identity), event.identity);
+        strictEqual(semanticEventKey('producer', retransmission), semanticEventKey('producer', event));
+      }
+      strictEqual(first.phase, 'provisional');
+      strictEqual(second.phase, 'committed');
+      strictEqual(semanticObservationKey('producer', first), semanticObservationKey('producer', second));
+      notStrictEqual(semanticEventKey('producer', first), semanticEventKey('producer', second));
+      ok(compareSemanticEventOrder(first, second) < 0);
+      strictEqual(SemanticEventSchema.safeParse({ ...first, version: 2 }).success, false);
+      strictEqual(SemanticEventSchema.safeParse({
+        ...first,
+        observation: { ...first.observation, content: 'excluded content' },
+      }).success, false);
+      for (const [kind, observations] of [['tool', outcomes.tools], ['approval', outcomes.approvals]]) {
+        for (const observation of observations) {
+          deepStrictEqual(SemanticEventSchema.parse({ ...first, kind, observation }).observation, observation);
+        }
+      }
+      console.log('Installed semantic event and identity schemas verified against both packaged fixtures.');
+    `,
+    );
+    await $`node ${semanticVerificationFile}`.cwd(consumer);
+    await $`bun ${semanticVerificationFile}`.cwd(consumer);
+
+    for (const browserSpecifier of [packageName, packageName + '/client', semanticSpecifier]) {
       const browserEntry = join(consumer, 'browser.js');
       await Bun.write(browserEntry, `export * from ${JSON.stringify(browserSpecifier)};`);
       const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
@@ -1163,6 +1356,278 @@ try {
     if (!browser.success || browser.logs.length > 0) {
       throw new Error(browser.logs.map((log) => log.message).join('\n'));
     }
+  } else if (library === 'chatgpt-sign-in') {
+    // The installed manifest names exactly the three entries and needs nothing installed beside it.
+    const installed = join(consumer, 'node_modules', packageName);
+    const manifest = (await Bun.file(join(installed, 'package.json')).json()) as Record<
+      string,
+      unknown
+    >;
+    const repository = manifest['repository'] as { directory?: string } | undefined;
+    const engines = manifest['engines'] as { node?: string } | undefined;
+    if (
+      typeof manifest['description'] !== 'string' ||
+      manifest['description'] === '' ||
+      manifest['license'] !== 'MIT' ||
+      repository?.directory !== 'packages/chatgpt-sign-in' ||
+      engines?.node !== '>=22' ||
+      'private' in manifest ||
+      JSON.stringify(Object.keys(manifest['exports'] as object)) !==
+        JSON.stringify(['.', './loopback-listener', './testing']) ||
+      Object.keys(Object(manifest['dependencies'])).length > 0 ||
+      Object.keys(Object(manifest['peerDependencies'])).length > 0
+    ) {
+      throw new Error('The installed sign-in manifest is not the one the release promises');
+    }
+    const shipped = await Array.fromAsync(new Bun.Glob('**/*').scan({ cwd: installed }));
+    const stray = shipped.filter(
+      (file) =>
+        /\.(test|test-support|workerd-suite)\./u.test(file) || file.startsWith('dist/internal/'),
+    );
+    if (stray.length > 0)
+      throw new Error(`The sign-in package ships test files: ${stray.join(', ')}`);
+
+    // Each entry loads in its own module, under Node and then Bun: the root and `./testing` build a
+    // sign-in whose `fetch` is never called, and the listener starts and closes.
+    const entries = {
+      root: `
+        import { ok, strictEqual } from 'node:assert';
+        import { ChatgptSignInError, createChatgptSignIn, hostRecordKey } from '@lostgradient/chatgpt-sign-in';
+        strictEqual(typeof createChatgptSignIn, 'function');
+        strictEqual(typeof hostRecordKey, 'string');
+        ok(new ChatgptSignInError('store_failed', 'release smoke') instanceof Error);
+      `,
+      testing: `
+        import { strictEqual } from 'node:assert';
+        import { createChatgptSignIn } from '@lostgradient/chatgpt-sign-in';
+        import { createMemoryCredentialStore } from '@lostgradient/chatgpt-sign-in/testing';
+        const signIn = createChatgptSignIn({
+          store: createMemoryCredentialStore(),
+          applicationName: 'release smoke',
+          fetch: () => {
+            throw new Error('construction called fetch');
+          },
+        });
+        strictEqual(typeof signIn.begin, 'function');
+        strictEqual(await signIn.getSession('unknown'), undefined);
+      `,
+      listener: `
+        import { ok } from 'node:assert';
+        import { startLoopbackListener } from '@lostgradient/chatgpt-sign-in/loopback-listener';
+        const listener = await startLoopbackListener();
+        ok(listener.port > 0);
+        await listener.close();
+        await listener.close();
+      `,
+    };
+    for (const [name, source] of Object.entries(entries)) {
+      const file = join(consumer, `verify-${name}.mjs`);
+      await Bun.write(file, source);
+      await $`node ${file}`.cwd(consumer);
+      await $`bun ${file}`.cwd(consumer);
+    }
+
+    // The root and `./testing` load apart from the listener: a browser build has no `node:http`,
+    // and a Worker running under workerd imports both.
+    const browserEntry = join(consumer, 'browser.js');
+    await Bun.write(
+      browserEntry,
+      `export * from '@lostgradient/chatgpt-sign-in'; export * from '@lostgradient/chatgpt-sign-in/testing';`,
+    );
+    const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    if (!browser.success || browser.logs.length > 0) {
+      throw new Error(browser.logs.map((log) => log.message).join('\n'));
+    }
+    for (const output of browser.outputs) {
+      const text = await output.text();
+      if (text.includes('node:http')) {
+        throw new Error('The sign-in root or testing entry pulls in node:http');
+      }
+    }
+    await Bun.write(
+      join(consumer, 'worker.ts'),
+      `
+      import { createChatgptSignIn } from '@lostgradient/chatgpt-sign-in';
+      import { createMemoryCredentialStore } from '@lostgradient/chatgpt-sign-in/testing';
+      export default {
+        fetch: () =>
+          Response.json({
+            signIn: typeof createChatgptSignIn,
+            store: typeof createMemoryCredentialStore,
+          }),
+      };
+    `,
+    );
+    // Miniflare resolves the Worker's module path against the working directory, and the verifier
+    // runs from the repository while this consumer sits outside it. The temporary directory is a
+    // symbolic link on macOS, so the Worker's path is the real one the working directory reports.
+    const workingDirectory = process.cwd();
+    const realConsumer = await realpath(consumer);
+    process.chdir(realConsumer);
+    try {
+      const answer = await withWorker(
+        { entry: join(realConsumer, 'worker.ts') },
+        async ({ dispatchFetch }) => {
+          const response = await dispatchFetch('https://example.test/');
+          return response.json();
+        },
+      );
+      if (JSON.stringify(answer) !== JSON.stringify({ signIn: 'function', store: 'function' })) {
+        throw new Error(`The Worker did not load the sign-in entries: ${JSON.stringify(answer)}`);
+      }
+    } finally {
+      process.chdir(workingDirectory);
+    }
+  } else if (library === 'codex-app-server') {
+    // The installed manifest names the root entry alone and needs nothing installed beside it.
+    const installed = join(consumer, 'node_modules', packageName);
+    const manifest = (await Bun.file(join(installed, 'package.json')).json()) as Record<
+      string,
+      unknown
+    >;
+    const repository = manifest['repository'] as { directory?: string } | undefined;
+    const engines = manifest['engines'] as { node?: string; bun?: string } | undefined;
+    if (
+      typeof manifest['description'] !== 'string' ||
+      manifest['description'] === '' ||
+      manifest['license'] !== 'MIT' ||
+      repository?.directory !== 'packages/codex-app-server' ||
+      engines?.node !== '>=22' ||
+      engines.bun !== '>=1.4.0' ||
+      'private' in manifest ||
+      JSON.stringify(Object.keys(manifest['exports'] as object)) !== JSON.stringify(['.']) ||
+      Object.keys(Object(manifest['dependencies'])).length > 0 ||
+      Object.keys(Object(manifest['peerDependencies'])).length > 0
+    ) {
+      throw new Error(
+        'The installed Codex App Server manifest is not the one the release promises',
+      );
+    }
+    const shipped = await Array.fromAsync(new Bun.Glob('**/*').scan({ cwd: installed }));
+    const stray = shipped.filter(
+      (file) =>
+        /\.(test|test-support)\./u.test(file) ||
+        file.startsWith('dist/internal/') ||
+        file.startsWith('scripts/'),
+    );
+    if (stray.length > 0) {
+      throw new Error(
+        `The Codex App Server package ships files it should not: ${stray.join(', ')}`,
+      );
+    }
+    for (const declaration of [
+      'dist/protocol/ServerNotification.d.ts',
+      'dist/protocol/v2/Thread.d.ts',
+    ]) {
+      if (!shipped.includes(declaration)) {
+        throw new Error(`The Codex App Server package does not ship ${declaration}`);
+      }
+    }
+
+    // A stand-in for `codex app-server`, written into the consumer: it answers `initialize` with a
+    // `userAgent` naming the pinned release and `account/read` as Codex does for an environment
+    // credential, and ends when its input closes.
+    await Bun.write(
+      join(consumer, 'fake-app-server.mjs'),
+      `
+      import { createInterface } from 'node:readline';
+      const send = (message) => process.stdout.write(JSON.stringify(message) + '\\n');
+      createInterface({ input: process.stdin }).on('line', (line) => {
+        const message = JSON.parse(line);
+        if (message.method === 'initialize') {
+          send({
+            id: message.id,
+            result: {
+              userAgent: message.params.clientInfo.name + '/0.174.0 (Fake OS 1.0; arm64) fake (fake; 0)',
+              codexHome: '/fake/codex-home',
+              platformFamily: 'unix',
+              platformOs: 'macos',
+            },
+          });
+        } else if (message.method === 'account/read') {
+          send({ id: message.id, result: { account: null, requiresOpenaiAuth: false } });
+        }
+      });
+    `,
+    );
+    // The client starts the fake through the running runtime's own executable, under Node and then
+    // Bun, and reports a missing executable as its own error.
+    const clientScenario = `
+      import { deepStrictEqual, rejects, strictEqual } from 'node:assert';
+      import { join } from 'node:path';
+      import {
+        CodexAppServerClient,
+        CodexBinaryNotFoundError,
+        PINNED_CODEX_VERSION,
+      } from '@lostgradient/codex-app-server';
+
+      strictEqual(PINNED_CODEX_VERSION, '0.174.0');
+      await rejects(
+        CodexAppServerClient.start({ executable: join(import.meta.dirname, 'no-such-codex') }),
+        CodexBinaryNotFoundError,
+      );
+      const client = await CodexAppServerClient.start({
+        executable: process.execPath,
+        prefixArguments: [join(import.meta.dirname, 'fake-app-server.mjs')],
+      });
+      try {
+        strictEqual(client.server.version, '0.174.0');
+        deepStrictEqual(await client.readAccount(), { account: null, requiresOpenaiAuth: false });
+      } finally {
+        await client.close();
+      }
+    `;
+    const scenarioFile = join(consumer, 'verify-client.mjs');
+    await Bun.write(scenarioFile, clientScenario);
+    await $`node ${scenarioFile}`.cwd(consumer);
+    await $`bun ${scenarioFile}`.cwd(consumer);
+
+    // A TypeScript consumer type-checks against the shipped declarations with nothing skipped:
+    // `@types/node` comes from the consumer, at the versions the repository uses.
+    await $`npm install --ignore-scripts --no-audit --no-fund ${`typescript@${catalog.typescript}`} ${`@types/node@${catalog['@types/node']}`}`.cwd(
+      consumer,
+    );
+    await Bun.write(
+      join(consumer, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          noEmit: true,
+          skipLibCheck: false,
+          module: 'nodenext',
+          moduleResolution: 'nodenext',
+          target: 'es2022',
+          types: ['node'],
+        },
+        include: ['typed-consumer.ts'],
+      }),
+    );
+    await Bun.write(
+      join(consumer, 'typed-consumer.ts'),
+      `
+      import { CodexAppServerClient } from '@lostgradient/codex-app-server';
+      import type {
+        CodexAppServerOptions,
+        GetAccountResponse,
+        ServerNotification,
+        Thread,
+        ThreadItem,
+        Turn,
+      } from '@lostgradient/codex-app-server';
+
+      const options: CodexAppServerOptions = { executable: 'codex' };
+      export async function account(): Promise<GetAccountResponse> {
+        const client = await CodexAppServerClient.start(options);
+        return client.readAccount();
+      }
+      export function describe(notification: ServerNotification, thread: Thread, item: ThreadItem, turn: Turn): string {
+        return [notification.method, thread.id, item.type, turn.status].join(' ');
+      }
+    `,
+    );
+    await $`node ${join(consumer, 'node_modules/typescript/bin/tsc')} -p tsconfig.json`.cwd(
+      consumer,
+    );
   } else if (library === 'cryptography') {
     // The installed package seals a value and opens it under the exported, re-imported key, and its
     // synchronous hash finds `node:crypto`, on Node and on Bun.
@@ -1241,7 +1706,7 @@ try {
     // then Bun, so the installed tarball is the one exercised.
     const providerScenarios =
       library === 'operative-openai'
-        ? [openAiScenarios]
+        ? [openAiScenarios, openAiResponsesScenarios]
         : library === 'operative-openrouter'
           ? [openRouterScenarios]
           : [];
@@ -1261,6 +1726,7 @@ try {
       await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
     }
   }
+  if (library === 'armorer') await $`npm audit --omit=dev --audit-level=high`.cwd(consumer);
 } finally {
   await rm(consumer, { recursive: true, force: true });
 }

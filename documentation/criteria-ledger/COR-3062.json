@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3062",
+  "branch": "chef/weft-do-gate-c13-4",
+  "checkedAt": "727f96381b98103c20c9d143a02fcaaa32c65b4c",
+  "briefVersion": "16111a88af98",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "testing/weft-cloudflare/src/weft-durable-object.workerd-suite.ts, describe 'a crash at a kill point of a checkpoint commit' (8 tests); crash-recovery.md has a Durable Object column; no row unreachable"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "suite 'ownership on Durable Object storage': conflicting fencing mode rejected with OwnershipModeMismatchError after reset; contract states one-instance-at-a-time guarantee"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "suite 'damaged rows on Durable Object storage': truncated, garbage, empty checkpoint rows fail only their run with PersistedDataCorruptError; another run completes"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "suite 'a run parked under one workflow version when the object comes back with another': compatible redeploy completes under the new definition; version bump fails the run with errorCode VersionMismatchError; an in-process pinned run finishes on the registered code (result 'compatible-redeploy:...'): the pin does not select the code of the workflow body, and the binding still names build-1, the build that routes the run's remote activities (owner decision 2026-12-11); 11 frozen snapshots (state, timeline, events, checkpoint rows) decode through the adapter. Contract states a parked run does not migrate. auto-upgrade not covered"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "operating-contract.md: Cloudflare row, section 'Cloudflare Durable Object contract' (single-host contract, Upgrade and Durability bullets) and the request-scoped host Durability obligation; crash-recovery.md after-batch cell conditions the result on confirmed writes and cites the confirm:false fixture"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "focused-checks exit 0; workerd integration test 40 pass"
+    }
+  ]
+}

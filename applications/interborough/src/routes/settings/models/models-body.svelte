@@ -93,12 +93,6 @@
     };
   });
 
-  function goToProviders(): void {
-    const target = document.getElementById('ib-models-providers');
-    target?.scrollIntoView({ block: 'start' });
-    target?.focus({ preventScroll: true });
-  }
-
   // The settings machinery the General page uses: a form over the schema, each decision saving as
   // it is left, and the restart notice every section of Settings shares.
   const controls = new Map<string, Control>(
@@ -224,7 +218,6 @@
       {policy}
       {failure}
       onRetry={() => void providers.refetch()}
-      onGoToProviders={goToProviders}
     />
   {:else if providers.isError}
     <Alert variant="danger" data-testid="models-load-failed">

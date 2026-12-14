@@ -18,7 +18,12 @@ import { reviewedRefundContribution } from '../refund-operations.ts';
 import { createSyntheticIssuer } from './synthetic-issuer.test-support.ts';
 
 /** Separate model and signed-in reviewer on the real panel listener. */
-export async function startSignedInRefundFixture(options: { buildDirectory?: string } = {}) {
+export async function startSignedInRefundFixture(
+  options: {
+    buildDirectory?: string;
+    beforeResolveMembership?: (subject: string | undefined) => Promise<void>;
+  } = {},
+) {
   const syntheticIssuer = await createSyntheticIssuer();
   const { issuer, provider } = syntheticIssuer;
   const home = await mkdtemp(join(tmpdir(), 'interborough-sign-in-'));
@@ -152,7 +157,10 @@ export async function startSignedInRefundFixture(options: { buildDirectory?: str
       authentication: { apiKeys: ['machine'] },
       workspace: {
         workspaceId,
-        resolveMembership: async ({ subject }) => members.get(subject ?? '') ?? null,
+        resolveMembership: async ({ subject }) => {
+          await options.beforeResolveMembership?.(subject);
+          return members.get(subject ?? '') ?? null;
+        },
         resolveOwnerMembership: async (owner) =>
           [...members.values()].find((member) => member.owner === owner) ?? null,
       },

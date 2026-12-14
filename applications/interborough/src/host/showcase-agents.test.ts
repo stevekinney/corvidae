@@ -227,6 +227,27 @@ describe('the showcase built-in agents', () => {
     expect(answer.content).toBe(
       'Yesterday there were no chats and no open reviews. Nothing is waiting on you.',
     );
+    expect(answer.steps.at(-1)?.metadata?.['interborough:runPhases']).toEqual([
+      {
+        id: 'gathered',
+        title: "Gathered yesterday's chats",
+        detail: 'Read 0 chats and 0 open reviews',
+        offsetMilliseconds: 4_000,
+      },
+      {
+        id: 'wrote',
+        title: 'Wrote the summary',
+        detail: 'Summary saved to the run result',
+        offsetMilliseconds: 11_000,
+      },
+    ]);
+    const recorded = answer.steps
+      .at(-1)
+      ?.conversation.getMessages()
+      .findLast((message) => message.role === 'assistant');
+    expect(recorded?.metadata?.['interborough:runPhases']).toEqual(
+      answer.steps.at(-1)?.metadata?.['interborough:runPhases'],
+    );
   });
 
   test('Tool runner looks the order up, then waits on a person to approve its whole total', async () => {

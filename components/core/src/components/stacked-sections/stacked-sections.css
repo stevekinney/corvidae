@@ -1,0 +1,55 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  .cinder-stacked-sections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-stacked-sections-gap);
+    inline-size: 100%;
+    /* Keep the cards' stacking order inside the stack, below sticky page chrome. */
+    isolation: isolate;
+    /* Optional room to keep the last section pinned before the stack scrolls away. */
+    padding-block-end: var(--cinder-stacked-sections-runway);
+  }
+
+  .cinder-stacked-sections__card {
+    position: sticky;
+    /* Each section pins one offset lower than the last, leaving a strip of the one below visible. */
+    /* The `top` prop sets the private pin line; it falls back to a unit-bearing zero because a bare `0` is invalid in `calc()`. */
+    inset-block-start: calc(
+      var(--_cinder-stacked-sections-top, 0px) + var(--cinder-stacked-sections-offset) *
+        var(--_cinder-stacked-sections-index)
+    );
+    z-index: calc(var(--_cinder-stacked-sections-index) + 1);
+  }
+
+  /* Room for the last section to reach its pin line, measured from the scroll container. */
+  .cinder-stacked-sections__tail {
+    flex: none;
+    block-size: var(--_cinder-stacked-sections-tail, 0px);
+  }
+
+  /* A section holding focus comes to the front, so its focused control is never covered. */
+  .cinder-stacked-sections__card:focus-within {
+    z-index: calc(var(--_cinder-stacked-sections-index) + 100);
+  }
+
+  .cinder-stacked-sections__content {
+    transform-origin: 50% 0%;
+  }
+
+  .cinder-stacked-sections[data-cinder-scaling] .cinder-stacked-sections__content {
+    scale: var(--_cinder-stacked-sections-scale, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
+      .cinder-stacked-sections__content {
+      scale: none;
+    }
+  }
+
+  :root:is([data-cinder-reduced-motion='true'], [data-reduced-motion='on'])
+    .cinder-stacked-sections__content {
+    scale: none;
+  }
+}

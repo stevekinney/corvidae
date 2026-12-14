@@ -1,6 +1,7 @@
 import type { ProcessBackend } from '../session/session-types.ts';
 import { attempt, combineOutcomes } from '../session/settle.ts';
 import { createDeferredByteStream } from './deferred-byte-stream.ts';
+import { dropProfile, heldProfile, holdProfile } from './held-profile.ts';
 import {
   assembleHostedProcess,
   createOwnedProcess,
@@ -70,12 +71,23 @@ function notRunnable(profile: ProcessProfile): string | undefined {
  * Nothing is spawned until the session starts the backend.
  */
 export function createPtyProcess(options: PtyProcessOptions): HostedProcess {
+  // No closure below names `options`, which carries the caller's own profile: the copy is the only
+  // reference to the environment this backend keeps, so that `cleanup()` can drop it (CLN-9).
+  const {
+    profile: requestedProfile,
+    dimensions: requestedDimensions,
+    loadDevice,
+    createMasterWorker,
+    writeMaster,
+    masterStopTimeoutMilliseconds,
+    ...hostOptions
+  } = options;
   // The copies are what is validated and what later spawns, whatever the caller does to its objects.
-  const profile = snapshotProfile(options.profile);
-  const dimensions = snapshotDimensions(options.dimensions);
-  validateProcessProfile(profile);
+  const snapshot = snapshotProfile(requestedProfile);
+  const dimensions = snapshotDimensions(requestedDimensions);
+  validateProcessProfile(snapshot);
   validateDimensions(dimensions);
-  const settings = resolveHostSettings(options);
+  const settings = resolveHostSettings(hostOptions);
   const owned = createOwnedProcess(settings, 'session');
   const output = createDeferredByteStream();
   let startFailure: ProcessStartFailure | undefined;
@@ -95,7 +107,12 @@ export function createPtyProcess(options: PtyProcessOptions): HostedProcess {
 
   const backend: ProcessBackend = {
     mode: 'pty',
+    // The helper spawns one process group and mounts nothing; a host that needs either supplies its own backend.
+    supportsMounts: false,
+    enforcedLimits: [],
     start: async () => {
+      const profile = heldProfile(backend);
+      if (profile === undefined) throw new Error('the process was cleaned up and cannot start');
       try {
         requireSupportedHost(settings);
       } catch (error) {
@@ -104,7 +121,7 @@ export function createPtyProcess(options: PtyProcessOptions): HostedProcess {
       }
       let opened: PtyDevice;
       try {
-        opened = (options.loadDevice ?? loadPtyDevice)();
+        opened = (loadDevice ?? loadPtyDevice)();
       } catch (cause) {
         return failStart(
           new ProcessStartFailure(
@@ -184,13 +201,11 @@ export function createPtyProcess(options: PtyProcessOptions): HostedProcess {
           descriptor: opening.terminal.masterFd,
           device: opened,
           endsWithIo: settings.host.platform === 'linux',
-          ...(options.createMasterWorker === undefined
+          ...(createMasterWorker === undefined ? {} : { createWorker: createMasterWorker }),
+          ...(writeMaster === undefined ? {} : { write: writeMaster }),
+          ...(masterStopTimeoutMilliseconds === undefined
             ? {}
-            : { createWorker: options.createMasterWorker }),
-          ...(options.writeMaster === undefined ? {} : { write: options.writeMaster }),
-          ...(options.masterStopTimeoutMilliseconds === undefined
-            ? {}
-            : { stopTimeoutMilliseconds: options.masterStopTimeoutMilliseconds }),
+            : { stopTimeoutMilliseconds: masterStopTimeoutMilliseconds }),
         });
       } catch (cause) {
         return failStart(
@@ -235,6 +250,8 @@ export function createPtyProcess(options: PtyProcessOptions): HostedProcess {
       device.setWindowSize(pair, columns, rows);
     },
     cleanup: async () => {
+      // Nothing spawns after cleanup, so the environment is not kept past it.
+      dropProfile(backend);
       const active = master;
       // Output keeps being read and dropped while the group is ended: a terminal with unread output
       // waits for it to drain before the last process holding it can finish closing.
@@ -253,6 +270,7 @@ export function createPtyProcess(options: PtyProcessOptions): HostedProcess {
     },
   };
 
+  holdProfile(backend, snapshot);
   return assembleHostedProcess({
     mode: 'pty',
     backend,

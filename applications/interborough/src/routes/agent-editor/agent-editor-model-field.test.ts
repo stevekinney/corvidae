@@ -230,7 +230,17 @@ describe('the models of a new agent', () => {
     const gemini = options.find((option) => optionLabel(option) === copy.notConnected('Gemini'));
     expect(gemini).toBeDefined();
     expect(gemini).toHaveAttribute('aria-disabled', 'true');
-    expect(optionDescription(gemini as HTMLElement)).toBe(copy.notConnectedDescription);
+    // In the provider's own noun (row 42e), and no other provider's.
+    expect(optionDescription(gemini as HTMLElement)).toBe(copy.notConnectedDescription('gemini'));
+    expect(copy.notConnectedDescription('gemini')).toBe(
+      'Connect in Settings › Models to choose a Gemini model.',
+    );
+    expect(copy.notConnectedDescription('openai')).toBe(
+      'Connect in Settings › Models to choose a GPT model.',
+    );
+    expect(copy.notConnectedDescription('constructor')).toBe(
+      'Connect in Settings › Models to choose a model.',
+    );
     expect(groupsOf().at(-1)).toEqual({ name: 'Gemini', options: [copy.notConnected('Gemini')] });
 
     // Pressing it chooses nothing.

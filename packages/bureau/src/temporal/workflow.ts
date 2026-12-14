@@ -1,0 +1,206 @@
+import {
+  ActivityCancellationType,
+  condition,
+  defineQuery,
+  defineUpdate,
+  isCancellation,
+  proxyActivities,
+  setHandler,
+  workflowInfo,
+} from '@temporalio/workflow';
+
+import {
+  type GoalAttemptVerdict,
+  type InputCommand,
+  type InputReceiptQuery,
+  type ReviewReceiptQuery,
+  type InputUpdateOutcome,
+  type ReviewCommand,
+  type ReviewOutcome,
+  type ReviewWait,
+  type SessionActivities,
+  type SessionStart,
+  type SessionState,
+  type StoredRunResult,
+  sessionInputReceiptQuery,
+  sessionInputUpdate,
+  sessionReviewUpdate,
+  sessionReviewReceiptQuery,
+  sessionIdOf,
+  replayInput,
+  replayReview,
+  sessionStateQuery,
+} from './contract';
+import type { SessionInputReceipt } from '@lostgradient/operative';
+
+const input = defineUpdate<InputUpdateOutcome, [InputCommand]>(sessionInputUpdate);
+const receipt = defineQuery<InputReceiptQuery, [string]>(sessionInputReceiptQuery);
+const review = defineUpdate<ReviewOutcome, [ReviewCommand]>(sessionReviewUpdate);
+const state = defineQuery<SessionState>(sessionStateQuery);
+const reviewReceipt = defineQuery<ReviewReceiptQuery, [string]>(sessionReviewReceiptQuery);
+const { bureauAgentStep, bureauValidateGoalAttempt } = proxyActivities<SessionActivities>({
+  startToCloseTimeout: '5 minutes',
+  heartbeatTimeout: '15 seconds',
+  cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
+  retry: { maximumAttempts: 1 },
+});
+
+interface Admission {
+  readonly command: InputCommand;
+  receipt: SessionInputReceipt;
+}
+
+function settleReceipt(admission: Admission, receiptState: SessionInputReceipt['state']) {
+  admission.receipt = {
+    ...admission.receipt,
+    state: receiptState,
+    revision: admission.receipt.revision + 1,
+  };
+}
+
+function pendingAdmission(admission: Admission) {
+  return admission.receipt.state === 'queued' || admission.receipt.state === 'accepted';
+}
+
+function appendStep(previous: StoredRunResult | undefined, next: StoredRunResult): StoredRunResult {
+  if (previous === undefined) return next;
+  return {
+    ...next,
+    steps: [...previous.steps, ...next.steps],
+    parts: [...previous.parts, ...next.parts],
+    usage: {
+      prompt: previous.usage.prompt + next.usage.prompt,
+      completion: previous.usage.completion + next.usage.completion,
+      total: previous.usage.total + next.usage.total,
+      ...(previous.usage.cacheCreationTokens === undefined &&
+      next.usage.cacheCreationTokens === undefined
+        ? {}
+        : {
+            cacheCreationTokens:
+              (previous.usage.cacheCreationTokens ?? 0) + (next.usage.cacheCreationTokens ?? 0),
+          }),
+      ...(previous.usage.cacheReadTokens === undefined && next.usage.cacheReadTokens === undefined
+        ? {}
+        : {
+            cacheReadTokens:
+              (previous.usage.cacheReadTokens ?? 0) + (next.usage.cacheReadTokens ?? 0),
+          }),
+      ...(previous.usage.reportedCost === undefined && next.usage.reportedCost === undefined
+        ? {}
+        : { reportedCost: (previous.usage.reportedCost ?? 0) + (next.usage.reportedCost ?? 0) }),
+    },
+  };
+}
+
+/** Runs a pinned agent, committing each whole step and its consumed input in the same Workflow Task. */
+export async function bureauAgentSession(
+  start: SessionStart,
+): Promise<StoredRunResult | undefined> {
+  const { identity, definition } = start;
+  const { workflowId, runId } = workflowInfo();
+  const sessionId = sessionIdOf(identity, workflowId);
+  const executionId = `${workflowId}@${runId}`;
+  const admissions = new Map<string, Admission>();
+  const reviews = new Map<string, ReviewCommand>();
+  let openReview: ReviewWait | undefined = definition.reviewBeforeStart
+    ? { reviewId: `${executionId}/review`, revision: 1 }
+    : undefined;
+  let decision: ReviewCommand['decision'] | undefined;
+  let result: StoredRunResult | undefined;
+  let accepting = true;
+  let verdict: GoalAttemptVerdict | undefined;
+
+  setHandler(state, () => ({ review: openReview, result, verdict }));
+  setHandler(receipt, (id) => admissions.get(id));
+  setHandler(reviewReceipt, (id) => reviews.get(id));
+  setHandler(input, (command) => {
+    const prior = admissions.get(command.id);
+    if (prior !== undefined) return replayInput(prior, command);
+    if (!accepting) return { outcome: 'session-terminal', sessionId };
+    if (admissions.size >= 64) {
+      return { outcome: 'backlog-exhausted', scope: 'session', limit: 64 };
+    }
+    const accepted: SessionInputReceipt = {
+      id: command.id,
+      sessionId,
+      deliveryMode: command.deliveryMode,
+      admissionSequence: admissions.size + 1,
+      revision: 1,
+      state: command.deliveryMode === 'queue' ? 'queued' : 'accepted',
+      admittedAt: new Date().toISOString(),
+    };
+    admissions.set(command.id, { command, receipt: accepted });
+    return { outcome: 'admitted', receipt: accepted };
+  });
+
+  setHandler(review, (command) => {
+    const prior = reviews.get(command.id);
+    if (prior !== undefined) return replayReview(prior, command);
+    if (openReview === undefined) return { status: 'closed' };
+    if (command.reviewId !== openReview.reviewId || command.revision !== openReview.revision) {
+      return { status: 'review-mismatch' };
+    }
+    decision = command.decision;
+    reviews.set(command.id, command);
+    openReview = undefined;
+    return { status: 'admitted', decision };
+  });
+
+  let pendingState: 'rejected' | 'canceled' = 'rejected';
+  try {
+    if (openReview !== undefined) await condition(() => decision !== undefined);
+    if (decision === 'deny') return undefined;
+
+    for (let step = 1; step <= definition.maximumSteps; step += 1) {
+      const pending = [...admissions.values()].filter(pendingAdmission);
+      const now = Date.now();
+      const eligible = pending.filter((admission) => {
+        const expiry = admission.command.expiresAt;
+        if (expiry === undefined || Date.parse(expiry) > now) return true;
+        settleReceipt(admission, 'expired');
+        return false;
+      });
+      const outcome = await bureauAgentStep({
+        scope: identity.scope,
+        principal: identity.principal,
+        agentName: start.agentName,
+        revision: definition.revision,
+        executionId,
+        step,
+        seed: result === undefined ? start.input : { conversation: result.conversation },
+        pending: eligible.map(({ command }) => command.payload),
+      });
+      for (const admission of eligible) settleReceipt(admission, 'promoted');
+      const finished = outcome.finished && ![...admissions.values()].some(pendingAdmission);
+      const atLimit = step === definition.maximumSteps;
+      const final = finished || atLimit || outcome.result.error !== undefined;
+      const committed = {
+        ...outcome.result,
+        steps: outcome.result.steps.map((record) => ({ ...record, final })),
+      };
+      result = appendStep(result, committed);
+      if (finished || result.error !== undefined) break;
+      if (atLimit) result = { ...result, finishReason: 'maximum-steps' };
+    }
+    accepting = false;
+    if (start.goalAttempt !== undefined && result?.finishReason === 'stop-condition') {
+      verdict = await bureauValidateGoalAttempt({
+        scope: identity.scope,
+        principal: identity.principal,
+        attempt: start.goalAttempt,
+        attemptId: executionId,
+        result,
+      });
+    }
+    return result;
+  } catch (error) {
+    if (isCancellation(error)) pendingState = 'canceled';
+    throw error;
+  } finally {
+    accepting = false;
+    openReview = undefined;
+    for (const admission of admissions.values()) {
+      if (pendingAdmission(admission)) settleReceipt(admission, pendingState);
+    }
+  }
+}

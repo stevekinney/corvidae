@@ -59,7 +59,7 @@ export type SummaryPart = {
 
 /**
  * The first half of the summary line: when it runs next, and with what the viewer sees of it.
- * "Next Tue Nov 3, 3:00 AM (in 16 hours)", "No next run while paused", and for a schedule that is
+ * "Next Tue Nov 3, 3:00 AM (in 16 hours)", nothing while paused (the status says it), and for a schedule that is
  * due and will not start "Due today, 11:00 AM (in 14 minutes)" then "won't start", both in amber (row 72z).
  */
 export function nextSummary(
@@ -73,7 +73,8 @@ export function nextSummary(
    */
   stale = false,
 ): readonly SummaryPart[] {
-  if (row.status === 'paused') return [{ text: SCHEDULE_COPY.detail.summary.pausedNext }];
+  // The status already says paused, so the line says nothing of a next run.
+  if (row.status === 'paused') return [];
   if (row.status !== 'active' || schedule.nextFireAt === null) {
     return [{ text: SCHEDULE_COPY.detail.summary.noNext }];
   }
@@ -94,6 +95,7 @@ export function nextSummary(
   }
   const today = formatDateTime(at, { dayWords: 'today', now }).startsWith('Today, ');
   const due = today ? `today, ${formatTimeOfDay(at)}` : day;
+  // That it will not start is said once, by the reasons above this line.
   return [
     {
       text: !saysRelative
@@ -101,7 +103,6 @@ export function nextSummary(
         : SCHEDULE_COPY.detail.summary.due(due, relative),
       tone: 'warning',
     },
-    { text: SCHEDULE_COPY.detail.summary.wontStart, tone: 'warning' },
   ];
 }
 
@@ -129,13 +130,11 @@ export function jsonProblemLine(text: string): number | undefined {
 }
 
 /**
- * Where a workflow's file went wrong, as the blocker card says it: "order-refund,
- * order-refund.json line 12", or the type alone when no line is known.
+ * Where a workflow's file went wrong, as the blocker list says it: "order-refund.json, line 12",
+ * or the type alone when no line is known.
  */
 export function problemLocation(workflowType: string, line: number | undefined): string {
-  return line === undefined
-    ? workflowType
-    : `${workflowType}, ${workflowType}.json line ${String(line)}`;
+  return line === undefined ? workflowType : `${workflowType}.json, line ${String(line)}`;
 }
 
 /** The reason one blocker gives for Run now being off, in a sentence. */

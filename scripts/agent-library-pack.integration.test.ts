@@ -1,0 +1,110 @@
+/**
+ * Packs the libraries the ChatGPT sign-in release needs through the release packer, as
+ * `cinder-npm-release.yml` does, and reads each packed manifest. Packing `operative` fails when the
+ * packer leaves a private workspace import (such as Backchannel's semantic events) uninlined, and
+ * `chatgpt-sign-in` and `codex-app-server` fail without their `types` script.
+ *
+ * Tarballs are written under the repository's ignored `tmp/`. The packs are the behavior under
+ * test, so they run once at module scope, off Bun's per-test clock; the tests assert on the results.
+ */
+import { afterAll, expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+
+const repositoryRoot = join(import.meta.dir, '..');
+const version = '0.0.0-local.0';
+const parent = join(repositoryRoot, 'tmp');
+mkdirSync(parent, { recursive: true });
+const output = mkdtempSync(join(parent, 'agent-library-pack-'));
+afterAll(() => rmSync(output, { recursive: true, force: true }));
+
+const forbiddenDependencies = [
+  '@lostgradient/testing',
+  '@lostgradient/workerd-testing',
+  '@lostgradient/typescript',
+];
+
+const packs = [
+  { library: 'chatgpt-sign-in', tarball: `lostgradient-chatgpt-sign-in-${version}.tgz`, flags: [] },
+  {
+    library: 'codex-app-server',
+    tarball: `lostgradient-codex-app-server-${version}.tgz`,
+    flags: [],
+  },
+  {
+    library: 'operative',
+    tarball: `lostgradient-operative-${version}.tgz`,
+    flags: [
+      '--armorer-version',
+      version,
+      '--conversationalist-version',
+      version,
+      '--weft-version',
+      '0.30.1',
+    ],
+  },
+  {
+    library: 'operative-openai',
+    tarball: `lostgradient-operative-openai-${version}.tgz`,
+    flags: [
+      '--operative-version',
+      version,
+      '--armorer-version',
+      version,
+      '--conversationalist-version',
+      version,
+    ],
+  },
+];
+
+async function run(
+  command: string[],
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  const child = spawnWithHangGuard(command, {
+    cwd: repositoryRoot,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { exitCode, stdout, stderr };
+}
+
+const results = [];
+for (const { library, tarball, flags } of packs) {
+  const pack = await run([
+    'bun',
+    'scripts/pack-agent-library-release.ts',
+    '--package',
+    library,
+    '--version',
+    version,
+    '--outdir',
+    output,
+    ...flags,
+  ]);
+  const manifest =
+    pack.exitCode === 0
+      ? await run(['tar', '-xOzf', join(output, tarball), 'package/package.json'])
+      : undefined;
+  results.push({ library, pack, manifest });
+}
+
+for (const { library, pack, manifest } of results) {
+  test(`packs ${library} with no workspace, catalog or private testing dependency`, () => {
+    expect(pack.exitCode, pack.stderr).toBe(0);
+    const text = manifest?.stdout ?? '';
+    expect(text).not.toMatch(/"(workspace|catalog):/u);
+    const parsed = JSON.parse(text) as Record<string, Record<string, string> | undefined>;
+    for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+      for (const name of Object.keys(parsed[field] ?? {})) {
+        expect(forbiddenDependencies, `${field}.${name}`).not.toContain(name);
+      }
+    }
+  });
+}

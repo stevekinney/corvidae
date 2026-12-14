@@ -30,10 +30,14 @@
     threadId?: string | null | undefined;
     /** When the run started, in epoch milliseconds. */
     startedAt: number;
+    /** What started the run, when its durable origin names it more precisely than a chat message. */
+    startedDetail?: string | undefined;
     /** How many elements the run's stream has reported; the thread is read again when it grows. */
     events?: number;
     /** A recorded run-level explanation for this activity sequence, when one applies. */
     description?: string | undefined;
+    /** The goal and attempt, while the attempt's agent has finished and its result is being checked. */
+    checking?: HappenedInput['checking'];
   }
 
   /** How long a burst of stream elements waits before the thread is read once for all of them. */
@@ -43,8 +47,10 @@
     task,
     threadId = undefined,
     startedAt,
+    startedDetail = undefined,
     events = 0,
     description = undefined,
+    checking = undefined,
   }: RunHappenedProps = $props();
   // A child of another run has a handle for its `contextId`, not a thread: it has none to read.
   const taskThreadId = $derived(threadIdForTask(task, threadId));
@@ -104,9 +110,11 @@
       runId: task.id,
       messages: thread.data ?? [],
       startedAt,
+      startedDetail,
       waiting,
       over: isTerminalState(task.status),
       ended: endedOf(task),
+      checking,
     }),
   );
 </script>

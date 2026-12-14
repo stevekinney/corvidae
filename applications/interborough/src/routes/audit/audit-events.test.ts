@@ -404,6 +404,7 @@ describe('what the page looks up', () => {
       sessionIds: ['chat-1'],
       reviewIds: ['approval:run-1:c1'],
       scheduleIds: ['s-1'],
+      hookIds: [],
       memories: [{ agent: 'tool-runner', id: 'm-1' }],
     });
   });

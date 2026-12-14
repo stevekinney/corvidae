@@ -225,8 +225,8 @@ test.describe('the sample world', () => {
       ]);
       await expect(countCards(page).locator('.cinder-statistic__value')).toHaveText(['2', '4']);
       await expect(countCards(page).locator('.cinder-statistic__caption')).toHaveText([
-        'An approval and a question',
-        'Daily summary',
+        'an approval and a question',
+        'from Daily summary',
       ]);
       await expect(page.locator('.cinder-statistic__attention')).toHaveCount(2);
 
@@ -392,12 +392,24 @@ test.describe('the sample world', () => {
         } else {
           await expectTabOpen(main, 'Runs', 'Section');
         }
-        await expect(main.getByRole('button', { name: 'Live' })).toBeVisible();
+        if (width === 375) {
+          // On a phone the live switch is in the Filter sheet, on its Live updates row.
+          await main.getByRole('button', { name: /^Filter/ }).click();
+          const liveRow = page.locator('.cinder-filter-bar__menu-row', {
+            hasText: /^\s*Live updates/,
+          });
+          await liveRow.click();
+          await expect(page.getByRole('button', { name: 'Go live', exact: true })).toBeVisible();
+          await page.locator('.cinder-filter-bar__menu-done').click();
+          await expect(page.locator('.cinder-filter-bar__menu-done')).toBeHidden();
+        } else {
+          await expect(main.getByRole('button', { name: 'Go live', exact: true })).toBeVisible();
+        }
         await expect(main.getByRole('status', { name: /Connection/ })).toHaveCount(1);
         const runLink = table
           .locator('tbody tr')
           .first()
-          .locator('a.weft-workflows-table__id-link');
+          .locator('a.weft-workflows-table__run-link');
         await expect(runLink).toBeVisible();
 
         const scroller = main.locator('.cinder-table-scroll');

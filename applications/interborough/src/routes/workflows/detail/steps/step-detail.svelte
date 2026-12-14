@@ -165,7 +165,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-4);
-    padding: var(--cinder-space-4);
+    padding: var(--ib-step-detail-padding, var(--cinder-space-4));
     min-width: 0;
   }
 

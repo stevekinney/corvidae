@@ -31,6 +31,8 @@ export type RunStatusLineInput = {
   readonly task?: Pick<TaskView, 'status' | 'openWaits' | 'createdAt' | 'updatedAt'> | undefined;
   /** The signals the workflow engine says the run is parked on, when the engine holds it. */
   readonly waitingForSignals?: readonly string[] | undefined;
+  /** Whether a person denied the run's refund, which finished the run without issuing it. */
+  readonly refundNotIssued?: boolean | undefined;
   /** The goal attempt the run is, when it is one. */
   readonly attempt?:
     | {
@@ -149,6 +151,10 @@ export function runStatusLine(input: RunStatusLineInput): RunStatusLine {
       phrases: [copy.soFar(durationWords(input.now - input.startedAt))],
       signals: [],
     };
+  }
+  // A finished run whose refund a person denied did not achieve its task: neutral, never green.
+  if (input.status === 'Done' && input.refundNotIssued === true) {
+    return { word: copy.refundNotIssued, phrases: [], signals: [] };
   }
   return { word: input.status, phrases: [], signals: [] };
 }

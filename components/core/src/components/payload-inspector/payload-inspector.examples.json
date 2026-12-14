@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "payload-inspector",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "basic",
+      "title": "Basic payload inspector",
+      "description": "Inspect a structured object payload as an interactive tree with a copy action and byte size.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n\n  const payload = {\n    userId: 'u_8f2a3b',\n    action: 'checkout',\n    cart: {\n      items: [\n        { id: 'p_001', name: 'Widget', qty: 2, price: 19.99 },\n        { id: 'p_002', name: 'Gadget', qty: 1, price: 49.95 },\n      ],\n      total: 89.93,\n    },\n    timestamp: '2026-06-11T14:22:00Z',\n    flags: { guestCheckout: false, promoApplied: true },\n  };\n</script>\n\n<PayloadInspector value={payload} label=\"Checkout payload\" />\n"
+    },
+    {
+      "id": "one-line-summary",
+      "title": "One-line summary",
+      "description": "A few short pairs read as one line that wraps at the card's width and never cuts a value.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n</script>\n\n<div style=\"max-inline-size: 11rem;\">\n  <PayloadInspector\n    value={{ url: 's3://media-uploads/resized/42.webp', width: 640, height: 480 }}\n    label=\"Result\"\n  />\n</div>\n"
+    },
+    {
+      "id": "edge-cases",
+      "title": "Edge cases",
+      "description": "Demonstrates null, invalid JSON, and empty payload states in the inspector.",
+      "code": "<script lang=\"ts\">\n  import { Button } from '@lostgradient/cinder';\n  import { PayloadInspector } from '@lostgradient/cinder';\n\n  type Scenario = 'empty' | 'null' | 'invalid-json' | 'truncated' | 'primitive';\n\n  let scenario = $state<Scenario>('empty');\n\n  const scenarios: Record<Scenario, { value?: unknown; truncated?: boolean; label: string }> = {\n    empty: { value: undefined, label: 'No payload' },\n    null: { value: null, label: 'Null value' },\n    'invalid-json': { value: '{ not valid json at all', label: 'Invalid JSON string' },\n    truncated: { value: { partial: 'data', more: '...' }, truncated: true, label: 'Truncated' },\n    primitive: { value: 42, label: 'Number primitive' },\n  };\n\n  const current = $derived(scenarios[scenario]);\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 1rem;\">\n  <div style=\"display: flex; gap: 0.5rem; flex-wrap: wrap;\">\n    {#each Object.keys(scenarios) as key (key)}\n      <Button\n        variant={scenario === key ? 'primary' : 'secondary'}\n        size=\"sm\"\n        onclick={() => (scenario = key as Scenario)}\n      >\n        {scenarios[key as Scenario].label}\n      </Button>\n    {/each}\n  </div>\n\n  <PayloadInspector value={current.value} truncated={current.truncated ?? false} />\n</div>\n"
+    },
+    {
+      "id": "patch",
+      "title": "A patch in the payload",
+      "description": "A unified patch goes through the diff viewer: line breaks stay, the first two changed lines show, the count sits beside the label and Show all opens the rest. A file path is set in monospace.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n\n  const patch = [\n    '--- a/release-notes.md',\n    '+++ b/release-notes.md',\n    '@@ -12,3 +12,5 @@',\n    ' # Release notes',\n    '-Refunds are sent at once.',\n    '+Refunds now ask for approval before money moves.',\n    '+Large refunds go to a person.',\n    '+Nothing is sent without a note.',\n    ' Thanks for reading.',\n    '',\n  ].join('\\n');\n</script>\n\n<PayloadInspector value={{ path: 'release-notes.md', patch }} label=\"Input\" />\n"
+    }
+  ]
+}

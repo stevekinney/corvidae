@@ -25,6 +25,14 @@
   overflow: hidden;
 }
 
+/* On a phone the list is the page: it starts at the tabs' rule with the filter on the page's own
+ * left edge, with no second gutter or side hairline from the list pane (the frame's `flushList`). */
+@media (width < 640px) {
+  .ib-capabilities__panel {
+    padding-block-start: 0;
+  }
+}
+
 .ib-capabilities__count {
   margin: 0;
   color: var(--cinder-text-muted);
@@ -140,6 +148,11 @@
   flex-direction: column;
   gap: var(--cinder-space-4);
   min-width: 0;
+}
+
+/* The page's header spans the pane, so its actions end at the pane's inline end; everything below
+ * it keeps a readable measure at the leading side. */
+.ib-capability > :not(.ib-capability__top) {
   max-inline-size: var(--cinder-content-width-reading);
 }
 

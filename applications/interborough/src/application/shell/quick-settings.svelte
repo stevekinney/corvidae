@@ -19,10 +19,11 @@
     ThemeSwitch,
     Tooltip,
   } from '@lostgradient/cinder';
-  import { ChevronRight, Settings, SlidersHorizontal } from '@lucide/svelte';
+  import { ChevronRight, Search, Settings, SlidersHorizontal } from '@lucide/svelte';
 
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
+  import { PALETTE_COPY } from '../copy/shell.ts';
   import { QUICK_SETTINGS_COPY } from '../copy/settings.ts';
   import type { LayoutPreferences } from '../layout-preferences.svelte.ts';
   import type { ThemeStore } from '../theme.svelte.ts';
@@ -30,9 +31,11 @@
   interface QuickSettingsProps {
     theme: ThemeStore;
     layout: LayoutPreferences;
+    /** Opens the search palette from this menu, on a phone whose bar has no room for its icon. */
+    onSearch?: (() => void) | undefined;
   }
 
-  let { theme, layout }: QuickSettingsProps = $props();
+  let { theme, layout, onSearch }: QuickSettingsProps = $props();
   const router = reviewsNavigation();
 
   let open = $state(false);
@@ -92,6 +95,19 @@
           <Segment value="collapsed">{QUICK_SETTINGS_COPY.collapsed}</Segment>
         </SegmentedControl>
       </div>
+    {/if}
+    {#if onSearch !== undefined && phoneViewport.current}
+      <Button
+        variant="ghost"
+        class="weft-quick-settings__search"
+        onclick={() => {
+          open = false;
+          onSearch();
+        }}
+      >
+        {#snippet leadingIcon()}<Search aria-hidden="true" size={15} />{/snippet}
+        {PALETTE_COPY.trigger}
+      </Button>
     {/if}
     <Link
       href={router.href('/settings')}

@@ -1,0 +1,482 @@
+/**
+ * Foundation styles.
+ *
+ * Minimal reset using :where() for zero specificity.
+ * Every rule here is intentionally low-impact — consumers can override freely.
+ */
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off']),
+  :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off']) *,
+  :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off']) *::before,
+  :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off']) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-reduced-motion='on'] *,
+:root[data-reduced-motion='on'],
+:root[data-reduced-motion='on'] *::before,
+:root[data-reduced-motion='on'] *::after {
+  /* Explicit application opt-in must also reach component fallbacks that
+     otherwise only exist inside the system media query. */
+  animation: none !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* While the theme changes, every themed color changes at once; without this, each component's
+   hover and press transitions animate from the old theme's colors to the new ones, and a page
+   whose rendering is throttled can stall partway. `guardThemeTransitions()` sets the attribute
+   for the frames that render the change. */
+:root[data-cinder-theme-changing],
+:root[data-cinder-theme-changing] *,
+:root[data-cinder-theme-changing] *::before,
+:root[data-cinder-theme-changing] *::after {
+  transition: none !important;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:where(html) {
+  font-family: var(--cinder-font-sans);
+  font-size: 16px;
+  line-height: var(--cinder-leading-normal);
+  font-weight: var(--cinder-font-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings:
+    'kern' 1,
+    'liga' 1,
+    'calt' 1;
+  hanging-punctuation: first last;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+
+:where(html):focus-within {
+  scroll-behavior: smooth;
+}
+
+:where(body) {
+  min-height: 100dvh;
+  background-color: var(--cinder-surface-canvas);
+  color: var(--cinder-text-default);
+  font-size: var(--cinder-text-base);
+}
+
+/* A theme island (a `data-theme` subtree that is not the root) redeclares the tokens, but a
+   redeclared token paints nothing on its own: without this rule a dark island inside a light page
+   keeps the page's light background and inherits its light text. The island paints the canvas and
+   default text of its own theme. `:where()` keeps the rule at zero specificity, so every component
+   background and color still wins inside it. The root is left to `body`; an island that must stay
+   transparent, such as an overlay layer, opts out with `data-theme-paint='none'`. */
+:where([data-theme]:not(:root, [data-theme-paint='none'])) {
+  background-color: var(--cinder-surface-canvas);
+  color: var(--cinder-text-default);
+}
+
+/* INTERNAL: shared box-shadow ring formula. Components that paint a focus
+   ring with the standard "transparent outline + two-stop box-shadow" pattern
+   reference this variable so the formula lives in exactly one place. Not part
+   of the public token surface — do not document, do not export. The leading
+   `_` after `--` marks it as private/internal per the Cinder convention.
+   With `--cinder-ring-offset` at 0px the first stop has no spread and paints
+   nothing, so the ring is one tight band on the control edge.
+
+   Filled controls (a solid accent, danger or status fill on the focused
+   element itself) use `--_cinder-focus-ring-filled-shadow` instead: a
+   `--cinder-ring-offset-color` gap and then the same 2px ring. Without the gap
+   the accent-hued ring sits directly on a same-hue fill and the control reads
+   as growing rather than focused; with it, the ring sits on the page colour.
+   The gap width `--_cinder-focus-ring-filled-gap` is a private constant, not a
+   public token, because no consumer has needed to tune it (COR-1498,
+   focus-ring-policy.md). Both formulas resolve their colours here, so they are
+   re-declared under [data-theme] below. A component whose filled ring keeps a
+   per-state hook colour (an invalid checked Checkbox) writes the two stops
+   inline with the gap constant and its hook. */
+:root {
+  --_cinder-focus-ring-filled-gap: 2px;
+  /* The page edge (COR-2697): on the white light page a panel parts from the page by the quiet
+     structural hairline; in dark the canvas still sits a fill step below the surface, so the edge is
+     transparent there and dark mode is unchanged. */
+  --_cinder-page-edge: light-dark(var(--cinder-border), transparent);
+  /* The visual height of a compact control: a Button in a header's actions, and the margin that
+     centres those actions on the title's line box. It is `--cinder-control-height-xs` at a fine
+     pointer and is deliberately not raised by the `(pointer: coarse)` rule below, so the 44px
+     touch target of a compact button is its hit-area extension, never its drawn height. A
+     PageHeader's actions redefine it as `--_cinder-painted-height-sm` on a touch pointer and in a
+     header narrower than 640px. */
+  --_cinder-compact-control-height: 1.5rem;
+  /* The painted height of each Button and Select size. A coarse pointer raises
+     `--cinder-control-height-*` to 44px; they keep these instead and reach 44px through a hit-area
+     pseudo-element that takes no layout space. */
+  --_cinder-painted-height-xs: 1.5rem;
+  --_cinder-painted-height-sm: 1.75rem;
+  --_cinder-painted-height-md: 2rem;
+  --_cinder-painted-height-lg: 2.5rem;
+  --_cinder-focus-ring-shadow:
+    0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+    0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
+  --_cinder-focus-ring-filled-shadow:
+    0 0 0 var(--_cinder-focus-ring-filled-gap) var(--cinder-ring-offset-color),
+    0 0 0 calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width))
+      var(--cinder-ring-color);
+}
+
+[data-theme='dark'],
+[data-theme='light'] {
+  --_cinder-focus-ring-shadow:
+    0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+    0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
+  --_cinder-focus-ring-filled-shadow:
+    0 0 0 var(--_cinder-focus-ring-filled-gap) var(--cinder-ring-offset-color),
+    0 0 0 calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width))
+      var(--cinder-ring-color);
+}
+
+/* ----------------------------------------------------------------------------
+ * Comfortable density
+ *
+ * Density is one axis: compact, default and comfortable (COR-2310). A consumer
+ * product page, read rather than scanned, declares `data-density="comfortable"`
+ * on an ancestor and gets roomier type (15px body, 14px secondary, an 18px
+ * section title and a 28px page title), taller controls (32, 40 and 48px),
+ * rounder corners (16px surfaces, 10px fields; a Button stays a pill) and more
+ * room (20px card padding, a 16px stack gap). Input, Select, Textarea and
+ * SearchField default to `appearance="filled"` here (COR-2313): an inset fill
+ * inside the 1px control edge, a 12px radius and, at the default size, a 48px
+ * height; their own stylesheets key that off this attribute, and
+ * `appearance="outlined"` opts a field out. Interborough's operator pages keep
+ * the default or compact density.
+ *
+ * Comfortable also switches the light arm of the surface ladder to the
+ * consumer ladder (COR-2308, owner decision 2026-11-10): a deeper well and
+ * muted and subtle text at 42% and 50%. Since 2026-11-25 (COR-2697) the page
+ * canvas is white in both densities, the same white as the surface, and panels
+ * part from it by the light-only page hairline (`--_cinder-page-edge`).
+ * Dark mode does not change across densities, so each `light-dark()` repeats
+ * the shipped dark value exactly; comfortable-density.test.ts holds the two in
+ * step.
+ *
+ * A custom property resolves where it is declared, so an alias that `:root`
+ * builds from a token retuned here would keep the default inside a comfortable
+ * subtree. The aliases Button and the control frame read (the Button heights
+ * and `--cinder-control-radius`) are redeclared beside the value they follow.
+ * The Button radii are not: a Button is a pill at every density (COR-2312).
+ * Tokens `:root` derives from the surfaces (the hover and pressed washes, the
+ * soft accent and status grounds) follow the consumer ladder only when the
+ * attribute is on the root element.
+ *
+ * `:where()` keeps specificity at 0. The rule sits in the foundation layer,
+ * after the token layer, so on an element that also carries `data-theme` the
+ * density values win and the `light-dark()` arms still follow that element's
+ * color scheme. The coarse-pointer adjustments live in the one
+ * `(pointer: coarse)` block below, which comes later so it wins.
+ * ---------------------------------------------------------------------------- */
+:where([data-density='comfortable']) {
+  --cinder-text-body: 0.9375rem;
+  --cinder-text-secondary: 0.875rem;
+  --cinder-text-section-title: 1.125rem;
+  --cinder-text-page-title: var(--cinder-text-page-title-large);
+  --cinder-control-height-sm: 2rem;
+  --cinder-control-height-md: 2.5rem;
+  --cinder-control-height-lg: 3rem;
+  --_cinder-painted-height-sm: 2rem;
+  --_cinder-painted-height-md: 2.5rem;
+  --_cinder-painted-height-lg: 3rem;
+  --cinder-button-height-sm: var(--cinder-control-height-sm);
+  --cinder-button-height-md: var(--cinder-control-height-md);
+  --cinder-button-height-lg: var(--cinder-control-height-lg);
+  --cinder-radius-surface: 1rem;
+  --cinder-radius-control: 0.625rem;
+  --cinder-control-radius: var(--cinder-radius-control);
+  --cinder-pad-card: var(--cinder-space-5);
+  --cinder-density-pad-card: var(--cinder-space-5);
+  --cinder-gap-stack: var(--cinder-space-4);
+  --cinder-surface-canvas: light-dark(oklch(100% 0 255), oklch(14.5% 0.022 265));
+  --cinder-surface: light-dark(oklch(100% 0 255), oklch(18.5% 0.024 265));
+  --cinder-surface-inset: light-dark(oklch(92.5% 0.005 265), oklch(21% 0.026 265));
+  --cinder-text-muted: light-dark(oklch(42% 0.01 265), oklch(78% 0.01 265));
+  --cinder-text-subtle: light-dark(oklch(50% 0.01 265), oklch(68% 0.01 265));
+}
+
+/* Control size follows the pointer, not the viewport width. A fine pointer keeps the
+   shared steps (`--cinder-control-height-sm` 28px, `-md` 32px) at every width, so a narrow
+   desktop window stays 32px. A coarse pointer raises every step to `--cinder-touch-target-min`
+   (44px), which controls read through the height tokens (Input, controls in sticky bars), and
+   gives list rows a 44px minimum. The `xs` and `lg` steps rise too: an extra-small icon button
+   is still a control, and row 04h asks for 44px on every one. Button, SegmentedControl and
+   Select are drawn at their painted heights instead and reach 44px through their hit area. */
+@media (pointer: coarse) {
+  :root {
+    --cinder-control-height-xs: var(--cinder-touch-target-min);
+    --cinder-control-height-sm: var(--cinder-touch-target-min);
+    --cinder-control-height-md: var(--cinder-touch-target-min);
+    --cinder-control-height-lg: var(--cinder-touch-target-min);
+    --cinder-list-row-min-height: var(--cinder-touch-target-min);
+  }
+
+  /* A comfortable page reads at 16px on a touch screen, and its controls keep the 44px touch
+     target: the comfortable sm and md steps (32px and 40px) sit below it and rise to it, and
+     lg (48px) is already above it. */
+  :where([data-density='comfortable']) {
+    --cinder-text-body: 1rem;
+    --cinder-control-height-sm: var(--cinder-touch-target-min);
+    --cinder-control-height-md: var(--cinder-touch-target-min);
+  }
+}
+
+:focus-visible {
+  /* Strategy A is sanctioned ONLY here — the bare global default that paints a
+     baseline ring for any element a component CSS file does not own. See
+     documentation/focus-ring-policy.md § Strategy A. */
+  outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+  outline-offset: var(--cinder-ring-offset);
+}
+
+/* A script focus target (`tabindex="-1"`: the page moves focus to it, nobody tabs to it) draws the
+   ring only after keyboard input. The browser also matches `:focus-visible` on a script focus when
+   the element focused before showed a ring, or before any input, so a tap or a cold load saw a ring
+   round a card the page opened on. `data-cinder-input-modality` comes from `trackInputModality`;
+   without it the ring is not drawn on such a target (documentation/focus-ring-policy.md). */
+:root:not([data-cinder-input-modality='keyboard']) [tabindex='-1']:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Under forced colors the system repaints the author's ring color, so the global default names the
+   system focus color itself (`Highlight`, the color the browser's own focus ring uses) and the ring
+   survives with the contrast the user chose. Components that paint a box-shadow ring keep their own
+   forced-colors outline (focus-ring-policy.md). */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+:focus:not(:focus-visible) {
+  /* This resets the legacy `:focus` ring when the element is NOT focus-visible;
+     it is not a focus-visible indicator, so the colored-outline rule does not
+     apply (the lint regex matches the nested `:focus-visible` token). */
+  outline: none;
+}
+
+::selection {
+  background: color-mix(in oklch, var(--cinder-accent-solid), transparent 70%);
+  color: var(--cinder-text-default);
+}
+
+:where(h1, h2, h3, h4, h5, h6) {
+  line-height: var(--cinder-leading-tight);
+  letter-spacing: var(--cinder-tracking-tight);
+  font-weight: var(--cinder-font-semibold);
+  color: var(--cinder-text-default);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+:where(h1) {
+  font-size: var(--cinder-text-4xl);
+}
+:where(h2) {
+  font-size: var(--cinder-text-3xl);
+}
+:where(h3) {
+  font-size: var(--cinder-text-2xl);
+}
+:where(h4) {
+  font-size: var(--cinder-text-xl);
+}
+:where(h5) {
+  font-size: var(--cinder-text-lg);
+}
+:where(h6) {
+  font-size: var(--cinder-text-base);
+  font-weight: var(--cinder-font-medium);
+}
+
+:where(p) {
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+:where(small) {
+  letter-spacing: var(--cinder-tracking-wide);
+}
+
+:where(strong, b) {
+  font-weight: var(--cinder-font-semibold);
+}
+
+:where(a) {
+  color: inherit;
+  text-decoration-skip-ink: auto;
+}
+
+:where(a:not([class])) {
+  color: var(--cinder-accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: max(1px, 0.0625em);
+  text-underline-offset: 0.15em;
+  transition: color var(--cinder-duration-fast) var(--cinder-ease-standard);
+}
+
+:where(a:not([class])):hover {
+  color: var(--cinder-accent-text-hover);
+}
+
+:where(code, kbd, samp, pre) {
+  font-family: var(--cinder-font-mono);
+  font-size: 0.9em;
+}
+
+:where(ul, ol) {
+  padding-inline-start: var(--cinder-space-6);
+}
+
+:where(li) {
+  margin-bottom: var(--cinder-space-1);
+}
+
+:where(ul[role='list'], ol[role='list']) {
+  list-style: none;
+  padding: 0;
+}
+
+:where(hr) {
+  border: none;
+  border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
+  margin: var(--cinder-space-6) 0;
+}
+
+:where(table) {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+:where(th) {
+  text-align: left;
+  font-weight: var(--cinder-font-semibold);
+  padding: var(--cinder-space-2) var(--cinder-space-3);
+  border-bottom: 2px solid var(--cinder-border);
+}
+
+:where(td) {
+  padding: var(--cinder-space-2) var(--cinder-space-3);
+  border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
+}
+
+:where(input, button, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+
+/* A native select keeps the user agent's own fill, which is the dark "button
+ * face" gray (#6b6b6b) under a dark color scheme. The rule above hands it the
+ * page's light text color, and that pair measures 4.2:1, below WCAG AA. Giving
+ * the control the same raised surface the Input family uses keeps the text the
+ * page color and puts it on a token-controlled background in both themes. */
+:where(select) {
+  background-color: var(--cinder-surface-raised);
+}
+
+:where(button) {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+:where(fieldset) {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+:where(label) {
+  font-size: var(--cinder-text-sm);
+  font-weight: var(--cinder-font-medium);
+  color: var(--cinder-text-default);
+}
+
+:where(img, picture, video, canvas, svg) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+
+:where(summary) {
+  cursor: pointer;
+}
+
+:where(dialog) {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+}
+
+:where(dialog)::backdrop {
+  background: transparent;
+}
+
+/* ----------------------------------------------------------------------------
+ * Disabled visual treatment
+ *
+ * There is none here on purpose. A disabled control is repainted with colour
+ * tokens (`--cinder-text-disabled`, `--cinder-control-background-disabled`,
+ * `--cinder-fill-disabled`) in its own component stylesheet, never faded with
+ * `opacity`: an opacity fade composites the text through the surface behind
+ * it, so the one text colour that was chosen to clear 4.5:1 lands near 2:1,
+ * and a screen of disabled controls (the offline state) reads as broken
+ * rather than unavailable. `disabled-opacity.test.ts` fails on an `opacity`
+ * declaration in any disabled selector.
+ *
+ * Interaction suppression (`pointer-events`, `cursor`, `aria-disabled`) stays
+ * component-local too, because it is behaviour, not appearance.
+ * ---------------------------------------------------------------------------- */
+
+/* ----------------------------------------------------------------------------
+ * Compact density
+ *
+ * The density tokens (`--cinder-density-*`) default to the default density's
+ * values in `tokens-base.css`. A page that is a table of operator rows rather than a
+ * page of reading declares `data-density="compact"` on an ancestor, and
+ * everything inside reads the tighter values through the same names. Rows drop
+ * from 56px to 40px, and row and card padding take the next step down the
+ * spacing scale. Nothing branches on the attribute but this rule.
+ *
+ * `:where()` keeps specificity at 0 so a consumer can retune one density.
+ * ---------------------------------------------------------------------------- */
+:where([data-density='compact']) {
+  --cinder-density-row-height: 2.5rem;
+  --cinder-density-pad-block: var(--cinder-space-2);
+  --cinder-density-pad-inline: var(--cinder-space-3);
+  --cinder-density-pad-card: var(--cinder-space-3);
+}

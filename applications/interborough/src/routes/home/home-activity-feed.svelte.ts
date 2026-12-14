@@ -32,6 +32,7 @@ import {
   ACTIVITY_WINDOW_LIMIT,
   bureauEntry,
   fleetEntry,
+  groupRepeats,
   listsFleetKind,
   newestFirst,
   type ActivityEntry,
@@ -189,7 +190,7 @@ export class ActivityFeed {
   }
 
   #paint(): void {
-    const shown = this.#entries.slice(0, ACTIVITY_ROW_LIMIT);
+    const shown = groupRepeats(this.#entries).slice(0, ACTIVITY_ROW_LIMIT);
     const keys = new Set(shown.map((entry) => entry.key));
     const before = this.#replacedSinceDrawn ? [] : untrack(() => [...this.arrived]);
     this.arrived = new Set([...before, ...this.#arrivedSinceDrawn].filter((key) => keys.has(key)));

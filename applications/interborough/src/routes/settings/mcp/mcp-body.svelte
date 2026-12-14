@@ -129,4 +129,12 @@
     min-inline-size: 0;
     font-size: var(--cinder-text-sm);
   }
+
+  /* A phone sets the address one step smaller so the whole address and its copy button share a
+     line; a longer one still breaks only at its separators, with the button on the last line. */
+  @media (width < 640px) {
+    .ib-mcp__address {
+      font-size: var(--cinder-text-xs);
+    }
+  }
 </style>

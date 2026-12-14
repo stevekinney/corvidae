@@ -20,7 +20,11 @@ import { rm } from 'node:fs/promises';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
-import { captureForDesignReviewWithPhone, nextFrame } from './design-review-capture.ts';
+import {
+  captureForDesignReview,
+  captureForDesignReviewWithPhone,
+  nextFrame,
+} from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { jsonEditor, replaceJsonEditorText } from './json-editor-support.ts';
@@ -425,7 +429,8 @@ test.describe('The workflow builder /workflows/new (step cards): a step whose in
     await expect(
       root.locator('[data-step-kind="workflow"] .cinder-schema-form').first(),
     ).toBeVisible();
-    await captureForDesignReviewWithPhone(page, {
+    // Desktop only: on a phone the workflow builder is an empty state with no step form.
+    await captureForDesignReview(page, {
       route: '/workflows/new (step cards)',
       state: 'step-input-with-nullable-fields',
       source: SOURCE,

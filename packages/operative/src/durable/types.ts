@@ -432,6 +432,7 @@ export interface SessionInputConflict {
    *  for replay detection by the same principal. */
   readonly reason:
     | 'session-mismatch'
+    | 'target-mismatch'
     | 'delivery-mode-mismatch'
     | 'payload-mismatch'
     | 'id-owned-by-other-principal';

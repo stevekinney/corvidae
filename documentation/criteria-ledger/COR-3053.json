@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3053",
+  "branch": "chef/weft-multi-engine-fencing",
+  "checkedAt": "7323a8871a0822ff14fb2e55f6c09e3b4fe1e000",
+  "briefVersion": "30d2fc34dd6e",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/testing/multi-engine-fencing.integration.test.ts runs the shared defineFencingSuite on BunSQLiteStorage: 8 pass locally; focused-checks tests:isolated exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Met locally, with CI pending at the new location. testing/weft-postgres/src/multi-engine-fencing-postgres.integration.test.ts passed 8 of 8 on real Postgres with none skipped (focused-checks tests:isolated). Before the move, heavy run 48947304664 on 63ec8215 passed 16 of 16. The CI result at the new location will come from heavy run 48955589554 on c59a69b5ad, which the coordinator records"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "stopped-owner and partitioned-owner rows assert per-process effects, no stale committed write after takeover, a rejected stale commit, loss warnings, and terminalCommittedBy equal to the successor"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "operating-contract.md Multi-engine ownership table; multi-engine-fencing-contract.test.ts compares it with registeredFencingPairs() and checks each registered fixture across both workspaces; testing/weft-postgres fast test checks the opener builds the adapter the registry names"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "shared-store-ownership.md cites the suite and both fixtures; workflow-claim-two-engine.test.ts header corrected"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "No engine defect found; negative control (fencing conditions removed) makes the stopped-owner row fail"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "bun scripts/chef/focused-checks.ts exit 0 on the round-4 tree"
+    }
+  ]
+}

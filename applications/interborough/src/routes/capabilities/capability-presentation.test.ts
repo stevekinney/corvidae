@@ -549,5 +549,6 @@ describe('an agent defined in code in Used by', () => {
     expect(blockedUsers({ userApprovals: { planner: 'always' } })).toEqual([]);
     expect(blockedUsers({})).toEqual([]);
     expect(TOOL_COPY.blockedNote('Writer')).toContain('Writer can’t run this tool');
+    expect(TOOL_COPY.blockedNote('Writer')).toContain('Change it on that agent’s Access tab.');
   });
 });

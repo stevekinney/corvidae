@@ -98,12 +98,18 @@ test('Warning indicator in Chat', async ({ page }) => {
   });
 });
 
-/** The label and its badge both receive a hit near the top of the waiting step. */
+/**
+ * The label and its badge both receive a hit near the top of the waiting step, once the step is
+ * scrolled into view. A chat is scrolled to its end, where a tall approval card can leave the step
+ * under the translucent header at 320 by 640; what matters is that nothing fixed covers it where a
+ * person scrolls to it.
+ */
 function waitingStepIsReachable(page: Page): Promise<boolean> {
   return page.evaluate(() => {
     const row = document.querySelector(
       '[data-cinder-tool-call-status="waiting"] .chat-tool-call-row',
     );
+    row?.scrollIntoView({ block: 'center' });
     const label = row?.querySelector('.chat-tool-call-label');
     const status = row?.querySelector('.chat-tool-call-status');
     if (!row || !label || !status) return false;
@@ -218,7 +224,7 @@ const scrollsSideways = (page: Page) =>
 /** Opens the refund chat from the list on a phone and waits until its approval is drawn. */
 async function openRefundFromList(page: Page): Promise<void> {
   await open(page, 375, '/chats');
-  await expect(page.locator('[data-chat]')).toHaveCount(6);
+  await expect(page.locator('[data-chat]')).toHaveCount(7);
   await page.locator('[data-chat]').filter({ hasText: REFUND }).getByRole('link').first().click();
   await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 }
@@ -447,7 +453,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
       ),
     }));
     await open(page, 375, '/chats');
-    await expect(page.locator('[data-chat]')).toHaveCount(6);
+    await expect(page.locator('[data-chat]')).toHaveCount(7);
     // The list is the screen: no conversation beside it, no sideways scroll.
     await expect(openChat(page)).toHaveCount(0);
     expect(await scrollsSideways(page)).toBe(false);
@@ -509,7 +515,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await back.click();
     await expect(page).toHaveURL(/\/chats$/);
     await expect(chatList(page)).toBeVisible();
-    await expect(page.locator('[data-chat]')).toHaveCount(6);
+    await expect(page.locator('[data-chat]')).toHaveCount(7);
   });
 
   test('at 390 the waiting approval says it can’t be undone and names its action, and a first press arms it (COR-2723 P1, A1)', async ({
@@ -539,10 +545,13 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
         name: 'Refund $42.00',
         exact: true,
       });
-      // A capture can resize or repaint the page more than once. Only the visible, unarmed
+      const armed = currentApproval.getByRole('button', { name: /^Press again to/ });
+      // A capture can resize or repaint the page more than once, and just after a resize the card
+      // can show neither control yet, so wait for one before choosing. Only the visible, unarmed
       // control starts an arm; never click the armed confirmation during capture preparation.
+      await expect(firstPress.or(armed)).toBeVisible();
       if (await firstPress.isVisible()) await firstPress.click();
-      await expect(currentApproval.getByRole('button', { name: /^Press again to/ })).toBeVisible();
+      await expect(armed).toBeVisible();
     };
     await captureForDesignReview(page, {
       route: '/chats/:chat',

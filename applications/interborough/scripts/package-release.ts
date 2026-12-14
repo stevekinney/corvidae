@@ -14,11 +14,9 @@ type PackResult = {
 };
 
 type ReleaseManifest = { readonly version: unknown; readonly target: unknown };
-type PackedFile = { readonly path?: unknown };
 type PackedPackage = {
   readonly filename?: unknown;
   readonly integrity?: unknown;
-  readonly files?: unknown;
 };
 
 export function parsePackageReleaseArguments(argv: readonly string[]): PackageReleaseArguments {
@@ -106,14 +104,16 @@ async function assertManifest(directory: string, version: string): Promise<void>
     throw new Error('Generated package manifest has an install lifecycle script');
 }
 
-function assertPackedFiles(payloadFiles: readonly string[], packed: PackedPackage): void {
-  if (!Array.isArray(packed.files)) throw new Error('npm pack did not report files');
-  const actual = packed.files
-    .map((entry) => {
-      const path =
-        typeof entry === 'object' && entry !== null ? (entry as PackedFile).path : undefined;
-      if (typeof path !== 'string') throw new Error('npm pack returned a file without a path');
-      return path;
+async function assertPackedFiles(payloadFiles: readonly string[], tarball: string): Promise<void> {
+  // npm redacts token-shaped path segments in its report. The archive retains those paths.
+  const listing = await run(['tar', '-tzf', tarball]);
+  const prefix = 'package/';
+  const actual = listing
+    .split('\n')
+    .filter((path) => path !== '')
+    .map((path) => {
+      if (!path.startsWith(prefix)) throw new Error(`Unexpected npm archive path: ${path}`);
+      return path.slice(prefix.length);
     })
     .toSorted();
   const expected = ['LICENSE', 'README.md', 'package.json', ...payloadFiles].toSorted();
@@ -124,7 +124,7 @@ function assertPackedFiles(payloadFiles: readonly string[], packed: PackedPackag
   const missing = expected.filter((path) => !packedNames.has(path));
   const unexpected = actual.filter((path) => !stagedNames.has(path));
   throw new Error(
-    `npm pack file list differs from staged allowlist: expected ${expected.length}, packed ${actual.length}, missing ${missing.length} ${JSON.stringify(missing.slice(0, 20))}, unexpected ${unexpected.length} ${JSON.stringify(unexpected.slice(0, 20))}`,
+    `npm tarball file list differs from staged allowlist: expected ${expected.length}, packed ${actual.length}, missing ${missing.length} ${JSON.stringify(missing.slice(0, 20))}, unexpected ${unexpected.length} ${JSON.stringify(unexpected.slice(0, 20))}`,
   );
 }
 
@@ -174,9 +174,11 @@ async function packageRelease(
       typeof entry.integrity !== 'string'
     )
       throw new Error('npm pack did not report its filename and integrity');
-    assertPackedFiles(payloadFiles, entry);
-    const tarball = join(outdir, basename(entry.filename));
-    await rename(join(staging, entry.filename), tarball);
+    const filename = basename(entry.filename);
+    const packedArchive = join(staging, filename);
+    await assertPackedFiles(payloadFiles, packedArchive);
+    const tarball = join(outdir, filename);
+    await rename(packedArchive, tarball);
     const result = { tarball, integrity: entry.integrity, version };
     await Bun.write(join(outdir, 'package-result.json'), `${JSON.stringify(result, null, 2)}\n`);
     return result;

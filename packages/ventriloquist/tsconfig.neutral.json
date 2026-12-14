@@ -4,6 +4,12 @@
     "lib": ["ESNext"],
     "types": []
   },
-  "include": ["src/index.ts", "src/protocol/**/*.ts", "src/session/**/*.ts"],
+  "include": [
+    "src/index.ts",
+    "src/conformance.ts",
+    "src/conformance/compatibility-fixtures.ts",
+    "src/protocol/**/*.ts",
+    "src/session/**/*.ts"
+  ],
   "exclude": ["node_modules", "coverage", "src/**/*.test.ts", "src/**/*.test-support.ts"]
 }

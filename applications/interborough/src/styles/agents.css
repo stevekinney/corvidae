@@ -22,11 +22,31 @@
   font-size: var(--cinder-text-sm);
 }
 
-/* A phone has no group header, so the held-back rows are one bordered list of their own. */
+/* A phone has no group header, so the held-back rows are a flat list of their own, edge to edge. */
 .ib-agents__plain {
-  border: 1px solid var(--cinder-border-muted);
-  border-radius: var(--cinder-radius-md);
   overflow: hidden;
+}
+
+/* A phone's Available list is flat: a caption on the page's edge over rows that run edge to edge. */
+.ib-agents__flat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cinder-space-2);
+  min-width: 0;
+}
+
+.ib-agents__caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cinder-space-1) var(--cinder-space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.ib-agents__caption-title {
+  margin: 0;
+  font-size: var(--cinder-text-sm);
+  font-weight: 600;
 }
 
 /* The fixed action slot: three icon buttons wide on every available row, so the times line up. */
@@ -78,10 +98,13 @@
   white-space: nowrap;
 }
 
+/* The count and, for a built-in agent, ", Built in": one run of text, joined by a comma. */
 .ib-agent-row__count {
-  display: inline-flex;
   flex: none;
-  gap: var(--cinder-space-2);
+  /* One width for every row's count, so each row's count starts on the same left edge whatever it
+   * says ("4 chats", "12 chats, Built in"). */
+  inline-size: 18ch;
+  white-space: nowrap;
 }
 
 .ib-agent-row__title {
@@ -155,8 +178,9 @@
   min-width: 0;
 }
 
-/* The Memory-only unavailable note is a separate block above its own heading and actions. */
-.ib-agent__memory-unavailable {
+/* The unavailable notice of a disabled plugin's agent, the same on every tab, with the section
+ * spacing under it so a tab's filters, heading or actions never touch it. */
+.ib-agent-unavailable {
   margin-block-end: var(--cinder-space-4);
 }
 
@@ -224,10 +248,25 @@
   padding-block-start: var(--cinder-space-3);
 }
 
+/* On a phone the Tab select already sits one tabs gap above the panel: the content adds none. */
+@media (width < 640px) {
+  .ib-agent-chats,
+  .ib-agent-instructions,
+  .ib-agent-settings {
+    padding-block-start: 0;
+  }
+}
+
 .ib-agent-section {
   display: flex;
   flex-direction: column;
   gap: var(--cinder-space-2);
+  min-width: 0;
+}
+
+/* The effort control's negative ring margin stays inside this box, so the section gap is its own. */
+.ib-agent-settings__effort {
+  display: flow-root;
   min-width: 0;
 }
 
@@ -243,13 +282,21 @@
 
 /* The agent file's body, rendered: long words and code break or scroll inside the outlet. */
 .ib-agent-document {
+  inline-size: 100%;
   max-inline-size: 48rem;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
-.ib-agent-document pre {
+/* Prose, tables and code share the document's width, so their right edges line up. */
+.ib-agent-document pre,
+.ib-agent-document table {
+  inline-size: 100%;
   max-inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.ib-agent-document pre {
   overflow-x: auto;
 }
 
@@ -435,6 +482,12 @@
   min-inline-size: 0;
   /* The banner over the tabs and the line under it sit one step apart, as on every other tab. */
   padding-block-start: var(--cinder-space-3);
+}
+
+@media (width < 640px) {
+  .ib-agent-access {
+    padding-block-start: 0;
+  }
 }
 
 .ib-access-toolbar {

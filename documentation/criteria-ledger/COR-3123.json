@@ -1,0 +1,89 @@
+{
+  "issue": "COR-3123",
+  "branch": "cor-3123",
+  "checkedAt": "73aec5947dbbd88ad4cd8cea47282b43d667b5d2",
+  "briefVersion": "382e94ebab40",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "sign-in.test.ts AC1 returns the authorization URL and saves one record"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "sign-in.test.ts AC2 saves the host identifier once, names the account only on a new registration"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "sign-in.test.ts describe AC3, one test per case"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "renewal.test.ts describe AC4, injected clock"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "renewal.test.ts describe AC5, held response"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "renewal.test.ts describe AC6, five interleavings plus held-renewal-due"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "renewal.test.ts describe AC7 and AC13, terminal codes, network failure, 5xx"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "renewal.test.ts describe AC8"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "sign-out-and-failures.test.ts describe AC9, confirmed, failed, already-invalid"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "sign-out-and-failures.test.ts describe AC10, one test per input incl. each missing stored field"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "test:slow: workerd.integration.test.ts and loopback-listener.integration.test.ts pass; check-export-runtime-reach.ts exit 0 with no allowlist change"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "sign-out-and-failures.test.ts describe AC12, walks the whole error cause chain; review round one: store_failed, begin_again, listener errors also leak-free"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "renewal.test.ts invalid_refresh_token, token_expired, invalid_client tests"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "sign-in.test.ts describe AC14, five failed checks"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "sign-in.test.ts AC15"
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "sign-in.test.ts AC16"
+    }
+  ]
+}

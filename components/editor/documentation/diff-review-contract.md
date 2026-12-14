@@ -7,7 +7,7 @@ COR-516 (DR-2, "Implement revision-bound diff-review state and persistence") req
 - **Linear project:** [Cinder: Diff review and agent handoff](https://linear.app/lost-gradient/project/cinder-diff-review-and-agent-handoff-b8e4cf1ce5d8/overview)
 - **Linear document (full plan, review ledger, and amendment):** [Diff review signed-off project plan and five-reviewer evidence](https://linear.app/lost-gradient/document/diff-review-signed-off-project-plan-and-five-reviewer-evidence-df4c4cfea5bd)
 
-The project originated in the retired standalone `stevekinney/cinder` repository and its issue IDs (`CIN-554`..`CIN-562`) were translated into this workspace's Corvidae issues (`COR-508`, `COR-509`..`COR-516`) with matching `DR-1`..`DR-9` aliases. `packages/editor` there is `components/editor` here; `packages/components` there is `components/cinder` here.
+The project originated in the retired standalone `stevekinney/cinder` repository and its issue IDs (`CIN-554`..`CIN-562`) were translated into this workspace's Corvidae issues (`COR-508`, `COR-509`..`COR-516`) with matching `DR-1`..`DR-9` aliases. `packages/editor` there is `components/editor` here; `packages/components` there is `components/core` here.
 
 No product or API decision is reopened by this document. It transcribes the ratified contract; it does not re-litigate it. Implementers translate these choices into types, fixtures, and code.
 

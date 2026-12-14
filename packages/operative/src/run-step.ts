@@ -1,7 +1,7 @@
 import type { RuntimeServices } from '@lostgradient/lifecycle';
 import type { AnyToolbox } from 'armorer';
 import type { MediaContent, MultiModalContent } from 'conversationalist';
-import { Conversation } from 'conversationalist';
+import { Conversation, OPENAI_RESPONSES_REASONING_METADATA_KEY } from 'conversationalist';
 import type { ZodType } from 'zod';
 
 import type { BureauChildInvariants } from './bureau-invariants';
@@ -640,10 +640,18 @@ async function runStepBody(
 
   // A step that committed no row (a response with tool calls and no parts) would otherwise lose
   // its metadata (the request's media lineage): stamp the lineage on the step's first tool-call
-  // message instead.
+  // message instead. The same holds for the reasoning a Responses response keeps beside a tool call.
+  const reasoning = metadata?.[OPENAI_RESPONSES_REASONING_METADATA_KEY];
   const inputLineage = metadata?.['inputLineage'];
   const lineageOnToolCall =
-    messageId === undefined && inputLineage !== undefined ? { inputLineage } : undefined;
+    messageId === undefined && (inputLineage !== undefined || reasoning !== undefined)
+      ? {
+          ...(inputLineage !== undefined ? { inputLineage } : {}),
+          ...(reasoning !== undefined
+            ? { [OPENAI_RESPONSES_REASONING_METADATA_KEY]: reasoning }
+            : {}),
+        }
+      : undefined;
 
   const toolExecution = await executeTools({
     deps,

@@ -191,6 +191,8 @@ describe('the Chats tab', () => {
     expect(rows[0]?.textContent).toContain('Waiting on you');
     expect(rows[1]?.textContent).toContain('Running');
     expect(rows[2]?.textContent).toContain('Done');
+    // On a phone the list runs edge to edge on the shared mechanism, not in a second gutter.
+    expect(rows[0]?.closest('.cinder-edge-to-edge-list')).not.toBeNull();
   });
 
   test('says an agent with no chats has none, with New chat as the action', async () => {
@@ -199,8 +201,11 @@ describe('the Chats tab', () => {
     const { container, findByText } = mount();
 
     // The header says "No chats yet" from the agent's counts before the tab's own read lands, so
-    // wait for the tab's empty state itself.
+    // wait for the tab's empty state itself; once it shows, the header does not say it again.
     await findByText('Chats with Researcher appear here, newest first.');
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="agent-status"]')?.outerHTML ?? null).toBeNull(),
+    );
 
     expect(container.querySelector('[data-cinder-kind="first-use"]')).not.toBeNull();
     expect(container.querySelector('[role="status"]')).toBeNull();
@@ -437,7 +442,7 @@ describe('the Hooks tab', () => {
     const row = view.container.querySelector<HTMLElement>('li[data-hook="hook-1"]');
     expect(row?.querySelector('.ib-hooks__event')?.textContent).toBe('review.approved');
     expect(row?.textContent).toContain(
-      'When a review is approved, send a webhook to audit.example.com',
+      'When a review is approved, send a webhook to https://audit.example.com/refunds',
     );
     // Delivered and on, with the time of its last delivery (row 38t).
     expect(row?.querySelector('[data-status-word="Delivered"]')).not.toBeNull();
@@ -535,20 +540,19 @@ describe('the Settings tab', () => {
         definition: { ...agent.definition, effort: 'high' },
       },
     );
-    const { findByLabelText } = mount();
-    const effort = (await findByLabelText('Effort')) as HTMLSelectElement;
-    await waitFor(() => expect(effort.value).toBe('high'));
-    expect(effort.selectedOptions[0]?.textContent?.trim()).toBe('High');
+    const { findByRole } = mount();
+    const effort = await findByRole('radio', { name: 'High' });
+    expect(effort.getAttribute('aria-checked')).toBe('true');
   });
 
   test('marks no effort for an agent whose file sets none', async () => {
     landAt('/agents/researcher/settings');
     serve({ 'bureau.agents.versions.list': () => ({ versions: [] }) }, withSettings());
-    const { findByLabelText } = mount();
-    const effort = (await findByLabelText('Effort')) as HTMLSelectElement;
-    expect(effort.value).toBe('');
-    expect(effort.selectedOptions[0]?.textContent?.trim()).toBe('None');
-    expect([...effort.options].map((option) => option.textContent?.trim())).toEqual([
+    const { findAllByRole, findByRole } = mount();
+    const effort = await findByRole('radio', { name: 'None' });
+    expect(effort.getAttribute('aria-checked')).toBe('true');
+    const effortChoices = await findAllByRole('radio');
+    expect(effortChoices.map((option) => option.textContent?.trim())).toEqual([
       'None',
       'Low',
       'Medium',

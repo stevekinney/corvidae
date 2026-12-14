@@ -8,10 +8,21 @@ import {
 import { describeFailure } from '../protocol/failure-table.ts';
 import { HostEndpoint } from '../protocol/host-endpoint.ts';
 import type { HelloMessage } from '../protocol/messages.ts';
-import type { CancelTimer, SessionClock } from '../session/session-clock.ts';
+import { parseCheckpointDescriptor } from '../session/checkpoint-descriptor.ts';
+import { parseCleanupSteps } from '../session/cleanup-steps.ts';
+import { admitEnvironment } from '../session/environment-admission.ts';
+import { parseEnvironmentRef, readEnvironmentDeclarations } from '../session/environment-ref.ts';
+import { parseMounts } from '../session/mount-declaration.ts';
+import { parseResourceLimits } from '../session/resource-limits.ts';
+import {
+  MAXIMUM_TIMER_DELAY_MILLISECONDS,
+  type CancelTimer,
+  type SessionClock,
+} from '../session/session-clock.ts';
 import { SessionConnection } from '../session/session-connection.ts';
 import type { SessionSlot, SlotRefusal } from '../session/session-slot.ts';
 import type { Session } from '../session/session.ts';
+import type { SessionRecorder } from './session-recorder.ts';
 import type { ResolvedWebSocketLimits } from './websocket-limits.ts';
 import type {
   CreateProcess,
@@ -38,15 +49,13 @@ export type ConnectionSettings = {
   readonly clock: SessionClock;
   readonly limits: ResolvedWebSocketLimits;
   readonly slotFor: (subject: string) => SessionSlot;
+  /** The host's check of a pinned environment; absent when the host supplied none. */
+  readonly verifyEnvironment?: (environmentRef: string) => Promise<boolean> | boolean;
+  /** Present when the host supplied `records`: the write order of each session's durable record. */
+  readonly recorder?: SessionRecorder;
 };
 
 const OPEN = 1;
-/**
- * The longest delay a single timer is asked for. `setTimeout` keeps its delay in a signed 32-bit
- * integer and treats anything above this (about 24.8 days) as 1 millisecond, which would revoke an
- * attachment the moment it opened. A longer lifetime is waited out in steps of at most this much.
- */
-export const MAXIMUM_TIMER_MILLISECONDS = 2_147_483_647;
 const MALFORMED_FRAME = 1002;
 const POLICY_VIOLATION = 1008;
 const INTERNAL_ERROR = 1011;
@@ -62,12 +71,19 @@ function closeCodeForSlotRefusal(reason: SlotRefusal): number {
   return reason === 'occupied' ? TRY_AGAIN_LATER : POLICY_VIOLATION;
 }
 
-/** A deep-frozen copy of the host's launch decision, validated before anything starts from it. */
+/**
+ * A deep-frozen copy of the host's launch decision, validated before anything starts from it. A
+ * malformed mount, limit or cleanup step throws a `ResourceDeclarationError`, and a launch that
+ * throws starts nothing.
+ */
 function freezeLaunch(launch: LaunchSnapshot): LaunchSnapshot {
   const profile = snapshotProfile(launch.profile);
   const dimensions = snapshotDimensions(launch.dimensions);
   validateProcessProfile(profile);
   validateDimensions(dimensions);
+  // Each declaration is read once, so what is validated is what is frozen and what later runs.
+  const { mounts, limits, cleanupSteps } = launch;
+  const { environmentRef, restoreFrom } = readEnvironmentDeclarations(launch);
   return Object.freeze({
     mode: launch.mode,
     profile: Object.freeze({
@@ -77,7 +93,25 @@ function freezeLaunch(launch: LaunchSnapshot): LaunchSnapshot {
     }),
     dimensions: Object.freeze(dimensions),
     ...(launch.acceptsInput === undefined ? {} : { acceptsInput: launch.acceptsInput }),
+    ...(mounts === undefined ? {} : { mounts: parseMounts(mounts) }),
+    ...(limits === undefined ? {} : { limits: parseResourceLimits(limits) }),
+    ...(cleanupSteps === undefined ? {} : { cleanupSteps: parseCleanupSteps(cleanupSteps) }),
+    ...(environmentRef === undefined
+      ? {}
+      : { environmentRef: parseEnvironmentRef(environmentRef) }),
+    ...(restoreFrom === undefined ? {} : { restoreFrom: parseCheckpointDescriptor(restoreFrom) }),
   });
+}
+
+/** The declarations a session is built with, left out when the launch made none. */
+function declarationsOf(
+  launch: LaunchSnapshot,
+): Pick<LaunchSnapshot, 'mounts' | 'limits' | 'cleanupSteps'> {
+  return {
+    ...(launch.mounts === undefined ? {} : { mounts: launch.mounts }),
+    ...(launch.limits === undefined ? {} : { limits: launch.limits }),
+    ...(launch.cleanupSteps === undefined ? {} : { cleanupSteps: launch.cleanupSteps }),
+  };
 }
 
 /** Release a process that never started. Its cleanup failing changes nothing the caller can still do. */
@@ -108,6 +142,7 @@ export class TerminalConnection {
   #phase: Phase = 'awaiting-hello';
   #session: Session | undefined;
   #connection: SessionConnection | undefined;
+  #launch: LaunchSnapshot | undefined;
   #queue: Promise<void> = Promise.resolve();
   #received = 0;
   #cancelHandshake: CancelTimer | undefined;
@@ -125,6 +160,15 @@ export class TerminalConnection {
     this.subject = socket.data.subject;
   }
 
+  /**
+   * The frozen launch this connection started its session from, which can carry the process's
+   * environment. It is held while the session lives and reads `undefined` once the session has
+   * closed, and on every path that never created one (CLN-9).
+   */
+  get launch(): LaunchSnapshot | undefined {
+    return this.#launch;
+  }
+
   /** The session this connection hosts, once its `hello` was authorized. */
   get sessionId(): string | undefined {
     return this.#session?.sessionId;
@@ -139,9 +183,13 @@ export class TerminalConnection {
     this.#armExpiry(this.#socket.data.expiresInMilliseconds);
   }
 
-  /** Wait out the principal's lifetime, in steps no timer can mis-handle, then revoke. */
+  /**
+   * Wait out the principal's lifetime, in steps no timer can mis-handle, then revoke. A timer asked
+   * for more than `MAXIMUM_TIMER_DELAY_MILLISECONDS` would fire at once and revoke an attachment the
+   * moment it opened.
+   */
   #armExpiry(remainingMilliseconds: number): void {
-    const step = Math.min(remainingMilliseconds, MAXIMUM_TIMER_MILLISECONDS);
+    const step = Math.min(remainingMilliseconds, MAXIMUM_TIMER_DELAY_MILLISECONDS);
     this.#cancelExpiry = this.#settings.clock.schedule(() => {
       if (remainingMilliseconds > step) this.#armExpiry(remainingMilliseconds - step);
       else void this.revoke();
@@ -212,7 +260,18 @@ export class TerminalConnection {
   }
 
   async #admit(hello: HelloMessage, frame: Uint8Array | string): Promise<void> {
-    const { host } = this.#settings;
+    const { host, recorder } = this.#settings;
+    // The workspace is the host's decision about this subject, made before `authorize` runs and
+    // never taken from the client (IDN-4).
+    let workspaceId: string | undefined;
+    if (recorder !== undefined) {
+      try {
+        workspaceId = recorder.workspaceFor(this.subject);
+      } catch {
+        this.#terminate(TRY_AGAIN_LATER);
+        return;
+      }
+    }
     let authorization;
     try {
       authorization = await host.authorize({
@@ -233,7 +292,7 @@ export class TerminalConnection {
       this.#terminate(closeCodeForDenial(authorization.denial));
       return;
     }
-    await this.#attach(hello, frame, authorization.grant, authorization.launch);
+    await this.#attach(hello, frame, authorization.grant, authorization.launch, workspaceId);
   }
 
   async #attach(
@@ -241,20 +300,38 @@ export class TerminalConnection {
     frame: Uint8Array | string,
     grant: 'read-only' | 'interactive',
     requested: LaunchSnapshot,
+    workspaceId: string | undefined,
   ): Promise<void> {
-    const { createProcess, clock, limits, slotFor } = this.#settings;
+    const { createProcess, clock, limits, slotFor, recorder } = this.#settings;
     let launch: LaunchSnapshot;
-    let hosted: ReturnType<CreateProcess>;
     try {
       launch = freezeLaunch(requested);
-      hosted = createProcess(launch);
     } catch {
       this.#terminate(INTERNAL_ERROR);
       return;
     }
-    let admission;
+    // The host accepts the environment before anything exists to undo: no process, slot or record.
+    const refusal = await this.#checkEnvironment(launch);
+    if (refusal !== undefined) {
+      this.#terminate(refusal);
+      return;
+    }
+    // The client may have left, or the lifetime may have ended, while the host verified.
+    if (this.#hasLeft()) return;
+    let hosted: ReturnType<CreateProcess>;
     try {
-      admission = slotFor(this.subject).create({
+      this.#launch = launch;
+      hosted = createProcess(launch);
+    } catch {
+      this.#launch = undefined;
+      this.#terminate(INTERNAL_ERROR);
+      return;
+    }
+    let admission;
+    let slot: SessionSlot;
+    try {
+      slot = slotFor(this.subject);
+      admission = slot.create({
         sessionId: hello.sessionId,
         profile: { profileId: this.#socket.data.profileId },
         dimensions: launch.dimensions,
@@ -262,19 +339,46 @@ export class TerminalConnection {
         sources: hosted.sources,
         backend: hosted.backend,
         budgets: limits.budgets,
+        ...declarationsOf(launch),
       });
     } catch {
+      this.#launch = undefined;
       await releaseUnstarted(hosted);
       this.#terminate(INTERNAL_ERROR);
       return;
     }
     if (!admission.accepted) {
+      this.#launch = undefined;
       await releaseUnstarted(hosted);
       this.#terminate(closeCodeForSlotRefusal(admission.reason));
       return;
     }
     const { session } = admission;
     this.#session = session;
+    // The frozen launch is held only as long as the session lives: it can carry the environment,
+    // and nothing after the close reads it (CLN-9). Registered first, so it runs before any waiter.
+    void session.closed.then(() => this.#dropLaunch());
+    if (recorder !== undefined && workspaceId !== undefined) {
+      // The slot is held from here to the final record, and the backend starts only once the
+      // `started` record is durable. A `begin` that was refused or failed leaves the session to be
+      // disposed with no `closed` record (PER-4).
+      const recording = recorder.open(
+        slot,
+        recorder.keyFor(workspaceId, this.subject, hello.sessionId),
+        session,
+      );
+      const outcome = await recording.begin({
+        mode: launch.mode,
+        profileId: this.#socket.data.profileId,
+        dimensions: launch.dimensions,
+        grant,
+        environmentRef: launch.environmentRef,
+      });
+      if (outcome !== 'recorded') {
+        this.#terminate(outcome === 'exists' ? POLICY_VIOLATION : TRY_AGAIN_LATER);
+        return;
+      }
+    }
     let connection: SessionConnection;
     try {
       connection = new SessionConnection({
@@ -288,6 +392,10 @@ export class TerminalConnection {
       this.#terminate(INTERNAL_ERROR);
       return;
     }
+    // A launch the backend cannot honor fails before the client attaches, so the client is told
+    // `unsupported-runtime` by name and the backend is never started (MNT-5, RES-4). A supported
+    // launch starts after the attachment, as before.
+    if (session.unsupportedLaunch) await session.start();
     // A client that left while the process was being made has nothing to attach to.
     if (this.#phase === 'closed') {
       await session.dispose();
@@ -306,6 +414,27 @@ export class TerminalConnection {
     this.#schedulePing();
     void hosted.reportExitTo(session).catch(() => undefined);
     void session.closed.then(() => this.#finish());
+  }
+
+  /**
+   * Decide whether the launch's environment may start: the close code that refuses it, or
+   * `undefined` to go on. A restore under a different or missing ref is a refusal before the host is
+   * asked. Only an answer of exactly `true` accepts; a throw means the host could not decide.
+   */
+  async #checkEnvironment(launch: LaunchSnapshot): Promise<number | undefined> {
+    const decision = await admitEnvironment(launch, this.#settings.verifyEnvironment);
+    if (decision.admitted) return undefined;
+    if (decision.refusal === 'no-verifier') return INTERNAL_ERROR;
+    return decision.refusal === 'unavailable' ? TRY_AGAIN_LATER : POLICY_VIOLATION;
+  }
+
+  /** Whether the connection ended, read fresh: a host call that was awaited may have let it end. */
+  #hasLeft(): boolean {
+    return this.#phase === 'closed';
+  }
+
+  #dropLaunch(): void {
+    this.#launch = undefined;
   }
 
   /** Put a frame on the socket, failing loudly when the socket cannot take it so the session fails closed. */

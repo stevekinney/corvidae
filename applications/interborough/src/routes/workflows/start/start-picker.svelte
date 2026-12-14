@@ -87,7 +87,7 @@
       {/snippet}
     </EmptyState>
   {:else}
-    <div class="ib-run-picker__field">
+    <div class="ib-run-picker__form">
       <Select
         id={FIELD_ID}
         label={copy.fieldLabel}
@@ -97,10 +97,10 @@
         bind:value={chosen}
         onValueChange={() => (error = undefined)}
       />
-    </div>
-    <div class="ib-run-picker__actions">
-      <Button variant="secondary" href={router.href('/runs')} label={copy.cancel} />
-      <Button variant="primary" onclick={proceed} label={copy.continue} />
+      <div class="ib-run-picker__actions">
+        <Button variant="secondary" href={router.href('/runs')} label={copy.cancel} />
+        <Button variant="primary" onclick={proceed} label={copy.continue} />
+      </div>
     </div>
   {/if}
 </article>
@@ -111,14 +111,21 @@
     flex-direction: column;
     gap: var(--cinder-space-6);
     min-width: 0;
+    inline-size: 100%;
   }
 
-  .ib-run-picker__field {
-    max-inline-size: 24rem;
+  /* The form keeps Cinder's reading width on the page's left edge, like the other single-column
+     forms, and its actions sit at the inline end. */
+  .ib-run-picker__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-6);
+    max-inline-size: 48rem;
   }
 
   .ib-run-picker__actions {
     display: flex;
+    justify-content: flex-end;
     gap: var(--cinder-space-2);
   }
 

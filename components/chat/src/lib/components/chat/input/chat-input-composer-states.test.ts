@@ -257,9 +257,7 @@ describe('the offline drawer (C5)', () => {
     await tick();
 
     const drawer = container.querySelector<HTMLElement>('[data-chat-composer-drawer="offline"]')!;
-    expect(drawer.textContent).toContain(
-      'Your draft is saved here, and Send comes back when you reconnect.',
-    );
+    expect(drawer.textContent).toContain('Draft saved here. Send comes back when you reconnect.');
     expect(drawer.textContent).not.toMatch(/offline/i);
     // The drawer sits above the box, outside the text column.
     const form = container.querySelector('form.chat-input')!;

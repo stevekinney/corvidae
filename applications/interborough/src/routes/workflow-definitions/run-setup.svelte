@@ -225,7 +225,7 @@
   {scheduling
     ? copy.scheduleVerb
     : copy.runVerb}{' '}{#if identity.titled}{identity.name}{' '}{/if}<code
-    class="ib-identifier"
+    class={identity.titled ? 'ib-identifier ib-run-setup__slug' : 'ib-identifier'}
     data-testid="run-setup-identifier">{type}</code
   >
 {/snippet}
@@ -320,5 +320,23 @@
     gap: var(--cinder-space-6);
     block-size: 100%;
     min-width: 0;
+  }
+
+  /* The identifier beside a workflow's title is a reference, not a second heading: small, muted,
+   * on its own line under the words. A workflow with no title is named by it, at heading size. */
+  .ib-run-setup__slug {
+    display: block;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+    line-height: var(--cinder-leading-normal);
+    overflow-wrap: anywhere;
+  }
+
+  /* A phone's setup is short of height: tighter gaps keep every field's help text above the bar. */
+  @media (width < 640px) {
+    .ib-run-setup {
+      gap: var(--cinder-space-4);
+    }
   }
 </style>

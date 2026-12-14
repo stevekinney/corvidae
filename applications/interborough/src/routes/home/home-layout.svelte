@@ -219,7 +219,7 @@
     .ib-home__columns:not(:has(.ib-home__main > div > :global(*))) .ib-home__aside {
       inline-size: 100%;
       max-inline-size: var(--cinder-content-width-reading);
-      justify-self: center;
+      justify-self: start;
     }
 
     /* When both lists have loaded, the final section in each column takes its remaining height.

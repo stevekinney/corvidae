@@ -109,17 +109,12 @@ test.describe('Settings › MCP on a touch phone', () => {
       const banner = page.getByTestId('settings-restart-summary');
       await expect(section).toHaveText('MCP');
       await expect(banner).toBeVisible();
+      // On a phone the notice is the compact disclosure, which draws no sticky cover above itself:
+      // the Section selector clears it when the notice starts at or below the selector's bottom.
       const coverSeparation = await banner.evaluate((element) => {
         const select = document.querySelector('#weft-settings-section');
         if (!select) throw new Error('The Settings Section selector is missing.');
-        const cover = getComputedStyle(element, '::before');
-        const border = getComputedStyle(element);
-        const coverTop =
-          element.getBoundingClientRect().bottom -
-          Number.parseFloat(border.borderBottomWidth) -
-          Number.parseFloat(cover.insetBlockEnd) -
-          Number.parseFloat(cover.blockSize);
-        return coverTop - select.getBoundingClientRect().bottom;
+        return element.getBoundingClientRect().top - select.getBoundingClientRect().bottom;
       });
       expect(coverSeparation).toBeGreaterThanOrEqual(-0.5);
       if (width === 375) {

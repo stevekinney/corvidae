@@ -352,6 +352,12 @@ const deliverySummarySchema = z.object({
     })
     .nullable()
     .describe('How the attempt made last ended; `null` before the first.'),
+  nextAttemptAt: z
+    .number()
+    .nullable()
+    .describe(
+      'Epoch milliseconds the next attempt is due, while a `pending` delivery waits out its backoff after a failed attempt; `null` otherwise.',
+    ),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
@@ -474,6 +480,7 @@ function deliverySummaryViewOf(
             status: last.status ?? null,
             error: last.error ?? null,
           },
+    nextAttemptAt: delivery.nextAttemptAt ?? null,
     createdAt: delivery.createdAt,
     updatedAt: delivery.updatedAt,
   };

@@ -14,7 +14,7 @@ import {
 import { readJsonFile } from './lib/read-json-file.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const packageRoot = resolve(scriptDirectory, '../../../components/cinder');
+const packageRoot = resolve(scriptDirectory, '../../../components/core');
 const packageJsonPath = join(packageRoot, 'package.json');
 const virtualListRoot = join(packageRoot, 'src', 'components', 'virtual-list');
 const fixedVirtualWindowFile = join(packageRoot, 'src', 'utilities', 'fixed-virtual-window.ts');
@@ -26,7 +26,7 @@ function isRelativeSpecifier(specifier: string): boolean {
 
 type PackageManifest = { dependencies?: Record<string, string> };
 
-/** Reads `components/cinder/package.json`'s `dependencies` keys. */
+/** Reads `components/core/package.json`'s `dependencies` keys. */
 export async function loadDeclaredDependencyNames(
   manifestPath: string = packageJsonPath,
 ): Promise<Set<string>> {
@@ -43,6 +43,8 @@ export async function collectScanTargets(): Promise<string[]> {
   const glob = new Glob('**/*.{ts,svelte}');
   for await (const relativePath of glob.scan({ cwd: virtualListRoot })) {
     if (relativePath === SELF_TEST_RELATIVE_PATH) continue;
+    // The component's documentation examples import the package itself; they are not engine source.
+    if (relativePath.startsWith('examples/')) continue;
     files.push(join(virtualListRoot, relativePath));
   }
   files.push(fixedVirtualWindowFile);

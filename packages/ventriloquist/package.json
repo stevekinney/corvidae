@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./conformance": "./src/conformance.ts",
     "./bun": "./src/bun/index.ts",
     "./websocket": "./src/websocket/index.ts"
   },

@@ -27,7 +27,7 @@ const interactiveBehaviors = {
     await expect(page.getByRole('dialog')).toContainText('New file');
   },
   'confirm-dialog': async (page) => {
-    await page.getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('button', { name: 'Delete item', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('Delete item?');
   },
   drawer: async (page) => {

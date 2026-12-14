@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Runner, RunnerOptions, RunnerResult } from './chef/process-runner.ts';
 import {
+  backgroundCommand,
   decideRoute,
   DROP_CAPABILITIES,
   launchCommand,
@@ -30,6 +31,19 @@ import {
   type SpriteLaneContext,
   type SpriteLaneOptions,
 } from './sprite-lane.ts';
+
+describe('backgroundCommand', () => {
+  it('pins the resolved commit, drops --background, and keeps stage arguments as given', () => {
+    expect(
+      backgroundCommand(
+        ['--stage', 'validate', '--background', '--commit', 'abc1234', '--', '--background', 'x y'],
+        'f'.repeat(40),
+      ),
+    ).toBe(
+      `'bun' 'scripts/sprite-lane.ts' '--commit' '${'f'.repeat(40)}' '--stage' 'validate' '--' '--background' 'x y'`,
+    );
+  });
+});
 
 const repositoryRoot = join(import.meta.dir, '..');
 const rootScripts = (

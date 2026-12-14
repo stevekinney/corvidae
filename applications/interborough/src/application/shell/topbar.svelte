@@ -58,7 +58,13 @@
 <!-- A page below a top-level one has a parent, which the trail offers as a back link on a phone
      (design row 06m: "‹ Chat", "‹ Health"). That link takes the menu button's place there
      (`data-nested`), so the title keeps the room: the menu is one step back, on the list. -->
-<header class="weft-shell-topbar" data-nested={trail.length > 1 ? '' : undefined}>
+<!-- A page that names itself with a switcher (an open chat) gives that title the room on a phone:
+     the search icon, the lowest-priority icon, moves into the quick settings menu (`data-titled`). -->
+<header
+  class="weft-shell-topbar"
+  data-nested={trail.length > 1 ? '' : undefined}
+  data-titled={trail.at(-1)?.popover === undefined ? undefined : ''}
+>
   {#if shell?.mode === 'drawer'}
     <Button
       variant="ghost"
@@ -91,5 +97,9 @@
 
   <NotificationBell store={notifications} />
 
-  <QuickSettings {theme} {layout} />
+  <QuickSettings
+    {theme}
+    {layout}
+    onSearch={trail.at(-1)?.popover === undefined ? undefined : () => (paletteOpen = true)}
+  />
 </header>

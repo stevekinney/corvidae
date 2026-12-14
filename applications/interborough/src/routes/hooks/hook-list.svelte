@@ -22,6 +22,7 @@
   import {
     Banner,
     Button,
+    EdgeToEdgeList,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -207,6 +208,7 @@
       <PageHeader
         title={VIEW_COPY.hooks.label}
         description={nothingYet ? copy.subtitleShort : copy.subtitle}
+        narrowActions="beside-status"
         headingLevel={1}
         error={failedFirstLoad}
         createAction={{
@@ -299,7 +301,9 @@
             {#snippet icon()}<Search aria-hidden="true" />{/snippet}
           </EmptyState>
         {:else}
-          <HookRows hooks={visible} />
+          <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
+            <HookRows hooks={visible} />
+          </EdgeToEdgeList>
         {/if}
       {/if}
     </StaleRegion>
@@ -326,5 +330,21 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     white-space: nowrap;
+  }
+  @media (width < 640px) {
+    .ib-hooks__controls {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--cinder-space-2);
+    }
+
+    /* The count captions the list: on the page's leading edge, directly over the first row. */
+    .ib-hooks__count {
+      align-self: flex-start;
+    }
+
+    .ib-hooks__controls {
+      margin-block-end: calc(-1 * var(--cinder-space-2));
+    }
   }
 </style>

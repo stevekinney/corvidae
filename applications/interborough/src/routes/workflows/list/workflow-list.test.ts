@@ -195,15 +195,16 @@ describe('WorkflowList', () => {
       activatedAt: 1,
     });
 
-    const { findAllByText } = render(WorkflowListHarness, {
+    const { findAllByText, queryByText } = render(WorkflowListHarness, {
       props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
     });
 
     // order-processing: rev-current matches the (shared) scripted pointer,
     // rev-old does not; payment-failing's two pinned rows both differ from
     // it; the legacy row carries no revision and so gets no badge.
-    expect(await findAllByText('Differs from active')).toHaveLength(3);
-    expect(await findAllByText('Active')).toHaveLength(1);
+    expect(await findAllByText('Differs')).toHaveLength(3);
+    // A matching row draws no "Active" badge of its own.
+    expect(queryByText('Active')).toBeNull();
     const activeCalls = fetchScript.calls.filter(
       (call) => typeof call.init?.body === 'string' && call.init.body.includes('active.get'),
     );

@@ -511,6 +511,8 @@ for (const width of [1280, 768, 375, 320]) {
 for (const width of [1280, 768, 375, 320]) {
   test.describe(`turn outcome anchor, at the end of a short transcript, at ${String(width)}px`, () => {
     test.use({ viewport: { width, height: 900 } });
+    // The end edge fades over 1.5rem, and over 0.5rem on a phone (a chat 480px wide or less).
+    const fade = width <= 480 ? 8 : 24;
 
     for (const kind of ['stopped', 'failed', 'empty'] as const) {
       test(`the ${kind} outcome's controls rest clear of the fading end edge`, async ({ page }) => {
@@ -527,8 +529,8 @@ for (const width of [1280, 768, 375, 320]) {
           timeline,
           control: chat.getByRole('button', { name: CONTROL_OF[kind] }),
         });
-        // The end edge fades over 1.5rem; the last row's controls end above it.
-        expect(m.timeline.bottom - m.control.bottom).toBeGreaterThanOrEqual(24 - TOLERANCE);
+        // The last row's controls end above the fade.
+        expect(m.timeline.bottom - m.control.bottom).toBeGreaterThanOrEqual(fade - TOLERANCE);
       });
 
       test(`a refusal of the ${kind} outcome's control is scrolled into view, above the fade`, async ({
@@ -556,7 +558,7 @@ for (const width of [1280, 768, 375, 320]) {
             const { box, edge } = await measure(page, { box: line, edge: timeline });
             return edge.bottom - box.bottom;
           })
-          .toBeGreaterThanOrEqual(24 - TOLERANCE);
+          .toBeGreaterThanOrEqual(fade - TOLERANCE);
         // And the line is not above the transcript's start either: it is in view.
         const seen = await measure(page, { box: line, edge: timeline });
         expect(seen.box.top).toBeGreaterThanOrEqual(seen.edge.top - TOLERANCE);

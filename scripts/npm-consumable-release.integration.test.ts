@@ -1,0 +1,63 @@
+import { expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+
+const repository = join(import.meta.dir, '..');
+const markdownVersion = '0.8.0';
+const fixtureVersion = '0.0.0';
+
+async function run(command: string[]): Promise<void> {
+  const result = await runWithHangGuard(command, { cwd: repository });
+  if (!result.success) {
+    throw new Error(
+      `${command.join(' ')} failed (${result.exitCode}):\n${result.stderr.toString()}\n${result.stdout.toString()}`,
+    );
+  }
+}
+
+async function exercisePackedConsumers() {
+  const output = await mkdtemp(join(tmpdir(), 'corvidae-consumer-tarballs-'));
+  try {
+    await run([
+      'bun',
+      'scripts/pack-cinder-release.ts',
+      '--package',
+      'cinder',
+      '--version',
+      fixtureVersion,
+      '--markdown-version',
+      markdownVersion,
+      '--outdir',
+      output,
+    ]);
+    await run([
+      'bun',
+      'scripts/pack-agent-library-release.ts',
+      '--package',
+      'armorer',
+      '--version',
+      fixtureVersion,
+      '--outdir',
+      output,
+    ]);
+    return await runWithHangGuard(
+      [
+        'bun',
+        'scripts/verify-consumable-release-set.ts',
+        join(output, `lostgradient-cinder-${fixtureVersion}.tgz`),
+        join(output, `armorer-${fixtureVersion}.tgz`),
+      ],
+      { cwd: repository },
+    );
+  } finally {
+    await rm(output, { recursive: true, force: true });
+  }
+}
+
+const result = await exercisePackedConsumers();
+test('the Cinder and Armorer tarballs work in isolated Worker and local host consumers', () => {
+  expect(result.exitCode, `${result.stderr.toString()}\n${result.stdout.toString()}`).toBe(0);
+});

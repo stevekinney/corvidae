@@ -1,0 +1,18 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  .cinder-edge-to-edge-list {
+    min-width: 0;
+  }
+
+  /* On a phone the list runs edge to edge: its hairlines reach both sides of the screen, while a
+   * DataList's rows, group headers and insertion strip and a Skeleton list placeholder keep their
+   * content on the page's gutter. */
+  @media (width < 640px) {
+    .cinder-edge-to-edge-list {
+      /* @runtime-state */
+      --cinder-data-list-inline-inset: var(--_cinder-edge-to-edge-list-gutter);
+
+      margin-inline: calc(-1 * var(--_cinder-edge-to-edge-list-gutter));
+    }
+  }
+}

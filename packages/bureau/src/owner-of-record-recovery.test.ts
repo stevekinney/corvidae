@@ -3,7 +3,10 @@ import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
+import { createMemoryAssetStorage } from './assets/storage';
 import { createBureau } from './create-bureau';
+import { createBureauHandler } from './http/create-bureau-handler';
+import { authentication, rpc } from './http/management/management-fixtures.test-support';
 import { waitForCondition } from './test';
 import type { AgentDefinitions } from './agent-catalog';
 import { startTaskFrom } from './test/task-start-request.ts';
@@ -20,8 +23,10 @@ function nextTool() {
 
 async function crashAndRecover(principal: string | undefined) {
   const database = createSqliteStorageFixture();
+  const bureauId = 'owner-recovery-test';
   let reachedStepOne = false;
   const crashed = await createBureau<AgentDefinitions>({
+    id: bureauId,
     agents: {
       default: createAgent({
         generate: async ({ step }) => {
@@ -46,6 +51,7 @@ async function crashAndRecover(principal: string | undefined) {
   await waitForCondition(() => reachedStepOne, 'the first process never reached step one');
   // The first process is deliberately not disposed: it stands in for a crash.
   const recovered = await createBureau<AgentDefinitions>({
+    id: bureauId,
     agents: {
       default: createAgent({
         generate: async ({ step }) => ({ content: `recovered ${step}`, toolCalls: [] }),
@@ -54,6 +60,7 @@ async function crashAndRecover(principal: string | undefined) {
       }),
     },
     storage: database.open(),
+    assets: { storage: createMemoryAssetStorage() },
     durable: true,
     durableOwnership: { ownership: 'none' },
   });
@@ -73,11 +80,25 @@ async function crashAndRecover(principal: string | undefined) {
 }
 
 describe('a run recovered after a restart (COR-718)', () => {
-  it('keeps its owner, and records recovery as the actor, once', async () => {
+  it('projects the recovered task for its stored owner and records recovery as the actor once', async () => {
     const { run, recovered, cleanup } = await crashAndRecover('api-key:alice');
     try {
       expect(await recovered.ownerOf({ kind: 'run', id: run.id })).toBe('api-key:alice');
       expect(recovered.tasks.detail(run.id)?.principal).toBe('api-key:alice');
+
+      const workflow = await recovered.tasks.wait(run.id);
+      expect(workflow?.status).toBe('completed');
+
+      const handler = createBureauHandler(recovered, { authentication });
+      const ownerView = await rpc(handler, 'bureau.tasks.get', { taskId: run.id }, 'alice-key');
+      expect(ownerView.result).toMatchObject({
+        id: run.id,
+        owner: 'api-key:alice',
+        status: 'completed',
+      });
+      const otherView = await rpc(handler, 'bureau.tasks.get', { taskId: run.id }, 'bob-key');
+      expect(otherView.error?.data?.httpStatus).toBe(404);
+
       await waitForCondition(async () => {
         const entries = await recovered.internals.auditTrail?.query({
           runId: run.id,

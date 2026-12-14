@@ -279,7 +279,7 @@ test.each([
 });
 
 const changing = 'segmented-control';
-const componentPath = (name: string) => `components/cinder/src/components/${name}/${name}.svelte`;
+const componentPath = (name: string) => `components/core/src/components/${name}/${name}.svelte`;
 const declarations = 'testing/browser-fixtures/src/app-fixture-declarations.ts';
 const packageDeclarations = 'components/chat/browser/fixture-declarations.ts';
 
@@ -291,19 +291,21 @@ function planStructuralChange(
   mixed: boolean,
   components: string,
   absentSource?: string,
+  /** Exact renames in the diff: both sides are listed as changed, as `--no-renames` does. */
+  moves: readonly (readonly [string, string])[] = [],
+  /** Whether the segmented control is also edited, or only the moves change. */
+  edited = true,
 ) {
   const changed = [
-    absentSource === undefined ? componentPath(changing) : fixturePath,
+    ...(edited ? [absentSource === undefined ? componentPath(changing) : fixturePath] : []),
     ...(mixed ? [componentPath('button')] : []),
+    ...moves.flat(),
   ];
   return planFixtureComparison(
     beforeSha,
     afterSha,
     components,
-    {
-      fixture_slugs: [...(added ? [changing] : []), ...(mixed ? ['button'] : [])],
-      full_run_rules: [],
-    },
+    { full_run_rules: [] },
     ([program, subcommand, ...args], options) => {
       expect(program).toBe('git');
       const revision = args.at(-1);
@@ -348,7 +350,9 @@ function planStructuralChange(
           break;
         case 'diff':
           expect(args.slice(-2)).toEqual([beforeSha, afterSha]);
-          stdout = changed.join('\0');
+          stdout = args.includes('--name-status')
+            ? moves.map(([source, destination]) => `R100\0${source}\0${destination}\0`).join('')
+            : changed.join('\0');
           break;
         default:
           throw new Error(`Unexpected Git read ${subcommand}`);
@@ -413,6 +417,29 @@ test('refuses a malformed default fixture instead of treating it as absent', () 
   expect(() => planStructuralChange(false, false, changing, 'export default 42;')).toThrow(
     'non-literal default export',
   );
+});
+
+// A button file exactly renamed inside its own component: both sides are listed as changed.
+const buttonMove = [
+  componentPath('button'),
+  componentPath('button').replace('.svelte', '-moved.svelte'),
+] as const;
+
+test('a mixed exact move and edit selects exactly the edited component', () => {
+  const selected = planStructuralChange(true, false, changing, undefined, [buttonMove]);
+  expect(selected.fixtureComponentSlugs).toEqual([changing]);
+  expect(selected.changedInterfacePaths).toEqual([componentPath(changing)]);
+  // The moved component is no witness of this change: selecting it too is outside the plan.
+  expect(() =>
+    planStructuralChange(true, false, `button,${changing}`, undefined, [buttonMove]),
+  ).toThrow('outside the evidence plan');
+});
+
+test('a pure exact move needs no fixture slug', () => {
+  // Any registered selection is allowed: nothing changed but the move, so no slug is required.
+  const planned = planStructuralChange(true, false, 'button', undefined, [buttonMove], false);
+  expect(planned.changedInterfacePaths).toEqual([]);
+  expect(planned.fixtureComponentSlugs).toEqual(['button']);
 });
 
 test('refuses an unregistered selector and an omitted required component', () => {

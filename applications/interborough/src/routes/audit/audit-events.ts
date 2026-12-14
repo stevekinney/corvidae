@@ -39,6 +39,8 @@ export interface AuditLookups {
   readonly tools: ReadonlyMap<string, AuditTool>;
   /** What an agent is called where a person reads it. */
   readonly agentName: (identifier: string) => string;
+  /** Each hook's name by hook identifier, for the hooks that have one. */
+  readonly hookNames?: ReadonlyMap<string, string>;
 }
 
 /** A tool as the catalog names it for a person. */
@@ -246,6 +248,36 @@ function resourceName(resource: string, lookups: AuditLookups): string {
   return resource;
 }
 
+/** The identifier of the hook a record is about: its detail's, or the one its resource names. */
+function hookIdOf(record: AuditRecord): string {
+  return text(record, 'hookId') ?? record.resource.replace(/^hook:/, '');
+}
+
+/** A hook by its name once the hooks are read, and by its identifier until then or when it has none. */
+function hookTarget(record: AuditRecord, lookups: AuditLookups): string {
+  const identifier = text(record, 'hookId') ?? record.resource;
+  return lookups.hookNames?.get(hookIdOf(record)) ?? identifier;
+}
+
+/**
+ * What a settings change was about: the settings it changed, named in words ("Retention audit"),
+ * so rows of the same event tell apart. The Bureau records the dotted keys; a record that names
+ * none is about the resource it was written to.
+ */
+function settingsTarget(record: AuditRecord): string {
+  const keys = (text(record, 'keys') ?? '')
+    .split(',')
+    .map((key) => key.trim())
+    .filter((key) => key !== '');
+  if (keys.length === 0) return record.resource;
+  const names = keys.map((key) =>
+    humanizeIdentifier(key.replaceAll('.', ' '), { casing: 'sentence' }),
+  );
+  return names.length <= 2
+    ? names.join(', ')
+    : `${names.slice(0, 2).join(', ')} and ${String(names.length - 2)} more`;
+}
+
 function wordingOf(
   record: AuditRecord,
   lookups: AuditLookups,
@@ -394,7 +426,7 @@ function wordingOf(
     case 'hook.updated':
       return {
         action: record.type === 'hook.created' ? copy.createdHook : copy.editedHook,
-        target: text(record, 'hookId') ?? record.resource,
+        target: hookTarget(record, lookups),
       };
     case 'session.deleted': {
       const title = text(record, 'title');
@@ -426,9 +458,9 @@ function wordingOf(
         target: text(record, 'sourceId') ?? record.resource,
       };
     case 'settings.changed':
-      return { action: copy.changedSettings, target: record.resource };
+      return { action: copy.changedSettings, target: settingsTarget(record) };
     case 'webhook.delivery.exhausted':
-      return { action: copy.webhookGaveUp, target: text(record, 'hookId') ?? record.resource };
+      return { action: copy.webhookGaveUp, target: hookTarget(record, lookups) };
     default:
       return undefined;
   }
@@ -517,6 +549,8 @@ export interface AuditLookupRequests {
   readonly sessionIds: readonly string[];
   readonly reviewIds: readonly string[];
   readonly scheduleIds: readonly string[];
+  /** The hooks the records are about, whose names the targets say in place of their identifiers. */
+  readonly hookIds: readonly string[];
   readonly memories: readonly { readonly agent: string; readonly id: string }[];
 }
 
@@ -525,9 +559,17 @@ export function lookupRequestsFor(records: readonly AuditRecord[]): AuditLookupR
   const sessionIds = new Set<string>();
   const reviewIds = new Set<string>();
   const scheduleIds = new Set<string>();
+  const hookIds = new Set<string>();
   const memories = new Map<string, { agent: string; id: string }>();
   for (const record of records) {
     if (!AUDIT_EVENT_KINDS.has(record.type)) continue;
+    if (
+      record.type === 'hook.created' ||
+      record.type === 'hook.updated' ||
+      record.type === 'webhook.delivery.exhausted'
+    ) {
+      hookIds.add(hookIdOf(record));
+    }
     const sessionId = text(record, 'sessionId');
     if (sessionId !== undefined && record.type !== 'schedule.fired') sessionIds.add(sessionId);
     if (
@@ -551,6 +593,7 @@ export function lookupRequestsFor(records: readonly AuditRecord[]): AuditLookupR
     sessionIds: [...sessionIds],
     reviewIds: [...reviewIds],
     scheduleIds: [...scheduleIds],
+    hookIds: [...hookIds],
     memories: [...memories.values()],
   };
 }

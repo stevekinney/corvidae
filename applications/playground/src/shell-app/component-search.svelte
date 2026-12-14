@@ -16,6 +16,7 @@
   import {
     COMPONENT_SEARCH_LABEL,
     COMPONENT_SEARCH_LISTENING_ATTRIBUTE,
+    COMPONENT_SEARCH_PENDING_ATTRIBUTE,
     COMPONENT_SEARCH_TRIGGER_ATTRIBUTE,
     isComponentSearchShortcut,
   } from './component-search-shortcut.ts';
@@ -105,14 +106,17 @@
 
   /*
    * Runs after the listener effect above, so the attribute only ever appears
-   * while the listener is attached. It tells the landing entry's pre-hydration
-   * listener that this one now owns the shortcut: that listener keeps handling
-   * presses until then, so none falls between hydration and this attaching.
+   * while the listener is attached. Consume an activation that arrived while
+   * the static trigger was visible and the shell was still loading.
    */
   $effect(() => {
     const trigger = triggerButton();
     if (trigger === null) return;
     trigger.setAttribute(COMPONENT_SEARCH_LISTENING_ATTRIBUTE, '');
+    if (trigger.hasAttribute(COMPONENT_SEARCH_PENDING_ATTRIBUTE)) {
+      trigger.removeAttribute(COMPONENT_SEARCH_PENDING_ATTRIBUTE);
+      void openPalette(trigger);
+    }
     return () => trigger.removeAttribute(COMPONENT_SEARCH_LISTENING_ATTRIBUTE);
   });
 </script>

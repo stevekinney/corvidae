@@ -184,9 +184,7 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
       await expect(
         choices.getByRole('radio', { name: 'On a schedule', exact: true }),
       ).not.toBeChecked();
-      await expect(
-        choices.getByText('Starts as soon as you press Start run.', { exact: true }),
-      ).toBeVisible();
+      await expect(choices.getByText(COPY.nowDescription, { exact: true })).toBeVisible();
       const since = setup(page).getByLabel(/^Since/);
       await expect(since).toHaveAttribute('type', 'date');
       await expect(since).toHaveValue('2026-10-23');

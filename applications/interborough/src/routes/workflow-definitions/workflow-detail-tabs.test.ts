@@ -442,6 +442,21 @@ describe('starting a run', () => {
     expect(row.textContent).not.toContain('agent-run,');
     expect(row.querySelector('a')?.getAttribute('href')).toBe('/workflows/digest/runs/agent-run-1');
   });
+
+  test('draws the list with the shared phone-wide class, so its rows reach the screen edges on a phone', async () => {
+    const { container } = open('/workflows/digest', {
+      runs: [runFixture('agent-run-1', 'digest', {})],
+    });
+    const root = await ready(container);
+    await openTab(root, TABS.runs);
+    await waitFor(() => expect(root.querySelector('[data-run="agent-run-1"]')).not.toBeNull());
+    expect(
+      root
+        .querySelector('[data-run="agent-run-1"]')
+        ?.closest('.ib-workflow-runs__list')
+        ?.classList.contains('cinder-edge-to-edge-list'),
+    ).toBe(true);
+  });
 });
 
 describe('the Runs tab of a workflow that cannot be started from the page', () => {

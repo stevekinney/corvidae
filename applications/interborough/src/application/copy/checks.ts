@@ -108,10 +108,10 @@ export const CHECKS_COPY = {
   /** "score 0.82": a scorer's score, to two decimals. */
   score: (formatted: string): string => `score ${formatted}`,
   /** "version 3": the part of a check's id after its last "@". */
-  version: (version: string): string => `version ${version}`,
+  version: (version: string): string => `version ${version}`,
   /** A check's choice in the Check chip: its words, then its version. */
   checkOption: (words: string, version: string | undefined): string =>
-    version === undefined ? words : `${words}, version ${version}`,
+    version === undefined ? words : `${words}, version ${version}`,
   rowsLabel: 'Check results',
   loading: 'Loading checks',
   /** The status line under the placeholders when the list is slow to load (row C2-20). */

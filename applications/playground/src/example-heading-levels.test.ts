@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { join } from 'node:path';
+
+import { listExampleFiles } from './example-files.test-support.ts';
 
 /**
  * Examples render inside a documentation page, which owns the page's one `h1` (the component
@@ -8,11 +9,10 @@ import { join } from 'node:path';
  */
 describe('example heading levels', () => {
   it('keeps every example below the page h1', async () => {
-    const examplesRoot = join(import.meta.dirname, 'examples');
     const offenders: string[] = [];
-    for await (const path of new Bun.Glob('**/*.example.svelte').scan({ cwd: examplesRoot })) {
-      const source = await Bun.file(join(examplesRoot, path)).text();
-      if (/<h1\b/i.test(source)) offenders.push(path);
+    for (const { path, relativePath } of await listExampleFiles()) {
+      const source = await Bun.file(path).text();
+      if (/<h1\b/i.test(source)) offenders.push(relativePath);
     }
 
     expect(offenders).toEqual([]);
@@ -22,14 +22,13 @@ describe('example heading levels', () => {
     // A `# ` line in an editor's Markdown renders an h1 once the example mounts; the Review
     // Editor's `with-comments` example did. Diff viewers show Markdown as source text, so their
     // `# ` lines never render as headings.
-    const examplesRoot = join(import.meta.dirname, 'examples');
     const sourceOnly = new Set(['diff-viewer']);
     const offenders: string[] = [];
-    for await (const path of new Bun.Glob('**/*.example.svelte').scan({ cwd: examplesRoot })) {
-      if (sourceOnly.has(path.split('/')[0]!)) continue;
-      const source = await Bun.file(join(examplesRoot, path)).text();
+    for (const { component, path, relativePath } of await listExampleFiles()) {
+      if (sourceOnly.has(component)) continue;
+      const source = await Bun.file(path).text();
       // A Markdown h1 starts a line, including the first line of a template literal.
-      if (/(?:^|`)# \S/m.test(source)) offenders.push(path);
+      if (/(?:^|`)# \S/m.test(source)) offenders.push(relativePath);
     }
 
     expect(offenders).toEqual([]);

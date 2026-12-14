@@ -208,6 +208,16 @@ describe('runStatusLine', () => {
     });
   });
 
+  test('a finished run whose refund was denied reads Done, refund not issued, never plain Done (54k, 56p)', () => {
+    const base = { startedAt: STARTED, over: true, now: STARTED + 62_000 } as const;
+
+    expect(runStatusLine({ ...base, status: 'Done', refundNotIssued: true }).word).toBe(
+      'Done, refund not issued',
+    );
+    expect(runStatusLine({ ...base, status: 'Done' }).word).toBe('Done');
+    expect(runStatusLine({ ...base, status: 'Failed', refundNotIssued: true }).word).toBe('Failed');
+  });
+
   test('an attempt that is not checking is read as any other run', () => {
     const line = runStatusLine({
       status: 'Running',

@@ -1,0 +1,13 @@
+# Worktrunk project hooks for Corvidae. Approve them once per machine with
+# `wt config approvals add`; Worktrunk refuses unapproved hooks when it has no terminal to ask on.
+# Automation (chef, Claude Code's WorktreeCreate hook) runs `wt` with `--no-hooks` and calls the
+# same scripts itself: see scripts/worktree/lifecycle.ts.
+
+# Blocking: the checkout is installed when `wt switch --create` returns. It starts no server.
+[pre-start]
+bootstrap = "bun scripts/worktree/bootstrap.ts"
+
+# Stop this checkout's development host, if its Pueue task runs one, before the folder goes away.
+# A host started by hand refuses the removal instead of being ended.
+[pre-remove]
+stop-dev-host = "bun scripts/worktree/dev.ts stop"

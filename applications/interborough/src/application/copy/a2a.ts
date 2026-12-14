@@ -24,7 +24,6 @@ const COUNT_WORDS = [
 export const A2A_COPY = {
   intro:
     'Let other agents and tools call yours over the Agent2Agent protocol. Settings save as you leave a field.',
-  heading: 'Agent2Agent',
   enabled: {
     label: 'Accept A2A calls',
     description: 'Let other agents and tools call your agents over the Agent2Agent protocol.',

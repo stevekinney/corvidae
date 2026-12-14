@@ -19,11 +19,11 @@ import { componentsRootOf } from '../discover-component-directories.ts';
 
 export type { CategoryId, StatusLevel };
 
-const cinderRoot = join(import.meta.dir, '../../../../components/cinder');
+const cinderRoot = join(import.meta.dir, '../../../../components/core');
 
 /** The four packages whose components carry a `<name>.meta.json`. */
 export const COMPONENT_PACKAGE_ROOTS: readonly string[] = [
-  'cinder',
+  'core',
   'chat',
   'editor',
   'terminal',

@@ -183,7 +183,6 @@ test('regular header actions follow their own size tokens', async ({ page }) => 
       return getComputedStyle(probe).height;
     };
     const values = {
-      compact: resolve('--_cinder-compact-control-height'),
       medium: resolve('--cinder-button-height-md'),
       large: resolve('--cinder-button-height-lg'),
     };
@@ -191,8 +190,20 @@ test('regular header actions follow their own size tokens', async ({ page }) => 
     return values;
   });
 
+  // A narrow header raises its compact actions to the small control height, so the compact height
+  // is read where those actions sit, not beside the regular ones.
+  const compactHeight = await compact
+    .getByRole('button', { name: 'Publish' })
+    .evaluate((button) => {
+      const probe = document.createElement('div');
+      button.parentElement!.append(probe);
+      probe.style.height = 'var(--_cinder-compact-control-height)';
+      const height = getComputedStyle(probe).height;
+      probe.remove();
+      return height;
+    });
   for (const label of ['Publish', 'New release', 'More actions']) {
-    await expect(compact.getByRole('button', { name: label })).toHaveCSS('height', heights.compact);
+    await expect(compact.getByRole('button', { name: label })).toHaveCSS('height', compactHeight);
   }
 
   await expect(regular.getByRole('button', { name: 'Publish' })).toHaveCSS('height', heights.large);

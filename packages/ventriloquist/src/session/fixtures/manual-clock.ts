@@ -17,7 +17,8 @@ export class ManualClock implements SessionClock {
     this.#timers = new Map();
   }
 
-  get now(): number {
+  /** The milliseconds `advance` has moved the clock since it was made. */
+  now(): number {
     return this.#now;
   }
 

@@ -73,6 +73,64 @@ function errorCode(error: unknown): string {
   return 'unknown';
 }
 
+/** How a retried request waits and how often it is retried. */
+export type RetryOptions = {
+  /** Retries after the first attempt, a whole number from 0 to 10. Defaults to 3. */
+  readonly maximumRetries?: number;
+  /** Waits before retry number `retry` (1 for the first retry). Tests inject one that resolves at once. */
+  readonly delay?: (retry: number) => Promise<void>;
+};
+
+export type RetryPolicy = {
+  readonly maximumRetries: number;
+  readonly delay: (retry: number) => Promise<void>;
+};
+
+const DEFAULT_MAXIMUM_RETRIES = 3;
+const MAXIMUM_RETRIES_LIMIT = 10;
+
+function backoff(retry: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, Math.min(100 * 2 ** (retry - 1), 2_000));
+  });
+}
+
+export function retryPolicy(options: RetryOptions | undefined): RetryPolicy {
+  const maximumRetries = options?.maximumRetries ?? DEFAULT_MAXIMUM_RETRIES;
+  if (
+    !Number.isInteger(maximumRetries) ||
+    maximumRetries < 0 ||
+    maximumRetries > MAXIMUM_RETRIES_LIMIT
+  ) {
+    throw new TypeError('maximumRetries must be a whole number from 0 to 10.');
+  }
+  return { maximumRetries, delay: options?.delay ?? backoff };
+}
+
+/**
+ * Whether a failure is transient: a network error (any error that is not already an
+ * `ObjectStoreError`), a 5xx, or a 429. A 4xx other than 429 and every error Hoard raised itself
+ * is final.
+ */
+function isTransient(error: unknown): boolean {
+  if (error instanceof ObjectStoreError) {
+    return error.status !== undefined && (error.status === 429 || error.status >= 500);
+  }
+  return true;
+}
+
+/** Run a request whose re-issue is safe, retrying a transient failure up to the policy's limit. */
+export async function retrying<T>(policy: RetryPolicy, run: () => Promise<T>): Promise<T> {
+  for (let retry = 1; ; retry += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (retry > policy.maximumRetries || !isTransient(error)) throw error;
+      await policy.delay(retry);
+    }
+  }
+}
+
 export async function guarded<T>(
   operation: string,
   key: string,

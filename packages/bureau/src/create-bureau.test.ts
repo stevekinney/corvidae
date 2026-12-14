@@ -61,6 +61,7 @@ import {
 } from '@lostgradient/operative';
 import { createMockGenerate as createSequentialGenerate } from '@lostgradient/operative/testing';
 import { discoverSkills, type SkillCatalogRevision } from './skills';
+import { TASK_RECORD_KEY_PREFIX } from './task-registry';
 import {
   type ConditionalTextValueStore,
   MemoryStorage,
@@ -2227,6 +2228,12 @@ describe('createBureau', () => {
             event.verdict === 'monitor',
         ),
       ).toBe(true);
+      await bureau.dispose();
+      const records = textValueStore(database.storage, { disposeUnderlyingStorage: false });
+      const record = await records.get(`${TASK_RECORD_KEY_PREFIX}${runId}`);
+      expect(JSON.parse(record ?? 'null')).toMatchObject({
+        settled: { status: 'completed', answer: { text: 'recovered scheduled fire' } },
+      });
     } finally {
       await bureau?.dispose();
       await database.dispose();
