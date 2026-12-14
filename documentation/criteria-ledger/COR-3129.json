@@ -1,9 +1,9 @@
 {
   "issue": "COR-3129",
   "branch": "cor-3129",
-  "checkedAt": "53d2910d93ac151ce1a7e12d94a41e04545b87d3",
+  "checkedAt": "89bfc98439c81d65a49248737512ddecccc17cca",
   "briefVersion": "9080ff2c471f",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
@@ -37,8 +37,8 @@
     },
     {
       "id": "AC7",
-      "status": "met-on-branch",
-      "evidence": "Responses scenario module added to the operative-openai verifier; run under node and bun against the installed tarballs with Weft replaced by a bundle of workspace Weft source, because published Weft 0.30.1 lacks isUpstreamHttpFailure and attachUpstreamFailure that head Operative imports. The unmodified operative-openai verify command fails on that Weft export, so it is blocked until Weft releases."
+      "status": "not-met",
+      "evidence": "Blocked: the operative-openai verify with Weft from npm fails on Weft 0.30.1, which lacks isUpstreamHttpFailure and attachUpstreamFailure; blocked until Weft publishes a version exporting both. Evidence so far: the Responses scenario module passes under Node and Bun against workspace Weft source."
     },
     {
       "id": "AC8",
