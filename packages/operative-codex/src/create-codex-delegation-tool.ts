@@ -6,6 +6,7 @@ import {
   ChildWorkflowAbortedEvent,
   ChildWorkflowCompletedEvent,
   ChildWorkflowFailedEvent,
+  ChildWorkflowProgressEvent,
   ChildWorkflowStartedEvent,
   isMutableChildRunRegistry,
   type ChildApprovalGate,
@@ -38,6 +39,8 @@ import {
 export interface CreateCodexDelegationToolOptions {
   /** The tool's name. It is also the child's agent name in the registry and in child events. */
   readonly name: string;
+  /** The child’s display name when it differs from the tool name. */
+  readonly childName?: string;
   /** What the tool does, for the model. */
   readonly description?: string | undefined;
   /**
@@ -238,7 +241,8 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
           : AbortSignal.any([context.signal, controller.signal]);
       // A run's execution context names the run and not its agent, so the parent's agent name is
       // left empty, as `dispatchChildRun` leaves it when it is not told.
-      const correlation = { parentAgentName: '', parentRunId, childAgentName: name, childRunId };
+      const childAgentName = options.childName ?? name;
+      const correlation = { parentAgentName: '', parentRunId, childAgentName, childRunId };
       let finished = false;
       const finish = (
         status: 'completed' | 'failed' | 'aborted',
@@ -261,7 +265,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         registry?.register({
           id: childRunId,
           parentId: parentRunId,
-          agentName: name,
+          agentName: childAgentName,
           durable: false,
           abort: (reason) => controller.abort(reason),
         });
@@ -397,9 +401,39 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
           const items: CodexItemSummary[] = [];
           let truncatedItems = 0;
           for await (const event of turn) {
+            if (event.method === 'item/started') {
+              const { item } = event.params;
+              if (options.childName !== undefined && item.type === 'commandExecution') {
+                emitter?.dispatchEvent(
+                  new ChildWorkflowProgressEvent({
+                    parentRunId,
+                    childRunId,
+                    progress: {
+                      message: `Running ${item.command.slice(0, 490)}…`,
+                      checkpoint: { id: item.id },
+                    },
+                  }),
+                );
+              }
+            }
             if (event.method !== 'item/completed') continue;
             const { item } = event.params;
-            context.progress({ message: progressMessageOf(item) });
+            const progress = progressMessageOf(item);
+            context.progress({ message: progress });
+            if (
+              options.childName !== undefined &&
+              (item.type === 'commandExecution' ||
+                item.type === 'fileChange' ||
+                item.type === 'agentMessage')
+            ) {
+              emitter?.dispatchEvent(
+                new ChildWorkflowProgressEvent({
+                  parentRunId,
+                  childRunId,
+                  progress: { message: progress, checkpoint: { id: item.id } },
+                }),
+              );
+            }
             if (items.length < RESULT_ITEM_LIMIT) items.push(summarizeItem(item));
             else truncatedItems += 1;
             if (item.type === 'agentMessage') message = item.text;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { CircleAlert, Info } from '@lostgradient/cinder';
+  import { Badge, CircleAlert, Info } from '@lostgradient/cinder';
 
   import type { ChildRunStatus, MessageNoteInfo } from '../../utilities/types.ts';
 
@@ -15,6 +15,8 @@
     note,
     action,
   }: { note: MessageNoteInfo; action?: Snippet<[note: MessageNoteInfo]> | undefined } = $props();
+
+  let showEarlier = $state(false);
 
   const childRunLabels: Record<ChildRunStatus, string> = {
     running: 'Running',
@@ -66,9 +68,52 @@
 {#if note.kind === 'child-run'}
   <div class="chat-note chat-note--card" data-kind="child-run" data-status={note.status}>
     <span class="chat-note__label">{note.agentName}</span>
-    <span class="chat-note__status">{childRunLabels[note.status]}</span>
+    {#if note.agentName === 'Codex'}
+      <Badge
+        variant={note.status === 'running'
+          ? 'info'
+          : note.status === 'completed'
+            ? 'success'
+            : note.status === 'failed'
+              ? 'danger'
+              : 'neutral'}
+        size="sm">{childRunLabels[note.status]}</Badge
+      >
+    {:else}
+      <span class="chat-note__status">{childRunLabels[note.status]}</span>
+    {/if}
     {#if href !== undefined}
       <a class="chat-note__link" {href} data-chat-note-link>View run</a>
+    {/if}
+    {#if note.activity !== undefined && note.activity.length > 0}
+      <div class="chat-note__activity">
+        {#if note.status === 'running'}
+          {#if note.activity.length > 6 && !showEarlier}
+            <button
+              type="button"
+              class="chat-note__disclosure"
+              onclick={() => (showEarlier = true)}
+            >
+              Show {note.activity.length - 6} earlier steps
+            </button>
+          {/if}
+          <ul>
+            {#each showEarlier ? note.activity : note.activity.slice(-6) as item (item.id)}
+              <li>{item.text}</li>
+            {/each}
+          </ul>
+        {:else}
+          <details>
+            <summary>{note.activity.length} {note.activity.length === 1 ? 'step' : 'steps'}</summary
+            >
+            <ul>
+              {#each note.activity as item (item.id)}
+                <li>{item.text}</li>
+              {/each}
+            </ul>
+          </details>
+        {/if}
+      </div>
     {/if}
   </div>
 {:else}
@@ -110,6 +155,31 @@
 {/if}
 
 <style>
+  .chat-note__activity {
+    flex-basis: 100%;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .chat-note__activity ul {
+    display: grid;
+    gap: var(--cinder-space-1);
+    list-style: none;
+    padding-inline-start: 0;
+    margin-block: var(--cinder-space-2) 0;
+  }
+
+  .chat-note__disclosure {
+    appearance: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    background: transparent;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
   .chat-note {
     display: flex;
     flex-wrap: wrap;

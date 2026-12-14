@@ -293,6 +293,7 @@ export type MessageNoteInfo =
       /** The agent the child runs as. */
       agentName: string;
       status: ChildRunStatus;
+      activity?: readonly { readonly id: string; readonly text: string }[];
       href?: string;
     }
   | {

@@ -60,6 +60,7 @@ import {
   ASSET_PART_EVENT_NAME,
   type AssetPartAnnouncement,
   type AssetPartReference,
+  CHILD_RUN_PROGRESS_EVENT_NAME,
   CHILD_RUN_SETTLED_EVENT_NAME,
   CHILD_RUN_STARTED_EVENT_NAME,
   type ChildRunSettledAnnouncement,
@@ -110,6 +111,7 @@ export const RECORDED = {
   humanWaitParked: 'multiagent.human-wait.parked',
   wakeupScheduled: 'schedule.wakeup',
   childStarted: 'multiagent.child-workflow.started',
+  childProgress: 'multiagent.child-workflow.progress',
   childCompleted: 'multiagent.child-workflow.completed',
   childFailed: 'multiagent.child-workflow.failed',
   childAborted: 'multiagent.child-workflow.aborted',
@@ -317,6 +319,8 @@ export class RunProjector {
         return { events: this.announceWakeup(data) };
       case RECORDED.childStarted:
         return { events: this.announceChildStarted(data) };
+      case RECORDED.childProgress:
+        return { events: this.announceChildProgress(data) };
       case RECORDED.childCompleted:
         return { events: this.announceChildSettled(data, 'completed') };
       case RECORDED.childFailed:
@@ -571,6 +575,21 @@ export class RunProjector {
       durable: data['durable'] === true,
     };
     return [this.liveOnly({ type: EventType.CUSTOM, name: CHILD_RUN_STARTED_EVENT_NAME, value })];
+  }
+
+  private announceChildProgress(data: Record<string, unknown>): Event[] {
+    const childRunId = textOf(data['childRunId']);
+    const progress = record(data['progress']);
+    const message = textOf(progress['message']);
+    const itemId = textOf(record(progress['checkpoint'])['id']);
+    if (childRunId === undefined || message === undefined || itemId === undefined) return [];
+    return [
+      this.liveOnly({
+        type: EventType.CUSTOM,
+        name: CHILD_RUN_PROGRESS_EVENT_NAME,
+        value: { childRunId, itemId, message },
+      }),
+    ];
   }
 
   private announceChildSettled(

@@ -35,6 +35,7 @@ import { identifierPath } from '~/src/lib/identifier-paths.ts';
 export const MEMORY_WRITTEN_EVENT_NAME = 'bureau.memory-written';
 export const WAKEUP_SCHEDULED_EVENT_NAME = 'bureau.wakeup-scheduled';
 export const CHILD_RUN_STARTED_EVENT_NAME = 'bureau.child-run-started';
+export const CHILD_RUN_PROGRESS_EVENT_NAME = 'bureau.child-run-progress';
 export const CHILD_RUN_SETTLED_EVENT_NAME = 'bureau.child-run-settled';
 /** What the Bureau says when a run's step took follow-ups the page sent (B06, row 18k); not a note. */
 export const INPUTS_DELIVERED_EVENT_NAME = 'bureau.inputs-delivered';
@@ -53,6 +54,12 @@ type SettledStatus = Exclude<ChildRunStatus, 'running'>;
 export type NoteAnnouncement =
   | { readonly kind: 'note'; readonly note: MessageNoteInfo; readonly anchor?: string | undefined }
   | {
+      readonly kind: 'child-progress';
+      readonly childRunId: string;
+      readonly itemId: string;
+      readonly message: string;
+    }
+  | {
       readonly kind: 'child-settled';
       readonly childRunId: string;
       readonly status: SettledStatus;
@@ -62,7 +69,9 @@ export type NoteAnnouncement =
 export function noteAnnouncementKey(announcement: NoteAnnouncement): string {
   return announcement.kind === 'note'
     ? `note:${announcement.note.id}`
-    : `settled:${announcement.childRunId}`;
+    : announcement.kind === 'child-progress'
+      ? `progress:${announcement.childRunId}:${announcement.itemId}`
+      : `settled:${announcement.childRunId}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -145,6 +154,14 @@ export function noteAnnouncementOf(
           href: runHref(childRunId),
         },
       };
+    }
+    case CHILD_RUN_PROGRESS_EVENT_NAME: {
+      const childRunId = text(value['childRunId']);
+      const itemId = text(value['itemId']);
+      const message = text(value['message']);
+      if (childRunId === undefined || itemId === undefined || message === undefined)
+        return undefined;
+      return { kind: 'child-progress', childRunId, itemId, message };
     }
     case CHILD_RUN_SETTLED_EVENT_NAME: {
       const childRunId = text(value['childRunId']);
@@ -320,21 +337,29 @@ function putNote(
   return stampNote(conversation, note, placementRowId(conversation, anchor, placement));
 }
 
-function settleChild(
+function updateChild(
   conversation: ConversationHistory,
-  childRunId: string,
-  status: SettledStatus,
+  announcement: Extract<NoteAnnouncement, { kind: 'child-settled' | 'child-progress' }>,
 ): ConversationHistory | undefined {
-  const id = `child:${childRunId}`;
+  const id = `child:${announcement.childRunId}`;
   const rowId = rowHolding(conversation, id);
   const row = rowId === undefined ? undefined : conversation.messages[rowId];
   if (rowId === undefined || row === undefined) return undefined;
   return withNotes(
     conversation,
     rowId,
-    notesOf(row).map((note) =>
-      note.kind === 'child-run' && note.id === id ? { ...note, status } : note,
-    ),
+    notesOf(row).map((note) => {
+      if (note.kind !== 'child-run' || note.id !== id) return note;
+      if (announcement.kind === 'child-settled') return { ...note, status: announcement.status };
+      const activity = note.activity ?? [];
+      const item = { id: announcement.itemId, text: announcement.message };
+      return {
+        ...note,
+        activity: activity.some((entry) => entry.id === item.id)
+          ? activity.map((entry) => (entry.id === item.id ? item : entry))
+          : [...activity, item].slice(-200),
+      };
+    }),
   );
 }
 
@@ -356,7 +381,7 @@ export function placeEventNotes(
     const next =
       announcement.kind === 'note'
         ? putNote(current, announcement.note, announcement.anchor, placement)
-        : settleChild(current, announcement.childRunId, announcement.status);
+        : updateChild(current, announcement);
     if (next === undefined) unplaced.push(announcement);
     else current = next;
   }

@@ -75,6 +75,8 @@ export const CHILD_RUN_STARTED_EVENT_NAME = 'bureau.child-run-started';
  * end. Its `value` is a {@link ChildRunSettledAnnouncement}. A client branches on the name, so it
  * is a one-way door.
  */
+export const CHILD_RUN_PROGRESS_EVENT_NAME = 'bureau.child-run-progress';
+
 export const CHILD_RUN_SETTLED_EVENT_NAME = 'bureau.child-run-settled';
 
 /**
@@ -206,6 +208,7 @@ export function isLiveAnnouncement(event: Event): boolean {
       event.name === INPUTS_DELIVERED_EVENT_NAME ||
       event.name === WAKEUP_SCHEDULED_EVENT_NAME ||
       event.name === CHILD_RUN_STARTED_EVENT_NAME ||
+      event.name === CHILD_RUN_PROGRESS_EVENT_NAME ||
       event.name === CHILD_RUN_SETTLED_EVENT_NAME ||
       event.name === TOOL_GRANT_SETTLED_EVENT_NAME)
   );

@@ -114,6 +114,7 @@ export function createCodexHost(options: CodexHostOptions) {
         const workspace = join(directory, 'workspace');
         const tool = createCodexDelegationTool({
           name: 'delegate',
+          childName: 'Codex',
           directories: { workspace },
           approvals: {
             request: (request) =>
