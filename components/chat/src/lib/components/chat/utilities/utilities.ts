@@ -145,6 +145,7 @@ function isMessageNoteInfo(value: unknown): value is MessageNoteInfo {
         'status' in value &&
         typeof value.status === 'string' &&
         CHILD_RUN_STATUSES.has(value.status) &&
+        isOptionalString('toolCallId' in value ? value.toolCallId : undefined) &&
         (!('billing' in value) ||
           value.billing === undefined ||
           value.billing === 'plan-token' ||

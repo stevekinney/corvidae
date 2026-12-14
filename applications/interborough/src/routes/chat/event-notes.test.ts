@@ -240,6 +240,31 @@ describe('withEventNotes', () => {
     expect([...twice.ids].flatMap((id) => notesOn(twice, id))).toHaveLength(2);
   });
 
+  test('a delegated Codex card stays on the tool call as the parent writes another reply', () => {
+    const withCall = appendToolCall(conversation(), {
+      id: 'delegate-1',
+      name: 'codex:delegate',
+      arguments: {},
+    });
+    const callRowId = withCall.ids.at(-1)!;
+    const reply = appendMessages(withCall, {
+      id: 'a3',
+      role: 'assistant',
+      content: 'Codex finished.',
+    });
+    const started = announced(
+      custom(CHILD_RUN_STARTED_EVENT_NAME, {
+        parentRunId: 'run',
+        childRunId: 'codex1',
+        childAgentName: 'Codex',
+        toolCallId: 'delegate-1',
+      }),
+    );
+    const shown = withEventNotes(reply, [started]);
+    expect(notesOn(shown, callRowId)).toMatchObject([{ agentName: 'Codex', href: '/runs/run' }]);
+    expect(notesOn(shown, 'a3')).toEqual([]);
+  });
+
   test('a pending Codex review decorates only its live child and disappears when decided', () => {
     const started = announced(
       custom(CHILD_RUN_STARTED_EVENT_NAME, {

@@ -78,7 +78,10 @@
       question={reviewTitle(review)}
       source="Codex"
       requestedAt={review.requestedAt}
-      tool={{ name: 'Codex', risk: 'medium' }}
+      tool={{ name: codex.cwd ?? 'the working folder', risk: 'medium' }}
+      toolPrefix={codex.action === 'command'
+        ? 'It wants to run a command in'
+        : 'It wants to change files in'}
       operation={codex.action === 'command'
         ? {
             kind: 'command',

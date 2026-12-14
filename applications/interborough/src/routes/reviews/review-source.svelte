@@ -46,6 +46,7 @@
   const agent = $derived(
     review.kind === 'engine-review' ? undefined : (review.agentName ?? undefined),
   );
+  const codexReview = $derived(review.kind === 'human-wait' && review.child?.protocol === 'codex');
   const runPath = $derived(workflowDetailPath(review.runId));
   const place = $derived.by(() => {
     if (review.kind === 'engine-review') {
@@ -85,7 +86,9 @@
 {:else}
   <p class="ib-review-source" data-testid="review-source">
     {REVIEWS_COPY.source.askedBy}
-    {#if agent !== undefined}
+    {#if codexReview}
+      <a href={router.href('/settings/plugins?plugin=codex')}>Codex</a>
+    {:else if agent !== undefined}
       <a href={router.href(agentPath(agent))}>{agentLabel(displayName(agent), undefined)}</a>
     {:else}
       <span
