@@ -206,7 +206,8 @@ await scenario(
     expect(rejoined).toBe(thread);
     await turn.interrupt();
     expect(methods(await collect(turn)).at(-1)).toBe('turn/completed');
-    expect((await turn.result).status).toBe('interrupted');
+    const { status } = await turn.result;
+    expect(status).toBe('interrupted');
   },
 );
 
