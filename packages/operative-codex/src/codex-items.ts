@@ -54,10 +54,11 @@ export function progressMessageOf(item: ThreadItem): string {
   const summary = summarizeItem(item);
   if ('command' in summary) {
     const outcome = summary.exitCode === null ? summary.status : `exit ${summary.exitCode}`;
-    return clip(`Ran ${summary.command} (${outcome})`, PROGRESS_MESSAGE_LIMIT);
+    return clip(`Ran ${summary.command} → ${outcome}`, PROGRESS_MESSAGE_LIMIT);
   }
   if ('paths' in summary) {
-    return clip(`Changed ${summary.paths.join(', ')} (${summary.status})`, PROGRESS_MESSAGE_LIMIT);
+    const verb = summary.status === 'completed' ? 'Edited' : 'Couldn’t edit';
+    return clip(`${verb} ${summary.paths.join(', ')}`, PROGRESS_MESSAGE_LIMIT);
   }
   if (item.type === 'agentMessage') return clip(item.text, PROGRESS_MESSAGE_LIMIT);
   return clip(`Completed ${summary.type}`, PROGRESS_MESSAGE_LIMIT);

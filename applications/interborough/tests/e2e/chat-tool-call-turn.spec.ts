@@ -414,16 +414,18 @@ for (const width of [375, 1280]) {
       await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
       thread = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1) ?? '');
 
-      const child = page.locator('[data-kind="child-run"]').filter({ hasText: 'Codex' });
+      const child = page
+        .locator('.chat-tool-call-group [data-kind="child-run"]')
+        .filter({ hasText: 'Codex' });
       await expect(child.getByText('On your ChatGPT plan')).toBeVisible();
       await expect(child.getByText('Waiting on you')).toBeVisible();
       await expect(child.getByRole('link', { name: 'View run' })).toHaveAttribute(
         'href',
         /^\/runs\/run-/,
       );
-      await child.getByText('Ran cat notes.txt (exit 0)').click();
+      await child.getByText('Ran cat notes.txt → exit 0').click();
       await expect(child.getByText('The fixture contains two notes.')).toBeVisible();
-      await child.getByText('Changed notes.txt').click();
+      await child.getByText('Edited notes.txt').click();
       await expect(child.getByText('+new', { exact: true })).toBeVisible();
       const review = child.getByRole('link', { name: 'Review', exact: true });
       await expect(review).toBeVisible();
@@ -441,6 +443,7 @@ for (const width of [375, 1280]) {
       ).toBeVisible();
       await reviewPage.getByRole('button', { name: 'Deny', exact: true }).click();
       await expect(child.getByText('Finished', { exact: true })).toBeVisible();
+      await expect(page.getByText(/"untrusted":/)).toHaveCount(0);
       await expect(child.getByText('1 command, 1 file change')).toBeVisible();
       await captureForDesignReview(page, {
         route: '/chats/:chat',

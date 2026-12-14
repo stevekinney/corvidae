@@ -1341,10 +1341,14 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         // ChatSession's controller can immediately write its pre-snapshot conversation back over
         // the note through its normal frame update path.
         if (liveChildAnnouncement !== undefined) {
-          const live = placeAnnouncements(options.conversation(), [liveChildAnnouncement], {
-            owns: (id) => !turnStartIds.has(id),
-            anchorAnywhere: true,
-          });
+          const live = placeAnnouncements(
+            options.conversation(),
+            announced.filter(isLiveChildAnnouncement),
+            {
+              owns: (id) => !turnStartIds.has(id),
+              anchorAnywhere: true,
+            },
+          );
           options.onSnapshot?.(live.conversation);
         }
       }

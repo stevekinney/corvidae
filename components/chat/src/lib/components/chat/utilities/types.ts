@@ -301,6 +301,7 @@ export type MessageNoteInfo =
       kind: 'child-run';
       id: string;
       childRunId: string;
+      toolCallId?: string;
       /** The agent the child runs as. */
       agentName: string;
       status: ChildRunStatus;

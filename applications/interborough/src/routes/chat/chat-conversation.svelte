@@ -1998,7 +1998,7 @@
             candidate.entries.some((candidateEntry) => candidateEntry.callId === callId),
           )
         : undefined;
-    return toolCallFacts(entry, {
+    const facts = toolCallFacts(entry, {
       decisions: decisionContext,
       opensPanel:
         chatToolPanelFor(entry) !== undefined && structuredResultText(entry) !== undefined,
@@ -2006,6 +2006,10 @@
       retryable:
         group !== undefined && retryMessageForFailedStep(group.entries, callId) !== undefined,
     });
+    if (entry.name.replace('__', ':') === 'codex:delegate' && entry.state === 'done') {
+      return { ...facts, resultLine: '' };
+    }
+    return facts;
   }
   /** What the page sets on an approval's card: who asked, why nobody can answer it, the grant it offers, and what is true of the connection. */
   function approvalAppearanceOf(callId: string): ToolApprovalAppearance | undefined {

@@ -151,6 +151,7 @@ export function noteAnnouncementOf(
     case CHILD_RUN_STARTED_EVENT_NAME: {
       const childRunId = text(value['childRunId']);
       const childAgent = text(value['childAgentName']);
+      const toolCallId = text(value['toolCallId']);
       if (childRunId === undefined || childAgent === undefined) return undefined;
       // Delegation runs inside the parent’s durable tool call. The synthetic child ID
       // identifies live activity and approvals but has no separate Bureau task page.
@@ -162,6 +163,7 @@ export function noteAnnouncementOf(
           kind: 'child-run',
           id: `child:${childRunId}`,
           childRunId,
+          ...(toolCallId === undefined ? {} : { toolCallId }),
           agentName: childAgent,
           status: 'running',
           href: runHref(runId),
@@ -368,6 +370,14 @@ function putNote(
   anchor: string | undefined,
   placement: Placement = {},
 ): ConversationHistory | undefined {
+  const callId = note.kind === 'child-run' ? note.toolCallId : undefined;
+  if (callId !== undefined) {
+    const toolRow = conversation.ids.find((id) => {
+      const row = conversation.messages[id];
+      return row?.role === 'tool-call' && row.toolCall?.id === callId;
+    });
+    return stampNote(conversation, note, toolRow);
+  }
   return stampNote(conversation, note, placementRowId(conversation, anchor, placement));
 }
 

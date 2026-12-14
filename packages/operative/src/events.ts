@@ -1229,6 +1229,8 @@ export class ChildWorkflowStartedEvent extends Event {
    * always supplies it.
    */
   readonly childRunId: string | undefined;
+  /** The parent tool call whose row displays the child, when one is known. */
+  readonly toolCallId?: string | undefined;
   /** The prompt sent to the subagent. */
   readonly input: string;
   /** True when the child is a durable Weft child workflow; false for in-process. */
@@ -1239,6 +1241,7 @@ export class ChildWorkflowStartedEvent extends Event {
     parentRunId: string;
     childAgentName: string;
     childRunId?: string | undefined;
+    toolCallId?: string | undefined;
     input: string;
     durable: boolean;
   }) {
@@ -1247,6 +1250,7 @@ export class ChildWorkflowStartedEvent extends Event {
     this.parentRunId = data.parentRunId;
     this.childAgentName = data.childAgentName;
     this.childRunId = data.childRunId;
+    if (data.toolCallId !== undefined) this.toolCallId = data.toolCallId;
     this.input = data.input;
     this.durable = data.durable;
   }

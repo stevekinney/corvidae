@@ -155,6 +155,8 @@ export type ChildRunStartedAnnouncement = {
   readonly childAgentName: string;
   /** Whether the child is a durable workflow rather than an in-process call. */
   readonly durable: boolean;
+  /** The parent's tool-call id, when the child belongs under that call. */
+  readonly toolCallId?: string;
 };
 
 /** How a child run ended: the terminal statuses a child run records. */

@@ -7,7 +7,7 @@ import type { Host } from '~/src/host/host.ts';
 export const CODEX_DELEGATION_AGENT = 'e2e:codex-delegator';
 export const CODEX_REVIEW_COMMAND = 'bun test';
 
-const TOOL = 'codex-proof-delegate';
+const TOOL = 'codex:delegate';
 const FINISHED: CodexTurnResult = {
   status: 'completed',
   turn: {

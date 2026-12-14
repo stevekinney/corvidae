@@ -272,7 +272,12 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
           abort: (reason) => controller.abort(reason),
         });
         emitter?.dispatchEvent(
-          new ChildWorkflowStartedEvent({ ...correlation, input: params.task, durable: false }),
+          new ChildWorkflowStartedEvent({
+            ...correlation,
+            toolCallId: context.toolCall?.id,
+            input: params.task,
+            durable: false,
+          }),
         );
 
         // A replay finds the thread its first attempt started: that process is gone, and Codex is
@@ -336,6 +341,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
               await ask({
                 requestId: String(requestId),
                 action: 'file-change',
+                cwd: request.grantRoot ?? directory,
                 reason: request.reason ?? undefined,
               }),
             ),

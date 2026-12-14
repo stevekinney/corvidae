@@ -565,6 +565,7 @@ export class RunProjector {
     const parentRunId = textOf(data['parentRunId']);
     const childRunId = textOf(data['childRunId']);
     const childAgentName = textOf(data['childAgentName']);
+    const toolCallId = textOf(data['toolCallId']);
     if (parentRunId === undefined || childRunId === undefined || childAgentName === undefined) {
       return [];
     }
@@ -573,6 +574,7 @@ export class RunProjector {
       childRunId,
       childAgentName,
       durable: data['durable'] === true,
+      ...(toolCallId === undefined ? {} : { toolCallId }),
     };
     return [this.liveOnly({ type: EventType.CUSTOM, name: CHILD_RUN_STARTED_EVENT_NAME, value })];
   }
