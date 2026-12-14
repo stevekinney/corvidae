@@ -3055,24 +3055,24 @@
     <VisuallyHidden role="status" aria-live="polite" data-testid="chat-decision-announcement">
       {announcement}
     </VisuallyHidden>
+    {#snippet stoppedCodexTurn()}
+      <div class="weft-chat-codex-stop">
+        <Badge variant="neutral">Stopped by you</Badge>
+        <span>Changes {agentShown} already made stay in the folder.</span>
+        {#if !readOnly}
+          <Button
+            data-changes
+            variant="primary"
+            size="sm"
+            loading={continuingCodex}
+            onclick={() => void resumeTurn()}>Continue</Button
+          >
+        {/if}
+      </div>
+    {/snippet}
     {#snippet regenerationStatus({ message }: ChatRowContext)}
       {#if codexAgent && message.role === 'user' && message.metadata['_deliveryStatus'] !== 'failed' && (message.metadata[FOLLOW_UP_METADATA_KEY] === true || typeof message.metadata['sessionInputId'] === 'string')}
         <span class="weft-chat-live-follow-up">Sent while {agentShown} was working</span>
-      {/if}
-      {#if codexAgent && !endedByRestart && !runGoing && latestRunStopped === true && lastStop === undefined && shown.ids.at(-1) === message.id}
-        <Stack direction="row" align="center" wrap gap="var(--cinder-space-3)">
-          <Badge variant="neutral">Stopped by you</Badge>
-          <span>Changes {agentShown} already made stay in the folder.</span>
-          {#if !readOnly}
-            <Button
-              data-changes
-              variant="primary"
-              size="sm"
-              loading={continuingCodex}
-              onclick={() => void resumeTurn()}>Continue</Button
-            >
-          {/if}
-        </Stack>
       {/if}
       {#if session.regeneration?.messageId === message.id}
         <Alert variant={session.regeneration.status === 'failed' ? 'danger' : 'info'}>
@@ -3182,6 +3182,13 @@
           (discardableRun !== undefined || (codexAgent && lastStop?.state.kind === 'stopped'))
             ? { onContinueTurn: resumeTurn }
             : {}}
+          trailing={codexAgent &&
+          !endedByRestart &&
+          !runGoing &&
+          latestRunStopped === true &&
+          lastStop === undefined
+            ? stoppedCodexTurn
+            : undefined}
           {hostQuestions}
           composerHeader={choosing && agent !== '' ? newChatHeader : undefined}
           composerLead={choosing && (fromWorkflows || agent === '' || (phone.current && moreAgents))
@@ -3599,6 +3606,15 @@
 </div>
 
 <style>
+  .weft-chat-codex-stop {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--cinder-space-2);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
   .weft-chat-live-follow-up {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);

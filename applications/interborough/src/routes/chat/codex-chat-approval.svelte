@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { Alert, Button, DescriptionList, RelativeTime, Textarea } from '@lostgradient/cinder';
+  import {
+    Alert,
+    Button,
+    countPatchChanges,
+    DescriptionList,
+    RelativeTime,
+    Textarea,
+  } from '@lostgradient/cinder';
   import type { BureauHumanWait } from '~/src/lib/bureau-reviews.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import CodexFileChangePreview from '~/src/routes/reviews/codex-file-change-preview.svelte';
@@ -17,12 +24,24 @@
   let noteOpen = $state(false);
   let failed = $state(false);
   const child = $derived(review.child);
-  const facts = $derived([
-    ...(child?.command === undefined
-      ? []
-      : [{ id: 'command', term: 'Command', definition: child.command }]),
-    ...(child?.cwd === undefined ? [] : [{ id: 'folder', term: 'Folder', definition: child.cwd }]),
-  ]);
+  const facts = $derived.by(() => {
+    if (child?.action === 'file-change' && child.fileCount === 1 && child.changes?.[0]) {
+      const file = child.changes[0];
+      const { added, removed } = countPatchChanges(file.diff);
+      return [
+        { id: 'file', term: 'File', definition: file.path },
+        { id: 'change', term: 'Change', definition: `${added} added, ${removed} removed` },
+      ];
+    }
+    return [
+      ...(child?.command === undefined
+        ? []
+        : [{ id: 'command', term: 'Command', definition: child.command }]),
+      ...(child?.cwd === undefined
+        ? []
+        : [{ id: 'folder', term: 'Folder', definition: child.cwd }]),
+    ];
+  });
 
   async function submit(decision: 'approve' | 'deny') {
     if (busy) return;
@@ -42,7 +61,7 @@
   <p>Approval from {agent} <RelativeTime date={review.requestedAt} /></p>
   {#if facts.length > 0}<DescriptionList variant="fields" items={facts} />{/if}
   {#if child?.action === 'file-change'}
-    <CodexFileChangePreview changes={child.changes} fileCount={child.fileCount} />
+    <CodexFileChangePreview changes={child.changes} fileCount={child.fileCount} inline />
   {/if}
   {#if child?.reason !== undefined}
     <details>
