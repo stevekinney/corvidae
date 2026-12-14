@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3132",
+  "branch": "cor-3132",
+  "checkedAt": "7c34c0412fe6154b06b9e982fee2cccd5b2de04b",
+  "briefVersion": "a5365c55cbf6",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/operative-codex/src/codex-delegation.test.ts: refuses an unnamed directory, one client/thread/turn, child registration, journal before turn, progress and items, 200-item cap, review per approval request"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "codex-delegation.test.ts: one test per row (approve accept, deny decline, close cancel, completed message and changed files)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "codex-delegation.test.ts outcome matrix (approved, denied, never answered, cancelled mid-turn, before turn, during start, abortChild, process exit, restart replay, mismatch, busy directory) plus packages/bureau/src/child-approvals.test.ts for the review sides (16 tests)"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "child-approvals.test.ts: id, runId, sessionId and agentName equal to the parent's own review, signalName, prompt, child fields; owner rule over HTTP (another key 404); wire golden, MCP snapshot and bureau-sdk regenerated"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "grep: no @lostgradient/bureau or operative import in packages/codex-app-server/src; no operative-codex or codex-app-server literal in packages/bureau/src or package.json"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "git diff origin/main -- packages/bureau/src/agent-file.ts is empty"
+    }
+  ]
+}
