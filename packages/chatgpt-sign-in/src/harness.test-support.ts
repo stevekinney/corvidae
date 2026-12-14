@@ -1,4 +1,4 @@
-import { createFakeIssuer } from './fake-issuer.test-support.ts';
+import { createFakeIssuer } from './fake-issuer.ts';
 import type { ChatgptSignInOptions, CredentialRecord, CredentialStore } from './index.ts';
 import { createChatgptSignIn } from './index.ts';
 import { parseCredentialRecord } from './records.ts';

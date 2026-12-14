@@ -4,8 +4,8 @@ import type { CredentialStore, StoredValue } from './types.ts';
  * An issuer that answers discovery, keys, token and revocation from memory, and plays the browser
  * (`authorize`), for a host's tests. It imports nothing from Node and is reachable only from here.
  */
-export { createFakeIssuer } from './fake-issuer.test-support.ts';
-export type { FakeIssuerOptions, IdTokenOverrides } from './fake-issuer.test-support.ts';
+export { createFakeIssuer } from './fake-issuer.ts';
+export type { FakeIssuerOptions, IdTokenOverrides } from './fake-issuer.ts';
 
 /**
  * An in-process store with revisions, for tests. Nothing survives the process, so a host that

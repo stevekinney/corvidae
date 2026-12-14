@@ -1,4 +1,9 @@
-const encodeBase64Url = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64url');
+function encodeBase64Url(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/u, '');
+}
 
 const issuer = 'https://auth.openai.com';
 const encoder = new TextEncoder();
