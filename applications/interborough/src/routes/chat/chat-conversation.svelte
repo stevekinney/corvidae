@@ -159,7 +159,11 @@
     policyReasonOf,
     reasonSaysAlways,
   } from '~/src/lib/tool-text.ts';
-  import { getBureauReview, listBureauReviews } from '~/src/lib/bureau-reviews.ts';
+  import {
+    getBureauReview,
+    listBureauReviews,
+    resolveBureauReview,
+  } from '~/src/lib/bureau-reviews.ts';
   import InlineMarkdown from '~/src/lib/inline-markdown.svelte';
   import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
   import { getPrincipalStore, hasPrincipalStore } from '~/src/lib/scopes.svelte.ts';
@@ -226,7 +230,8 @@
     toolCallFacts,
     withoutNamedFacts,
   } from './tool-call-host-facts.ts';
-  import { codexActivity, codexToolArguments } from './codex-tool-activity.ts';
+  import CodexChatApproval from './codex-chat-approval.svelte';
+  import { codexActivity, codexToolArguments, codexToolResult } from './codex-tool-activity.ts';
   import { stoppedRunIdOf } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
   import { settledStatusWord } from './session-groups.ts';
@@ -2000,7 +2005,7 @@
       if (call.name === 'codex:command' && args?.command !== undefined) {
         if (result === undefined)
           return { verb: 'Running', detail: args.command, kind: 'execute', tense: 'present' };
-        const commandResult = codexActivity(call.name, result.content);
+        const commandResult = codexToolResult(call.name, result);
         const exit = commandResult?.kind === 'command' ? commandResult.exitCode : null;
         return {
           verb: 'Ran',
@@ -2217,7 +2222,8 @@
   const chatStatus = $derived.by(() => {
     if (choosing || Object.keys(session.conversation.messages).length === 0) return undefined;
     if (endedByRestart) return codexAgent ? CHAT_COPY.status.stopped : CHAT_COPY.status.ended;
-    if (approvalWaits || shownRequests.length > 0) return CHAT_COPY.status.waiting;
+    if (approvalWaits || shownRequests.length > 0 || codexApproval !== undefined)
+      return CHAT_COPY.status.waiting;
     if (runGoing && !parkedOnLapsed) return CHAT_COPY.status.running;
     // `shown` intentionally removes the canonical stopped/failed line once its richer outcome
     // row owns it. Keep the title state attached to that durable stop, not that filtered view.
@@ -2426,13 +2432,34 @@
     () => ({
       queryKey: queryKeys.bureauReviews.list(),
       queryFn: ({ signal }) => listBureauReviews({ signal }),
-      enabled: waitingOnPerson,
+      enabled: waitingOnPerson || (codexAgent && !choosing && !readOnly),
       // poll-reason: fallback
       refetchInterval: bureauLive() ? false : REREAD_POLL_MILLISECONDS,
       retry: false,
     }),
     undefined,
   );
+  const codexApproval = $derived(
+    codexAgent && !readOnly
+      ? pendingReviews.data?.find(
+          (review) =>
+            review.kind === 'human-wait' &&
+            review.child?.protocol === 'codex' &&
+            review.sessionId === sessionId,
+        )
+      : undefined,
+  );
+  const codexApprovalAnchor = $derived.by(() =>
+    shown.ids.findLast((id) => {
+      const message = shown.messages[id];
+      return message?.hidden === false && (message.role === 'assistant' || message.role === 'user');
+    }),
+  );
+  async function decideCodex(id: string, decision: 'approve' | 'deny', reason: string) {
+    await resolveBureauReview({ id, decision, ...(reason === '' ? {} : { reason }) });
+    await pendingReviews.refetch();
+  }
+
   /** The calls the Bureau's pending reviews of this chat hold, once they have been read. */
   const reviewedCalls = $derived(
     pendingReviews.data === undefined
@@ -2774,7 +2801,7 @@
   {@const entry = entriesByCall.get(pair.call.id)}
   {@const panel = entry === undefined ? undefined : chatToolPanelFor(entry)}
   {@const resultText = entry === undefined ? undefined : structuredResultText(entry)}
-  {@const codex = codexActivity(pair.call.name, pair.result?.content)}
+  {@const codex = codexToolResult(pair.call.name, pair.result)}
   {#if codex?.kind === 'command'}
     <div class="weft-chat-codex-output">
       <CodeBlock code={codex.output} />
@@ -3220,6 +3247,15 @@
               <!-- A message of only files has no bubble to show. A row with no file is Chat's own;
                Chat draws the calls of a turn in one group, with their approvals. -->
               {@render renderDefault()}
+            {/if}
+            {#if codexApproval?.kind === 'human-wait' && message.id === codexApprovalAnchor}
+              {#key codexApproval.id}
+                <CodexChatApproval
+                  review={codexApproval}
+                  agent={agentShown}
+                  decide={(decision, note) => decideCodex(codexApproval.id, decision, note)}
+                />
+              {/key}
             {/if}
             <ChatMessageAssets
               assets={messageAssetsOf(assets)}

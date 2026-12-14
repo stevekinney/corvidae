@@ -1399,7 +1399,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     // When signed in, the plan's models are listed before the catalog is first built; signed out,
     // this makes no request. A failed list is not a reason to stop the host.
     await chatgptPlan.refresh();
-    await codex.refreshModels().catch(() => undefined);
+    await codex.restoreModels();
     const generateFor = (selection: ModelSelection): GenerateFunction =>
       providers.generateFor(selection);
     // The saved tool sources load before the Bureau is built, because an agent file names a tool

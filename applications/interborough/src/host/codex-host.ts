@@ -8,9 +8,16 @@ import { definePlugin } from '@lostgradient/interborough-plugin';
 import { createCodexDelegationTool, createCodexSessionRunner } from '@lostgradient/operative-codex';
 import { openAIResponsesRows } from '@lostgradient/operative-openai';
 import { statSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
+import { z } from 'zod';
 import type { ChatgptPlan } from './chatgpt-plan.ts';
+
+const cachedModelCatalog = z.object({
+  release: z.literal(PINNED_CODEX_VERSION),
+  billing: z.enum(['api-key', 'plan-token']),
+  models: z.array(z.object({ model: z.string(), displayName: z.string() })),
+});
 
 export interface CodexHostOptions {
   readonly home: string | undefined;
@@ -84,13 +91,46 @@ export function createCodexHost(options: CodexHostOptions) {
     });
   }
 
+  async function restoreModels(): Promise<void> {
+    if (directory === undefined || !options.enabled()) return;
+    const account = await credentials();
+    const saved = await readFile(join(directory, 'models.json'), 'utf8').catch(() => undefined);
+    if (saved === undefined) return;
+    try {
+      const cache = cachedModelCatalog.safeParse(JSON.parse(saved));
+      const credential = account.credential?.kind;
+      if (cache.success && credential === cache.data.billing) {
+        billing = credential;
+        models = cache.data.models;
+      }
+    } catch {
+      // An incomplete catalog can be refreshed from the editor.
+    }
+  }
+
+  async function cacheModels(location: string, credential: CodexCredential['kind']): Promise<void> {
+    await mkdir(location, { recursive: true, mode: 0o700 });
+    const temporary = join(location, `.models-${crypto.randomUUID()}.json`);
+    try {
+      await writeFile(
+        temporary,
+        JSON.stringify({ release: PINNED_CODEX_VERSION, billing: credential, models }),
+        { mode: 0o600 },
+      );
+      await rename(temporary, join(location, 'models.json'));
+    } finally {
+      await rm(temporary, { force: true });
+    }
+  }
+
   async function loadModels(): Promise<void> {
     if (directory === undefined || !options.enabled()) return;
     const account = await credentials();
     const credential = account.credential?.kind;
     if (credential !== billing) models = [];
     billing = credential;
-    if (credential === undefined || (await binary())?.version !== PINNED_CODEX_VERSION) {
+    const executable = credential === undefined ? undefined : await binary();
+    if (credential === undefined || executable?.version !== PINNED_CODEX_VERSION) {
       models = [];
       return;
     }
@@ -111,6 +151,7 @@ export function createCodexHost(options: CodexHostOptions) {
         if (cursor !== undefined) seen.add(cursor);
       } while (cursor !== undefined);
       models = [...entries.values()];
+      await cacheModels(directory, credential);
     } finally {
       await client.close();
     }
@@ -228,7 +269,7 @@ export function createCodexHost(options: CodexHostOptions) {
   return {
     plugin,
     resolveFileAgent,
-    refreshModels,
+    restoreModels,
     async modelChoices() {
       await refreshModels();
       return {

@@ -1,3 +1,4 @@
+import type { ToolResult } from '@lostgradient/chat';
 import { z } from 'zod';
 
 const toolArguments = z.object({
@@ -18,6 +19,12 @@ const commandResult = z.object({
 const fileResult = z.object({
   changes: z.array(z.object({ path: z.string(), diff: z.string() })),
 });
+
+/** Keep media in Chat's standard step renderer. Codex command and patch output is text. */
+export function codexToolResult(name: string, result: ToolResult | undefined) {
+  if (result === undefined || (result.parts?.length ?? 0) > 0) return undefined;
+  return codexActivity(name, result.content);
+}
 
 export function codexActivity(name: string, content: unknown) {
   if (name !== 'codex:command' && name !== 'codex:file-change') return undefined;

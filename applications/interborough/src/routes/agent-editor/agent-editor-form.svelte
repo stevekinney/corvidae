@@ -223,7 +223,7 @@
       <Segment value="codex">Codex</Segment>
     </SegmentedControl>
     {#if codexLocked}
-      <Alert variant="warning" title="Codex needs setup">
+      <Alert variant="warning" heading="Codex needs setup">
         {codexSetupReason}
         {#snippet actions()}
           <Button
