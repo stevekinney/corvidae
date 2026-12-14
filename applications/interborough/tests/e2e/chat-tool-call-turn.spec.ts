@@ -490,8 +490,9 @@ for (const width of [375, 1280]) {
     await send('approve-file');
     await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
     const approval = page.getByRole('alert').filter({ hasText: 'Change notes.txt?' });
-    await expect(approval.getByText('old', { exact: true })).toBeVisible();
-    await expect(approval.getByText('new', { exact: true })).toBeVisible();
+    const patch = approval.getByRole('region', { name: 'Changes to notes.txt' });
+    await expect(patch.getByText('Removed line 1: old')).toBeAttached();
+    await expect(patch.getByText('Added line 1: new')).toBeAttached();
     await expect(approval.getByRole('link', { name: 'Review in deck' })).toHaveAttribute(
       'href',
       /\/reviews\?review=bureau(?:%3A|:)/,

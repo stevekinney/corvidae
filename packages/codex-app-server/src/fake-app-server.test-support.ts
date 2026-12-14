@@ -369,7 +369,7 @@ export class FakeAppServer {
               {
                 path: 'notes.txt',
                 kind: { type: 'update', move_path: null },
-                diff: '-old\n+draft',
+                diff: '@@ -1 +1 @@\n-old\n+draft',
               },
             ],
             status: 'inProgress',
@@ -378,7 +378,11 @@ export class FakeAppServer {
         this.#notify('item/fileChange/patchUpdated', {
           ...common,
           changes: [
-            { path: 'notes.txt', kind: { type: 'update', move_path: null }, diff: '-old\n+new' },
+            {
+              path: 'notes.txt',
+              kind: { type: 'update', move_path: null },
+              diff: '@@ -1 +1 @@\n-old\n+new',
+            },
           ],
         });
       }
