@@ -113,6 +113,8 @@ export async function exerciseAdministratorRoutes(
       { key: 'POST /host/chatgpt/sign-in', path: '/host/chatgpt/sign-in' },
       { key: 'DELETE /host/chatgpt', path: '/host/chatgpt' },
       { key: 'DELETE /host/providers/:name', path: '/host/providers/anthropic', body: {} },
+      { key: 'GET /host/codex', path: '/host/codex' },
+      { key: 'POST /host/codex/install', path: '/host/codex/install' },
       { key: 'GET /host/plugins', path: '/host/plugins' },
       {
         key: 'PUT /host/plugins/:name',

@@ -146,6 +146,8 @@ export type ChatgptPlan = {
    * What the host reports. Reads the saved account, never the network.
    */
   status(): Promise<ChatgptStatus>;
+  /** Supplies a renewed bearer credential to another local host-owned runtime. */
+  accessToken(): Promise<string>;
   /**
    * Starts a sign-in: a listener on 127.0.0.1 and the URL to open. A start while another waits
    * closes the first listener. The URL can carry `id_token_hint`: never write it to a log.
@@ -511,6 +513,10 @@ export function createChatgptPlan(options: ChatgptPlanOptions): ChatgptPlan {
   }
 
   return {
+    async accessToken() {
+      if (!available) throw new ChatgptUnavailableError();
+      return accessToken();
+    },
     async status() {
       if (!available)
         return {

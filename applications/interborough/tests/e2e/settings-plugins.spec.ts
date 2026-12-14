@@ -1367,3 +1367,49 @@ test.describe('COR-2886 phone Plugins', () => {
     await expect(detail(page, 'inspectors').getByRole('switch', { name: 'Enabled' })).toBeChecked();
   });
 });
+
+test.describe('Codex Setup', () => {
+  test('shows the pinned installation, then reflects the connected credential without a restart', async ({
+    page,
+  }) => {
+    let installed = false;
+    const setup = () => ({
+      available: true,
+      release: '0.174.0',
+      ...(installed ? { installedVersion: '0.174.0' } : {}),
+      ...(installed ? { billing: 'plan-token', email: 'alex@example.test', hasApiKey: true } : {}),
+    });
+    await page.route('**/host/codex', (route) => route.fulfill({ json: setup() }));
+    await page.route('**/host/codex/install', (route) => {
+      installed = true;
+      return route.fulfill({ json: setup() });
+    });
+
+    await open(page, 'codex');
+    const pane = detail(page, 'codex');
+    await expect(pane.getByText('Needs setup', { exact: true })).toBeVisible();
+    await expect(pane.getByText('Part of Interborough, loaded at startup')).toBeVisible();
+    await expect(pane.getByText('Codex 0.174.0 isn’t installed on this computer.')).toBeVisible();
+    await expect(pane.getByRole('link', { name: 'Open model settings' })).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-needs-setup');
+    await pane.getByRole('button', { name: 'Install Codex' }).click();
+    await expect(pane.getByText('Needs setup', { exact: true })).toHaveCount(0);
+    await expect(pane.getByText('Installed', { exact: true })).toBeVisible();
+    await expect(pane.getByText('Set', { exact: true })).toBeVisible();
+    await expect(pane.getByText(/Runs on your ChatGPT plan, alex@example.test/)).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-ready');
+  });
+
+  test('shows the deployment restriction and disables the Codex switch', async ({ page }) => {
+    await page.route('**/host/codex', (route) =>
+      route.fulfill({ json: { available: false, release: '0.174.0' } }),
+    );
+    await open(page, 'codex');
+    const pane = detail(page, 'codex');
+    await expect(pane.getByText('Unavailable', { exact: true })).toBeVisible();
+    await expect(pane.getByRole('switch')).toBeDisabled();
+    await expect(pane.getByRole('heading', { name: 'Setup' })).toHaveCount(0);
+    await expect(pane.getByText(/Codex runs only where Interborough runs/)).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-unavailable');
+  });
+});

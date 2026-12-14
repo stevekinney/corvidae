@@ -22,7 +22,7 @@
     SelectableRow,
   } from '@lostgradient/cinder';
   import { ChevronRight } from '@lucide/svelte';
-  import { useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
+  import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
   import { onDestroy, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
@@ -44,6 +44,7 @@
     type PluginsSnapshot,
     type PluginStanding,
   } from '~/src/lib/host-plugins.ts';
+  import { codexSetupBadge, getCodexSetup, type CodexSetup } from '~/src/lib/host-codex.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
@@ -149,6 +150,18 @@
   let reverting = $state(false);
 
   const snapshot = $derived(plugins.data);
+  const codexSetup = createQuery(
+    () => ({
+      queryKey: ['host', 'codex'],
+      queryFn: ({ signal }) => getCodexSetup(signal),
+      enabled: snapshot?.plugins.some((plugin) => plugin.descriptor.name === 'codex') === true,
+      retry: false,
+    }),
+    undefined,
+  );
+  function codexUpdated(setup: CodexSetup): void {
+    queryClient.setQueryData(['host', 'codex'], setup);
+  }
   const showVersions = $derived(
     snapshot?.plugins.some(
       (plugin) => plugin.descriptor.version !== snapshot.plugins[0]?.descriptor.version,
@@ -453,6 +466,8 @@
               plugin,
               isShadowed(snapshot, plugin) ? plugin.enabled : drafts.enabledOf(plugin),
             )}
+            {@const setupBadge =
+              plugin.descriptor.name === 'codex' ? codexSetupBadge(codexSetup.data) : undefined}
             <SelectableRow
               selected={row.selected}
               selectedState="current"
@@ -474,7 +489,9 @@
               {/snippet}
               {#snippet description()}
                 <span class="ib-plugins__row-line">
-                  <Badge variant={status.variant} size="sm">{status.label}</Badge>
+                  <Badge variant={setupBadge === undefined ? status.variant : 'neutral'} size="sm"
+                    >{setupBadge ?? status.label}</Badge
+                  >
                   {#if showSourceKinds}
                     <span class="ib-plugins__row-kind">{sourceWord(plugin.source)}</span>
                   {/if}
@@ -490,6 +507,8 @@
           {#if snapshot !== undefined}
             <PluginDetail
               {plugin}
+              codexSetup={plugin.descriptor.name === 'codex' ? codexSetup.data : undefined}
+              {codexUpdated}
               {drafts}
               locked={locked || isShadowed(snapshot, plugin)}
               onDisable={(target) => void askDisable(target)}

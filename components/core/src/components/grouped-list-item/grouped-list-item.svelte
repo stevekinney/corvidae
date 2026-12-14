@@ -171,7 +171,7 @@
           {@const reasonId = `${generatedId}-action-${index}-reason`}
           {#if item.href !== undefined}
             <Button
-              variant="secondary"
+              variant={item.variant ?? 'secondary'}
               size="sm"
               href={item.href}
               aria-label={item.accessibleName}
@@ -185,7 +185,7 @@
             </Button>
           {:else}
             <Button
-              variant="secondary"
+              variant={item.variant ?? 'secondary'}
               size="sm"
               aria-label={item.accessibleName}
               data-changes={item.changes ? '' : undefined}
