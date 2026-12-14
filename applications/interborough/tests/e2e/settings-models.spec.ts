@@ -325,6 +325,7 @@ test.describe('Settings › Models, provider connected', () => {
   }) => {
     pageErrors.expect({
       pattern: loggedFailedResponse(503, /\/jsonrpc/),
+      atMost: 2,
       reason:
         'the test answers the read of the rows that can answer decisions with a 503, to see what the row shows',
     });
