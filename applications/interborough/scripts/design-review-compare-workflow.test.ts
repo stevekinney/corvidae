@@ -112,6 +112,13 @@ const { selectSpecification, namedCaptureInvocation, writeArchiveConfiguration }
     ): { command: string[]; variables: Record<string, string> };
   };
 
+test('an archived capture finds the Cinder workspace in its own tree, never by a fixed directory', () => {
+  // The directory differs across a rename, so no fixed name exists at both revisions.
+  expect(captureCommand).not.toMatch(/components\/cinder/);
+  expect(captureCommand).toContain("name === '@lostgradient/cinder'");
+  expect(captureCommand).toContain('Expected exactly one @lostgradient/cinder workspace');
+});
+
 test('only a verified archive uses direct Playwright with the same filters and a fresh server', () => {
   expect(captureCommand).toContain('export ARCHIVED_SHA="$2"');
   expect(selection).toContain('process.env.INTERBOROUGH_E2E_BUILD_DIRECTORY');
