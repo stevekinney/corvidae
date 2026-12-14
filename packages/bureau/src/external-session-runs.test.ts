@@ -151,6 +151,12 @@ describe('the outcome matrix of an external agent’s session run', () => {
       [`${task.id}:step:1`, 'assistant', 'hi there'],
     ]);
 
+    // Listed as any run is: a task, in its context.
+    const tasks = await bureau.tasks.list({ principal: PRINCIPAL, limit: 10 });
+    expect(tasks.tasks.map((listed) => listed.id)).toContain(task.id);
+    const contexts = await bureau.contexts.list();
+    expect(contexts.map((listed) => listed.id)).toContain(task.contextId);
+
     // The same turn over AG-UI: one text message, then the run's end.
     const handler = createBureauHandler(bureau, { unauthenticatedAccess: 'allow', agUi: {} });
     const reader = new FrameReader(
