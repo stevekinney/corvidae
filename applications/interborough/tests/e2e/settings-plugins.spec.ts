@@ -1439,8 +1439,13 @@ test.describe('Codex Setup', () => {
     await captureAtEveryWidth(page, 'codex-wrong-version');
     await pane.getByRole('button', { name: 'Install Codex' }).click();
     try {
-      await expect(pane.getByRole('button', { name: 'Installing…' })).toBeDisabled();
-      await captureAtEveryWidth(page, 'codex-installing');
+      const installing = pane.getByRole('button', { name: 'Installing…' });
+      await expect(installing).toBeDisabled();
+      await resizeAndSettle(page, { width: 375, height: 900 });
+      await expect(installing).toBeDisabled();
+      await captureAtEveryWidth(page, 'codex-installing', ROUTE, [1280, 768, 375], async () => {
+        await expect(installing).toBeDisabled();
+      });
     } finally {
       finishInstall.resolve();
     }

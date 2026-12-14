@@ -22,7 +22,12 @@
     SelectableRow,
   } from '@lostgradient/cinder';
   import { ChevronRight } from '@lucide/svelte';
-  import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
+  import {
+    createMutation,
+    createQuery,
+    useQueryClient,
+    type CreateQueryResult,
+  } from '@tanstack/svelte-query';
   import { onDestroy, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
@@ -44,7 +49,7 @@
     type PluginsSnapshot,
     type PluginStanding,
   } from '~/src/lib/host-plugins.ts';
-  import { codexSetupBadge, getCodexSetup, type CodexSetup } from '~/src/lib/host-codex.ts';
+  import { codexSetupBadge, getCodexSetup, installCodex } from '~/src/lib/host-codex.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
@@ -160,9 +165,13 @@
     }),
     undefined,
   );
-  function codexUpdated(setup: CodexSetup): void {
-    queryClient.setQueryData(['host', 'codex'], setup);
-  }
+  // The detail pane remounts at layout breakpoints. Keep the install on the Plugins page.
+  const codexInstall = createMutation(() => ({
+    mutationFn: () => installCodex(),
+    onSuccess: (setup) => {
+      queryClient.setQueryData(['host', 'codex'], setup);
+    },
+  }));
   const showVersions = $derived(
     snapshot?.plugins.some(
       (plugin) => plugin.descriptor.version !== snapshot.plugins[0]?.descriptor.version,
@@ -509,7 +518,9 @@
             <PluginDetail
               {plugin}
               codexSetup={plugin.descriptor.name === 'codex' ? codexSetup.data : undefined}
-              {codexUpdated}
+              installCodex={() => codexInstall.mutate()}
+              codexInstalling={codexInstall.isPending}
+              codexInstallFailed={codexInstall.isError}
               {drafts}
               locked={locked || isShadowed(snapshot, plugin)}
               onDisable={(target) => void askDisable(target)}
