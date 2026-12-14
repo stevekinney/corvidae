@@ -1,26 +1,20 @@
-#!/usr/bin/env bun
 // A file whose content is byte-identical to a file removed at the merge base is not a changed
 // interface path (owner decision, 2026-12-13): a pure move is proven by the full `main.yml` run
 // and by structural comparison, not by a pixel comparison. Every site that decides which interface
 // paths need a design verdict subtracts this set, so the hosted scope and the landing gate agree.
 //
-// This module reads only `git`, imports no package and only the type of the runner, so the hosted
-// workflow can run it from a one-file checkout of the dispatching revision beside an older candidate.
-//
-//   bun identical-moves.ts hosted-scope --base <sha> --head <sha> --output <file>
-//     writes the sorted JSON list of the hosted interface pathspecs' changed paths, moves excluded.
-
-import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+// This module reads only `git` through a runner, imports no package and only the type of the
+// runner, so the hosted workflow can run it from a sparse checkout of the dispatching revision
+// beside an older candidate (`identical-moves-command.ts`).
 
 import type { Runner } from './process-runner.ts';
 
 /**
  * Both sides of every exact rename (`R100`) between `base` and `head`. `threeDot` diffs from the
  * merge base, as `git diff base...head` does; otherwise `base` is itself the merge base. Exact
- * detection pairs identical blobs by hash, so a rename limit never skips it; `-l0` keeps the
- * inexact phase, which a 100% threshold could not satisfy anyway, from warning about it. A copy is
- * not a move: its source survives, so the new file is new interface. A problem string when git fails.
+ * detection pairs identical blobs by hash, before any rename limit applies; `-l0` also lifts the
+ * limit on the inexact phase, which a 100% threshold could not satisfy anyway. A copy is not a
+ * move: its source survives, so the new file is new interface. A problem string when git fails.
  */
 export function identicalMoves(
   runner: Runner,
@@ -100,36 +94,4 @@ export function hostedInterfacePaths(
     .split('\0')
     .filter((path) => path !== '' && !moves.has(path))
     .toSorted();
-}
-
-if (import.meta.main) {
-  const runner: Runner = (command, options) => {
-    const [program = '', ...args] = command;
-    const result = spawnSync(program, args, {
-      cwd: options?.cwd,
-      encoding: 'utf8',
-      maxBuffer: 1024 * 1024 * 1024,
-    });
-    return { code: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
-  };
-  const [command, ...rest] = process.argv.slice(2);
-  const option = (name: string) => {
-    const at = rest.indexOf(name);
-    return at === -1 ? undefined : rest[at + 1];
-  };
-  const base = option('--base');
-  const head = option('--head');
-  const output = option('--output');
-  if (command !== 'hosted-scope' || !base || !head || !output) {
-    console.error(
-      'Usage: identical-moves.ts hosted-scope --base <sha> --head <sha> --output <file>',
-    );
-    process.exit(2);
-  }
-  const paths = hostedInterfacePaths(runner, process.cwd(), base, head);
-  if (typeof paths === 'string') {
-    console.error(paths);
-    process.exit(1);
-  }
-  writeFileSync(output, `${JSON.stringify(paths)}\n`);
 }

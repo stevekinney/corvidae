@@ -123,6 +123,7 @@ jobs:
           path: tooling
           sparse-checkout: |
             scripts/chef/identical-moves.ts
+            scripts/chef/identical-moves-command.ts
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve revisions and comparison scope
@@ -146,7 +147,7 @@ jobs:
           # A file identical to one removed at the merge base is a move, not a changed interface path
           # (owner decision, 2026-12-13). The list goes through a file, never a command line.
           paths="$RUNNER_TEMP/interface-paths.json"
-          bun tooling/scripts/chef/identical-moves.ts hosted-scope \
+          bun tooling/scripts/chef/identical-moves-command.ts hosted-scope \
             --base "$base_sha" --head "$HEAD_SHA" --output "$paths"
           interface_changed=false
           if [[ "$(jq 'length' "$paths")" != 0 ]]; then interface_changed=true; fi

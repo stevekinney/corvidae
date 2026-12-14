@@ -1138,6 +1138,14 @@ describe('the comparison intent: a control and an expected fixture change (COR-2
     expect(resolve?.run).toContain('--arg comparisonIntent "$INTENT"');
     expect(resolve?.run).toContain('needs a candidate that differs from its merge base');
   });
+
+  test('the changed interface paths travel in a file, from the dispatching revision', () => {
+    const resolve = compare.jobs['plan']?.steps?.find((step) => step.id === 'revisions');
+    // A command-line argument overflows on a candidate that moves thousands of files (run 49195176143).
+    expect(resolve?.run).not.toContain('--argjson changedInterfacePaths');
+    expect(resolve?.run).toContain('--slurpfile changedInterfacePaths');
+    expect(resolve?.run).toContain('bun tooling/scripts/chef/identical-moves-command.ts');
+  });
 });
 
 test('a declared expectation is checked before any capture and covered after the merge (COR-2986)', () => {
