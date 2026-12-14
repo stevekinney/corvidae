@@ -205,11 +205,13 @@ function cachedPlanCatalog(value: unknown): CachedPlanCatalog | undefined {
   const { subject, freshness, models } = value;
   if (typeof subject !== 'string' || typeof freshness !== 'string' || !Array.isArray(models))
     return undefined;
-  const rows = models.flatMap((model: unknown) =>
-    isPlainObject(model) && typeof model.slug === 'string' && typeof model.displayName === 'string'
-      ? [{ slug: model.slug, displayName: model.displayName }]
-      : [],
-  );
+  const rows = models.flatMap((model: unknown) => {
+    if (!isPlainObject(model)) return [];
+    const { slug, displayName } = model;
+    return typeof slug === 'string' && typeof displayName === 'string'
+      ? [{ slug, displayName }]
+      : [];
+  });
   return rows.length === models.length ? { subject, freshness, models: rows } : undefined;
 }
 

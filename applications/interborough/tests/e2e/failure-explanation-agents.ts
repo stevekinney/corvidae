@@ -23,7 +23,7 @@ const notesTool = createTool({
   name: 'look-up-notes',
   description: 'Reads additional notes for the second section.',
   input: z.object({}),
-  execute: () => 'Additional notes.',
+  execute: async () => 'Additional notes.',
 });
 
 /** The failing agent, in the shape the host's `extraAgents.agents` takes. */
