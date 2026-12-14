@@ -6,6 +6,8 @@ import type { ModelListResponse } from './protocol/v2/ModelListResponse.ts';
 import {
   isCommandExecutionDecision,
   isFileChangeDecision,
+  pendingFileChanges,
+  type ApprovalContext,
   type CodexApprovalHandlers,
 } from './approvals.ts';
 import {
@@ -344,6 +346,7 @@ export class CodexAppServerClient {
     }
     if (restarting) await this.#internals.afterRestartSpawn?.();
     let session: Session;
+    const fileChanges = pendingFileChanges();
     const connection = new JsonRpcConnection({
       input: serverProcess.input,
       output: serverProcess.output,
@@ -356,9 +359,12 @@ export class CodexAppServerClient {
       redactor: this.#shield,
       // A child that is not the current one has no thread to route to.
       onNotification: (notification) => {
-        if (session === this.#session) this.#route(notification);
+        if (session === this.#session) {
+          fileChanges.observe(notification);
+          this.#route(notification);
+        }
       },
-      onServerRequest: (request) => this.#answer(request),
+      onServerRequest: (request) => this.#answer(request, fileChanges),
       onClosed: (error) => this.#sessionClosed(session, error),
     });
     session = {
@@ -738,7 +744,10 @@ export class CodexAppServerClient {
     }
   }
 
-  async #answer(request: IncomingRequest): Promise<RequestOutcome> {
+  async #answer(
+    request: IncomingRequest,
+    fileChanges: ReturnType<typeof pendingFileChanges>,
+  ): Promise<RequestOutcome> {
     const { method, params, id } = request;
     if (method === 'item/commandExecution/requestApproval') {
       return this.#decide(
@@ -746,11 +755,15 @@ export class CodexAppServerClient {
         this.#approvals.commandExecution,
         isCommandExecutionDecision,
         params,
-        id,
+        { requestId: id },
       );
     }
     if (method === 'item/fileChange/requestApproval') {
-      return this.#decide(method, this.#approvals.fileChange, isFileChangeDecision, params, id);
+      const fileChange = fileChanges.forRequest(params);
+      return this.#decide(method, this.#approvals.fileChange, isFileChangeDecision, params, {
+        requestId: id,
+        ...(fileChange === undefined ? {} : { fileChange }),
+      });
     }
     this.#report({ kind: 'unsupported-server-request', method });
     return { error: { code: -32601, message: `Method not found: ${method}` } };
@@ -759,17 +772,16 @@ export class CodexAppServerClient {
   async #decide<Params, Decision>(
     method: string,
     handler:
-      | ((params: Params, context: { requestId: string | number }) => Decision | Promise<Decision>)
-      | undefined,
+      ((params: Params, context: ApprovalContext) => Decision | Promise<Decision>) | undefined,
     isDecision: (value: unknown) => boolean,
     params: unknown,
-    requestId: string | number,
+    context: ApprovalContext,
   ): Promise<RequestOutcome> {
     const declined: RequestOutcome = { result: { decision: 'decline' } };
     if (handler === undefined) return declined;
     let decision: unknown;
     try {
-      decision = await handler(params as Params, { requestId });
+      decision = await handler(params as Params, context);
     } catch (error) {
       this.#report({
         kind: 'approval-handler-failed',

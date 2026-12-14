@@ -335,6 +335,10 @@ const humanWaitReviewSchema = z.object({
       command: z.string().optional(),
       /** The directory the command runs in, when the child names one. */
       cwd: z.string().optional(),
+      /** File changes supplied for the same native approval request. */
+      changes: z.array(z.object({ path: z.string(), diff: z.string() })).optional(),
+      /** Number of files described by the original approval request. */
+      fileCount: z.number().int().nonnegative().optional(),
       /** Why the child asks, in its own words, when it says. */
       reason: z.string().optional(),
     })

@@ -128,6 +128,8 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
         action: input.action,
         ...(input.command === undefined ? {} : { command: input.command }),
         ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
+        ...(input.changes === undefined ? {} : { changes: input.changes }),
+        ...(input.fileCount === undefined ? {} : { fileCount: input.fileCount }),
         ...(input.reason === undefined ? {} : { reason: input.reason }),
       },
       requestedAt: dependencies.now(),
