@@ -32,7 +32,7 @@
 
 {#if setup.available}
   <FormSection grouped heading="Setup" />
-  <GroupedList aria-label="Setup">
+  <GroupedList aria-label="Setup" data-codex-setup>
     <GroupedListItem
       actions={installed
         ? []
@@ -93,8 +93,15 @@
     </GroupedListItem>
   </GroupedList>
   {#if failed}<Alert variant="danger">Could not install Codex. Try again.</Alert>{/if}
-{:else}
-  <p>
-    Codex runs only where Interborough runs on your own computer, so it is unavailable on this host.
-  </p>
 {/if}
+
+<style>
+  @media (min-width: 640px) {
+    :global([data-codex-setup] .cinder-grouped-list-item__content) {
+      flex-wrap: nowrap;
+    }
+    :global([data-codex-setup] .cinder-grouped-list-item__actions) {
+      flex: none;
+    }
+  }
+</style>

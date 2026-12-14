@@ -188,6 +188,12 @@
         <span class="ib-plugin__version">{plugin.descriptor.version}</span>
       </div>
       <p class="ib-plugin__description">{plugin.descriptor.description}</p>
+      {#if codexSetup?.available === false}
+        <p class="ib-plugin__description">
+          Codex runs only where Interborough runs on your own computer, so it is unavailable on this
+          host.
+        </p>
+      {/if}
     </div>
     <div class="ib-plugin__controls">
       {#if setupBadge !== undefined || showStatus}
@@ -249,7 +255,7 @@
     ]}
   />
 
-  {#if codexSetup !== undefined}
+  {#if codexSetup?.available}
     <section class="ib-plugin__section">
       <CodexSetupSection setup={codexSetup} updated={codexUpdated} />
     </section>

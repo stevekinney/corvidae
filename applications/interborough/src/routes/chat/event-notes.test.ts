@@ -577,16 +577,21 @@ describe('carryLiveNotes', () => {
       },
     ]);
     const settled = withEventNotes(retained, [
-      announced(
-        custom(CHILD_RUN_SETTLED_EVENT_NAME, {
+      announced({
+        type: 'CUSTOM',
+        name: CHILD_RUN_SETTLED_EVENT_NAME,
+        timestamp: 1_900_000_016_000,
+        value: {
           childRunId: 'codex1',
           status: 'completed',
-        }),
-      ),
+        },
+      }),
     ]);
     expect(notesOn(carryLiveNotes(settled, before), 'a2')).toMatchObject([
       {
         status: 'completed',
+        startedAt: 1_900_000_000_000,
+        endedAt: 1_900_000_016_000,
         activity: [{ id: 'command', detail: 'Passed' }],
       },
     ]);

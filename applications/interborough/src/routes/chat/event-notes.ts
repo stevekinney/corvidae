@@ -72,6 +72,7 @@ export type NoteAnnouncement =
       readonly kind: 'child-settled';
       readonly childRunId: string;
       readonly status: SettledStatus;
+      readonly endedAt?: number;
     };
 
 /** What an announcement is remembered by, so a repeat of it replaces the first and never doubles. */
@@ -201,7 +202,13 @@ export function noteAnnouncementOf(
       if (childRunId === undefined || !isSettled(status)) {
         return undefined;
       }
-      return { kind: 'child-settled', childRunId, status };
+      const endedAt = event['timestamp'];
+      return {
+        kind: 'child-settled',
+        childRunId,
+        status,
+        ...(isRepresentableTime(endedAt) ? { endedAt } : {}),
+      };
     }
     default:
       return undefined;
@@ -398,10 +405,13 @@ function updateChild(
     notesOf(row).map((note) => {
       if (note.kind !== 'child-run' || note.id !== id) return note;
       if (announcement.kind === 'child-settled') {
+        const endedAt = announcement.endedAt ?? note.endedAt;
         return {
           ...note,
           status: announcement.status,
-          ...(note.startedAt === undefined ? {} : { endedAt: note.endedAt ?? Date.now() }),
+          ...(endedAt === undefined && note.startedAt === undefined
+            ? {}
+            : { endedAt: endedAt ?? Date.now() }),
         };
       }
       if (announcement.kind === 'child-billing') {
