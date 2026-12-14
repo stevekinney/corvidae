@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alert, FormSection, GroupedList, GroupedListItem, Badge } from '@lostgradient/cinder';
+  import { Alert, Badge, Button, FormSection, GroupedList } from '@lostgradient/cinder';
 
   import { installCodex, type CodexSetup } from '~/src/lib/host-codex.ts';
   import { router } from '~/src/lib/router.svelte.ts';
@@ -32,76 +32,111 @@
 
 {#if setup.available}
   <FormSection grouped heading="Setup" />
-  <GroupedList aria-label="Setup" data-codex-setup>
-    <GroupedListItem
-      actions={installed
-        ? []
-        : [
-            {
-              label: installing || setup.installing === true ? 'Installing…' : 'Install Codex',
-              variant: 'primary' as const,
-              disabled: installing || setup.installing === true,
-              changes: true,
-              onclick: () => void install(),
-            },
-          ]}
-    >
-      {#snippet title()}
-        Codex program
-        <Badge variant={installed ? 'success' : 'neutral'} size="sm">{program}</Badge>
-      {/snippet}
-      {#snippet subtitle()}
-        {#if installed}
-          Codex {setup.release}
-        {:else if setup.installedVersion !== undefined}
-          Codex {setup.installedVersion} is installed. Interborough needs {setup.release}.
-        {:else}
-          Codex {setup.release} isn’t installed on this computer.
-        {/if}
-      {/snippet}
-    </GroupedListItem>
-    <GroupedListItem
-      actions={setup.billing === undefined
-        ? [
-            {
-              label: 'Open model settings',
-              href: router.href('/settings/models'),
-            },
-          ]
-        : []}
-    >
-      {#snippet title()}
-        Credential
-        <Badge variant={setup.billing === undefined ? 'neutral' : 'success'} size="sm">
-          {setup.billing === undefined ? 'Missing' : 'Set'}
-        </Badge>
-      {/snippet}
-      {#snippet subtitle()}
-        {#if setup.billing === 'plan-token'}
-          {setup.email === undefined
-            ? 'Runs on your ChatGPT plan.'
-            : `Runs on your ChatGPT plan, ${setup.email}.`}
-          {#if setup.hasApiKey}The saved API key is used only if you sign out.{/if}
-        {:else if setup.billing === 'api-key'}
-          Runs on your OpenAI API key.
-        {:else if setup.planNeedsAttention && setup.hasApiKey}
-          Check your ChatGPT sign-in, or sign out to use the saved OpenAI API key.
-        {:else}
-          Sign in with ChatGPT or save an OpenAI API key.
-        {/if}
-      {/snippet}
-    </GroupedListItem>
+  <GroupedList aria-label="Setup">
+    <li class="setup-row">
+      <div class="setup-text">
+        <p class="setup-title">
+          Codex program <Badge variant={installed ? 'success' : 'neutral'} size="sm"
+            >{program}</Badge
+          >
+        </p>
+        <p class="setup-note">
+          {#if installed}
+            Codex {setup.release}
+          {:else if setup.installedVersion !== undefined}
+            Codex {setup.installedVersion} is installed. Interborough needs {setup.release}.
+          {:else}
+            Codex {setup.release} isn’t installed on this computer.
+          {/if}
+        </p>
+      </div>
+      {#if !installed}
+        <Button
+          class="setup-action"
+          variant="primary"
+          size="sm"
+          data-changes
+          disabled={installing || setup.installing === true}
+          onclick={() => void install()}
+          >{installing || setup.installing === true ? 'Installing…' : 'Install Codex'}</Button
+        >
+      {/if}
+    </li>
+    <li class="setup-row">
+      <div class="setup-text">
+        <p class="setup-title">
+          Credential
+          <Badge variant={setup.billing === undefined ? 'neutral' : 'success'} size="sm">
+            {setup.billing === undefined ? 'Missing' : 'Set'}
+          </Badge>
+        </p>
+        <p class="setup-note">
+          {#if setup.billing === 'plan-token'}
+            {setup.email === undefined
+              ? 'Runs on your ChatGPT plan.'
+              : `Runs on your ChatGPT plan, ${setup.email}.`}
+            {#if setup.hasApiKey}The saved API key is used only if you sign out.{/if}
+          {:else if setup.billing === 'api-key'}
+            Runs on your OpenAI API key.
+          {:else if setup.planNeedsAttention && setup.hasApiKey}
+            Check your ChatGPT sign-in, or sign out to use the saved OpenAI API key.
+          {:else}
+            Sign in with ChatGPT or save an OpenAI API key.
+          {/if}
+        </p>
+      </div>
+      {#if setup.billing === undefined}
+        <Button
+          class="setup-action"
+          variant="secondary"
+          size="sm"
+          href={router.href('/settings/models')}
+        >
+          Open model settings
+        </Button>
+      {/if}
+    </li>
   </GroupedList>
   {#if failed}<Alert variant="danger">Could not install Codex. Try again.</Alert>{/if}
 {/if}
 
 <style>
-  @media (min-width: 640px) {
-    :global([data-codex-setup] .cinder-grouped-list-item__content) {
-      flex-wrap: nowrap;
+  .setup-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cinder-space-3);
+    padding: var(--cinder-space-3) var(--cinder-space-4);
+  }
+  .setup-row + .setup-row {
+    border-block-start: 1px solid var(--cinder-border);
+  }
+  .setup-text {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .setup-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--cinder-space-2);
+    margin: 0;
+    font-weight: var(--cinder-font-medium);
+  }
+  .setup-note {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+  .setup-row :global(.setup-action) {
+    flex: none;
+  }
+  @media (max-width: 639px) {
+    .setup-row {
+      align-items: start;
+      flex-direction: column;
     }
-    :global([data-codex-setup] .cinder-grouped-list-item__actions) {
-      flex: none;
+    .setup-row :global(.setup-action) {
+      min-block-size: var(--cinder-touch-target-min);
     }
   }
 </style>
