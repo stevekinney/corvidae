@@ -1,9 +1,9 @@
 {
   "issue": "COR-3134",
   "branch": "cor-3134",
-  "checkedAt": "2c4aa13fb8",
+  "checkedAt": "d8d952ae5b",
   "briefVersion": "56f0c586ca9f",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "run-creation.ts external branch registers the run with store.register, admits local on a durable Bureau; row 1 test lists it in tasks.list and contexts.list, rows 6 to 8 list its reviews; Bureau imports no runner package (grep clean). The context is claimed before its history is read: the test 'a start that read the context while an earlier turn held it' holds a start at its ledger write while the earlier turn ends, and the runner's history then holds that turn's answer and its state"
+      "evidence": "run-creation.ts external branch registers the run with store.register, admits local on a durable Bureau; row 1 test lists it in tasks.list and contexts.list, rows 6 to 8 list its reviews; Bureau imports no runner package (grep clean). The context is claimed before its history is read, tested by holding a start at its ledger write while the earlier turn ends"
     },
     {
       "id": "AC4",
@@ -28,17 +28,17 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "five tests in external-session-runs.test.ts: fork, regenerate, discardTurn, resumeTurn throw UNSUPPORTED_CAPABILITY and leave the revision unchanged; steer answers external-runner and the steering log is unchanged. All five read the last run's task record, not the catalog"
+      "evidence": "five tests in external-session-runs.test.ts: fork, regenerate, discardTurn, resumeTurn throw UNSUPPORTED_CAPABILITY and leave the revision unchanged; steer answers external-runner and the steering log is unchanged. The refusals still hold after retention removed the run's task record (test 'still refuses what a runner cannot do')"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "New optional field TaskRecord.external (true), written at task admission from the run's runner and kept in the task record (task-registry.ts: TaskRecord, TaskAdmission, isTaskRecord); a record without it reads as not external. contextHasLiveTask, the four refusals and steering read that record, never the catalog. Test: an external run settled owner-lost by a second Bureau, then a third Bureau with no external agent registered archives the context (fails on the previous sources); row 10 checks the same on a durable Bureau"
+      "evidence": "Optional field TaskRecord.external (true), written at task admission (task-registry.ts: TaskRecord, TaskAdmission, isTaskRecord); a record without it reads as not external. isExternalRun in external-runner-agent.ts is the one reader: the record says so, and where the record is missing (retention removed it, or the start has not written it yet) the catalog's agent for the session decides. contextHasLiveTask reads settled from the record, and for a missing record asks this process's turn slots (externalTurnSlotsOf, per Bureau), so a start between its session save and its record write reads live, and an expired record reads not live. Tests: owner-lost sweep then a Bureau without the agent archives; record expired by taskRegistry.expire then archive succeeds; start held at its record write reads live (ContextBusyError); row 10"
     },
     {
       "id": "AC7",
-      "status": "needs-decision",
-      "evidence": "rows 1 to 11 each have a test titled 'row N' and pass; row 11 is two concurrent tasks.start on one context (one starts, the other throws CONFLICT, no runner turn). Row 2 deviates from the issue's wording: input to an idle context answers outcome session-terminal (the existing admission contract for every agent, no receipt is created), not a canceled receipt. Row 8 reads openWaits through taskRegistry.get with refreshReviews, because the public tasks.get lists no child approvals"
+      "status": "met-on-branch",
+      "evidence": "rows 1 to 11 each have a test titled 'row N' and pass; row 2 asserts outcome session-terminal for input to an idle context, per the coordinator's decision on the issue (the existing admission contract for every agent, no receipt created); row 11 is two concurrent tasks.start on one context (one starts, the other throws CONFLICT, no runner turn). Row 8 reads openWaits through taskRegistry.get with refreshReviews, because the public tasks.get lists no child approvals"
     },
     {
       "id": "AC8",
