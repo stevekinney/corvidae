@@ -17,6 +17,7 @@
  * the other filters leave; the listing has no total, so every page is read (`listAllTasks`).
  */
 import { humanizeIdentifier, type DataListGroup } from '@lostgradient/cinder';
+import { chatgptRunFailureTitle } from '~/src/lib/chatgpt-run-failure.ts';
 
 import { SIGNAL_WAIT_WORD, TASK_COPY } from '~/src/application/copy/tasks.ts';
 import type { ChatContext } from '~/src/lib/bureau-client.ts';
@@ -553,7 +554,7 @@ function taskRow(
     task.status === 'input-required'
       ? waitSummary(task)
       : task.status === 'failed' || task.status === 'canceled'
-        ? (task.statusMessage ?? task.finishReason ?? '')
+        ? chatgptRunFailureTitle(task.statusMessage ?? task.finishReason ?? '')
         : '';
   const origin = taskOrigin(task, chats);
   const workflow = task.workflow ?? null;

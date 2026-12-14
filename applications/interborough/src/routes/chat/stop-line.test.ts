@@ -83,11 +83,17 @@ test('keeps a ChatGPT plan failure identifiable by the recovery controls', () =>
       id: 'u1',
       role: 'user',
       content: 'Summarize this.',
-      metadata: { [CINDER_NOTES_METADATA_KEY]: [{ ...FAILED, reason }] },
+      metadata: {
+        [CINDER_NOTES_METADATA_KEY]: [
+          { ...FAILED, reason: JSON.stringify({ name: 'AgentRunError', message: reason }) },
+        ],
+      },
     }),
   );
   const result = withStopLine(input, { tools });
-  expect(resolveMessageNotes(result.messages['u1']!)).toEqual([{ ...FAILED, reason }]);
+  expect(resolveMessageNotes(result.messages['u1']!)).toEqual(
+    resolveMessageNotes(input.messages['u1']!),
+  );
 });
 
 describe('the cause of a stop', () => {
