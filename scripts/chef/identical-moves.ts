@@ -50,7 +50,12 @@ export function identicalMoves(
   const moved = new Set<string>();
   for (let index = 0; index < fields.length; index += 3) {
     const [status, source, destination] = fields.slice(index, index + 3);
-    if (status === undefined || source === undefined || destination === undefined || status[0] !== 'R')
+    if (
+      status === undefined ||
+      source === undefined ||
+      destination === undefined ||
+      status[0] !== 'R'
+    )
       return `the exact renames of ${revisions.join(' ')} could not be parsed`;
     if (status === 'R100') {
       moved.add(source);
@@ -116,7 +121,9 @@ if (import.meta.main) {
   const head = option('--head');
   const output = option('--output');
   if (command !== 'hosted-scope' || !base || !head || !output) {
-    console.error('Usage: identical-moves.ts hosted-scope --base <sha> --head <sha> --output <file>');
+    console.error(
+      'Usage: identical-moves.ts hosted-scope --base <sha> --head <sha> --output <file>',
+    );
     process.exit(2);
   }
   const paths = hostedInterfacePaths(runner, process.cwd(), base, head);

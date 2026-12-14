@@ -24,7 +24,8 @@ function write(path: string, text: string): void {
 
 // Content long enough that a one-byte edit leaves the file highly similar, so only the 100% rule
 // can tell the edited rename from the exact one.
-const body = (name: string) => Array.from({ length: 40 }, (_, line) => `${name} ${line}`).join('\n');
+const body = (name: string) =>
+  Array.from({ length: 40 }, (_, line) => `${name} ${line}`).join('\n');
 
 const before = {
   'components/old/src/moved.ts': body('moved'),
@@ -87,7 +88,9 @@ test('a rename limit does not hide an exact rename', () => {
     ],
     { cwd: directory },
   );
-  expect(limited.stdout).toContain('R100\0components/old/src/moved.ts\0components/new/src/moved.ts');
+  expect(limited.stdout).toContain(
+    'R100\0components/old/src/moved.ts\0components/new/src/moved.ts',
+  );
 });
 
 test('the hosted scope lists the changed interface paths without the move', () => {
@@ -122,5 +125,7 @@ test('the command line writes that list as JSON to the named file', () => {
 });
 
 test('a failing git is a problem, never an empty set', () => {
-  expect(identicalMoves(defaultRunner, directory, 'nonexistent', head)).toContain('could not be read');
+  expect(identicalMoves(defaultRunner, directory, 'nonexistent', head)).toContain(
+    'could not be read',
+  );
 });

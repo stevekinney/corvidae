@@ -36,12 +36,12 @@ import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { designStagingPath, designVerdictPath, failingVerdictRows } from './design-verdict.ts';
 import { GitHubRateLimitError } from './github-rate-limit.ts';
+import { identicalMoves, withoutMoves } from './identical-moves.ts';
 import {
   carriedComparisonProblem,
   carryReceiptSuffix,
   landingComparisonProblem,
 } from './landing-comparison.ts';
-import { identicalMoves, withoutMoves } from './identical-moves.ts';
 import {
   changedPaths,
   interfacePaths,
@@ -417,7 +417,7 @@ export async function validateLandingEvidence(
     if (typeof found === 'string') return found;
     moves = found;
   }
-  const interfaces = interfaceCandidates.filter((path) => !moves.has(path));
+  const interfaces = interfaceCandidates.filter((file) => !moves.has(file));
   if (interfaces.length > 0) {
     const { stateDirectory } = verification.state;
     const read = dependencies.readVerdicts ?? ((file: string) => readFileSync(file, 'utf8'));
@@ -491,7 +491,7 @@ export async function validateLandingEvidence(
       if (typeof approvedMoves === 'string') return approvedMoves;
       evidenceMoves = approvedMoves;
       evidenceInterfaces = interfacePaths(landingPlan(approvedChanges).changed).filter(
-        (path) => !approvedMoves.has(path),
+        (file) => !approvedMoves.has(file),
       );
       comparison = readComparison(comparisonPath, staging, read);
       if (comparison.problem !== undefined) return comparison.problem;

@@ -400,14 +400,14 @@ test('a head whose only interface changes are identical moves needs no compariso
   ] as const;
   const paths = moved.flat();
   const answers = changedAnswer(base, head, paths, moved);
-  expect(await evidence(paths, undefined, undefined, undefined, undefined, undefined, answers)).toBe(
-    undefined,
-  );
+  expect(
+    await evidence(paths, undefined, undefined, undefined, undefined, undefined, answers),
+  ).toBe(undefined);
   // One moved file that also changed is a rename below R100: both sides stay interface paths.
   const edited = changedAnswer(base, head, paths, [moved[0]]);
-  expect(await evidence(paths, undefined, undefined, undefined, undefined, undefined, edited)).toContain(
-    'requires',
-  );
+  expect(
+    await evidence(paths, undefined, undefined, undefined, undefined, undefined, edited),
+  ).toContain('requires');
 });
 
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
