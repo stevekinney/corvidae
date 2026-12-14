@@ -215,7 +215,12 @@
   });
 </script>
 
-<GroupedListItem data-provider="openai" {actions} actionsTogether>
+<GroupedListItem
+  data-provider="openai"
+  data-chatgpt-pending={pending || undefined}
+  {actions}
+  actionsTogether
+>
   {#snippet title()}OpenAI{/snippet}
   {#snippet subtitle()}
     {#if pending}
@@ -250,8 +255,8 @@
     {:else if current?.signedIn}
       <StatusDot status="success" label="Connected" labelVisible />, GPT models on your ChatGPT plan
       <span class="account">
-        {current.email ? `Signed in as ${current.email}. ` : ''}Your ChatGPT plan covers agent runs
-        that use its models.
+        {current.email ? `Signed in as ${current.email}. ` : ''}Your ChatGPT plan covers agent runs.
+        {#if hasKey}The saved API key is used only if you sign out.{/if}
       </span>
     {:else}
       {#if hasKey}<StatusDot status="success" label="Connected" labelVisible />,
@@ -268,6 +273,11 @@
 </GroupedListItem>
 
 <style>
+  :global([data-chatgpt-pending] .cinder-grouped-list-item__actions [data-changes]) {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
   .account {
     display: block;
     overflow-wrap: anywhere;

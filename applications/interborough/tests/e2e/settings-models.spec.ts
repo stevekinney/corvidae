@@ -1278,6 +1278,7 @@ test.describe('ChatGPT plan in Models settings', () => {
           route.fulfill({ contentType: 'text/html', body: 'ChatGPT sign-in fixture' }),
         );
       let attemptNumber = 0;
+      let hasSavedKey = false;
       let state: {
         signedIn: boolean;
         pending: boolean;
@@ -1296,18 +1297,26 @@ test.describe('ChatGPT plan in Models settings', () => {
       });
       await page.route('**/host/providers', async (route) => {
         const response = await route.fetch();
-        const body = (await response.json()) as { providers: unknown[]; models: unknown[] };
+        const body = (await response.json()) as {
+          providers: { name: string }[];
+          models: unknown[];
+        };
         const planShown = state.signedIn || state.expired === true;
+        const providers = body.providers.map((provider) =>
+          provider.name === 'openai' && hasSavedKey
+            ? { ...provider, hasKey: true, configured: true, connected: true }
+            : provider,
+        );
         return route.fulfill({
           response,
           json: {
             ...body,
             providers: planShown
               ? [
-                  ...body.providers,
+                  ...providers,
                   { name: 'chatgpt', hasKey: false, configured: false, connected: state.signedIn },
                 ]
-              : body.providers,
+              : providers,
             models: planShown
               ? [
                   ...body.models,
@@ -1376,6 +1385,13 @@ test.describe('ChatGPT plan in Models settings', () => {
       const popup = await popupOpened;
       await expect(popup).toHaveURL(/auth\.openai\.com\/api\/accounts\/authorize\?fixture=true/);
       await expect(row).toContainText('Waiting for you to sign in in your browser');
+      if (width === 375) {
+        await resizeAndSettle(page, { width: 320, height: 900 });
+        const cancel = row.getByRole('button', { name: 'Cancel' });
+        await expect(cancel).toHaveCSS('white-space', 'nowrap');
+        await expect(cancel).toHaveCSS('flex-shrink', '0');
+        await resizeAndSettle(page, { width, height: 900 });
+      }
       await captureForDesignReview(page, {
         route: ROUTE,
         state: 'chatgpt-signing-in',
@@ -1484,8 +1500,20 @@ test.describe('ChatGPT plan in Models settings', () => {
         source: SOURCE,
       });
 
+      hasSavedKey = true;
+      await page.reload();
+      const manageKey = row.getByRole('button', { name: 'Manage OpenAI' });
+      await expect(manageKey).toBeVisible();
+      await expect(row).toContainText('The saved API key is used only if you sign out.');
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-signed-in-with-saved-key',
+        source: SOURCE,
+      });
+
       await row.getByRole('button', { name: 'Sign out' }).click();
       await expect(signIn).toBeEnabled();
+      await expect(manageKey).toBeVisible();
     });
   }
 });
