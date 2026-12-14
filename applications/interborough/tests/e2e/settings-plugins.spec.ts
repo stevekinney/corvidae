@@ -1379,6 +1379,30 @@ test.describe('Codex Setup', () => {
       ...(installed ? { installedVersion: '0.174.0' } : {}),
       ...(installed ? { billing: 'plan-token', email: 'alex@example.test', hasApiKey: true } : {}),
     });
+    await page.route('**/jsonrpc', async (route) => {
+      const body = route.request().postDataJSON() as { id: unknown; method: string } | null;
+      if (body?.method !== 'bureau.agents.list') return route.fallback();
+      return route.fulfill({
+        json: {
+          jsonrpc: '2.0',
+          id: body.id,
+          result: {
+            agents: [
+              {
+                name: 'assistant',
+                displayName: 'Assistant',
+                description: null,
+                definitionRevision: 1,
+                kind: 'file',
+                a2a: false,
+                media: null,
+                tools: ['codex:delegate'],
+              },
+            ],
+          },
+        },
+      });
+    });
     await page.route('**/host/codex', (route) => route.fulfill({ json: setup() }));
     await page.route('**/host/codex/install', (route) => {
       installed = true;
@@ -1397,6 +1421,7 @@ test.describe('Codex Setup', () => {
     await expect(pane.getByText('Installed', { exact: true })).toBeVisible();
     await expect(pane.getByText('Set', { exact: true })).toBeVisible();
     await expect(pane.getByText(/Runs on your ChatGPT plan, alex@example.test/)).toBeVisible();
+    await expect(pane.getByText('Assistant uses Codex.')).toBeVisible();
     await captureAtEveryWidth(page, 'codex-ready');
   });
 

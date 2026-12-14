@@ -23,6 +23,7 @@
 
   import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
   import { listAgentDefinitions } from '~/src/lib/agent-definitions.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
   import { listSkills } from '~/src/lib/bureau-skills.ts';
   import type { PluginProblem, PluginStanding } from '~/src/lib/host-plugins.ts';
   import { codexSetupBadge, type CodexSetup } from '~/src/lib/host-codex.ts';
@@ -126,7 +127,25 @@
   /** The agents the plugin holds back while it is off: its own, with no available agent of the same name. */
   const heldBack = $derived(heldBackAgents(name, agents.data ?? []));
 
-  const inUse = $derived(inUseSentence(plugin));
+  const codexConsumers = createQuery(
+    () => ({
+      queryKey: queryKeys.agents.list(),
+      queryFn: ({ signal }) => listAgents({ signal }),
+      enabled: name === 'codex' && running && setupBadge === undefined,
+      retry: false,
+    }),
+    undefined,
+  );
+  const codexAgentNames = $derived(
+    name !== 'codex'
+      ? []
+      : (codexConsumers.data ?? [])
+          .filter(
+            (agent) => agent.visibility !== 'hidden' && agent.tools?.includes('codex:delegate'),
+          )
+          .map((agent) => agent.displayName),
+  );
+  const inUse = $derived(inUseSentence(plugin, codexAgentNames));
   /** The problems the page draws as cards here; a missing secret is the Secrets section's to say. */
   const problems = $derived(
     problemsListed ? [] : plugin.problems.filter((problem) => problem.code !== 'secret-missing'),
