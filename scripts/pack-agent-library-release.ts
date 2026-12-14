@@ -44,6 +44,7 @@ const library = z
     'bungalow',
     'bureau-sdk',
     'chatgpt-sign-in',
+    'codex-app-server',
     'connected-apps',
     'conversationalist',
     'credentials',

@@ -2,7 +2,7 @@
  * Packs the libraries the ChatGPT sign-in release needs through the release packer, as
  * `cinder-npm-release.yml` does, and reads each packed manifest. Packing `operative` fails when the
  * packer leaves a private workspace import (such as Backchannel's semantic events) uninlined, and
- * `chatgpt-sign-in` fails without its `types` script.
+ * `chatgpt-sign-in` and `codex-app-server` fail without their `types` script.
  *
  * Tarballs are written under the repository's ignored `tmp/`. The packs are the behavior under
  * test, so they run once at module scope, off Bun's per-test clock; the tests assert on the results.
@@ -28,6 +28,11 @@ const forbiddenDependencies = [
 
 const packs = [
   { library: 'chatgpt-sign-in', tarball: `lostgradient-chatgpt-sign-in-${version}.tgz`, flags: [] },
+  {
+    library: 'codex-app-server',
+    tarball: `lostgradient-codex-app-server-${version}.tgz`,
+    flags: [],
+  },
   {
     library: 'operative',
     tarball: `lostgradient-operative-${version}.tgz`,
