@@ -135,8 +135,13 @@ export function changedAnswer(
   base: string,
   head: string,
   paths: string[] = ['a.ts'],
+  /** `[source, destination]` for each exact rename `git diff --find-renames=100%` reports. */
+  renames: readonly (readonly [string, string])[] = [],
 ): Record<string, RunnerResult> {
   return {
+    [`diff --name-status -z --find-renames=100% -l0 --diff-filter=R ${base}...${head}`]: reply(
+      renames.map(([source, destination]) => `R100\0${source}\0${destination}\0`).join(''),
+    ),
     [`diff --name-only -z --no-renames ${base}...${head}`]: reply(
       paths.map((path) => `${path}\0`).join(''),
     ),

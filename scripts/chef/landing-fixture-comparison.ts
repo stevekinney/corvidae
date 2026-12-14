@@ -37,7 +37,10 @@ type FixtureContext = {
   worktree: string;
   pathPrefix: string;
   interfacePaths: readonly string[];
+  /** The interface test with identical moves left out (owner decision, 2026-12-13). */
   isInterfacePath: (path: string) => boolean;
+  /** Both sides of every exact rename between the merge base and `head`. */
+  identicalMoves: ReadonlySet<string>;
   runner: Runner;
   read: (path: string) => Uint8Array | undefined;
 };
@@ -60,9 +63,10 @@ export function fixtureComparisonProblem(
   if (afterSha !== head || beforeSha !== mergeBase)
     return 'fixture comparison does not name the exact head and merge base';
 
+  // A moved file asks for no fixture witness: it is neither a required slug nor shared interface.
   const allChanged = git('diff', '--name-only', '-z', '--no-renames', mergeBase, head)
     .split('\0')
-    .filter(Boolean)
+    .filter((path) => path !== '' && !context.identicalMoves.has(path))
     .toSorted();
   const changed = allChanged.filter(context.isInterfacePath);
   if (
