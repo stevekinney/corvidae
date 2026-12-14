@@ -391,6 +391,7 @@ function withComparisonArtifacts(evidenceHead?: string) {
 }
 
 // A pure move is proven by the full run and structural comparison, not by pixels (owner, 2026-12-13).
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('a head whose only interface changes are identical moves needs no comparison', async () => {
   const base = 'a'.repeat(40);
   const head = 'b'.repeat(40);
