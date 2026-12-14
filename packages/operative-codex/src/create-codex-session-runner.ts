@@ -1,9 +1,9 @@
-import {
+import type {
   CodexAppServerClient,
-  type CodexAppServerOptions,
-  type CodexApprovalHandlers,
-  type CodexThread,
-  type CodexTurn,
+  CodexAppServerOptions,
+  CodexApprovalHandlers,
+  CodexThread,
+  CodexTurn,
 } from '@lostgradient/codex-app-server';
 import type { ExternalRunner, ExternalTurnInput, JSONValue } from '@lostgradient/operative';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -30,7 +30,7 @@ export interface CodexSessionRunnerOptions {
   readonly client: Omit<CodexAppServerOptions, 'approvals' | 'cwd'> & {
     readonly codexHome: string;
   };
-  readonly start?: (options: CodexAppServerOptions) => Promise<
+  readonly start: (options: CodexAppServerOptions) => Promise<
     Omit<SessionClient, 'startThread' | 'resumeThread' | 'forkThread'> & {
       startThread(...arguments_: Parameters<SessionClient['startThread']>): Promise<ThreadPort>;
       resumeThread(...arguments_: Parameters<SessionClient['resumeThread']>): Promise<ThreadPort>;
@@ -98,8 +98,7 @@ async function steer(turn: TurnPort, input: ExternalTurnInput, signal: AbortSign
 
 /** Runs one Bureau turn in Codex, reopening the stored thread with a fresh process credential. */
 export function createCodexSessionRunner(options: CodexSessionRunnerOptions): ExternalRunner {
-  const { directory, model, instructions, client: configuration } = options;
-  const start = options.start ?? ((settings) => CodexAppServerClient.start(settings));
+  const { directory, model, instructions, client: configuration, start } = options;
 
   const threadOptions = {
     cwd: directory,
