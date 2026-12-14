@@ -91,6 +91,35 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
     });
   }
 
+  test('shows the same ChatGPT plan failure on the run page and in Runs', async ({
+    page,
+    request,
+  }) => {
+    const thread = newThreadId('chatgpt-plan-limit-runs');
+    threads.push(thread);
+    await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Summarize the meeting.');
+    const [run] = await tasksOfSession(request, thread);
+    if (run?.status !== 'failed') throw new Error('Expected a failed plan-backed run.');
+    const title = 'Your ChatGPT plan reached its usage limit';
+
+    await page.goto(`/runs/${encodeURIComponent(run.id)}`);
+    await expect(page.locator('main').getByText(title, { exact: true }).first()).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'ChatGPT plan limit in run details',
+      source: 'failure-explanation-chat.spec.ts',
+    });
+
+    await page.goto('/runs');
+    const row = page.locator(`[data-run=${JSON.stringify(run.id)}]`);
+    await expect(row).toContainText(title);
+    await captureForDesignReview(page, {
+      route: '/runs',
+      state: 'ChatGPT plan limit in run list',
+      source: 'failure-explanation-chat.spec.ts',
+    });
+  });
+
   test('keeps a completed part of the reply when the next step reaches the ChatGPT plan limit', async ({
     page,
     request,
