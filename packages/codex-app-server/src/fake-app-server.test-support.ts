@@ -34,6 +34,7 @@ type Message = Record<string, unknown>;
 interface ActiveTurn {
   readonly threadId: string;
   readonly turnId: string;
+  readonly steered: string[];
 }
 
 /**
@@ -306,7 +307,7 @@ export class FakeAppServer {
 
   async #startTurn(id: number, params: Message): Promise<void> {
     const threadId = String(params['threadId']);
-    const turn: ActiveTurn = { threadId, turnId: `turn-${this.#nextTurn++}` };
+    const turn: ActiveTurn = { threadId, turnId: `turn-${this.#nextTurn++}`, steered: [] };
     const input = params['input'] as { text?: string }[];
     const text = input[0]?.text ?? '';
     if (text === 'early') {
@@ -339,6 +340,9 @@ export class FakeAppServer {
     if (text === 'hold') return;
     if (text === 'approve-command' || text === 'approve-file') {
       const decision = await this.#askApproval(turn, text === 'approve-command');
+      for (const [index, message] of turn.steered.entries()) {
+        this.#agentMessage(turn, `steer-item-${index}`, `steered:${message}`);
+      }
       this.#agentMessage(turn, 'approval-item', JSON.stringify(decision));
     } else {
       this.#agentMessage(turn, 'message-item', 'ready');
@@ -410,7 +414,12 @@ export class FakeAppServer {
     }
     const input = params['input'] as { text?: string }[];
     this.#reply(id, { turnId: turn.turnId });
-    this.#agentMessage(turn, 'steer-item', `steered:${input[0]?.text ?? ''}`);
+    const text = input[0]?.text ?? '';
+    if (this.#answers.size > 0) {
+      turn.steered.push(text);
+      return;
+    }
+    this.#agentMessage(turn, 'steer-item', `steered:${text}`);
     this.#complete(turn, 'completed');
   }
 

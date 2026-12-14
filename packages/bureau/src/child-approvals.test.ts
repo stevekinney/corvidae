@@ -294,6 +294,21 @@ describe('the outcome matrix, Bureau side', () => {
     expect(await auditTypes(parent)).toContain('review.human-wait.denied');
   });
 
+  it('returns a denial reason to a detailed child decision', async () => {
+    const parent = await bureauWithParentRun();
+    const detailedGate = parent.bureau.childApprovals.requestDecision;
+    if (detailedGate === undefined) throw new Error('Expected detailed child decisions.');
+    const decision = detailedGate(approvalRequest(parent));
+    await waitUntil(() => childReviews(parent).length === 1, { message: 'the review to list' });
+    await parent.bureau.reviews.resolve({
+      id: reviewIdOf(parent),
+      decision: 'deny',
+      principal: OWNER,
+      reason: 'Keep the reviewed draft.',
+    });
+    expect(await decision).toEqual({ outcome: 'deny', reason: 'Keep the reviewed draft.' });
+  });
+
   it('approval, person rejects: the child hears deny and the review reads rejected, with its reason', async () => {
     const parent = await bureauWithParentRun();
     const { promise } = ask(parent, approvalRequest(parent));

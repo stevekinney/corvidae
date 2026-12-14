@@ -32,6 +32,7 @@ import {
 import { appendAgentInput } from './agent-input';
 import { createAgentRun, type AgentRun } from './agent-run';
 import type {
+  ChildApprovalDecision,
   ChildApprovalGate,
   ChildApprovalOutcome,
   ChildApprovalRequest,
@@ -83,6 +84,8 @@ export type ExternalTurnEvent =
   | { readonly type: 'text-delta'; readonly delta: string }
   /** A finished answer: one step of the run. */
   | { readonly type: 'message'; readonly text: string; readonly forkPoint?: JSONValue }
+  /** A native tool began executing. Its result will use the same call id. */
+  | { readonly type: 'tool-start'; readonly call: ToolCall }
   /** A tool that the external runtime has already executed. */
   | {
       readonly type: 'tool';
@@ -98,6 +101,9 @@ export interface ExternalApprovalGate {
   request(
     input: Omit<ChildApprovalRequest, 'parentRunId' | 'childRunId'>,
   ): Promise<ChildApprovalOutcome>;
+  requestDecision?(
+    input: Omit<ChildApprovalRequest, 'parentRunId' | 'childRunId'>,
+  ): Promise<ChildApprovalDecision>;
 }
 
 /** What a runner is given to run one turn. */
@@ -208,17 +214,23 @@ export function createExternalActiveRun(
   const cleanups: (() => void)[] = [];
   const turnEnded = new AbortController();
   const approvalGate = options.approvals ?? DENYING_APPROVALS;
+  function bindApproval(input: Omit<ChildApprovalRequest, 'parentRunId' | 'childRunId'>) {
+    return {
+      ...input,
+      parentRunId: runId,
+      childRunId: runId,
+      // A question must stop waiting when its turn or run ends.
+      signal: AbortSignal.any([input.signal, signal, turnEnded.signal]),
+    };
+  }
   const approvals: ExternalApprovalGate = {
-    request: (input) =>
-      approvalGate.request({
-        ...input,
-        parentRunId: runId,
-        childRunId: runId,
-        // A question closes when the runner stops waiting for it, when the run is cancelled (a
-        // runner that waits on its answer before it ends could not otherwise be released), and
-        // when the turn is over.
-        signal: AbortSignal.any([input.signal, signal, turnEnded.signal]),
-      }),
+    request: (input) => approvalGate.request(bindApproval(input)),
+    async requestDecision(input) {
+      const bound = bindApproval(input);
+      if (approvalGate.requestDecision !== undefined) return approvalGate.requestDecision(bound);
+      const outcome = await approvalGate.request(bound);
+      return { outcome };
+    },
   };
 
   /** The ids of the inputs claimed since the last step began, which that step announces. */
@@ -295,6 +307,8 @@ export function createExternalActiveRun(
   }
 
   const runState = createRunState();
+  const openToolSteps = new Map<string, number>();
+  let nextStep = 1;
   let cancelRequested = false;
 
   async function drive(): Promise<RunResult> {
@@ -314,6 +328,7 @@ export function createExternalActiveRun(
       for await (const event of turn) {
         if (event.type === 'state') options.onState?.(event.state);
         else if (event.type === 'message') recordMessage(event.text, event.forkPoint);
+        else if (event.type === 'tool-start') announceTool(event.call);
         else if (event.type === 'tool') recordTool(event);
         // A `text-delta` is the same answer arriving in pieces: the `message` that follows is the step.
       }
@@ -365,7 +380,7 @@ export function createExternalActiveRun(
 
   /** One `message` is one step of the run. */
   function recordMessage(text: string, forkPoint: JSONValue | undefined): void {
-    const step = runState.steps.length + 1;
+    const step = nextStep++;
     const started = runtime.monotonic.now();
     emitter.dispatch(new StepStartedEvent(conversation, step, claimedInputIds));
     claimedInputIds = [];
@@ -411,10 +426,21 @@ export function createExternalActiveRun(
     emitter.dispatch(new StepCompletedEvent(stepResult));
   }
 
+  // A native process can begin a tool before a reply or another tool completes. Reserve a step
+  // for the call so its live row and the stored call share the same message identifier.
+  function announceTool(call: ToolCall): void {
+    if (openToolSteps.has(call.id)) return;
+    const step = nextStep++;
+    openToolSteps.set(call.id, step);
+    emitter.dispatch(new ToolsExecutingEvent(step, [call]));
+  }
+
   /** Persist an already executed tool as a call and result. Never dispatch it to the toolbox. */
   function recordTool(event: Extract<ExternalTurnEvent, { type: 'tool' }>): void {
-    const step = runState.steps.length + 1;
     const call = event.call;
+    const openStep = openToolSteps.get(call.id);
+    const step = openStep ?? nextStep++;
+    openToolSteps.delete(call.id);
     const result: ToolExecutionResult = {
       callId: call.id,
       toolCallId: call.id,
@@ -432,7 +458,7 @@ export function createExternalActiveRun(
       [{ callId: call.id, outcome: event.outcome, content: event.output }],
       { messageIds: [resultMessageId] },
     );
-    emitter.dispatch(new ToolsExecutingEvent(step, [call]));
+    if (openStep === undefined) emitter.dispatch(new ToolsExecutingEvent(step, [call]));
     emitter.dispatch(new ToolsExecutedEvent(step, [call], [result]));
     const stepResult: StepResult = {
       step,

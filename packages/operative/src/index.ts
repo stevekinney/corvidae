@@ -99,6 +99,7 @@ export * from './agent-skill-descriptor';
 export * from './bureau-invariants';
 export type {
   ChildApprovalAction,
+  ChildApprovalDecision,
   ChildApprovalGate,
   ChildApprovalOutcome,
   ChildApprovalRequest,

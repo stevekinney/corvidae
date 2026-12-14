@@ -12,8 +12,8 @@
  */
 
 import type {
+  ChildApprovalDecision,
   ChildApprovalGate,
-  ChildApprovalOutcome,
   ChildApprovalRequest,
 } from '@lostgradient/operative';
 
@@ -69,7 +69,7 @@ export type ChildApprovalsDependencies = {
 type Entry = {
   readonly review: PendingHumanWaitReview;
   readonly signal: AbortSignal;
-  readonly settle: (outcome: ChildApprovalOutcome) => void;
+  readonly settle: (decision: ChildApprovalDecision) => void;
   /** Closes the review unanswered, unless a decision is being recorded. */
   readonly close: () => void;
   /** `deciding` while a decision is being recorded: a close then waits for it. */
@@ -94,9 +94,9 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
     return entry === undefined ? undefined : aged(entry.review);
   }
 
-  async function request(input: ChildApprovalRequest): Promise<ChildApprovalOutcome> {
+  async function requestDecision(input: ChildApprovalRequest): Promise<ChildApprovalDecision> {
     // A child that no longer waits has nothing to ask a person.
-    if (input.signal.aborted) return 'closed';
+    if (input.signal.aborted) return { outcome: 'closed' };
     if (input.parentRunId === '') {
       throw dependencies.createError(
         'A child approval needs the run that started the child.',
@@ -108,7 +108,7 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
       throw dependencies.createError(`Review "${id}" is already open.`, 'BAD_REQUEST');
     }
     const owner = await dependencies.ownerOf(input.parentRunId);
-    if (input.signal.aborted) return 'closed';
+    if (input.signal.aborted) return { outcome: 'closed' };
     // Read again after the await: another request may have taken the id meanwhile.
     if (open.has(id)) {
       throw dependencies.createError(`Review "${id}" is already open.`, 'BAD_REQUEST');
@@ -136,14 +136,14 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
       ageMilliseconds: 0,
       status: 'pending',
     };
-    return new Promise<ChildApprovalOutcome>((resolve) => {
+    return new Promise<ChildApprovalDecision>((resolve) => {
       const close = (): void => {
         // A decision being recorded is the review's end: the answer it holds is delivered.
         if (open.get(id) !== entry || entry.state === 'deciding') return;
         open.delete(id);
         void dependencies.recordClosed(review).then(
-          () => resolve('closed'),
-          () => resolve('closed'),
+          () => resolve({ outcome: 'closed' }),
+          () => resolve({ outcome: 'closed' }),
         );
       };
       const entry: Entry = {
@@ -194,11 +194,21 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
       throw error;
     }
     open.delete(input.id);
-    entry.settle(input.decision === 'approve' ? 'approve' : 'deny');
+    entry.settle(
+      input.decision === 'approve'
+        ? { outcome: 'approve' }
+        : { outcome: 'deny', ...(input.reason === undefined ? {} : { reason: input.reason }) },
+    );
     return { id: input.id, kind: 'human-wait', decision: input.decision };
   }
 
-  const gate: ChildApprovalGate = { request };
+  const gate: ChildApprovalGate = {
+    async request(input) {
+      const decision = await requestDecision(input);
+      return decision.outcome;
+    },
+    requestDecision,
+  };
 
   return { gate, list, find, resolve: decide };
 }

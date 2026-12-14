@@ -42,10 +42,16 @@ export interface ChildApprovalRequest {
  */
 export type ChildApprovalOutcome = 'approve' | 'deny' | 'closed';
 
+/** The operator's decision and the reason for a denial, when supplied. */
+export type ChildApprovalDecision =
+  | { readonly outcome: 'approve' | 'closed' }
+  | { readonly outcome: 'deny'; readonly reason?: string };
+
 /**
  * Where a child run's approval becomes a review. `request` resolves once the review is decided or
  * closed, and never resolves while a person has yet to answer a review that is still open.
  */
 export interface ChildApprovalGate {
   request(input: ChildApprovalRequest): Promise<ChildApprovalOutcome>;
+  requestDecision?(input: ChildApprovalRequest): Promise<ChildApprovalDecision>;
 }

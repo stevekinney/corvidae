@@ -8,7 +8,7 @@ import type {
 import type { ExternalRunner, ExternalTurnInput, JSONValue } from '@lostgradient/operative';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { sessionToolOf } from './codex-items.ts';
+import { sessionToolOf, sessionToolStartOf } from './codex-items.ts';
 
 type SessionClient = Pick<
   CodexAppServerClient,
@@ -54,10 +54,26 @@ function threadIdOf(state: JSONValue | undefined): string | undefined {
 function approvalsFor(
   input: ExternalTurnInput,
   { approvals: mode, directory }: Pick<CodexSessionRunnerOptions, 'approvals' | 'directory'>,
+  forwardDenial: (reason: string) => Promise<void>,
 ): CodexApprovalHandlers {
+  async function decide(request: Parameters<ExternalTurnInput['approvals']['request']>[0]) {
+    const gate = input.approvals;
+    if (gate.requestDecision === undefined) {
+      const outcome = await gate.request(request);
+      return outcome === 'approve' ? 'accept' : outcome === 'deny' ? 'decline' : 'cancel';
+    }
+    const decision = await gate.requestDecision(request);
+    if (decision.outcome === 'deny') {
+      const reason = decision.reason?.trim();
+      if (reason) await forwardDenial(reason);
+      return 'decline';
+    }
+    return decision.outcome === 'approve' ? 'accept' : 'cancel';
+  }
+
   return {
     async commandExecution(request, { requestId }) {
-      const outcome = await input.approvals.request({
+      return decide({
         protocol: 'codex',
         requestId: String(requestId),
         action: 'command',
@@ -67,12 +83,11 @@ function approvalsFor(
         prompt: `Codex asks to run ${request.command ?? 'a command'}`,
         signal: input.signal,
       });
-      return outcome === 'approve' ? 'accept' : outcome === 'deny' ? 'decline' : 'cancel';
     },
     async fileChange(request, { requestId, fileChange }) {
       // Extra write access still needs an explicit decision.
       if (mode === 'commands-only' && request.grantRoot == null) return 'accept';
-      const outcome = await input.approvals.request({
+      return decide({
         protocol: 'codex',
         requestId: String(requestId),
         action: 'file-change',
@@ -82,7 +97,6 @@ function approvalsFor(
         prompt: 'Codex asks to change files',
         signal: input.signal,
       });
-      return outcome === 'approve' ? 'accept' : outcome === 'deny' ? 'decline' : 'cancel';
     },
   };
 }
@@ -137,10 +151,22 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
     async *runTurn(input) {
       const id = threadIdOf(input.state);
       input.signal.throwIfAborted();
+      const activeTurn = Promise.withResolvers<TurnPort | undefined>();
+      let denialNoteFailed = false;
       const client = await start({
         ...configuration,
         cwd: directory,
-        approvals: approvalsFor(input, options),
+        approvals: approvalsFor(input, options, async (reason) => {
+          try {
+            const turn = await activeTurn.promise;
+            if (turn === undefined || input.signal.aborted) return;
+            const signal = AbortSignal.any([input.signal, AbortSignal.timeout(3_000)]);
+            await turn.steer(`Approval denied. The operator’s reason: ${reason}`, { signal });
+          } catch {
+            // Never trade a definite denial for an error response to the approval request.
+            denialNoteFailed = true;
+          }
+        }),
       });
       const lifetime = new AbortController();
       const turnSignal = AbortSignal.any([input.signal, lifetime.signal]);
@@ -158,6 +184,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
 
         input.signal.throwIfAborted();
         const turn = await thread.startTurn(input.message, undefined, { signal: input.signal });
+        activeTurn.resolve(turn);
         const stop = () => {
           interruption ??= turn
             .interrupt({ signal: AbortSignal.timeout(2000) })
@@ -181,6 +208,9 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
           for await (const notification of turn) {
             if (notification.method === 'item/agentMessage/delta') {
               yield { type: 'text-delta', delta: notification.params.delta };
+            } else if (notification.method === 'item/started') {
+              const activity = sessionToolStartOf(notification.params.item);
+              if (activity !== undefined) yield activity;
             } else if (notification.method === 'item/completed') {
               const { item } = notification.params;
               if (reply !== undefined) {
@@ -210,6 +240,9 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
             };
           }
           if (steeringFailure !== undefined) throw steeringFailure;
+          if (denialNoteFailed && !input.signal.aborted) {
+            throw new Error('The approval was denied, but Codex could not receive the note.');
+          }
           if (result.status === 'completed') {
             yield { type: 'state', state: { threadId: thread.id, lastTurnId: turn.id } };
           } else if (!input.signal.aborted) {
@@ -222,6 +255,7 @@ export function createCodexSessionRunner(options: CodexSessionRunnerOptions): Ex
           input.signal.removeEventListener('abort', stop);
         }
       } finally {
+        activeTurn.resolve(undefined);
         lifetime.abort();
         await (interruption ?? close());
         await steering;
