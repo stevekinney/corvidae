@@ -47,6 +47,8 @@ export function createFailingAgents() {
         }
         if (typeof opener?.content === 'string' && opener.content.startsWith('Ineligible account'))
           throw new Error(CHATGPT_RUN_FAILURE['not-eligible']);
+        if (typeof opener?.content === 'string' && opener.content.startsWith('Expired account'))
+          throw new Error(CHATGPT_RUN_FAILURE['sign-in-again']);
         throw new Error(CHATGPT_RUN_FAILURE['usage-limit']);
       }) satisfies GenerateFunction,
     }),

@@ -1320,25 +1320,17 @@
           (canInspectChatgptFailure && latestPlanFailure === 'not-eligible')),
       // poll-reason: fallback
       refetchInterval: (query) =>
-        reconnectAttempt === undefined ||
-        (query.state.data?.attempt?.id === reconnectAttempt &&
-          query.state.data?.attempt?.outcome !== 'pending')
-          ? false
-          : 1000,
+        reconnectAttempt !== undefined && query.state.data?.pending !== false ? 1000 : false,
     }),
     undefined,
   );
   const reconnectedChatgpt = $derived(
     reconnectAttempt !== undefined &&
-      chatgptConnection.data?.attempt?.id === reconnectAttempt &&
-      chatgptConnection.data?.attempt?.outcome === 'completed' &&
-      chatgptConnection.data?.signedIn === true,
+      chatgptConnection.data?.pending === false &&
+      chatgptConnection.data.signedIn,
   );
   const waitingForChatgpt = $derived(
-    openingChatgpt ||
-      (reconnectAttempt !== undefined &&
-        (chatgptConnection.data?.attempt?.id !== reconnectAttempt ||
-          chatgptConnection.data?.attempt?.outcome === 'pending')),
+    openingChatgpt || (reconnectAttempt !== undefined && chatgptConnection.data?.pending !== false),
   );
   async function reconnectChatgpt(): Promise<void> {
     if (waitingForChatgpt) return;

@@ -144,4 +144,63 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
     await failure.getByRole('link', { name: 'Open model settings' }).click();
     await expect(page).toHaveURL(/\/settings\/models$/);
   });
+
+  test('an expired ChatGPT connection can be restored from the chat by another window’s sign-in', async ({
+    page,
+    request,
+  }) => {
+    const thread = newThreadId('chatgpt-plan-expired');
+    threads.push(thread);
+    let connection = {
+      available: true,
+      pending: false,
+      signedIn: false,
+      expired: true,
+      attempt: { id: 'old-attempt', outcome: 'failed' },
+    };
+    await page.route('**/host/chatgpt', (route) => route.fulfill({ json: connection }));
+    await page.route('**/host/chatgpt/sign-in', (route) => {
+      connection = {
+        ...connection,
+        pending: true,
+        attempt: { id: 'chat-attempt', outcome: 'pending' },
+      };
+      return route.fulfill({
+        json: {
+          attemptId: 'chat-attempt',
+          authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?fixture=true',
+        },
+      });
+    });
+    await page
+      .context()
+      .route('https://auth.openai.com/api/accounts/authorize?*', (route) =>
+        route.fulfill({ contentType: 'text/html', body: 'ChatGPT sign-in fixture' }),
+      );
+    await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Expired account.');
+    await page.goto(`/chats/${thread}`);
+    const failure = page.getByRole('alert').filter({ hasText: 'Your ChatGPT sign-in expired' });
+    const signIn = failure.getByRole('button', { name: 'Sign in again', exact: true });
+    await expect(signIn).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'chatgpt-plan-expired',
+      source: 'failure-explanation-chat.spec.ts',
+    });
+
+    const popup = page.waitForEvent('popup');
+    await signIn.click();
+    const signInPage = await popup;
+    await expect(failure.getByRole('button', { name: 'Signing in…' })).toBeDisabled();
+    connection = {
+      ...connection,
+      pending: false,
+      signedIn: true,
+      expired: false,
+      attempt: { id: 'superseding-attempt', outcome: 'completed' },
+    };
+    await expect(failure.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+    await expect(page).toHaveURL(new RegExp(`/chats/${thread}$`));
+    await signInPage.close();
+  });
 });
