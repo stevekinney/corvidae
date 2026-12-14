@@ -185,6 +185,9 @@ import {
 } from './api-key-settings.ts';
 import { apiRoutes, localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import { publishedBrowserBuildDirectory } from './build-info.ts';
+import { createChatgptCredentialStore } from './chatgpt-credential-store.ts';
+import { createChatgptPlan, type ChatgptPlan, type ChatgptPlanOptions } from './chatgpt-plan.ts';
+import { chatgptRoutes } from './chatgpt-routes.ts';
 import {
   COMPOSED_JSON_RPC_PATH,
   composeOperationNames,
@@ -580,6 +583,11 @@ export type HostOptions = {
   readonly resolveProviderGenerateFor?: (
     agentOfRun: RunAgentLookup,
   ) => typeof resolveProviderGenerate;
+  /**
+   * What the ChatGPT plan reaches (COR-3127): the issuer, the plan endpoint and the callback
+   * listener, with the clock. For tests that stand fakes in for them; a person's host passes none.
+   */
+  readonly chatgptPlan?: Omit<ChatgptPlanOptions, 'mode' | 'store'>;
   /** Receives the host's startup warnings. Defaults to `console.warn`. */
   readonly warn?: (message: string) => void;
   /**
@@ -1328,9 +1336,18 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       const recorded = await bureau.tasks.get(runId);
       return recorded?.agentName ?? undefined;
     };
+    // The ChatGPT plan (COR-3127): the credential is the host's, sealed with the answer key in the
+    // home's secrets, and the `chatgpt` provider reads it through this, so no plugin sees a token.
+    const chatgptPlan = createChatgptPlan({
+      mode: bungalow.mode,
+      store: createChatgptCredentialStore({ bungalow, keys: answerKeys, workspaceSecrets }),
+      ...options.chatgptPlan,
+    });
+    held.chatgptPlan = chatgptPlan;
     const providers = createProviderManager({
       workspaceSecrets,
       bungalow,
+      hostProviders: () => chatgptPlan.hostProviders(),
       configurationQueue,
       afterConfigurationWrite: () => pluginManager.reload(),
       pluginConfigurations: async () => {
@@ -1355,6 +1372,11 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       },
     });
     held.providers = providers;
+    // A change to the sign-in (completed, signed out, no longer usable) reaches the catalog.
+    chatgptPlan.attach(() => providers.reload());
+    // When signed in, the plan's models are listed before the catalog is first built; signed out,
+    // this makes no request. A failed list is not a reason to stop the host.
+    await chatgptPlan.refresh();
     const generateFor = (selection: ModelSelection): GenerateFunction =>
       providers.generateFor(selection);
     // The saved tool sources load before the Bureau is built, because an agent file names a tool
@@ -1946,7 +1968,20 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
             },
           } satisfies HostStatus),
       },
-      ...providerRoutes(providers, refuseSettingsWrites, authority, log),
+      // A reload also lists the plan's models again, before the catalog is rebuilt.
+      ...providerRoutes(
+        {
+          ...providers,
+          reload: async () => {
+            await chatgptPlan.refresh();
+            return providers.reload();
+          },
+        },
+        refuseSettingsWrites,
+        authority,
+        log,
+      ),
+      ...chatgptRoutes(chatgptPlan, refuseSettingsWrites, log),
       ...pluginRoutes(pluginManager, refuseSettingsWrites, authority, log),
       // The nightly clean-up's standing, and "Clean up now" (COR-2009).
       ...cleanUpRoutes(nightlyCleanUp, refuse),
@@ -2380,6 +2415,7 @@ type Held = {
   bureau?: Bureau<AgentDefinitions>;
   reviewedWorker?: { dispose(): Promise<void> };
   providers?: ProviderManager;
+  chatgptPlan?: ChatgptPlan;
   plugins?: PluginManager;
   skills?: SkillManager;
   toolSources?: ToolSourceManager;
@@ -2420,6 +2456,7 @@ async function teardown(held: Held): Promise<void> {
   const recordFailures = failures.length;
   // No change to the providers may start once the host is going away.
   await step(held.providers && (() => held.providers?.close()));
+  await step(held.chatgptPlan && (() => held.chatgptPlan?.close()));
   await step(held.plugins && (() => held.plugins?.close()));
   await step(held.skills && (() => held.skills?.close()));
   // End the reload streams first, so no page is left reading a host that is going away.
