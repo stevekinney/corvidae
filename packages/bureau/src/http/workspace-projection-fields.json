@@ -405,6 +405,7 @@
     "$.models[].displayName",
     "$.models[].model",
     "$.models[].provider",
+    "$.models[].unavailable",
     "$.models[].unpriced",
     "$.selectable"
   ],

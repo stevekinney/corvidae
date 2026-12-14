@@ -53,6 +53,8 @@ export interface AgentModelChoice {
    * fails. Absent for every other choice, and for every choice when no policy binds.
    */
   readonly denied?: true;
+  /** A displayed model whose credential must be recovered before it can be selected. */
+  readonly unavailable?: true;
 }
 
 /** The models an agent allows, and which of them it uses when nothing overrides it. */
@@ -80,6 +82,7 @@ function choiceOf(
     provider: descriptor.provider,
     model: descriptor.model,
     displayName: descriptor.model,
+    ...(descriptor.availability === 'unavailable' ? { unavailable: true as const } : {}),
     ...(budgeted && usdPricingOfRow(descriptor) === undefined ? { unpriced: true as const } : {}),
     ...(modelPolicyDenialOf(descriptor, policy) === undefined ? {} : { denied: true as const }),
   };
@@ -94,8 +97,10 @@ function isDescriptor(value: BackendDescriptor | AgentFileProblem): value is Bac
  * its provider has no key saved) counts as absent from what an agent allows. A file that names it
  * as its own model still resolves, so its refusal can say why (COR-2143).
  */
-function isSwitchable(row: BackendDescriptor): boolean {
-  return row.availability !== 'unavailable';
+function isSwitchable(row: BackendDescriptor, includeUnavailable: boolean): boolean {
+  return (
+    row.availability !== 'unavailable' || (includeUnavailable && row.showWhileUnavailable === true)
+  );
 }
 
 function distinct(choices: readonly AgentModelChoice[]): AgentModelChoice[] {
@@ -116,6 +121,7 @@ export function describeAgentModels(
   agent: object,
   descriptors: readonly BackendDescriptor[],
   policy?: BureauModelPolicyOptions,
+  includeUnavailable = false,
 ): AgentModels {
   const binding = readFileAgentBinding(agent);
   if (binding !== undefined) {
@@ -125,7 +131,7 @@ export function describeAgentModels(
       selectable: true,
       models: distinct(
         allowedDescriptorsOfFileAgent(binding.definition.models, descriptors)
-          .filter(isSwitchable)
+          .filter((row) => isSwitchable(row, includeUnavailable))
           .map((row) => choiceOf(row, policy, binding.definition.limits?.cost !== undefined)),
       ),
       default: isDescriptor(resolved) ? choiceOf(resolved, policy) : null,
@@ -148,7 +154,11 @@ export function describeAgentModels(
     return {
       kind: 'selectable',
       selectable: true,
-      models: distinct(rows.filter(isSwitchable).map((row) => choiceOf(row, policy))),
+      models: distinct(
+        rows
+          .filter((row) => isSwitchable(row, includeUnavailable))
+          .map((row) => choiceOf(row, policy)),
+      ),
       default: attached,
     };
   }
@@ -174,6 +184,7 @@ export function allowsModelOverride(
 ): boolean {
   return models.some(
     (choice) =>
+      choice.unavailable !== true &&
       choice.model === override.model &&
       (override.provider === undefined || choice.provider === override.provider),
   );

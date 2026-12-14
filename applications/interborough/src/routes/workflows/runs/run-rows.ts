@@ -17,7 +17,6 @@
  * the other filters leave; the listing has no total, so every page is read (`listAllTasks`).
  */
 import { humanizeIdentifier, type DataListGroup } from '@lostgradient/cinder';
-
 import { SIGNAL_WAIT_WORD, TASK_COPY } from '~/src/application/copy/tasks.ts';
 import type { ChatContext } from '~/src/lib/bureau-client.ts';
 import type { Goal } from '~/src/lib/bureau-goals.ts';
@@ -29,6 +28,7 @@ import {
   type TaskState,
   type TaskView,
 } from '~/src/lib/bureau-tasks.ts';
+import { chatgptRunFailure, chatgptRunFailureTitle } from '~/src/lib/chatgpt-run-failure.ts';
 import { calendarDay, clockTime, dateLine, zoneLabel } from '~/src/lib/format/clock.ts';
 import { attemptsCost, type AttemptsCost } from '~/src/lib/format/cost.ts';
 import { chatSessionPath, goalPath } from '~/src/lib/identifier-paths.ts';
@@ -553,7 +553,7 @@ function taskRow(
     task.status === 'input-required'
       ? waitSummary(task)
       : task.status === 'failed' || task.status === 'canceled'
-        ? (task.statusMessage ?? task.finishReason ?? '')
+        ? chatgptRunFailureTitle(task.statusMessage ?? task.finishReason ?? '')
         : '';
   const origin = taskOrigin(task, chats);
   const workflow = task.workflow ?? null;
@@ -1127,7 +1127,8 @@ export function runLineTwo(row: RunRow, context: RunLineContext): string {
       // What the run said, never the error's own JSON: "GitHub didn’t answer (HTTP 503)".
       if (row.summary !== '') {
         const said = oneLine(row.summary, { keepParenthetical: true });
-        if (said !== '') parts.push(reasonClause(said));
+        if (said !== '')
+          parts.push(chatgptRunFailure(said) === undefined ? reasonClause(said) : said);
       }
       parts.push(took);
       break;

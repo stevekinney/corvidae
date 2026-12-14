@@ -176,10 +176,10 @@ async function loaded(container: HTMLElement) {
   await waitFor(() => expect(providerOf(container, 'anthropic')).not.toBeNull());
 }
 
-/** Opens Connect for OpenAI and waits for its settings to be drawn. */
+/** Opens the OpenAI API key dialog and waits for its settings to be drawn. */
 async function beginConnect(container: HTMLElement) {
   await fireEvent.click(
-    within(providerOf(container, 'openai')!).getByRole('button', { name: /^Connect/ }),
+    within(providerOf(container, 'openai')!).getByRole('button', { name: 'Use an API key' }),
   );
   const dialog = await dialogOf(container);
   await waitFor(() => expect(within(dialog).getByTestId('provider-configuration')).toBeDefined());
@@ -259,7 +259,7 @@ describe('connecting a provider whose plugin has settings', () => {
     await loaded(container);
 
     await fireEvent.click(
-      within(providerOf(container, 'openai')!).getByRole('button', { name: /^Connect/ }),
+      within(providerOf(container, 'openai')!).getByRole('button', { name: 'Use an API key' }),
     );
     const dialog = await dialogOf(container);
     await waitFor(() => expect(within(dialog).getByLabelText(copy.keyLabel)).toBeDefined());
@@ -529,7 +529,7 @@ describe('connecting a provider whose plugin has settings', () => {
     await loaded(container);
 
     await fireEvent.click(
-      within(providerOf(container, 'openai')!).getByRole('button', { name: /^Connect/ }),
+      within(providerOf(container, 'openai')!).getByRole('button', { name: 'Use an API key' }),
     );
     const dialog = await dialogOf(container);
     await waitFor(() => expect(within(dialog).getByLabelText(copy.keyLabel)).toBeDefined());

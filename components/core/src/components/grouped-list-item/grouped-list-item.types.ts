@@ -17,7 +17,7 @@ export type GroupedListItemUrgency = 'urgent' | 'soon';
 /** The most lines a row's title or subtitle takes before it ends in an ellipsis. */
 export type GroupedListItemLines = 1 | 2;
 
-/** A text action at the end of a row: a secondary small button, or a link drawn as one. */
+/** A text action at the end of a row: a small button, or a link drawn as one. */
 export type GroupedListItemAction = {
   /** The visible text of the button. */
   label: string;
@@ -84,6 +84,8 @@ export type GroupedListItemProps = Omit<HTMLLiAttributes, 'class' | 'children' |
    * leading edge, never collapsing into a menu, each a 44px target under a coarse pointer.
    */
   actions?: GroupedListItemAction[];
+  /** Keep related actions on one line in a narrow row, allowing their labels to wrap. */
+  actionsTogether?: boolean;
   /** Draws a trailing chevron. Left unset, a row with `href` draws one. */
   chevron?: boolean;
   /**

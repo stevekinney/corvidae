@@ -123,6 +123,7 @@ const providersSchema = z.object({
        * Ollama or LM Studio). Every screen that asks whether a provider is connected reads this.
        */
       connected: z.boolean(),
+      showModelsWhenUnavailable: z.boolean().optional(),
       models: z.array(z.string()).optional(),
     }),
   ),

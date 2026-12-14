@@ -198,6 +198,26 @@ describe('the models of a new agent', () => {
     ]);
   });
 
+  test('puts ChatGPT plan models under OpenAI without asking for an API key', async () => {
+    bureau({
+      catalog: catalogFixture({
+        models: [
+          { provider: 'chatgpt', model: 'gpt-5' },
+          { provider: 'openai', model: 'gpt-4.1', availability: 'unavailable' },
+        ],
+      }),
+      hostProviders: [
+        { name: 'chatgpt', hasKey: false, connected: true },
+        { name: 'openai', hasKey: false, connected: false },
+      ],
+    });
+    const { findByRole, queryByTestId } = mountEditor();
+    await openModelOptions(await findByRole('combobox', { name: 'Model' }));
+
+    expect(groupsOf()).toEqual([{ name: 'OpenAI', options: ['GPT 5'] }]);
+    expect(queryByTestId('agent-model-unconnected')).toBeNull();
+  });
+
   test('are all listed when the blank field is opened', async () => {
     bureau({ hostProviders: [{ name: 'anthropic', hasKey: true, connected: true }] });
     const { findByRole } = mountEditor();

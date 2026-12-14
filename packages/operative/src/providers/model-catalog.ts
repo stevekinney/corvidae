@@ -154,6 +154,8 @@ export interface BackendDescriptor {
    * `availability: 'available'` and `source: 'operator-override'`.
    */
   readonly availability: 'available' | 'unavailable' | 'unknown';
+  /** Keep a model visible as disabled in session pickers while its credential is being recovered. */
+  readonly showWhileUnavailable?: true;
   readonly health: 'healthy' | 'degraded' | 'unhealthy' | 'unknown';
   readonly source: 'static' | 'provider-reported' | 'operator-override';
   readonly freshness: string; // ISO timestamp

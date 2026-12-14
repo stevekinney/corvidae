@@ -7,9 +7,15 @@
  * Captured for the design review in `/chats/:chat`'s `failure explanation inline` state. Not run on
  * this host (the browser suites run on GitHub, `main.yml`).
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
-import { EXPLAINER_AGENT_NAME, FAILING_AGENT_NAME } from './failure-explanation-agents.ts';
+import {
+  EXPLAINER_AGENT_NAME,
+  FAILING_AGENT_NAME,
+  PLAN_LIMIT_AGENT_NAME,
+  PLAN_LIMIT_PARTIAL_REPLY,
+} from './failure-explanation-agents.ts';
 import { expect, test } from './fixtures.ts';
 import { tasksOfSession } from './task-support.ts';
 
@@ -57,5 +63,170 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
       state: 'failure explanation inline',
       source: 'failure-explanation-chat.spec.ts',
     });
+  });
+
+  for (const width of [375, 1280]) {
+    test(`/chats/:chat shows the plan-limit recovery before an answer at ${width} pixels`, async ({
+      page,
+      request,
+    }) => {
+      const thread = newThreadId('chatgpt-plan-limit');
+      threads.push(thread);
+      await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Summarize my notes.');
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto(`/chats/${thread}`);
+      const failure = page
+        .getByRole('alert')
+        .filter({ hasText: 'Your ChatGPT plan reached its usage limit' });
+      await expect(failure).toBeVisible();
+      await expect(failure).toContainText('Failed before an answer.');
+      await expect(failure.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'chatgpt-plan-limit-before-answer',
+        source: 'failure-explanation-chat.spec.ts',
+      });
+      await failure.getByRole('link', { name: 'Use an API key' }).click();
+      await expect(page.getByRole('dialog', { name: 'Connect OpenAI' })).toBeVisible();
+    });
+  }
+
+  test('/runs/:run and /runs show the same ChatGPT plan failure', async ({ page, request }) => {
+    const thread = newThreadId('chatgpt-plan-limit-runs');
+    threads.push(thread);
+    await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Summarize the meeting.');
+    const [run] = await tasksOfSession(request, thread);
+    if (run?.status !== 'failed') throw new Error('Expected a failed plan-backed run.');
+    const title = 'Your ChatGPT plan reached its usage limit';
+
+    await page.goto(`/runs/${encodeURIComponent(run.id)}`);
+    await expect(page.locator('main').getByText(title, { exact: true }).first()).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'ChatGPT plan limit in run details',
+      source: 'failure-explanation-chat.spec.ts',
+    });
+
+    await page.goto('/runs');
+    const row = page.locator(`[data-run=${JSON.stringify(run.id)}]`);
+    await expect(row).toContainText(title);
+    await captureForDesignReview(page, {
+      route: '/runs',
+      state: 'ChatGPT plan limit in run list',
+      source: 'failure-explanation-chat.spec.ts',
+    });
+  });
+
+  test('keeps a completed part of the reply when the next step reaches the ChatGPT plan limit', async ({
+    page,
+    request,
+  }) => {
+    const thread = newThreadId('chatgpt-plan-limit-partial');
+    threads.push(thread);
+    await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Two sections of my notes.');
+    await page.goto(`/chats/${thread}`);
+    await expect(page.getByText(PLAN_LIMIT_PARTIAL_REPLY, { exact: true })).toBeVisible();
+    const failure = page.getByRole('note', { name: 'Your ChatGPT plan reached its usage limit' });
+    await expect(failure).toContainText('This answer is incomplete.');
+    await expect(failure).toContainText('Retry keeps what was written so far.');
+    await expect(failure.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'chatgpt-plan-limit-after-completed-step',
+      source: 'failure-explanation-chat.spec.ts',
+    });
+  });
+
+  test('the ineligible ChatGPT plan failure names the affected account and links to model settings', async ({
+    page,
+    request,
+  }) => {
+    const thread = newThreadId('chatgpt-plan-ineligible');
+    threads.push(thread);
+    await page.route('**/host/chatgpt', (route) =>
+      route.fulfill({
+        json: {
+          available: true,
+          pending: false,
+          signedIn: false,
+          email: 'ada@example.test',
+          planUse: 'not_granted',
+        },
+      }),
+    );
+    await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Ineligible account.');
+    await page.goto(`/chats/${thread}`);
+    const failure = page
+      .getByRole('alert')
+      .filter({ hasText: 'This ChatGPT account can’t be used for agent runs' });
+    await expect(failure).toContainText(
+      'The plan of ada@example.test doesn’t include use outside ChatGPT.',
+    );
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'chatgpt-plan-ineligible',
+      source: 'failure-explanation-chat.spec.ts',
+    });
+    await failure.getByRole('link', { name: 'Open model settings' }).click();
+    await expect(page).toHaveURL(/\/settings\/models$/);
+  });
+
+  test('an expired ChatGPT connection can be restored from the chat by another window’s sign-in', async ({
+    page,
+    request,
+  }) => {
+    const thread = newThreadId('chatgpt-plan-expired');
+    threads.push(thread);
+    let connection = {
+      available: true,
+      pending: false,
+      signedIn: false,
+      expired: true,
+      attempt: { id: 'old-attempt', outcome: 'failed' },
+    };
+    await page.route('**/host/chatgpt', (route) => route.fulfill({ json: connection }));
+    await page.route('**/host/chatgpt/sign-in', (route) => {
+      connection = {
+        ...connection,
+        pending: true,
+        attempt: { id: 'chat-attempt', outcome: 'pending' },
+      };
+      return route.fulfill({
+        json: {
+          attemptId: 'chat-attempt',
+          authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?fixture=true',
+        },
+      });
+    });
+    await page
+      .context()
+      .route('https://auth.openai.com/api/accounts/authorize?*', (route) =>
+        route.fulfill({ contentType: 'text/html', body: 'ChatGPT sign-in fixture' }),
+      );
+    await runToEnd(request, PLAN_LIMIT_AGENT_NAME, thread, 'Expired account.');
+    await page.goto(`/chats/${thread}`);
+    const failure = page.getByRole('alert').filter({ hasText: 'Your ChatGPT sign-in expired' });
+    const signIn = failure.getByRole('button', { name: 'Sign in again', exact: true });
+    await expect(signIn).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'chatgpt-plan-expired',
+      source: 'failure-explanation-chat.spec.ts',
+    });
+
+    const popup = page.waitForEvent('popup');
+    await signIn.click();
+    const signInPage = await popup;
+    await expect(failure.getByRole('button', { name: 'Signing in…' })).toBeDisabled();
+    connection = {
+      ...connection,
+      pending: false,
+      signedIn: true,
+      expired: false,
+      attempt: { id: 'superseding-attempt', outcome: 'completed' },
+    };
+    await expect(failure.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+    await expect(page).toHaveURL(new RegExp(`/chats/${thread}$`));
+    await signInPage.close();
   });
 });

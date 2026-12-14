@@ -1133,8 +1133,9 @@
         variant="danger"
         semantic="note"
         class="chat-turn-callout chat-turn-alert"
-        title={withoutAnswer ? turnWords.failedBeforeAnswer : turnWords.incomplete}
-        {...turn.explanationLink !== undefined
+        title={turn.recovery?.title ??
+          (withoutAnswer ? turnWords.failedBeforeAnswer : turnWords.incomplete)}
+        {...turn.recovery !== undefined || turn.explanationLink !== undefined
           ? { action: failedTurnAction }
           : onRetryTurn
             ? { action: retryTurnAction }
@@ -1188,12 +1189,26 @@
 
 {#snippet failedTurnAction()}
   <span class="chat-turn-actions">
-    {#if turn.kind === 'failed' && turn.explanationLink !== undefined}
+    {#if turn.kind === 'failed' && turn.recovery?.action !== undefined}
+      {@const action = turn.recovery.action}
+      {#if action.href !== undefined}
+        <Button size="sm" variant="secondary" href={action.href} label={action.label} />
+      {:else}
+        <Button
+          data-changes
+          size="sm"
+          variant="secondary"
+          disabled={action.disabled ?? false}
+          onclick={action.onclick}
+          label={action.label}
+        />
+      {/if}
+    {:else if turn.kind === 'failed' && turn.explanationLink !== undefined}
       <Link color="inherit" underline="always" data-chat-note-link href={turn.explanationLink.href}>
         {turn.explanationLink.label}
       </Link>
     {/if}
-    {#if onRetryTurn}
+    {#if onRetryTurn && (turn.kind !== 'failed' || turn.recovery?.hideRetry !== true)}
       {@render retryTurnAction()}
     {/if}
   </span>

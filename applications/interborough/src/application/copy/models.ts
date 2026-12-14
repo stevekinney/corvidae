@@ -23,6 +23,7 @@ export const MODELS_COPY = {
   providerNames: {
     anthropic: 'Anthropic',
     openai: 'OpenAI',
+    chatgpt: 'OpenAI',
     gemini: 'Gemini',
     openrouter: 'OpenRouter',
   } as Readonly<Record<string, string>>,

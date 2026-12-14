@@ -73,6 +73,7 @@
     ChatContextMeter,
     ChatMessageAssets,
     ChatQuestion,
+    CINDER_NOTES_METADATA_KEY,
     classifyQuestion,
     createConversationHistory,
     DEFAULT_TURN_LABELS,
@@ -80,6 +81,7 @@
     hasTranscriptText,
     holdApprovalPlacement,
     McpApp,
+    resolveMessageNotes,
     resolveTurnOutcome,
     turnStateOf as turnStateFromOutcome,
     type ChatApprovalDetails,
@@ -147,6 +149,8 @@
   import { NEW_CHAT_FROM_WORKFLOWS } from '~/src/lib/new-chat-address.ts';
   import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
   import { isRunning, listAllTasks, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { CHATGPT_RUN_FAILURE, chatgptRunFailure } from '~/src/lib/chatgpt-run-failure.ts';
+  import { getChatgptConnection, openChatgptSignIn } from '~/src/lib/host-chatgpt.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { readMcpHostContext } from '~/src/lib/mcp-host-context.ts';
   import {
@@ -1324,11 +1328,148 @@
   // on. Every other last turn's stop is Chat's (`outcome`). A failed attempt of an earlier turn
   // keeps its line (row 20b) with nothing beside it, since Retry runs the last turn again.
   const retryNoteId = $derived(readOnly ? undefined : failedStopNoteId(shown));
+  let reconnectAttempt = $state<string>();
+  let openingChatgpt = $state(false);
+  // The outcome reads chat controls declared below this query. Wait for initialization.
+  let canInspectChatgptFailure = $state(false);
+  onMount(() => {
+    canInspectChatgptFailure = true;
+  });
+  const latestPlanFailure = $derived.by(() => {
+    if (lastStop?.state.kind === 'failed') return chatgptRunFailure(lastStop.state.cause);
+    if (retryNoteId === undefined) return undefined;
+    for (const id of shown.ids.slice(lastTurnStart(shown))) {
+      const row = shown.messages[id];
+      if (row === undefined) continue;
+      const note = resolveMessageNotes(row)?.find((entry) => entry.id === retryNoteId);
+      if (note?.kind === 'stopped') return chatgptRunFailure(note.reason);
+    }
+    return undefined;
+  });
+  const chatgptConnection = createQuery(
+    () => ({
+      queryKey: ['host', 'chatgpt'],
+      queryFn: ({ signal }) => getChatgptConnection(signal),
+      enabled:
+        !readOnly &&
+        (reconnectAttempt !== undefined ||
+          (canInspectChatgptFailure && latestPlanFailure === 'not-eligible')),
+      // poll-reason: fallback
+      refetchInterval: (query) =>
+        reconnectAttempt !== undefined && query.state.data?.pending !== false ? 1000 : false,
+    }),
+    undefined,
+  );
+  const reconnectedChatgpt = $derived(
+    reconnectAttempt !== undefined &&
+      chatgptConnection.data?.pending === false &&
+      chatgptConnection.data.signedIn,
+  );
+  const waitingForChatgpt = $derived(
+    openingChatgpt || (reconnectAttempt !== undefined && chatgptConnection.data?.pending !== false),
+  );
+  async function reconnectChatgpt(): Promise<void> {
+    if (waitingForChatgpt) return;
+    openingChatgpt = true;
+    try {
+      const started = await openChatgptSignIn();
+      reconnectAttempt = started.attemptId;
+      await chatgptConnection.refetch();
+    } catch {
+      void showToast('ChatGPT sign-in didn’t finish. Try again.', { variant: 'danger' });
+    } finally {
+      openingChatgpt = false;
+    }
+  }
+  const ineligiblePlanCopy = $derived.by(() => {
+    const account = chatgptConnection.data;
+    return account?.email && (account.issue === 'not-eligible' || account.planUse === 'not_granted')
+      ? `The plan of ${account.email} doesn’t include use outside ChatGPT.`
+      : 'Agents can’t run on this account’s ChatGPT plan.';
+  });
+  function planRecovery(cause: string): Extract<ChatTurnState, { kind: 'failed' }>['recovery'] {
+    const failure = chatgptRunFailure(cause);
+    if (failure === undefined || readOnly) return undefined;
+    const failureTitle = CHATGPT_RUN_FAILURE[failure];
+    if (failure === 'usage-limit')
+      return {
+        title: failureTitle,
+        action: { label: 'Use an API key', href: router.href('/settings/models?connect=openai') },
+      };
+    if (failure === 'not-eligible')
+      return {
+        title: failureTitle,
+        hideRetry: true,
+        action: { label: 'Open model settings', href: router.href('/settings/models') },
+      };
+    return reconnectedChatgpt
+      ? { title: failureTitle }
+      : {
+          title: failureTitle,
+          hideRetry: true,
+          action: {
+            label: waitingForChatgpt ? 'Signing in…' : 'Sign in again',
+            disabled: waitingForChatgpt,
+            onclick: () => void reconnectChatgpt(),
+          },
+        };
+  }
+  const planFailureBeforeReply = $derived.by(() => {
+    if (retryNoteId === undefined) return undefined;
+    for (const messageId of shown.ids.slice(lastTurnStart(shown))) {
+      const message = shown.messages[messageId];
+      if (message === undefined) continue;
+      const notes = resolveMessageNotes(message) ?? [];
+      const note = notes.find((entry) => entry.id === retryNoteId);
+      if (note?.kind !== 'stopped') continue;
+      const failure = chatgptRunFailure(note.reason);
+      const recovery = planRecovery(note.reason);
+      if (failure === undefined || recovery === undefined) return undefined;
+      return { messageId, message, notes, note, failure, recovery };
+    }
+    return undefined;
+  });
+
+  const transcript = $derived.by(() => {
+    const early = planFailureBeforeReply;
+    if (early === undefined) return shown;
+    return {
+      ...shown,
+      messages: {
+        ...shown.messages,
+        [early.messageId]: {
+          ...early.message,
+          metadata: {
+            ...early.message.metadata,
+            [CINDER_NOTES_METADATA_KEY]: early.notes.filter((note) => note.id !== early.note.id),
+          },
+        },
+      },
+    };
+  });
+
   function turnState(message: Message): ChatTurnState | undefined {
     const state = turnStateFromOutcome(outcome, message);
-    return state?.kind === 'failed' && failedTurnExplanation !== undefined
-      ? { ...state, explanationLink: failedTurnExplanation }
-      : state;
+    if (state?.kind !== 'failed') return state;
+    const recovery = planRecovery(state.cause);
+    if (recovery !== undefined) {
+      const failure = chatgptRunFailure(state.cause);
+      const cause =
+        failure === 'not-eligible'
+          ? ineligiblePlanCopy
+          : failure === 'sign-in-again' && !reconnectedChatgpt
+            ? 'This answer is incomplete. Sign in again, then retry.'
+            : 'This answer is incomplete.';
+      return {
+        ...state,
+        recovery,
+        cause,
+        keeps: failure === 'not-eligible' ? '' : 'Retry keeps what was written so far.',
+      };
+    }
+    return failedTurnExplanation === undefined
+      ? state
+      : { ...state, explanationLink: failedTurnExplanation };
   }
 
   const discardableRun = $derived(
@@ -3388,6 +3529,45 @@
               <!-- A message of only files has no bubble to show. A row with no file is Chat's own;
                Chat draws the calls of a turn in one group, with their approvals. -->
               {@render renderDefault()}
+            {/if}
+            {#if planFailureBeforeReply?.messageId === message.id}
+              {@const early = planFailureBeforeReply}
+              <Alert variant="danger" heading={early.recovery.title}>
+                Failed before an answer.
+                {#if early.failure === 'not-eligible'}
+                  {ineligiblePlanCopy}
+                {:else if early.failure === 'sign-in-again' && !reconnectedChatgpt}
+                  Sign in again, then retry.
+                {/if}
+                {#snippet actions()}
+                  {#if early.recovery.action?.href !== undefined}
+                    <Button variant="secondary" size="sm" href={early.recovery.action.href}>
+                      {early.recovery.action.label}
+                    </Button>
+                  {:else if early.recovery.action !== undefined}
+                    <Button
+                      data-changes
+                      variant="secondary"
+                      size="sm"
+                      disabled={early.recovery.action.disabled ?? false}
+                      onclick={early.recovery.action.onclick}
+                    >
+                      {early.recovery.action.label}
+                    </Button>
+                  {/if}
+                  {#if !early.recovery.hideRetry}
+                    <Button
+                      data-changes
+                      variant="secondary"
+                      size="sm"
+                      disabled={!session.canRetryTurn}
+                      onclick={() => void retryTurn()}
+                    >
+                      {CHAT_COPY.stopLine.retry}
+                    </Button>
+                  {/if}
+                {/snippet}
+              </Alert>
             {/if}
             {#if codexApproval?.kind === 'human-wait' && message.id === codexApprovalAnchor}
               {#key codexApproval.id}

@@ -15,7 +15,7 @@ import { MODELS_COPY } from '~/src/application/copy/models.ts';
 import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
-import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { sampleCatalogModels, withSampleCatalog } from './sample-catalog.ts';
 
 const SOURCE = 'settings-models.spec.ts';
@@ -95,7 +95,9 @@ test.describe('Settings › Models, no provider connected', () => {
       const row = providerRow(page, key);
       await expect(row).toContainText(names[index] ?? '');
       await expect(row).toContainText(taglines[index] ?? '');
-      await expect(row.getByRole('button')).toHaveText('Connect');
+      await expect(row.getByRole('button')).toHaveText(
+        key === 'openai' ? ['Use an API key', 'Continue with ChatGPT'] : ['Connect'],
+      );
       await expect(row).not.toContainText(/not connected|needs setup/i);
     }
     // No letter avatars, and no provider banner on the page.
@@ -323,11 +325,13 @@ test.describe('Settings › Models, provider connected', () => {
   }) => {
     pageErrors.expect({
       pattern: loggedFailedResponse(503, /\/jsonrpc/),
+      atMost: 2,
       reason:
         'the test answers the read of the rows that can answer decisions with a 503, to see what the row shows',
     });
     await withSampleCatalog(page);
     await withDecisionRows(page);
+    await holdBureauFeed(page);
     let failing = true;
     await page.route('**/jsonrpc', async (route) => {
       const body = route.request().postDataJSON() as { id?: unknown; method?: string } | null;
@@ -652,9 +656,7 @@ test.describe('Settings › Models, connect dialogs', () => {
   }) => {
     await withBaseUrlSetting(page, 'openai', true);
     await open(page, E2E_SHOWCASE_URL);
-    await providerRow(page, 'openai')
-      .getByRole('button', { name: /Connect/ })
-      .click();
+    await providerRow(page, 'openai').getByRole('button', { name: 'Use an API key' }).click();
     const dialog = page.getByRole('dialog', { name: copy.title('OpenAI') });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel(copy.keyLabel)).toBeVisible();
@@ -691,9 +693,7 @@ test.describe('Settings › Models, connect dialogs', () => {
         : route.fallback(),
     );
     await open(page, E2E_SHOWCASE_URL);
-    await providerRow(page, 'openai')
-      .getByRole('button', { name: /Connect/ })
-      .click();
+    await providerRow(page, 'openai').getByRole('button', { name: 'Use an API key' }).click();
     const dialog = page.getByRole('dialog', { name: copy.title('OpenAI') });
     await dialog.getByLabel(/base ?url/i).fill('not a url');
     await dialog.getByLabel(copy.keyLabel).fill(PASTED_KEY);
@@ -784,9 +784,7 @@ test.describe('Settings › Models, connect dialogs', () => {
     await withBaseUrlSetting(page, 'openai', true);
     await mockKeyRoutes(page, { ok: true, models: 1 });
     await open(page, E2E_SHOWCASE_URL);
-    await providerRow(page, 'openai')
-      .getByRole('button', { name: /Connect/ })
-      .click();
+    await providerRow(page, 'openai').getByRole('button', { name: 'Use an API key' }).click();
     const dialog = page.getByRole('dialog', { name: copy.title('OpenAI') });
     await dialog.getByLabel(/base ?url/i).fill('https://proxy.example/v1');
     await dialog.getByLabel(copy.keyLabel).fill(PASTED_KEY);
@@ -1267,4 +1265,280 @@ test.describe('Settings › Models, a keyless provider', () => {
     await checkA11y('settings models, keyless provider with no settings, at 1280px');
     await captureAtEveryWidth(page, 'keyless-no-fields');
   });
+});
+
+test.describe('ChatGPT plan in Models settings', () => {
+  for (const width of [375, 1280] as const) {
+    test(`signs in, cancels, reports plan state, and signs out at ${width} pixels`, async ({
+      page,
+    }) => {
+      await page
+        .context()
+        .route('https://auth.openai.com/api/accounts/authorize?*', (route) =>
+          route.fulfill({ contentType: 'text/html', body: 'ChatGPT sign-in fixture' }),
+        );
+      let attemptNumber = 0;
+      let hasSavedKey = false;
+      let state: {
+        signedIn: boolean;
+        pending: boolean;
+        planUse?: string;
+        email?: string;
+        expired?: boolean;
+        issue?: string;
+        attempt?: { id: string; outcome: string };
+      } = { signedIn: false, pending: false };
+      await page.route('**/host/chatgpt', (route) => {
+        if (route.request().method() === 'DELETE') {
+          state = { signedIn: false, pending: false };
+          return route.fulfill({ json: { clearedLocally: true, revocation: 'confirmed' } });
+        }
+        return route.fulfill({ json: { ...state, available: true, models: [] } });
+      });
+      await page.route('**/host/providers', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as {
+          providers: { name: string }[];
+          models: unknown[];
+        };
+        const planShown = state.signedIn || state.expired === true;
+        const providers = body.providers.map((provider) =>
+          provider.name === 'openai' && hasSavedKey
+            ? { ...provider, hasKey: true, configured: true, connected: true }
+            : provider,
+        );
+        return route.fulfill({
+          response,
+          json: {
+            ...body,
+            providers: planShown
+              ? [
+                  ...providers,
+                  { name: 'chatgpt', hasKey: false, configured: false, connected: state.signedIn },
+                ]
+              : providers,
+            models: planShown
+              ? [
+                  ...body.models,
+                  {
+                    provider: 'chatgpt',
+                    model: 'gpt-5',
+                    aliases: [],
+                    contextWindowTokens: 128_000,
+                    maxOutputTokens: 16_384,
+                    streaming: true,
+                    tools: true,
+                    structuredOutput: true,
+                    images: false,
+                    off: false,
+                  },
+                ]
+              : body.models,
+          },
+        });
+      });
+      await page.route('**/host/chatgpt/sign-in*', (route) => {
+        if (route.request().method() === 'DELETE') {
+          expect(new URL(route.request().url()).searchParams.get('attempt')).toBe(
+            state.attempt?.id,
+          );
+          state = {
+            signedIn: false,
+            pending: false,
+            attempt: { id: state.attempt?.id ?? '', outcome: 'failed' },
+          };
+          return route.fulfill({ json: {} });
+        }
+        if (route.request().method() === 'GET') {
+          expect(new URL(route.request().url()).searchParams.get('attempt')).toBe(
+            state.attempt?.id,
+          );
+          return route.fulfill({
+            json: {
+              attemptId: state.attempt?.id,
+              authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?fixture=true',
+            },
+          });
+        }
+        const attemptId = `fixture-attempt-${String(++attemptNumber)}`;
+        state = { ...state, pending: true, attempt: { id: attemptId, outcome: 'pending' } };
+        return route.fulfill({
+          json: {
+            attemptId,
+            authorizationUrl: 'https://auth.openai.com/api/accounts/authorize?fixture=true',
+          },
+        });
+      });
+
+      await open(page, E2E_SHOWCASE_URL);
+      await resizeAndSettle(page, { width, height: 900 });
+      const row = providerRow(page, 'openai');
+      const signIn = row.getByRole('button', { name: 'Continue with ChatGPT' });
+      await expect(signIn).toBeEnabled();
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-signed-out',
+        source: SOURCE,
+      });
+      const popupOpened = page.waitForEvent('popup');
+      await signIn.click();
+      const popup = await popupOpened;
+      await expect(popup).toHaveURL(/auth\.openai\.com\/api\/accounts\/authorize\?fixture=true/);
+      await expect(row).toContainText('Waiting for you to sign in in your browser');
+      if (width === 375) {
+        await resizeAndSettle(page, { width: 320, height: 900 });
+        const cancel = row.getByRole('button', { name: 'Cancel' });
+        await expect(cancel).toHaveCSS('white-space', 'nowrap');
+        await expect(cancel).toHaveCSS('flex-shrink', '0');
+        await expect(cancel).toHaveAttribute('data-cinder-hit-target', '44');
+        await resizeAndSettle(page, { width, height: 900 });
+      }
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-signing-in',
+        source: SOURCE,
+      });
+      await page.reload();
+      await expect(row).toContainText('Waiting for you to sign in in your browser');
+      const reopenPopup = page.waitForEvent('popup');
+      await row.getByRole('button', { name: 'Open the sign-in page again' }).click();
+      const reopened = await reopenPopup;
+      await expect(reopened).toHaveURL(popup.url());
+      await reopened.close();
+      await row.getByRole('button', { name: 'Cancel' }).click();
+      await expect(signIn).toBeEnabled();
+      await popup.close();
+
+      const failedPopupOpened = page.waitForEvent('popup');
+      await signIn.click();
+      const failedPopup = await failedPopupOpened;
+      await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      state = {
+        pending: false,
+        signedIn: false,
+        attempt: { id: state.attempt?.id ?? '', outcome: 'failed' },
+      };
+      await expect(row.getByText('ChatGPT sign-in didn’t finish. Try again.')).toBeVisible();
+      await expect(signIn).toBeEnabled();
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-sign-in-failed',
+        source: SOURCE,
+      });
+      await failedPopup.close();
+
+      const secondPopupOpened = page.waitForEvent('popup');
+      await signIn.click();
+      const secondPopup = await secondPopupOpened;
+      await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      await page.reload();
+      await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      state = {
+        pending: false,
+        signedIn: true,
+        email: 'ada@example.test',
+        planUse: 'granted',
+        attempt: { id: state.attempt?.id ?? '', outcome: 'completed' },
+      };
+      await expect(row).toContainText('ada@example.test');
+      await expect(row).toContainText('GPT models on your ChatGPT plan');
+      await expect(page.getByText('Signed in to ChatGPT', { exact: true })).toBeVisible();
+      await expect(row.getByText('ChatGPT sign-in didn’t finish. Try again.')).toHaveCount(0);
+      await expect(page.locator('tr[data-model="chatgpt/gpt-5"]')).toBeVisible();
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-signed-in',
+        source: SOURCE,
+      });
+      await secondPopup.close();
+
+      state = { ...state, issue: 'usage-limit' };
+      await expect(row).toContainText('Plan limit reached');
+      await expect(row.getByRole('link', { name: 'Manage usage' })).toBeVisible();
+      await captureForDesignReview(page, { route: ROUTE, state: 'chatgpt-limit', source: SOURCE });
+
+      state = {
+        pending: false,
+        signedIn: false,
+        email: 'ada@example.test',
+        planUse: 'not_granted',
+      };
+      await expect(row).toContainText('Plan use not granted');
+      await expect(page.getByText('Agents can’t answer until one is connected.')).toBeVisible();
+      await expect(page.locator('tr[data-model="chatgpt/gpt-5"]')).toHaveCount(0);
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-plan-not-granted',
+        source: SOURCE,
+      });
+
+      state = { ...state, planUse: 'granted', expired: true };
+      await expect(row.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+      await expect(page.locator('tr[data-model="chatgpt/gpt-5"]')).toBeVisible();
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-expired',
+        source: SOURCE,
+      });
+
+      const renewPopupOpened = page.waitForEvent('popup');
+      await row.getByRole('button', { name: 'Sign in again' }).click();
+      const renewPopup = await renewPopupOpened;
+      await expect(row).toContainText('Waiting for you to sign in in your browser');
+      state = {
+        pending: false,
+        signedIn: true,
+        email: 'ada@example.test',
+        planUse: 'granted',
+        attempt: { id: state.attempt?.id ?? '', outcome: 'completed' },
+      };
+      await expect(row).toContainText('GPT models on your ChatGPT plan');
+      await expect(page.getByText('Signed in to ChatGPT', { exact: true })).toBeVisible();
+      await renewPopup.close();
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-sign-in-restored',
+        source: SOURCE,
+      });
+
+      hasSavedKey = true;
+      await page.reload();
+      const manageKey = row.getByRole('button', { name: 'Manage OpenAI' });
+      await expect(manageKey).toBeVisible();
+      await expect(row).toContainText('The saved API key is used for OpenAI API models.');
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'chatgpt-signed-in-with-saved-key',
+        source: SOURCE,
+      });
+
+      await row.getByRole('button', { name: 'Sign out' }).click();
+      await expect(signIn).toBeEnabled();
+      await expect(manageKey).toBeVisible();
+    });
+  }
+});
+
+test('shows ChatGPT as unavailable on a remote home', async ({ page }) => {
+  await page.route('**/host/chatgpt', (route) =>
+    route.fulfill({
+      json: { available: false, reason: 'deployment', signedIn: false, pending: false, models: [] },
+    }),
+  );
+  await page.route('**/host/providers', async (route) => {
+    const response = await route.fetch();
+    const body: unknown = await response.json();
+    if (typeof body !== 'object' || body === null) return route.fulfill({ response });
+    return route.fulfill({
+      response,
+      json: { ...body, lockReason: 'deployment', credentialLockReason: 'deployment' },
+    });
+  });
+  await open(page, E2E_SHOWCASE_URL);
+  const row = providerRow(page, 'openai');
+  await expect(row.getByRole('button', { name: 'Continue with ChatGPT' })).toBeDisabled();
+  await expect(row.getByRole('button', { name: 'Use an API key' })).toBeDisabled();
+  await expect(row).toContainText('it is unavailable on this host.');
+  await expect(page.getByTestId('providers-locked')).toBeVisible();
+  await captureAtEveryWidth(page, 'chatgpt-remote');
 });

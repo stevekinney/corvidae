@@ -548,6 +548,14 @@
       ]
     },
     {
+      "path": "lib/host-chatgpt.ts",
+      "classification": "exceptional",
+      "transport": "HTTP /host/chatgpt",
+      "owner": "Interborough host",
+      "reason": "ChatGPT sign-in management uses a host-owned credential and callback.",
+      "expressions": ["request fetch(path, init)"]
+    },
+    {
       "path": "lib/host-codex.ts",
       "classification": "exceptional",
       "transport": "HTTP /host/codex",
@@ -1208,6 +1216,18 @@
     },
     {
       "route": "DELETE /host/chatgpt",
+      "protocol": "HTTP",
+      "owner": "Interborough host",
+      "reason": "ChatGPT sign-in management uses a host-owned credential and callback."
+    },
+    {
+      "route": "GET /host/chatgpt/sign-in",
+      "protocol": "HTTP",
+      "owner": "Interborough host",
+      "reason": "ChatGPT sign-in management uses a host-owned credential and callback."
+    },
+    {
+      "route": "DELETE /host/chatgpt/sign-in",
       "protocol": "HTTP",
       "owner": "Interborough host",
       "reason": "ChatGPT sign-in management uses a host-owned credential and callback."

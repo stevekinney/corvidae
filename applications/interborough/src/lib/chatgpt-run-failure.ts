@@ -1,0 +1,33 @@
+/** Public run messages saved by the ChatGPT provider after a known plan failure. */
+export const CHATGPT_RUN_FAILURE = {
+  'usage-limit': 'Your ChatGPT plan reached its usage limit',
+  'not-eligible': 'This ChatGPT account can’t be used for agent runs',
+  'sign-in-again': 'Your ChatGPT sign-in expired',
+} as const;
+
+export type ChatgptRunFailure = keyof typeof CHATGPT_RUN_FAILURE;
+
+/** Task summaries can hold a serialized AgentRunError. Read only its public message. */
+export function chatgptRunFailure(reason: string | undefined): ChatgptRunFailure | undefined {
+  let message: unknown = reason;
+  if (reason?.startsWith('{')) {
+    try {
+      const envelope: unknown = JSON.parse(reason);
+      if (typeof envelope === 'object' && envelope !== null && 'message' in envelope) {
+        message = envelope.message;
+      }
+    } catch {
+      return undefined;
+    }
+  }
+  if (message === CHATGPT_RUN_FAILURE['usage-limit']) return 'usage-limit';
+  if (message === CHATGPT_RUN_FAILURE['not-eligible']) return 'not-eligible';
+  if (message === CHATGPT_RUN_FAILURE['sign-in-again']) return 'sign-in-again';
+  return undefined;
+}
+
+/** Only the three known plan failures replace the host's general run error copy. */
+export function chatgptRunFailureTitle(reason: string): string {
+  const planFailure = chatgptRunFailure(reason);
+  return planFailure === undefined ? reason : CHATGPT_RUN_FAILURE[planFailure];
+}

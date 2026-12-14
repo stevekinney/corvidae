@@ -341,6 +341,8 @@ export type HostContributedProvider = ContributedProvider & {
    * refusal that says the model was turned off.
    */
   readonly signedIn: boolean;
+  /** Keep cached rows discoverable when a previously connected account needs reauthentication. */
+  readonly showModelsWhenUnavailable?: boolean;
 };
 
 /** What {@link createProviderManager} reads. */
@@ -544,7 +546,7 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
   // The providers the plugins contributed, which `adopt` hands over: a load adds the host's own.
   let pluginProviders: readonly ContributedProvider[] = [];
   // Whether each host provider is signed in, as of the last load.
-  let hostSignIn: ReadonlyMap<string, boolean> = new Map();
+  let hostStatus: ReadonlyMap<string, HostContributedProvider> = new Map();
   // Why the last load left the host providers out, so one stale edit warns once, not on every call.
   let hostRefusal: string | undefined;
   const load = async (providers: readonly ContributedProvider[]): Promise<LoadedProviders> => {
@@ -572,7 +574,7 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
           secretKey,
         })),
       ]);
-      hostSignIn = new Map(hosted.map((host) => [host.name, host.signedIn]));
+      hostStatus = new Map(hosted.map((host) => [host.name, host]));
       hostRefusal = undefined;
     } catch (error) {
       if (hosted.length === 0 || !(error instanceof ProviderConfigurationError)) throw error;
@@ -581,7 +583,7 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
       // load as before, and the host provider waits, offering nothing, until the edit is fixed. A
       // fault in the plugins' own configuration fails this second load the same way.
       next = await loadWith(providers);
-      hostSignIn = new Map();
+      hostStatus = new Map();
       if (hostRefusal !== error.message) {
         hostRefusal = error.message;
         options.warn(
@@ -730,7 +732,7 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
       // A host provider that is signed out keeps its rows `unavailable`, but a call to it is still
       // built: it fails with the credential's own error, which says to sign in.
       const callable = (state: LoadedProviders): LoadedProviders =>
-        hostSignIn.get(selected.provider) !== false
+        hostStatus.get(selected.provider)?.signedIn !== false
           ? state
           : {
               ...state,
@@ -807,7 +809,11 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
               // A host provider is connected while its person is signed in.
               connected:
                 hasKey ||
-                (provider.secretKey === undefined && hostSignIn.get(provider.name) !== false),
+                (provider.secretKey === undefined &&
+                  hostStatus.get(provider.name)?.signedIn !== false),
+              ...(hostStatus.get(provider.name)?.showModelsWhenUnavailable === true
+                ? { showModelsWhenUnavailable: true }
+                : {}),
               ...(models === undefined ? {} : { models }),
             };
           }),
@@ -823,7 +829,8 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
             return (
               owner === undefined ||
               (owner.secretKey === undefined
-                ? hostSignIn.get(owner.name) !== false
+                ? hostStatus.get(owner.name)?.signedIn !== false ||
+                  hostStatus.get(owner.name)?.showModelsWhenUnavailable === true
                 : loaded.apiKeys.has(owner.name))
             );
           })

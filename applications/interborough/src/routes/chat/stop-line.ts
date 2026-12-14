@@ -18,6 +18,7 @@ import {
 } from '@lostgradient/chat';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { chatgptRunFailure } from '~/src/lib/chatgpt-run-failure.ts';
 import { opensTurn } from './event-notes.ts';
 import {
   lastTurnStart,
@@ -143,7 +144,9 @@ export function withStopLine(
       .slice(turnStart(conversation, index), turnEnd(conversation, index))
       .some((turnRowId) => conversation.messages[turnRowId]?.role === 'assistant');
     const reworded = notes.map((note) =>
-      note.kind === 'stopped' && note.failed === true
+      note.kind === 'stopped' &&
+      note.failed === true &&
+      chatgptRunFailure(note.reason) === undefined
         ? { ...note, reason: stopSentence(note.reason, interrupted, wroteReply) }
         : note,
     );

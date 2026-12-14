@@ -860,7 +860,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
       const agent = code === undefined ? files?.find(name) : effectiveOf(name, code.agent);
       return agent === undefined
         ? undefined
-        : describeAgentModels(agent, descriptors(), modelPolicy());
+        : describeAgentModels(agent, descriptors(), modelPolicy(), true);
     },
     tools() {
       // A code-defined agent that names a catalog tool uses it too. Its `toolNames` come from
