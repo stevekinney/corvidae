@@ -52,11 +52,14 @@ import type { ThreadResumeParams } from './protocol/v2/ThreadResumeParams.ts';
 import type { ThreadStartParams } from './protocol/v2/ThreadStartParams.ts';
 import { ServerProcess } from './server-process.ts';
 import { CodexThread, turnIdOf, type CodexThreadSession } from './thread.ts';
+import type { CodexTurn } from './turn.ts';
+import { connectUnixServer, type ServerTransport } from './unix-server-transport.ts';
 import { PINNED_CODEX_VERSION, compareVersions, versionFromUserAgent } from './version.ts';
 
 const DEFAULT_MAX_LINE_BYTES = 8 * 1024 * 1024;
 const DEFAULT_TERMINATION_GRACE_MILLISECONDS = 5_000;
 const STANDARD_ERROR_TAIL_LENGTH = 4096;
+const MAX_REATTACH_NOTIFICATIONS = 512;
 
 export interface CodexClientInfo {
   readonly name: string;
@@ -67,6 +70,8 @@ export interface CodexClientInfo {
 export interface CodexAppServerOptions {
   /** The Codex binary. It is looked up on the child's `PATH`, which is the caller's `environment`. */
   readonly executable?: string;
+  /** Connect to a running App Server over a private Unix socket instead of launching a child. */
+  readonly unixSocket?: string;
   /** Arguments placed before `app-server`, for a launcher that needs them. */
   readonly prefixArguments?: readonly string[];
   /** Arguments placed after `app-server`, such as `-c key=value` overrides. */
@@ -141,7 +146,7 @@ export interface CodexServerIdentity extends InitializeResponse {
 
 /** One `codex app-server` child, its connection, and the token it was started with. */
 interface Session {
-  readonly process: ServerProcess;
+  readonly process: ServerTransport;
   readonly connection: JsonRpcConnection;
   readonly redactor: Redactor | undefined;
   /** What the child wrote to standard error, already redacted, cut to its last 4096 characters. */
@@ -188,12 +193,16 @@ export class CodexAppServerClient {
   /** Redacts the token of every child that is running. */
   readonly #shield = new Shield();
   readonly #threads = new Map<string, CodexThread>();
+  readonly #reattaching = new Map<
+    string,
+    { notifications: ServerNotification[]; overflow: boolean }
+  >();
   /** Aborts, with the reason, when the client ends; it cuts short whatever a restart is waiting on. */
   readonly #lifetime = new AbortController();
   /** Every child process that is running, the current one and any a restart is starting or ending. */
-  readonly #processes = new Set<ServerProcess>();
+  readonly #processes = new Set<ServerTransport>();
   /** Children being spawned: the process is registered before the client has built a session on it. */
-  readonly #spawning = new Set<Promise<ServerProcess>>();
+  readonly #spawning = new Set<Promise<ServerTransport>>();
   #session!: Session;
   #closing: Promise<void> | undefined;
   #restarting: Promise<void> | undefined;
@@ -308,28 +317,36 @@ export class CodexAppServerClient {
     // Standard error is redacted as it arrives and only that text is kept, so cutting the tail
     // can never expose a piece of the token.
     const standardError = { tail: '' };
-    let serverProcess: ServerProcess;
+    let serverProcess: ServerTransport;
     // The child is registered the moment it spawns, before a session is built on it, so a close
     // that lands in between still ends it.
-    const starting = ServerProcess.start({
-      executable,
-      arguments: [
-        ...(this.#options.prefixArguments ?? []),
-        'app-server',
-        ...(this.#options.extraArguments ?? []),
-        ...(credential === undefined ? [] : credentialArguments(credential)),
-      ],
-      environment: this.#childEnvironment(token),
-      ...(this.#options.cwd === undefined ? {} : { cwd: this.#options.cwd }),
-      onStandardError: (text) => {
-        const safe = redactor === undefined ? text : redactor.push(text);
-        if (safe === '') return;
-        standardError.tail = (standardError.tail + safe).slice(-STANDARD_ERROR_TAIL_LENGTH);
-        this.#report({ kind: 'standard-error', text: safe });
-      },
-      terminationGraceMilliseconds:
-        this.#options.terminationGraceMilliseconds ?? DEFAULT_TERMINATION_GRACE_MILLISECONDS,
-    }).then((child) => {
+    const starting = (
+      this.#options.unixSocket !== undefined
+        ? connectUnixServer(this.#options.unixSocket, {
+            maxLineBytes: this.#options.maxLineBytes ?? DEFAULT_MAX_LINE_BYTES,
+            handshakeTimeout:
+              this.#options.requestTimeoutMilliseconds ?? DEFAULT_REQUEST_TIMEOUT_MILLISECONDS,
+          })
+        : ServerProcess.start({
+            executable,
+            arguments: [
+              ...(this.#options.prefixArguments ?? []),
+              'app-server',
+              ...(this.#options.extraArguments ?? []),
+              ...(credential === undefined ? [] : credentialArguments(credential)),
+            ],
+            environment: this.#childEnvironment(token),
+            ...(this.#options.cwd === undefined ? {} : { cwd: this.#options.cwd }),
+            onStandardError: (text) => {
+              const safe = redactor === undefined ? text : redactor.push(text);
+              if (safe === '') return;
+              standardError.tail = (standardError.tail + safe).slice(-STANDARD_ERROR_TAIL_LENGTH);
+              this.#report({ kind: 'standard-error', text: safe });
+            },
+            terminationGraceMilliseconds:
+              this.#options.terminationGraceMilliseconds ?? DEFAULT_TERMINATION_GRACE_MILLISECONDS,
+          })
+    ).then((child) => {
       this.#processes.add(child);
       return child;
     });
@@ -337,10 +354,18 @@ export class CodexAppServerClient {
     try {
       serverProcess = await starting;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      if (
+        this.#options.unixSocket === undefined &&
+        (error as NodeJS.ErrnoException).code === 'ENOENT'
+      ) {
         throw new CodexBinaryNotFoundError(executable, PINNED_CODEX_VERSION, { cause: error });
       }
-      throw new CodexStartError(`Could not start "${executable}".`, { cause: error });
+      throw new CodexStartError(
+        this.#options.unixSocket === undefined
+          ? `Could not start "${executable}".`
+          : 'Could not connect to the Codex App Server Unix socket.',
+        { cause: error },
+      );
     } finally {
       this.#spawning.delete(starting);
     }
@@ -560,6 +585,28 @@ export class CodexAppServerClient {
     );
   }
 
+  /** Rejoins an existing native turn if the App Server still has it running. Never starts a turn. */
+  async resumeActiveTurn(
+    threadId: string,
+    turnId: string,
+    options?: RequestOptions,
+  ): Promise<CodexTurn | undefined> {
+    if (this.#reattaching.has(threadId)) {
+      throw new Error('A client is already rejoining this Codex thread.');
+    }
+    const buffered = { notifications: [] as ServerNotification[], overflow: false };
+    this.#reattaching.set(threadId, buffered);
+    try {
+      const thread = await this.resumeThread(threadId, { excludeTurns: false }, options);
+      if (buffered.overflow) throw new Error('The Codex turn exceeded the reattach event limit.');
+      const turn = thread.activeTurn(turnId);
+      if (turn !== undefined) for (const event of buffered.notifications) thread.route(event);
+      return turn;
+    } finally {
+      this.#reattaching.delete(threadId);
+    }
+  }
+
   async forkThread(
     threadId: string,
     parameters: Omit<ThreadForkParams, 'threadId'> = {},
@@ -731,6 +778,15 @@ export class CodexAppServerClient {
     const threadId = isRecord(params) ? params['threadId'] : undefined;
     if (typeof threadId !== 'string') {
       this.#report({ kind: 'unhandled-notification', method });
+      return;
+    }
+    const buffered = this.#reattaching.get(threadId);
+    if (buffered !== undefined) {
+      if (buffered.notifications.length < MAX_REATTACH_NOTIFICATIONS) {
+        buffered.notifications.push(notification as ServerNotification);
+      } else {
+        buffered.overflow = true;
+      }
       return;
     }
     const outcome = this.#threads.get(threadId)?.route(notification as ServerNotification);

@@ -106,6 +106,20 @@ export class CodexThread {
     }
   }
 
+  /** Takes over a turn shown as running in the native resume response. */
+  activeTurn(turnId: string): CodexTurn | undefined {
+    if (this.#failure !== undefined) throw this.#failure;
+    const existing = this.#turns.get(turnId);
+    if (existing !== undefined) return existing;
+    const snapshot = this.thread.turns.find(
+      (turn) => turn.id === turnId && turn.status === 'inProgress',
+    );
+    if (snapshot === undefined) return undefined;
+    const turn = new CodexTurn(this.#sender, this.id, snapshot);
+    this.#turns.set(turn.id, turn);
+    return turn;
+  }
+
   /** Hands a notification for this thread to its turn, or holds it while a turn is starting. */
   route(event: ServerNotification): RouteOutcome {
     const turn = this.#turns.get(turnIdOf(event.params) ?? '');

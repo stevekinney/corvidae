@@ -594,11 +594,15 @@
     },
     "packages/codex-app-server": {
       "name": "@lostgradient/codex-app-server",
+      "dependencies": {
+        "ws": "catalog:",
+      },
       "devDependencies": {
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
+        "@types/ws": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },

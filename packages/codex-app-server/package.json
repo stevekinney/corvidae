@@ -14,11 +14,15 @@
     "test": "bun ../../scripts/bun-test-junit.ts --path-ignore-patterns='**/*.integration.test.ts'",
     "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts"
   },
+  "dependencies": {
+    "ws": "catalog:"
+  },
   "devDependencies": {
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
+    "@types/ws": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:"
   }
