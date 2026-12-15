@@ -325,6 +325,11 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
   testimonial: {
     quote: 'We moved forty services onto it in a quarter and never once paged the platform team.',
   },
+  // A post card titled "ArticleCard" reads as a broken blog, not a post.
+  'article-card': {
+    title: 'Shipping a design system in a week',
+    excerpt: 'What we cut, what we kept, and the three decisions that made the rest easy.',
+  },
   image: {
     // An inline SVG data URI rather than a remote placeholder service: the docs
     // site ships no image assets, and the examples already use this pattern
