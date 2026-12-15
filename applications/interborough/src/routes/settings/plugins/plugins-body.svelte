@@ -164,25 +164,29 @@
       );
       if (list === null) return;
       const selectedCodex = list.querySelector<HTMLElement>(
-        '[data-plugin-row="codex"][aria-current="true"]',
+        '.cinder-list-detail__row:has([data-plugin-row="codex"][aria-current="true"])',
       );
       if (selectedCodex === null) return;
       // Reveal deep links in the list without scrolling Settings or the details pane.
-      const viewport = list.getBoundingClientRect();
+      const top = list.getBoundingClientRect().top;
+      const bottom = top + list.clientHeight;
       const row = selectedCodex.getBoundingClientRect();
-      if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
-      if (row.top < viewport.top) list.scrollTop += row.top - viewport.top;
+      if (row.bottom > bottom) list.scrollTop += Math.ceil(row.bottom - bottom);
+      else if (row.top < top) list.scrollTop -= Math.ceil(top - row.top);
     };
     void revealSelectedCodex();
-    const observer = new MutationObserver(() => void revealSelectedCodex());
-    observer.observe(frame, {
+    const layout = new MutationObserver(() => void revealSelectedCodex());
+    layout.observe(frame, {
       subtree: true,
       attributes: true,
       attributeFilter: ['data-cinder-layout'],
     });
+    const size = new ResizeObserver(() => void revealSelectedCodex());
+    size.observe(frame);
     return () => {
       cancelled = true;
-      observer.disconnect();
+      layout.disconnect();
+      size.disconnect();
     };
   });
   /** Whether the person gave up on a read that took longer than usual. */

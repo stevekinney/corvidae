@@ -112,10 +112,7 @@
   import { usePageDetails, usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import { showToast } from '~/src/application/toast-host.svelte';
   import { getConnection } from '~/src/application/connection.svelte.ts';
-  import {
-    useBureauEventSource,
-    useBureauEventsLive,
-  } from '~/src/application/live-polling.svelte.ts';
+  import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
   import { browserWorkspaceStorage } from '~/src/application/workspace-lifetime.ts';
   import {
     forkContext,
@@ -629,6 +626,15 @@
     undefined,
   );
   const codexAgent = $derived(definition.data?.definition?.codex != null);
+  $effect(() => {
+    if (!codexAgent || readOnly || session.streaming || context.data?.activity !== 'running')
+      return;
+    // A Codex stream can finish before the Bureau records terminal activity. Retry the read only
+    // while the local stream is idle and the Bureau still reports work in progress.
+    // poll-reason: fallback
+    const retry = setInterval(() => void context.refetch({ cancelRefetch: false }), 1000);
+    return () => clearInterval(retry);
+  });
   const codexModelName = $derived(
     definition.data?.definition?.model.replace(/^codex\//u, '') ?? '',
   );
@@ -2629,15 +2635,6 @@
   // of the same kind is read again.
   const REREAD_POLL_MILLISECONDS = 3_000;
   const bureauLive = useBureauEventsLive();
-  const bureauEvents = useBureauEventSource();
-  onMount(() =>
-    bureauEvents?.subscribe((frame) => {
-      // A Codex stream can finish before the Bureau records its terminal activity.
-      if (frame.kind === 'run.settled' && codexAgent && context.data?.activity === 'running') {
-        void context.refetch();
-      }
-    }),
-  );
   const waitingOnPerson = $derived(
     !choosing &&
       !session.streaming &&
