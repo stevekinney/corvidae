@@ -376,7 +376,12 @@ export { default as DisclosureTrigger } from './components/disclosure-trigger/in
 export type { DisclosureTriggerProps } from './components/disclosure-trigger/index.ts';
 
 export { default as Divider } from './components/divider/index.ts';
-export type { DividerOrientation, DividerProps, DividerTone } from './components/divider/index.ts';
+export type {
+  DividerLabelAlign,
+  DividerOrientation,
+  DividerProps,
+  DividerTone,
+} from './components/divider/index.ts';
 
 export { default as DockedActionBar } from './components/docked-action-bar/index.ts';
 export type {
