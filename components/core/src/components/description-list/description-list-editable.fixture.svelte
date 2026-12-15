@@ -2,9 +2,13 @@
   import DescriptionList from './description-list.svelte';
   import type { DescriptionListItem } from './description-list.types.ts';
 
+  let { onClose }: { onClose?: () => void } = $props();
   let energy = $state<string | undefined>();
   const items = $derived<DescriptionListItem[]>([
-    { term: 'Context', definition: { type: 'editable', value: 'Home', editor } },
+    {
+      term: 'Context',
+      definition: { type: 'editable', value: 'Home', editor, ...(onClose ? { onClose } : {}) },
+    },
     { term: 'Energy', definition: { type: 'editable', value: energy, editor: energyEditor } },
     { term: 'Start', definition: { type: 'editable', emptyLabel: 'Add', editor } },
   ]);

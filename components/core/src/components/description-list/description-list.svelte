@@ -18,6 +18,7 @@
   import Chip from '../chip/chip.svelte';
   import CopyButton from '../copy-button/copy-button.svelte';
   import { tick } from 'svelte';
+  import { pushEscapeHandler } from '../../_internal/overlay.ts';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
   let {
@@ -104,7 +105,17 @@
     };
   }
 
+  function editableFor(key: string | number): DescriptionListEditable | undefined {
+    const item = items.find((candidate) => (candidate.id ?? candidate.term) === key);
+    const definition = item?.definition;
+    return typeof definition === 'object' && 'type' in definition && definition.type === 'editable'
+      ? definition
+      : undefined;
+  }
+
   async function openEditor(key: string | number) {
+    // Replacing an open editor closes it, so its `onClose` runs for that row too.
+    if (openKey !== undefined && openKey !== key) editableFor(openKey)?.onClose?.();
     openKey = key;
     await tick();
     // The editor takes focus so the keyboard is where the reader is looking.
@@ -123,16 +134,18 @@
     triggers.get(key)?.focus();
   }
 
-  function editorKeydown(
-    event: KeyboardEvent,
-    key: string | number,
-    definition: DescriptionListEditable,
-  ) {
-    // A control that used Escape for its own popup has already handled the key.
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    event.preventDefault();
-    void closeEditor(key, definition);
-  }
+  // An open editor joins the shared Escape stack, so a drawer or dialog around the list does not
+  // close with it, and a Select or Popover opened inside the editor (above it on the stack) gets
+  // its Escape first.
+  $effect(() => {
+    const key = openKey;
+    if (key === undefined) return;
+    return pushEscapeHandler((event) => {
+      event.preventDefault();
+      const definition = editableFor(key);
+      if (definition) void closeEditor(key, definition);
+    });
+  });
 
   function editableLabel(term: string, definition: DescriptionListEditable): string {
     const value = definition.value ?? '';
@@ -200,14 +213,12 @@
             {@const editable = item.definition}
             {@const rowKey = item.id ?? item.term}
             {#if openKey === rowKey}
-              <!-- The editor is a group named for the term; Escape closes it from anywhere inside. -->
-              <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+              <!-- The editor is a group named for the term; Escape closes it through the Escape stack. -->
               <div
                 class="cinder-description-list__editor"
                 role="group"
                 aria-label={`Edit ${item.term}`}
                 bind:this={editorShell}
-                onkeydown={(event) => editorKeydown(event, rowKey, editable)}
               >
                 {@render editable.editor({ close: () => void closeEditor(rowKey, editable) })}
               </div>

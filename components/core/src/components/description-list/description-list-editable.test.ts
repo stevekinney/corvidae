@@ -3,13 +3,18 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
+import { pushEscapeHandler, resetEscapeStack } from '../../_internal/overlay.ts';
+
 setupHappyDom();
 
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { tick } = await import('svelte');
 const { default: EditableFixture } = await import('./description-list-editable.fixture.svelte');
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  resetEscapeStack();
+});
 
 function trigger(container: HTMLElement, term: string): HTMLButtonElement {
   const button = container.querySelector<HTMLButtonElement>(
@@ -85,5 +90,27 @@ describe('DescriptionList editable definitions', () => {
     await tick();
     expect(container.querySelectorAll('[role="group"]').length).toBe(1);
     expect(container.querySelector('[role="group"][aria-label="Edit Energy"]')).not.toBeNull();
+  });
+
+  test("opening another row runs the first row's onClose", async () => {
+    let closed = 0;
+    const { container } = render(EditableFixture, { onClose: () => (closed += 1) });
+    await fireEvent.click(trigger(container, 'Context'));
+    await tick();
+    await fireEvent.click(trigger(container, 'Energy'));
+    await tick();
+    expect(closed).toBe(1);
+  });
+
+  test('Escape in an editor closes only the editor, not an overlay beneath it', async () => {
+    let outerEscapes = 0;
+    pushEscapeHandler(() => (outerEscapes += 1));
+    const { container } = render(EditableFixture);
+    await fireEvent.click(trigger(container, 'Context'));
+    await tick();
+    await fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
+    await tick();
+    expect(container.querySelector('[role="group"]')).toBeNull();
+    expect(outerEscapes).toBe(0);
   });
 });

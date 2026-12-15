@@ -6,6 +6,7 @@
 
 <script lang="ts">
   import {
+    Button,
     DatePicker,
     DescriptionList,
     DurationField,
@@ -137,16 +138,15 @@
 {/snippet}
 
 {#snippet reminderEditor({ close }: { close: () => void })}
+  <!-- Choosing a day emits at once with the default time, so the editor stays open until Done. -->
   <DatePicker
     id="property-reminder"
     label="Reminder"
     granularity="minute"
     value={reminder}
-    onValueChange={(next) => {
-      reminder = next;
-      close();
-    }}
+    onValueChange={(next) => (reminder = next)}
   />
+  <Button size="xs" variant="ghost" onclick={close}>Done</Button>
 {/snippet}
 
 <DescriptionList {items} variant="fields" />
