@@ -95,7 +95,8 @@ for (const width of WIDTHS) {
     await expect(frame.getByRole('link', { name: 'Back to Home' })).toBeVisible();
     await expect(frame.locator('.button-variant-primary')).toHaveCount(0);
     await expect(frame.getByRole('button', { name: /request access/i })).toHaveCount(0);
-    await expect(state).toHaveCSS('justify-content', 'flex-start');
+    // The denied state is centred like every empty state (COR-3142, owner 2026-12-14).
+    await expect(state).toHaveCSS('justify-content', 'center');
     // Row 14z: the denied Hooks page names that state in the shell trail at both widths.
     const breadcrumb = page.locator('header.weft-shell-topbar');
     await expect(breadcrumb).toContainText(FORBIDDEN_COPY.noAccess);
