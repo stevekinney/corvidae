@@ -45,6 +45,7 @@
 @import '../components/button-group/button-group.css';
 @import '../components/button/button.css';
 @import '../components/calendar/calendar.css';
+@import '../components/call-to-action/call-to-action.css';
 @import '../components/callout/callout.css';
 @import '../components/capability-gate/capability-gate.css';
 @import '../components/card/card.css';
@@ -135,6 +136,7 @@
 @import '../components/link/link.css';
 @import '../components/list-detail/list-detail.css';
 @import '../components/load-more/load-more.css';
+@import '../components/logo-cloud/logo-cloud.css';
 @import '../components/markdown/markdown.css';
 @import '../components/marquee/marquee.css';
 @import '../components/masonry/masonry.css';
@@ -147,6 +149,7 @@
 @import '../components/multi-select/multi-select.css';
 @import '../components/navigation-bar/navigation-bar.css';
 @import '../components/navigation-item/navigation-item.css';
+@import '../components/newsletter-signup/newsletter-signup.css';
 @import '../components/number-input/number-input.css';
 @import '../components/page-header/page-header.css';
 @import '../components/pagination/pagination.css';

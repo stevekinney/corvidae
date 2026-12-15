@@ -1,0 +1,172 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* A set of customer or partner logos under a caption. It answers to its own width through a
+     container query, and every logo is drawn at one height so they read as one set. */
+  .cinder-logo-cloud {
+    --_cinder-logo-cloud-logo-height: var(--cinder-space-10);
+    --_cinder-logo-cloud-columns: 4;
+    --_cinder-logo-cloud-medium-columns: 2;
+    container-type: inline-size;
+    box-sizing: border-box;
+    padding: var(--cinder-space-12) var(--cinder-space-4);
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-sans);
+  }
+
+  .cinder-logo-cloud[data-cinder-columns='1'] {
+    --_cinder-logo-cloud-columns: 1;
+    --_cinder-logo-cloud-medium-columns: 1;
+  }
+
+  .cinder-logo-cloud[data-cinder-columns='2'] {
+    --_cinder-logo-cloud-columns: 2;
+    --_cinder-logo-cloud-medium-columns: 2;
+  }
+
+  .cinder-logo-cloud[data-cinder-columns='3'] {
+    --_cinder-logo-cloud-columns: 3;
+    --_cinder-logo-cloud-medium-columns: 3;
+  }
+
+  .cinder-logo-cloud[data-cinder-columns='4'] {
+    --_cinder-logo-cloud-columns: 4;
+    --_cinder-logo-cloud-medium-columns: 2;
+  }
+
+  .cinder-logo-cloud[data-cinder-columns='5'] {
+    --_cinder-logo-cloud-columns: 5;
+    --_cinder-logo-cloud-medium-columns: 3;
+  }
+
+  .cinder-logo-cloud[data-cinder-columns='6'] {
+    --_cinder-logo-cloud-columns: 6;
+    --_cinder-logo-cloud-medium-columns: 3;
+  }
+
+  .cinder-logo-cloud__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-8);
+    box-sizing: border-box;
+    max-inline-size: var(--cinder-content-width-wide);
+    margin-inline: auto;
+  }
+
+  .cinder-logo-cloud__intro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-4);
+    min-inline-size: 0;
+  }
+
+  .cinder-logo-cloud__caption {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+    line-height: var(--cinder-leading-normal);
+    text-wrap: balance;
+  }
+
+  .cinder-logo-cloud__body {
+    min-inline-size: 0;
+  }
+
+  .cinder-logo-cloud[data-cinder-align='center'] .cinder-logo-cloud__intro {
+    align-items: center;
+    text-align: center;
+  }
+
+  .cinder-logo-cloud__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+  }
+
+  /* Row: one wrapping row of logos. */
+  .cinder-logo-cloud[data-cinder-layout='row'] .cinder-logo-cloud__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cinder-space-6) var(--cinder-space-12);
+  }
+
+  .cinder-logo-cloud[data-cinder-layout='row'][data-cinder-align='center']
+    .cinder-logo-cloud__list {
+    justify-content: center;
+  }
+
+  /* Grid and split: equal cells on a faint inset surface, like a tiled wall. */
+  .cinder-logo-cloud:is([data-cinder-layout='grid'], [data-cinder-layout='split'])
+    .cinder-logo-cloud__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-logo-cloud:is([data-cinder-layout='grid'], [data-cinder-layout='split'])
+    .cinder-logo-cloud__item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: var(--cinder-space-8) var(--cinder-space-4);
+    border-radius: var(--cinder-radius-lg);
+    background: var(--cinder-surface-inset);
+  }
+
+  .cinder-logo-cloud__item {
+    min-inline-size: 0;
+  }
+
+  .cinder-logo-cloud__link {
+    display: inline-flex;
+    max-inline-size: 100%;
+    border-radius: var(--cinder-radius-sm);
+    color: inherit;
+  }
+
+  .cinder-logo-cloud__link:focus-visible {
+    /* cinder-focus-ring-owner: parent */
+    outline: none;
+    box-shadow: 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-logo-cloud__link:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: var(--cinder-ring-width);
+      box-shadow: none;
+    }
+  }
+
+  /* Every logo takes the same height and its own width, and is never cropped. */
+  .cinder-logo-cloud__image {
+    display: block;
+    inline-size: auto;
+    max-inline-size: 100%;
+    block-size: var(--_cinder-logo-cloud-logo-height);
+    object-fit: contain;
+  }
+
+  @container (width >= 40rem) {
+    .cinder-logo-cloud[data-cinder-layout='grid'] .cinder-logo-cloud__list {
+      grid-template-columns: repeat(var(--_cinder-logo-cloud-medium-columns), minmax(0, 1fr));
+    }
+  }
+
+  @container (width >= 56rem) {
+    .cinder-logo-cloud[data-cinder-layout='grid'] .cinder-logo-cloud__list {
+      grid-template-columns: repeat(var(--_cinder-logo-cloud-columns), minmax(0, 1fr));
+    }
+  }
+
+  @container (width >= 48rem) {
+    .cinder-logo-cloud[data-cinder-layout='split'] .cinder-logo-cloud__inner {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      gap: var(--cinder-space-16);
+    }
+  }
+}

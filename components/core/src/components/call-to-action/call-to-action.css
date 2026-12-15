@@ -1,0 +1,195 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* A closing section that asks the reader to act. It answers to its own width through a
+     container query, so it lays out the same in a narrow column as on a narrow screen. Its height
+     comes from its content, never the viewport. */
+  .cinder-call-to-action {
+    --_cinder-call-to-action-tint: color-mix(
+      in oklch,
+      var(--cinder-accent-solid) 6%,
+      var(--cinder-surface-canvas)
+    );
+    container-type: inline-size;
+    box-sizing: border-box;
+    padding: var(--cinder-space-12) var(--cinder-space-4);
+    background: transparent;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-sans);
+  }
+
+  .cinder-call-to-action[data-cinder-tone='tint'] {
+    background: var(--_cinder-call-to-action-tint);
+  }
+
+  .cinder-call-to-action__inner {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-10);
+    box-sizing: border-box;
+    max-inline-size: var(--cinder-content-width-wide);
+    margin-inline: auto;
+  }
+
+  /* A panel is a rounded, bordered card on a faint accent tint, inset from the edges. */
+  .cinder-call-to-action[data-cinder-tone='panel'] .cinder-call-to-action__inner {
+    padding: var(--cinder-space-10) var(--cinder-space-6);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-lg);
+    background: var(--_cinder-call-to-action-tint);
+    overflow: clip;
+  }
+
+  .cinder-call-to-action__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--cinder-space-8);
+    min-inline-size: 0;
+  }
+
+  .cinder-call-to-action__copy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-3);
+    min-inline-size: 0;
+    max-inline-size: var(--cinder-content-width-prose);
+  }
+
+  .cinder-call-to-action__aside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--cinder-space-3);
+    min-inline-size: 0;
+  }
+
+  .cinder-call-to-action[data-cinder-layout='centered']
+    :is(.cinder-call-to-action__content, .cinder-call-to-action__aside) {
+    align-items: center;
+  }
+
+  .cinder-call-to-action[data-cinder-layout='centered'] .cinder-call-to-action__copy {
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  .cinder-call-to-action__title {
+    margin: 0;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-heading);
+    font-size: clamp(var(--cinder-text-2xl), 5cqi, var(--cinder-text-4xl));
+    font-weight: var(--cinder-font-bold);
+    letter-spacing: var(--cinder-tracking-display);
+    line-height: var(--cinder-leading-tight);
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+
+  .cinder-call-to-action__description {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-lg);
+    line-height: var(--cinder-leading-relaxed);
+    text-wrap: pretty;
+  }
+
+  .cinder-call-to-action__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cinder-space-3) var(--cinder-space-4);
+  }
+
+  .cinder-call-to-action[data-cinder-layout='centered'] .cinder-call-to-action__actions {
+    justify-content: center;
+  }
+
+  .cinder-call-to-action__extra {
+    min-inline-size: 0;
+    color: var(--cinder-text-subtle);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-call-to-action[data-cinder-layout='centered'] .cinder-call-to-action__extra {
+    text-align: center;
+  }
+
+  .cinder-call-to-action__media {
+    min-inline-size: 0;
+  }
+
+  /* Images and video fill the media's width and keep their shape. */
+  .cinder-call-to-action__media :where(img, video, picture, svg) {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  /* Two soft accent glows at opposite corners of a panel, behind the copy. */
+  .cinder-call-to-action__glow {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        ellipse 50% 70% at 10% 0%,
+        color-mix(in oklch, var(--cinder-accent-solid) 16%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 45% 60% at 95% 100%,
+        color-mix(in oklch, var(--cinder-accent-solid) 12%, transparent),
+        transparent 70%
+      );
+  }
+
+  /* Justified: the copy at the inline start and the actions at the inline end, once there is room
+     for both on one row. */
+  @container (width >= 40rem) {
+    .cinder-call-to-action[data-cinder-layout='justified'] .cinder-call-to-action__content {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--cinder-space-8);
+    }
+
+    .cinder-call-to-action[data-cinder-layout='justified'] .cinder-call-to-action__copy {
+      flex: 1 1 0;
+      min-inline-size: 14rem;
+    }
+
+    .cinder-call-to-action[data-cinder-layout='justified'] .cinder-call-to-action__aside {
+      /* Room for a short form such as a newsletter sign-up, which would otherwise wrap its button. */
+      flex: 0 1 26rem;
+      align-items: flex-end;
+    }
+
+    .cinder-call-to-action[data-cinder-layout='justified'] .cinder-call-to-action__actions {
+      inline-size: 100%;
+      justify-content: flex-end;
+    }
+
+    .cinder-call-to-action[data-cinder-tone='panel'] .cinder-call-to-action__inner {
+      padding: var(--cinder-space-12) var(--cinder-space-10);
+    }
+  }
+
+  /* Split: the copy beside the media once each has room. */
+  @container (width >= 48rem) {
+    .cinder-call-to-action[data-cinder-layout='split'] .cinder-call-to-action__inner {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      gap: var(--cinder-space-16);
+    }
+  }
+
+  /* More contrast or forced colours: no glow. */
+  @media (prefers-contrast: more), (forced-colors: active) {
+    .cinder-call-to-action__glow {
+      display: none;
+    }
+  }
+}

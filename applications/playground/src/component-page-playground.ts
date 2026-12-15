@@ -311,6 +311,11 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
     // The category key must name a property that actually exists on each datum.
     categoryKey: 'month',
   },
+  // A closing section titled "Title" reads as a broken page, not an ask.
+  'call-to-action': {
+    title: 'Ready to ship on Friday?',
+    description: 'Start a project in a minute. Every release ships behind a switch.',
+  },
   // A hero titled "Hero" with no description reads as a broken page, not a headline.
   hero: {
     title: 'Deploys you can take back',
@@ -353,6 +358,13 @@ function solidImage(hex: string): string {
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='200'%3E" +
     `%3Crect width='320' height='200' fill='%23${hex}'/%3E%3C/svg%3E`
   );
+}
+
+/** An invented wordmark as an inline SVG, so a seeded logo needs no asset or network. */
+function wordmark(name: string): string {
+  const width = name.length * 17 + 12;
+  const markup = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='40' viewBox='0 0 ${width} 40'><text x='${width / 2}' y='28' text-anchor='middle' font-family='Georgia,serif' font-size='24' font-weight='700' fill='#7b8494'>${name}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(markup)}`;
 }
 
 /**
@@ -425,6 +437,14 @@ const COMPONENT_VALUE_SEEDS: Readonly<Record<string, Readonly<Record<string, unk
     ],
   },
   testimonial: { author: { name: 'Priya Raman', role: 'Head of Platform, Northwind' } },
+  // Logos synthesized from the generic array shape point at the word "Src one".
+  'logo-cloud': {
+    logos: ['Quillmark', 'Harborline', 'Fernwood', 'Brightloop', 'Tallyhouse'].map((name) => ({
+      id: name.toLowerCase(),
+      src: wordmark(name),
+      alt: name,
+    })),
+  },
 };
 
 function requiredTextSeed(prop: PropManifest, manifest: ComponentManifest): string {

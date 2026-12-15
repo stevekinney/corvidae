@@ -1,0 +1,61 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* An email field, a submit button, a privacy line and the form's outcome. It wraps by its own
+     width, not the viewport's, so it fits a footer column as well as a closing section. */
+  .cinder-newsletter-signup {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--cinder-space-2);
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: 26rem;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-sans);
+  }
+
+  .cinder-newsletter-signup__form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--cinder-space-2);
+  }
+
+  /* Inline: the field takes the room the button leaves, and the button drops below it when the
+     field would be narrower than its basis. */
+  .cinder-newsletter-signup__field {
+    flex: 1 1 14rem;
+    min-inline-size: 0;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__field {
+    flex-basis: 100%;
+  }
+
+  .cinder-newsletter-signup__note,
+  .cinder-newsletter-signup__success,
+  .cinder-newsletter-signup__error {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+  }
+
+  .cinder-newsletter-signup__note {
+    color: var(--cinder-text-subtle);
+  }
+
+  .cinder-newsletter-signup__error {
+    color: var(--cinder-status-danger-text);
+  }
+
+  .cinder-newsletter-signup__success {
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-medium);
+  }
+
+  /* The live region draws nothing until the form succeeds. */
+  .cinder-newsletter-signup__status:empty {
+    display: none;
+  }
+}

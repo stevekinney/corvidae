@@ -154,6 +154,14 @@ export type { CalloutProps, CalloutSemantic, CalloutVariant } from './components
 export { default as Calendar } from './components/calendar/index.ts';
 export type { CalendarProps } from './components/calendar/index.ts';
 
+export { default as CallToAction } from './components/call-to-action/index.ts';
+export type {
+  CallToActionHeadingLevel,
+  CallToActionLayout,
+  CallToActionProps,
+  CallToActionTone,
+} from './components/call-to-action/index.ts';
+
 export { default as Card } from './components/card/index.ts';
 export type {
   CardEdge,
@@ -530,7 +538,13 @@ export { default as FormSection } from './components/form-section/index.ts';
 export type { FormSectionHeadingLevel, FormSectionProps } from './components/form-section/index.ts';
 
 export { default as Footer } from './components/footer/index.ts';
-export type { FooterGroup, FooterLink, FooterProps } from './components/footer/index.ts';
+export type {
+  FooterGroup,
+  FooterLayout,
+  FooterLink,
+  FooterProps,
+  FooterSocialLink,
+} from './components/footer/index.ts';
 
 export { default as Grid } from './components/grid/index.ts';
 export type { GridColumns, GridProps } from './components/grid/index.ts';
@@ -697,6 +711,15 @@ export type {
 export { default as LocaleProvider } from './components/locale-provider/index.ts';
 export type { LocaleProviderProps, TextDirection } from './components/locale-provider/index.ts';
 
+export { default as LogoCloud } from './components/logo-cloud/index.ts';
+export type {
+  LogoCloudAlign,
+  LogoCloudColumns,
+  LogoCloudLayout,
+  LogoCloudLogo,
+  LogoCloudProps,
+} from './components/logo-cloud/index.ts';
+
 export { LIST_DETAIL_SHORTCUTS, default as ListDetail } from './components/list-detail/index.ts';
 export type {
   ListDetailListBodyContext,
@@ -792,6 +815,12 @@ export type { PortalAttachmentOptions, PortalProps } from './components/portal/i
 
 export { default as NavigationItem } from './components/navigation-item/index.ts';
 export type { NavigationItemProps } from './components/navigation-item/index.ts';
+
+export { default as NewsletterSignup } from './components/newsletter-signup/index.ts';
+export type {
+  NewsletterSignupLayout,
+  NewsletterSignupProps,
+} from './components/newsletter-signup/index.ts';
 
 export { default as NumberInput } from './components/number-input/index.ts';
 export type { NumberInputProps } from './components/number-input/index.ts';
