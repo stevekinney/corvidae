@@ -30,11 +30,13 @@
     error,
     rows = 8,
     disabled,
+    readonly,
     required,
     optional = false,
     class: customClassName,
     'aria-describedby': consumerDescribedBy,
     'aria-invalid': consumerInvalid,
+    oninvalid: consumerOnInvalid,
     ...rest
   }: MarkdownEditorProps = $props();
 
@@ -59,7 +61,7 @@
 
   async function runCommand(command: MarkdownCommand): Promise<void> {
     const element = textareaElement;
-    if (!element || field.disabled) return;
+    if (!element || field.disabled || readonly) return;
     const next = applyMarkdownCommand(command, {
       value,
       selectionStart: element.selectionStart,
@@ -69,6 +71,20 @@
     await tick();
     element.focus();
     element.setSelectionRange(next.selectionStart, next.selectionEnd);
+  }
+
+  // A hidden textarea cannot take focus, so a failed native validation would give no feedback. Return
+  // to Write mode and re-report so the browser can focus the field and show its message.
+  async function handleInvalid(
+    event: Event & { currentTarget: HTMLTextAreaElement },
+  ): Promise<void> {
+    const element = event.currentTarget;
+    (consumerOnInvalid as ((event: Event) => void) | null | undefined)?.(event);
+    if (mode === 'write') return;
+    mode = 'write';
+    await tick();
+    element.focus();
+    element.reportValidity();
   }
 
   const commands: { command: MarkdownCommand; label: string }[] = [
@@ -103,7 +119,7 @@
                 size="sm"
                 iconOnly
                 aria-label={item.label}
-                disabled={field.disabled}
+                disabled={field.disabled || readonly}
                 onclick={() => runCommand(item.command)}
               >
                 {#if item.command === 'bold'}<Bold aria-hidden="true" />
@@ -123,7 +139,9 @@
       {rows}
       hidden={!writing}
       disabled={field.disabled}
+      {readonly}
       required={field.required}
+      oninvalid={handleInvalid}
       class="cinder-_input-frame cinder-textarea cinder-markdown-editor__textarea"
       aria-invalid={field.ariaInvalid}
       aria-describedby={field.describedBy}

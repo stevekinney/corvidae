@@ -58,6 +58,17 @@ describe('applyMarkdownCommand', () => {
   });
 });
 
+describe('list command at an exclusive selection end', () => {
+  test('leaves the unselected next line alone', () => {
+    const result = applyMarkdownCommand('list', {
+      value: 'one\ntwo',
+      selectionStart: 0,
+      selectionEnd: 4,
+    });
+    expect(result.value).toBe('- one\ntwo');
+  });
+});
+
 describe('MarkdownEditor', () => {
   test('is a labelled textarea in Write mode with a named formatting toolbar', () => {
     const { container, getByLabelText, getByRole } = render(MarkdownEditor, {
@@ -128,5 +139,38 @@ describe('MarkdownEditor', () => {
     await fireEvent.click(getByTestId('reset'));
     flushSync();
     expect(textarea(container).value).toBe('reset');
+  });
+
+  test('a read-only editor disables the formatting commands and ignores them', async () => {
+    const { container, getByRole } = render(MarkdownEditor, {
+      id: 'notes',
+      label: 'Notes',
+      value: 'make this loud',
+      readonly: true,
+    });
+    expect(textarea(container).readOnly).toBe(true);
+    const bold = getByRole('button', { name: 'Bold' }) as HTMLButtonElement;
+    expect(bold.disabled).toBe(true);
+    textarea(container).setSelectionRange(5, 9);
+    await fireEvent.click(bold);
+    await tick();
+    expect(textarea(container).value).toBe('make this loud');
+    // Preview stays available.
+    expect((getByRole('radio', { name: 'Preview' }) as HTMLInputElement).disabled).toBe(false);
+  });
+
+  test('failed validation while in Preview returns to Write mode', async () => {
+    const { container, getByRole, queryByRole } = render(MarkdownEditor, {
+      id: 'notes',
+      label: 'Notes',
+      required: true,
+      mode: 'preview',
+    });
+    expect(textarea(container).hidden).toBe(true);
+    await fireEvent(textarea(container), new Event('invalid'));
+    await tick();
+    expect(textarea(container).hidden).toBe(false);
+    expect(queryByRole('region', { name: 'Preview' })).toBeNull();
+    expect(getByRole('toolbar', { name: 'Formatting' })).toBeTruthy();
   });
 });

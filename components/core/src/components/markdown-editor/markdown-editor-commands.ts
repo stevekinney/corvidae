@@ -47,7 +47,9 @@ function insertLink(state: MarkdownEditState): MarkdownEditState {
 function toggleList(state: MarkdownEditState): MarkdownEditState {
   const { value, selectionStart, selectionEnd } = state;
   const blockStart = value.lastIndexOf('\n', selectionStart - 1) + 1;
-  const newlineAfter = value.indexOf('\n', selectionEnd);
+  // A selection that ends just after a newline excludes the next line, so search from its last character.
+  const lastSelected = selectionEnd > selectionStart ? selectionEnd - 1 : selectionEnd;
+  const newlineAfter = value.indexOf('\n', lastSelected);
   const blockEnd = newlineAfter === -1 ? value.length : newlineAfter;
   const lines = value.slice(blockStart, blockEnd).split('\n');
   const everyLineIsListed = lines.every((line) => line.startsWith('- '));
