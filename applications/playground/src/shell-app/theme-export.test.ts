@@ -7,6 +7,8 @@ import { CINDER_BASE } from '@lostgradient/cinder/tokens/runtime';
 import { describe, expect, test } from 'bun:test';
 
 import { cinderThemeBase } from './theme-builder-base.ts';
+import { reportFindings } from './theme-check-engine.ts';
+import { distinctOfSeverity } from './theme-check-grouping.ts';
 import { applyEdit, createDraft } from './theme-draft.ts';
 import { createEnvelope, parseThemeEnvelope } from './theme-envelope.ts';
 import { copyOrDownload, downloadFile } from './theme-export-delivery.ts';
@@ -139,6 +141,10 @@ describe('gating', () => {
     const snap = await takeExportSnapshot(bad, evaluator);
     expect(snap.readiness).toBe('blocked-accessibility-errors');
     const plan = planExports(snap, true);
+    // Counted as the checks list shows them: one failure in every motion setting is one error.
+    const distinct = distinctOfSeverity(reportFindings(snap.report), 'accessibility-error');
+    expect(distinct).toBeLessThan(snap.counts['accessibility-error']);
+    expect(artifact(plan, 'css').blockedReason).toStartWith(`${distinct} accessibility`);
     for (const kind of ['css', 'tailwind', 'portable', 'portable-subset'] as const) {
       expect(artifact(plan, kind).available).toBe(false);
       expect(artifact(plan, kind).blockedReason).toContain('accessibility');

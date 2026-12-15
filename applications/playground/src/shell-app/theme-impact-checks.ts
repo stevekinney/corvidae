@@ -10,6 +10,7 @@
  */
 
 import { buildAccessibilityReport, reportFindings } from './theme-check-engine.ts';
+import { acrossMotionKey } from './theme-check-grouping.ts';
 import { SEVERITIES, type ReportRecord, type Severity } from './theme-check-types.ts';
 import type { ThemeEvaluation, ThemeEvaluator } from './theme-draft-evaluation.ts';
 import {
@@ -65,7 +66,8 @@ function findingsOf(records: readonly ReportRecord[]): Map<string, FindingSummar
   const found = new Map<string, FindingSummary>();
   for (const record of records) {
     if (record.severity === null) continue;
-    found.set(`${record.id}|${record.severity}`, {
+    // Keyed as the checks list groups findings: one finding in every motion setting is one item.
+    found.set(acrossMotionKey(record), {
       id: record.id,
       severity: record.severity,
       message: record.message,

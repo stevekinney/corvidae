@@ -9,9 +9,11 @@ import { describe, expect, test } from 'bun:test';
 
 import { CONTRAST_PAIRINGS, type ContrastPairing } from '@lostgradient/cinder/tokens/runtime';
 
+import { reportFindings } from './theme-check-engine.ts';
 import { inOutputGamut, targetChannels, type OutputGamut } from './theme-chroma-grid.ts';
 import { createDraft } from './theme-draft.ts';
 import { proposeForFinding } from './theme-remediation-apply.ts';
+import { envelopeWith, reportForEnvelope } from './theme-remediation-check.ts';
 import {
   dimmedText,
   findFinding,
@@ -299,6 +301,24 @@ describe('what a finding offers', () => {
     expect(ratio?.after).toBeGreaterThanOrEqual(4.5);
     expect(proposal.measurements.every((row) => row.status === 'pass')).toBe(true);
     expect(proposal.resolved).toBeGreaterThan(0);
+  });
+
+  test('the resolved count counts findings as the checks list shows them', async () => {
+    if (!proposed.ok) throw new Error(proposed.message);
+    // A contrast failure holds identically in all three motion settings: one item, not three.
+    const idsOf = async (envelope: typeof dimmedText, revision: number) => {
+      const { report } = await reportForEnvelope(memoEvaluator, envelope, revision);
+      return new Set(
+        reportFindings(report)
+          .filter((record) => record.severity !== null)
+          .map((record) => `${record.id}|${record.severity}`),
+      );
+    };
+    const before = await idsOf(dimmedText, 1);
+    const after = await idsOf(envelopeWith(dimmedText, proposed.proposal.state), 2);
+    const rawResolved = [...before].filter((id) => !after.has(id)).length;
+    expect(rawResolved).toBeGreaterThan(0);
+    expect(proposed.proposal.resolved * 3).toBe(rawResolved);
   });
 
   test('only the foreground in the selected color mode changes', () => {

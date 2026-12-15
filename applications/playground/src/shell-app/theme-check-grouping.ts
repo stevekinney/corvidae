@@ -30,6 +30,22 @@ function groupKey(record: ReportRecord): string {
   ]);
 }
 
+/**
+ * A finding's identity in every motion setting: its stable id with the context's motion part
+ * dropped. Counting by it agrees with the checks list, so "3 resolved" means three of the items
+ * the author can see, not one item counted once per motion setting.
+ */
+export function acrossMotionKey(record: ReportRecord): string {
+  const suffix = `:${record.context}`;
+  const base = record.id.endsWith(suffix) ? record.id.slice(0, -suffix.length) : record.id;
+  return `${base}:${colorModeOf(record.context)}|${record.severity ?? 'advisory'}`;
+}
+
+/** Distinct findings of one severity, counted as the checks list shows them. */
+export function distinctOfSeverity(records: readonly ReportRecord[], severity: Severity): number {
+  return groupAcrossMotion(records.filter((record) => record.severity === severity)).length;
+}
+
 /** Group findings that are the same in every respect but the motion setting of their context. */
 export function groupAcrossMotion(records: readonly ReportRecord[]): FindingGroup[] {
   const groups = new Map<string, { record: ReportRecord; contexts: ThemeContextId[] }>();

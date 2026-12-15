@@ -17,7 +17,7 @@ import {
 } from '@lostgradient/cinder/tokens/runtime';
 
 import { reportFindings } from './theme-check-engine.ts';
-import { distinctAcknowledgeable } from './theme-check-grouping.ts';
+import { distinctAcknowledgeable, distinctOfSeverity } from './theme-check-grouping.ts';
 import { THEME_CONTEXT_IDS, type ThemeContextId } from './theme-draft-types.ts';
 import { envelopeDownload, themeFileSlug } from './theme-envelope.ts';
 import { planPortable, type PortablePlan } from './theme-export-portable.ts';
@@ -64,7 +64,8 @@ function normalBlock(
   if (!snapshot.sourceIsValid)
     return 'The theme source is invalid. Fix it, or download the unvalidated source.';
   if (snapshot.readiness === 'blocked-accessibility-errors') {
-    const n = snapshot.counts['accessibility-error'];
+    // Counted as the checks list and the app bar's badge show them, not once per motion setting.
+    const n = distinctOfSeverity(reportFindings(snapshot.report), 'accessibility-error');
     return `${n} accessibility ${n === 1 ? 'error blocks' : 'errors block'} this export. Fix ${n === 1 ? 'it' : 'them'} in Checks, or download the source.`;
   }
   if (acknowledgeable > 0 && !acknowledged) {
