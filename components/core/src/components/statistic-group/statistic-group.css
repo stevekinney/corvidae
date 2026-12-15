@@ -411,4 +411,90 @@
     padding: var(--cinder-statistic-group-shared-cell-padding, var(--cinder-space-4, 1rem));
     background: var(--cinder-surface-raised);
   }
+
+  /* size: display — a marketing stat band. It composes with every variant by setting the same
+   * custom properties the plain variant sets (below it, so display wins on the one they share)
+   * instead of adding surface rules: the variant still owns the surface, dividers and edge. The
+   * root is already an inline-size container, so `cqi` follows the group's width. The shared
+   * borders variant keeps its 1px gap, which is the divider. */
+  .cinder-statistic-group[data-cinder-size='display'] > .cinder-statistic-group__grid {
+    /* @runtime-state */
+    --cinder-statistic-value-font-size: clamp(var(--cinder-text-4xl), 8cqi, 4.5rem);
+    /* @runtime-state */
+    --cinder-statistic-value-font-weight: var(--cinder-font-bold);
+    /* @runtime-state */
+    --cinder-statistic-label-font-size: var(--cinder-text-base);
+  }
+
+  /* The spacing is set on the root, so a consumer's own `--cinder-statistic-group-gap` or
+   * card padding on it still wins. Cards get the roomier padding, and the default variant's
+   * root padding is left as it was. */
+  .cinder-statistic-group[data-cinder-size='display']:not([data-cinder-variant='shared-borders']) {
+    --cinder-statistic-group-gap: var(--cinder-space-8);
+  }
+
+  .cinder-statistic-group[data-cinder-size='display'][data-cinder-variant='cards'] {
+    --cinder-statistic-group-card-padding: var(--cinder-space-8);
+  }
+
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic {
+    justify-items: center;
+    text-align: center;
+  }
+
+  /* The DOM order stays label, value, caption, change, which names the cell "Projects completed
+   * 400+"; the value is drawn first by giving each child its own row of the four-row subgrid, so
+   * the rows still line up across cells. The row gap moves from above the value to above the
+   * label. */
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic
+    > .cinder-statistic__value {
+    grid-row: 1;
+    margin-block-start: 0;
+    color: var(--cinder-accent-text);
+  }
+
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic
+    > .cinder-statistic__label {
+    grid-row: 2;
+    margin-block-start: var(--cinder-statistic-row-gap, var(--cinder-space-1));
+  }
+
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic
+    > .cinder-statistic__caption {
+    grid-row: 3;
+  }
+
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic
+    > .cinder-statistic__change {
+    grid-row: 4;
+  }
+
+  .cinder-statistic-group[data-cinder-size='display']
+    > .cinder-statistic-group__grid
+    > .cinder-statistic
+    > .cinder-statistic__trend {
+    /* A display band centres the figure over its label. A sparkline would take a second track in
+     * the value row and push the figure off that centre line, and the line is decorative (hidden
+     * from assistive technology), so a display band does not draw one. */
+    display: none;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-statistic-group[data-cinder-size='display']
+      > .cinder-statistic-group__grid
+      > .cinder-statistic
+      > .cinder-statistic__value {
+      color: CanvasText;
+    }
+  }
 }

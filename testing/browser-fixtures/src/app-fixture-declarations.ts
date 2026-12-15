@@ -206,6 +206,7 @@ export const appFixtureDeclarations = {
   'stacked-list-item': ['assertion'],
   'select-width': ['assertion'],
   'statistic-group': ['assertion'],
+  'statistic-group-display': ['assertion'],
   'statistic-group-nested': ['assertion'],
   'statistic-group-six-cell': ['assertion'],
   'statistic-group-three': ['assertion'],

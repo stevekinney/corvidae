@@ -540,3 +540,82 @@ describe('StatisticGroup', () => {
     expect(css).not.toMatch(/(^|\n)\s*gap:\s*1px;/);
   });
 });
+
+describe('StatisticGroup display size', () => {
+  const rootOf = (container: Element) => container.querySelector('.cinder-statistic-group');
+
+  test('display marks the root and the default sizes leave the DOM as it was', () => {
+    const display = render(StatisticGroup, { children: textSnippet('x'), size: 'display' });
+    expect(rootOf(display.container)?.getAttribute('data-cinder-size')).toBe('display');
+    cleanup();
+    const bare = render(StatisticGroup, { children: textSnippet('x'), label: 'Highlights' });
+    const bareHtml = bare.container.innerHTML;
+    cleanup();
+    const explicit = render(StatisticGroup, {
+      children: textSnippet('x'),
+      label: 'Highlights',
+      size: 'default',
+    });
+    expect(explicit.container.innerHTML).toBe(bareHtml);
+    expect(rootOf(explicit.container)?.hasAttribute('data-cinder-size')).toBe(false);
+  });
+
+  test('display composes with every variant and keeps the shadow edge', () => {
+    for (const variant of ['default', 'cards', 'plain', 'shared-borders'] as const) {
+      const { container } = render(StatisticGroup, {
+        children: textSnippet('x'),
+        size: 'display',
+        variant,
+      });
+      expect(rootOf(container)?.getAttribute('data-cinder-size')).toBe('display');
+      expect(rootOf(container)?.getAttribute('data-cinder-variant')).toBe(variant);
+      cleanup();
+    }
+    const { container } = render(StatisticGroup, {
+      children: textSnippet('x'),
+      size: 'display',
+      variant: 'cards',
+      edge: 'shadow',
+    });
+    expect(rootOf(container)?.getAttribute('data-cinder-edge')).toBe('shadow');
+  });
+
+  test('a cell still reads label then value and keeps its name under display', async () => {
+    const { default: Statistic } = await import('../statistic/statistic.svelte');
+    cleanup();
+    const { container } = render(Statistic, {
+      label: 'Projects completed',
+      value: '400+',
+      id: 'p',
+    });
+    const cell = container.querySelector('.cinder-statistic');
+    const parts = [...(cell?.children ?? [])].map((child) => child.className);
+    expect(parts.indexOf('cinder-statistic__label')).toBeLessThan(
+      parts.indexOf('cinder-statistic__value'),
+    );
+    expect(cell?.getAttribute('aria-labelledby')).toBe('p-label p-value');
+  });
+
+  test('the value is drawn first in accent text, the label beneath, from the existing variables', async () => {
+    const css = normalizeCss(
+      await readFile(new URL('./statistic-group.css', import.meta.url), 'utf8'),
+    );
+    const rule = (part: string) =>
+      new RegExp(
+        `\\[data-cinder-size='display'\\] > \\.cinder-statistic-group__grid > \\.cinder-statistic > \\.cinder-statistic__${part} \\{([^}]*)\\}`,
+      ).exec(css)?.[1];
+    expect(rule('value')).toContain('grid-row: 1;');
+    expect(rule('value')).toContain('color: var(--cinder-accent-text);');
+    expect(rule('label')).toContain('grid-row: 2;');
+    const variables =
+      /\[data-cinder-size='display'\] > \.cinder-statistic-group__grid \{([^}]*)\}/.exec(css)?.[1];
+    expect(variables).toContain('--cinder-statistic-value-font-size: clamp(');
+    expect(variables).toContain('--cinder-statistic-value-font-weight: var(--cinder-font-bold);');
+    // Written after the plain variant's rule, so display wins on the variable they share.
+    expect(
+      css.indexOf("[data-cinder-size='display'] > .cinder-statistic-group__grid {"),
+    ).toBeGreaterThan(
+      css.indexOf("[data-cinder-variant='plain'] > .cinder-statistic-group__grid {"),
+    );
+  });
+});

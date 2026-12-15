@@ -9,6 +9,8 @@ export type StatisticGroupColumns = 1 | 2 | 3 | 4 | 'auto';
 export type StatisticGroupEdge = 'border' | 'shadow';
 /** Visual variant for the stat group container. */
 export type StatisticGroupVariant = 'default' | 'cards' | 'shared-borders' | 'plain';
+/** How large the statistics are: the dashboard size, or a marketing stat band. */
+export type StatisticGroupSize = 'default' | 'display';
 export type StatisticGroupProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
   /**
    * Optional accessible label for the whole stat set. When provided, the
@@ -43,6 +45,13 @@ export type StatisticGroupProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> 
    * @default 'border'
    */
   edge?: StatisticGroupEdge;
+  /**
+   * How large the statistics are; surfaced as `data-cinder-size` for `'display'`. `'default'`
+   * suits a dashboard. `'display'` is a marketing stat band: large bold values in accent text
+   * with the label beneath, centred items and generous spacing. It composes with every variant.
+   * @default 'default'
+   */
+  size?: StatisticGroupSize;
   /** Statistic children, typically one or more `<Statistic>` components. */
   children: Snippet;
   /** Additional class names merged with `.cinder-statistic-group`. */
@@ -84,6 +93,13 @@ export interface StatisticGroupSchemaProps {
    * @default 'border'
    */
   edge?: StatisticGroupEdge;
+  /**
+   * How large the statistics are; surfaced as `data-cinder-size` for `'display'`. `'default'`
+   * suits a dashboard. `'display'` is a marketing stat band: large bold values in accent text
+   * with the label beneath, centred items and generous spacing. It composes with every variant.
+   * @default 'default'
+   */
+  size?: StatisticGroupSize;
   /** Statistic children, typically one or more `<Statistic>` components. */
   children: Snippet;
   /** Additional class names merged with `.cinder-statistic-group`. */

@@ -28,6 +28,18 @@
       "code": "<script lang=\"ts\">\n  import { StatisticGroup } from '@lostgradient/cinder';\n</script>\n\n<StatisticGroup\n  label=\"Workflow summary\"\n  columns={4}\n  variant=\"shared-borders\"\n  style=\"--cinder-statistic-group-gap: 1px; --cinder-statistic-group-shared-cell-padding: var(--cinder-space-2);\"\n>\n  <StatisticGroup.Statistic\n    label=\"Events\"\n    value={128}\n    style=\"--cinder-statistic-row-gap: 0; --cinder-statistic-label-font-size: var(--cinder-text-xs); --cinder-statistic-value-font-size: var(--cinder-text-lg); --cinder-statistic-change-font-size: var(--cinder-text-xs);\"\n  />\n  <StatisticGroup.Statistic\n    label=\"Matched\"\n    value={42}\n    style=\"--cinder-statistic-row-gap: 0; --cinder-statistic-label-font-size: var(--cinder-text-xs); --cinder-statistic-value-font-size: var(--cinder-text-lg); --cinder-statistic-change-font-size: var(--cinder-text-xs);\"\n  />\n  <StatisticGroup.Statistic\n    label=\"Retries\"\n    value={3}\n    style=\"--cinder-statistic-row-gap: 0; --cinder-statistic-label-font-size: var(--cinder-text-xs); --cinder-statistic-value-font-size: var(--cinder-text-lg); --cinder-statistic-change-font-size: var(--cinder-text-xs);\"\n  />\n  <StatisticGroup.Statistic\n    label=\"Latency\"\n    value=\"184 ms\"\n    style=\"--cinder-statistic-row-gap: 0; --cinder-statistic-label-font-size: var(--cinder-text-xs); --cinder-statistic-value-font-size: var(--cinder-text-lg); --cinder-statistic-change-font-size: var(--cinder-text-xs);\"\n  />\n</StatisticGroup>\n"
     },
     {
+      "id": "display-intro",
+      "title": "Display stat band under a section intro",
+      "description": "size=\"display\" turns the statistics into a marketing band: large bold accent values with the label beneath. Here a plain band follows a display Section header.",
+      "code": "<script lang=\"ts\">\n  import { Section } from '@lostgradient/cinder';\n  import { StatisticGroup } from '@lostgradient/cinder';\n</script>\n\n<Section\n  size=\"display\"\n  align=\"center\"\n  title=\"Trusted by teams everywhere\"\n  description=\"A few numbers from the last decade of shipping.\"\n>\n  <StatisticGroup label=\"Highlights\" columns={3} variant=\"plain\" size=\"display\">\n    <StatisticGroup.Statistic label=\"Projects completed\" value=\"400+\" />\n    <StatisticGroup.Statistic label=\"Client satisfaction\" value=\"98%\" />\n    <StatisticGroup.Statistic label=\"Years in business\" value={12} />\n  </StatisticGroup>\n</Section>\n"
+    },
+    {
+      "id": "display-tinted-band",
+      "title": "Display stat band on an accent tint",
+      "description": "The plain variant has no surface of its own, so the wrapper owns the faint accent tint, its radius and its padding, and the display band sits inside it.",
+      "code": "<script lang=\"ts\">\n  import { StatisticGroup } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"background: var(--cinder-accent-background); border-radius: var(--cinder-radius-surface); padding: var(--cinder-space-10);\"\n>\n  <StatisticGroup label=\"Highlights\" columns={3} variant=\"plain\" size=\"display\">\n    <StatisticGroup.Statistic label=\"Projects completed\" value=\"400+\" />\n    <StatisticGroup.Statistic label=\"Client satisfaction\" value=\"98%\" />\n    <StatisticGroup.Statistic label=\"Years in business\" value={12} />\n  </StatisticGroup>\n</div>\n"
+    },
+    {
       "id": "marketing-metrics",
       "title": "Marketing metrics",
       "description": "A landing-page KPI band recipe: Container frames heading copy above StatisticGroup in the cards variant, with fully-worded change labels.",

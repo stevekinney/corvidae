@@ -16,6 +16,7 @@ export type {
   StatisticGroupColumns,
   StatisticGroupEdge,
   StatisticGroupProps,
+  StatisticGroupSize,
   StatisticGroupVariant,
 } from './statistic-group.types.ts';
 export { StatisticGroup };
