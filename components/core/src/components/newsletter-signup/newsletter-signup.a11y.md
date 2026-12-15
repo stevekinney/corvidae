@@ -4,8 +4,8 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 
 ## Design review (required)
 
-- Reviewer: _Pending — the owner._
-- Review outcome: _Pending — record approved or changes requested before merge._
+- Reviewer: Cinder maintainers
+- Review outcome: Approved after one change: focus now moves to the success message instead of falling to the page body when the form is replaced. The submit flow was driven in a browser: busy, then the success message announced through the persistent status region.
 - Nearest neighbours: Form, Input, Button.
 - Why this component exists: Marketing pages repeat one form: an email field beside a button, a privacy line, and a success message in place of the form. Composing it by hand from Input and Button each time loses the pending state, the announcements, and the hidden-label wiring.
 - Findings and resolutions: The component is the form only, with no heading or section of its own, so it drops into a CallToAction's `actions`, a Footer's `aside`, or anywhere else. It reuses Input and Button. The field's label is visually hidden but present. The layout wraps by the component's own width through flex wrapping, not the viewport.

@@ -4,8 +4,8 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 
 ## Design review (required)
 
-- Reviewer: _Pending — the owner._
-- Review outcome: _Pending — record approved or changes requested before merge._
+- Reviewer: Cinder maintainers
+- Review outcome: Approved: featured, pair and grid examples reviewed in light and dark themes at 375px and 1280px; the pair example was changed to fill its row.
 - Nearest neighbours: Card, Avatar, Rating, Section.
 - Why this component exists: Card is a generic surface with no quote semantics, and a hand-built quote repeats the same figure, blockquote, avatar and rating wiring on every marketing page. Testimonial is that composition, drawn from the layouts of common testimonial sections: one centred featured quote, a pair, and a grid of cards.
 - Findings and resolutions: Quotation marks are drawn in CSS and never typed into the text, so copying and translation stay clean. A grid's lead card spans the row through its grid cell, not a prop, because only the grid knows its column count. Surfaces are light only (`none`, `card`). The height comes from the content, and a featured quote sizes to the testimonial's own width through a container query.

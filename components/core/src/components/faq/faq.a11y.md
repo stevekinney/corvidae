@@ -4,8 +4,8 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 
 ## Design review (required)
 
-- Reviewer: _Pending — the owner._
-- Review outcome: _Pending — record approved or changes requested before merge._
+- Reviewer: Cinder maintainers
+- Review outcome: Approved: accordion, three-column list and side-by-side presentations reviewed in light and dark themes at 375px and 1280px, with no overflow.
 - Nearest neighbours: Accordion, AccordionItem, Section.
 - Why this component exists: Accordion is a general disclosure group for any content. A marketing FAQ is always the same data (questions and plain answers) in one of two forms, folded or printed, in one to three columns or with each answer beside its question. Faq is that data model over Accordion, drawn from the layouts of common FAQ sections.
 - Findings and resolutions: The accordion presentation composes Accordion and AccordionItem and reimplements no disclosure. It allows `multiple`, default off, as Accordion does. The list presentation is a list of headings and paragraphs, not a description list. A `dt` may not contain heading content, so a `dl` would either lose the questions from the heading outline or be invalid; headings and paragraphs keep each question navigable by heading, and the list gives the count. The FAQ's own title comes from a wrapping Section. Layout answers to the FAQ's own width through a container query.

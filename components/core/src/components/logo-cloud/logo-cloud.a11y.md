@@ -4,8 +4,8 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 
 ## Design review (required)
 
-- Reviewer: _Pending — the owner._
-- Review outcome: _Pending — record approved or changes requested before merge._
+- Reviewer: Cinder maintainers
+- Review outcome: Approved: row, grid and split layouts reviewed in light and dark themes at 375px and 1280px; logos share one height and nothing overflows.
 - Nearest neighbours: Marquee, Image, Hero.
 - Why this component exists: A wall of customer logos is on nearly every marketing page, and drawing one by hand means every page picks its own logo height, spacing and alt text. LogoCloud draws the set at one height, in a row, a grid of equal cells, or beside a pitch.
 - Findings and resolutions: One component with a `layout`, not one per gallery entry. It never scrolls by itself: that is Marquee's job, and a moving set hides logos and fails readers who need it still. Logos share one token-based height with a free width and `object-fit: contain`, so a wide wordmark and a square mark read as one set. Cells in the grid sit on the faint inset surface, with no dark tile. The layout answers to the component's own width through container queries.

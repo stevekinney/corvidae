@@ -4,8 +4,8 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 
 ## Design review (required)
 
-- Reviewer: _Pending — the owner._
-- Review outcome: _Pending — record approved or changes requested before merge._
+- Reviewer: Cinder maintainers
+- Review outcome: Approved: tile grid, inline-icon grid and run-in list beside a screenshot reviewed in light and dark themes at 375px and 1280px; the screenshot example was changed to fill its row.
 - Nearest neighbours: KeyFacts, Grid, Section.
 - Why this component exists: KeyFacts is a wrapping row of short facts, and a hand-built feature grid repeats the same icon tile, heading, description and link on every marketing page. FeatureList is that block as data, drawn from the layouts of common feature sections: a grid of icon-and-title blocks, and a compact run-in list beside a screenshot.
 - Findings and resolutions: One component with a `presentation`, not two. The icon is a snippet, as KeyFacts types it. Tile and inline icons are light-surface accent tints only. The grid's columns come from the container's width, capped at `columns`. The run-in list puts the title and description in one block with the title as an inline heading, so the heading outline is the same in both presentations.

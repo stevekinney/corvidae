@@ -4,8 +4,8 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 
 ## Design review (required)
 
-- Reviewer: _Pending — the owner._
-- Review outcome: _Pending — record approved or changes requested before merge._
+- Reviewer: Cinder maintainers
+- Review outcome: Approved: centred, justified, panel and split layouts reviewed in light and dark themes at 375px and 1280px, with no overflow.
 - Nearest neighbours: Hero, Section, Banner.
 - Why this component exists: Container's `call-to-action` example was a hand-built recipe of inline styles. CallToAction is that recipe as a component, with the four layouts marketing pages use for a closing ask: stacked, centred, justified across a row, and split beside media.
 - Findings and resolutions: One component with a `layout` and a `tone`, not one per gallery entry. A newsletter form is content for `actions`, not a prop. Tones are light-surface only (`plain`, `tint`, `panel`): a panel is a rounded, bordered card on a faint accent tint, so no child Button needs retoning. The height is content-driven, never a viewport height, and the layout answers to the section's own width (container queries at 40rem and 48rem).
