@@ -12,7 +12,7 @@
  * `1px`, even one equal to a scale step (so a change to the scale reaches it) and even inside a
  * `calc()` that holds no `--cinder-space-*` token. Percentages, `ch` and `auto` are not reported.
  *
- * The token sources under `components/core/src/tokens/` define the scale and are exempt. Only
+ * The token sources under `components/tokens/src/tokens/` define the scale and are exempt. Only
  * files tracked by git are scanned, so the generated, git-ignored token stylesheet never is.
  *
  * Offenders from before the guard are listed in `scripts/spacing-tokens-allowlist.json`, which only
@@ -28,7 +28,7 @@ export const SCANNED_DIRECTORIES = [
   'components/chat/src',
   'applications/interborough/src',
 ];
-export const EXEMPT_DIRECTORY = 'components/core/src/tokens/';
+export const EXEMPT_DIRECTORY = 'components/tokens/src/tokens/';
 export const ALLOWLIST_PATH = 'scripts/spacing-tokens-allowlist.json';
 
 const PROPERTY = '(?:margin|padding|inset)(?:-[a-z-]+)?|gap|row-gap|column-gap';

@@ -12,7 +12,7 @@ import {
   readOklchToken,
   readTranslucentToken,
   translucentContrastOn,
-} from './token-contrast-test-readers.ts';
+} from '@lostgradient/tokens/test/contrast-readers';
 
 /** The text a page sets in body copy and in secondary lines: AA, 4.5:1. */
 const TEXT = ['--cinder-text-default', '--cinder-text-muted', '--cinder-text-subtle'] as const;

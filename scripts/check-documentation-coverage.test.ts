@@ -184,6 +184,19 @@ describe('findUndocumentedExports', () => {
   });
 });
 
+describe('findUndocumentedExports with --also-own', () => {
+  test('judges a republished declaration in the named directory under this workspace’s key', () => {
+    const entryPoints = readEntryPoints(directory, { '.': './src/index.ts' });
+    const declarationFiles = [join(directory, 'src/ambient.d.ts')];
+    expect(
+      findUndocumentedExports(directory, entryPoints, options, declarationFiles),
+    ).not.toContain('. borrowed');
+    expect(
+      findUndocumentedExports(directory, entryPoints, options, declarationFiles, ['../neighbor']),
+    ).toContain('. borrowed');
+  });
+});
+
 describe('findUndocumented members', () => {
   const memberDirectory = join(fixture, 'members');
   const found = findUndocumented(
@@ -256,6 +269,8 @@ describe('readEntryPoints', () => {
       readEntryPoints(directory, {
         '.': './src/index.ts',
         './utilities.css': './src/styles/token-utilities.css',
+        './styles/index.css': './src/styles/index.css',
+        './components/*.css': './src/components/*.css',
       }),
     ).toEqual([{ subpath: '.', file: join(directory, 'src/index.ts') }]);
   });
@@ -366,15 +381,27 @@ describe('--entries mode', () => {
 
 describe('parseArguments', () => {
   test('reads a mode, the entries globs, or both in either order', () => {
-    expect(parseArguments([])).toEqual({ mode: undefined, entries: undefined });
+    expect(parseArguments([])).toEqual({ mode: undefined, entries: undefined, alsoOwn: [] });
     expect(parseArguments(['--entries', 'a/**/*.ts', '!b.ts', '--seed-members'])).toEqual({
       mode: '--seed-members',
       entries: ['a/**/*.ts', '!b.ts'],
+      alsoOwn: [],
     });
     expect(parseArguments(['--shrink', '--entries', 'a.ts'])).toEqual({
       mode: '--shrink',
       entries: ['a.ts'],
+      alsoOwn: [],
     });
+  });
+
+  test('reads each --also-own directory and rejects one without a value', () => {
+    expect(parseArguments(['--also-own', '../tokens', '--also-own', '../other'])).toEqual({
+      mode: undefined,
+      entries: undefined,
+      alsoOwn: ['../tokens', '../other'],
+    });
+    expect(parseArguments(['--also-own'])).toContain('needs a directory');
+    expect(parseArguments(['--also-own', '--seed'])).toContain('needs a directory');
   });
 
   test('rejects an unknown flag, a stray word, an empty --entries, and two modes', () => {

@@ -8,6 +8,7 @@
     "@lostgradient/editor": "workspace:*",
     "@lostgradient/terminal": "workspace:*",
     "@lostgradient/testing": "workspace:*",
+    "@lostgradient/tokens": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@xterm/xterm": "catalog:",
     "conversationalist": "workspace:*"

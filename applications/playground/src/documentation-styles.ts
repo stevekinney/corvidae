@@ -1,4 +1,4 @@
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 
 import { coordinatedBuild, formatBuildLogs } from './build-artifacts-shared.ts';
 import {
@@ -6,7 +6,6 @@ import {
   DOCUMENTATION_CINDER_COMPONENTS,
   LANDING_CINDER_COMPONENTS,
 } from './component-sources.ts';
-import { PLAYGROUND_ROOT } from './playground-paths.ts';
 
 /**
  * Cinder primitives rendered by the documentation chrome and its colour-token
@@ -26,22 +25,20 @@ export function resetPlaygroundStylesheetBuilds(): void {
   stylesheetPromiseByName.clear();
 }
 
-function stylesheetImportPath(path: string): string {
-  return relative(join(PLAYGROUND_ROOT, 'src'), path).replaceAll('\\', '/');
-}
-
+/**
+ * The virtual entrypoint sits in Cinder's directory and imports by package specifier: Cinder's own
+ * `exports` name its stylesheets, and the specifiers inside them (`@lostgradient/tokens/tokens.css`)
+ * resolve through Cinder's dependencies, the way a consumer of the package resolves them.
+ */
 function stylesheetEntry(components: readonly string[]): string {
-  const cinderSourceRoot = join(CINDER_COMPONENT_SOURCE.packageRoot, 'src');
   const imports = components
     .map(
       (componentName) =>
-        `@import '${stylesheetImportPath(
-          join(cinderSourceRoot, 'components', componentName, `${componentName}.css`),
-        )}';`,
+        `@import '${CINDER_COMPONENT_SOURCE.packageName}/components/${componentName}/${componentName}.css';`,
     )
     .join('\n');
-  return `@import '${stylesheetImportPath(join(cinderSourceRoot, 'styles', 'index.css'))}';
-@import '${stylesheetImportPath(join(cinderSourceRoot, 'styles', 'json-highlight.css'))}';
+  return `@import '${CINDER_COMPONENT_SOURCE.packageName}/styles/index.css';
+@import '${CINDER_COMPONENT_SOURCE.packageName}/styles/json-highlight.css';
 ${imports}
 `;
 }
@@ -54,7 +51,7 @@ export function buildPlaygroundStylesheet(name: PlaygroundStylesheetName): Promi
   const stylesheetPromise = (async () => {
     // Bun caches a virtual build by its entrypoint path. Keep that path unique
     // per stylesheet or a landing request can receive the documentation graph.
-    const virtualEntrypoint = join(PLAYGROUND_ROOT, 'src', `.${name}-styles.css`);
+    const virtualEntrypoint = join(CINDER_COMPONENT_SOURCE.packageRoot, `.${name}-styles.css`);
     const result = await coordinatedBuild(() =>
       Bun.build({
         entrypoints: [virtualEntrypoint],

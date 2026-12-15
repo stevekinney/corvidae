@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -1118,6 +1119,16 @@ describe('TagInput CSS contract', () => {
     expect(css).toContain('--_cinder-tag-input-ring: var(--cinder-status-danger-solid);');
     expect(css).toContain('@media (forced-colors: active)');
     expect(css).toContain('outline: var(--cinder-ring-width) solid Highlight;');
+  });
+
+  test('types at the size every other field types at, not the size of the page around it', async () => {
+    const css = await Bun.file(new URL('./tag-input.css', import.meta.url)).text();
+    const inputCss = await Bun.file(new URL('../input/input.css', import.meta.url)).text();
+    const typed = declarationsFor(css, '.cinder-tag-input__input');
+    // `.cinder-input` types at `--cinder-text-sm`; inheriting took the page's larger body size.
+    expect(inputCss).toMatch(/\.cinder-input \{[^}]*font-size: var\(--cinder-text-sm\);/);
+    expect(typed.get('font-size')).toBe('var(--cinder-text-sm)');
+    expect(typed.has('font')).toBe(false);
   });
 });
 

@@ -355,7 +355,9 @@
           />
         </ListPageEmpty>
       {:else if onlyHeld}
-        <!-- Nothing can run: the list page's empty state too, in its one layout with the Agents icon. -->
+        <!-- Nothing can run: the list page's empty state too, in its one layout with the Agents icon.
+             Enable and restart is its one action: the header's New agent is the one create, so the
+             state repeats no create (owner, 2026-12-15). -->
         <EmptyState
           kind="disabled"
           title={AGENTS_COPY.onlyUnavailable.title}
@@ -369,7 +371,6 @@
           {#snippet icon()}<Bot aria-hidden="true" />{/snippet}
           {#snippet action()}
             {@render enableAction('primary')}
-            {@render newAgentAction('secondary')}
           {/snippet}
         </EmptyState>
       {:else}

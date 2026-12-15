@@ -62,7 +62,7 @@ describe('spacing tokens', () => {
   test('exempts the token sources and keeps only styles', () => {
     expect(
       filterSpacingFiles([
-        'components/core/src/tokens/sets/space.css',
+        'components/tokens/src/tokens/sets/space.css',
         'components/core/src/components/button/button.css',
         'components/core/src/components/button/button.svelte',
         'components/core/src/components/button/button.ts',
@@ -88,8 +88,8 @@ describe('spacing tokens', () => {
       'components/core/src/styles/foundation.css',
       'components/core/src/styles/tracked-only.css',
     ]);
-    expect(files).not.toContain('components/core/src/styles/tokens-base.css');
-    expect(files).not.toContain('components/core/src/styles/token-utilities.css');
+    expect(files).not.toContain('components/tokens/src/styles/tokens-base.css');
+    expect(files).not.toContain('components/tokens/src/styles/token-utilities.css');
   });
 });
 

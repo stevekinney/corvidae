@@ -12,6 +12,7 @@ import {
   carryReceiptSuffix,
   classifyCaptureInput,
   recordCarry,
+  reviewWitnessProblem,
   type CaptureInputClass,
 } from './landing-comparison.ts';
 import type { Runner, RunnerResult } from './process-runner.ts';
@@ -74,6 +75,69 @@ describe('classifyCaptureInput', () => {
     ['assets/logo.png', 'unclassified'],
   ])('%s is %s', (path, expected) => {
     expect(classifyCaptureInput(path)).toBe(expected);
+  });
+});
+
+// A component path no Interborough source renders is witnessed by the fixture review instead of a
+// capture (owner decision, 2026-12-15, COR-3150). The end-to-end cases are in
+// `landing-evidence.integration.test.ts`; these hold the receipt rule itself.
+describe('reviewWitnessProblem', () => {
+  const rendered = 'components/core/src/components/button/button.svelte';
+  const unrendered = 'components/core/src/components/data-grid/_internal/column-model.svelte.ts';
+  const capture = ['applications/interborough/tests/e2e/schedules.spec.ts'];
+  const paths = (...review: string[]) => ({
+    review: new Set(review),
+    fixtureOnly: new Set([unrendered]),
+  });
+
+  test('accepts an unrendered path with a fixture witness and no capture witness', () => {
+    expect(
+      reviewWitnessProblem(
+        { witnesses: {}, fixtureWitnesses: { [unrendered]: ['data-grid'] } },
+        paths(unrendered),
+      ),
+    ).toBeUndefined();
+    // A rendered path beside it keeps its capture witness.
+    expect(
+      reviewWitnessProblem(
+        {
+          witnesses: { [rendered]: capture },
+          fixtureWitnesses: { [unrendered]: ['data-grid'] },
+        },
+        paths(rendered, unrendered),
+      ),
+    ).toBeUndefined();
+  });
+
+  test('refuses an unrendered path that neither witness names', () => {
+    expect(reviewWitnessProblem({ witnesses: {} }, paths(unrendered))).toContain(
+      `fixture witness for ${unrendered}`,
+    );
+    expect(
+      reviewWitnessProblem({ witnesses: {}, fixtureWitnesses: {} }, paths(unrendered)),
+    ).toContain(`fixture witness for ${unrendered}`);
+  });
+
+  test('still requires a capture witness for a path Interborough renders', () => {
+    const problem = 'must name witnesses for every unresolved interface path';
+    // A fixture witness alone does not stand in for a capture of a rendered path.
+    expect(
+      reviewWitnessProblem(
+        {
+          witnesses: {},
+          fixtureWitnesses: { [rendered]: ['button'], [unrendered]: ['data-grid'] },
+        },
+        paths(rendered, unrendered),
+      ),
+    ).toContain(problem);
+    expect(reviewWitnessProblem({ witnesses: {} }, paths(rendered))).toContain(problem);
+    // Nor may the capture witnesses name a path no capture can witness.
+    expect(
+      reviewWitnessProblem(
+        { witnesses: { [unrendered]: capture }, fixtureWitnesses: { [unrendered]: ['data-grid'] } },
+        paths(unrendered),
+      ),
+    ).toContain(problem);
   });
 });
 

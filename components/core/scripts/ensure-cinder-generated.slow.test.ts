@@ -7,6 +7,8 @@ import { dirname, join } from 'node:path';
 import {
   CINDER_GENERATED_OUTPUTS,
   CINDER_PACKAGE_NAME,
+  TOKENS_GENERATED_OUTPUTS,
+  TOKENS_PACKAGE_NAME,
   cinderGeneratedStaleness,
   findCinderDirectory,
 } from './ensure-cinder-generated.ts';
@@ -17,25 +19,32 @@ afterEach(() => {
     rmSync(directory, { recursive: true, force: true });
 });
 
-function fixture(): string {
+function fixture(): { cinder: string; tokens: string } {
   const root = mkdtempSync(join(tmpdir(), 'corvidae-ensure-cinder-'));
   directories.push(root);
   const cinder = join(root, 'components/core');
+  const tokens = join(root, 'components/tokens');
   const touch = (path: string, seconds: number) => {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, '');
     utimesSync(path, seconds, seconds);
   };
-  touch(join(cinder, 'src/tokens/sets/colors.tokens.json'), 1_000);
+  touch(join(tokens, 'src/tokens/sets/colors.tokens.json'), 1_000);
+  touch(join(cinder, 'src/index.ts'), 1_000);
+  mkdirSync(join(tokens, 'scripts'), { recursive: true });
   mkdirSync(join(cinder, 'scripts'), { recursive: true });
+  writeFileSync(join(tokens, 'package.json'), JSON.stringify({ name: TOKENS_PACKAGE_NAME }));
+  utimesSync(join(tokens, 'package.json'), 1_000, 1_000);
   touch(join(root, 'packages/component-tooling/scripts/generate.ts'), 1_000);
   touch(join(root, 'packages/component-tooling/src/schema.ts'), 1_000);
-  touch(join(root, 'package.json'), 1_000);
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: ['components/*'] }));
+  utimesSync(join(root, 'package.json'), 1_000, 1_000);
   touch(join(root, 'bun.lock'), 1_000);
   touch(join(root, 'packages/component-tooling/package.json'), 1_000);
   touch(join(cinder, 'package.json'), 1_000);
   for (const output of CINDER_GENERATED_OUTPUTS) touch(join(cinder, output), 2_000);
-  return cinder;
+  for (const output of TOKENS_GENERATED_OUTPUTS) touch(join(tokens, output), 2_000);
+  return { cinder, tokens };
 }
 
 test('changed metadata tooling and root package inputs invalidate Cinder outputs', () => {
@@ -44,10 +53,11 @@ test('changed metadata tooling and root package inputs invalidate Cinder outputs
     'packages/component-tooling/src/schema.ts',
     'packages/component-tooling/package.json',
     'components/core/package.json',
+    'components/tokens/package.json',
     'package.json',
     'bun.lock',
   ]) {
-    const cinder = fixture();
+    const { cinder } = fixture();
     const root = join(cinder, '..', '..');
     utimesSync(join(root, relative), 3_000, 3_000);
     expect(cinderGeneratedStaleness(cinder)).toBe('an input is newer than the oldest output');
@@ -55,18 +65,18 @@ test('changed metadata tooling and root package inputs invalidate Cinder outputs
 });
 
 test('reports a missing output and leaves fresh output current', () => {
-  const cinder = fixture();
+  const { cinder, tokens } = fixture();
   expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
-  rmSync(join(cinder, 'src/tokens/resolved/dark.json'));
+  rmSync(join(tokens, 'src/tokens/resolved/dark.json'));
   expect(cinderGeneratedStaleness(cinder)).toContain('resolved/dark.json is missing');
 });
 
 test('an input newer than the oldest output is stale, and a test file is not an input', () => {
-  const cinder = fixture();
-  const input = join(cinder, 'src/tokens/sets/colors.tokens.json');
+  const { cinder, tokens } = fixture();
+  const input = join(tokens, 'src/tokens/sets/colors.tokens.json');
   utimesSync(input, 3_000, 3_000);
   expect(cinderGeneratedStaleness(cinder)).toBe('an input is newer than the oldest output');
-  const test = join(cinder, 'src/tokens/sets/colors.test.ts');
+  const test = join(tokens, 'src/tokens/sets/colors.test.ts');
   writeFileSync(test, '');
   utimesSync(input, 1_000, 1_000);
   utimesSync(test, 3_000, 3_000);
@@ -74,7 +84,7 @@ test('an input newer than the oldest output is stale, and a test file is not an 
 });
 
 test('a temporary input removed after listing does not abort the freshness check', () => {
-  const cinder = fixture();
+  const { cinder } = fixture();
   const temporary = join(cinder, 'src/.forbidden-style-fixture.svelte');
   writeFileSync(temporary, '<style>p { color: red; }</style>');
   const stat = fileSystem.statSync;

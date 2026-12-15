@@ -6,11 +6,14 @@
  */
 
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-const TOKENS_DIR = join(import.meta.dir, 'tokens');
+const TOKENS_DIR = join(
+  dirname(Bun.resolveSync('@lostgradient/tokens/tokens.css', import.meta.dir)),
+  'tokens',
+);
 
 describe('token naming conventions', () => {
   test('per-component token files follow --cinder-<name>-* naming', async () => {

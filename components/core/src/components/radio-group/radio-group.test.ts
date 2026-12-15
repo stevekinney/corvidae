@@ -590,7 +590,12 @@ describe('RadioGroup — row-direction cascade (COR-452)', () => {
   function resolveCssImportTarget(fromFile: string, params: string): string | null {
     const match = params.match(/['"]([^'"]+)['"]/);
     if (!match?.[1]) return null;
-    return join(dirname(fromFile), match[1]);
+    const specifier = match[1];
+    // A package specifier (`@lostgradient/tokens/tokens.css`) resolves from the importing
+    // stylesheet's directory; a relative path joins it.
+    return specifier.startsWith('.')
+      ? join(dirname(fromFile), specifier)
+      : Bun.resolveSync(specifier, dirname(fromFile));
   }
 
   function flattenCssRules(file: string): FlatCssRule[] {

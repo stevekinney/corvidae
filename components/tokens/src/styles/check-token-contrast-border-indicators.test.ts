@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { NON_TEXT, contrastRatio, wcagLuminance } from '../tokens/runtime/contrast/index.ts';
 import * as values from './check-token-contrast-test-values.ts';
+import { cinderSource } from './cinder-source.test-support.ts';
 import type { TranslucentColor, TranslucentTokenArms } from './token-contrast-test-readers.ts';
 
 function ruleBody(source: string, selectorText: string): string {
@@ -48,7 +49,7 @@ describe('CIN-603: previously diluted border-tier indicators now clear the funct
   // `border.muted` reference (parsed out of the fill declaration), and the
   // effective alpha computed from that real text fails the assertion below
   // exactly as it did before the fix.
-  const componentsDirectory = join(dirname(fileURLToPath(import.meta.url)), '..', 'components');
+  const componentsDirectory = cinderSource('components');
 
   function readComponentCss(...segments: readonly string[]): string {
     return readFileSync(join(componentsDirectory, ...segments), 'utf8');
@@ -201,7 +202,7 @@ describe('the warning indicator clears 3:1 on every surface a lone dot sits on',
     }
   }
 
-  const componentsDirectory = join(dirname(fileURLToPath(import.meta.url)), '..', 'components');
+  const componentsDirectory = cinderSource('components');
   const dotSites: ReadonlyArray<readonly [name: string, file: string, selector: string]> = [
     ['StatusDot', 'status-dot/status-dot.css', "[data-cinder-status='warning'] {"],
     ['Statistic attention dot', 'statistic/statistic.css', '.cinder-statistic__attention {'],
@@ -228,7 +229,7 @@ describe('the warning indicator clears 3:1 on every surface a lone dot sits on',
 });
 
 describe('warning fills use the same indicator token', () => {
-  const cinderDirectory = join(dirname(fileURLToPath(import.meta.url)), '..', 'components');
+  const cinderDirectory = cinderSource('components');
   const appDirectory = join(
     dirname(fileURLToPath(import.meta.url)),
     '../../../../applications/interborough/src',

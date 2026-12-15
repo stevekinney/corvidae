@@ -560,9 +560,9 @@ describe('a host with no workflow of its own', () => {
     expect(ask.getAttribute('aria-disabled')).toBe('true');
     expect(ask.getAttribute('tabindex')).toBe('0');
     expect(ask.hasAttribute('href')).toBe(false);
-    expect(
-      document.getElementById(ask.getAttribute('aria-describedby') ?? '')?.textContent,
-    ).toContain('needs a model provider');
+    expect(document.getElementById(ask.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      WORKFLOW_COPY.list.empty.needsProvider,
+    );
     expect(connect.getAttribute('href')).toBe('/settings/models');
   });
 

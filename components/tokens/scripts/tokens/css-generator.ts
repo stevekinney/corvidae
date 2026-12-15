@@ -249,7 +249,7 @@ export async function buildTokensBaseCss(
   const css = `/**
  * GENERATED FILE. Do not edit by hand.
  *
- * Source: components/core/src/tokens/ (the DTCG token corpus).
+ * Source: components/tokens/src/tokens/ (the DTCG token corpus).
  * Regenerate: ${REGENERATE_COMMAND}
  */
 
