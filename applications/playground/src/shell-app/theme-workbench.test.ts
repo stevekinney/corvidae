@@ -51,6 +51,11 @@ afterEach(() => {
 
 const byTestId = (id: string): HTMLElement | null => target.querySelector(`[data-testid="${id}"]`);
 
+/** The builder opens on the accent color, in the Colors category. */
+const START = 'accent.solid';
+/** A listed color other than the starting one. */
+const otherColor = () => rowsInGroup('semantic').find((row) => row.path !== START)!;
+
 function tokenButton(path: string): HTMLButtonElement {
   const button = target.querySelector<HTMLButtonElement>(`[data-token-path="${path}"]`);
   if (button === null) throw new Error(`no token row for ${path}`);
@@ -127,8 +132,10 @@ describe('the workbench shell', () => {
     expect(byTestId('save-state')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Not saved locally',
     );
-    expect(byTestId('open-checks')?.textContent).toContain('2 issues');
-    expect(byTestId('findings-count')?.textContent?.trim()).toBe('2');
+    expect(byTestId('open-checks')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Checks 2 issues',
+    );
+    expect(byTestId('findings-count')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('2 issues');
     expect(byTestId('preview-pane')?.dataset['previewRevision']).toBe('1');
     expect(byTestId('preview-pane')?.dataset['previewApplied']).toBe('false');
   });
@@ -160,15 +167,17 @@ describe('the workbench shell', () => {
 });
 
 describe('selection', () => {
-  test('starts on the first foundation token, in the registry source order', async () => {
+  test('starts on the accent color, listed in the Colors category', async () => {
     const workbench = await render();
-    expect(workbench.selectedTokenPath).toBe(firstFoundationPath());
-    expect(byTestId('selected-token-path')?.textContent).toBe(firstFoundationPath()!);
+    expect(workbench.selectedTokenPath).toBe(START);
+    expect(workbench.groupId).toBe('semantic');
+    expect(byTestId('selected-token-path')?.textContent).toBe(START);
+    expect(tokenButton(START).getAttribute('aria-current')).toBe('true');
   });
 
   test('a token row selects a token, and a scene change leaves it alone', async () => {
     const workbench = await render();
-    const second = rowsInGroup('foundations')[1]!;
+    const second = otherColor();
     tokenButton(second.path).click();
     flushSync();
     expect(workbench.selectedTokenPath).toBe(second.path);
@@ -197,7 +206,7 @@ describe('selection', () => {
     workbench.setContext({ colorMode: 'dark', motion: 'forced-reduced-motion' });
     workbench.checksOpen = true;
     workbench.showPreview();
-    workbench.selectGroup('components');
+    workbench.selectGroup('semantic');
     expect(workbench.selectedTokenPath).toBe(token);
     expect(workbench.revision).toBe(2);
     const revision = workbench.revision;
@@ -208,6 +217,20 @@ describe('selection', () => {
     workbench.setProperties([{ name: '--cinder-space-0', value: '1px' }]);
     expect(workbench.revision).toBe(revision + 1);
     expect(workbench.selectedTokenPath).toBe(token);
+  });
+
+  test('a category switch keeps a selection the category lists, and otherwise selects its first token', () => {
+    const workbench = new ThemeWorkbenchState();
+    workbench.selectGroup('foundations');
+    expect(workbench.selectedTokenPath).toBe(firstFoundationPath());
+    const second = rowsInGroup('foundations')[1]!;
+    workbench.selectToken(second.path);
+    workbench.selectGroup('semantic');
+    workbench.selectGroup('foundations');
+    expect(workbench.selectedTokenPath).toBe(rowsInGroup('foundations')[0]!.path);
+    workbench.selectToken(second.path);
+    workbench.selectGroup('foundations');
+    expect(workbench.selectedTokenPath).toBe(second.path);
   });
 
   test('choosing a token closes the palette generator', () => {
@@ -236,6 +259,8 @@ describe('selection', () => {
 describe('the token list', () => {
   test('switches categories and filters by text', async () => {
     const workbench = await render();
+    radio('theme-builder-token-categories', 'Foundations').click();
+    flushSync();
     const radius = rowsInGroup('foundations').filter((row) => row.path.includes('radius'));
     const filter = target.querySelector<HTMLInputElement>('#theme-builder-token-filter')!;
     filter.value = 'radius';
@@ -254,6 +279,8 @@ describe('the token list', () => {
 
   test('groups rows under section headings with readable names', async () => {
     await render();
+    radio('theme-builder-token-categories', 'Foundations').click();
+    flushSync();
     const headings = [...target.querySelectorAll('.tokens h3')].map((node) =>
       node.textContent?.trim(),
     );
@@ -277,9 +304,27 @@ describe('the token list', () => {
     expect(byTestId('selected-token-path')?.textContent).toBe(second.path);
   });
 
+  test('a search with no match here offers the category that has matches, and selects the first', async () => {
+    const workbench = await render();
+    const filter = target.querySelector<HTMLInputElement>('#theme-builder-token-filter')!;
+    filter.value = 'corner';
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    expect(target.querySelector('[data-token-row-button]')).toBeNull();
+    const show = [...target.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Show Foundations',
+    );
+    expect(show).toBeDefined();
+    show!.click();
+    flushSync();
+    expect(workbench.groupId).toBe('foundations');
+    expect(workbench.selectedTokenPath).toContain('radius');
+    expect(tokenButton(workbench.selectedTokenPath!).getAttribute('aria-current')).toBe('true');
+  });
+
   test('marks the selected row for assistive technology, not by color alone', async () => {
     await render();
-    const selected = tokenButton(firstFoundationPath()!);
+    const selected = tokenButton(START);
     expect(selected.getAttribute('aria-current')).toBe('true');
     expect(selected.getAttribute('aria-describedby')).not.toBeNull();
   });
@@ -296,7 +341,7 @@ describe('the phone layout', () => {
     expect(byTestId('preview-pane')?.dataset['layout']).toBe('mobile');
     expect(target.querySelector('.column--editor')).toBeNull();
     const frame = target.querySelector('iframe');
-    const second = rowsInGroup('foundations')[1]!;
+    const second = otherColor();
     tokenButton(second.path).click();
     flushSync();
     await tick();

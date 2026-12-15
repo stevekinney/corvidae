@@ -123,6 +123,7 @@
 
 <style>
   .impact {
+    container: impact / inline-size;
     display: grid;
     gap: 8px;
     min-width: 0;
@@ -173,6 +174,9 @@
     vertical-align: top;
     overflow-wrap: anywhere;
   }
+  thead th {
+    white-space: nowrap;
+  }
   code {
     font-family: var(--cinder-font-mono);
   }
@@ -185,13 +189,27 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  @media (max-width: 767.98px) {
+  /* Four columns need room: where the list is narrow (a phone, the checks drawer, the
+     inspector), each change stacks as a labelled block instead of breaking words. */
+  @container impact (max-width: 32rem) {
     .impact__table,
     .impact__table tbody,
     .impact__table tr,
+    .impact__table th {
+      display: block;
+    }
+    .impact__table td {
+      display: flex;
+      gap: 8px;
+    }
+    .impact__table tr {
+      padding-block: 4px;
+      border-bottom: 1px solid var(--cinder-border-muted);
+    }
     .impact__table th,
     .impact__table td {
-      display: block;
+      padding-block: 2px;
+      border-bottom: 0;
     }
     .impact__table thead {
       position: absolute;
@@ -202,10 +220,11 @@
     }
     .impact__table td::before {
       content: attr(data-label);
+      flex: 0 0 4.5rem;
       color: var(--cinder-text-muted);
     }
   }
-  @media (max-width: 479.98px) {
+  @container impact (max-width: 20rem) {
     .impact__actions {
       flex-direction: column;
     }

@@ -16,6 +16,7 @@
   import {
     applyPaletteState,
     buildPaletteProposal,
+    familyMembers,
     PALETTE_COLOR_MODES,
     PALETTE_FAMILY_OPTIONS,
     selectedRoles,
@@ -99,6 +100,10 @@
     applying = true;
     previewing = false;
     const modes = PALETTE_COLOR_MODES.filter((mode) => selectedModes.has(mode));
+    // Counted now: once the commit lands, the proposal is rebuilt against the new draft and
+    // every role it just set already holds its proposed value.
+    const changedRoles = chosen.length;
+    const appliedFamily = family;
     const outcome = await controller.commit({
       kind: 'edit',
       label: `Apply ${familyLabel} palette (${modes.join(', ')})`,
@@ -109,8 +114,15 @@
       message = outcome.message;
       return;
     }
-    controller.announcement = `Applied the ${familyLabel} palette to ${chosen.length} roles in ${modes.join(' and ')}. Accessibility checks have not been run on it.`;
+    controller.announcement = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode. Accessibility checks have not been run on it yet.`;
     onClose();
+    // Land on the family's main color with the preview in front, not on whatever was selected.
+    // On a phone that means closing the sheet the palette was in, which would cover the preview.
+    const members = familyMembers(appliedFamily);
+    const anchor = members.find((member) => member.anchor) ?? members[0];
+    if (anchor !== undefined) workbench.selectToken(anchor.path);
+    workbench.editorSheetOpen = false;
+    workbench.showPreview();
   }
 
   function cancel(): void {
@@ -124,7 +136,7 @@
 </script>
 
 <section class="palette" aria-labelledby="palette-heading" data-testid="palette-panel">
-  <h3 id="palette-heading">Create palette</h3>
+  <h3 id="palette-heading">Build a palette from one color</h3>
   <p class="note">
     Generate a family from one seed color. The proposal is built from the shipped baseline, so your
     current overrides never move an offset or an anchor. Nothing changes until you apply.

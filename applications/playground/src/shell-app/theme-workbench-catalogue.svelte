@@ -82,13 +82,40 @@
       ? workbench.selectedTokenPath
       : (rows[0]?.path ?? null),
   );
+  const groupLabel = (id: CatalogueGroupId): string =>
+    (groups.find((group) => group.id === id)?.label ?? id).toLowerCase();
+
+  /** When a search finds nothing here, the first other category where it finds something. */
+  const elsewhere = $derived.by(() => {
+    if (rows.length > 0 || workbench.filter.trim() === '' || workbench.filters.color) return null;
+    for (const group of groups) {
+      if (group.id === workbench.groupId) continue;
+      const matches = filterRowsBy(
+        filterRows(rowsInGroup(group.id), workbench.filter),
+        workbench.filters,
+        changed,
+      );
+      const first = matches[0];
+      if (first !== undefined) {
+        return { id: group.id, label: group.label, count: matches.length, first: first.path };
+      }
+    }
+    return null;
+  });
+
+  /** Show the category with matches, selecting its first match so the editor shows a listed token. */
+  function showElsewhere(target: { id: CatalogueGroupId; first: string }): void {
+    workbench.selectToken(target.first);
+    workbench.selectGroup(target.id);
+  }
+
   const countText = $derived(
     `${rows.length} ${workbench.filters.color ? 'color ' : ''}${rows.length === 1 ? 'token' : 'tokens'}`,
   );
 
   function choose(row: CatalogueRow): void {
     workbench.selectToken(row.path);
-    if (layout === 'mobile') workbench.editorSheetOpen = true;
+    if (layout === 'mobile') workbench.openEditorSheet();
   }
 
   function clearFilters(): void {
@@ -120,19 +147,48 @@
     return () => container.removeEventListener('keydown', onKeydown);
   }
 
-  /** Keep the selected row in view when the selection moves from elsewhere (a finding, a follow). */
-  function revealSelected(container: HTMLElement): void {
+  /**
+   * Keep the selected row in view when the selection moves from elsewhere (a finding, a follow,
+   * a category switch). The first reveal waits a frame for the columns to settle and centres the
+   * row, so the token the builder opens on is in view; later ones scroll only as far as needed,
+   * so clicking a visible row never moves the list.
+   */
+  function revealSelected(container: HTMLElement, block: 'nearest' | 'center'): void {
     const path = workbench.selectedTokenPath;
     if (path === null) return;
     const row = container.querySelector<HTMLElement>(`[data-token-path="${CSS.escape(path)}"]`);
-    row?.scrollIntoView({ block: 'nearest' });
+    if (row === null) return;
+    if (block === 'nearest') {
+      row.scrollIntoView({ block });
+      return;
+    }
+    // Centre within the list's own scroll box only. On a phone the list is not one, and
+    // scrolling the page there would carry the app bar out of view on arrival.
+    if (container.scrollHeight <= container.clientHeight) return;
+    const offset =
+      row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    container.scrollTop = offset - (container.clientHeight - row.offsetHeight) / 2;
   }
 
   // `bind:this` resets this to null when the list unmounts (an empty search), not undefined.
   let listElement: HTMLElement | null | undefined = $state();
+  // Undefined until the first reveal; afterwards the path last revealed, so a list that only
+  // re-renders (the draft loading, a filter) never scrolls anything.
+  let revealedPath: string | null | undefined;
   $effect(() => {
-    void workbench.selectedTokenPath;
-    if (listElement) revealSelected(listElement);
+    const path = workbench.selectedTokenPath;
+    void rows;
+    const container = listElement;
+    if (!container) return;
+    if (revealedPath === undefined) {
+      revealedPath = path;
+      // Not cancelled when the effect re-runs: the first centring must still happen.
+      requestAnimationFrame(() => revealSelected(container, 'center'));
+      return;
+    }
+    if (path === revealedPath) return;
+    revealedPath = path;
+    revealSelected(container, 'nearest');
   });
 </script>
 
@@ -193,7 +249,7 @@
         aria-expanded={workbench.paletteOpen}
         onclick={() => {
           workbench.paletteOpen = !workbench.paletteOpen;
-          if (layout === 'mobile' && workbench.paletteOpen) workbench.editorSheetOpen = true;
+          if (layout === 'mobile' && workbench.paletteOpen) workbench.openEditorSheet();
         }}
       >
         <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -204,7 +260,17 @@
 
   {#if rows.length === 0}
     <div class="tokens__empty">
-      {#if filtering}
+      {#if elsewhere !== null}
+        <EmptyState
+          kind="filtered"
+          title={`No ${groupLabel(workbench.groupId)} tokens match`}
+          description={`${elsewhere.count} ${elsewhere.count === 1 ? 'token matches' : 'tokens match'} in ${elsewhere.label}.`}
+          onClearFilters={clearFilters}
+        />
+        <Button variant="secondary" size="sm" onclick={() => showElsewhere(elsewhere)}>
+          Show {elsewhere.label}
+        </Button>
+      {:else if filtering}
         <EmptyState
           kind="filtered"
           title="No tokens match"
@@ -310,6 +376,9 @@
     white-space: nowrap;
   }
   .tokens__empty {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
     padding: 16px 12px;
   }
   .tokens__list {

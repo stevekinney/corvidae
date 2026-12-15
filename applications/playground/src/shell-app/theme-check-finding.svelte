@@ -8,22 +8,25 @@
   import { Button } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
 
+  import { describeContexts } from './theme-check-grouping.ts';
   import { ruleById } from './theme-check-rules.ts';
   import type { ReportRecord } from './theme-check-types.ts';
+  import type { ThemeContextId } from './theme-draft-types.ts';
 
   type Props = {
     record: ReportRecord;
+    /** Every context the same finding holds in; the record's own context when omitted. */
+    contexts?: readonly ThemeContextId[] | undefined;
     onshow: (record: ReportRecord) => void;
     actions?: Snippet<[ReportRecord]> | undefined;
   };
-  let { record, onshow, actions }: Props = $props();
+  let { record, contexts, onshow, actions }: Props = $props();
 
   const rule = $derived(ruleById(record.ruleId));
   const scene = $derived(record.scenes[0]);
   const format = (value: number | null): string =>
     value === null ? 'not measured' : value.toFixed(3);
-  // Labels name the context without the word "motion", which the toolbar's own control owns.
-  const contextLabel = $derived(record.context.replace('/', ' ').replace('-motion', ''));
+  const contextLabel = $derived(describeContexts(contexts ?? [record.context]));
   const heading = $derived(`${rule.title} (${contextLabel})`);
   const titleId = $derived(`finding-title-${record.id.replaceAll(/[^\w-]/g, '-')}`);
 </script>
@@ -38,7 +41,7 @@
 >
   <p class="finding__title" id={titleId}>
     <strong>{rule.title}</strong>
-    <span class="finding__context">{record.context}</span>
+    <span class="finding__context">{contextLabel}</span>
   </p>
   <p class="finding__message">{record.message}</p>
   <dl class="finding__details">

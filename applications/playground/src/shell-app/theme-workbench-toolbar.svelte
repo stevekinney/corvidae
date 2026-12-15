@@ -30,9 +30,22 @@
   };
 
   const issues = $derived(workbench.findingsCount);
-  const checksLabel = $derived(
-    issues === 0 ? 'Checks' : `${issues} ${issues === 1 ? 'issue' : 'issues'}`,
-  );
+  const exportBlocked = $derived(workbench.exportReadiness.startsWith('blocked'));
+
+  /*
+   * An undo, redo or reset shows beside the save state for a few seconds, since it can change
+   * values the author is not looking at. Assistive technology already hears it from the page's
+   * announcer, so this copy is visual only.
+   */
+  const NOTICE_MILLISECONDS = 4000;
+  let notice = $state<string | null>(null);
+  $effect(() => {
+    const latest = controller?.historyNotice ?? null;
+    if (latest === null) return;
+    notice = latest.text;
+    const timer = setTimeout(() => (notice = null), NOTICE_MILLISECONDS);
+    return () => clearTimeout(timer);
+  });
 </script>
 
 <header class="app-bar" aria-label="Theme builder toolbar">
@@ -40,12 +53,12 @@
     <Button
       variant="ghost"
       size="sm"
-      iconOnly
       href="/"
       aria-label="Back to the Cinder components"
       data-testid="back-to-components"
     >
       <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+      <span class="app-bar__back-text">Components</span>
     </Button>
     <h1 id="theme-builder-heading" tabindex="-1">Theme builder</h1>
     {#if controller !== undefined}
@@ -92,6 +105,9 @@
         >&nbsp;locally</span
       >
     </span>
+    {#if notice !== null}
+      <span class="app-bar__notice" aria-hidden="true" data-testid="history-notice">{notice}</span>
+    {/if}
     <Button
       variant="ghost"
       size="sm"
@@ -99,11 +115,14 @@
       aria-expanded={workbench.checksOpen}
       aria-describedby="theme-builder-readiness"
       onclick={() => (workbench.checksOpen = !workbench.checksOpen)}
+      title={READINESS_LABELS[workbench.exportReadiness]}
       data-testid="open-checks"
     >
-      {checksLabel}
+      Checks
       {#if issues > 0}
-        <Badge variant="warning" size="xs" data-testid="findings-count">{issues}</Badge>
+        <Badge variant={exportBlocked ? 'danger' : 'warning'} size="xs" data-testid="findings-count"
+          >{issues}<span class="sr-only">&nbsp;{issues === 1 ? 'issue' : 'issues'}</span></Badge
+        >
       {/if}
     </Button>
     <span
@@ -167,6 +186,14 @@
     font-size: var(--cinder-text-sm);
     white-space: nowrap;
   }
+  .app-bar__notice {
+    overflow: hidden;
+    max-width: 22rem;
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .sr-only {
     position: absolute;
     width: 1px;
@@ -188,8 +215,13 @@
       gap: 4px;
       justify-content: space-between;
     }
-    .app-bar__save-detail {
+    .app-bar__save-detail,
+    .app-bar__back-text {
       display: none;
+    }
+    .app-bar__notice {
+      flex: 1 1 0;
+      min-width: 0;
     }
   }
 </style>

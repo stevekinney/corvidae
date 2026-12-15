@@ -74,6 +74,11 @@ export class ThemeBuilderCore {
   ready = $state(false);
   /** The text for the builder's polite live region. */
   announcement = $state('');
+  /**
+   * The last undo, redo or reset, for the app bar to show for a moment: those change values the
+   * author may not be looking at. `serial` tells two identical messages apart.
+   */
+  historyNotice = $state.raw<{ text: string; serial: number } | null>(null);
   /** The last rejected commit's reason, shown at the field that caused it. */
   rejection = $state.raw<Rejection | null>(null);
   /** Active-context CSS values of the last-valid revision, by CSS property. */
@@ -404,8 +409,15 @@ export class ThemeBuilderCore {
       if (history.cursor === entry.history.cursor) return { ok: true, changed: false };
       const draft = restoreState(entry.draft, currentState(history));
       const verb = direction === 'undo' ? 'Undid' : 'Redid';
-      return this.#install(entry, draft, history, `${verb} ${before ?? 'edit'}`);
+      const text = `${verb} ${before ?? 'edit'}`;
+      const outcome = await this.#install(entry, draft, history, text);
+      if (outcome.ok) this.#noteHistory(text);
+      return outcome;
     });
+  }
+
+  #noteHistory(text: string): void {
+    this.historyNotice = { text, serial: (this.historyNotice?.serial ?? 0) + 1 };
   }
 
   undo(): Promise<CommitOutcome> {
@@ -425,6 +437,9 @@ export class ThemeBuilderCore {
       kind: 'reset',
       label,
       state: resetState(editableState(draft.envelope), scope),
+    }).then((outcome) => {
+      if (outcome.ok && outcome.changed) this.#noteHistory(`${label}. Undo brings it back.`);
+      return outcome;
     });
   }
 

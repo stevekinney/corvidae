@@ -241,10 +241,10 @@
                   onValueChange={(next) => toggle(row.path, next)}
                 />
               </td>
-              <td><code>{row.path}</code></td>
-              <td>{shown(row.base)}</td>
-              <td><strong>{shown(row.proposed)}</strong></td>
-              <td>
+              <td data-label="Token"><code>{row.path}</code></td>
+              <td data-label="Base">{shown(row.base)}</td>
+              <td data-label="Proposed"><strong>{shown(row.proposed)}</strong></td>
+              <td data-label="Status">
                 {describe(row)}{row.existing === undefined
                   ? ''
                   : ` (${JSON.stringify(row.existing)})`}
@@ -313,10 +313,10 @@
     gap: 8px;
   }
   .proposal {
+    container: scale-proposal / inline-size;
     padding: 8px;
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
-    overflow-x: auto;
   }
   table {
     border-collapse: collapse;
@@ -327,6 +327,38 @@
     padding: 2px 6px;
     text-align: start;
     vertical-align: top;
+  }
+  thead th {
+    white-space: nowrap;
+  }
+  /* Five columns don't fit the inspector or a phone: each row stacks as a labelled block, with
+     its checkbox first, instead of breaking headers mid-word ("Prop osed"). */
+  @container scale-proposal (max-width: 34rem) {
+    table,
+    tbody,
+    tr {
+      display: block;
+    }
+    td {
+      display: flex;
+      gap: 8px;
+    }
+    tr {
+      padding-block: 6px;
+      border-block-start: 1px solid var(--cinder-border-muted);
+    }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    td[data-label]::before {
+      content: attr(data-label);
+      flex: 0 0 4.5rem;
+      color: var(--cinder-text-muted);
+    }
   }
   code {
     font-family: var(--cinder-font-mono);

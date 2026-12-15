@@ -8,13 +8,15 @@
  * phone preview). Everything else (draft values, history, findings) reaches the shell
  * through `setProperties` (the committed variable map the preview renders) and the status
  * fields. Selecting a scene, opening a surface, or changing the context never touches
- * `selectedTokenPath`; only `selectToken` does.
+ * `selectedTokenPath`. Only `selectToken` changes it, and `selectGroup` calls it when the
+ * selected token is not in the category being shown.
  */
 
 import {
   catalogueRowByPath,
-  firstFoundationPath,
   NO_FILTERS,
+  rowsInGroup,
+  startingSelection,
   type CatalogueFilters,
   type CatalogueGroupId,
 } from './theme-builder-catalogue.ts';
@@ -37,7 +39,7 @@ export type SaveStatus = 'saved' | 'unsaved';
 
 export class ThemeWorkbenchState {
   themeName = $state('Cinder default');
-  selectedTokenPath = $state<string | null>(firstFoundationPath());
+  selectedTokenPath = $state<string | null>(startingSelection().path);
   /** The context the preview shows: the last one whose map has landed. */
   context = $state<ThemePreviewContext>({ colorMode: 'light', motion: 'default' });
   /**
@@ -55,11 +57,16 @@ export class ThemeWorkbenchState {
   checksOpen = $state(false);
   /** Whether the editor sheet is open; only the phone layout shows the editor in a sheet. */
   editorSheetOpen = $state(false);
+  /**
+   * The height the phone's editor sheet rests at. It opens at half the screen so the preview
+   * strip above it stays in view, and folds to its title bar when the preview is brought forward.
+   */
+  editorSheetDetent = $state<'peek' | 'medium' | 'large'>('medium');
   /** Whether the phone layout shows the preview at full height instead of as a strip. */
   previewExpanded = $state(false);
   /** Whether the editor shows the palette generator (COR-263) in place of the selected token. */
   paletteOpen = $state(false);
-  groupId = $state<CatalogueGroupId>('foundations');
+  groupId = $state<CatalogueGroupId>(startingSelection().group);
   filter = $state('');
   /** The changed, alias, and recipe filters; each active one must hold. */
   filters = $state.raw<CatalogueFilters>(NO_FILTERS);
@@ -179,13 +186,30 @@ export class ThemeWorkbenchState {
     this.exportReadiness = summary.readiness;
   }
 
-  /** Bring the preview forward: on a phone the strip grows to full height. */
+  /**
+   * Bring the preview forward: on a phone the strip grows to full height and an open editor
+   * sheet folds to its title bar, keeping what it holds (a palette in progress) for later.
+   */
   showPreview(): void {
     this.previewExpanded = true;
+    if (this.editorSheetOpen) this.editorSheetDetent = 'peek';
   }
 
+  /** Open the phone's editor sheet at half height, under the preview strip. */
+  openEditorSheet(): void {
+    this.editorSheetDetent = 'medium';
+    this.editorSheetOpen = true;
+  }
+
+  /**
+   * Show a category. The editor always shows a token from the list beside it, so when the
+   * selected token is in another category the category's first token is selected instead.
+   */
   selectGroup(groupId: CatalogueGroupId): void {
     this.groupId = groupId;
+    if (catalogueRowByPath(this.selectedTokenPath)?.group === groupId) return;
+    const first = rowsInGroup(groupId)[0];
+    if (first !== undefined) this.selectToken(first.path);
   }
 
   setFilter(filter: string): void {

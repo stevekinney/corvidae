@@ -12,6 +12,7 @@ import {
   NO_FILTERS,
   rowsInGroup,
   sectionsOf,
+  startingSelection,
 } from './theme-builder-catalogue.ts';
 
 describe('the token catalogue', () => {
@@ -102,5 +103,19 @@ describe('the token catalogue', () => {
     const button = sectionsOf(rowsInGroup('components')).find((section) => section.id === 'button');
     expect(button?.label).toBe('Button');
     expect(button?.rows[0]?.label).toBe('background');
+  });
+
+  it('finds the accent for "brand" and "primary", and the radius for "corner"', () => {
+    const colors = rowsInGroup('semantic');
+    for (const word of ['brand', 'Primary ']) {
+      expect(filterRows(colors, word).map((row) => row.path)).toContain('accent.solid');
+    }
+    const foundations = rowsInGroup('foundations');
+    expect(filterRows(foundations, 'corner').length).toBe(filterRows(foundations, 'radius').length);
+    expect(filterRows(colors, 'toString')).toEqual([]);
+  });
+
+  it('opens on the accent color', () => {
+    expect(startingSelection()).toEqual({ group: 'semantic', path: 'accent.solid' });
   });
 });

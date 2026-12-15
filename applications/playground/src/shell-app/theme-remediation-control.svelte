@@ -50,8 +50,16 @@
     problem = null;
   }
 
+  /**
+   * Focus the result's heading and scroll the whole result (the reason, the proposal, Apply) to
+   * the top of the panel: focusing alone scrolls in only the heading, which can leave everything
+   * that follows it below the fold.
+   */
   function focusHeading(): void {
-    queueMicrotask(() => headingNode?.focus());
+    queueMicrotask(() => {
+      headingNode?.focus({ preventScroll: true });
+      wrapper?.scrollIntoView({ block: 'start' });
+    });
   }
 
   function focusTrigger(): void {

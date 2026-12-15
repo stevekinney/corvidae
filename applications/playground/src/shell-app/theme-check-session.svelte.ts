@@ -13,8 +13,9 @@ import {
   countReport,
   exportReadiness,
   isReportCurrent,
-  outstandingCount,
+  reportFindings,
 } from './theme-check-engine.ts';
+import { distinctOutstanding } from './theme-check-grouping.ts';
 import type { AccessibilityReport, ExportReadiness } from './theme-check-types.ts';
 import {
   EvaluationGate,
@@ -27,6 +28,9 @@ import {
   type ThemeDraft,
   type ThemeEnvelope,
 } from './theme-draft-types.ts';
+
+const sourceDiagnostics = (report: AccessibilityReport): number =>
+  report.sourceValidity.status === 'invalid' ? report.sourceValidity.diagnostics.length : 0;
 
 /** One sentence for a screen reader: the aggregate result, never a per-value readout. */
 export function aggregateAnnouncement(report: AccessibilityReport): string {
@@ -146,7 +150,8 @@ export function runChecks(
       findings:
         report === null || !current
           ? untrack(() => workbench.findingsCount)
-          : outstandingCount(countReport(report)),
+          : // Source diagnostics have no records; findings count once across motion settings.
+            sourceDiagnostics(report) + distinctOutstanding(reportFindings(report)),
       readiness,
     });
   });

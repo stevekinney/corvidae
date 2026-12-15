@@ -95,13 +95,37 @@ export function rowsInGroup(group: CatalogueGroupId): readonly CatalogueRow[] {
   return catalogueRows.filter((row) => row.group === group);
 }
 
-/** Case-insensitive match over the friendly label, path, CSS property, type, and component. */
+/**
+ * Words people search for that the token names do not use, and the term the names use instead:
+ * Cinder calls the brand color the accent and corner rounding the radius.
+ */
+const SEARCH_SYNONYMS: Readonly<Record<string, string>> = {
+  brand: 'accent',
+  primary: 'accent',
+  corner: 'radius',
+  corners: 'radius',
+  rounding: 'radius',
+  roundness: 'radius',
+  rounded: 'radius',
+  typeface: 'font',
+  margin: 'space',
+  padding: 'space',
+  spacing: 'space',
+};
+
+/**
+ * Case-insensitive match over the friendly label, path, CSS property, type, and component. A
+ * word Cinder names differently (`brand`, `corner`) also matches the term it uses.
+ */
 export function filterRows(rows: readonly CatalogueRow[], query: string): readonly CatalogueRow[] {
   const needle = query.trim().toLowerCase();
   if (needle === '') return rows;
+  const needles = Object.hasOwn(SEARCH_SYNONYMS, needle)
+    ? [needle, SEARCH_SYNONYMS[needle]!]
+    : [needle];
   return rows.filter((row) =>
     [row.name, row.path, row.cssProperty, row.type, row.component ?? ''].some((field) =>
-      field.toLowerCase().includes(needle),
+      needles.some((candidate) => field.toLowerCase().includes(candidate)),
     ),
   );
 }
@@ -155,6 +179,16 @@ export function filterRowsBy(
 /** The initial editor selection: the first foundation token in source order. */
 export function firstFoundationPath(): string | null {
   return rowsInGroup('foundations')[0]?.path ?? null;
+}
+
+/** The token the builder opens on: the accent, the color most themes change first. */
+const STARTING_TOKEN_PATH = 'accent.solid';
+
+/** The starting token's group and path, falling back to the first color, then the first token. */
+export function startingSelection(): { group: CatalogueGroupId; path: string | null } {
+  const start = catalogueRowByPath(STARTING_TOKEN_PATH) ?? rowsInGroup('semantic')[0];
+  if (start !== undefined) return { group: start.group, path: start.path };
+  return { group: 'foundations', path: firstFoundationPath() };
 }
 
 type CatalogueSectionRow = {

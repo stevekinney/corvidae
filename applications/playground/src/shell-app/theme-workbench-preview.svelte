@@ -120,7 +120,6 @@
       <Select
         id="theme-builder-preview-category"
         label="Preview category"
-        labelVisible={false}
         size="sm"
         options={categoryOptions}
         value={category}
@@ -131,7 +130,6 @@
       <Select
         id="theme-builder-preview-scene"
         label="Example"
-        labelVisible={false}
         size="sm"
         options={sceneOptions}
         value={workbench.sceneId}
@@ -235,7 +233,7 @@
   .preview__bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: end;
     gap: 8px;
     padding: 8px 12px;
     border-block-end: 1px solid var(--cinder-border);
