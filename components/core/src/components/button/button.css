@@ -252,6 +252,13 @@
     margin-inline-start: var(--cinder-space-1);
   }
 
+  /* The two small sizes close the button's gap to 4px, so the chips take a longer step there and
+     still sit 10px after the label, as they do at the larger sizes. */
+  .cinder-button.button-size-extra-small > .cinder-button__shortcut,
+  .cinder-button.button-size-small > .cinder-button__shortcut {
+    margin-inline-start: var(--cinder-space-1-5);
+  }
+
   /* Touch devices have no keyboard to press the shortcut with, so the hint is hidden. It sits
  * after the base rule so the same-specificity `display` above does not win. */
   @media (pointer: coarse), (hover: none) {
