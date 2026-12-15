@@ -10,6 +10,7 @@
 <script lang="ts">
   import { classNames } from '../../utilities/class-names.ts';
   import { devWarn } from '../../utilities/dev-warn.ts';
+  import FeaturedIcon from '../featured-icon/featured-icon.svelte';
   import Link from '../link/link.svelte';
 
   import type { ContactMethodItem, ContactMethodsProps } from './contact-methods.types.ts';
@@ -62,9 +63,7 @@
           <!-- A tile is drawn only for a real icon, so data that cannot carry a component, such as
                JSON, still renders its text. -->
           {#if Icon}
-            <span class="cinder-contact-methods__icon" aria-hidden="true">
-              <Icon size={20} aria-hidden="true" />
-            </span>
+            <FeaturedIcon class="cinder-contact-methods__icon" icon={Icon} size="md" />
           {/if}
           <div class="cinder-contact-methods__text">
             <svelte:element this={tag} class="cinder-contact-methods__title"

@@ -82,6 +82,17 @@ describe('ContactMethods', () => {
     }
   });
 
+  test('draws each tile as a medium accent FeaturedIcon', () => {
+    const { container } = render(ContactMethods, { items: ITEMS });
+    const tiles = container.querySelectorAll('.cinder-contact-methods__icon');
+    expect(tiles).toHaveLength(3);
+    for (const tile of tiles) {
+      expect(tile.classList.contains('cinder-featured-icon')).toBe(true);
+      expect(tile.getAttribute('data-cinder-tone')).toBe('accent');
+      expect(tile.getAttribute('data-cinder-size')).toBe('md');
+    }
+  });
+
   test('draws no tile for an item whose icon is missing, and still draws its text', () => {
     const { container } = render(ContactMethods, {
       items: JSON.parse('[{"id":"email","title":"Email","value":"hello@example.com"}]'),

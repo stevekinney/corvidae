@@ -8,7 +8,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 - Review outcome: Pending visual review on the integrated branch.
 - Nearest neighbours: FeatureList, KeyFacts, Section.
 - Why this component exists: FeatureList describes what a product does, and KeyFacts is a row of short values. A contact page needs a title, a line of detail and an address that opens the mail or phone app, each with an icon tile, and a page otherwise hand-builds it. ContactMethods is that block as data, as a stacked list for a sidebar or an auto-fitting grid under a Section.
-- Findings and resolutions: The grid uses `auto-fit`, so a row of one to three methods stretches to the container's inline end. The icon is a component, as Footer types its social icons. The tile is drawn with the recipe FeatureList uses for its tile; the coordinator replaces it with FeaturedIcon at integration. The tint is dropped under more contrast or forced colours, and the tile keeps an edge.
+- Findings and resolutions: The grid uses `auto-fit`, so a row of one to three methods stretches to the container's inline end. The icon is a component, as Footer types its social icons. The tile is a decorative FeaturedIcon, which drops its tint and keeps an edge under more contrast or forced colours.
 
 ## Novel interaction accessibility review
 

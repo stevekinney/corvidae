@@ -1,4 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '../featured-icon/featured-icon.css';
 @import '../link/link.css';
 @layer cinder.components {
   /* Ways to get in touch: an icon tile beside a title, a line of detail and the address. */
@@ -36,21 +37,9 @@
   }
 
   /* The icon tile, drawn as FeatureList draws its tile. */
+  /* The tile is a FeaturedIcon; it only must not shrink beside a long title. */
   .cinder-contact-methods__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     flex-shrink: 0;
-    inline-size: var(--cinder-space-10);
-    block-size: var(--cinder-space-10);
-    border-radius: var(--cinder-radius-md);
-    color: var(--cinder-accent-text);
-    background: color-mix(in oklch, var(--cinder-accent-solid) 12%, var(--cinder-surface-canvas));
-  }
-
-  .cinder-contact-methods__icon :where(svg) {
-    inline-size: var(--cinder-space-5);
-    block-size: var(--cinder-space-5);
   }
 
   .cinder-contact-methods__title {
@@ -73,13 +62,5 @@
     font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-medium);
     overflow-wrap: anywhere;
-  }
-
-  /* The tint is dropped, so the tile keeps an edge. */
-  @media (prefers-contrast: more), (forced-colors: active) {
-    .cinder-contact-methods__icon {
-      border: var(--cinder-border-width) solid currentColor;
-      background: transparent;
-    }
   }
 }
