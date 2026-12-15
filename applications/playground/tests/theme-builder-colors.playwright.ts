@@ -91,6 +91,34 @@ test('the picker, the text field and the channel fields edit one authored value'
   expect(await frameVariable(page, '--cinder-accent-solid')).toBe(shown);
 });
 
+test('the preview follows a typed color before Apply, and Escape puts it back', async ({
+  page,
+}) => {
+  await openColors(page);
+  const before = await frameVariable(page, '--cinder-accent-solid');
+  await field(page, 'l-input').fill('0.8');
+  await expect(page.getByTestId('live-preview')).toBeVisible();
+  await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).not.toBe(before);
+  // Nothing is committed while it previews.
+  await expect(undo(page)).toBeDisabled();
+
+  await field(page, 'l-input').press('Escape');
+  await expect(page.getByTestId('live-preview')).toHaveCount(0);
+  await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).toBe(before);
+
+  await field(page, 'l-input').fill('0.8');
+  await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).not.toBe(before);
+  await apply(page).click();
+  await expect(page.getByTestId('live-preview')).toHaveCount(0);
+  await expect(undo(page)).toBeEnabled();
+});
+
+test('a brand color leads to the palette that sets light and dark together', async ({ page }) => {
+  await openColors(page);
+  await page.getByRole('button', { name: 'Build a palette from this color' }).click();
+  await expect(page.getByRole('heading', { name: 'Build a palette from one color' })).toBeVisible();
+});
+
 test('light and dark are edited independently and compared side by side', async ({ page }) => {
   await openColors(page);
   await field(page, 'text').fill('oklch(0.6 0.1 250)');

@@ -98,6 +98,7 @@ export class ThemeBuilderCore {
   protected stopped = false;
   readonly #shipped = new WeakMap<object, ThemeEnvelope>();
   #commitQueue: Promise<unknown> = Promise.resolve();
+  #liveRequest = 0;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(deps: ControllerDeps) {
@@ -223,6 +224,7 @@ export class ThemeBuilderCore {
     this.draftValues = values.map;
     this.workbench.setProperties(values.list);
     this.workbench.proposalPreview = false;
+    this.workbench.livePreview = false;
     this.syncStatus();
   }
 
@@ -260,6 +262,7 @@ export class ThemeBuilderCore {
     }
     this.draftValues = values.map;
     this.workbench.proposalPreview = false;
+    this.workbench.livePreview = false;
     this.workbench.applyContext(context, values.list);
     this.announcement = `${context.colorMode} color mode, ${context.motion} motion`;
     void this.#renderShipped(entry.draft.envelope);
@@ -287,6 +290,41 @@ export class ThemeBuilderCore {
     if (!values.ok) return false;
     this.workbench.setProperties(values.list);
     this.workbench.proposalPreview = true;
+    this.workbench.livePreview = false;
+    return true;
+  }
+
+  /**
+   * Paint a typed value that is not applied yet (owner decision, 2026-12-15: the preview follows
+   * typing, Apply commits). The edit is evaluated against the draft and shown in the active
+   * context, together with every token drawn from it, without touching the draft, history or
+   * storage. `null` returns the preview to the committed revision. A commit, a context switch or
+   * a newer request supersedes it through the evaluation gate, so a late answer never paints
+   * over a newer state.
+   */
+  async previewEdit(edit: DraftEdit | null): Promise<boolean> {
+    // Numbers each call, so a typed value still being evaluated when the field is cleared never
+    // paints after the clear: a clear made before that answer lands sees no preview to undo.
+    const request = ++this.#liveRequest;
+    const entry = this.active;
+    if (entry === null) return false;
+    if (edit === null) {
+      if (!this.workbench.livePreview) return true;
+      await this.render(entry);
+      return true;
+    }
+    const candidate = applyEdit(entry.draft, edit);
+    if (!candidate.ok) return false;
+    const values = await this.#valuesFor(
+      candidate.draft.envelope,
+      entry.draft.revision,
+      this.workbench.context,
+    );
+    // A save replaces the active entry object, so the theme is compared by id, as render does.
+    if (!values.ok || request !== this.#liveRequest) return false;
+    if (this.active?.draft.envelope.id !== entry.draft.envelope.id) return false;
+    this.workbench.setProperties(values.list);
+    this.workbench.livePreview = true;
     return true;
   }
 
@@ -376,6 +414,7 @@ export class ThemeBuilderCore {
     this.workbench.applyContext(context, values.list);
     if (switched || this.shippedValues.size === 0) void this.#renderShipped(draft.envelope);
     this.workbench.proposalPreview = false;
+    this.workbench.livePreview = false;
     this.announcement = label;
     this.syncStatus();
     this.persistSoon(0);

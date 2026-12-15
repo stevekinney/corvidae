@@ -171,6 +171,30 @@ describe('the color editor', () => {
     ).not.toBeNull();
   });
 
+  test('a brand color leads with the palette, the single-mode edit coming after it', async () => {
+    const { workbench } = await open('accent.solid');
+    const editor = target.querySelector('[data-testid="color-token-editor"]')!;
+    const suggestion = editor.querySelector('[data-testid="palette-suggestion"]')!;
+    expect(editor.firstElementChild).toBe(suggestion);
+    const build = button('Build a palette from this color')!;
+    expect(suggestion.contains(build)).toBe(true);
+    expect(build.getAttribute('data-variant') ?? build.className).toContain('primary');
+    expect(button('Apply')!.getAttribute('data-variant') ?? button('Apply')!.className).toContain(
+      'secondary',
+    );
+    build.click();
+    await settle();
+    expect(workbench.paletteOpen).toBe(true);
+  });
+
+  test('a color that is not a brand color has no palette lead and a primary Apply', async () => {
+    await open('accent.text');
+    expect(target.querySelector('[data-testid="palette-suggestion"]') === null).toBe(true);
+    expect(button('Apply')!.getAttribute('data-variant') ?? button('Apply')!.className).toContain(
+      'primary',
+    );
+  });
+
   test('the text field, the channel fields, and Apply edit one authored value', async () => {
     const { controller } = await open('accent.solid');
     const id = 'theme-builder-color-accent-solid';

@@ -195,7 +195,8 @@
         customError = undefined;
       }}
     />
-    <Button label="Preview multiplier" variant="secondary" onclick={proposeCustom} />
+    <!-- It lists the values the multiplier would write; nothing reaches the preview until Apply. -->
+    <Button label="Review values" variant="secondary" onclick={proposeCustom} />
   </div>
 
   {#if result !== ''}

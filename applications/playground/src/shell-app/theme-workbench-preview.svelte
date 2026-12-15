@@ -197,7 +197,11 @@
       Typing input that has not been applied yet leaves the preview on the last valid revision.
       The note sits over the preview it describes, so it never moves the rest of the page.
     -->
-    {#if workbench.previewIsLastValid}
+    {#if workbench.livePreview}
+      <p class="preview__stale" data-testid="live-preview" role="status">
+        Previewing your value. Press Enter or Apply to keep it.
+      </p>
+    {:else if workbench.previewIsLastValid}
       <p class="preview__stale" data-testid="stale-preview" role="status">
         Not applied yet. Press Enter or Apply to see your value here.
       </p>

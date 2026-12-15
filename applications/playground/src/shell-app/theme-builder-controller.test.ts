@@ -165,6 +165,61 @@ describe('committing', () => {
     expect(controller.rejection?.path).toBe('radius.medium');
   });
 
+  test('a typed value previews without committing, and Apply or a clear ends the preview', async () => {
+    const { controller, workbench } = tab(memoryThemeStore());
+    await controller.start();
+    const revision = controller.draft!.revision;
+    const overrides = controller.draft!.envelope.overrides;
+    expect(await controller.previewEdit(setRadius(9).edit)).toBe(true);
+    expect(workbench.livePreview).toBe(true);
+    expect(workbench.properties).toEqual([{ name: '--cinder-radius-md', value: '9px' }]);
+    expect(controller.draft!.revision).toBe(revision);
+    expect(controller.draft!.envelope.overrides).toEqual(overrides);
+    expect(controller.history!.entries).toHaveLength(0);
+
+    await controller.previewEdit(null);
+    expect(workbench.livePreview).toBe(false);
+    expect(workbench.properties).toEqual([{ name: '--cinder-radius-md', value: '0.5rem' }]);
+
+    await controller.previewEdit(setRadius(9).edit);
+    await controller.commit(setRadius(9));
+    expect(workbench.livePreview).toBe(false);
+    expect(controller.history!.entries).toHaveLength(1);
+  });
+
+  test('a value cleared while its preview is still being evaluated never paints', async () => {
+    const workbench = new ThemeWorkbenchState();
+    let hold: Promise<void> | null = null;
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const held: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        if (hold !== null) {
+          const waiting = hold;
+          hold = null;
+          began.resolve();
+          await waiting;
+        }
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: held,
+      persistence: null,
+    });
+    await controller.start();
+    const committed = workbench.properties;
+    hold = release.promise;
+    const previewing = controller.previewEdit(setRadius(9).edit);
+    await began.promise;
+    await controller.previewEdit(null);
+    release.resolve();
+    expect(await previewing).toBe(false);
+    expect(workbench.livePreview).toBe(false);
+    expect(workbench.properties).toEqual(committed);
+  });
+
   test('partial input stays in the buffer and marks the preview as the last valid revision', async () => {
     const { controller, workbench } = tab(memoryThemeStore());
     await controller.start();

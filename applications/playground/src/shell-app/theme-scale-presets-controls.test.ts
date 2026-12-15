@@ -141,7 +141,7 @@ describe('the preset controls', () => {
     field.value = '5';
     field.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
-    button('Preview multiplier').click();
+    button('Review values').click();
     await settle();
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(target.querySelector('[data-testid="proposal-spacing"]')).toBeNull();

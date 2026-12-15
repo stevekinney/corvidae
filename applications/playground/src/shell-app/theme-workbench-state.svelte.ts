@@ -84,6 +84,8 @@ export class ThemeWorkbenchState {
   previewIsLastValid = $state(false);
   /** True while the preview shows an uncommitted palette proposal (COR-263). */
   proposalPreview = $state(false);
+  /** True while the preview shows a typed value that is not applied yet. */
+  livePreview = $state(false);
   /**
    * Set by the draft controller: a context change is evaluated against the draft there and
    * lands through `applyContext`, so the preview never shows one context's map under another.

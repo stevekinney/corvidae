@@ -298,6 +298,23 @@ test.describe('scale presets', () => {
     await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeInViewport();
   });
 
+  test('a large radius multiplier keeps a checkbox square, not the circle of a radio', async ({
+    page,
+  }) => {
+    await select(page, 'radius.medium');
+    const radius = page.getByTestId('presets-radius');
+    await radius.getByLabel('Radius custom multiplier').fill('3');
+    await radius.getByRole('button', { name: 'Review values' }).click();
+    await radius.getByRole('button', { name: 'Apply proposal' }).click();
+    await expect.poll(() => frameVar(page, '--cinder-radius-sm')).toBe('1.125rem');
+    const checkbox = page.frameLocator('iframe').locator('input.cinder-checkbox').first();
+    const shape = await checkbox.evaluate((node) => ({
+      radius: Number.parseFloat(getComputedStyle(node).borderTopLeftRadius),
+      width: node.getBoundingClientRect().width,
+    }));
+    expect(shape.radius).toBeLessThanOrEqual(shape.width / 3 + 0.5);
+  });
+
   test('a row scrolled to the top of the list is not hidden under its family heading', async ({
     page,
   }) => {

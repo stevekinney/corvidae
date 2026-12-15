@@ -107,6 +107,21 @@
     }
   });
 
+  // The preview follows a valid typed value before it is applied, with every color drawn from it;
+  // Enter or Apply commits it as one undo step (owner decision, 2026-12-15). Invalid text keeps
+  // the preview at the last value that could be shown.
+  $effect(() => {
+    if (envelope === null || scope === null || textError !== null) return;
+    if (!dirty || working === null) {
+      void controller.previewEdit(null);
+      return;
+    }
+    const built = buildEdit(row, envelope, context, scope, JSON.stringify(colorToJson(working)));
+    if (built.ok) void controller.previewEdit(built.edit);
+  });
+  // Leaving the token or closing the editor puts the preview back on the committed theme.
+  $effect(() => () => void untrack(() => controller.previewEdit(null)));
+
   $effect(() => {
     if (!options.find((option) => option.value === scopeChoice)?.disabled) return;
     scopeChoice = defaultScope(row);
@@ -201,6 +216,26 @@
   <GenericTokenEditor {controller} {workbench} {row} />
 {:else}
   <div class="color-editor" data-testid="color-token-editor">
+    <!-- A family's main color is a brand color. Setting it for one color mode left dark mode on
+         the shipped blue, so the palette, which sets light, dark and the colors drawn from it
+         together, leads (owner decision, 2026-12-15). Editing this one token comes after it. -->
+    {#if family !== undefined}
+      <section class="brand" aria-labelledby={`${idBase}-brand`} data-testid="palette-suggestion">
+        <h3 id={`${idBase}-brand`} class="brand__title">Set your {family} color</h3>
+        <p class="note">
+          A palette sets light and dark mode and the colors drawn from them in one step, with
+          readable contrast in both.
+        </p>
+        <Button
+          label="Build a palette from this color"
+          variant="primary"
+          size="sm"
+          onclick={buildPalette}
+        />
+        <p class="note">Or change only this token below.</p>
+      </section>
+    {/if}
+
     <dl class="values">
       <div>
         <dt>Shipped</dt>
@@ -221,13 +256,9 @@
     />
 
     {#if family !== undefined && scopeChoice === 'color-mode'}
-      <div class="brand" data-testid="palette-suggestion">
-        <p class="note">
-          This changes the {family} color in {context.colorMode} mode only. To set light and dark and
-          the colors drawn from it together, build a palette from your color.
-        </p>
-        <Button label="Build a palette" variant="secondary" size="sm" onclick={buildPalette} />
-      </div>
+      <p class="note" data-testid="scope-note">
+        This changes the {family} color in {context.colorMode} mode only.
+      </p>
     {/if}
 
     {#if linked}
@@ -301,7 +332,7 @@
     <div class="actions">
       <Button
         label="Apply"
-        variant="primary"
+        variant={family === undefined ? 'primary' : 'secondary'}
         disabled={!dirty || textError !== null}
         onclick={() => void apply()}
       />
@@ -361,6 +392,14 @@
     display: grid;
     justify-items: start;
     gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--cinder-border);
+    border-radius: var(--cinder-radius-md);
+  }
+  .brand__title {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
   }
   .note {
     margin: 0;
