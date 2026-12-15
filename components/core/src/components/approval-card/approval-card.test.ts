@@ -110,6 +110,7 @@ describe('ApprovalCard', () => {
       'actionRenderer',
       'context',
       'decisionReview',
+      'detailPreview',
       'onAskAgain',
       'onResolve',
     ]);
