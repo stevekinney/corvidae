@@ -121,11 +121,13 @@ describe('child runs', () => {
     await withParentAndChild(async ({ bureau, handler, parent, parentRunId, childId, script }) => {
       script.release('child-hold');
       await bureau.children.wait({ parentRunId, childRunId: childId });
-      await waitUntil(() =>
-        bureau.tasks
-          .detail(parentRunId)
-          ?.events.some((event) => event.event === 'multiagent.child-workflow.completed'),
-      );
+      await waitUntil(() => {
+        const task = bureau.tasks.detail(parentRunId);
+        return (
+          task?.events.some((event) => event.event === 'multiagent.child-workflow.completed') ??
+          false
+        );
+      });
       script.release('hold');
       await parent.rest();
 
