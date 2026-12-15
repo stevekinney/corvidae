@@ -144,6 +144,13 @@
               {/if}
             </h3>
             <p>{artifact.description}</p>
+            {#if artifact.kind === 'css' && artifact.blockedReason === null && artifact.files[0] !== undefined}
+              <!-- The order is the whole instruction, so show it: Cinder first, then the theme. -->
+              <pre class="export__usage" data-testid="export-css-usage"><code
+                  >import '@lostgradient/cinder';
+import './{artifact.files[0].filename}';</code
+                ></pre>
+            {/if}
             {#if artifact.blockedReason !== null}
               <p class="export__blocked" data-testid={`export-${artifact.kind}-blocked`}>
                 Unavailable: {artifact.blockedReason}
@@ -207,6 +214,15 @@
   }
   .export p.export__callout-text {
     margin-block-end: 8px;
+  }
+  .export__usage {
+    margin: 0;
+    padding: var(--cinder-space-2) var(--cinder-space-3);
+    overflow-x: auto;
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface-inset);
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-sm);
   }
   .export__intro,
   .export__base,

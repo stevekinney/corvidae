@@ -175,7 +175,7 @@ describe('the Create palette panel', () => {
     expect(controller.history!.entries[0]!.label).toBe('Apply Accent palette (light)');
     expect(controller.draft!.envelope.overrides.dark).toEqual({});
     expect(Object.keys(controller.draft!.envelope.overrides.light)).toEqual(['accent']);
-    expect(controller.announcement).toContain('Accessibility checks have not been run');
+    expect(controller.announcement).toContain('fitted to the contrast checks');
     // Counted before the commit: afterwards every applied role already holds its value.
     expect(controller.announcement).toContain('to 2 roles in light mode');
     expect(closed()).toBe(1);

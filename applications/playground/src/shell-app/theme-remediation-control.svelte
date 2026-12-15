@@ -123,6 +123,10 @@
       loadingStatus="Preparing a fix…"
       onclick={() => void propose()}
     />
+    {#if busy}
+      <!-- The button announces it; this says it to everyone watching the spinner. -->
+      <span class="remediation__status" aria-hidden="true">Looking for a color that passes…</span>
+    {/if}
   {/if}
 
   {#if failure !== null}
@@ -190,6 +194,10 @@
      scoped away by Svelte and never matched. */
   .remediation[data-open] {
     flex: 1 1 100%;
+  }
+  .remediation__status {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
   .blocked {
     display: grid;

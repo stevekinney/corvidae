@@ -163,7 +163,7 @@
       message = outcome.message;
       return;
     }
-    controller.announcement = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode. Accessibility checks have not been run on it yet.`;
+    controller.announcement = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode, fitted to the contrast checks. The full checks run again now.`;
     onClose();
     // Land on the family's main color with the preview in front, not on whatever was selected.
     // On a phone that means closing the sheet the palette was in, which would cover the preview.

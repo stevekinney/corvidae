@@ -202,6 +202,10 @@ test('6. exports source, CSS and portable output that match the preview', async 
   if (await acknowledge.count()) await acknowledge.check();
   const css = await downloadText(dialog, /^Download .*\.cinder-theme\.css$/);
   expect(css.text).toContain('@layer cinder-theme');
+  // The import order is shown with the file's own name: Cinder first, then the theme.
+  await expect(dialog.getByTestId('export-css-usage')).toHaveText(
+    `import '@lostgradient/cinder';\nimport './${css.filename}';`,
+  );
   expect(css.text).toMatch(/--cinder-radius-md:\s*7px/);
   expect(css.text).toMatch(/--cinder-space-2:\s*12px/);
   expect(css.text).toMatch(/--cinder-duration-slow:\s*333ms/);
