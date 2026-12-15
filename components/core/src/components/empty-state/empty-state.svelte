@@ -10,8 +10,8 @@
   import { phoneViewport } from '../../_internal/phone-viewport.svelte.ts';
   import { classNames } from '../../utilities/class-names.ts';
 
-  // One layout wherever the state sits (owner report, 2026-11-19): there is no size, alignment,
-  // border or row prop to pick, so a page, a tab and a panel all draw the same state.
+  // One centred layout wherever the state sits (owner, 2026-11-19 and 2026-12-14): there is no
+  // size, alignment, border or row prop to pick, so a page, a tab and a panel all draw the same state.
   let {
     title,
     description,

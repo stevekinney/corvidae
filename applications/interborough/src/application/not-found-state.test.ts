@@ -39,7 +39,7 @@ describe('the not-found page', () => {
     expect(disc?.querySelector('svg')).not.toBeNull();
   });
 
-  test('uses quiet Cinder recovery actions for an unknown route', () => {
+  test('draws the recovery actions of an unknown route as outlined buttons, never bare text', () => {
     landAt('/nonsense/route');
     const { getByRole } = render(Harness, {
       props: { title: 'This page doesn’t exist' },
@@ -49,7 +49,7 @@ describe('the not-found page', () => {
       getByRole('link', { name: 'Back to Home' }),
       getByRole('button', { name: 'Search everything' }),
     ]) {
-      expect(action.classList.contains('button-variant-ghost')).toBe(true);
+      expect(action.classList.contains('button-variant-secondary')).toBe(true);
     }
   });
 

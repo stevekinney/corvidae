@@ -232,13 +232,15 @@ for (const width of [1280, 375, 320] as const) {
       const next = order[index + 1];
       if (next !== undefined) expect(next.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
     }
-    // The content EmptyState places Connect and the setup steps at the same leading edge.
+    // The EmptyState centres its sentence, its buttons and the setup steps on one line (owner,
+    // 2026-12-14).
+    const centreOf = (box: { x: number; width: number }) => box.x + box.width / 2;
     for (const box of [byHand, steps]) {
-      expect(Math.abs(box.x - description.x)).toBeLessThanOrEqual(24);
+      expect(Math.abs(centreOf(box) - centreOf(description))).toBeLessThanOrEqual(24);
     }
     const actionRow = await boxOf(state.locator('.cinder-empty-state-action'));
-    expect(Math.abs(connect.x - actionRow.x)).toBeLessThanOrEqual(2);
-    expect(Math.abs(connect.x - description.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(centreOf(actionRow) - centreOf(description))).toBeLessThanOrEqual(2);
+    expect(connect.x).toBeGreaterThanOrEqual(actionRow.x);
     // The page never scrolls sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,

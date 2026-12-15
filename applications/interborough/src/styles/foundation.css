@@ -80,6 +80,12 @@
   );
 }
 
+/* A not-found page has no column of text to hold to the reading width, so its state centres on
+ * the outlet's own centre line, not the column's. */
+.weft-shell-outlet[data-width='reading']:has(> .weft-view > .ib-not-found) {
+  padding-inline-end: var(--weft-outlet-gutter);
+}
+
 /* A Settings-wide restart strip is the first row of the outlet, directly under the top bar.
  * Keep the normal opening gutter when Settings has no strip or uses the phone layout. */
 @media (min-width: 40rem) {

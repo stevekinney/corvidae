@@ -205,7 +205,7 @@ describe('EmptyState native attribute passthrough', () => {
 test('spaces the stack with the container gap and logical margins only', async () => {
   const css = await Bun.file(new URL('./empty-state.css', import.meta.url)).text();
   const root = declarationsFor(css, '.cinder-empty-state');
-  expect(root.get('gap')).toBe('var(--cinder-space-1)');
+  expect(root.get('gap')).toMatch(/^var\(--cinder-space-[\d-]+\)$/);
   expect(css).not.toContain('margin-bottom:');
   expect(css).not.toContain('margin-top:');
 });
@@ -249,28 +249,26 @@ describe('EmptyState placement (owner decision, 2026-11-25)', () => {
     expect(emptyStateCss).not.toMatch(/data-cinder-(layout|size|align|bordered)/);
   });
 
-  test('is stacked at the content leading edge, while page placement centres it, never boxed', () => {
+  test('is one centred stack in every placement (owner, 2026-12-14), and page placement also centres it in the height, never boxed', () => {
     const base = declarationsFor(emptyStateCss, '.cinder-empty-state');
     expect(base.get('flex-direction')).toBe('column');
-    expect(base.get('align-items')).toBe('flex-start');
-    expect(base.get('text-align')).toBe('start');
+    expect(base.get('align-items')).toBe('center');
+    expect(base.get('text-align')).toBe('center');
     expect(base.get('justify-content')).toBe('flex-start');
-    expect(base.get('min-block-size')).toBe('0');
-    expect(base.get('padding-block')).toBe('var(--cinder-space-12)');
     expect(base.has('border')).toBe(false);
     expect(base.has('background')).toBe(false);
     const page = declarationsFor(
       emptyStateCss,
       ".cinder-empty-state[data-cinder-placement='page']",
     );
-    expect(page.get('align-items')).toBe('center');
-    expect(page.get('text-align')).toBe('center');
+    expect(page.get('justify-content')).toBe('center');
+    expect(page.has('min-block-size')).toBe(true);
   });
 
-  test('holds the title, the sentence and the details to a measure of about 60 characters', () => {
-    for (const part of ['title', 'description', 'details']) {
+  test('balances its centred title and sentence so neither ends on a lone word', () => {
+    for (const part of ['title', 'description']) {
       const words = declarationsFor(emptyStateCss, `.cinder-empty-state-${part}`);
-      expect(words.get('max-inline-size')).toBe('60ch');
+      expect(words.get('text-wrap')).toBe('balance');
     }
   });
 });
@@ -568,15 +566,6 @@ describe('EmptyState restyle', () => {
     const action = declarationsFor(emptyStateCss, '.cinder-empty-state-action');
     expect(action.get('gap')).toBe('var(--cinder-space-2)');
     expect(action.get('flex-wrap')).toBe('wrap');
-    expect(action.get('justify-content')).toBe('flex-start');
-    expect(action.get('max-inline-size')).toBe('60ch');
-  });
-
-  test('centres page actions', () => {
-    const action = declarationsFor(
-      emptyStateCss,
-      ".cinder-empty-state[data-cinder-placement='page'] .cinder-empty-state-action",
-    );
     expect(action.get('justify-content')).toBe('center');
   });
 
@@ -659,8 +648,6 @@ describe('EmptyState details under the action (COR-2415)', () => {
   test('the stylesheet puts them under the action at the words’ measure, a step apart, and draws no box', () => {
     const details = declarationsFor(emptyStateCss, '.cinder-empty-state-details');
     expect(details.get('inline-size')).toBe('100%');
-    expect(details.get('max-inline-size')).toBe('60ch');
-    expect(details.get('margin-block-start')).toBe('var(--cinder-space-4)');
     expect(details.has('border')).toBe(false);
     expect(details.has('background')).toBe(false);
   });

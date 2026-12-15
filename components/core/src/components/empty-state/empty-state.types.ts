@@ -50,9 +50,9 @@ export type EmptyStateAction = {
 };
 
 /**
- * An empty state is stacked, top-aligned at one offset rather than centred in the height, never
- * in a box, with the words held to a measure of about 60 characters. In content it follows the
- * leading edge; a whole route or dialog body uses the centred page placement. There is no size,
+ * An empty state is one centred stack, never in a box, with balanced lines held to a short
+ * measure. In content it sits an optical offset below what is above it; a whole route or dialog
+ * body uses page placement, which also centres it in a band about the window's height. There is no size,
  * alignment, border or row variant for a caller to pick; a section that is empty shows the state
  * alone, with no heading above it saying the same thing.
  */
@@ -69,8 +69,9 @@ export type EmptyStateProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
    */
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
   /**
-   * Where the state sits. Use `'content'` for a list, table, tab, section or panel. Use `'page'`
-   * only when the state fills a whole route or a whole dialog body.
+   * Where the state sits. Both are centred across the region. Use `'content'` for a list, table,
+   * tab, section or panel. Use `'page'` only when the state fills a whole route or a whole dialog
+   * body: it also centres in the height.
    * @default 'content'
    */
   placement?: 'content' | 'page';
@@ -114,8 +115,8 @@ export type EmptyStateProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
   action?: Snippet;
   /**
    * Names the group of buttons when they are a set of choices (such as suggested prompts) and not
-   * one call to action: the group is then announced with this name. The group wraps and starts at
-   * the leading edge as every empty state's buttons do, so a host never draws a group of its own.
+   * one call to action: the group is then announced with this name. The group wraps and centres as
+   * every empty state's buttons do, so a host never draws a group of its own.
    */
   actionsLabel?: string;
   /**
