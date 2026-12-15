@@ -315,7 +315,9 @@
 
 {#snippet buttonContent()}
   {#if leadingIcon}
-    <span class="cinder-button__icon" aria-hidden="true">{@render leadingIcon()}</span>
+    <span class="cinder-button__icon cinder-button__icon--leading" aria-hidden="true"
+      >{@render leadingIcon()}</span
+    >
   {/if}
   {#if iconOnly}
     {#if !resolvedAriaLabel && !resolvedAriaLabelledBy && label}
@@ -333,7 +335,9 @@
     <span class="cinder-button__label">{label}</span>
   {/if}
   {#if trailingIcon}
-    <span class="cinder-button__icon" aria-hidden="true">{@render trailingIcon()}</span>
+    <span class="cinder-button__icon cinder-button__icon--trailing" aria-hidden="true"
+      >{@render trailingIcon()}</span
+    >
   {/if}
   {#if shortcut !== undefined && !iconOnly}
     <span class="cinder-button__shortcut" aria-hidden="true">
