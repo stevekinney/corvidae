@@ -123,6 +123,7 @@
 @import '../components/inspector-row/inspector-row.css';
 @import '../components/invocation-rule-builder/invocation-rule-builder.css';
 @import './components/json-highlight.css';
+@import '../components/job-listing/job-listing.css';
 @import '../components/json-diff-viewer/json-diff-viewer.css';
 @import '../components/json-editor/json-editor.css';
 @import '../components/json-schema-editor/json-schema-editor.css';
@@ -160,6 +161,7 @@
 @import '../components/parameter-field/parameter-field.css';
 @import '../components/payload-inspector/payload-inspector.css';
 @import '../components/permission-matrix/permission-matrix.css';
+@import '../components/person-card/person-card.css';
 @import '../components/phone-input/phone-input.css';
 @import '../components/pin-input/pin-input.css';
 @import '../components/policy-lock/policy-lock.css';

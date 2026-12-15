@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Presents one team member: a large avatar or a portrait photo, a name as the heading, a role, a short bio and icon-only profile links.",
+  "tags": ["team", "about", "marketing", "profile"],
+  "useWhen": [
+    "Showing the people behind a product on an about page, in a grid of avatar or portrait cards.",
+    "Listing a few people with their roles and bios in a single column."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Showing a small user picture beside a name inside a control or a row.",
+      "alternative": "avatar"
+    },
+    {
+      "reason": "Showing a customer's quote with who said it.",
+      "alternative": "testimonial"
+    }
+  ],
+  "related": ["avatar", "image", "section", "footer", "feature-list"],
+  "rationale": "Nearest alternative: Avatar — a small picture of a person with initials; PersonCard is the whole team-member block, with a large picture, a heading, a role, a bio and links."
+}
