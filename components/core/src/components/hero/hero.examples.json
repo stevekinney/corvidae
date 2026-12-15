@@ -7,7 +7,7 @@
       "id": "centered",
       "title": "Centred",
       "description": "An announcement, a display title, a description and two calls to action over soft accent glows.",
-      "code": "<script lang=\"ts\">\n  import { Button, Hero, Link } from '@lostgradient/cinder';\n</script>\n\n<Hero\n  headingLevel={2}\n  tone=\"glow\"\n  title=\"Deploys you can take back\"\n  description=\"Every release ships behind a switch, so a bad one is one click from gone. No hotfix branch, no late night.\"\n>\n  {#snippet announcement()}\n    Rollbacks now take under a second. <Link href=\"#changelog\">Read the changelog</Link>\n  {/snippet}\n  {#snippet actions()}\n    <Button variant=\"primary\">Start a project</Button>\n    <Link href=\"#guide\">Read the guide</Link>\n  {/snippet}\n</Hero>\n"
+      "code": "<script lang=\"ts\">\n  import { BadgeGroup, Button, Hero, Link } from '@lostgradient/cinder';\n</script>\n\n<Hero\n  headingLevel={2}\n  tone=\"glow\"\n  title=\"Deploys you can take back\"\n  description=\"Every release ships behind a switch, so a bad one is one click from gone. No hotfix branch, no late night.\"\n>\n  {#snippet announcement()}\n    <BadgeGroup badge=\"New\" message=\"Rollbacks now take under a second\" href=\"#changelog\" />\n  {/snippet}\n  {#snippet actions()}\n    <Button variant=\"primary\">Start a project</Button>\n    <Link href=\"#guide\">Read the guide</Link>\n  {/snippet}\n</Hero>\n"
     },
     {
       "id": "split",
