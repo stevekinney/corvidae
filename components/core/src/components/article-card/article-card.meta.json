@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Shows one blog post as a card: an optional image, category, title, excerpt, author, date and reading time, with the title as the one link over the whole card.",
+  "tags": ["article", "blog", "post", "card", "marketing"],
+  "useWhen": [
+    "Listing posts on a blog index, a related-posts row or a marketing page, alone or in a grid.",
+    "Leading a list with one larger featured post beside a column of compact horizontal ones."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Wrapping arbitrary content in a bordered surface.",
+      "alternative": "card"
+    },
+    {
+      "reason": "Showing the title, byline and cover image at the top of the post itself.",
+      "alternative": "article-header"
+    },
+    {
+      "reason": "Presenting a customer's quote.",
+      "alternative": "testimonial"
+    }
+  ],
+  "related": [
+    "article-header",
+    "card",
+    "section",
+    "hero",
+    "image",
+    "badge",
+    "avatar",
+    "link",
+    "grid"
+  ],
+  "rationale": "Nearest alternative: Card — a generic surface whose interactive mode wraps the whole card in an overlay action, with no horizontal layout and no byline footer; ArticleCard is a post summary whose title is the one link, with its own image, category, date and author."
+}
