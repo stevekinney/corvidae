@@ -75,7 +75,9 @@ test('a keyboard-only fix: summary to finding to proposal to Apply, then Undo', 
   await page.keyboard.press('Shift');
 
   // Summary to the first finding.
-  const summaryLink = page.getByRole('button', { name: /Go to the first accessibility errors/ });
+  const summaryLink = page.getByRole('button', {
+    name: /Go to the first finding in Too faint to read/,
+  });
   await summaryLink.focus();
   await expect(summaryLink).toBeFocused();
   await expect(await hasVisibleFocus(summaryLink)).toBe(true);
@@ -100,7 +102,7 @@ test('a keyboard-only fix: summary to finding to proposal to Apply, then Undo', 
   await expect(proposal).toBeVisible({ timeout: 20_000 });
   await expect(proposal.getByRole('heading', { level: 4 })).toBeFocused();
   await expect(await hasVisibleFocus(proposal.getByRole('heading', { level: 4 }))).toBe(true);
-  await expect(proposal).toContainText('Replace value with OKLCH');
+  await expect(proposal).toContainText('Adjust the color');
   await expect(proposal).toContainText('text.default');
   await expect(proposal).toContainText('oklch(0.93 0.01 245)');
   await expect(proposal.getByTestId('remediation-measurements')).toBeVisible();
@@ -118,9 +120,7 @@ test('a keyboard-only fix: summary to finding to proposal to Apply, then Undo', 
   await tabTo(page, /Apply fix/);
   await page.keyboard.press('Enter');
   await expect(panel(page)).toHaveAttribute('data-readiness', 'ready', { timeout: 30_000 });
-  await expect(announcer(page)).toContainText(
-    /Replace value with OKLCH applied\. \d+ findings? resolved/,
-  );
+  await expect(announcer(page)).toContainText(/Adjust the color applied\. \d+ findings? resolved/);
   await expect(announcer(page)).toContainText('Checks for revision');
   // Focus stays inside the checks panel, on a finding or its status line, never on the body.
   const insidePanel = await page.evaluate(

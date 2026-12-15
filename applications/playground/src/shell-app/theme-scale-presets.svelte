@@ -10,6 +10,7 @@
    */
   import { Button, Checkbox, Input, Select } from '@lostgradient/cinder';
   import Check from '@lucide/svelte/icons/check';
+  import { onDestroy, untrack } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import {
@@ -52,6 +53,9 @@
       ? null
       : activePreset(envelope, workbench.context, scope, scale),
   );
+  const applyCount = $derived(
+    proposal === null ? 0 : selectableSelection(proposal, selected).length,
+  );
   const activeLabel = $derived(SCALE_PRESETS.find((preset) => preset.id === active)?.label);
   const stale = $derived(
     proposal !== null &&
@@ -63,6 +67,27 @@
   $effect(() => {
     if (!options.find((option) => option.value === scopeChoice)?.disabled) return;
     scopeChoice = 'shared';
+  });
+
+  // The preview shows a chosen preset with its selected rows before Apply, the way a typed color
+  // shows (owner decision, 2026-12-15); it ends with the proposal, Cancel or the editor.
+  let previewing = false;
+  $effect(() => {
+    void workbench.context.colorMode;
+    const shown = proposal !== null && !stale && selected.length > 0 ? proposal : null;
+    const rows = selected;
+    untrack(() => {
+      if (shown !== null && envelope !== null) {
+        previewing = true;
+        void controller.previewState(applyProposal(envelope, shown, rows));
+      } else if (previewing) {
+        previewing = false;
+        void controller.previewState(null);
+      }
+    });
+  });
+  onDestroy(() => {
+    if (previewing) void controller.previewState(null);
   });
 
   /**
@@ -296,10 +321,13 @@
         </p>
       {/if}
       <div class="buttons">
+        <!-- The confirmation names what it changes, so a multiplier never lands blind. -->
         <Button
-          label="Apply proposal"
+          label={applyCount === 0
+            ? 'Apply'
+            : `Apply to ${applyCount} ${applyCount === 1 ? 'token' : 'tokens'}`}
           variant="primary"
-          disabled={stale || selectableSelection(current, selected).length === 0}
+          disabled={stale || applyCount === 0}
           onclick={() => void apply()}
         />
         <Button label="Cancel" variant="secondary" onclick={cancel} />

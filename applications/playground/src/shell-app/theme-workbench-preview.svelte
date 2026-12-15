@@ -13,7 +13,7 @@
   import { Button, Callout, Segment, SegmentedControl, Select } from '@lostgradient/cinder';
   import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import Minimize2 from '@lucide/svelte/icons/minimize-2';
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import { ThemePreviewHost } from './theme-preview-host.ts';
   import {
@@ -38,6 +38,16 @@
   let { workbench, layout, previewPath }: Props = $props();
 
   let frame: HTMLIFrameElement | undefined = $state();
+  /*
+   * The server cannot know the width, so it renders the phone's size bar too and the stylesheet
+   * hides it from 768px; once mounted, the layout decides. A phone's first paint then already
+   * has the bar, and nothing shifts when the script reads the width.
+   */
+  let mounted = $state(false);
+  onMount(() => {
+    mounted = true;
+  });
+  const sizeBar = $derived(layout === 'mobile' || !mounted);
 
   const MOTION_LABELS: Record<ThemePreviewMotion, string> = {
     default: 'Default motion',
@@ -185,11 +195,7 @@
   {#if workbench.proposalPreview || workbench.preview.error !== null}
     <div class="preview__notes">
       {#if workbench.proposalPreview}
-        <Callout
-          variant="info"
-          title="Previewing a palette proposal"
-          data-testid="proposal-preview-note"
-        >
+        <Callout variant="info" title="Previewing a proposal" data-testid="proposal-preview-note">
           This preview shows the proposal in the {workbench.context.colorMode} color mode. Nothing is
           applied until you choose Apply.
         </Callout>
@@ -220,9 +226,11 @@
     {/if}
   </div>
   <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
-  {#if layout === 'mobile'}
+  {#if sizeBar}
     <div class="preview__size">
-      {@render pendingNote(true)}
+      {#if layout === 'mobile'}
+        {@render pendingNote(true)}
+      {/if}
       <Button
         variant="secondary"
         size="sm"
@@ -306,69 +314,79 @@
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-canvas);
   }
-  /* A phone shows the preview as a strip above the list; expanded, it takes most of the screen. */
-  .preview[data-layout='mobile'] {
-    height: auto;
-  }
-  .preview[data-layout='mobile'] .preview__bar {
-    padding: 8px;
-  }
-  .preview[data-layout='mobile'] .preview__field {
-    flex: 1 1 9rem;
-    min-width: 0;
-  }
-  .preview[data-layout='mobile'] .preview__frame {
-    height: 11rem;
-    min-height: 0;
-  }
-  .preview[data-layout='mobile'][data-expanded='true'] .preview__frame {
-    height: 70dvh;
-  }
-  .preview[data-layout='mobile'] .preview__stage {
-    padding: 8px;
-  }
-  /* In the bar under the strip: a line of text beside Full preview, not a floating card. */
-  .preview[data-layout='mobile'] .preview__stale {
-    position: static;
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    font-size: var(--cinder-text-xs);
-    text-align: start;
-  }
   /*
-   * At real size the strip shows only the top of a scene, often a form with no accent in view,
-   * so an edit seemed to change nothing. Collapsed, it shows the scene at half scale: twice the
-   * width and height laid out, drawn into the same strip, so the scene's controls are in view.
-   * Full preview shows it at real size.
+   * The phone rules key on the same breakpoint as `theme-workbench-layout.ts`, not on
+   * `data-layout`: the server renders before anything knows the width, so a phone's first paint
+   * must already be the phone layout, or the page shifts when the script catches up.
    */
-  .preview[data-layout='mobile']:not([data-expanded='true']) .preview__stage {
-    height: calc(11rem + 16px);
-    overflow: clip;
-  }
-  .preview[data-layout='mobile']:not([data-expanded='true']) .preview__frame {
-    width: 200%;
-    height: 22rem;
-    transform: scale(0.5);
-    transform-origin: 0 0;
-  }
-  /* The strip is pinned over the token list, so every part of it paints, this row included. */
   .preview__size {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 0 8px 8px;
-    border-block-end: 1px solid var(--cinder-border);
-    background: var(--cinder-surface-inset);
+    display: none;
   }
-  .preview[data-layout='mobile'] .preview__context {
-    margin-inline-start: 0;
-    flex: 1 1 100%;
-    justify-content: space-between;
+  @media (max-width: 767.98px) {
+    /* A phone shows the preview as a strip above the list; expanded, it takes most of the screen. */
+    .preview {
+      height: auto;
+    }
+    .preview__bar {
+      padding: 8px;
+    }
+    .preview__field {
+      flex: 1 1 9rem;
+      min-width: 0;
+    }
+    .preview__frame {
+      height: 11rem;
+      min-height: 0;
+    }
+    .preview[data-expanded='true'] .preview__frame {
+      height: 70dvh;
+    }
+    .preview__stage {
+      padding: 8px;
+    }
+    /* In the bar under the strip: a line of text beside Full preview, not a floating card. */
+    .preview__stale {
+      position: static;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      font-size: var(--cinder-text-xs);
+      text-align: start;
+    }
+    /*
+     * At real size the strip shows only the top of a scene, often a form with no accent in
+     * view, so an edit seemed to change nothing. Collapsed, it shows the scene at half scale:
+     * twice the width and height laid out, drawn into the same strip, so the scene's controls
+     * are in view. Full preview shows it at real size.
+     */
+    .preview:not([data-expanded='true']) .preview__stage {
+      height: calc(11rem + 16px);
+      overflow: clip;
+    }
+    .preview:not([data-expanded='true']) .preview__frame {
+      width: 200%;
+      height: 22rem;
+      transform: scale(0.5);
+      transform-origin: 0 0;
+    }
+    /* The strip is pinned over the token list, so every part of it paints, this row included. */
+    .preview__size {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 8px 8px;
+      border-block-end: 1px solid var(--cinder-border);
+      background: var(--cinder-surface-inset);
+    }
+    .preview__context {
+      margin-inline-start: 0;
+      flex: 1 1 100%;
+      justify-content: space-between;
+    }
   }
   .sr-only {
     position: absolute;

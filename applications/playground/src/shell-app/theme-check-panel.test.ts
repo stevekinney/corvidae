@@ -116,8 +116,8 @@ describe('the checks panel', () => {
   test('uses scoped wording and never claims the theme is accessible or certified', async () => {
     const { panel, workbench } = await open();
     const text = panel().textContent ?? '';
-    expect(text).toContain('scoped check');
-    expect(text).toContain('Revision');
+    expect(text).toContain('not every page you might build');
+    expect(text).toContain('Checked revision');
     expect(text).not.toMatch(/\bWCAG[- ]certified\b/i);
     expect(text).not.toMatch(/\baccessible\b/i);
     expect(workbench.exportReadiness).toBe('ready');

@@ -13,7 +13,7 @@
    * is mounted once and never moves, so it keeps its state across every layout change. Theme
    * values never style this chrome: they reach only the preview iframe.
    */
-  import { Drawer } from '@lostgradient/cinder';
+  import { Drawer, ToastRegion } from '@lostgradient/cinder';
   import { onMount, untrack, type Snippet } from 'svelte';
 
   import { catalogueRowByPath } from './theme-builder-catalogue.ts';
@@ -25,6 +25,7 @@
   import { observeLayout, type WorkbenchLayout } from './theme-workbench-layout.ts';
   import ThemeWorkbenchPreview from './theme-workbench-preview.svelte';
   import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
+  import ThemeToastBridge from './theme-toast-bridge.svelte';
   import ThemeWorkbenchToolbar from './theme-workbench-toolbar.svelte';
 
   type Props = {
@@ -111,6 +112,12 @@
   {#if controller !== undefined}
     <ThemeChecksDrawer {workbench} {controller} />
   {/if}
+
+  <ToastRegion position="bottom-center">
+    {#snippet children()}
+      <ThemeToastBridge {workbench} />
+    {/snippet}
+  </ToastRegion>
 </div>
 
 <style>

@@ -231,6 +231,12 @@ import './{artifact.files[0].filename}';</code
     font-size: var(--cinder-text-sm);
     overflow-wrap: anywhere;
   }
+  /* A copy or download message names its file and can take two lines; holding that room keeps
+     every format below it, and the button just pressed, from moving. */
+  .export__status {
+    min-block-size: 3em;
+    line-height: 1.5;
+  }
   .export__list,
   .export__files {
     display: grid;

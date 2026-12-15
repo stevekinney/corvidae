@@ -49,7 +49,9 @@ async function showPaletteGenerator(page: Page): Promise<void> {
 }
 
 const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
-const undo = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true });
+// The app bar's Undo; applying a palette also shows an Undo in its toast.
+const undo = (page: Page) =>
+  page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });
 
 const frameVariable = async (page: Page, name: string): Promise<string> => {
   const frame = await previewFrame(page);
@@ -138,10 +140,16 @@ test.describe('on a phone', () => {
     const sheetTop = (await page.locator('.cinder-drawer__drag-handle').first().boundingBox())!.y;
     expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(sheetTop);
     await expect(apply(page)).toBeInViewport();
+    // The half-height sheet folds the other ways in, which once pushed Apply out of view.
+    await expect(field(page, 'l-input')).toHaveCount(0);
+    await page.getByRole('button', { name: 'More ways to set the color' }).click();
+    await expect(field(page, 'l-input')).toBeVisible();
   });
 });
 
-test('a brand color leads to the palette that sets light and dark together', async ({ page }) => {
+test("a family's main color leads to the palette that sets light and dark together", async ({
+  page,
+}) => {
   await openColors(page);
   await page.getByRole('button', { name: 'Build a palette from this color' }).click();
   await expect(page.getByRole('heading', { name: 'Build a palette from one color' })).toBeVisible();
@@ -269,6 +277,22 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   await expect(authored(page)).toHaveText(shipped);
   await expect(undo(page)).toBeDisabled();
   await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.14 270)');
+});
+
+test('applying a palette says so where the panel was, with an Undo', async ({ page }) => {
+  await openColors(page);
+  const shipped = (await authored(page).textContent())!;
+  await showPaletteGenerator(page);
+  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
+  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
+  await page.getByRole('button', { name: 'Apply palette' }).click();
+  const toast = page
+    .locator('.cinder-toast-region')
+    .getByText(/^Applied the Accent palette to \d+ roles? in (light|dark|light and dark) mode\.$/);
+  await expect(toast).toBeVisible();
+  await page.locator('.cinder-toast-region').getByRole('button', { name: 'Undo' }).click();
+  await expect(authored(page)).toHaveText(shipped);
+  await expect(undo(page)).toBeDisabled();
 });
 
 test('a locked role and an existing override are never silently replaced', async ({ page }) => {

@@ -163,7 +163,17 @@
       message = outcome.message;
       return;
     }
-    controller.announcement = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode, fitted to the contrast checks. The full checks run again now.`;
+    const summary = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode.`;
+    controller.announcement = `${summary} It is fitted to the contrast checks; the full checks run again now.`;
+    // The panel closes, so say what happened where the person is looking, with a way back.
+    // The toast is its own live region, so it is the only announcement while it shows.
+    if (workbench.toaster !== null) {
+      controller.announcement = '';
+      workbench.toaster.show(summary, {
+        variant: 'success',
+        action: { label: 'Undo', onAction: () => void controller.undo() },
+      });
+    }
     onClose();
     // Land on the family's main color with the preview in front, not on whatever was selected.
     // On a phone that means closing the sheet the palette was in, which would cover the preview.
@@ -191,32 +201,37 @@
     current overrides never move an offset or an anchor. Nothing changes until you apply.
   </p>
 
-  <div class="inputs">
-    <Input
-      id="palette-seed"
-      label="Seed color"
-      description="Any literal color, for example #3366ff or oklch(0.6 0.2 260)."
-      value={seed}
-      {...seedError === undefined ? {} : { error: seedError }}
-      onValueChange={(next) => (seed = next)}
-    />
-    <Select
-      id="palette-family"
-      label="Family"
-      options={PALETTE_FAMILY_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
-      value={family}
-      onchange={(event) => (family = event.currentTarget.value as PaletteFamily)}
-    />
-    <Select
-      id="palette-gamut"
-      label="Output gamut"
-      options={[
-        { value: 'srgb', label: 'sRGB' },
-        { value: 'display-p3', label: 'Display P3' },
-      ]}
-      value={gamut}
-      onchange={(event) => (gamut = event.currentTarget.value as OutputGamut)}
-    />
+  <div class="inputs-frame">
+    <div class="inputs">
+      <Input
+        id="palette-seed"
+        label="Seed color"
+        description="Any literal color, for example #3366ff or oklch(0.6 0.2 260)."
+        value={seed}
+        {...seedError === undefined ? {} : { error: seedError }}
+        onValueChange={(next) => (seed = next)}
+      />
+      <Select
+        id="palette-family"
+        label="Family"
+        options={PALETTE_FAMILY_OPTIONS.map((option) => ({
+          value: option.id,
+          label: option.label,
+        }))}
+        value={family}
+        onchange={(event) => (family = event.currentTarget.value as PaletteFamily)}
+      />
+      <Select
+        id="palette-gamut"
+        label="Output gamut"
+        options={[
+          { value: 'srgb', label: 'sRGB' },
+          { value: 'display-p3', label: 'Display P3' },
+        ]}
+        value={gamut}
+        onchange={(event) => (gamut = event.currentTarget.value as OutputGamut)}
+      />
+    </div>
   </div>
 
   <p class="note" data-testid="palette-algorithm">
@@ -330,10 +345,23 @@
     color: var(--cinder-status-danger-text);
     font-size: var(--cinder-text-sm);
   }
+  /* The seed, with its long description, takes a row; the two choices share the next one, so
+     three fields never leave one alone on a row. */
+  .inputs-frame {
+    container: palette-inputs / inline-size;
+  }
   .inputs {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+  }
+  @container palette-inputs (min-width: 25rem) {
+    .inputs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .inputs > :global(:first-child) {
+      grid-column: 1 / -1;
+    }
   }
   .mode__header,
   .actions,

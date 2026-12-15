@@ -43,15 +43,34 @@
   >
     {proposal.title}
   </h4>
-  {#each proposal.notes as note (note)}
-    <p class="proposal__note">{note}</p>
-  {/each}
-  <p class="proposal__note" data-testid="remediation-algorithm">
-    Output gamut: {proposal.gamut === 'srgb' ? 'sRGB' : 'Display P3'}. Algorithm: {proposal.algorithmVersion}.
-  </p>
+  <!-- What the fix does in one sentence, then the button that does it; how it works comes after
+       (owner decision, 2026-12-15). -->
+  {#if proposal.notes[0] !== undefined}
+    <p class="proposal__summary" data-testid="remediation-summary">{proposal.notes[0]}</p>
+  {/if}
   {#if stale !== null}
     <p class="proposal__stale" role="alert" data-testid="remediation-stale">{stale}</p>
   {/if}
+  <div class="proposal__actions" role="group" aria-label={`${proposal.label} actions`}>
+    <Button
+      label="Apply fix"
+      variant="primary"
+      size="sm"
+      aria-label={`Apply fix: ${proposal.title}`}
+      disabled={stale !== null || busy}
+      onclick={onapply}
+    />
+    <Button label="Cancel" variant="secondary" size="sm" disabled={busy} onclick={oncancel} />
+  </div>
+  <details class="proposal__how">
+    <summary>How this fix works</summary>
+    {#each proposal.notes.slice(1) as note (note)}
+      <p class="proposal__note">{note}</p>
+    {/each}
+    <p class="proposal__note" data-testid="remediation-algorithm">
+      Output gamut: {proposal.gamut === 'srgb' ? 'sRGB' : 'Display P3'}. Algorithm: {proposal.algorithmVersion}.
+    </p>
+  </details>
 
   <div class="proposal__scroll" data-scroll-region={`${idBase}-changes`}>
     <table class="proposal__table">
@@ -112,18 +131,6 @@
       </table>
     </div>
   {/if}
-
-  <div class="proposal__actions" role="group" aria-label={`${proposal.label} actions`}>
-    <Button
-      label="Apply fix"
-      variant="primary"
-      size="sm"
-      aria-label={`Apply fix: ${proposal.title}`}
-      disabled={stale !== null || busy}
-      onclick={onapply}
-    />
-    <Button label="Cancel" variant="secondary" size="sm" disabled={busy} onclick={oncancel} />
-  </div>
 </section>
 
 <style>
@@ -153,10 +160,20 @@
       outline-offset: 3px;
     }
   }
+  .proposal__summary,
   .proposal__note,
   .proposal__stale {
     margin: 0;
     font-size: var(--cinder-text-sm);
+  }
+  .proposal__how {
+    display: grid;
+    gap: 4px;
+    font-size: var(--cinder-text-sm);
+  }
+  .proposal__how summary {
+    cursor: pointer;
+    color: var(--cinder-text-muted);
   }
   .proposal__note {
     color: var(--cinder-text-muted);

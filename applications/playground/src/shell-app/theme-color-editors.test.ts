@@ -171,7 +171,7 @@ describe('the color editor', () => {
     ).not.toBeNull();
   });
 
-  test('a brand color leads with the palette, the single-mode edit coming after it', async () => {
+  test("a family's main color leads with the palette, the single-mode edit coming after it", async () => {
     const { workbench } = await open('accent.solid');
     const editor = target.querySelector('[data-testid="color-token-editor"]')!;
     const suggestion = editor.querySelector('[data-testid="palette-suggestion"]')!;
@@ -187,7 +187,7 @@ describe('the color editor', () => {
     expect(workbench.paletteOpen).toBe(true);
   });
 
-  test('a color that is not a brand color has no palette lead and a primary Apply', async () => {
+  test("a color that is not a family's main color has no palette lead and a primary Apply", async () => {
     await open('accent.text');
     expect(target.querySelector('[data-testid="palette-suggestion"]') === null).toBe(true);
     expect(button('Apply')!.getAttribute('data-variant') ?? button('Apply')!.className).toContain(

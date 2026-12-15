@@ -140,6 +140,38 @@ test.describe('responsive layout', () => {
     });
   }
 
+  /*
+   * The server renders before anything knows the width. If the phone layout came only from the
+   * script, the first paint was the desktop arrangement and the page jumped 108px when it loaded
+   * (Loupe UI-063, cumulative layout shift 0.19). The server's markup, unscripted, must already
+   * have the hydrated page's geometry.
+   */
+  test('390px: the server-rendered page already has the phone layout, so loading moves nothing', async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const size = { width: 390, height: 844 };
+    const geometry = (target: typeof page) =>
+      target.evaluate(() => {
+        const top = (selector: string) =>
+          Math.round(document.querySelector(selector)!.getBoundingClientRect().top);
+        const height = (selector: string) =>
+          Math.round(document.querySelector(selector)!.getBoundingClientRect().height);
+        return {
+          previewHeight: height('[data-testid="preview-pane"]'),
+          listTop: top('.tokens__list'),
+        };
+      });
+    const unscripted = await browser.newContext({ viewport: size, javaScriptEnabled: false });
+    const before = await unscripted.newPage();
+    await before.goto(new URL('/theme-builder', baseURL).href);
+    const served = await geometry(before);
+    await unscripted.close();
+    await openBuilder(page, size);
+    expect(served).toEqual(await geometry(page));
+  });
+
   test('390px: the sheet, drawer and preview strip keep the selection, the context, and the scroll position', async ({
     page,
   }) => {

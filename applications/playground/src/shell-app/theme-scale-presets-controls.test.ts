@@ -49,6 +49,11 @@ describe('the preset controls', () => {
     [...target.querySelectorAll('button')].find(
       (candidate) => candidate.textContent?.trim() === label,
     )!;
+  /** The proposal's confirmation, which names how many tokens it changes. */
+  const applyButton = () =>
+    [...target.querySelectorAll('button')].find((candidate) =>
+      /^Apply( to \d+ tokens?)?$/.test(candidate.textContent?.trim() ?? ''),
+    )!;
   async function open() {
     const { controller, workbench } = await controllerFor();
     mounted = mount(ThemeScalePresets, {
@@ -82,7 +87,8 @@ describe('the preset controls', () => {
     const { controller } = await open();
     button('Compact (0.75)').click();
     await settle();
-    button('Apply proposal').click();
+    expect(applyButton().textContent?.trim()).toMatch(/^Apply to \d+ tokens$/);
+    applyButton().click();
     await settle();
     expect(controller.history!.entries).toHaveLength(1);
     expect(target.querySelector('[data-testid="presets-spacing-active"]')?.textContent).toContain(
@@ -94,7 +100,7 @@ describe('the preset controls', () => {
     expect(button('Standard (1)').getAttribute('aria-label')).toBe('Standard (1)');
     button('Compact (0.75)').click();
     await settle();
-    button('Apply proposal').click();
+    applyButton().click();
     await settle();
     expect(controller.history!.entries).toHaveLength(1);
     expect(target.querySelector('[data-testid="presets-spacing-result"]')?.textContent).toContain(
@@ -106,7 +112,7 @@ describe('the preset controls', () => {
     await controller.setLocked('space.4', true);
     await settle();
     expect(target.querySelector('[data-testid="proposal-spacing-stale"]')).not.toBeNull();
-    expect(button('Apply proposal').disabled).toBe(true);
+    expect(applyButton().disabled).toBe(true);
     expect(controller.history!.entries).toHaveLength(2);
   });
 

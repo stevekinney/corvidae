@@ -119,7 +119,7 @@ group('navigating from the summary', () => {
     'a severity count moves focus to its first finding, and Show in editor reports the state',
     async () => {
       const { workbench } = await open();
-      const link = buttonNamed('Go to the first accessibility errors finding')!;
+      const link = buttonNamed('Go to the first finding in Too faint to read')!;
       link.focus();
       link.click();
       await until(() => document.activeElement === firstError());
@@ -147,7 +147,7 @@ group('the proposal', () => {
     await review(finding);
     const proposal = target.querySelector<HTMLElement>('[data-testid="remediation-proposal"]')!;
     expect(proposal.dataset['action']).toBe('replace-oklch');
-    expect(proposal.querySelector('h4')?.textContent).toContain('Replace value with OKLCH');
+    expect(proposal.querySelector('h4')?.textContent).toContain('Adjust the color');
     expect(document.activeElement === proposal.querySelector('h4')).toBe(true);
     expect(proposal.textContent).toContain('text.default');
     expect(proposal.textContent).toContain('oklch(0.93 0.01 245)');
@@ -202,7 +202,7 @@ group('applying and undoing', () => {
       await until(() => controller.history!.entries.at(-1)?.kind === 'remediation');
       await until(() => /applied/.test(announcer()) && /Checks for revision/.test(announcer()));
       expect(announcer()).toMatch(
-        /Replace value with OKLCH applied\. \d+ findings? resolved, none introduced\./,
+        /Adjust the color applied\. \d+ findings? resolved, none introduced\./,
       );
       // Focus lands on the other, still unresolved, error finding: never on the body.
       const active = document.activeElement as HTMLElement;

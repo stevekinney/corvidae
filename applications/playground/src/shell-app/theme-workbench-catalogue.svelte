@@ -242,10 +242,13 @@
         {countText}
       </span>
     </div>
-    {#if controller !== undefined && workbench.groupId === 'semantic' && !workbench.filters.color}
+    <!-- Rendered before the controller arrives, disabled, so the list below it never moves down
+         when the page finishes loading. -->
+    {#if workbench.groupId === 'semantic' && !workbench.filters.color}
       <Button
         variant="secondary"
         size="sm"
+        disabled={controller === undefined}
         aria-expanded={workbench.paletteOpen}
         onclick={() => {
           if (workbench.paletteOpen) {
@@ -396,13 +399,16 @@
     overflow: auto;
     padding-block-end: 12px;
   }
-  /* A phone scrolls the page, not a box inside it. */
-  .tokens[data-layout='mobile'] .tokens__list {
-    overflow: visible;
-  }
-  /* There the preview strip is the sticky element, so family headings scroll with the list. */
-  .tokens[data-layout='mobile'] .family h3 {
-    position: static;
+  /* On the layout module's phone breakpoint, so the server-rendered first paint is already right. */
+  @media (max-width: 767.98px) {
+    /* A phone scrolls the page, not a box inside it. */
+    .tokens .tokens__list {
+      overflow: visible;
+    }
+    /* There the preview strip is the sticky element, so family headings scroll with the list. */
+    .tokens .family h3 {
+      position: static;
+    }
   }
   .family h3 {
     position: sticky;

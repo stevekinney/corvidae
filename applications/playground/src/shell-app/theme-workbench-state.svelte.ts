@@ -12,6 +12,7 @@
  * selected token is not in the category being shown.
  */
 
+import type { ToastApi } from '@lostgradient/cinder';
 import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
 import {
   catalogueRowByPath,
@@ -40,6 +41,8 @@ export type PreviewStatus = {
 export type SaveStatus = 'saved' | 'unsaved';
 
 export class ThemeWorkbenchState {
+  /** The page's toast region, once it mounts; null where no region is (component tests). */
+  toaster: ToastApi | null = null;
   themeName = $state('Cinder default');
   selectedTokenPath = $state<string | null>(startingSelection().path);
   /** The context the preview shows: the last one whose map has landed. */

@@ -264,7 +264,8 @@
     display: block;
     height: 1.25rem;
     border: 1px solid;
-    border-radius: var(--cinder-radius-sm);
+    /* Concentric with the sample around it: its radius less the sample's padding. */
+    border-radius: max(0px, calc(var(--cinder-radius-md) - 6px));
   }
   .facts {
     display: grid;

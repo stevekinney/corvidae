@@ -57,7 +57,9 @@ test.afterEach(() => {
 });
 
 const apply = () => page.getByRole('button', { name: 'Apply', exact: true });
-const undo = () => page.getByRole('button', { name: 'Undo', exact: true });
+// The app bar's Undo; applying a palette also shows an Undo in its toast.
+const undo = () =>
+  page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });
 const panel = () => page.getByTestId('checks-panel');
 
 const select = (group: 'Foundations' | 'Colors' | 'Components', path: string): Promise<void> =>
@@ -206,6 +208,14 @@ test('6. exports source, CSS and portable output that match the preview', async 
   await expect(dialog.getByTestId('export-css-usage')).toHaveText(
     `import '@lostgradient/cinder';\nimport './${css.filename}';`,
   );
+  // A longer status message never moves the button that was just pressed.
+  const copyCss = dialog.getByRole('button', { name: `Copy ${css.filename}` });
+  const before = (await copyCss.boundingBox())!.y;
+  // Headless, the clipboard may refuse and the file downloads instead; either says "clipboard".
+  void page.waitForEvent('download').catch(() => null);
+  await copyCss.click();
+  await expect(dialog.getByTestId('export-status')).toContainText(/clipboard/);
+  expect((await copyCss.boundingBox())!.y).toBe(before);
   expect(css.text).toMatch(/--cinder-radius-md:\s*7px/);
   expect(css.text).toMatch(/--cinder-space-2:\s*12px/);
   expect(css.text).toMatch(/--cinder-duration-slow:\s*333ms/);
@@ -254,7 +264,7 @@ test('7. applies a palette that passes the checks, then fixes a failing color an
   expect(failing).toBeGreaterThan(0);
 
   // Summary to the first finding, then its proposal.
-  await page.getByRole('button', { name: /Go to the first accessibility errors/ }).click();
+  await page.getByRole('button', { name: /Go to the first finding in Too faint to read/ }).click();
   const finding = page.locator(
     '[data-testid="finding"][data-severity="accessibility-error"]:focus',
   );

@@ -8,7 +8,7 @@
    * converted or clamped by the picker: the picker previews it, and editing through the picker
    * is an explicit choice that writes OKLCH. An alias stays linked until the user detaches it.
    */
-  import { Button, ColorPicker, Input, Select } from '@lostgradient/cinder';
+  import { Button, Collapsible, ColorPicker, Input, Select } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
@@ -45,7 +45,7 @@
   import type { TokenEditorProps } from './theme-token-editors.ts';
   import { anchoredFamily } from './theme-palette-proposal.ts';
 
-  let { controller, workbench, row }: TokenEditorProps = $props();
+  let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
 
   let scopeChoice = $state<EditScope>(untrack(() => defaultScope(row)));
   let working = $state<DtcgColor | null>(null);
@@ -216,12 +216,16 @@
   <GenericTokenEditor {controller} {workbench} {row} />
 {:else}
   <div class="color-editor" data-testid="color-token-editor">
-    <!-- A family's main color is a brand color. Setting it for one color mode left dark mode on
+    <!-- Setting a family's main color for one color mode left dark mode on
          the shipped blue, so the palette, which sets light, dark and the colors drawn from it
          together, leads (owner decision, 2026-12-15). Editing this one token comes after it. -->
     {#if family !== undefined}
-      <section class="brand" aria-labelledby={`${idBase}-brand`} data-testid="palette-suggestion">
-        <h3 id={`${idBase}-brand`} class="brand__title">Set your {family} color</h3>
+      <section
+        class="main-color"
+        aria-labelledby={`${idBase}-main-color`}
+        data-testid="palette-suggestion"
+      >
+        <h3 id={`${idBase}-main-color`} class="main-color__title">Set your main {family} color</h3>
         <p class="note">
           A palette sets light and dark mode and the colors drawn from them in one step, with
           readable contrast in both.
@@ -236,16 +240,22 @@
       </section>
     {/if}
 
-    <dl class="values">
-      <div>
-        <dt>Shipped</dt>
-        <dd><code data-testid="shipped-value">{shippedCss}</code></dd>
-      </div>
-      <div>
-        <dt>Draft</dt>
-        <dd><code data-testid="draft-value">{draftCss}</code></dd>
-      </div>
-    </dl>
+    {#snippet valuesList()}
+      <dl class="values">
+        <div>
+          <dt>Shipped</dt>
+          <dd><code data-testid="shipped-value">{shippedCss}</code></dd>
+        </div>
+        <div>
+          <dt>Draft</dt>
+          <dd><code data-testid="draft-value">{draftCss}</code></dd>
+        </div>
+      </dl>
+    {/snippet}
+
+    {#if !compact}
+      {@render valuesList()}
+    {/if}
 
     <Select
       id={`${idBase}-scope`}
@@ -290,40 +300,57 @@
           onValueChange={editText}
         />
 
-        <Select
-          id={`${idBase}-space`}
-          label="Authored color space"
-          options={authoredSpaces().map((space) => ({ value: space.space, label: space.label }))}
-          value={shown.colorSpace}
-          onchange={(event) => changeSpace(event.currentTarget.value)}
-        />
-
-        <ThemeColorChannels color={shown} {subject} idPrefix={idBase} onChange={setWorking} />
-
-        {#if binding !== null}
-          <div class="picker" data-testid="color-picker-region">
-            <ColorPicker
-              label={`Color picker for ${subject}`}
-              alpha
-              format="oklch"
-              value={binding.value}
-              disabled={!pickerUsable}
-              onValueCommit={picked}
-            />
-            {#if !binding.direct}
-              <p class="note" data-testid="picker-preview-note">{binding.reason}</p>
-              {#if !pickerEngaged}
-                <Button
-                  label="Edit with the picker (writes OKLCH)"
-                  variant="secondary"
-                  onclick={engagePicker}
-                />
-              {/if}
-            {/if}
-          </div>
+        {#if compact}
+          <!-- The phone's sheet sits under the preview strip at half height (owner decision,
+               2026-12-15): the value field and Apply fit, and the other ways in fold away. -->
+          <Collapsible variant="flat" trigger="More ways to set the color">
+            {#snippet children()}
+              <div class="editing">
+                {@render valuesList()}
+                {@render otherWays()}
+              </div>
+            {/snippet}
+          </Collapsible>
+        {:else}
+          {@render otherWays()}
         {/if}
       </div>
     {/if}
+
+    {#snippet otherWays()}
+      <Select
+        id={`${idBase}-space`}
+        label="Authored color space"
+        options={authoredSpaces().map((space) => ({ value: space.space, label: space.label }))}
+        value={shown.colorSpace}
+        onchange={(event) => changeSpace(event.currentTarget.value)}
+      />
+
+      <ThemeColorChannels color={shown} {subject} idPrefix={idBase} onChange={setWorking} />
+
+      {#if binding !== null}
+        <div class="picker" data-testid="color-picker-region">
+          <ColorPicker
+            label={`Color picker for ${subject}`}
+            alpha
+            format="oklch"
+            value={binding.value}
+            disabled={!pickerUsable}
+            onValueCommit={picked}
+          />
+          {#if !binding.direct}
+            <p class="note" data-testid="picker-preview-note">{binding.reason}</p>
+            {#if !pickerEngaged}
+              <Button
+                label="Edit with the picker (writes OKLCH)"
+                variant="secondary"
+                onclick={engagePicker}
+              />
+            {/if}
+          {/if}
+        </div>
+      {/if}
+    {/snippet}
 
     {#if notice !== null}
       <p class="note" role="status" data-testid="color-editor-notice">{notice}</p>
@@ -388,7 +415,7 @@
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
   }
-  .brand {
+  .main-color {
     display: grid;
     justify-items: start;
     gap: 6px;
@@ -396,7 +423,7 @@
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
-  .brand__title {
+  .main-color__title {
     margin: 0;
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-semibold);
