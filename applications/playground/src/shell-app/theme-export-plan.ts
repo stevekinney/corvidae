@@ -196,7 +196,7 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
       kind: 'css',
       title: 'Deployment CSS',
       description:
-        'A standalone stylesheet in the cinder-theme layer for all six contexts: root and descendant [data-theme], reduced motion and forced reduced motion. No reset or component rules. Font availability is environment-dependent.',
+        'To use it, load this file after Cinder: import it after @lostgradient/cinder in your application, or link it after Cinder’s stylesheet. It is a stylesheet in the cinder-theme layer for all six contexts: root and descendant [data-theme], reduced motion and forced reduced motion. No reset or component rules. Font availability is environment-dependent.',
       caveat: null,
       files: cssResult,
       available: cssBlock === null,
@@ -207,7 +207,7 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
       kind: 'portable',
       title: 'Portable DTCG documents (complete, 6 files)',
       description:
-        'One DTCG 2025.10 token document per concrete context, named <theme>-<light|dark>-<default|reduced|forced-reduced-motion>.tokens.json. Blocked when any value has no faithful DTCG form.',
+        'For design tools and token pipelines that read the DTCG format. One DTCG 2025.10 token document per concrete context, named <theme>-<light|dark>-<default|reduced|forced-reduced-motion>.tokens.json. Blocked when any value has no faithful DTCG form.',
       caveat: null,
       files:
         complete === null

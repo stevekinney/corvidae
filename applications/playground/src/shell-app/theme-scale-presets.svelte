@@ -9,6 +9,7 @@
    * nothing. Applying values that are already there changes nothing and adds no history entry.
    */
   import { Button, Checkbox, Input, Select } from '@lostgradient/cinder';
+  import Check from '@lucide/svelte/icons/check';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import {
@@ -145,6 +146,10 @@
   const shown = (row: ProposalRow['base']): string => `${row.value}${row.unit}`;
 </script>
 
+{#snippet activeMark()}
+  <Check size={15} strokeWidth={2} aria-hidden="true" />
+{/snippet}
+
 <section class="presets" aria-labelledby={`${idBase}-heading`} data-testid={`presets-${scale}`}>
   <h3 id={`${idBase}-heading`}>{label} presets</h3>
   <p class="muted" data-testid={`presets-${scale}-active`}>
@@ -164,10 +169,14 @@
 
   <div class="buttons" role="group" aria-label={`${label} presets`}>
     {#each SCALE_PRESETS as preset (preset.id)}
+      {@const isActive = preset.id === active}
       <Button
         label={`${preset.label} (${preset.factor})`}
+        aria-label={`${preset.label} (${preset.factor})${isActive ? ', active' : ''}`}
         variant="secondary"
         disabled={scope === null}
+        data-active={isActive || undefined}
+        {...isActive ? { leadingIcon: activeMark } : {}}
         onclick={() => propose(preset.factor)}
       />
     {/each}

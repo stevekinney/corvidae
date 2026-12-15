@@ -310,10 +310,29 @@
   .preview[data-layout='mobile'] .preview__stage {
     padding: 8px;
   }
+  /*
+   * At real size the strip shows only the top of a scene, often a form with no accent in view,
+   * so an edit seemed to change nothing. Collapsed, it shows the scene at half scale: twice the
+   * width and height laid out, drawn into the same strip, so the scene's controls are in view.
+   * Full preview shows it at real size.
+   */
+  .preview[data-layout='mobile']:not([data-expanded='true']) .preview__stage {
+    height: calc(11rem + 16px);
+    overflow: clip;
+  }
+  .preview[data-layout='mobile']:not([data-expanded='true']) .preview__frame {
+    width: 200%;
+    height: 22rem;
+    transform: scale(0.5);
+    transform-origin: 0 0;
+  }
+  /* The strip is pinned over the token list, so every part of it paints, this row included. */
   .preview__size {
     display: flex;
     justify-content: center;
     padding: 0 8px 8px;
+    border-block-end: 1px solid var(--cinder-border);
+    background: var(--cinder-surface-inset);
   }
   .preview[data-layout='mobile'] .preview__context {
     margin-inline-start: 0;
