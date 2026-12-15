@@ -89,7 +89,12 @@
     'data-cinder-compact': actionEmphasis?.compact === true ? '' : undefined,
     'data-cinder-full-width': fullWidth ? '' : undefined,
     // Compact header actions ignore touchFace so they keep the header's height.
-    'data-cinder-touch-face': touchFace && actionEmphasis?.compact !== true ? '' : undefined,
+    'data-cinder-touch-face':
+      touchFace && actionEmphasis?.compact !== true
+        ? touchFace === 'always'
+          ? 'always'
+          : ''
+        : undefined,
     'data-cinder-loading': loading ? '' : undefined,
     'data-cinder-loading-grows': loading && loadingWidth === 'grow' ? '' : undefined,
     'data-cinder-icon-only': iconOnly ? '' : undefined,

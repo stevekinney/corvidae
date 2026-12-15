@@ -4,6 +4,7 @@
   const query = new URLSearchParams(globalThis.location.search);
   const showCurrent = query.has('current');
   const touchFaceSetting = query.get('touchFace');
+  const touchFace = touchFaceSetting === 'always' ? 'always' : touchFaceSetting === '1';
   const currentVariants = [
     'secondary',
     'soft',
@@ -16,19 +17,8 @@
 
 {#if touchFaceSetting !== null}
   <div class="example-preview-row touch-face-preview" data-testid="button-touch-face">
-    <Button
-      size="sm"
-      variant="secondary"
-      label="Read details"
-      touchFace={touchFaceSetting !== '0'}
-    />
-    <Button
-      size="sm"
-      variant="secondary"
-      iconOnly
-      label="Search"
-      touchFace={touchFaceSetting !== '0'}
-    >
+    <Button size="sm" variant="secondary" label="Read details" {touchFace} />
+    <Button size="sm" variant="secondary" iconOnly label="Search" {touchFace}>
       {#snippet leadingIcon()}<svg
           viewBox="0 0 24 24"
           fill="none"

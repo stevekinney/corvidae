@@ -18,7 +18,7 @@ When `href` is set, the component renders as `<a>`; otherwise it renders as `<bu
 
 `md` is the default and the size for inline actions: the buttons in a row, a card, a dialog footer, or a toolbar. Use `sm` or `xs` where space is tight. Reserve `lg` for a page-level primary action, such as the one call to action that a page is organized around. A screen with several `lg` buttons has no primary action.
 
-Set `touchFace` when the button itself should fill the 44px touch target. On coarse pointers this gives the face a 44px minimum height and width, so a small icon-only button draws as a 44px square. Fine pointers and compact header actions keep their usual sizes.
+Set `touchFace` when the button itself should fill the 44px touch target. On coarse pointers this gives the face a 44px minimum height and width, so a small icon-only button draws as a 44px square. Set `touchFace="always"` to use the full face with both fine and coarse pointers. Compact header actions keep their usual size.
 
 ## Filled by default
 
@@ -59,7 +59,7 @@ A disabled button looks the same in every variant: a neutral surface (or none, f
 | `quiet` | `boolean` | no | `false` | Rests as the bare glyph: drops the resting fill and rule an icon-only `ghost` button otherwise paints, for a toolbar such as the shell's top bar. Hover, pressed and focus still paint. It has no effect unless the button is `iconOnly` with `variant="ghost"`. |
 | `shortcut` | `string` \| `string`[] | no | — | Keyboard shortcut hint rendered after the label, `aria-hidden`; a key or an array of keys. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` | no | `"md"` | Size of the button. `lg` is for page-level primary actions only; inline actions use `md`. |
-| `touchFace` | `boolean` | no | `false` | Draw the button face at least 44px tall and wide on coarse pointers. Compact buttons ignore it. |
+| `touchFace` | `boolean \| 'always'` | no | `false` | Draw a 44px minimum face on coarse pointers with `true`, or on all pointers with `'always'`. Compact buttons ignore it. |
 | `variant` | `"primary"` \| `"secondary"` \| `"soft"` \| `"danger"` \| `"soft-danger"` \| `"ghost"` \| `"ghost-danger"` \| `"ghost-accent"` \| `"link"` | no | `"soft"` | Visual style. |
 | `children` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `leadingIcon` | `(opaque)` | no | — | DECORATIVE icon rendered before the label/children. Always wrapped in aria-hidden. If the icon conveys meaning, supply accessible text via `label`/`aria-label` instead. The button sizes an SVG icon at 1em of its text, so it follows `size`; pass no size. Not expressible in JSON Schema; see the component types for the signature. |

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Alert, Badge, Button, FormSection, GroupedList } from '@lostgradient/cinder';
+  import { MediaQuery } from 'svelte/reactivity';
 
   import type { CodexSetup } from '~/src/lib/host-codex.ts';
   import { router } from '~/src/lib/router.svelte.ts';
@@ -12,6 +13,7 @@
   }
 
   let { setup, install, installing, failed }: Props = $props();
+  const phone = new MediaQuery('(width < 640px)', false);
   const pending = $derived(installing || setup.installing === true);
   const installed = $derived(setup.installedVersion === setup.release);
   const program = $derived(
@@ -44,6 +46,7 @@
           class="setup-action"
           variant="primary"
           size="sm"
+          touchFace={phone.current ? 'always' : false}
           data-changes
           disabled={pending}
           onclick={install}>{pending ? 'Installing…' : 'Install Codex'}</Button
@@ -78,6 +81,7 @@
           class="setup-action"
           variant="secondary"
           size="sm"
+          touchFace={phone.current ? 'always' : false}
           href={router.href('/settings/models')}
         >
           Open model settings
@@ -122,10 +126,6 @@
     .setup-row {
       align-items: start;
       flex-direction: column;
-    }
-    .setup-row :global(.setup-action) {
-      min-block-size: var(--cinder-touch-target-min);
-      min-inline-size: var(--cinder-touch-target-min);
     }
   }
 </style>

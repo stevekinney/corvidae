@@ -10,7 +10,9 @@ for (const { width, hasTouch } of [
     test.describe(`touch face at ${width}px in ${colorScheme}`, () => {
       test.use({ viewport: { width, height: 812 }, hasTouch, isMobile: hasTouch, colorScheme });
 
-      test('draws the coarse-pointer target only with opt-in', async ({ page }, testInfo) => {
+      test('draws the full target according to the touch face option', async ({
+        page,
+      }, testInfo) => {
         await page.addInitScript(
           (theme) => localStorage.setItem('browser-fixture-theme', theme),
           colorScheme,
@@ -69,6 +71,15 @@ for (const { width, hasTouch } of [
           body: await page.screenshot(),
           contentType: 'image/png',
         });
+
+        await page.goto(`${route}&touchFace=always`, { waitUntil: 'load' });
+        await expect(label).toBeInViewport({ ratio: 1 });
+        await expect(icon).toBeInViewport({ ratio: 1 });
+        const alwaysLabel = (await label.boundingBox())!;
+        const alwaysIcon = (await icon.boundingBox())!;
+        expect(alwaysLabel.height).toBeGreaterThanOrEqual(43.5);
+        expect(alwaysIcon.height).toBeGreaterThanOrEqual(43.5);
+        expect(alwaysIcon.width).toBeGreaterThanOrEqual(43.5);
       });
     });
   }
