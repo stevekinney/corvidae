@@ -1438,14 +1438,26 @@ test.describe('Codex Setup', () => {
     await expect(pane.getByText('Needs setup', { exact: true })).toBeVisible();
     await expect(pane.getByText('Part of Interborough, loaded at startup')).toBeVisible();
     await expect(pane.getByText('Codex 0.174.0 isn’t installed on this computer.')).toBeVisible();
+    await expect(row(page, 'codex')).toHaveAttribute('aria-current', 'true');
+    await expect(row(page, 'codex')).toBeInViewport({ ratio: 0.99 });
     const settingsLink = pane.getByRole('link', { name: 'Open model settings' });
+    const installButton = pane.getByRole('button', { name: 'Install Codex' });
     const credentialNote = pane.getByText('Sign in with ChatGPT or save an OpenAI API key.');
     const desktop = await readBoxes(page, { action: settingsLink, note: credentialNote });
     expect(desktop.action.x).toBeGreaterThan(desktop.note.x);
     expect(desktop.action.y).toBeLessThan(desktop.note.y + desktop.note.height);
-    await resizeAndSettle(page, { width: 375, height: 900 });
-    const phone = await readBoxes(page, { action: settingsLink, note: credentialNote });
-    expect(phone.action.y).toBeGreaterThan(phone.note.y);
+    for (const width of [320, 375, 639]) {
+      await resizeAndSettle(page, { width, height: 900 });
+      const phone = await readBoxes(page, {
+        action: settingsLink,
+        install: installButton,
+        note: credentialNote,
+      });
+      expect(phone.action.y).toBeGreaterThanOrEqual(phone.note.y + phone.note.height);
+      expect(phone.action.x).toBeCloseTo(phone.note.x);
+      expect(phone.action.height).toBeGreaterThanOrEqual(44);
+      expect(phone.install.height).toBeGreaterThanOrEqual(44);
+    }
     await expect(settingsLink).toHaveAttribute('data-cinder-hit-target', '44');
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await captureAtEveryWidth(page, 'codex-needs-setup');

@@ -150,6 +150,32 @@
   let connecting = $state<string | null>(null);
   // The open plugin's key. The list fills it from the address, and a problem's `Show both` sets it.
   let openKey = $state<string | null>(null);
+  let listDetailFrame: HTMLDivElement | undefined = $state();
+
+  $effect(() => {
+    const frame = listDetailFrame;
+    if (openKey === null || frame === undefined) return;
+    let cancelled = false;
+    void tick().then(() => {
+      if (cancelled) return;
+      const list = frame.querySelector<HTMLElement>(
+        '[data-cinder-layout="split"] .cinder-list-detail__rows',
+      );
+      if (list === null) return;
+      const selectedCodex = list.querySelector<HTMLElement>(
+        '[data-plugin-row="codex"][aria-current="true"]',
+      );
+      if (selectedCodex === null) return;
+      // Reveal deep links in the list without scrolling Settings or the details pane.
+      const viewport = list.getBoundingClientRect();
+      const row = selectedCodex.getBoundingClientRect();
+      if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
+      if (row.top < viewport.top) list.scrollTop += row.top - viewport.top;
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
   /** Whether the person gave up on a read that took longer than usual. */
   let canceled = $state(false);
   let reverting = $state(false);
@@ -437,6 +463,7 @@
     <!-- Keep the measured panes mounted while the loading rows give way to the plugin list. -->
     <div
       class="ib-plugins__frame"
+      bind:this={listDetailFrame}
       data-shortcut-region="list-detail"
       data-testid={loading ? 'plugins-loading' : undefined}
     >
