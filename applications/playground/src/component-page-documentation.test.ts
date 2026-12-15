@@ -898,6 +898,23 @@ describe('component-page stage controls and the shareable URL', () => {
     await tick();
   });
 
+  test('a chosen width resizes the stage, and Full gives it back the column', async () => {
+    const unmount = await mountPlaygroundAt('http://localhost/page/button?w=768');
+    const stageWidth = () =>
+      document
+        .querySelector<HTMLElement>('.dx-playground__stage')
+        ?.style.getPropertyValue('--dx-stage-w');
+
+    expect(stageWidth()).toBe('768px');
+    await fireEvent.click(screen.getByRole('button', { name: 'Mobile' }));
+    expect(stageWidth()).toBe('375px');
+    await fireEvent.click(screen.getByRole('button', { name: 'Full' }));
+    expect(stageWidth()).toBe('');
+
+    unmount();
+    await tick();
+  });
+
   test('leaving focus mode removes ?focus=, and entering it records it again', async () => {
     const unmount = await mountPlaygroundAt('http://localhost/page/button?focus=1');
 

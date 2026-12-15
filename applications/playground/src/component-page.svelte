@@ -1115,7 +1115,10 @@
                38rem rail pinned beside the prose starved both, so the two stack
                rather than sit side by side. -->
           <div class="dx-playground" role="region" aria-label="Playground">
-            <div class="dx-playground__stage">
+            <div
+              class="dx-playground__stage"
+              style:--dx-stage-w={previewWidth === null ? undefined : `${previewWidth}px`}
+            >
               <!-- Stage controls. Width simulation and focus mode used to live on
                      the shell's top bar and act on an iframe; they now sit with the
                      stage they resize, and work by constraining a plain container. -->
@@ -1740,10 +1743,10 @@
                                        gone — an unexplained "req" is a worse
                                        trade than four extra characters. -->
                                 {#if prop.required}
-                                  <span class="dx-prop-flag dx-prop-flag--req">required</span>
+                                  <Badge variant="danger" size="xs">required</Badge>
                                 {/if}
                                 {#if prop.bindable}
-                                  <span class="dx-prop-flag dx-prop-flag--bind">bindable</span>
+                                  <Badge variant="accent" size="xs">bindable</Badge>
                                 {/if}
                               </span>
                             </Table.Cell>
@@ -3593,26 +3596,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-1-5, 0.375rem);
-  }
-  .dx-prop-flag {
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-xs);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    padding: var(--cinder-space-0-5, 0.125rem) var(--cinder-space-1-5, 0.375rem);
-    border-radius: var(--cinder-radius-sm);
-    margin-inline-start: var(--cinder-space-1);
-  }
-  .dx-prop-flag--req {
-    color: var(--cinder-status-danger-text);
-    background: var(--cinder-status-danger-background);
-    border: 1px solid var(--cinder-status-danger-border);
-  }
-  .dx-prop-flag--bind {
-    color: var(--cinder-accent-text);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
-    border: 1px solid color-mix(in oklch, var(--cinder-accent-solid), transparent 72%);
-    margin-inline-start: 0;
   }
   /* The cap's escape hatch. Nothing is discarded — a reader checking whether a
      given member exists can still open it. */
