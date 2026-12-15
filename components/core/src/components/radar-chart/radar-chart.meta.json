@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Compares one or more series across three or more categorical axes as filled polygons on a radar grid.",
+  "tags": ["chart", "radar", "analytics"],
+  "useWhen": [
+    "Comparing a few items across the same handful of metrics.",
+    "Showing the shape of a profile, such as strengths and weaknesses."
+  ],
+  "avoidWhen": [
+    { "reason": "Showing change over time or any ordered domain; use LineChart." },
+    { "reason": "Comparing precise magnitudes or many categories; use BarChart." }
+  ],
+  "related": ["line-chart", "bar-chart", "donut-chart", "table"],
+  "rationale": "Nearest alternative: BarChart compares magnitudes precisely; this owns multi-metric profile shape."
+}

@@ -1,0 +1,132 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '../table/table.css';
+@import '../_internal/chart-tooltip.css';
+@layer cinder.components {
+  .cinder-radar-chart {
+    display: grid;
+    gap: var(--cinder-space-3);
+    inline-size: 100%;
+    min-inline-size: 0;
+    margin: 0;
+    color: var(--_cinder-chart-foreground, currentColor);
+    background: var(--_cinder-chart-background, transparent);
+  }
+
+  .cinder-radar-chart__description {
+    margin: 0;
+    color: var(--_cinder-chart-muted, currentColor);
+    opacity: 0.72;
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-radar-chart__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-radar-chart__legend button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+    border: 1px solid var(--cinder-border-control);
+    border-radius: var(--cinder-radius-sm);
+    background: var(--_cinder-chart-background, transparent);
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--cinder-text-sm);
+    padding: var(--cinder-space-1) var(--cinder-space-2);
+  }
+
+  /* A toggled-off series stays an enabled control, so only its swatch dims (see line-chart.css). */
+  .cinder-radar-chart__legend button[aria-pressed='false'] {
+    color: var(--_cinder-chart-muted, currentColor);
+  }
+
+  .cinder-radar-chart__legend button[aria-pressed='false'] span {
+    opacity: 0.55;
+  }
+
+  .cinder-radar-chart__legend span {
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border-radius: var(--cinder-radius-full);
+    /* background is set inline from the resolved series color via `style:background` */
+  }
+
+  .cinder-radar-chart__viewport {
+    position: relative;
+    min-inline-size: 0;
+  }
+
+  .cinder-radar-chart svg {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+  }
+
+  .cinder-radar-chart__ring,
+  .cinder-radar-chart__spoke {
+    fill: none;
+    stroke: var(--_cinder-chart-grid, var(--cinder-border-subtle));
+    stroke-opacity: 0.35;
+    stroke-width: 1;
+  }
+
+  .cinder-radar-chart__ring--outer {
+    stroke-opacity: 0.55;
+  }
+
+  /* Each series' fill and stroke are set inline: a stylesheet stroke here would outrank the
+   * presentation attribute and draw every series in one colour (COR-2403). */
+
+  .cinder-radar-chart__axis-label {
+    fill: var(--cinder-text-secondary);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-radar-chart__ring-label {
+    fill: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+  }
+
+  .cinder-radar-chart__focus-target {
+    fill: transparent;
+    outline: none;
+  }
+
+  .cinder-radar-chart__focus-target:focus-visible {
+    stroke: var(--cinder-ring-color);
+    stroke-width: var(--cinder-ring-width);
+    vector-effect: non-scaling-stroke;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-radar-chart__ring,
+    .cinder-radar-chart__spoke {
+      stroke: GrayText;
+      stroke-opacity: 1;
+    }
+
+    .cinder-radar-chart__axis-label,
+    .cinder-radar-chart__ring-label {
+      fill: CanvasText;
+    }
+
+    .cinder-radar-chart__focus-target:focus-visible {
+      stroke: ButtonText;
+    }
+  }
+
+  .cinder-radar-chart__state {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--_cinder-chart-muted, currentColor);
+    background: var(--_cinder-chart-background, transparent);
+    z-index: 1;
+  }
+}
