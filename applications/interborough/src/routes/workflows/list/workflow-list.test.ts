@@ -102,7 +102,7 @@ describe('WorkflowList', () => {
       props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
     });
 
-    expect(await findByText('No workflows match')).not.toBeNull();
+    expect(await findByText('No workflow runs match')).not.toBeNull();
   });
 
   test('normalizes pagination from the address like the former REST read', async () => {
@@ -310,11 +310,14 @@ describe('WorkflowList', () => {
       limit: 50,
     });
 
-    const { findByText } = render(WorkflowListHarness, {
+    const { findByText, getAllByRole } = render(WorkflowListHarness, {
       props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
     });
 
-    expect(await findByText('No workflows yet')).not.toBeNull();
+    // The Runs tab lists workflow runs, so its empty state says runs, not workflows.
+    expect(await findByText('No workflow runs yet')).not.toBeNull();
+    // The header's Start workflow is the one primary; the empty state repeats no create.
+    expect(getAllByRole('link', { name: /Start workflow/ })).toHaveLength(1);
   });
 
   test('shows the denied lock state without workflows:read', async () => {

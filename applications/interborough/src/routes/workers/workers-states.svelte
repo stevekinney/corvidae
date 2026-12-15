@@ -56,6 +56,7 @@
     <EmptyState
       kind="first-use"
       headingLevel={2}
+      data-list-empty="workers"
       title={copy.empty.title}
       description={copy.empty.description}
       actions={[{ label: copy.empty.howToConnect, href: copy.empty.guideAddress, external: true }]}

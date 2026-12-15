@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import ts from 'typescript';
 
-import { CINDER_GENERATED_OUTPUTS } from '../components/core/scripts/ensure-cinder-generated.ts';
+import { TOKENS_GENERATED_OUTPUTS } from '../components/tokens/scripts/tokens/generated-outputs.ts';
 import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { type PluginManifest, pluginDependencyViolations } from './plugin-dependency-rules.ts';
 import {
@@ -18,6 +18,8 @@ import { isMetadataExport, sourceExportViolations } from './workspace-exports';
 
 const root = join(import.meta.dir, '..');
 const componentLibraries = ['core', 'chat', 'editor', 'terminal'];
+/** `tokens` lives in `components/` but holds no Svelte, so it keeps the plain library export contract. */
+const componentDirectoryLibraries = [...componentLibraries, 'tokens'];
 const verificationLibraries = ['testing', 'evaluation', 'workerd'];
 /**
  * The private host of the root browser fixtures. It has no README or `scripts` field of its own:
@@ -65,6 +67,7 @@ const libraries = [
   'bungalow',
   'weft',
   'core',
+  'tokens',
   'chat',
   'editor',
   'markdown',
@@ -102,6 +105,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/velveteen',
   '@lostgradient/cinder',
   '@lostgradient/cinder-mcp',
+  '@lostgradient/tokens',
   '@lostgradient/chat',
   '@lostgradient/editor',
   '@lostgradient/markdown',
@@ -481,17 +485,20 @@ describe('internal workspace architecture', () => {
         browser.fileNames.filter((file) => /\.(?:test|spec)\.ts$|\/scripts\//.test(file)),
         directory,
       ).toEqual([]);
-      expect(manifest.scripts?.['typecheck'], directory).toContain(
-        '--tsconfig ./tsconfig.browser.json',
+      // `svelte-check` takes `--tsconfig`; a workspace with no Svelte source runs `tsc -p`.
+      expect(manifest.scripts?.['typecheck'], directory).toMatch(
+        /(?:--tsconfig|-p) \.\/tsconfig\.browser\.json/u,
       );
-      expect(manifest.scripts?.['typecheck'], directory).toContain('--tsconfig ./tsconfig.json');
+      expect(manifest.scripts?.['typecheck'], directory).toMatch(
+        /(?:--tsconfig|-p) \.\/tsconfig\.json/u,
+      );
     }
   });
   test('every library and component keeps the inherited-key check in lint, and its documentation checks out of lint and typecheck', async () => {
     // Verification workspaces are tooling for this repository, not a documented surface.
     const documented = libraries.filter((name) => !verificationLibraries.includes(name));
     for (const name of documented) {
-      const directory = `${componentLibraries.includes(name) ? 'components' : 'packages'}/${name}`;
+      const directory = `${componentDirectoryLibraries.includes(name) ? 'components' : 'packages'}/${name}`;
       const manifest = await readManifest(directory);
       // The inherited-key check is a correctness check, so a new workspace cannot skip it.
       expect(manifest.scripts?.['lint'], directory).toContain(
@@ -643,7 +650,7 @@ describe('internal workspace architecture', () => {
 
   for (const library of libraries) {
     test(`${library} exposes source without a build or publication contract`, async () => {
-      const parent = componentLibraries.includes(library)
+      const parent = componentDirectoryLibraries.includes(library)
         ? 'components'
         : verificationLibraries.includes(library)
           ? 'testing'
@@ -657,23 +664,22 @@ describe('internal workspace architecture', () => {
       // its `types` condition names the `.d.ts` its `types` script emits (COR-2076).
       const isComponentLibrary = componentLibraries.includes(library);
       const sourceExports = { ...manifest.exports };
-      if (library === 'core') {
-        const utilitiesTarget = './src/styles/token-utilities.css';
-        expect(sourceExports['./utilities.css']).toBe(utilitiesTarget);
-        // The stylesheet is generated and can be absent in a fresh checkout.
-        expect(CINDER_GENERATED_OUTPUTS).toContain(utilitiesTarget.slice(2));
-        delete sourceExports['./utilities.css'];
-      }
       expect(
-        sourceExportViolations(sourceExports, (path) => existsSync(join(root, directory, path)), {
-          declarations: isComponentLibrary,
-        }),
+        sourceExportViolations(
+          sourceExports,
+          // A generated stylesheet or JSON file can be absent in a fresh checkout.
+          (path) =>
+            existsSync(join(root, directory, path)) || TOKENS_GENERATED_OUTPUTS.includes(path),
+          { declarations: isComponentLibrary, assets: library === 'tokens' || library === 'core' },
+        ),
         `${library} exports`,
       ).toEqual([]);
       if (isComponentLibrary) {
         expect(Object.keys(sourceExports).length, library).toBeGreaterThan(0);
         for (const [subpath, target] of Object.entries(sourceExports)) {
           if (isMetadataExport(subpath, target)) continue;
+          // A stylesheet a component library republishes is an asset, not a typed source module.
+          if (subpath.endsWith('.css')) continue;
           expect(typeof target, `${library} ${subpath}`).toBe('object');
         }
         expect(manifest.scripts?.['types'], library).toMatch(/emit-declarations\.ts$/);

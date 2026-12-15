@@ -1095,6 +1095,7 @@ test('a workspace override of a task keeps every input the generic task declares
         'storage-postgres',
         'storage-turso',
         'cinder',
+        'tokens',
       ].map((name) => [`@lostgradient/${name}#test:slow`, staleSlowInputs]),
     ),
     '@lostgradient/component-tooling#test:slow': [

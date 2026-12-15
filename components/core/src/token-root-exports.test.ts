@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import * as cinder from '@lostgradient/cinder';
+
+/** The token corpus and its generated files live in the tokens workspace; the registry module sits beside them. */
+const tokensDirectory = dirname(Bun.resolveSync('@lostgradient/tokens/registry', import.meta.dir));
 
 const tokenExports = {
   tokenIndex: 'index.json',
@@ -25,7 +28,7 @@ const tokenExports = {
 test.each(Object.entries(tokenExports))(
   'the package root exposes complete %s data',
   async (name, file) => {
-    const expected: unknown = await Bun.file(join(import.meta.dir, 'tokens', file)).json();
+    const expected: unknown = await Bun.file(join(tokensDirectory, file)).json();
     expect(Reflect.get(cinder, name)).toEqual(expected);
   },
 );

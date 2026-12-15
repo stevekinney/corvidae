@@ -64,7 +64,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'bun:test';
 
 const tokensCss = readFileSync(
-  fileURLToPath(new URL('./tokens-base.css', import.meta.url)),
+  fileURLToPath(new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css'))),
   'utf8',
 );
 

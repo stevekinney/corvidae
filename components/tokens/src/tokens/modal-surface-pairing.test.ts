@@ -10,6 +10,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parse, type AtRule } from 'postcss';
 
+import { cinderSource } from '../styles/cinder-source.test-support.ts';
 import {
   readJsonRecord,
   readOklchToken,
@@ -23,13 +24,9 @@ import {
   relativeLuminance,
 } from './runtime/contrast/index.ts';
 
-const modalCss = await Bun.file(new URL('../components/modal/modal.css', import.meta.url)).text();
-const drawerCss = await Bun.file(
-  new URL('../components/drawer/drawer.css', import.meta.url),
-).text();
-const popoverCss = await Bun.file(
-  new URL('../components/popover/popover.css', import.meta.url),
-).text();
+const modalCss = await Bun.file(cinderSource('components/modal/modal.css')).text();
+const drawerCss = await Bun.file(cinderSource('components/drawer/drawer.css')).text();
+const popoverCss = await Bun.file(cinderSource('components/popover/popover.css')).text();
 
 /** Every `background` value a rule of `css` declares, keyed by its selector. */
 function backgrounds(css: string): Map<string, string> {

@@ -63,6 +63,21 @@
         "!src/lib/components/chat/host-question-dock-harness.test.svelte!"
       ]
     },
+    "components/tokens": {
+      "entry": [
+        "src/index.ts",
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "**/*.bench.ts"
+      ],
+      "project": [
+        "src/**/*.ts!",
+        "scripts/**/*.ts",
+        "!src/**/*.test.ts!",
+        "!src/**/*.test-support.ts!"
+      ]
+    },
     "components/core": {
       "entry": [
         "src/index.ts",

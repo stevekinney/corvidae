@@ -16,7 +16,8 @@ export const registryJsonPath = join(tokenRoot, 'registry.generated.json');
 export const registryModulePath = join(tokenRoot, 'registry.generated.ts');
 export const authoringCataloguePath = join(runtimeDirectory, 'authoring-catalogue.generated.ts');
 export const tokenIndexPath = join(tokenRoot, 'index.json');
-export const tokensDocPath = join(packageRoot, 'documentation', 'tokens.md');
+/** The generated token reference is Cinder's documentation, so it lives beside the library's other guides. */
+export const tokensDocPath = join(packageRoot, '..', 'core', 'documentation', 'tokens.md');
 /**
  * The generator outputs that stay in version control, because a person edits them or the generator
  * reads them back: the token sources it normalizes (`*.tokens.json`) and `documentation/tokens.md`,
@@ -26,7 +27,7 @@ export const tokensDocPath = join(packageRoot, 'documentation', 'tokens.md');
 export function isVersionControlledOutput(path: string): boolean {
   return path === tokensDocPath || path.endsWith('.tokens.json');
 }
-export const REGENERATE_COMMAND = 'bun run --filter=@lostgradient/cinder tokens:generate';
+export const REGENERATE_COMMAND = 'bun run --filter=@lostgradient/tokens tokens:generate';
 export const PRETTIER_OPTIONS = {
   singleQuote: true,
   tabWidth: 2,

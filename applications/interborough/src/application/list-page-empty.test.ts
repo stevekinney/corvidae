@@ -238,7 +238,8 @@ describe('every list page’s empty state', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
 
-      // Chat keeps its one readiness action in the state. Other create headers use words.
+      // Chat keeps its one readiness action in the state. Every other create header is a "+" alone,
+      // named by its label (owner, 2026-12-15).
       if (page.view === 'chat') {
         expect(frame?.querySelector('.cinder-page-header .button-variant-primary')).toBeNull();
       } else if (page.create !== null) {
@@ -246,7 +247,8 @@ describe('every list page’s empty state', () => {
           ...(frame?.querySelectorAll('.cinder-page-header .cinder-button') ?? []),
         ].find((button) => button.textContent?.trim() === page.create);
         expect(create).toBeDefined();
-        expect(create?.hasAttribute('data-cinder-icon-only')).toBe(false);
+        expect(create?.hasAttribute('data-cinder-icon-only')).toBe(true);
+        expect(create?.getAttribute('title')).toBe(page.create);
         // Capabilities' Connect tools is the secondary "+" of rows 31z and 32a.
         const emphasis = page.view === 'capabilities' ? 'secondary' : 'primary';
         expect(create?.classList.contains(`button-variant-${emphasis}`)).toBe(true);
@@ -432,9 +434,11 @@ describe('every tab’s and section’s empty state', () => {
     });
 
     expect(await findByRole('button', { name: 'Issue key' })).toBeTruthy();
-    const list = container.querySelector('.key-list');
-    expect(list).not.toBeNull();
-    expect(list?.children).toHaveLength(0);
+    // No keys is Cinder's first-use state with the page's key icon, never an empty list.
+    expect(container.querySelector('.key-list')).toBeNull();
+    const empty = await findByRole('heading', { level: 2, name: 'No keys yet' });
+    expect(empty.closest('.cinder-empty-state')).not.toBeNull();
+    expect(container.querySelector('.cinder-empty-state-icon svg')).not.toBeNull();
     expect(queryByRole('button', { name: 'Rotate' })).toBeNull();
     expect(queryByRole('button', { name: 'Revoke' })).toBeNull();
   });

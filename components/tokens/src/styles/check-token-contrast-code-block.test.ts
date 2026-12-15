@@ -15,6 +15,7 @@ import {
   wcagLuminance,
 } from '../tokens/runtime/contrast/index.ts';
 import * as values from './check-token-contrast-test-values.ts';
+import { cinderSource } from './cinder-source.test-support.ts';
 
 const { readOklchToken, surfaceInset } = values;
 
@@ -48,10 +49,7 @@ function githubDarkForegrounds(): ReadonlyMap<string, string> {
  * reassigns `--shiki-dark` to a Cinder token, keyed by the lowercase hex it replaces.
  */
 function liftedDarkColors(): ReadonlyMap<string, string> {
-  const css = readFileSync(
-    new URL('../components/code-block/code-block.css', import.meta.url),
-    'utf8',
-  );
+  const css = readFileSync(cinderSource('components/code-block/code-block.css'), 'utf8');
   const lifted = new Map<string, string>();
   const rule =
     /span\[style\*='--shiki-dark:(#[0-9a-f]{6})' i\]\s*\{\s*--shiki-dark:\s*var\((--cinder-[a-z-]+)\)\s*!important;/gi;
@@ -67,10 +65,7 @@ function liftedDarkColors(): ReadonlyMap<string, string> {
  * Cinder token, keyed by the lowercase hex it replaces.
  */
 function liftedLightColors(): ReadonlyMap<string, string> {
-  const css = readFileSync(
-    new URL('../components/code-block/code-block.css', import.meta.url),
-    'utf8',
-  );
+  const css = readFileSync(cinderSource('components/code-block/code-block.css'), 'utf8');
   const lifted = new Map<string, string>();
   const rule =
     /span\[style\*='(?:color:#)?([0-9a-f]{6});?' i\][^{]*\{\s*color:\s*var\((--cinder-[a-z-]+)\)\s*!important;/gi;
@@ -257,7 +252,7 @@ describe('dark json-highlight and line notes on the code block (row 07s, COR-201
   });
 
   it('json-highlight.css colors its tokens only with those roles', () => {
-    const css = readFileSync(new URL('./components/json-highlight.css', import.meta.url), 'utf8');
+    const css = readFileSync(cinderSource('styles/components/json-highlight.css'), 'utf8');
     const roles = new Set(
       [...css.matchAll(/color:\s*var\((--cinder-[a-z-]+)\)/g)].map((m) => m[1]),
     );

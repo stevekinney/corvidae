@@ -8,7 +8,7 @@ This page documents that contract, gives you a minimal Svelte recipe for a user-
 
 ## The contract
 
-Every semantic color token in [`tokens-base.css`](../src/styles/tokens-base.css) is defined like this:
+Every semantic color token in [`tokens-base.css`](../../tokens/src/styles/tokens-base.css) is defined like this:
 
 ```css
 --cinder-surface-canvas: light-dark(oklch(96.5% 0.012 245), oklch(15% 0.035 245));

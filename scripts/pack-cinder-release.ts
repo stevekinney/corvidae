@@ -1,6 +1,6 @@
 import { $, type BunPlugin } from 'bun';
-import { existsSync } from 'node:fs';
-import { copyFile, cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { existsSync, statSync } from 'node:fs';
+import { copyFile, cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -10,6 +10,7 @@ import chatManifest from '../components/chat/package.json';
 import cinderManifest from '../components/core/package.json';
 import { ensureCinderGenerated } from '../components/core/scripts/ensure-cinder-generated.ts';
 import editorManifest from '../components/editor/package.json';
+import tokensManifest from '../components/tokens/package.json';
 import repositoryManifest from '../package.json';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import {
@@ -24,7 +25,9 @@ import {
   missingTargets,
   releaseExportTarget,
   releaseWorkspaceDirectories,
+  rewriteWorkspaceSpecifiers,
   sourceConditionViolations,
+  vendoredCollisions,
   type ExportTarget,
 } from './cinder-release-library.ts';
 import publishedSurfaces from './published-exports.json';
@@ -264,8 +267,16 @@ const publicDependencies = new Map([
   ['conversationalist', conversationalistVersion],
 ]);
 const dependencies = new Map<string, string>();
-for (const [dependency, specifier] of Object.entries(sourceManifest.dependencies)) {
-  if (dependency === 'svelte') continue;
+// Cinder vendors the tokens workspace's sources into its own `src`, so it publishes the
+// workspace's runtime dependencies in place of the workspace.
+const vendoredWorkspaces = isCinder ? [tokensManifest] : [];
+const vendoredNames = new Set(vendoredWorkspaces.map((manifest) => manifest.name));
+const releasedDependencies = [
+  ...Object.entries(sourceManifest.dependencies),
+  ...vendoredWorkspaces.flatMap((manifest) => Object.entries(manifest.dependencies)),
+];
+for (const [dependency, specifier] of releasedDependencies) {
+  if (dependency === 'svelte' || vendoredNames.has(dependency)) continue;
   const resolved =
     specifier === 'catalog:' ? catalog.get(dependency) : publicDependencies.get(dependency);
   if (!resolved) throw new Error(`No release version for ${dependency}`);
@@ -286,8 +297,10 @@ if (!isCinder) {
 }
 
 const cinderWorkspace = join(repositoryRoot, 'components/core');
+const tokensWorkspace = join(repositoryRoot, 'components/tokens');
 await ensureCinderGenerated({ stdout: 2 });
 await $`bun run types 1>&2`.cwd(cinderWorkspace);
+if (isCinder) await $`bun run types 1>&2`.cwd(tokensWorkspace);
 if (!isCinder) {
   await $`bun run metadata 1>&2`.cwd(workspaceRoot);
   await $`bun run types 1>&2`.cwd(workspaceRoot);
@@ -316,11 +329,57 @@ const scratch = await mkdtemp(join(tmpdir(), `corvidae-${name}-release-`));
 try {
   const stage = join(scratch, 'package');
   await mkdir(stage);
+  // Cinder builds from the staged tree, where the tokens workspace's sources sit beside its own, so
+  // the stage resolves the build's third-party imports through the workspace's `node_modules`.
+  const sourceRoot = isCinder ? stage : workspaceRoot;
+  if (isCinder) await symlink(join(workspaceRoot, 'node_modules'), join(scratch, 'node_modules'));
   for (const directory of ['src', '.types', '.metadata']) {
     await cp(join(workspaceRoot, directory), join(stage, directory), {
       recursive: true,
       filter: (path) => !testOnly.test(path) && !isExampleDirectory(relative(workspaceRoot, path)),
     });
+  }
+  if (isCinder) {
+    // The tokens workspace is private, so its sources and declarations are published as Cinder's
+    // own, under the paths they had before the workspace was split out.
+    // The tokens workspace's own root barrel only re-exports its runtime; Cinder keeps its own.
+    const barrels = ['src/index.ts', '.types/src/index.d.ts'];
+    const vendored = ['src', '.types'].flatMap((directory) =>
+      [...new Bun.Glob('**/*').scanSync({ cwd: join(tokensWorkspace, directory), dot: true })]
+        .map((member) => `${directory}/${member}`)
+        .filter((path) => !testOnly.test(path) && statSync(join(tokensWorkspace, path)).isFile()),
+    );
+    const collisions = vendoredCollisions(
+      vendored,
+      (path) => existsSync(join(stage, path)),
+      barrels,
+    );
+    if (collisions.length > 0) {
+      throw new Error(
+        `The tokens workspace would overwrite Cinder files:\n${collisions.join('\n')}`,
+      );
+    }
+    for (const path of vendored) {
+      if (barrels.includes(path)) continue;
+      await mkdir(dirname(join(stage, path)), { recursive: true });
+      await copyFile(join(tokensWorkspace, path), join(stage, path));
+    }
+    for (const path of new Bun.Glob('{src,.types}/**/*.{ts,svelte,css}').scanSync({
+      cwd: stage,
+      dot: true,
+    })) {
+      const file = join(stage, path);
+      const source = await Bun.file(file).text();
+      const text = rewriteWorkspaceSpecifiers({
+        text: source,
+        file,
+        packageName: tokensManifest.name,
+        // The workspace's root barrel is not vendored; its bare specifier means its runtime.
+        exports: { ...tokensManifest.exports, '.': './src/tokens/runtime/index.ts' },
+        targetRoot: join(stage, path.startsWith('.types/') ? '.types/src' : 'src'),
+      });
+      if (text !== source) await Bun.write(file, text);
+    }
   }
   await stageSchemas(stage);
   if (isCinder) {
@@ -341,7 +400,7 @@ try {
   const modules = new Set<string>();
   for (const [entry, path] of entries) {
     assertPackagePath(`export ${entry}`, path);
-    if (path.endsWith('.ts')) modules.add(join(workspaceRoot, path));
+    if (path.endsWith('.ts')) modules.add(join(sourceRoot, path));
     exports.set(entry, releaseExportTarget(path));
   }
   const sourceConditions = sourceConditionViolations(exports);
@@ -362,18 +421,11 @@ try {
     name: 'cinder-release-server-sources',
     setup(builder) {
       builder.onLoad({ filter: /\.css$/ }, () => ({ contents: '', loader: 'js' }));
-      if (isCinder) {
-        const tokenVersionPath = join(workspaceRoot, `${tokenVersionFile}.ts`);
-        builder.onLoad({ filter: /package-version\.generated\.ts$/ }, ({ path }) => {
-          if (path === tokenVersionPath) return { contents: tokenVersionSource, loader: 'ts' };
-          return undefined;
-        });
-      }
     },
   };
   const result = await Bun.build({
     entrypoints: [...modules].toSorted(),
-    root: join(workspaceRoot, 'src'),
+    root: join(sourceRoot, 'src'),
     outdir: join(stage, 'dist'),
     naming: { entry: '[dir]/[name].js', chunk: 'chunks/[name]-[hash].js' },
     splitting: true,

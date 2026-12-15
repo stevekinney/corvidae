@@ -6,6 +6,7 @@ import { rejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
 import {
   editorEntries,
   emitLibrary,
+  exportsMapTarget,
   importTargets,
   isExampleDirectory,
   libraryImports,
@@ -15,8 +16,10 @@ import {
   releaseExportTarget,
   releaseWorkspaceDirectories,
   rewriteModuleSpecifiers,
+  rewriteWorkspaceSpecifiers,
   sourceConditionViolations,
   stripTypeScript,
+  vendoredCollisions,
   type ExportTarget,
 } from './cinder-release-library.ts';
 
@@ -289,5 +292,82 @@ describe('releaseWorkspaceDirectories', () => {
       ).json()) as { name: string };
       expect(manifest.name).toBe(`@lostgradient/${name}`);
     }
+  });
+});
+
+describe('the workspace specifiers a release vendors', () => {
+  const exports = {
+    '.': './src/index.ts',
+    './runtime': './src/tokens/runtime/index.ts',
+    './tokens.css': './src/styles/tokens.css',
+    './sets/*': './src/tokens/sets/*.tokens.json',
+  };
+
+  test('maps a subpath to its target, exactly or through a pattern, and nothing else', () => {
+    expect(exportsMapTarget(exports, './runtime')).toBe('./src/tokens/runtime/index.ts');
+    expect(exportsMapTarget(exports, './sets/colors')).toBe('./src/tokens/sets/colors.tokens.json');
+    expect(exportsMapTarget(exports, './themes/dark')).toBeUndefined();
+    expect(exportsMapTarget(exports, './toString')).toBeUndefined();
+  });
+
+  test('rewrites an import, a re-export, a stylesheet import and a JSON import to relative paths', () => {
+    const file = '/stage/src/styles/index.css';
+    const text = [
+      "@import '@lostgradient/tokens/tokens.css' layer(cinder.tokens);",
+      "export * from '@lostgradient/tokens/runtime';",
+      'export { default as colors } from "@lostgradient/tokens/sets/colors" with { type: "json" };',
+      "import '@lostgradient/other/runtime';",
+    ].join('\n');
+    expect(
+      rewriteWorkspaceSpecifiers({
+        text,
+        file,
+        packageName: '@lostgradient/tokens',
+        exports,
+        targetRoot: '/stage/src',
+      }),
+    ).toBe(
+      [
+        "@import './tokens.css' layer(cinder.tokens);",
+        "export * from '../tokens/runtime/index.ts';",
+        'export { default as colors } from "../tokens/sets/colors.tokens.json" with { type: "json" };',
+        "import '@lostgradient/other/runtime';",
+      ].join('\n'),
+    );
+  });
+
+  test('points a declaration at the declarations tree and refuses a specifier the package lacks', () => {
+    expect(
+      rewriteWorkspaceSpecifiers({
+        text: "export * from '@lostgradient/tokens';",
+        file: '/stage/.types/src/token-runtime.d.ts',
+        packageName: '@lostgradient/tokens',
+        exports,
+        targetRoot: '/stage/.types/src',
+      }),
+    ).toBe("export * from './index.ts';");
+    expect(() =>
+      rewriteWorkspaceSpecifiers({
+        text: "import '@lostgradient/tokens/missing';",
+        file: '/stage/src/a.ts',
+        packageName: '@lostgradient/tokens',
+        exports,
+        targetRoot: '/stage/src',
+      }),
+    ).toThrow('does not export');
+  });
+});
+
+describe('the files a vendored workspace would overwrite', () => {
+  test('names each file the stage already holds, except one the release replaces on purpose', () => {
+    const staged = new Set(['src/index.ts', 'src/tokens/a.ts', 'src/own.ts']);
+    const vendored = ['src/index.ts', 'src/tokens/a.ts', 'src/tokens/b.ts'];
+    expect(vendoredCollisions(vendored, (path) => staged.has(path))).toEqual([
+      'src/index.ts',
+      'src/tokens/a.ts',
+    ]);
+    expect(vendoredCollisions(vendored, (path) => staged.has(path), ['src/tokens/a.ts'])).toEqual([
+      'src/index.ts',
+    ]);
   });
 });

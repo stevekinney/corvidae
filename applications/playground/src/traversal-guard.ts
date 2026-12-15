@@ -1,4 +1,5 @@
-import { isAbsolute, join, relative as relativePath } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative as relativePath } from 'node:path';
 
 /**
  * Resolve `requestedPath` against `baseDir`, rejecting anything that would
@@ -17,17 +18,10 @@ import { isAbsolute, join, relative as relativePath } from 'node:path';
  * does not call `fs.realpath`/`fs.lstat`. It does not detect a symlink
  * located inside `baseDir` whose target resolves outside `baseDir`; such a
  * symlink would pass this check and the subsequent `Bun.file().exists()`
- * read would follow it. As of this issue, none of the three roots this
- * function guards (`STYLES_ROOT` under `components/core/src/styles`, the
- * components-barrel CSS root, and each `componentSource.componentsRoot` in
- * `component-sources.ts`, which point directly at `components/<name>/src/...` —
- * not through `node_modules`) contain any symlinks (verified with `find
- * applications/playground/src components/core/src -type l`), so this gap is
- * not currently exploitable through these three call sites. If a future
- * caller serves a directory that may contain symlinks (e.g. anything
- * traversing through `node_modules`), it must add an `fs.realpathSync`
- * check on the resolved path before serving the file — this function alone
- * is not sufficient for that case.
+ * read would follow it. The roots the playground serves point directly at
+ * `components/<name>/src/...`, not through `node_modules`, and hold no symlinks. A file reached
+ * through a package specifier does go through `node_modules`, so a caller serving one checks it
+ * with `isInsideRoots` as well.
  */
 export function resolveSafePath(baseDir: string, requestedPath: string): string | null {
   // A NUL byte survives every string-level check here but makes Bun.file()
@@ -45,4 +39,44 @@ export function resolveSafePath(baseDir: string, requestedPath: string): string 
   const relativeToBase = relativePath(baseDir, resolved);
   if (relativeToBase.startsWith('..') || isAbsolute(relativeToBase)) return null;
   return resolved;
+}
+
+/**
+ * The source directories of the workspaces the playground serves stylesheets from: Cinder's own
+ * `src` and the `src` of every `components/*` workspace Cinder depends on (the tokens workspace
+ * today, and foundation and each family once they are extracted). They are read from Cinder's
+ * `package.json` dependencies, so a workspace Cinder gains is served without a list kept here.
+ * Each root is a real path, so a file reached through a `node_modules` symlink compares equal.
+ */
+export function allowedSourceRoots(corePackageRoot: string): string[] {
+  const manifest = JSON.parse(readFileSync(join(corePackageRoot, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+  };
+  const roots = [join(corePackageRoot, 'src')];
+  const componentsDirectory = dirname(realpathSync(corePackageRoot));
+  for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
+    if (!range.startsWith('workspace:')) continue;
+    const entry = realpathSync(Bun.resolveSync(name, corePackageRoot));
+    const packageRoot = dirname(dirname(entry));
+    if (dirname(packageRoot) === componentsDirectory) roots.push(join(packageRoot, 'src'));
+  }
+  return roots.map((root) => realpathSync(root));
+}
+
+/**
+ * Whether `file` is, once its symlinks are followed, inside one of `roots`. The lexical check in
+ * `resolveSafePath` cannot see a symlink, and a package specifier resolves through `node_modules`.
+ * A file that does not exist is outside every root.
+ */
+export function isInsideRoots(roots: readonly string[], file: string): boolean {
+  let real: string;
+  try {
+    real = realpathSync(file);
+  } catch {
+    return false;
+  }
+  return roots.some((root) => {
+    const inside = relativePath(root, real);
+    return inside !== '' && !inside.startsWith('..') && !isAbsolute(inside);
+  });
 }

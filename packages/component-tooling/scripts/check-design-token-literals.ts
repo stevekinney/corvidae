@@ -42,6 +42,7 @@ import { checkBrowserFixtureLiterals } from './check-browser-fixture-token-liter
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
+const tokensRoot = resolve(scriptDirectory, '../../../components/tokens');
 const componentsSource = join(componentsRoot, 'src', 'components');
 
 // ── Matchers ─────────────────────────────────────────────────────────────────
@@ -85,7 +86,7 @@ function readTypedTokens(): ReadonlyArray<{
   cssProperty: string | undefined;
 }> {
   const parsed: unknown = JSON.parse(
-    readFileSync(join(componentsRoot, 'src', 'tokens', 'resolved', 'light.json'), 'utf8'),
+    readFileSync(join(tokensRoot, 'src', 'tokens', 'resolved', 'light.json'), 'utf8'),
   );
   if (typeof parsed !== 'object' || parsed === null) {
     throw new Error('resolved/light.json is not a JSON object');
