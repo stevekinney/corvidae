@@ -1,7 +1,7 @@
 /**
  * Publish Velveteen documents, their navigation data, and the Playground's
- * browser assets for the static Vercel host. Fixture documents and live reload
- * belong to the development server. Vercel owns the legacy /c/:name redirects.
+ * browser assets for the static host. Fixture documents and live reload
+ * belong to the development server. The host owns the legacy /c/:name redirects.
  */
 
 import { dataMediaType, staticPageDataPath } from '@lostgradient/velveteen/server';

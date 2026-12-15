@@ -17,7 +17,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function stringField(rule: Record<string, unknown>, field: string, owner: string): string {
   const value = rule[field];
   if (typeof value !== 'string' || !value.startsWith('/')) {
-    throw new Error(`[static-playground] vercel.json ${owner}.${field} must be a path`);
+    throw new Error(`[static-playground] static-host.json ${owner}.${field} must be a path`);
   }
   return value;
 }
@@ -25,16 +25,17 @@ function stringField(rule: Record<string, unknown>, field: string, owner: string
 function listField(configuration: Record<string, unknown>, field: string): unknown[] {
   const value = configuration[field] ?? [];
   if (!Array.isArray(value))
-    throw new Error(`[static-playground] vercel.json ${field} is not a list`);
+    throw new Error(`[static-playground] static-host.json ${field} is not a list`);
   return value;
 }
 
-/** Read the routing half of a `vercel.json` value, rejecting any shape this host cannot honor. */
+/** Read the routing half of a `static-host.json` value, rejecting any shape this host cannot honor. */
 export function parseStaticHostConfiguration(value: unknown): StaticHostConfiguration {
-  if (!isRecord(value)) throw new Error('[static-playground] vercel.json must contain an object');
+  if (!isRecord(value))
+    throw new Error('[static-playground] static-host.json must contain an object');
   const records = (field: string) =>
     listField(value, field).map((rule) => {
-      if (!isRecord(rule)) throw new Error(`[static-playground] vercel.json ${field} entry`);
+      if (!isRecord(rule)) throw new Error(`[static-playground] static-host.json ${field} entry`);
       return rule;
     });
   return {
@@ -46,7 +47,7 @@ export function parseStaticHostConfiguration(value: unknown): StaticHostConfigur
     redirects: records('redirects').map((rule) => {
       const statusCode = rule['statusCode'] ?? (rule['permanent'] === false ? 307 : 308);
       if (typeof statusCode !== 'number' || statusCode < 300 || statusCode > 399) {
-        throw new Error('[static-playground] vercel.json redirects.statusCode must be 3xx');
+        throw new Error('[static-playground] static-host.json redirects.statusCode must be 3xx');
       }
       return {
         source: stringField(rule, 'source', 'redirects'),
@@ -63,7 +64,9 @@ export function parseStaticHostConfiguration(value: unknown): StaticHostConfigur
             isRecord(pair) && typeof pair['key'] === 'string' && typeof pair['value'] === 'string',
         )
       ) {
-        throw new Error('[static-playground] vercel.json headers entries need key/value pairs');
+        throw new Error(
+          '[static-playground] static-host.json headers entries need key/value pairs',
+        );
       }
       return { source: stringField(rule, 'source', 'headers'), headers: pairs };
     }),

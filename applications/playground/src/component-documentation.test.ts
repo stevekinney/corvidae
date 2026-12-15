@@ -436,7 +436,7 @@ describe('every component documentation payload passes validation', () => {
   // returns errors — most easily tripped by a raw HTML tag in README prose
   // (e.g. `<table>` instead of `` `<table>` ``), which the markdown sanitizer
   // strips and flags as hadUnsafeContent. Sweeping every component here catches
-  // that at unit-test time (a gating job) instead of post-merge on Vercel.
+  // that at unit-test time (a gating job) instead of in the post-merge deploy.
   it('finds component manifests to validate', () => {
     expect(bulkValidationManifests.length).toBeGreaterThan(0);
   });

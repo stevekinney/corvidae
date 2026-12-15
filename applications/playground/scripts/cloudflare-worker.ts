@@ -1,12 +1,12 @@
-import vercelConfiguration from '../vercel.json';
+import staticHostConfiguration from '../static-host.json';
 import { headersFor, parseStaticHostConfiguration, staticRedirect } from './static-host-policy.ts';
 
 type Environment = {
   ASSETS: { fetch(request: Request): Promise<Response> };
 };
 
-// During the migration both hosts use the same redirects and response headers.
-const configuration = parseStaticHostConfiguration(vercelConfiguration);
+// The Worker and the local static server share one routing file and parser.
+const configuration = parseStaticHostConfiguration(staticHostConfiguration);
 
 export default {
   async fetch(request: Request, env: Environment): Promise<Response> {
