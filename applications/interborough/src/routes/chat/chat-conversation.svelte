@@ -3443,7 +3443,7 @@
             {/if}
           {/snippet}
           {#snippet composerActions()}
-            {#if !choosing && usesModel}
+            {#if !choosing && usesModel && !(codexAgent && phone.current && session.streaming)}
               <ChatContextMeter
                 report={contextWindow.data === undefined
                   ? undefined

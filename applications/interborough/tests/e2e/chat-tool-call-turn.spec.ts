@@ -581,6 +581,11 @@ for (const width of [375, 1280]) {
           expect(Math.abs(centerY(boxes.stop) - centerY(boxes.send))).toBeLessThan(1);
           expect(boxes.model.x).toBeLessThan(boxes.stop.x);
           expect(boxes.stop.x).toBeLessThan(boxes.send.x);
+          const value = model.getByText('gpt-5', { exact: true });
+          await expect(value).toBeVisible();
+          expect(
+            await value.evaluate((element) => element.scrollWidth <= element.clientWidth),
+          ).toBe(true);
         }
       } else {
         await expect(runClock).toContainText('Running');
