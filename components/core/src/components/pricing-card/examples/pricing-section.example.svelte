@@ -68,7 +68,7 @@
           name={plan.name}
           description={plan.description}
           price={`$${billing === 'annual' ? plan.annual : plan.monthly}`}
-          period={plan.monthly === 0 ? undefined : '/month'}
+          period={plan.monthly === 0 ? '' : '/month'}
           features={plan.features}
           callToActionLabel={plan.callToActionLabel}
           featured={plan.featured}

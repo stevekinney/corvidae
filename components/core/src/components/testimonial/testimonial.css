@@ -1,0 +1,106 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* One customer quote: an optional logo and rating, the quote, and who said it. It answers to
+     its own width through a container query, so a featured quote sizes to the room it has. */
+  .cinder-testimonial {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--cinder-space-5);
+    box-sizing: border-box;
+    min-inline-size: 0;
+    margin: 0;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-sans);
+  }
+
+  .cinder-testimonial[data-cinder-align='center'] {
+    align-items: center;
+    text-align: center;
+  }
+
+  .cinder-testimonial[data-cinder-surface='card'] {
+    padding: var(--cinder-space-6);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-lg);
+    background: var(--cinder-surface-raised);
+    box-shadow: var(--cinder-shadow-sm);
+  }
+
+  .cinder-testimonial__logo {
+    display: flex;
+    align-items: center;
+    max-inline-size: 100%;
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-testimonial__logo :where(img, svg) {
+    display: block;
+    max-block-size: var(--cinder-space-8);
+    max-inline-size: 100%;
+    inline-size: auto;
+    block-size: auto;
+  }
+
+  /* The quote fills the space the figure leaves, so the author sits at the bottom of a card in a
+     row of cards of unequal quotes. The curly marks are drawn here, never typed into the text. */
+  .cinder-testimonial__quote {
+    flex: 1;
+    margin: 0;
+    quotes: '\201C' '\201D' '\2018' '\2019';
+    font-size: var(--cinder-text-lg);
+    line-height: var(--cinder-leading-relaxed);
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  .cinder-testimonial__quote > p {
+    margin: 0;
+  }
+
+  .cinder-testimonial__quote > p::before {
+    content: open-quote;
+  }
+
+  .cinder-testimonial__quote > p::after {
+    content: close-quote;
+  }
+
+  .cinder-testimonial[data-cinder-size='featured'] .cinder-testimonial__quote {
+    max-inline-size: var(--cinder-content-width-prose);
+    font-family: var(--cinder-font-heading);
+    font-size: clamp(var(--cinder-text-xl), 3.5cqi, var(--cinder-text-3xl));
+    font-weight: var(--cinder-font-medium);
+    letter-spacing: var(--cinder-tracking-display);
+    line-height: var(--cinder-leading-snug);
+    text-wrap: balance;
+  }
+
+  .cinder-testimonial__author {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-3);
+    min-inline-size: 0;
+    text-align: start;
+  }
+
+  .cinder-testimonial__identity {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  .cinder-testimonial__name {
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+  }
+
+  .cinder-testimonial__role {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-snug);
+  }
+}

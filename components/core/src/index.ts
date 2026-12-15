@@ -1482,6 +1482,15 @@ export type {
   TerminalTextRun,
 } from './components/terminal-output/index.ts';
 
+export { default as Testimonial } from './components/testimonial/index.ts';
+export type {
+  TestimonialAlign,
+  TestimonialAuthor,
+  TestimonialProps,
+  TestimonialSize,
+  TestimonialSurface,
+} from './components/testimonial/index.ts';
+
 export { default as ZoomPanViewer } from './components/zoom-pan-viewer/index.ts';
 export type { ZoomPanViewerProps } from './components/zoom-pan-viewer/index.ts';
 // </generated:component-exports>

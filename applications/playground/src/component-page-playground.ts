@@ -316,6 +316,10 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
     title: 'Deploys you can take back',
     description: 'Every release ships behind a switch, so a bad one is one click from gone.',
   },
+  // A testimonial quoting the word "quote" reads as a broken page, not a customer.
+  testimonial: {
+    quote: 'We moved forty services onto it in a quarter and never once paged the platform team.',
+  },
   image: {
     // An inline SVG data URI rather than a remote placeholder service: the docs
     // site ships no image assets, and the examples already use this pattern
@@ -391,6 +395,36 @@ const COMPONENT_VALUE_SEEDS: Readonly<Record<string, Readonly<Record<string, unk
     ],
   },
   'shortcut-hint': { keys: ['Meta', 'Shift', 'P'] },
+  faq: {
+    items: [
+      {
+        id: 'trial',
+        question: 'Is there a free trial?',
+        answer: 'Yes. Every plan starts with a 14-day trial and needs no card.',
+      },
+      {
+        id: 'cancel',
+        question: 'Can I cancel at any time?',
+        answer:
+          'Yes. Cancel from your account settings and you keep access to the end of the period.',
+      },
+    ],
+  },
+  'feature-list': {
+    items: [
+      {
+        id: 'deploy',
+        title: 'Push to deploy',
+        description: 'Every merge to main ships behind a switch you can flip back.',
+      },
+      {
+        id: 'preview',
+        title: 'Preview every branch',
+        description: 'Each pull request gets its own URL with its own data.',
+      },
+    ],
+  },
+  testimonial: { author: { name: 'Priya Raman', role: 'Head of Platform, Northwind' } },
 };
 
 function requiredTextSeed(prop: PropManifest, manifest: ComponentManifest): string {
