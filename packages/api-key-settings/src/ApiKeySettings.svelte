@@ -184,13 +184,14 @@
         >Issue key</Button
       >
     </form>
-    <section class="key-issued" aria-labelledby="api-key-issued-heading">
-      <h2 id="api-key-issued-heading" class="key-issued-heading">Issued keys</h2>
+    <!-- Named for assistive technology only: no rule or visible heading parts it from the form
+         (owner, 2026-12-15). -->
+    <section class="key-issued" aria-label="Issued keys">
       {#if list.data.keys.length === 0}
         <!-- The form above is the way to a key, so the empty state names it and repeats no button. -->
         <EmptyState
           kind="first-use"
-          headingLevel={3}
+          headingLevel={2}
           title="No keys yet"
           description="Issue a key above. Each one is listed here with when it was last used."
           {...emptyIcon === undefined ? {} : { icon: emptyIcon }}
@@ -273,18 +274,9 @@
     list-style: none;
   }
 
-  /* The issued keys are their own region under the form: a rule and a heading part them from it. */
   .key-issued {
     display: grid;
     gap: var(--cinder-space-3);
-    padding-block-start: var(--cinder-space-4);
-    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
-  }
-
-  .key-issued-heading {
-    margin: 0;
-    font-size: var(--cinder-text-base);
-    font-weight: var(--cinder-font-semibold);
   }
 
   code {

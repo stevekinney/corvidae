@@ -352,13 +352,15 @@ describe('PageHeader', () => {
   });
 
   describe('create action', () => {
-    test('is a labelled primary button with a leading "+", never an icon alone (owner report, 2026-11-19)', () => {
+    test('is a primary "+" alone, its label only its name and its hover title (owner, 2026-12-15)', () => {
       const { getByRole } = render(Harness);
 
       const create = getByRole('button', { name: 'New agent' });
       expect(create.classList.contains('button-variant-primary')).toBe(true);
-      expect(create.hasAttribute('data-cinder-icon-only')).toBe(false);
-      expect(create.textContent?.trim()).toBe('New agent');
+      expect(create.hasAttribute('data-cinder-icon-only')).toBe(true);
+      expect(create.querySelector('.cinder-sr-only')?.textContent).toBe('New agent');
+      expect(create.querySelector('.cinder-button__label')).toBeNull();
+      expect(create.getAttribute('title')).toBe('New agent');
       expect(create.querySelector('svg')).not.toBeNull();
       expect(create.getAttribute('aria-describedby')).toBeNull();
     });
