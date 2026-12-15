@@ -470,6 +470,15 @@ export type {
   FeatureListProps,
 } from './components/feature-list/index.ts';
 
+export { default as FeaturedIcon } from './components/featured-icon/index.ts';
+export type {
+  FeaturedIconAppearance,
+  FeaturedIconProps,
+  FeaturedIconShape,
+  FeaturedIconSize,
+  FeaturedIconTone,
+} from './components/featured-icon/index.ts';
+
 export { default as FilterBar } from './components/filter-bar/index.ts';
 export type {
   AppliedFilter,
