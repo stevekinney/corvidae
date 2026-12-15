@@ -263,8 +263,18 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     { declaration: '--_cinder-error-state-edge: var(--cinder-border-muted);', category: 'alias' },
   ],
   'components/core/src/components/divider/divider.css': [
-    { declaration: 'background-color: var(--cinder-border-muted);', category: 'hairline' },
-    { declaration: 'background-color: var(--cinder-border-strong);', category: 'hairline' },
+    // The plain divider and each line segment beside a divider's content are both a
+    // border-width-tall rule, so both occurrences of each tone are hairlines.
+    {
+      declaration: 'background-color: var(--cinder-border-muted);',
+      category: 'hairline',
+      occurrences: 2,
+    },
+    {
+      declaration: 'background-color: var(--cinder-border-strong);',
+      category: 'hairline',
+      occurrences: 2,
+    },
   ],
   'components/core/src/components/command-palette/command-palette.css': [
     {

@@ -435,7 +435,7 @@ describe('EventCalendar keyboard', () => {
     expect(document.activeElement).toBe(first);
     await key(first, 'ArrowLeft');
     expect(document.activeElement).toBe(day);
-    await key(first!, 'ArrowLeft');
+    await key(first, 'ArrowLeft');
     expect(document.activeElement).toBe(day);
   });
 
