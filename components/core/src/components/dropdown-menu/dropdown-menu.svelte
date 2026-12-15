@@ -41,8 +41,14 @@
   const setOpen = getDropdownSetOpen();
   const localeContext = getLocaleContext();
   let directionRevision = $state(0);
+  /*
+   * Resolving an inherited direction reads every stylesheet rule that could style an ancestor,
+   * which is slow on a page with large stylesheets. A closed menu shows nothing, so it resolves
+   * (and watches its ancestors) only while open; closed, it carries only an explicit `dir`.
+   */
   const resolvedDirection = $derived.by(() => {
     void directionRevision;
+    if (!context.isOpen) return direction === 'auto' ? undefined : direction;
     if (direction === 'auto') {
       return resolveTextDirection(context.anchorElement, localeContext?.direction) ?? direction;
     }
@@ -108,7 +114,7 @@
   });
 
   $effect(() => {
-    if (direction && direction !== 'auto') return;
+    if (!context.isOpen || (direction && direction !== 'auto')) return;
     return observeTextDirection(context.anchorElement, () => {
       directionRevision += 1;
     });

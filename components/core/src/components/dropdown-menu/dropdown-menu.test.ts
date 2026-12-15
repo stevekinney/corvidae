@@ -156,6 +156,34 @@ describe('DropdownMenu', () => {
     expect(container.querySelector('[role="menu"]')?.getAttribute('dir')).toBe('rtl');
   });
 
+  /*
+   * Resolving an inherited direction scans the page's stylesheets, and the watcher re-resolves on
+   * every attribute or child change along the trigger's ancestors. A closed menu must do neither:
+   * on a page that edits its own DOM often, it held the main thread for hundreds of milliseconds.
+   */
+  test('a closed menu does not watch its ancestors for a direction change', async () => {
+    const prototype = MutationObserver.prototype;
+    const original = prototype.observe;
+    const watched: Node[] = [];
+    prototype.observe = function observe(this: MutationObserver, target, options) {
+      watched.push(target);
+      return original.call(this, target, options);
+    };
+    try {
+      render(DropdownDirectionFixture, { props: { providerDirection: 'rtl' } });
+      await tick();
+      const trigger = requiredInstance(document.body.querySelector('.trigger'), HTMLElement);
+      expect(watched.includes(trigger)).toBe(false);
+
+      await fireEvent.click(trigger);
+      await waitFor(() => expect(document.body.querySelector('[role="menu"]')).not.toBeNull());
+      expect(document.body.querySelector('[role="menu"]')?.getAttribute('dir')).toBe('rtl');
+      expect(watched.some((node) => node === trigger)).toBe(true);
+    } finally {
+      prototype.observe = original;
+    }
+  });
+
   test('renders no style attribute at all on the non-popover fallback path when neither anchor nor consumer style is set', async () => {
     const { container } = renderFixture();
 
