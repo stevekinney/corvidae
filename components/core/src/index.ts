@@ -518,7 +518,13 @@ export { default as FormSection } from './components/form-section/index.ts';
 export type { FormSectionHeadingLevel, FormSectionProps } from './components/form-section/index.ts';
 
 export { default as Footer } from './components/footer/index.ts';
-export type { FooterGroup, FooterLink, FooterProps } from './components/footer/index.ts';
+export type {
+  FooterGroup,
+  FooterLayout,
+  FooterLink,
+  FooterProps,
+  FooterSocialLink,
+} from './components/footer/index.ts';
 
 export { default as Grid } from './components/grid/index.ts';
 export type { GridColumns, GridProps } from './components/grid/index.ts';

@@ -15,5 +15,5 @@
     },
     { "reason": "You need dense in-content navigation rather than page chrome." }
   ],
-  "related": ["navigation-bar", "side-navigation", "container", "grid"]
+  "related": ["navigation-bar", "side-navigation", "container", "grid", "newsletter-signup"]
 }

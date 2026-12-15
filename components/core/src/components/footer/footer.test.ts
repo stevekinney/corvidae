@@ -7,6 +7,10 @@ setupHappyDom();
 
 const { cleanup, render } = await import('@testing-library/svelte');
 const { default: Footer } = await import('./footer.svelte');
+const { default: RssIcon } = await import('@lucide/svelte/icons/rss');
+// createRawSnippet must be imported dynamically so Bun's svelte plugin (which patches
+// the svelte package to resolve to the client build) applies before this import resolves.
+const svelte = await import('svelte');
 
 afterEach(() => cleanup());
 
@@ -245,5 +249,130 @@ describe('Footer', () => {
     });
     expect(groupsOnly.container.querySelector('.cinder-footer__main')).not.toBeNull();
     groupsOnly.unmount();
+  });
+
+  describe('marketing additions', () => {
+    const { createRawSnippet } = svelte;
+    const markup = (html: string) => createRawSnippet(() => ({ render: () => html }));
+    const groups = [
+      {
+        id: 'product',
+        title: 'Product',
+        links: [
+          { id: 'docs', label: 'Docs', href: '/docs' },
+          { id: 'pricing', label: 'Pricing', href: '/pricing' },
+        ],
+      },
+      { id: 'company', title: 'Company', links: [{ id: 'about', label: 'About', href: '/about' }] },
+    ];
+    const legalLinks = [{ id: 'privacy', label: 'Privacy', href: '/privacy' }];
+    const social = [
+      { id: 'feed', label: 'Acme feed', href: 'https://acme.example/feed', icon: RssIcon },
+      { id: 'blog', label: 'Acme blog', href: 'https://acme.example/blog', icon: RssIcon },
+    ];
+
+    test('adds nothing to the DOM when the new props are absent', () => {
+      const { container } = render(Footer, {
+        brand: 'Acme',
+        groups,
+        legalLinks,
+        copyright: '© 2026',
+      });
+      const footer = container.querySelector('footer');
+      expect(footer?.hasAttribute('data-cinder-layout')).toBe(false);
+      for (const region of ['logo', 'aside', 'social', 'centered']) {
+        expect(container.querySelector(`.cinder-footer__${region}`)).toBeNull();
+      }
+      expect(
+        container.querySelector('.cinder-footer__main')?.hasAttribute('data-cinder-aside'),
+      ).toBe(false);
+    });
+
+    test('draws the logo above the brand text in the brand column', () => {
+      const { container } = render(Footer, {
+        brand: 'Acme',
+        logo: markup('<svg role="img" aria-label="Acme logo"></svg>'),
+      });
+      const brand = container.querySelector('.cinder-footer__brand');
+      expect([...(brand?.children ?? [])].map((child) => child.className)).toEqual([
+        'cinder-footer__logo',
+        'cinder-footer__brand-title',
+      ]);
+    });
+
+    test('a logo alone is enough to draw the brand column', () => {
+      const { container } = render(Footer, { logo: markup('<svg></svg>') });
+      expect(container.querySelector('.cinder-footer__main .cinder-footer__brand')).not.toBeNull();
+    });
+
+    test('names each social icon link by its label and hides the icon', () => {
+      const { container } = render(Footer, { social, copyright: '© 2026' });
+      const links = [...container.querySelectorAll('.cinder-footer__legal a')];
+      expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
+        'Acme feed',
+        'Acme blog',
+      ]);
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        'https://acme.example/feed',
+        'https://acme.example/blog',
+      ]);
+      for (const link of links) {
+        expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+        expect(link.textContent?.trim()).toBe('');
+      }
+    });
+
+    test('draws the legal row for social links alone', () => {
+      const { container } = render(Footer, { social });
+      expect(
+        container.querySelector('.cinder-footer__legal .cinder-footer__social'),
+      ).not.toBeNull();
+    });
+
+    test('puts the aside last in the main region', () => {
+      const { container } = render(Footer, {
+        brand: 'Acme',
+        groups,
+        aside: markup('<form aria-label="Newsletter"></form>'),
+      });
+      const main = container.querySelector('.cinder-footer__main');
+      expect(main?.hasAttribute('data-cinder-aside')).toBe(true);
+      expect(main?.lastElementChild?.className).toBe('cinder-footer__aside');
+      expect(main?.lastElementChild?.querySelector('form')).not.toBeNull();
+    });
+
+    test('the centred layout draws one row of every group link then the legal links', () => {
+      const { container } = render(Footer, {
+        layout: 'centered',
+        brand: 'Acme',
+        groups,
+        legalLinks,
+        social,
+        copyright: '© 2026 Acme',
+      });
+      const footer = container.querySelector('footer');
+      expect(footer?.getAttribute('data-cinder-layout')).toBe('centered');
+      expect(container.querySelector('.cinder-footer__main')).toBeNull();
+      expect(container.querySelector('.cinder-footer__group-title')).toBeNull();
+      const row = [...container.querySelectorAll('.cinder-footer__center-links a')];
+      expect(row.map((link) => link.textContent)).toEqual(['Docs', 'Pricing', 'About', 'Privacy']);
+      const centered = container.querySelector('.cinder-footer__centered');
+      expect(
+        [...(centered?.children ?? [])].map((child) => child.className || child.tagName),
+      ).toEqual([
+        'cinder-footer__brand',
+        'NAV',
+        'cinder-footer__social',
+        'cinder-footer__copyright',
+      ]);
+    });
+
+    test('the centred layout draws no wrapper for content it was not given', () => {
+      const { container } = render(Footer, { layout: 'centered', copyright: '© 2026 Acme' });
+      expect(container.querySelector('nav')).toBeNull();
+      expect(container.querySelector('.cinder-footer__brand')).toBeNull();
+      expect(container.querySelector('.cinder-footer__social')).toBeNull();
+      expect(container.querySelector('.cinder-footer__copyright')?.textContent).toBe('© 2026 Acme');
+    });
   });
 });
