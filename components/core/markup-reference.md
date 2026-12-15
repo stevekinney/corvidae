@@ -118,6 +118,69 @@ Example `description-list/variants`:
 </div>
 ```
 
+### Framed, linked, side-by-side and stacked lists
+
+The layout flags: `framed` draws a border, a row `href` makes the term a link, `sideBySide` puts term and definition on one line, and `stack` stacks them.
+
+Classes: `cinder-_label-text`, `cinder-_value-text`, `cinder-description-list`, `cinder-description-list__definition`, `cinder-description-list__link`, `cinder-description-list__row`, `lucide`, `lucide-chevron-right`, `lucide-icon`.
+
+Modifier classes: none.
+
+Attributes: `data-cinder-framed="true"`, `data-cinder-linked="true"`, `data-cinder-side-by-side="true"`, `data-cinder-stacked="true"`, `data-cinder-variant="default"`.
+
+Example `description-list/layout-modifiers`:
+
+```html
+<dl class="cinder-description-list" data-cinder-variant="default" data-cinder-framed="true">
+  <div class="cinder-description-list__row">
+    <dt class="cinder-_label-text">Name</dt>
+    <dd class="cinder-_value-text">
+      <div class="cinder-description-list__definition">Cinder</div>
+    </dd>
+  </div>
+</dl>
+<dl class="cinder-description-list" data-cinder-variant="default">
+  <div class="cinder-description-list__row" data-cinder-linked="true">
+    <dt class="cinder-_label-text">Repository</dt>
+    <dd class="cinder-_value-text">
+      <div class="cinder-description-list__definition">corvidae</div>
+      <a class="cinder-description-list__link" href="/repository" aria-label="Repository: corvidae"
+        ><svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-chevron-right lucide-icon"
+          aria-hidden="true"
+        >
+          <path d="m9 18 6-6-6-6"></path></svg
+      ></a>
+    </dd>
+  </div>
+</dl>
+<dl class="cinder-description-list" data-cinder-variant="default" data-cinder-side-by-side="true">
+  <div class="cinder-description-list__row">
+    <dt class="cinder-_label-text">Name</dt>
+    <dd class="cinder-_value-text">
+      <div class="cinder-description-list__definition">Cinder</div>
+    </dd>
+  </div>
+</dl>
+<dl class="cinder-description-list" data-cinder-variant="default" data-cinder-stacked="true">
+  <div class="cinder-description-list__row">
+    <dt class="cinder-_label-text">Name</dt>
+    <dd class="cinder-_value-text">
+      <div class="cinder-description-list__definition">Cinder</div>
+    </dd>
+  </div>
+</dl>
+```
+
 ## SettingRow
 
 ### Settings row
@@ -170,6 +233,444 @@ Example `setting-row/basic`:
     </p>
     <div class="cinder-setting-row__status" role="status"></div>
     <p class="cinder-form-field__error" aria-live="polite"></p>
+  </div>
+</div>
+```
+
+### Save status, failure and lock
+
+A setting saves when you leave the field and says where it has got to on its own row: Saving, Saved, Applies after restart, Saved waiting for a restart. An invalid value fails at its field and nothing is saved; a failed save keeps the value and offers a quiet Try again; a locked setting says why with a lock glyph. Below a container width the control stacks under the label.
+
+Classes: `cinder-duration-field`, `cinder-form-field`, `cinder-form-field__control`, `cinder-form-field__description`, `cinder-form-field__error`, `cinder-form-field__error-body`, `cinder-form-field__error-text`, `cinder-form-field__glyph`, `cinder-form-field__label`, `cinder-form-field__label-row`, `cinder-form-field__managed`, `cinder-icon-sm`, `cinder-input`, `cinder-input-field`, `cinder-input-field__error`, `cinder-input-group`, `cinder-input-group__trailing`, `cinder-input-host`, `cinder-number-input`, `cinder-number-input-field`, `cinder-number-input__adornment`, `cinder-number-input__input`, `cinder-number-input__stepper`, `cinder-setting-row`, `cinder-setting-row__dot`, `cinder-setting-row__field`, `cinder-setting-row__glyph`, `cinder-setting-row__identifier`, `cinder-setting-row__retry`, `cinder-setting-row__status`, `cinder-setting-row__status-line`, `lucide`, `lucide-alert-triangle`, `lucide-icon`, `lucide-loader-2`, `lucide-loader-circle`, `lucide-lock`, `lucide-minus`, `lucide-plus`, `lucide-triangle-alert`.
+
+Modifier classes: `cinder-input-group--trailing`, `cinder-number-input__stepper--decrement`, `cinder-number-input__stepper--increment`, `cinder-setting-row__glyph--spinning`.
+
+Attributes: `data-cinder-error`, `data-cinder-fixed-unit`, `data-cinder-full-width`, `data-cinder-full-width="true"`, `data-cinder-managed`, `data-cinder-size="md"`, `data-cinder-status="saved-restart"`, `data-cinder-status="saving"`, `data-cinder-variant="default"`.
+
+Example `setting-row/states`:
+
+```html
+<div style="display: grid; gap: 1rem; max-inline-size: 44rem;">
+  <div class="cinder-setting-row">
+    <div class="cinder-form-field cinder-setting-row__field">
+      <div class="cinder-form-field__label-row">
+        <label id="row-saving-label" for="row-saving" class="cinder-form-field__label"
+          >Workflow claim renew interval
+        </label>
+        <span class="cinder-setting-row__identifier">engine.workflowClaimRenewInterval</span>
+      </div>
+      <div class="cinder-duration-field" data-cinder-fixed-unit="">
+        <div class="cinder-input-field cinder-number-input-field" data-cinder-full-width="">
+          <div
+            data-cinder-variant="default"
+            class="cinder-form-field cinder-input-field"
+            data-cinder-full-width=""
+          >
+            <div
+              class="cinder-form-field__control cinder-input-group cinder-number-input cinder-input-group--trailing"
+              data-cinder-full-width=""
+              data-trailing=""
+            >
+              <input
+                id="row-saving"
+                type="text"
+                role="spinbutton"
+                inputmode="decimal"
+                aria-valuenow="45"
+                value="45"
+                class="cinder-input cinder-number-input__input"
+                data-cinder-full-width="true"
+                data-cinder-variant="default"
+                data-cinder-size="md"
+                aria-describedby="row-saving-description"
+              />
+              <span class="cinder-input-group__trailing"
+                ><span class="cinder-number-input__adornment" role="presentation">seconds</span>
+                <button
+                  type="button"
+                  class="cinder-number-input__stepper cinder-number-input__stepper--decrement"
+                  aria-label="Decrement by 1"
+                  tabindex="-1"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-minus lucide-icon cinder-icon-sm"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14"></path>
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="cinder-number-input__stepper cinder-number-input__stepper--increment"
+                  aria-label="Increment by 1"
+                  tabindex="-1"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-plus lucide-icon cinder-icon-sm"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14"></path>
+                    <path d="M12 5v14"></path>
+                  </svg></button
+              ></span>
+            </div>
+            <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+      <p id="row-saving-description" class="cinder-form-field__description">
+        How often a worker renews its claim on a running workflow.
+      </p>
+      <div class="cinder-setting-row__status" role="status">
+        <span class="cinder-setting-row__status-line" data-cinder-status="saving"
+          ><svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-loader-circle lucide-loader-2 lucide-icon cinder-setting-row__glyph cinder-setting-row__glyph--spinning"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
+          </svg>
+          Saving…</span
+        >
+      </div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="cinder-setting-row">
+    <div class="cinder-form-field cinder-setting-row__field">
+      <div class="cinder-form-field__label-row">
+        <label id="row-saved-label" for="row-saved" class="cinder-form-field__label"
+          >Max concurrent runs
+        </label>
+        <span class="cinder-setting-row__identifier">engine.maxConcurrentRuns</span>
+      </div>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="row-saved"
+            type="text"
+            value="4"
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+            aria-describedby="row-saved-description"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p id="row-saved-description" class="cinder-form-field__description">
+        The most workflow runs that execute at the same time.
+      </p>
+      <div class="cinder-setting-row__status" role="status">
+        <span class="cinder-setting-row__status-line" data-cinder-status="saved-restart"
+          ><span class="cinder-setting-row__dot" aria-hidden="true"></span> Saved, waiting for a
+          restart</span
+        >
+      </div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="cinder-setting-row">
+    <div class="cinder-form-field cinder-setting-row__field">
+      <div class="cinder-form-field__label-row">
+        <label id="row-invalid-label" for="row-invalid" class="cinder-form-field__label"
+          >Delete after
+        </label>
+        <span class="cinder-setting-row__identifier">retention.runs</span>
+      </div>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div
+          class="cinder-form-field__control cinder-input-host"
+          data-cinder-full-width=""
+          data-invalid=""
+        >
+          <input
+            id="row-invalid"
+            type="text"
+            value="9999"
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+            aria-invalid="true"
+            aria-describedby="row-invalid-description row-invalid-error"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p id="row-invalid-description" class="cinder-form-field__description">
+        How long finished runs are kept.
+      </p>
+      <div class="cinder-setting-row__status" role="status"></div>
+      <p
+        id="row-invalid-error"
+        class="cinder-form-field__error"
+        aria-live="polite"
+        data-cinder-error=""
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-triangle-alert lucide-alert-triangle lucide-icon cinder-form-field__glyph"
+          aria-hidden="true"
+        >
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path>
+          <path d="M12 9v4"></path>
+          <path d="M12 17h.01"></path></svg
+        ><span class="cinder-form-field__error-body"
+          ><span class="cinder-form-field__error-text"
+            >Enter a number from 1 to 3650. Nothing was saved.</span
+          ></span
+        >
+      </p>
+    </div>
+  </div>
+  <div class="cinder-setting-row">
+    <div class="cinder-form-field cinder-setting-row__field">
+      <div class="cinder-form-field__label-row">
+        <label id="row-failed-label" for="row-failed" class="cinder-form-field__label"
+          >Timeout
+        </label>
+        <span class="cinder-setting-row__identifier">example.key</span>
+      </div>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div
+          class="cinder-form-field__control cinder-input-host"
+          data-cinder-full-width=""
+          data-invalid=""
+        >
+          <input
+            id="row-failed"
+            type="text"
+            value="45"
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+            aria-invalid="true"
+            aria-describedby="row-failed-description row-failed-error"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p id="row-failed-description" class="cinder-form-field__description">
+        The change was typed and the field left, but the save didn’t go through.
+      </p>
+      <div class="cinder-setting-row__status" role="status"></div>
+      <p
+        id="row-failed-error"
+        class="cinder-form-field__error"
+        aria-live="polite"
+        data-cinder-error=""
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-triangle-alert lucide-alert-triangle lucide-icon cinder-form-field__glyph"
+          aria-hidden="true"
+        >
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path>
+          <path d="M12 9v4"></path>
+          <path d="M12 17h.01"></path></svg
+        ><span class="cinder-form-field__error-body"
+          ><span class="cinder-form-field__error-text"
+            >Couldn’t save. Your value is still in the field.</span
+          >
+          <button type="button" class="cinder-setting-row__retry">Try again</button></span
+        >
+      </p>
+    </div>
+  </div>
+  <div class="cinder-setting-row">
+    <div class="cinder-form-field cinder-setting-row__field" data-cinder-managed="">
+      <div class="cinder-form-field__label-row">
+        <label id="row-locked-label" for="row-locked" class="cinder-form-field__label"
+          >Storage backend
+        </label>
+        <span class="cinder-setting-row__identifier">storage.backend</span>
+      </div>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="row-locked"
+            type="text"
+            readonly=""
+            value="Postgres"
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+            aria-describedby="row-locked-managed"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p id="row-locked-managed" class="cinder-form-field__managed">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-lock lucide-icon cinder-form-field__glyph"
+          aria-hidden="true"
+        >
+          <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        <span
+          >Locked by your deployment (remote mode). Change it in the deployment’s
+          configuration.</span
+        >
+      </p>
+      <div class="cinder-setting-row__status" role="status"></div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+  </div>
+</div>
+```
+
+### Stretched control, saved status and error
+
+`controlAlign="stretch"` widens the control, `status="saved"` and `status="saved-restart"` set the save status, and `error` sets the error state.
+
+Classes: `cinder-form-field`, `cinder-form-field__error`, `cinder-form-field__error-body`, `cinder-form-field__error-text`, `cinder-form-field__glyph`, `cinder-form-field__label`, `cinder-setting-row`, `cinder-setting-row__dot`, `cinder-setting-row__field`, `cinder-setting-row__glyph`, `cinder-setting-row__status`, `cinder-setting-row__status-line`, `lucide`, `lucide-alert-triangle`, `lucide-check-circle-2`, `lucide-circle-check`, `lucide-icon`, `lucide-triangle-alert`.
+
+Modifier classes: none.
+
+Attributes: `data-cinder-control-align="stretch"`, `data-cinder-error`, `data-cinder-status="saved"`, `data-cinder-status="saved-restart"`.
+
+Example `setting-row/control-align-and-status`:
+
+```html
+<div class="cinder-setting-row" data-cinder-control-align="stretch">
+  <div class="cinder-form-field cinder-setting-row__field">
+    <label id="stretch-label" for="stretch" class="cinder-form-field__label">Name </label>
+    <input id="stretch" />
+    <div class="cinder-setting-row__status" role="status">
+      <span class="cinder-setting-row__status-line" data-cinder-status="saved"
+        ><svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-circle-check lucide-check-circle-2 lucide-icon cinder-setting-row__glyph"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="m16 9-5.5 5.5L8 12"></path>
+        </svg>
+        Saved just now</span
+      >
+    </div>
+    <p class="cinder-form-field__error" aria-live="polite"></p>
+  </div>
+</div>
+<div class="cinder-setting-row">
+  <div class="cinder-form-field cinder-setting-row__field">
+    <label id="restart-label" for="restart" class="cinder-form-field__label">Port </label>
+    <input id="restart" />
+    <div class="cinder-setting-row__status" role="status">
+      <span class="cinder-setting-row__status-line" data-cinder-status="saved-restart"
+        ><span class="cinder-setting-row__dot" aria-hidden="true"></span> Saved, waiting for a
+        restart</span
+      >
+    </div>
+    <p class="cinder-form-field__error" aria-live="polite"></p>
+  </div>
+</div>
+<div class="cinder-setting-row">
+  <div class="cinder-form-field cinder-setting-row__field">
+    <label id="broken-label" for="broken" class="cinder-form-field__label">Email </label>
+    <input id="broken" />
+    <div class="cinder-setting-row__status" role="status"></div>
+    <p id="broken-error" class="cinder-form-field__error" aria-live="polite" data-cinder-error="">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="lucide lucide-triangle-alert lucide-alert-triangle lucide-icon cinder-form-field__glyph"
+        aria-hidden="true"
+      >
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path>
+        <path d="M12 9v4"></path>
+        <path d="M12 17h.01"></path></svg
+      ><span class="cinder-form-field__error-body"
+        ><span class="cinder-form-field__error-text">Enter an email address.</span></span
+      >
+    </p>
   </div>
 </div>
 ```
@@ -327,6 +828,150 @@ Example `docked-action-bar/basic`:
 </div>
 ```
 
+### A decision bar
+
+Deny and Approve keep their compact width and end at the trailing edge, Approve last. The bar is a flush strip with a top border, docked to the bottom of the screen; below 40rem of bar width the pair takes its own row under the consequence line.
+
+Classes: `cinder-button`, `cinder-docked-action-bar`, `cinder-docked-action-bar__actions`, `cinder-docked-action-bar__content`, `cinder-docked-action-bar__row`, `cinder-docked-action-bar__status`, `cinder-stale-region`.
+
+Modifier classes: `button-size-medium`, `button-variant-primary`, `button-variant-secondary`.
+
+Attributes: `data-cinder-hit-target="44"`, `data-cinder-variant="strip"`.
+
+Example `docked-action-bar/decision`:
+
+```html
+<div
+  style="display: flex; flex-direction: column; block-size: 14rem; overflow: auto; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-lg);"
+>
+  <p style="margin: 0; padding: var(--cinder-space-3);">
+    Tool runner asks to run Issue refund. Order 4471, $42.00, arrived damaged.
+  </p>
+  <div
+    class="cinder-docked-action-bar"
+    role="group"
+    aria-label="Decision"
+    data-cinder-variant="strip"
+  >
+    <div class="cinder-stale-region">
+      <div class="cinder-docked-action-bar__row">
+        <div class="cinder-docked-action-bar__content">
+          <span>Refunds $42.00 to the original card. This can’t be undone.</span>
+        </div>
+        <div class="cinder-docked-action-bar__actions">
+          <button
+            type="button"
+            class="cinder-button button-variant-secondary button-size-medium"
+            data-cinder-hit-target="44"
+          >
+            Deny
+          </button>
+          <button
+            type="button"
+            class="cinder-button button-variant-primary button-size-medium"
+            data-cinder-hit-target="44"
+          >
+            Approve
+          </button>
+        </div>
+      </div>
+    </div>
+    <div role="status" class="cinder-docked-action-bar__status"></div>
+  </div>
+</div>
+```
+
+### Off together, with the reason
+
+While the stream is reconnecting the bar is off. Buttons that opt in with mutating stay focusable and are described by the reason, which is drawn under the row and announced politely. The field is read-only and muted, and at phone width the actions wrap instead of overflowing.
+
+Classes: `cinder-button`, `cinder-docked-action-bar`, `cinder-docked-action-bar__actions`, `cinder-docked-action-bar__content`, `cinder-docked-action-bar__reason`, `cinder-docked-action-bar__row`, `cinder-docked-action-bar__status`, `cinder-form-field`, `cinder-form-field__control`, `cinder-form-field__error`, `cinder-form-field__label`, `cinder-input`, `cinder-input-field`, `cinder-input-field__error`, `cinder-input-host`, `cinder-sr-only`, `cinder-stale-region`.
+
+Modifier classes: `button-size-medium`, `button-variant-ghost`, `button-variant-secondary`.
+
+Attributes: `data-cinder-full-width`, `data-cinder-full-width="true"`, `data-cinder-hit-target="44"`, `data-cinder-off`, `data-cinder-size="md"`, `data-cinder-stale`, `data-cinder-variant="card"`, `data-cinder-variant="default"`.
+
+Example `docked-action-bar/off`:
+
+```html
+<div style="display: flex; flex-direction: column; gap: var(--cinder-space-3);">
+  <div
+    class="cinder-docked-action-bar"
+    role="group"
+    aria-label="Run actions"
+    data-cinder-variant="card"
+    data-cinder-off=""
+  >
+    <div class="cinder-stale-region" data-cinder-stale="">
+      <div class="cinder-docked-action-bar__row">
+        <div class="cinder-docked-action-bar__content">
+          <div
+            data-cinder-variant="default"
+            class="cinder-form-field cinder-input-field"
+            data-cinder-full-width=""
+          >
+            <label
+              id="run-context-off-label"
+              for="run-context-off"
+              class="cinder-form-field__label cinder-sr-only"
+              >Add context
+            </label>
+            <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+              <input
+                id="run-context-off"
+                type="text"
+                placeholder="Add context the agent will see on its next step"
+                readonly=""
+                value=""
+                class="cinder-input"
+                data-cinder-full-width="true"
+                data-cinder-variant="default"
+                data-cinder-size="md"
+              />
+            </div>
+            <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="cinder-docked-action-bar__actions">
+          <button
+            type="button"
+            class="cinder-button button-variant-secondary button-size-medium"
+            data-cinder-hit-target="44"
+            aria-disabled="true"
+            aria-describedby="s1"
+          >
+            Send a message
+          </button>
+          <button
+            type="button"
+            class="cinder-button button-variant-secondary button-size-medium"
+            data-cinder-hit-target="44"
+            aria-disabled="true"
+            aria-describedby="s1"
+          >
+            Cancel run
+          </button>
+        </div>
+      </div>
+    </div>
+    <div role="status" class="cinder-docked-action-bar__status">
+      <p id="s1" class="cinder-docked-action-bar__reason">
+        Reconnecting… Send a message and Cancel run are off until the connection is back.
+      </p>
+    </div>
+  </div>
+  <div>
+    <button
+      type="button"
+      class="cinder-button button-variant-ghost button-size-medium"
+      data-cinder-hit-target="44"
+    >
+      Reconnect
+    </button>
+  </div>
+</div>
+```
+
 ## SegmentedControl
 
 ### Basic segmented control
@@ -394,6 +1039,747 @@ Example `segmented-control/basic`:
 </div>
 ```
 
+### Navigation route filters
+
+Use the navigation variant with linked segments when each option should update the URL.
+
+Classes: `cinder-segmented-control`, `cinder-segmented-control-container`, `cinder-segmented-control-label`, `cinder-segmented-control-option`.
+
+Modifier classes: none.
+
+Attributes: `data-cinder-current`, `data-cinder-orientation="horizontal"`, `data-cinder-segment-value="/costs?source=actual"`, `data-cinder-segment-value="/costs?source=blended"`, `data-cinder-segment-value="/costs?source=forecast"`, `data-cinder-selection-mode="single"`, `data-cinder-size="md"`, `data-cinder-spacing="default"`, `data-cinder-variant="navigation"`.
+
+Example `segmented-control/navigation`:
+
+```html
+<div class="cinder-segmented-control-container">
+  <span id="cost-source-filter-label" class="cinder-segmented-control-label">Cost source</span>
+  <nav
+    id="cost-source-filter"
+    role="navigation"
+    aria-labelledby="cost-source-filter-label"
+    data-cinder-orientation="horizontal"
+    data-cinder-size="md"
+    data-cinder-spacing="default"
+    data-cinder-selection-mode="single"
+    data-cinder-variant="navigation"
+    class="cinder-segmented-control"
+  >
+    <a
+      href="/costs?source=actual"
+      data-cinder-segment-value="/costs?source=actual"
+      aria-current="page"
+      class="cinder-segmented-control-option"
+      data-cinder-current=""
+    >
+      Actual </a
+    ><a
+      href="/costs?source=forecast"
+      data-cinder-segment-value="/costs?source=forecast"
+      class="cinder-segmented-control-option"
+    >
+      Forecast </a
+    ><a
+      href="/costs?source=blended"
+      data-cinder-segment-value="/costs?source=blended"
+      class="cinder-segmented-control-option"
+    >
+      Blended
+    </a>
+  </nav>
+</div>
+```
+
+### Tablist variant
+
+The `variant="tablist"` treatment for picker-shaped controls that switch between externally owned panels. Unlike the default radiogroup, the tablist has no enclosing surface and marks the selected tab with an accent underline (horizontal) or inline-start bar (vertical). Each tab wires `aria-controls` to a panel rendered elsewhere in the layout. See documentation/decisions/segmented-control-tablist-variant.md.
+
+Classes: `cinder-segmented-control`, `cinder-segmented-control-container`, `cinder-segmented-control-label`, `cinder-segmented-control-option`.
+
+Modifier classes: none.
+
+Attributes: `data-cinder-orientation="horizontal"`, `data-cinder-orientation="vertical"`, `data-cinder-segment-value="diff"`, `data-cinder-segment-value="editor"`, `data-cinder-segment-value="summary"`, `data-cinder-selected`, `data-cinder-selection-mode="single"`, `data-cinder-size="md"`, `data-cinder-spacing="default"`, `data-cinder-variant="tablist"`.
+
+Example `segmented-control/tablist`:
+
+```html
+<div style="display: grid; gap: 1.5rem; justify-items: start;">
+  <div style="display: grid; gap: 0.75rem; justify-items: start; width: 100%;">
+    <div class="cinder-segmented-control-container">
+      <span id="segmented-tablist-horizontal-label" class="cinder-segmented-control-label"
+        >Review view</span
+      >
+      <div
+        id="segmented-tablist-horizontal"
+        role="tablist"
+        aria-labelledby="segmented-tablist-horizontal-label"
+        aria-orientation="horizontal"
+        data-cinder-orientation="horizontal"
+        data-cinder-size="md"
+        data-cinder-spacing="default"
+        data-cinder-selection-mode="single"
+        data-cinder-variant="tablist"
+        class="cinder-segmented-control"
+      >
+        <button
+          id="segmented-tablist-editor-tab"
+          type="button"
+          role="tab"
+          data-cinder-segment-value="editor"
+          aria-selected="true"
+          aria-controls="segmented-tablist-editor-panel"
+          tabindex="-1"
+          class="cinder-segmented-control-option"
+          data-cinder-selected=""
+        >
+          Editor</button
+        ><button
+          id="segmented-tablist-diff-tab"
+          type="button"
+          role="tab"
+          data-cinder-segment-value="diff"
+          aria-selected="false"
+          aria-controls="segmented-tablist-diff-panel"
+          tabindex="-1"
+          class="cinder-segmented-control-option"
+        >
+          Diff</button
+        ><button
+          id="segmented-tablist-summary-tab"
+          type="button"
+          role="tab"
+          data-cinder-segment-value="summary"
+          aria-selected="false"
+          aria-controls="segmented-tablist-summary-panel"
+          tabindex="-1"
+          class="cinder-segmented-control-option"
+        >
+          Summary
+        </button>
+      </div>
+    </div>
+    <div
+      id="segmented-tablist-editor-panel"
+      role="tabpanel"
+      aria-labelledby="segmented-tablist-editor-tab"
+      style="color: var(--cinder-text-muted);"
+    >
+      Editor panel — edit the document here.
+    </div>
+    <div
+      id="segmented-tablist-diff-panel"
+      role="tabpanel"
+      aria-labelledby="segmented-tablist-diff-tab"
+      hidden=""
+      style="color: var(--cinder-text-muted);"
+    >
+      Diff panel — review the changes side by side.
+    </div>
+    <div
+      id="segmented-tablist-summary-panel"
+      role="tabpanel"
+      aria-labelledby="segmented-tablist-summary-tab"
+      hidden=""
+      style="color: var(--cinder-text-muted);"
+    >
+      Summary panel — the high-level overview.
+    </div>
+  </div>
+  <div style="display: grid; gap: 0.75rem; justify-items: start; width: 100%;">
+    <div class="cinder-segmented-control-container">
+      <span id="segmented-tablist-vertical-label" class="cinder-segmented-control-label"
+        >Review view (vertical)</span
+      >
+      <div
+        id="segmented-tablist-vertical"
+        role="tablist"
+        aria-labelledby="segmented-tablist-vertical-label"
+        aria-orientation="vertical"
+        data-cinder-orientation="vertical"
+        data-cinder-size="md"
+        data-cinder-spacing="default"
+        data-cinder-selection-mode="single"
+        data-cinder-variant="tablist"
+        class="cinder-segmented-control"
+      >
+        <button
+          id="segmented-tablist-v-editor-tab"
+          type="button"
+          role="tab"
+          data-cinder-segment-value="editor"
+          aria-selected="true"
+          aria-controls="segmented-tablist-v-editor-panel"
+          tabindex="-1"
+          class="cinder-segmented-control-option"
+          data-cinder-selected=""
+        >
+          Editor</button
+        ><button
+          id="segmented-tablist-v-diff-tab"
+          type="button"
+          role="tab"
+          data-cinder-segment-value="diff"
+          aria-selected="false"
+          aria-controls="segmented-tablist-v-diff-panel"
+          tabindex="-1"
+          class="cinder-segmented-control-option"
+        >
+          Diff</button
+        ><button
+          id="segmented-tablist-v-summary-tab"
+          type="button"
+          role="tab"
+          data-cinder-segment-value="summary"
+          aria-selected="false"
+          aria-controls="segmented-tablist-v-summary-panel"
+          tabindex="-1"
+          class="cinder-segmented-control-option"
+        >
+          Summary
+        </button>
+      </div>
+    </div>
+    <div
+      id="segmented-tablist-v-editor-panel"
+      role="tabpanel"
+      aria-labelledby="segmented-tablist-v-editor-tab"
+      style="color: var(--cinder-text-muted);"
+    >
+      Editor panel — edit the document here.
+    </div>
+    <div
+      id="segmented-tablist-v-diff-panel"
+      role="tabpanel"
+      aria-labelledby="segmented-tablist-v-diff-tab"
+      hidden=""
+      style="color: var(--cinder-text-muted);"
+    >
+      Diff panel — review the changes side by side.
+    </div>
+    <div
+      id="segmented-tablist-v-summary-panel"
+      role="tabpanel"
+      aria-labelledby="segmented-tablist-v-summary-tab"
+      hidden=""
+      style="color: var(--cinder-text-muted);"
+    >
+      Summary panel — the high-level overview.
+    </div>
+  </div>
+</div>
+```
+
+### Sizing — size vs. toolbar density
+
+Compares the three sizes (sm/md/lg) against `density="toolbar"`. Toolbar density resolves to the same compact visual size as `size="sm"` and ignores any explicit `size` value, so the toolbar-with-md and toolbar-with-lg controls render identically to the toolbar-without-size control and to `size="sm"`.
+
+Classes: `cinder-segmented-control`, `cinder-segmented-control-container`, `cinder-segmented-control-label`, `cinder-segmented-control-option`.
+
+Modifier classes: none.
+
+Attributes: `data-cinder-density="toolbar"`, `data-cinder-orientation="horizontal"`, `data-cinder-segment-value="diff"`, `data-cinder-segment-value="rendered"`, `data-cinder-segment-value="source"`, `data-cinder-selected`, `data-cinder-selection-mode="single"`, `data-cinder-size="lg"`, `data-cinder-size="md"`, `data-cinder-size="sm"`, `data-cinder-spacing="default"`, `data-cinder-variant="radiogroup"`.
+
+Example `segmented-control/sizing`:
+
+```html
+<div style="display: grid; gap: 1rem; justify-items: start;">
+  <div class="cinder-segmented-control-container">
+    <span id="segmented-sizing-sm-label" class="cinder-segmented-control-label">size=sm</span>
+    <div
+      id="segmented-sizing-sm"
+      role="radiogroup"
+      aria-labelledby="segmented-sizing-sm-label"
+      aria-orientation="horizontal"
+      data-cinder-orientation="horizontal"
+      data-cinder-size="sm"
+      data-cinder-spacing="default"
+      data-cinder-selection-mode="single"
+      data-cinder-variant="radiogroup"
+      class="cinder-segmented-control"
+    >
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="source"
+        aria-checked="false"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Source
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="rendered"
+        aria-checked="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+        data-cinder-selected=""
+      >
+        Rendered
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="diff"
+        aria-checked="false"
+        aria-disabled="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Diff
+      </button>
+    </div>
+  </div>
+  <div class="cinder-segmented-control-container">
+    <span id="segmented-sizing-md-label" class="cinder-segmented-control-label"
+      >size=md (default)</span
+    >
+    <div
+      id="segmented-sizing-md"
+      role="radiogroup"
+      aria-labelledby="segmented-sizing-md-label"
+      aria-orientation="horizontal"
+      data-cinder-orientation="horizontal"
+      data-cinder-size="md"
+      data-cinder-spacing="default"
+      data-cinder-selection-mode="single"
+      data-cinder-variant="radiogroup"
+      class="cinder-segmented-control"
+    >
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="source"
+        aria-checked="false"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Source
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="rendered"
+        aria-checked="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+        data-cinder-selected=""
+      >
+        Rendered
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="diff"
+        aria-checked="false"
+        aria-disabled="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Diff
+      </button>
+    </div>
+  </div>
+  <div class="cinder-segmented-control-container">
+    <span id="segmented-sizing-lg-label" class="cinder-segmented-control-label">size=lg</span>
+    <div
+      id="segmented-sizing-lg"
+      role="radiogroup"
+      aria-labelledby="segmented-sizing-lg-label"
+      aria-orientation="horizontal"
+      data-cinder-orientation="horizontal"
+      data-cinder-size="lg"
+      data-cinder-spacing="default"
+      data-cinder-selection-mode="single"
+      data-cinder-variant="radiogroup"
+      class="cinder-segmented-control"
+    >
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="source"
+        aria-checked="false"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Source
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="rendered"
+        aria-checked="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+        data-cinder-selected=""
+      >
+        Rendered
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="diff"
+        aria-checked="false"
+        aria-disabled="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Diff
+      </button>
+    </div>
+  </div>
+  <div class="cinder-segmented-control-container">
+    <span id="segmented-sizing-toolbar-label" class="cinder-segmented-control-label"
+      >density=toolbar (no size)</span
+    >
+    <div
+      id="segmented-sizing-toolbar"
+      role="radiogroup"
+      aria-labelledby="segmented-sizing-toolbar-label"
+      aria-orientation="horizontal"
+      data-cinder-orientation="horizontal"
+      data-cinder-size="sm"
+      data-cinder-density="toolbar"
+      data-cinder-spacing="default"
+      data-cinder-selection-mode="single"
+      data-cinder-variant="radiogroup"
+      class="cinder-segmented-control"
+    >
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="source"
+        aria-checked="false"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Source
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="rendered"
+        aria-checked="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+        data-cinder-selected=""
+      >
+        Rendered
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="diff"
+        aria-checked="false"
+        aria-disabled="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Diff
+      </button>
+    </div>
+  </div>
+  <div class="cinder-segmented-control-container">
+    <span id="segmented-sizing-toolbar-md-label" class="cinder-segmented-control-label"
+      >density=toolbar + size=md (size is ignored)</span
+    >
+    <div
+      id="segmented-sizing-toolbar-md"
+      role="radiogroup"
+      aria-labelledby="segmented-sizing-toolbar-md-label"
+      aria-orientation="horizontal"
+      data-cinder-orientation="horizontal"
+      data-cinder-size="sm"
+      data-cinder-density="toolbar"
+      data-cinder-spacing="default"
+      data-cinder-selection-mode="single"
+      data-cinder-variant="radiogroup"
+      class="cinder-segmented-control"
+    >
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="source"
+        aria-checked="false"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Source
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="rendered"
+        aria-checked="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+        data-cinder-selected=""
+      >
+        Rendered
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="diff"
+        aria-checked="false"
+        aria-disabled="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Diff
+      </button>
+    </div>
+  </div>
+  <div class="cinder-segmented-control-container">
+    <span id="segmented-sizing-toolbar-lg-label" class="cinder-segmented-control-label"
+      >density=toolbar + size=lg (size is ignored)</span
+    >
+    <div
+      id="segmented-sizing-toolbar-lg"
+      role="radiogroup"
+      aria-labelledby="segmented-sizing-toolbar-lg-label"
+      aria-orientation="horizontal"
+      data-cinder-orientation="horizontal"
+      data-cinder-size="sm"
+      data-cinder-density="toolbar"
+      data-cinder-spacing="default"
+      data-cinder-selection-mode="single"
+      data-cinder-variant="radiogroup"
+      class="cinder-segmented-control"
+    >
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="source"
+        aria-checked="false"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Source
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="rendered"
+        aria-checked="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+        data-cinder-selected=""
+      >
+        Rendered
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-cinder-segment-value="diff"
+        aria-checked="false"
+        aria-disabled="true"
+        tabindex="-1"
+        class="cinder-segmented-control-option"
+      >
+        Diff
+      </button>
+    </div>
+  </div>
+</div>
+```
+
+### Compact spacing for short tabs
+
+`spacing="compact"` pads each attached option 8px inline instead of 12px, so six short tabs fit one phone row in a toolbar-density navigation control.
+
+Classes: `cinder-segmented-control`, `cinder-segmented-control-container`, `cinder-segmented-control-label`, `cinder-segmented-control-option`.
+
+Modifier classes: none.
+
+Attributes: `data-cinder-current`, `data-cinder-density="toolbar"`, `data-cinder-orientation="horizontal"`, `data-cinder-segment-value="#actions"`, `data-cinder-segment-value="#failure"`, `data-cinder-segment-value="#history"`, `data-cinder-segment-value="#messages"`, `data-cinder-segment-value="#now"`, `data-cinder-segment-value="#payloads"`, `data-cinder-selection-mode="single"`, `data-cinder-size="sm"`, `data-cinder-spacing="compact"`, `data-cinder-variant="navigation"`.
+
+Example `segmented-control/compact-spacing`:
+
+```html
+<div class="cinder-segmented-control-container">
+  <span id="run-sections-label" class="cinder-segmented-control-label">Run sections</span>
+  <nav
+    id="run-sections"
+    role="navigation"
+    aria-labelledby="run-sections-label"
+    data-cinder-orientation="horizontal"
+    data-cinder-size="sm"
+    data-cinder-density="toolbar"
+    data-cinder-spacing="compact"
+    data-cinder-selection-mode="single"
+    data-cinder-variant="navigation"
+    class="cinder-segmented-control"
+  >
+    <a
+      href="#now"
+      data-cinder-segment-value="#now"
+      aria-current="page"
+      class="cinder-segmented-control-option"
+      data-cinder-current=""
+    >
+      Now </a
+    ><a
+      href="#history"
+      data-cinder-segment-value="#history"
+      class="cinder-segmented-control-option"
+    >
+      History </a
+    ><a
+      href="#failure"
+      data-cinder-segment-value="#failure"
+      class="cinder-segmented-control-option"
+    >
+      Failure </a
+    ><a
+      href="#messages"
+      data-cinder-segment-value="#messages"
+      class="cinder-segmented-control-option"
+    >
+      Messages </a
+    ><a
+      href="#payloads"
+      data-cinder-segment-value="#payloads"
+      class="cinder-segmented-control-option"
+    >
+      Payloads </a
+    ><a
+      href="#actions"
+      data-cinder-segment-value="#actions"
+      class="cinder-segmented-control-option"
+    >
+      Actions
+    </a>
+  </nav>
+</div>
+```
+
+### Vertical, full-width, stacked and detached controls
+
+`orientation="vertical"`, `fullWidth`, `detached` and `size="lg"` set the layout modifiers.
+
+Classes: `cinder-segmented-control`, `cinder-segmented-control-container`, `cinder-segmented-control-label`, `cinder-segmented-control-option`.
+
+Modifier classes: none.
+
+Attributes: `data-cinder-detached`, `data-cinder-full-width`, `data-cinder-orientation="horizontal"`, `data-cinder-orientation="vertical"`, `data-cinder-segment-value="a"`, `data-cinder-segment-value="b"`, `data-cinder-selection-mode="single"`, `data-cinder-size="lg"`, `data-cinder-size="md"`, `data-cinder-spacing="default"`, `data-cinder-variant="radiogroup"`.
+
+Example `segmented-control/layout-modifiers`:
+
+```html
+<div class="cinder-segmented-control-container">
+  <span id="vertical-label" class="cinder-segmented-control-label">Vertical</span>
+  <div
+    id="vertical"
+    role="radiogroup"
+    aria-labelledby="vertical-label"
+    aria-orientation="vertical"
+    data-cinder-orientation="vertical"
+    data-cinder-size="lg"
+    data-cinder-spacing="default"
+    data-cinder-selection-mode="single"
+    data-cinder-variant="radiogroup"
+    class="cinder-segmented-control"
+  >
+    <button
+      type="button"
+      role="radio"
+      data-cinder-segment-value="a"
+      aria-checked="false"
+      tabindex="-1"
+      class="cinder-segmented-control-option"
+    >
+      A
+    </button>
+    <button
+      type="button"
+      role="radio"
+      data-cinder-segment-value="b"
+      aria-checked="false"
+      tabindex="-1"
+      class="cinder-segmented-control-option"
+    >
+      B
+    </button>
+  </div>
+</div>
+<div class="cinder-segmented-control-container">
+  <span id="wide-label" class="cinder-segmented-control-label">Full width</span>
+  <div
+    id="wide"
+    role="radiogroup"
+    aria-labelledby="wide-label"
+    aria-orientation="horizontal"
+    data-cinder-orientation="horizontal"
+    data-cinder-size="md"
+    data-cinder-spacing="default"
+    data-cinder-selection-mode="single"
+    data-cinder-full-width=""
+    data-cinder-variant="radiogroup"
+    class="cinder-segmented-control"
+  >
+    <button
+      type="button"
+      role="radio"
+      data-cinder-segment-value="a"
+      aria-checked="false"
+      tabindex="-1"
+      class="cinder-segmented-control-option"
+    >
+      A
+    </button>
+    <button
+      type="button"
+      role="radio"
+      data-cinder-segment-value="b"
+      aria-checked="false"
+      tabindex="-1"
+      class="cinder-segmented-control-option"
+    >
+      B
+    </button>
+  </div>
+</div>
+<div class="cinder-segmented-control-container">
+  <span id="apart-label" class="cinder-segmented-control-label">Detached</span>
+  <div
+    id="apart"
+    role="radiogroup"
+    aria-labelledby="apart-label"
+    aria-orientation="horizontal"
+    data-cinder-orientation="horizontal"
+    data-cinder-size="md"
+    data-cinder-spacing="default"
+    data-cinder-selection-mode="single"
+    data-cinder-detached=""
+    data-cinder-variant="radiogroup"
+    class="cinder-segmented-control"
+  >
+    <button
+      type="button"
+      role="radio"
+      data-cinder-segment-value="a"
+      aria-checked="false"
+      tabindex="-1"
+      class="cinder-segmented-control-option"
+    >
+      A
+    </button>
+    <button
+      type="button"
+      role="radio"
+      data-cinder-segment-value="b"
+      aria-checked="false"
+      tabindex="-1"
+      class="cinder-segmented-control-option"
+    >
+      B
+    </button>
+  </div>
+</div>
+```
+
 ## FormActions
 
 ### Save bar with unsaved changes and a failed save
@@ -447,6 +1833,325 @@ Example `form-actions/basic`:
     <div class="cinder-form-actions__row">
       <div class="cinder-form-actions__summary" role="status">
         Saving raises the policy revision.
+      </div>
+      <div class="cinder-form-actions__end">
+        <button
+          type="button"
+          class="cinder-button button-variant-secondary button-size-medium"
+          data-cinder-hit-target="44"
+        >
+          Reset to default
+        </button>
+        <button
+          type="submit"
+          class="cinder-button button-variant-primary button-size-medium"
+          data-cinder-hit-target="44"
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  </div>
+</form>
+```
+
+### Sticky bar on a long form
+
+sticky keeps the bar at the bottom of the nearest scrolling container, so the only Save is in reach however long the form gets: the summary "Not saved yet", then Cancel, then Save.
+
+Classes: `cinder-button`, `cinder-form`, `cinder-form-actions`, `cinder-form-actions__end`, `cinder-form-actions__row`, `cinder-form-actions__summary`, `cinder-form-field`, `cinder-form-field__control`, `cinder-form-field__error`, `cinder-form-field__label`, `cinder-input`, `cinder-input-field`, `cinder-input-field__error`, `cinder-input-host`.
+
+Modifier classes: `button-size-medium`, `button-variant-primary`, `button-variant-secondary`.
+
+Attributes: `data-cinder-full-width`, `data-cinder-full-width="true"`, `data-cinder-hit-target="44"`, `data-cinder-size="md"`, `data-cinder-sticky`, `data-cinder-variant="default"`.
+
+Example `form-actions/sticky`:
+
+```html
+<div style="max-block-size: 20rem; overflow: auto; border: 1px solid var(--cinder-border);">
+  <form novalidate="" class="cinder-form">
+    <div class="cinder-form-field">
+      <label id="sticky-name-label" for="sticky-name" class="cinder-form-field__label">Name </label>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="sticky-name"
+            type="text"
+            value=""
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+    <div class="cinder-form-field">
+      <label id="sticky-description-label" for="sticky-description" class="cinder-form-field__label"
+        >Description
+      </label>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="sticky-description"
+            type="text"
+            value=""
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+    <div class="cinder-form-field">
+      <label id="sticky-model-label" for="sticky-model" class="cinder-form-field__label"
+        >Model
+      </label>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="sticky-model"
+            type="text"
+            value=""
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+    <div class="cinder-form-field">
+      <label
+        id="sticky-instructions-label"
+        for="sticky-instructions"
+        class="cinder-form-field__label"
+        >Instructions
+      </label>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="sticky-instructions"
+            type="text"
+            value=""
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+    <div class="cinder-form-field">
+      <label id="sticky-tools-label" for="sticky-tools" class="cinder-form-field__label"
+        >Tools
+      </label>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="sticky-tools"
+            type="text"
+            value=""
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+    <div class="cinder-form-field">
+      <label id="sticky-skills-label" for="sticky-skills" class="cinder-form-field__label"
+        >Skills
+      </label>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="sticky-skills"
+            type="text"
+            value=""
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+    <div class="cinder-form-field">
+      <label id="sticky-memory-label" for="sticky-memory" class="cinder-form-field__label"
+        >Memory
+      </label>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="sticky-memory"
+            type="text"
+            value=""
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+    <div class="cinder-form-field">
+      <label id="sticky-schedule-label" for="sticky-schedule" class="cinder-form-field__label"
+        >Schedule
+      </label>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="sticky-schedule"
+            type="text"
+            value=""
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      </div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
+    </div>
+    <div class="cinder-form-actions" role="group" aria-label="New agent" data-cinder-sticky="">
+      <div class="cinder-form-actions__row">
+        <div class="cinder-form-actions__summary" role="status">Not saved yet</div>
+        <div class="cinder-form-actions__end">
+          <button
+            type="button"
+            class="cinder-button button-variant-secondary button-size-medium"
+            data-cinder-hit-target="44"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="cinder-button button-variant-primary button-size-medium"
+            data-cinder-hit-target="44"
+          >
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+```
+
+### A failed save
+
+A failed save draws a danger alert above the buttons. The choices stay as ticked, and Save keeps its label as the retry beside Reset to default.
+
+Classes: `cinder-_status-surface`, `cinder-_status-surface-border`, `cinder-alert`, `cinder-alert__content`, `cinder-button`, `cinder-checkbox`, `cinder-checkbox-field`, `cinder-checkbox-field__control`, `cinder-checkbox-field__indicator`, `cinder-checkbox-row`, `cinder-form`, `cinder-form-actions`, `cinder-form-actions__changes`, `cinder-form-actions__end`, `cinder-form-actions__error`, `cinder-form-actions__row`, `cinder-form-actions__summary`, `cinder-form-field`, `cinder-form-field__error`, `cinder-form-field__label`.
+
+Modifier classes: `button-size-medium`, `button-variant-primary`, `button-variant-secondary`.
+
+Attributes: `data-cinder-checkbox-indicator-shell`, `data-cinder-hit-target="44"`, `data-cinder-variant="danger"`.
+
+Example `form-actions/save-failed`:
+
+```html
+<form novalidate="" class="cinder-form">
+  <div class="cinder-form-field cinder-checkbox-field">
+    <label id="failed-opus-label" for="failed-opus" class="cinder-form-field__label"
+      >Claude Opus 5.5
+    </label>
+    <div class="cinder-checkbox-row">
+      <span class="cinder-checkbox-field__control" data-cinder-checkbox-indicator-shell=""
+        ><input id="failed-opus" type="checkbox" checked="" class="cinder-checkbox" />
+        <span class="cinder-checkbox-field__indicator" aria-hidden="true"></span
+      ></span>
+    </div>
+    <p class="cinder-form-field__error" aria-live="polite"></p>
+  </div>
+  <div class="cinder-form-field cinder-checkbox-field">
+    <label id="failed-sonnet-label" for="failed-sonnet" class="cinder-form-field__label"
+      >Claude Sonnet 5.5
+    </label>
+    <div class="cinder-checkbox-row">
+      <span class="cinder-checkbox-field__control" data-cinder-checkbox-indicator-shell=""
+        ><input id="failed-sonnet" type="checkbox" checked="" class="cinder-checkbox" />
+        <span class="cinder-checkbox-field__indicator" aria-hidden="true"></span
+      ></span>
+    </div>
+    <p class="cinder-form-field__error" aria-live="polite"></p>
+  </div>
+  <div class="cinder-form-field cinder-checkbox-field">
+    <label id="failed-haiku-label" for="failed-haiku" class="cinder-form-field__label"
+      >Claude Haiku 5
+    </label>
+    <div class="cinder-checkbox-row">
+      <span class="cinder-checkbox-field__control" data-cinder-checkbox-indicator-shell=""
+        ><input id="failed-haiku" type="checkbox" class="cinder-checkbox" />
+        <span class="cinder-checkbox-field__indicator" aria-hidden="true"></span
+      ></span>
+    </div>
+    <p class="cinder-form-field__error" aria-live="polite"></p>
+  </div>
+  <div class="cinder-form-actions" role="group" aria-label="Form actions">
+    <div
+      class="cinder-alert cinder-_status-surface cinder-_status-surface-border cinder-form-actions__error"
+      data-cinder-variant="danger"
+      role="alert"
+    >
+      <div class="cinder-alert__content">
+        <strong>Couldn’t save.</strong> Interborough didn’t answer. Your choices are still here.
+      </div>
+    </div>
+    <div class="cinder-form-actions__row">
+      <div class="cinder-form-actions__summary" role="status">
+        <span class="cinder-form-actions__changes">2 unsaved changes</span
+        ><span aria-hidden="true">,</span> Saving raises the policy revision.
       </div>
       <div class="cinder-form-actions__end">
         <button

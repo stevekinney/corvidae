@@ -22,12 +22,96 @@ export const markupReferenceComponents: ReadonlyArray<{
   component: string;
   name: string;
   examples: readonly string[];
+  /** Examples written here for modifiers no documentation example exercises. */
+  additional?: ReadonlyArray<{ id: string; title: string; description: string; code: string }>;
 }> = [
-  { component: 'description-list', name: 'DescriptionList', examples: ['basic', 'variants'] },
-  { component: 'setting-row', name: 'SettingRow', examples: ['basic'] },
-  { component: 'docked-action-bar', name: 'DockedActionBar', examples: ['basic'] },
-  { component: 'segmented-control', name: 'SegmentedControl', examples: ['basic'] },
-  { component: 'form-actions', name: 'FormActions', examples: ['basic'] },
+  {
+    component: 'description-list',
+    name: 'DescriptionList',
+    examples: ['basic', 'variants'],
+    additional: [
+      {
+        id: 'layout-modifiers',
+        title: 'Framed, linked, side-by-side and stacked lists',
+        description:
+          'The layout flags: `framed` draws a border, a row `href` makes the term a link, `sideBySide` puts term and definition on one line, and `stack` stacks them.',
+        code: `<script lang="ts">
+  import { DescriptionList } from '@lostgradient/cinder';
+
+  const items = [{ term: 'Name', definition: 'Cinder' }];
+</script>
+
+<DescriptionList {items} framed />
+<DescriptionList items={[{ term: 'Repository', definition: 'corvidae', href: '/repository' }]} />
+<DescriptionList {items} sideBySide />
+<DescriptionList {items} stack />
+`,
+      },
+    ],
+  },
+  {
+    component: 'setting-row',
+    name: 'SettingRow',
+    examples: ['basic', 'states'],
+    additional: [
+      {
+        id: 'control-align-and-status',
+        title: 'Stretched control, saved status and error',
+        description:
+          '`controlAlign="stretch"` widens the control, `status="saved"` and `status="saved-restart"` set the save status, and `error` sets the error state.',
+        code: `<script lang="ts">
+  import { SettingRow } from '@lostgradient/cinder';
+</script>
+
+<SettingRow id="stretch" label="Name" controlAlign="stretch" status="saved">
+  {#snippet control()}<input id="stretch" />{/snippet}
+</SettingRow>
+<SettingRow id="restart" label="Port" status="saved-restart">
+  {#snippet control()}<input id="restart" />{/snippet}
+</SettingRow>
+<SettingRow id="broken" label="Email" error="Enter an email address.">
+  {#snippet control()}<input id="broken" />{/snippet}
+</SettingRow>
+`,
+      },
+    ],
+  },
+  {
+    component: 'docked-action-bar',
+    name: 'DockedActionBar',
+    examples: ['basic', 'decision', 'off'],
+  },
+  {
+    component: 'segmented-control',
+    name: 'SegmentedControl',
+    examples: ['basic', 'navigation', 'tablist', 'sizing', 'compact-spacing'],
+    additional: [
+      {
+        id: 'layout-modifiers',
+        title: 'Vertical, full-width, stacked and detached controls',
+        description:
+          '`orientation="vertical"`, `fullWidth`, `detached` and `size="lg"` set the layout modifiers.',
+        code: `<script lang="ts">
+  import { Segment, SegmentedControl } from '@lostgradient/cinder';
+</script>
+
+<SegmentedControl id="vertical" label="Vertical" orientation="vertical" size="lg">
+  <Segment value="a">A</Segment>
+  <Segment value="b">B</Segment>
+</SegmentedControl>
+<SegmentedControl id="wide" label="Full width" fullWidth>
+  <Segment value="a">A</Segment>
+  <Segment value="b">B</Segment>
+</SegmentedControl>
+<SegmentedControl id="apart" label="Detached" detached overflow="select">
+  <Segment value="a">A</Segment>
+  <Segment value="b">B</Segment>
+</SegmentedControl>
+`,
+      },
+    ],
+  },
+  { component: 'form-actions', name: 'FormActions', examples: ['basic', 'sticky', 'save-failed'] },
   { component: 'empty-state', name: 'EmptyState', examples: ['basic', 'with-icon'] },
   { component: 'action-row', name: 'ActionRow', examples: ['basic'] },
   { component: 'card', name: 'Card', examples: ['basic', 'with-header-and-footer', 'edge'] },
@@ -112,7 +196,7 @@ export async function renderMarkupReference(): Promise<string> {
 
 async function renderAll(): Promise<string> {
   const entriesByComponent = new Map<string, Map<string, ExampleEntry>>();
-  for (const { component, examples } of markupReferenceComponents) {
+  for (const { component, examples, additional } of markupReferenceComponents) {
     const entries = await exampleEntries(component);
     entriesByComponent.set(component, entries);
     for (const id of examples) {
@@ -120,9 +204,15 @@ async function renderAll(): Promise<string> {
       if (entry === undefined) throw new Error(`${component} has no example "${id}"`);
       await writeFile(examplePath(component, id), entry.code);
     }
+    for (const entry of additional ?? []) {
+      entries.set(entry.id, entry);
+      await writeFile(examplePath(component, entry.id), entry.code);
+    }
   }
-  const paths = markupReferenceComponents.flatMap(({ component, examples }) =>
-    examples.map((id) => examplePath(component, id)),
+  const paths = markupReferenceComponents.flatMap(({ component, examples, additional }) =>
+    [...examples, ...(additional ?? []).map(({ id }) => id)].map((id) =>
+      examplePath(component, id),
+    ),
   );
   await prepareSvelteServerSources(paths, { conditions: ['svelte'] });
 
@@ -136,10 +226,10 @@ async function renderAll(): Promise<string> {
     ].join('\n\n'),
   ];
 
-  for (const { component, name, examples } of markupReferenceComponents) {
+  for (const { component, name, examples, additional } of markupReferenceComponents) {
     const entries = entriesByComponent.get(component)!;
     sections.push(`## ${name}`);
-    for (const id of examples) {
+    for (const id of [...examples, ...(additional ?? []).map((entry) => entry.id)]) {
       const entry = entries.get(id);
       if (entry === undefined) throw new Error(`${component} has no example "${id}"`);
       const html = await renderExample(component, id);
