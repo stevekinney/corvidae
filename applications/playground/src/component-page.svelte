@@ -1549,7 +1549,7 @@
                         </div>
                       {/if}
                     </div>
-                    <Accordion bind:expandedIds={overviewExpandedIds}>
+                    <Accordion class="dx-stage__source" bind:expandedIds={overviewExpandedIds}>
                       <AccordionItem id={overviewStage.sourceItemId} title="Show code">
                         {@render exampleSourcePanel(overviewStage.scenario, overviewStage.title)}
                       </AccordionItem>
@@ -1655,6 +1655,14 @@
                                   {@attach mountDocumentationScenario(scenario)}
                                 ></div>
                               </div>
+                              <Accordion
+                                class="dx-stage__source"
+                                bind:expandedIds={disclosure.expandedIds}
+                              >
+                                <AccordionItem id={`source-${scenario}`} title="Show code">
+                                  {@render exampleSourcePanel(scenario, title)}
+                                </AccordionItem>
+                              </Accordion>
                             </div>
 
                             {#if mountError !== undefined}
@@ -1677,12 +1685,6 @@
                                 </div>
                               </Callout>
                             {/if}
-
-                            <Accordion bind:expandedIds={disclosure.expandedIds}>
-                              <AccordionItem id={`source-${scenario}`} title="Show code">
-                                {@render exampleSourcePanel(scenario, title)}
-                              </AccordionItem>
-                            </Accordion>
                           </div>
                         </section>
                       {/if}
@@ -3204,6 +3206,14 @@
   }
   .dx-stage__canvas {
     padding: clamp(1rem, 2.5vw, 1.75rem);
+  }
+  /* "Show code" is the stage card's footer, not a second card inside it: the
+     stage already draws the border, radius and shadow, so the Accordion keeps
+     only a divider above it. */
+  .dx-stage :global(.cinder-accordion.dx-stage__source) {
+    border: 0;
+    border-block-start: 1px solid var(--cinder-border-muted);
+    border-radius: 0;
   }
   .dx-stage__note {
     margin: 0;
