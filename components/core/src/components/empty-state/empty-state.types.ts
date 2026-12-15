@@ -51,8 +51,9 @@ export type EmptyStateAction = {
 
 /**
  * An empty state is one centred stack, never in a box, with balanced lines held to a short
- * measure. In content it sits an optical offset below what is above it; a whole route or dialog
- * body uses page placement, which also centres it in a band about the window's height. There is no size,
+ * measure. In a flex column with height to spare it takes that height and centres in it, a little
+ * above the middle; a whole route or dialog body uses page placement, which also holds it to a
+ * band about the window's height wherever its host has no height to give. There is no size,
  * alignment, border or row variant for a caller to pick; a section that is empty shows the state
  * alone, with no heading above it saying the same thing.
  */
@@ -69,9 +70,10 @@ export type EmptyStateProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
    */
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
   /**
-   * Where the state sits. Both are centred across the region. Use `'content'` for a list, table,
-   * tab, section or panel. Use `'page'` only when the state fills a whole route or a whole dialog
-   * body: it also centres in the height.
+   * Where the state sits. Both are centred across the region and in any spare height of a flex
+   * column host. Use `'content'` for a list, table, tab, section or panel. Use `'page'` only when
+   * the state fills a whole route or a whole dialog body: it is also at least a band about the
+   * window's height, so it centres even in a host that gives it no height.
    * @default 'content'
    */
   placement?: 'content' | 'page';

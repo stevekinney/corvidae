@@ -249,19 +249,19 @@ describe('EmptyState placement (owner decision, 2026-11-25)', () => {
     expect(emptyStateCss).not.toMatch(/data-cinder-(layout|size|align|bordered)/);
   });
 
-  test('is one centred stack in every placement (owner, 2026-12-14), and page placement also centres it in the height, never boxed', () => {
+  test('is one centred stack in every placement that takes the spare height of a flex column and centres in it (owner, 2026-12-14), never boxed', () => {
     const base = declarationsFor(emptyStateCss, '.cinder-empty-state');
     expect(base.get('flex-direction')).toBe('column');
+    expect(base.get('flex-grow')).toBe('1');
     expect(base.get('align-items')).toBe('center');
     expect(base.get('text-align')).toBe('center');
-    expect(base.get('justify-content')).toBe('flex-start');
+    expect(base.get('justify-content')).toBe('center');
     expect(base.has('border')).toBe(false);
     expect(base.has('background')).toBe(false);
     const page = declarationsFor(
       emptyStateCss,
       ".cinder-empty-state[data-cinder-placement='page']",
     );
-    expect(page.get('justify-content')).toBe('center');
     expect(page.has('min-block-size')).toBe(true);
   });
 

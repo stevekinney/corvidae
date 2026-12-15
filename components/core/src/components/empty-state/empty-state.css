@@ -4,33 +4,37 @@
  * EMPTY STATE
  * ======================================== */
 
-  /* Every empty state is one centred stack: disc, title, sentence, buttons, all on the region's
-   * centre line (owner, 2026-12-14, superseding the leading-edge content layout of 2026-11-19).
-   * A content state sits an optical offset below whatever is above it; a page state also centres
-   * in a band about the height of the window, since it is all the route or dialog holds. */
+  /* Every empty state is one centred stack: disc, title, sentence, buttons, centred across the
+   * region and, wherever it can, in its height too (owner, 2026-12-14, superseding the
+   * top-aligned, leading-edge layout of 2026-11-19). In a flex column that has room to spare (a
+   * list page stretched to the bottom of the window, a fixed-height panel) the state takes the
+   * spare room and centres in it; anywhere else it is the height of its content. The deeper
+   * bottom padding lifts the stack a little above the true middle, where the eye reads centre. A
+   * page state also centres in a band about the height of the window, since it is all the route
+   * or dialog holds. */
   .cinder-empty-state {
     /* Prose, in the interface's own face, whatever it is placed inside: a state set in a
      * monospace well (a JSON or source viewer) would otherwise inherit that font. */
     font-family: var(--cinder-font-sans);
     display: flex;
     flex-direction: column;
+    flex-grow: 1;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     inline-size: 100%;
     min-block-size: 0;
     box-sizing: border-box;
     text-align: center;
-    padding-block: var(--cinder-space-16) var(--cinder-space-12);
+    padding-block: var(--cinder-space-8) var(--cinder-space-20);
     padding-inline: var(--cinder-space-4);
     gap: var(--cinder-space-1-5);
   }
 
-  /* On a phone the state sits closer under its header, never floating mid-screen below a dead
-   * band. The spacing is on the state itself, which a container query cannot restyle, so the
-   * phone form is the `data-cinder-phone` mark the component sets from the shared
-   * `phoneViewport`. */
+  /* A phone has less height to spare, so the padding is shallower. The spacing is on the state
+   * itself, which a container query cannot restyle, so the phone form is the `data-cinder-phone`
+   * mark the component sets from the shared `phoneViewport`. */
   .cinder-empty-state[data-cinder-phone] {
-    padding-block: var(--cinder-space-10) var(--cinder-space-8);
+    padding-block: var(--cinder-space-6) var(--cinder-space-12);
   }
 
   /* The glyph sits in a 48px tinted disc. The disc is neutral by default (a filtered or
@@ -139,9 +143,7 @@
   /* A page state is all its route or dialog body holds, so it centres in a band about the height
    * of the window instead of hanging under the header. */
   .cinder-empty-state[data-cinder-placement='page'] {
-    justify-content: center;
     min-block-size: min(32rem, 62dvh);
-    padding-block: var(--cinder-space-8) var(--cinder-space-12);
   }
 
   /* Supporting content under the action, such as the steps of a manual set-up, at the words'

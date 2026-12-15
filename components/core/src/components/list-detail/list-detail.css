@@ -495,4 +495,20 @@
       border-inline-start-color: CanvasText;
     }
   }
+
+  /* An empty state in either pane, the list's "no match" or the detail's "choose one", centres in
+   * the pane's height: each wrapper becomes a flex column so the state's own flex-grow can take
+   * the spare room, and the two states sit level with each other (owner, 2026-12-14). */
+  .cinder-list-detail__detail-body:has(> .cinder-empty-state),
+  .cinder-list-detail__rows:has(> .cinder-data-list > .cinder-data-list-empty),
+  .cinder-list-detail__rows > .cinder-data-list:has(> .cinder-data-list-empty),
+  .cinder-list-detail__rows .cinder-data-list-empty {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cinder-list-detail__rows > .cinder-data-list:has(> .cinder-data-list-empty),
+  .cinder-list-detail__rows .cinder-data-list-empty {
+    flex-grow: 1;
+  }
 }

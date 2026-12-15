@@ -10,9 +10,11 @@
 }
 
 /* The cards below the segments: each draws its own border, so the rows inside draw only the rule. */
+/* The body takes the page's spare height, so an empty state in it centres under the header. */
 .ib-agents__body {
   display: flex;
   flex-direction: column;
+  flex-grow: 1;
   gap: var(--cinder-space-3);
   min-width: 0;
 }
