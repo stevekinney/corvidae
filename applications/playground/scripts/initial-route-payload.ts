@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 const ORIGIN = 'https://playground.local';
 
-export type InitialRouteAsset = {
+type InitialRouteAsset = {
   url: string;
   decodedBytes: number;
   transferBytes: number;
