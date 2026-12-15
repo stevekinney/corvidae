@@ -636,6 +636,7 @@
             headingLevel={2}
             title={VIEW_COPY.audit.empty?.title ?? ''}
             description={VIEW_COPY.audit.empty?.description ?? ''}
+            data-list-empty="audit"
           >
             {#snippet icon()}<FileText aria-hidden="true" />{/snippet}
           </EmptyState>

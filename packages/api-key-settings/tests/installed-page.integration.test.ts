@@ -152,6 +152,10 @@ it('installs the public entries and exercises the page against durable credentia
     });
     page.on('pageerror', (error) => diagnostics.push(error.message));
     await page.goto(server.url.href);
+    // A store with no keys draws the shared empty state under its own heading, not a bare line.
+    const issued = page.getByRole('region', { name: 'Issued keys' });
+    await issued.getByRole('heading', { name: 'No keys yet' }).waitFor({ state: 'visible' });
+    expect(await issued.locator('.cinder-empty-state').count()).toBe(1);
     const issue = async () => {
       await page.getByLabel('Label').fill('sync');
       await page.getByLabel('Target').selectOption('service');

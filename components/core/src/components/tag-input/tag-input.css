@@ -196,7 +196,10 @@
     border: none;
     background: transparent;
     padding: 0;
-    font: inherit;
+    /* The size every Cinder field types at (`.cinder-input`), not the page's: inheriting drew a
+       tag filter beside 13px inputs at 14px, taller and lower than its neighbours. */
+    font-family: inherit;
+    font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-normal);
     color: inherit;
   }

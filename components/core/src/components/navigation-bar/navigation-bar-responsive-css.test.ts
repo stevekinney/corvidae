@@ -208,3 +208,15 @@ describe('NavigationBar responsive CSS', () => {
     expect(icon.get('block-size')).toBe('1.25rem');
   });
 });
+
+describe('NavigationBar bottom tab focus ring', () => {
+  test('paints inside the tab, which runs to the bottom of the screen where an outside ring is cut off', () => {
+    const ring = declarationsFor(
+      navigationBarCss,
+      ".cinder-navigation-bar[data-cinder-placement='bottom'] .cinder-navigation-item:focus-visible",
+    );
+    expect(ring.get('box-shadow')?.replace(/\s+/g, ' ')).toBe(
+      'inset 0 0 0 var(--cinder-ring-width) var(--_cinder-navigation-item-ring, var(--cinder-ring-color))',
+    );
+  });
+});
