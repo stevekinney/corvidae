@@ -282,6 +282,14 @@ export type {
   ConnectionIndicatorStatus,
 } from './components/connection-indicator/index.ts';
 
+export { default as ContactMethods } from './components/contact-methods/index.ts';
+export type {
+  ContactMethodItem,
+  ContactMethodsHeadingLevel,
+  ContactMethodsLayout,
+  ContactMethodsProps,
+} from './components/contact-methods/index.ts';
+
 export { default as Container } from './components/container/index.ts';
 export type {
   ContainerElement,
