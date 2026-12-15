@@ -49,8 +49,7 @@ for (const name of BARE_MOUNTABLE_PARTS) {
     await openHydratedPage(page, name);
     await watchForComposedStage(page);
 
-    await page.locator('#view-tab-playground').click();
-    const panel = page.locator('#view-panel-playground');
+    const panel = page.locator('.dx-playground');
     await expect(
       panel.locator('.dx-stage__canvas > .example-preview[data-example-preview-ready]').first(),
     ).toBeAttached();
@@ -68,8 +67,6 @@ test(`${COMPOSED_ONLY_PART.name} cannot mount alone and keeps its composed guida
   page,
 }) => {
   await openHydratedPage(page, COMPOSED_ONLY_PART.name);
-  await page.locator('#view-tab-playground').click();
-
-  const composed = page.locator('#view-panel-playground [data-stage-composed]');
+  const composed = page.locator('.dx-playground [data-stage-composed]');
   await expect(composed.locator(`a[href="/page/${COMPOSED_ONLY_PART.parent}"]`)).toBeVisible();
 });

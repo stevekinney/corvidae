@@ -132,8 +132,8 @@ const goodFixturePassesWithoutCredentials = await outcomeOf(async () => {
   expect(report.preflightFailures).toEqual([]);
   expect(exitCode).toBe(0);
   expect(report.servedDigest).toBe(report.buildDigest);
-  expect(report.caseCount).toBe(6);
-  expect(report.passedCount).toBe(6);
+  expect(report.caseCount).toBe(4);
+  expect(report.passedCount).toBe(4);
   // Stopping our own server at teardown is not a server death.
   expect(report.failurePhase).toBeNull();
   expect(report.inFlightCases).toEqual([]);
@@ -514,8 +514,8 @@ describe('preflight inventory and source checks', () => {
 });
 
 describe('case counts (the in-place navigation case)', () => {
-  // 211 documentation routes and `/`, as the exported site has: 211 x 2 views x 2 widths plus 2
-  // landing cases is 846 route cases, and the in-place navigation case makes 847.
+  // 211 documentation routes and `/`, as the exported site has: 211 x 2 widths plus 2 landing
+  // cases is 424 route cases, and the in-place navigation case makes 425.
   const routes = [
     '/',
     '/page/button',
@@ -533,7 +533,7 @@ describe('case counts (the in-place navigation case)', () => {
   it('lists the in-place navigation case once, so the whole list counts every test the spec runs', () => {
     const cases = createCaseList(routes);
 
-    expect(cases).toHaveLength(847);
+    expect(cases).toHaveLength(425);
     expect(cases.filter((testCase) => testCase.id === IN_PLACE_NAVIGATION_CASE_ID)).toHaveLength(1);
   });
 
@@ -548,16 +548,16 @@ describe('case counts (the in-place navigation case)', () => {
     expect(holders).toHaveLength(1);
   });
 
-  it('counts 847 cases with one failure listed and 846 passed', () => {
+  it('counts 425 cases with one failure listed and 424 passed', () => {
     const cases = createCaseList(routes);
-    const failing = '/page/component-7 playground 1440px';
+    const failing = '/page/component-7 component 1440px';
     const results = cases.map((testCase) =>
       result(testCase.id, testCase.id === failing ? 'failed' : 'passed'),
     );
 
     const summary = summarizeCaseResults(cases, results);
-    expect(cases).toHaveLength(847);
-    expect(summary.passed).toBe(846);
+    expect(cases).toHaveLength(425);
+    expect(summary.passed).toBe(424);
     expect(summary.failed.map((failure) => failure.caseId)).toEqual([failing]);
     expect(summary.missing).toEqual([]);
   });
@@ -581,11 +581,11 @@ describe('case counts (the in-place navigation case)', () => {
 describe('case list and shards', () => {
   const routes = ['/', '/page/button', '/page/alert', '/page/table-row', '/about'];
 
-  it('crosses component routes with both views and other routes with one page, at both widths', () => {
+  it('crosses every route with its one page at both widths', () => {
     const cases = createCaseList(routes);
 
-    expect(cases).toHaveLength(3 * 2 * 2 + 2 * 2);
-    expect(cases.map((testCase) => testCase.id)).toContain('/page/button playground 390px');
+    expect(cases).toHaveLength(3 * 2 + 2 * 2);
+    expect(cases.map((testCase) => testCase.id)).toContain('/page/button component 390px');
     expect(cases.map((testCase) => testCase.id)).toContain('/ page 1440px');
     expect(cases.map((testCase) => testCase.id)).toEqual(
       cases.map((testCase) => testCase.id).toSorted(),

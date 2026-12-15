@@ -17,9 +17,7 @@ import {
   searchForFocusMode,
   searchForPreviewWidth,
   searchForTheme,
-  searchForView,
   TOOLBAR_PARAMS,
-  type ComponentPageView,
 } from './shell-app/routing.ts';
 import { THEME_STORAGE_KEY } from './shell-app/theme-storage.ts';
 
@@ -118,15 +116,6 @@ function synchronizeThemeQuery(theme: 'light' | 'dark'): void {
  */
 export function synchronizePreviewWidthQuery(width: number | null): void {
   rewriteAddressBarSearch((search) => searchForPreviewWidth(search, width));
-}
-
-/**
- * Keep `?view=` in step with the view the reader switched to. The fragment and the history state
- * stay where they were, so switching to the Playground and back leaves the reader's anchor in the
- * URL they reload or share.
- */
-export function synchronizeViewQuery(view: ComponentPageView): void {
-  rewriteAddressBarSearch((search) => searchForView(search, view));
 }
 
 /** Keep `?focus=` in step with focus mode, for the same reason as {@link synchronizePreviewWidthQuery}. */
