@@ -295,6 +295,21 @@ test('applying a palette says so where the panel was, with an Undo', async ({ pa
   await expect(undo(page)).toBeDisabled();
 });
 
+// Its Undo belongs to the palette: once another edit lands, the toast is withdrawn.
+test("a later edit withdraws the palette toast's Undo", async ({ page }) => {
+  await openColors(page);
+  await showPaletteGenerator(page);
+  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
+  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
+  await page.getByRole('button', { name: 'Apply palette' }).click();
+  const toastUndo = page.locator('.cinder-toast-region').getByRole('button', { name: 'Undo' });
+  await expect(toastUndo).toBeVisible();
+  await field(page, 'text').fill('oklch(0.5 0.12 250)');
+  await apply(page).click();
+  await expect(authored(page)).toHaveText('oklch(0.5 0.12 250)');
+  await expect(toastUndo).toHaveCount(0);
+});
+
 test('a locked role and an existing override are never silently replaced', async ({ page }) => {
   await openColors(page);
   await field(page, 'text').fill('oklch(0.6 0.1 250)');
