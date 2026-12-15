@@ -156,6 +156,7 @@
 @import '../components/parameter-field/parameter-field.css';
 @import '../components/payload-inspector/payload-inspector.css';
 @import '../components/permission-matrix/permission-matrix.css';
+@import '../components/person-card/person-card.css';
 @import '../components/phone-input/phone-input.css';
 @import '../components/pin-input/pin-input.css';
 @import '../components/policy-lock/policy-lock.css';

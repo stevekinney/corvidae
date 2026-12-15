@@ -858,6 +858,16 @@ export type {
   PermissionMatrixStateLabels,
 } from './components/permission-matrix/index.ts';
 
+export { default as PersonCard } from './components/person-card/index.ts';
+export type {
+  PersonCardAlign,
+  PersonCardHeadingLevel,
+  PersonCardLayout,
+  PersonCardLink,
+  PersonCardMedia,
+  PersonCardProps,
+} from './components/person-card/index.ts';
+
 export { default as PhoneInput } from './components/phone-input/index.ts';
 export type {
   PhoneInputChange,

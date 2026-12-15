@@ -1,0 +1,156 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* One team member. It lays out by its own width through a container query, so a horizontal card
+     stacks in a narrow column as on a narrow screen. Its height comes from its content. */
+  .cinder-person-card {
+    container-type: inline-size;
+    box-sizing: border-box;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-sans);
+  }
+
+  /* A container cannot restyle itself, so the flex layout lives on this inner box. */
+  .cinder-person-card__layout {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-4);
+  }
+
+  .cinder-person-card__media {
+    display: flex;
+    flex-shrink: 0;
+    min-inline-size: 0;
+  }
+
+  .cinder-person-card__body {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+  }
+
+  /* Alignment: centred text, picture and link row, or flush to the inline start. */
+  .cinder-person-card[data-cinder-align='center'] {
+    text-align: center;
+  }
+
+  .cinder-person-card[data-cinder-align='center'] .cinder-person-card__media,
+  .cinder-person-card[data-cinder-align='center'] .cinder-person-card__links {
+    justify-content: center;
+  }
+
+  .cinder-person-card[data-cinder-align='start'] {
+    text-align: start;
+  }
+
+  /* The large circular avatar. Avatar tops out at 4rem, so its box is resized here. The size
+     attribute selector outranks Avatar's own size rules, which sit in the same layer. */
+  .cinder-person-card .cinder-person-card__avatar[data-cinder-size] {
+    inline-size: var(--cinder-space-24);
+    block-size: var(--cinder-space-24);
+    font-size: var(--cinder-text-2xl);
+  }
+
+  /* The portrait: a rectangular photo at a fixed 4 / 5 ratio. */
+  .cinder-person-card__portrait {
+    inline-size: 100%;
+    aspect-ratio: 4 / 5;
+    border-radius: var(--cinder-radius-md);
+    overflow: hidden;
+  }
+
+  .cinder-person-card .cinder-person-card__portrait .cinder-person-card__placeholder {
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: 0;
+    font-size: var(--cinder-text-2xl);
+  }
+
+  .cinder-person-card__portrait .cinder-image__img {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .cinder-person-card__name {
+    margin: 0;
+    font-size: var(--cinder-text-lg);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+    text-wrap: balance;
+  }
+
+  .cinder-person-card__role {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-person-card__bio {
+    margin: 0;
+    margin-block-start: var(--cinder-space-2);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-base);
+    line-height: var(--cinder-leading-relaxed);
+    text-wrap: pretty;
+  }
+
+  .cinder-person-card__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-3);
+    margin: 0;
+    margin-block-start: var(--cinder-space-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  .cinder-person-card__link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border-radius: var(--cinder-radius-md);
+    color: var(--cinder-text-muted);
+    text-decoration: none;
+  }
+
+  @media (hover: hover) {
+    .cinder-person-card__link:hover {
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-person-card__link:focus-visible {
+    /* cinder-focus-ring-owner: parent */
+    outline: none;
+    box-shadow: 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-person-card__link:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: var(--cinder-ring-width);
+      box-shadow: none;
+    }
+  }
+
+  /* Horizontal: the picture beside the text, collapsing to stacked in a narrow container. */
+  @container (min-inline-size: 20rem) {
+    .cinder-person-card[data-cinder-layout='horizontal'] .cinder-person-card__layout {
+      flex-direction: row;
+      align-items: flex-start;
+    }
+
+    .cinder-person-card[data-cinder-layout='horizontal']
+      .cinder-person-card__avatar[data-cinder-size] {
+      inline-size: var(--cinder-space-20);
+      block-size: var(--cinder-space-20);
+    }
+
+    .cinder-person-card[data-cinder-layout='horizontal'][data-cinder-media='portrait']
+      .cinder-person-card__media {
+      inline-size: 7rem;
+    }
+  }
+}
