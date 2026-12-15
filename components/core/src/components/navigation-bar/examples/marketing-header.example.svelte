@@ -7,6 +7,8 @@
 <script lang="ts">
   import { Button, Link, MegaMenu, NavigationBar, NavigationItem } from '@lostgradient/cinder';
   import type { MegaMenuItem } from '@lostgradient/cinder';
+  import Menu from '@lucide/svelte/icons/menu';
+  import X from '@lucide/svelte/icons/x';
 
   let mobileMenuOpen = $state(false);
 
@@ -95,9 +97,19 @@
       </a>
     {/snippet}
     {#snippet menuToggle(attrs)}
-      <button type="button" {...attrs} aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}>
-        <span aria-hidden="true">{mobileMenuOpen ? '✕' : '☰'}</span>
-      </button>
+      <Button
+        {...attrs}
+        variant="ghost"
+        iconOnly
+        label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+      >
+        {#snippet leadingIcon()}
+          {#if mobileMenuOpen}<X size={16} aria-hidden="true" />{:else}<Menu
+              size={16}
+              aria-hidden="true"
+            />{/if}
+        {/snippet}
+      </Button>
     {/snippet}
     {#snippet items({ variant })}
       <MegaMenu

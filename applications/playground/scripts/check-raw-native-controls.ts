@@ -96,13 +96,6 @@ export type AllowlistEntry = {
  */
 const ALLOWLIST: AllowlistEntry[] = [
   {
-    relativePath: 'navigation-bar/basic.example.svelte',
-    tagName: 'button',
-    occurrenceIndex: 0,
-    reason:
-      'The NavigationBar menuToggle snippet forwards spread attrs (including aria and focus management) onto the trigger element. The consumer MUST supply a native <button> so the attrs land on an interactive element; the Cinder Button component does not expose a pass-through for arbitrary component-forwarded attrs.',
-  },
-  {
     relativePath: 'popover/transformed-ancestor.example.svelte',
     tagName: 'button',
     occurrenceIndex: 0,

@@ -6,6 +6,8 @@
 
 <script lang="ts">
   import { Button, NavigationBar, NavigationItem } from '@lostgradient/cinder';
+  import Menu from '@lucide/svelte/icons/menu';
+  import X from '@lucide/svelte/icons/x';
   let active = $state('home');
   let mobileMenuOpen = $state(false);
 </script>
@@ -15,9 +17,14 @@
     <strong>Acme</strong>
   {/snippet}
   {#snippet menuToggle(attrs)}
-    <button type="button" {...attrs} aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}>
-      <span aria-hidden="true">☰</span>
-    </button>
+    <Button {...attrs} variant="ghost" iconOnly label={mobileMenuOpen ? 'Close menu' : 'Open menu'}>
+      {#snippet leadingIcon()}
+        {#if mobileMenuOpen}<X size={16} aria-hidden="true" />{:else}<Menu
+            size={16}
+            aria-hidden="true"
+          />{/if}
+      {/snippet}
+    </Button>
   {/snippet}
   {#snippet items({ variant })}
     <NavigationItem {variant} onclick={() => (active = 'home')} active={active === 'home'}>
