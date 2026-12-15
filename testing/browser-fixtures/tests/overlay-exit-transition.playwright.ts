@@ -43,14 +43,14 @@ async function expectClosingObserved(page: Page, sentinel: string): Promise<void
  * `data-cinder-closing` for the duration of its real exit transition, then
  * actually unmount/hide once it finishes — not snap away instantly.
  *
- * Navigates to the plain documentation page (`/page/<slug>`, no `?snapshot=1`
- * and no `?view=playground`) and scopes every locator to the "Overview"
+ * Navigates to the plain documentation page (`/page/<slug>`, no `?snapshot=1`)
+ * and scopes every locator to the "Overview"
  * section's live preview (`packages/playground/src/component-page.svelte`),
  * which mounts the component's real, first/"basic" example as a single,
  * fully-hydrated, interactive instance — `?snapshot=1` forces every
  * transition duration to `0s !important`
- * (`packages/playground/src/snapshot-mode.ts`), and `?view=playground` can
- * bare-mount a component with synthesized (sometimes empty) props instead of
+ * (`packages/playground/src/snapshot-mode.ts`), and the Playground stage above
+ * it can bare-mount a component with synthesized (sometimes empty) props instead of
  * its real example. See git history on this file for the by-surface analysis
  * that ruled both out.
  *

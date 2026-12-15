@@ -33,7 +33,6 @@ test('the preview controls fit at 320px and open and exit the expanded stage', a
   await resizeAndSettle(page, { width: 320, height: 640 });
   await page.goto('/page/button');
   await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
-  await page.getByRole('tab', { name: 'Playground' }).click();
 
   const controls = page.getByRole('group', { name: 'Stage width' });
   const clippedControls = await controls.evaluate((toolbar) => {

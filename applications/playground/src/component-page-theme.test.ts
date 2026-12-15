@@ -20,7 +20,6 @@ import {
   readStoredNavFilter,
   synchronizeFocusModeQuery,
   synchronizePreviewWidthQuery,
-  synchronizeViewQuery,
 } from './component-page-theme.ts';
 import { PRE_PAINT_THEME_SCRIPT } from './render-shell.ts';
 import { THEME_STORAGE_KEY } from './shell-app/theme-storage.ts';
@@ -332,47 +331,22 @@ describe('the stage controls and the shareable URL', () => {
   });
 });
 
-describe('the view switch and the shareable URL', () => {
+describe('rewriting the shareable URL in place', () => {
   const happyWindow = window as unknown as { happyDOM: { setURL(url: string): void } };
 
   afterEach(() => {
     happyWindow.happyDOM.setURL('http://localhost/');
   });
 
-  it("keeps the reader's anchor and the rest of the URL when switching to the playground and back", () => {
-    happyWindow.happyDOM.setURL('http://localhost/page/button?w=768#props');
-
-    synchronizeViewQuery('playground');
-    expect(window.location.pathname).toBe('/page/button');
-    expect(new URLSearchParams(window.location.search).get('view')).toBe('playground');
-    expect(new URLSearchParams(window.location.search).get('w')).toBe('768');
-    expect(window.location.hash).toBe('#props');
-
-    synchronizeViewQuery('documentation');
-    expect(window.location.search).toBe('?w=768');
-    expect(window.location.hash).toBe('#props');
-  });
-
-  it('keeps the history state the page already carried', () => {
-    happyWindow.happyDOM.setURL('http://localhost/page/button');
+  it("keeps the reader's anchor and the history state the page already carried", () => {
+    happyWindow.happyDOM.setURL('http://localhost/page/button#props');
     window.history.replaceState({ scrollTop: 120 }, '', window.location.href);
 
-    synchronizeViewQuery('playground');
+    synchronizePreviewWidthQuery(768);
 
+    expect(window.location.pathname).toBe('/page/button');
+    expect(window.location.hash).toBe('#props');
     expect(window.history.state).toEqual({ scrollTop: 120 });
-  });
-
-  it('still lets the view switch when the document refuses to rewrite its URL', () => {
-    happyWindow.happyDOM.setURL('http://localhost/page/button');
-    const originalReplaceState = window.history.replaceState.bind(window.history);
-    window.history.replaceState = () => {
-      throw new DOMException('sandboxed frame', 'SecurityError');
-    };
-    try {
-      expect(() => synchronizeViewQuery('playground')).not.toThrow();
-    } finally {
-      window.history.replaceState = originalReplaceState;
-    }
   });
 });
 

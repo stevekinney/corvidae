@@ -14,7 +14,7 @@ import { expect, test } from '@playwright/test';
  * "Transition lifecycle".
  *
  * Popover/Tooltip/HoverCard/NavigationBar navigate to the plain
- * documentation page (no `?snapshot=1`, no `?view=playground`) and scope
+ * documentation page (no `?snapshot=1`) and scope
  * locators the same way `overlay-exit-transition.playwright.ts` does — see
  * that file's header comment for the CI-artifact-grounded reasoning (the
  * Tooltip "Examples" section double-mount, and the NavigationBar toggle's

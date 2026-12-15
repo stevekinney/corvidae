@@ -2,8 +2,8 @@
  * The static production gate's case list.
  *
  * A case is one (route, view, viewport). Every component route (`/page/<name>`) runs its
- * Documentation and Playground views at 1440px and 390px; every other canonical route runs its one
- * page at both widths. The list is sorted by case id in code-unit order, so it is the same on every
+ * component page, the Playground followed by the documentation, at 1440px and 390px; every other
+ * canonical route runs its one page at both widths. The list is sorted by case id in code-unit order, so it is the same on every
  * machine, and a shard takes every `count`-th case starting at `index - 1`, which spreads expensive
  * component routes across shards.
  */
@@ -13,7 +13,7 @@ const STATIC_VIEWPORTS = [
   { width: 390, height: 844 },
 ] as const;
 
-export type StaticCaseView = 'documentation' | 'playground' | 'page' | 'navigation';
+export type StaticCaseView = 'component' | 'page' | 'navigation';
 
 /**
  * The spec's one interaction case, which is not a route check: a component-to-component click on
@@ -50,13 +50,9 @@ export function caseId(route: string, view: StaticCaseView, width: number): stri
 export function createCaseList(routes: readonly string[]): StaticCase[] {
   const cases: StaticCase[] = [];
   for (const route of new Set(routes)) {
-    const views: StaticCaseView[] = isComponentRoute(route)
-      ? ['documentation', 'playground']
-      : ['page'];
-    for (const view of views) {
-      for (const { width, height } of STATIC_VIEWPORTS) {
-        cases.push({ id: caseId(route, view, width), route, view, width, height });
-      }
+    const view: StaticCaseView = isComponentRoute(route) ? 'component' : 'page';
+    for (const { width, height } of STATIC_VIEWPORTS) {
+      cases.push({ id: caseId(route, view, width), route, view, width, height });
     }
   }
   const routeSet = new Set(routes);

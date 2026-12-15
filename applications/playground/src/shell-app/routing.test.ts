@@ -14,12 +14,9 @@ import {
   buildComponentHref,
   readFocusModeFromSearch,
   readPreviewWidthFromSearch,
-  readViewFromSearch,
   searchForFocusMode,
   searchForPreviewWidth,
   searchForTheme,
-  searchForView,
-  TOOLBAR_PARAMS,
 } from './routing.ts';
 
 describe('buildComponentHref', () => {
@@ -79,42 +76,16 @@ describe('readPreviewWidthFromSearch', () => {
   });
 });
 
-describe('component page view', () => {
-  it('defaults to documentation, including for an unrecognised value', () => {
-    expect(readViewFromSearch(new URLSearchParams(''))).toBe('documentation');
-    expect(readViewFromSearch(new URLSearchParams('view=nonsense'))).toBe('documentation');
-  });
-
-  it('reads the playground view', () => {
-    expect(readViewFromSearch(new URLSearchParams('view=playground'))).toBe('playground');
-  });
-
-  it('preserves other toolbar parameters when switching view', () => {
-    const search = new URLSearchParams(`${TOOLBAR_PARAMS.width}=768&focus=1`);
-    const playground = searchForView(search, 'playground');
-    expect(playground).toContain('w=768');
-    expect(playground).toContain('focus=1');
-    expect(playground).toContain('view=playground');
-  });
-
-  it('expresses the default view by dropping the parameter', () => {
-    expect(searchForView(new URLSearchParams('view=playground'), 'documentation')).toBe('');
-    expect(searchForView(new URLSearchParams('view=playground&w=375'), 'documentation')).toBe(
-      '?w=375',
-    );
-  });
-});
-
 describe('searchForPreviewWidth', () => {
   it('sets the width parameter, replacing the one already there and keeping the rest in order', () => {
-    expect(searchForPreviewWidth(new URLSearchParams('view=playground&w=768&focus=1'), 375)).toBe(
-      '?view=playground&w=375&focus=1',
+    expect(searchForPreviewWidth(new URLSearchParams('theme=dark&w=768&focus=1'), 375)).toBe(
+      '?theme=dark&w=375&focus=1',
     );
   });
 
   it('adds the width parameter to a URL that had none', () => {
-    expect(searchForPreviewWidth(new URLSearchParams('view=playground'), 1280)).toBe(
-      '?view=playground&w=1280',
+    expect(searchForPreviewWidth(new URLSearchParams('theme=dark'), 1280)).toBe(
+      '?theme=dark&w=1280',
     );
   });
 

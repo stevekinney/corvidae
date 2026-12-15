@@ -1,7 +1,7 @@
 /**
  * Browser cases of the static production gate. `scripts/check-static-playground.ts` writes the
  * shard's case list and serves `build/`; every HTTP-level property was already checked before this
- * file runs, so it covers only what needs a browser: view tabs, a positively mounted Playground,
+ * file runs, so it covers only what needs a browser: the documentation, a positively mounted Playground,
  * console and page errors, failed same-origin requests, axe, and overflow at 390px.
  *
  * Timeouts are Playwright's defaults and the configuration sets zero retries.
@@ -85,26 +85,9 @@ async function expectNoHorizontalOverflow(page: Page, testCase: StaticCase): Pro
   expect(scrollWidth, `${testCase.id} document width`).toBeLessThanOrEqual(testCase.width);
 }
 
-async function expectView(page: Page, view: 'documentation' | 'playground'): Promise<void> {
-  const tabs = page.getByRole('tablist', { name: 'Component views', exact: true });
-  const other = view === 'documentation' ? 'playground' : 'documentation';
-  await expect(tabs.locator(`#view-tab-${view}`)).toHaveAttribute('aria-selected', 'true');
-  await expect(tabs.locator(`#view-tab-${other}`)).toHaveAttribute('aria-selected', 'false');
-  await expect(page.locator(`#view-panel-${view}`)).toBeVisible();
-  await expect(page.locator(`#view-panel-${other}`)).toBeHidden();
-  await expect
-    .poll(() => new URL(page.url()).searchParams.get('view'))
-    .toBe(view === 'playground' ? 'playground' : null);
-}
-
-async function selectView(page: Page, view: 'documentation' | 'playground'): Promise<void> {
-  await page.locator(`#view-tab-${view}`).click();
-  await expectView(page, view);
-}
-
 /** A Playground passes only on a positive mounted signal, never on an empty frame. */
 async function expectMountedPlayground(page: Page, route: string): Promise<void> {
-  const panel = page.locator('#view-panel-playground');
+  const panel = page.locator('.dx-playground');
   const name = route.split('/').at(-1) ?? '';
   const parent = COMPOUND_COMPONENT_PARENTS[name];
   const ready = panel.locator('.dx-stage__canvas > .example-preview[data-example-preview-ready]');
@@ -127,15 +110,10 @@ for (const testCase of cases.filter((candidate) => candidate.view !== 'navigatio
     expect(response?.status(), `${testCase.route} status`).toBe(200);
     await expect(page.locator('h1')).toHaveCount(1);
 
-    if (testCase.view !== 'page') {
+    if (testCase.view === 'component') {
       await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
-      await expectView(page, 'documentation');
-      await selectView(page, 'playground');
-      if (testCase.view === 'playground') {
-        await expectMountedPlayground(page, testCase.route);
-      } else {
-        await selectView(page, 'documentation');
-      }
+      await expect(page.locator('.dx-layout')).toBeVisible();
+      await expectMountedPlayground(page, testCase.route);
     }
 
     await page.waitForLoadState('networkidle');

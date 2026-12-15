@@ -31,12 +31,7 @@
   import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
   import ComponentSearch from './shell-app/component-search.svelte';
   import { humanizeComponentName } from './shell-app/humanize.ts';
-  import {
-    buildComponentHref,
-    readFocusModeFromSearch,
-    readViewFromSearch,
-    type ComponentPageView,
-  } from './shell-app/routing.ts';
+  import { buildComponentHref, readFocusModeFromSearch } from './shell-app/routing.ts';
   import { persistScrollPosition } from './shell-app/sidebar-scroll.ts';
   import { createEventSource } from './shell-app/event-source.svelte.ts';
   import { readAdvertisedLiveReloadUrl } from './shell-app/live-reload-advertisement.ts';
@@ -78,7 +73,6 @@
     readStoredNavFilter,
     synchronizeFocusModeQuery,
     synchronizePreviewWidthQuery,
-    synchronizeViewQuery,
   } from './component-page-theme.ts';
   import {
     copyErrorToClipboard,
@@ -313,7 +307,6 @@
     previewWidth = readInitialPreviewWidth();
     const search = new URLSearchParams(window.location.search);
     isFocusMode = readFocusModeFromSearch(search);
-    activeView = readViewFromSearch(search);
   });
 
   /**
@@ -328,28 +321,11 @@
     }),
   );
 
-  /**
-   * Which of the two views the page is showing (decision 2).
-   *
-   * Seeded to `documentation` on BOTH server and client so the first render
-   * agrees, then adopted from the URL after hydration — the same discipline the
-   * theme and focus-mode state already use. Reading `location.search` during
-   * init would render the docs view on the server and the playground view on
-   * the client for anyone following a `?view=playground` link.
-   */
-  let activeView = $state<ComponentPageView>('documentation');
-
-  // The documentation view is deliberately hydratable without the selected
-  // component's implementation. Import it only when the reader asks for the
-  // interactive Playground; both SSR and the initial client render therefore
-  // keep the same `undefined` module value.
+  // The page hydrates without the selected component's implementation: both SSR
+  // and the initial client render keep the same `undefined` module value, and
+  // the live preview's module is imported only once the client is live.
   $effect(() => {
-    if (
-      !isHydrated ||
-      activeView !== 'playground' ||
-      bareComponentModule !== undefined ||
-      loadBareComponentModule === undefined
-    ) {
+    if (!isHydrated || bareComponentModule !== undefined || loadBareComponentModule === undefined) {
       return;
     }
     let cancelled = false;
@@ -367,41 +343,6 @@
       cancelled = true;
     };
   });
-
-  /**
-   * Arrow/Home/End navigation for the view switcher.
-   *
-   * `role="tablist"` is a promise about keyboard behavior, not just a label: a
-   * screen-reader user who lands on the strip expects the arrow keys to move
-   * between tabs. The roving `tabindex` alone only gets them INTO the strip.
-   */
-  function onViewTabKeydown(event: KeyboardEvent): void {
-    const order: ComponentPageView[] = ['documentation', 'playground'];
-    const current = order.indexOf(activeView);
-    let next: ComponentPageView | undefined;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      next = order[(current + 1) % order.length];
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      next = order[(current - 1 + order.length) % order.length];
-    } else if (event.key === 'Home') {
-      next = order[0];
-    } else if (event.key === 'End') {
-      next = order[order.length - 1];
-    }
-    if (next === undefined) return;
-    event.preventDefault();
-    selectView(next);
-    // Selection follows focus, so move focus with it — otherwise the newly
-    // selected tab has `tabindex="0"` while focus sits on a `-1` sibling.
-    document.getElementById(`view-tab-${next}`)?.focus();
-  }
-
-  function selectView(view: ComponentPageView): void {
-    activeView = view;
-    // `replaceState`, not `pushState`: flipping a view is not a navigation the Back button
-    // should have to walk through, but the URL must stay shareable, anchor included.
-    synchronizeViewQuery(view);
-  }
 
   let previewWidth = $state<number | null>(null);
 
@@ -1167,87 +1108,51 @@
           </div>
         </div>
 
-        <!-- ===== Layout: Documentation / Playground ===== -->
+        <!-- ===== Layout: Playground, then Documentation ===== -->
         <div class="dx__inner">
-          <div class="dx-views" role="tablist" aria-label="Component views">
-            <button
-              type="button"
-              class="dx-views__tab"
-              role="tab"
-              id="view-tab-documentation"
-              aria-selected={activeView === 'documentation'}
-              {...activeView === 'documentation'
-                ? { 'aria-controls': 'view-panel-documentation' }
-                : {}}
-              tabindex={activeView === 'documentation' ? 0 : -1}
-              onclick={() => selectView('documentation')}
-              onkeydown={onViewTabKeydown}
-            >
-              Documentation
-            </button>
-            <button
-              type="button"
-              class="dx-views__tab"
-              role="tab"
-              id="view-tab-playground"
-              aria-selected={activeView === 'playground'}
-              {...activeView === 'playground' ? { 'aria-controls': 'view-panel-playground' } : {}}
-              tabindex={activeView === 'playground' ? 0 : -1}
-              onclick={() => selectView('playground')}
-              onkeydown={onViewTabKeydown}
-            >
-              Playground
-            </button>
-          </div>
-          {#if activeView === 'playground'}
-            <!-- Playground view: a real stage with room beside it for the props
-                 panel. Previously this lived in a 38rem rail pinned next to the
-                 prose, which starved both — the stage was too narrow to show a
-                 wide component and the prose column was too narrow to read. -->
-            <div
-              class="dx-playground"
-              role="tabpanel"
-              id="view-panel-playground"
-              aria-labelledby="view-tab-playground"
-            >
-              <div class="dx-playground__stage">
-                <!-- Stage controls. Width simulation and focus mode used to live on
+          <!-- The Playground comes first, full width, with the props panel beside
+               the stage; the documentation follows below it at full width. A
+               38rem rail pinned beside the prose starved both, so the two stack
+               rather than sit side by side. -->
+          <div class="dx-playground" role="region" aria-label="Playground">
+            <div class="dx-playground__stage">
+              <!-- Stage controls. Width simulation and focus mode used to live on
                      the shell's top bar and act on an iframe; they now sit with the
                      stage they resize, and work by constraining a plain container. -->
-                {#if hasGeneratedControls || hasFocusablePreview || isFocusMode}
-                  <div
-                    class="dx-viewport"
-                    role="group"
-                    aria-label={hasGeneratedControls ? 'Stage width' : 'Preview controls'}
+              {#if hasGeneratedControls || hasFocusablePreview || isFocusMode}
+                <div
+                  class="dx-viewport"
+                  role="group"
+                  aria-label={hasGeneratedControls ? 'Stage width' : 'Preview controls'}
+                >
+                  {#if hasGeneratedControls}
+                    <div class="dx-viewport__sizes">
+                      {#each PREVIEW_WIDTHS as option (option.label)}
+                        <button
+                          type="button"
+                          class="dx-viewport__size"
+                          aria-pressed={previewWidth === option.width}
+                          onclick={() => selectPreviewWidth(option.width)}
+                        >
+                          {option.label}
+                        </button>
+                      {/each}
+                    </div>
+                    <span class="dx-viewport__readout" aria-live="polite">
+                      {previewWidth === null ? '' : `${previewWidth}px`}
+                    </span>
+                  {/if}
+                  <button
+                    type="button"
+                    class="dx-viewport__expand"
+                    aria-pressed={isFocusMode}
+                    onclick={() => setFocusMode(!isFocusMode)}
                   >
-                    {#if hasGeneratedControls}
-                      <div class="dx-viewport__sizes">
-                        {#each PREVIEW_WIDTHS as option (option.label)}
-                          <button
-                            type="button"
-                            class="dx-viewport__size"
-                            aria-pressed={previewWidth === option.width}
-                            onclick={() => selectPreviewWidth(option.width)}
-                          >
-                            {option.label}
-                          </button>
-                        {/each}
-                      </div>
-                      <span class="dx-viewport__readout" aria-live="polite">
-                        {previewWidth === null ? '' : `${previewWidth}px`}
-                      </span>
-                    {/if}
-                    <button
-                      type="button"
-                      class="dx-viewport__expand"
-                      aria-pressed={isFocusMode}
-                      onclick={() => setFocusMode(!isFocusMode)}
-                    >
-                      {isFocusMode ? 'Exit' : 'Expand'}
-                    </button>
-                  </div>
-                {/if}
-                <!-- Single wrapper: a branch with several top-level children trips
+                    {isFocusMode ? 'Exit' : 'Expand'}
+                  </button>
+                </div>
+              {/if}
+              <!-- Single wrapper: a branch with several top-level children trips
                        happy-dom's fragment handling in the documentation tests.
 
                        Rendered UNCONDITIONALLY. Whether a snippet can be
@@ -1257,7 +1162,7 @@
                        on it is what deleted the entire Playground section for
                        ~20 components and told each of them, falsely, that it had
                        no adjustable props. See `canGenerateFromProps`. -->
-                <!-- When the bare component resolves from the page bundle, mount it
+              <!-- When the bare component resolves from the page bundle, mount it
                directly with the synthesized prop values so the preview
                re-renders as the controls change — a genuine "Live preview"
                (#405). `mountLivePreview` re-runs its attachment on every
@@ -1271,92 +1176,92 @@
                rather than show an error callout over what would otherwise be
                a working preview. With no featured fallback, the live branch
                stays and surfaces the error — better than a blank section. -->
-                <!-- `isHydrated` keeps the live mount off the server's tree: it
+              <!-- `isHydrated` keeps the live mount off the server's tree: it
                needs `bareComponentModule`, which only the client bundle
                supplies. Without the gate the server would render the
                featured-example branch and the client the live branch on
                its hydration pass — a mismatch. The live preview swaps in
                immediately after mount. -->
-                {#if isHydrated && bareComponent !== undefined && !snapshotMode && canGenerateFromProps && (!liveMountFailed || overviewExample === undefined)}
-                  {#snippet previewChildren()}
-                    {#if previewRecipe?.childrenHtml !== undefined}
-                      <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                      {@html previewRecipe.childrenHtml}
-                    {:else if playgroundChildrenText !== ''}
-                      {playgroundChildrenText}
-                    {/if}
-                  {/snippet}
-                  <div class="dx-stage">
-                    <div class="dx-stage__bar">
-                      <span class="dx-stage__dot" aria-hidden="true"></span>
-                      <span class="dx-stage__label">Live preview</span>
-                    </div>
-                    <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
-                    <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
-                      {#if previewRecipe?.referenceHtml !== undefined}
-                        <!-- A styling primitive is invisible without something to
-                               be compared against. -->
-                        <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                        {@html previewRecipe.referenceHtml}
-                      {/if}
-                      {#if mountErrors[LIVE_MOUNT_CONTAINER_ID] !== undefined}
-                        {@const error = mountErrors[LIVE_MOUNT_CONTAINER_ID]}
-                        <Callout variant="danger" title="This preview failed to render">
-                          <p>{error?.message}</p>
-                        </Callout>
-                      {/if}
-                      <div
-                        class="example-preview"
-                        id={LIVE_MOUNT_CONTAINER_ID}
-                        {@attach mountLivePreview(
-                          bareComponent,
-                          toMountProps(
-                            playgroundModel.controls,
-                            $state.snapshot(playgroundValues),
-                            playgroundModel.seeds,
-                            previewRecipe,
-                            previewChildren,
-                          ),
-                        )}
-                      ></div>
-                    </div>
-                    <p class="dx-stage__note">
-                      Renders with the props below. Adjust the controls to update it live.
-                    </p>
+              {#if isHydrated && bareComponent !== undefined && !snapshotMode && canGenerateFromProps && (!liveMountFailed || overviewExample === undefined)}
+                {#snippet previewChildren()}
+                  {#if previewRecipe?.childrenHtml !== undefined}
+                    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+                    {@html previewRecipe.childrenHtml}
+                  {:else if playgroundChildrenText !== ''}
+                    {playgroundChildrenText}
+                  {/if}
+                {/snippet}
+                <div class="dx-stage">
+                  <div class="dx-stage__bar">
+                    <span class="dx-stage__dot" aria-hidden="true"></span>
+                    <span class="dx-stage__label">Live preview</span>
                   </div>
-                {:else if overviewExample !== undefined && !snapshotMode}
-                  <!-- Fallback when the bare component can't be resolved (older
+                  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
+                  <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
+                    {#if previewRecipe?.referenceHtml !== undefined}
+                      <!-- A styling primitive is invisible without something to
+                               be compared against. -->
+                      <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+                      {@html previewRecipe.referenceHtml}
+                    {/if}
+                    {#if mountErrors[LIVE_MOUNT_CONTAINER_ID] !== undefined}
+                      {@const error = mountErrors[LIVE_MOUNT_CONTAINER_ID]}
+                      <Callout variant="danger" title="This preview failed to render">
+                        <p>{error?.message}</p>
+                      </Callout>
+                    {/if}
+                    <div
+                      class="example-preview"
+                      id={LIVE_MOUNT_CONTAINER_ID}
+                      {@attach mountLivePreview(
+                        bareComponent,
+                        toMountProps(
+                          playgroundModel.controls,
+                          $state.snapshot(playgroundValues),
+                          playgroundModel.seeds,
+                          previewRecipe,
+                          previewChildren,
+                        ),
+                      )}
+                    ></div>
+                  </div>
+                  <p class="dx-stage__note">
+                    Renders with the props below. Adjust the controls to update it live.
+                  </p>
+                </div>
+              {:else if overviewExample !== undefined && !snapshotMode}
+                <!-- Fallback when the bare component can't be resolved (older
                  page bundle, or a component whose default/named export isn't
                  a constructor): mount the static featured example so the
                  section still shows a rendered instance (#374), labelled
                  honestly since only the snippet is prop-driven here. -->
-                  <div class="dx-stage">
-                    <div class="dx-stage__bar">
-                      <span class="dx-stage__dot" aria-hidden="true"></span>
-                      <span class="dx-stage__label">Featured example</span>
-                    </div>
-                    <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
-                    <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
-                      {#if mountErrors[`playground-mount-${overviewExample.scenario}`] !== undefined}
-                        {@const error = mountErrors[`playground-mount-${overviewExample.scenario}`]}
-                        <Callout variant="danger" title="This preview failed to render">
-                          <p>{error?.message}</p>
-                        </Callout>
-                      {/if}
-                      <div
-                        class="example-preview"
-                        id="playground-mount-{overviewExample.scenario}"
-                        {@attach mountScenario(overviewExample.scenario)}
-                      ></div>
-                    </div>
-                    <p class="dx-stage__note">
-                      {canGenerateFromProps
-                        ? 'Shows the featured example. Adjust the controls to update the snippet.'
-                        : 'Shows the featured example.'}
-                    </p>
+                <div class="dx-stage">
+                  <div class="dx-stage__bar">
+                    <span class="dx-stage__dot" aria-hidden="true"></span>
+                    <span class="dx-stage__label">Featured example</span>
                   </div>
-                {:else if !snapshotMode && composesInto !== undefined && !livePreviewPossible}
-                  <!-- Compound PARTS that cannot mount alone (they throw
+                  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
+                  <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
+                    {#if mountErrors[`playground-mount-${overviewExample.scenario}`] !== undefined}
+                      {@const error = mountErrors[`playground-mount-${overviewExample.scenario}`]}
+                      <Callout variant="danger" title="This preview failed to render">
+                        <p>{error?.message}</p>
+                      </Callout>
+                    {/if}
+                    <div
+                      class="example-preview"
+                      id="playground-mount-{overviewExample.scenario}"
+                      {@attach mountScenario(overviewExample.scenario)}
+                    ></div>
+                  </div>
+                  <p class="dx-stage__note">
+                    {canGenerateFromProps
+                      ? 'Shows the featured example. Adjust the controls to update the snippet.'
+                      : 'Shows the featured example.'}
+                  </p>
+                </div>
+              {:else if !snapshotMode && composesInto !== undefined && !livePreviewPossible}
+                <!-- Compound PARTS that cannot mount alone (they throw
                  without their provider) ship no examples of their own,
                  so every other branch leaves them a permanently empty
                  frame. Point at the root instead: that page documents
@@ -1368,24 +1273,24 @@
                  guidance first and swapped in the live preview when the
                  lazily imported module resolved, so the stage changed
                  under anything that had already read it. -->
-                  <div class="dx-stage" data-stage-composed>
-                    <div class="dx-stage__bar">
-                      <span class="dx-stage__dot" aria-hidden="true"></span>
-                      <span class="dx-stage__label">Composed component</span>
-                    </div>
-                    <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
-                    <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
-                      <p class="dx-stage__compose">
-                        {documentation.component.name} is composed inside
-                        <a href={buildComponentHref(composesInto)} target="_top">
-                          {humanizeComponentName(composesInto)}
-                        </a>, which supplies the context it reads. Its page shows the whole
-                        composition running.
-                      </p>
-                    </div>
+                <div class="dx-stage" data-stage-composed>
+                  <div class="dx-stage__bar">
+                    <span class="dx-stage__dot" aria-hidden="true"></span>
+                    <span class="dx-stage__label">Composed component</span>
                   </div>
-                {:else if !snapshotMode && livePreviewPossible}
-                  <!-- Reserve the stage for components with NO examples (label,
+                  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
+                  <div class="dx-stage__canvas" role="region" aria-label="Preview" tabindex="0">
+                    <p class="dx-stage__compose">
+                      {documentation.component.name} is composed inside
+                      <a href={buildComponentHref(composesInto)} target="_top">
+                        {humanizeComponentName(composesInto)}
+                      </a>, which supplies the context it reads. Its page shows the whole
+                      composition running.
+                    </p>
+                  </div>
+                </div>
+              {:else if !snapshotMode && livePreviewPossible}
+                <!-- Reserve the stage for components with NO examples (label,
                  statistic, …). Without this branch the server renders
                  nothing here, and hydration then INSERTS the whole live
                  stage into an already-painted page — a layout shift, and
@@ -1398,438 +1303,432 @@
                  purpose, so reserving a box they never fill would leave
                  an empty frame. Both inputs come from the manifest, so
                  the server can make this call. -->
-                  <div class="dx-stage" data-stage-reserved>
+                <div class="dx-stage" data-stage-reserved>
+                  <div class="dx-stage__bar">
+                    <span class="dx-stage__dot" aria-hidden="true"></span>
+                    <span class="dx-stage__label">Live preview</span>
+                  </div>
+                  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
+                  <div
+                    class="dx-stage__canvas"
+                    role="region"
+                    aria-label="Preview"
+                    tabindex="0"
+                  ></div>
+                  <p class="dx-stage__note">
+                    Renders with the props below. Adjust the controls to update it live.
+                  </p>
+                </div>
+              {/if}
+            </div>
+            <aside class="dx-playground__panel" aria-label="Props">
+              <!-- The snippet is the one piece a synthesis failure really
+                         does invalidate: with an unsatisfiable required prop it
+                         would not compile if pasted. Withhold IT, and say why
+                         below — rather than withholding the whole section. -->
+              {#if canGenerateFromProps}
+                <CodeBlock
+                  highlighter={depictHighlighter}
+                  code={playgroundSnippet}
+                  language="svelte"
+                  copyable
+                />
+              {/if}
+              {#if playgroundNote !== null}
+                <p class="dx-play__note">
+                  {#if playgroundNote.kind === 'example-only'}
+                    {#if playgroundNote.reason === 'structured-children'}
+                      This component is documented through its examples — it requires structured
+                      child composition the playground can't synthesize.
+                    {:else}
+                      This component is documented through its examples — its behavior depends on
+                      data, callbacks, or an anchored interaction the playground can't synthesize.
+                    {/if}
+                  {:else if playgroundNote.kind === 'unsatisfied'}
+                    No generated snippet:
+                    <code>{playgroundNote.props.join(', ')}</code>
+                    {playgroundNote.props.length === 1
+                      ? "is a required prop the playground can't synthesize a value for."
+                      : "are required props the playground can't synthesize values for."}
+                    {playgroundNote.hasFallback
+                      ? 'The featured example above is a real, working instance.'
+                      : ''}
+                  {:else}
+                    This component has no adjustable props. See the examples for usage.
+                  {/if}
+                </p>
+              {/if}
+              {#if canGenerateFromProps && playgroundModel.skipped.length > 0}
+                <p class="dx-play__skipped">
+                  Not adjustable here: {playgroundModel.skipped.join(', ')}.
+                </p>
+              {/if}
+              {#if canGenerateFromProps && playgroundModel.seeds.length > 0}
+                <div class="dx-play__seeds">
+                  <div class="dx-play__controls-head">Supplied values</div>
+                  {#each playgroundModel.seeds as seed (seed.name)}
+                    <div class="dx-seed">
+                      <div class="dx-seed__name">{seed.name}</div>
+                      <code class="dx-seed__value">{seed.source}</code>
+                    </div>
+                  {/each}
+                  <p class="dx-play__note">
+                    Placeholder data, so the preview renders a real instance. Not adjustable here —
+                    the snippet above copies with these values.
+                  </p>
+                </div>
+              {/if}
+              {#if hasGeneratedControls}
+                <div class="dx-play__controls">
+                  <div class="dx-play__controls-head">
+                    <Sliders size={13} strokeWidth={1.5} aria-hidden="true" />
+                    Props
+                  </div>
+                  {#each playgroundModel.controls as control (control.name)}
+                    <div class={['dx-ctl', control.kind === 'boolean' && 'dx-ctl--inline']}>
+                      <div class="dx-ctl__text">
+                        <div class="dx-ctl__name" title={control.name}>{control.name}</div>
+                        {#if control.description !== undefined}
+                          <div class="dx-ctl__desc">
+                            {@html renderPropDescription(control.description)}
+                          </div>
+                        {/if}
+                      </div>
+                      {#if control.kind === 'boolean'}
+                        <Toggle
+                          id="pg-{control.name}"
+                          label={control.name}
+                          labelVisible={false}
+                          bind:checked={
+                            () => Boolean(playgroundValues[control.name]),
+                            (next) => (playgroundValues[control.name] = next)
+                          }
+                        />
+                      {:else if control.kind === 'select'}
+                        <select
+                          class="dx-ctl__select"
+                          aria-label={control.name}
+                          value={String(playgroundValues[control.name] ?? control.value)}
+                          onchange={(event) =>
+                            (playgroundValues[control.name] = (
+                              event.currentTarget as HTMLSelectElement
+                            ).value)}
+                        >
+                          {#each control.options as option (option)}
+                            <option value={option}>{option}</option>
+                          {/each}
+                        </select>
+                      {:else if control.kind === 'number'}
+                        <input
+                          class="dx-ctl__input"
+                          type="number"
+                          aria-label={control.name}
+                          value={Number(playgroundValues[control.name] ?? control.value)}
+                          oninput={(event) =>
+                            (playgroundValues[control.name] = Number(
+                              (event.currentTarget as HTMLInputElement).value,
+                            ))}
+                        />
+                      {:else}
+                        <input
+                          class="dx-ctl__input"
+                          type="text"
+                          aria-label={control.name}
+                          value={String(playgroundValues[control.name] ?? control.value)}
+                          oninput={(event) =>
+                            (playgroundValues[control.name] = (
+                              event.currentTarget as HTMLInputElement
+                            ).value)}
+                        />
+                      {/if}
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            </aside>
+          </div>
+          <div class="dx-layout">
+            <nav class="dx-toc" aria-label="On this page">
+              <ul class="dx-toc__list">
+                {#each sections as section (section.id)}
+                  <li>
+                    <a
+                      class="dx-toc__link"
+                      href="#{section.id}"
+                      data-active={activeSection === section.id ? '' : undefined}
+                      aria-current={activeSection === section.id ? 'location' : undefined}
+                      onclick={goToSection(section.id)}
+                    >
+                      <span class="dx-toc__num">{section.num}</span>
+                      <span>{section.label}</span>
+                    </a>
+                  </li>
+                {/each}
+              </ul>
+            </nav>
+
+            <main class="dx-content">
+              <!-- -- Overview -- -->
+              <section id="overview" class="dx-section">
+                <div class="dx-section__head">
+                  <span class="dx-section__num">01</span>
+                  <h2 class="dx-section__title">Overview</h2>
+                  <span class="dx-section__rule" aria-hidden="true"></span>
+                </div>
+                {#snippet readmeBody()}
+                  <div class="dx-prose readme-content">
+                    {#each splitReadmeHtml(documentation.readme.html) as segment, i (i)}
+                      {#if segment.type === 'html'}
+                        {@html segment.content}
+                      {:else}
+                        {@const block = documentation.readme.codeBlocks[segment.index]}
+                        {#if block !== undefined}
+                          <StaticCodeBlock
+                            code={block.value}
+                            language={block.language ?? 'plaintext'}
+                            highlightedHtml={segment.fallbackHtml}
+                            copyable
+                          />
+                        {:else}
+                          <div class="readme-pre-fallback">{@html segment.fallbackHtml}</div>
+                        {/if}
+                      {/if}
+                    {/each}
+                  </div>
+                {/snippet}
+                {#if overviewStage !== undefined}
+                  <div class="dx-reference" role="region" aria-label="Reference usage">
+                    <p class="dx-reference__label">Reference usage</p>
+                    {@render readmeBody()}
+                  </div>
+                {:else}
+                  {@render readmeBody()}
+                {/if}
+                {#if overviewStage !== undefined}
+                  <div class="dx-stage">
                     <div class="dx-stage__bar">
                       <span class="dx-stage__dot" aria-hidden="true"></span>
                       <span class="dx-stage__label">Live preview</span>
+                      <h3 class="dx-stage__title">{overviewStage.title}</h3>
                     </div>
                     <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
                     <div
                       class="dx-stage__canvas"
                       role="region"
-                      aria-label="Preview"
+                      aria-label="Overview preview"
                       tabindex="0"
-                    ></div>
-                    <p class="dx-stage__note">
-                      Renders with the props below. Adjust the controls to update it live.
-                    </p>
-                  </div>
-                {/if}
-              </div>
-              <aside class="dx-playground__panel" aria-label="Props">
-                <!-- The snippet is the one piece a synthesis failure really
-                         does invalidate: with an unsatisfiable required prop it
-                         would not compile if pasted. Withhold IT, and say why
-                         below — rather than withholding the whole section. -->
-                {#if canGenerateFromProps}
-                  <CodeBlock
-                    highlighter={depictHighlighter}
-                    code={playgroundSnippet}
-                    language="svelte"
-                    copyable
-                  />
-                {/if}
-                {#if playgroundNote !== null}
-                  <p class="dx-play__note">
-                    {#if playgroundNote.kind === 'example-only'}
-                      {#if playgroundNote.reason === 'structured-children'}
-                        This component is documented through its examples — it requires structured
-                        child composition the playground can't synthesize.
-                      {:else}
-                        This component is documented through its examples — its behavior depends on
-                        data, callbacks, or an anchored interaction the playground can't synthesize.
+                    >
+                      {#if mountErrors[overviewStage.mountId] !== undefined}
+                        {@const error = mountErrors[overviewStage.mountId]}
+                        <Callout variant="danger" title="This preview failed to render">
+                          <p>{error?.message}</p>
+                        </Callout>
                       {/if}
-                    {:else if playgroundNote.kind === 'unsatisfied'}
-                      No generated snippet:
-                      <code>{playgroundNote.props.join(', ')}</code>
-                      {playgroundNote.props.length === 1
-                        ? "is a required prop the playground can't synthesize a value for."
-                        : "are required props the playground can't synthesize values for."}
-                      {playgroundNote.hasFallback
-                        ? 'The featured example above is a real, working instance.'
-                        : ''}
-                    {:else}
-                      This component has no adjustable props. See the examples for usage.
-                    {/if}
-                  </p>
-                {/if}
-                {#if canGenerateFromProps && playgroundModel.skipped.length > 0}
-                  <p class="dx-play__skipped">
-                    Not adjustable here: {playgroundModel.skipped.join(', ')}.
-                  </p>
-                {/if}
-                {#if canGenerateFromProps && playgroundModel.seeds.length > 0}
-                  <div class="dx-play__seeds">
-                    <div class="dx-play__controls-head">Supplied values</div>
-                    {#each playgroundModel.seeds as seed (seed.name)}
-                      <div class="dx-seed">
-                        <div class="dx-seed__name">{seed.name}</div>
-                        <code class="dx-seed__value">{seed.source}</code>
-                      </div>
-                    {/each}
-                    <p class="dx-play__note">
-                      Placeholder data, so the preview renders a real instance. Not adjustable here
-                      — the snippet above copies with these values.
-                    </p>
-                  </div>
-                {/if}
-                {#if hasGeneratedControls}
-                  <div class="dx-play__controls">
-                    <div class="dx-play__controls-head">
-                      <Sliders size={13} strokeWidth={1.5} aria-hidden="true" />
-                      Props
-                    </div>
-                    {#each playgroundModel.controls as control (control.name)}
-                      <div class={['dx-ctl', control.kind === 'boolean' && 'dx-ctl--inline']}>
-                        <div class="dx-ctl__text">
-                          <div class="dx-ctl__name" title={control.name}>{control.name}</div>
-                          {#if control.description !== undefined}
-                            <div class="dx-ctl__desc">
-                              {@html renderPropDescription(control.description)}
-                            </div>
-                          {/if}
+                      {#if overviewComponent !== undefined}
+                        <div
+                          class="example-preview"
+                          id={overviewStage.mountId}
+                          data-overview-preview-rendered
+                          data-example-preview-ready={isHydrated ? '' : undefined}
+                        >
+                          <CodeHighlighterRoot
+                            component={overviewComponent}
+                            componentProps={{ mountIdPrefix: overviewStage.mountId }}
+                          />
                         </div>
-                        {#if control.kind === 'boolean'}
-                          <Toggle
-                            id="pg-{control.name}"
-                            label={control.name}
-                            labelVisible={false}
-                            bind:checked={
-                              () => Boolean(playgroundValues[control.name]),
-                              (next) => (playgroundValues[control.name] = next)
-                            }
-                          />
-                        {:else if control.kind === 'select'}
-                          <select
-                            class="dx-ctl__select"
-                            aria-label={control.name}
-                            value={String(playgroundValues[control.name] ?? control.value)}
-                            onchange={(event) =>
-                              (playgroundValues[control.name] = (
-                                event.currentTarget as HTMLSelectElement
-                              ).value)}
-                          >
-                            {#each control.options as option (option)}
-                              <option value={option}>{option}</option>
-                            {/each}
-                          </select>
-                        {:else if control.kind === 'number'}
-                          <input
-                            class="dx-ctl__input"
-                            type="number"
-                            aria-label={control.name}
-                            value={Number(playgroundValues[control.name] ?? control.value)}
-                            oninput={(event) =>
-                              (playgroundValues[control.name] = Number(
-                                (event.currentTarget as HTMLInputElement).value,
-                              ))}
-                          />
-                        {:else}
-                          <input
-                            class="dx-ctl__input"
-                            type="text"
-                            aria-label={control.name}
-                            value={String(playgroundValues[control.name] ?? control.value)}
-                            oninput={(event) =>
-                              (playgroundValues[control.name] = (
-                                event.currentTarget as HTMLInputElement
-                              ).value)}
-                          />
-                        {/if}
-                      </div>
-                    {/each}
+                      {:else}
+                        <div
+                          class="example-preview"
+                          id={overviewStage.mountId}
+                          {@attach mountScenario(overviewStage.scenario)}
+                        >
+                          <div class="preview-loading" role="status">
+                            <StatusDot status="pending" labelVisible={false} />
+                            <span>Loading preview…</span>
+                          </div>
+                        </div>
+                      {/if}
+                    </div>
+                    <Accordion bind:expandedIds={overviewExpandedIds}>
+                      <AccordionItem id={overviewStage.sourceItemId} title="Show code">
+                        {@render exampleSourcePanel(overviewStage.scenario, overviewStage.title)}
+                      </AccordionItem>
+                    </Accordion>
                   </div>
                 {/if}
-              </aside>
-            </div>
-          {:else}
-            <div
-              class="dx-layout"
-              role="tabpanel"
-              id="view-panel-documentation"
-              aria-labelledby="view-tab-documentation"
-            >
-              <nav class="dx-toc" aria-label="On this page">
-                <ul class="dx-toc__list">
-                  {#each sections as section (section.id)}
-                    <li>
-                      <a
-                        class="dx-toc__link"
-                        href="#{section.id}"
-                        data-active={activeSection === section.id ? '' : undefined}
-                        aria-current={activeSection === section.id ? 'location' : undefined}
-                        onclick={goToSection(section.id)}
-                      >
-                        <span class="dx-toc__num">{section.num}</span>
-                        <span>{section.label}</span>
-                      </a>
-                    </li>
-                  {/each}
-                </ul>
-              </nav>
+              </section>
 
-              <main class="dx-content">
-                <!-- -- Overview -- -->
-                <section id="overview" class="dx-section">
+              <!-- -- Guidance -- -->
+              {#if component.useWhen.length > 0 || component.avoidWhen.length > 0}
+                <section id="guidance" class="dx-section">
                   <div class="dx-section__head">
-                    <span class="dx-section__num">01</span>
-                    <h2 class="dx-section__title">Overview</h2>
+                    <span class="dx-section__num">{sectionNumber.get('guidance') ?? ''}</span>
+                    <h2 class="dx-section__title">When to use</h2>
                     <span class="dx-section__rule" aria-hidden="true"></span>
                   </div>
-                  {#snippet readmeBody()}
-                    <div class="dx-prose readme-content">
-                      {#each splitReadmeHtml(documentation.readme.html) as segment, i (i)}
-                        {#if segment.type === 'html'}
-                          {@html segment.content}
-                        {:else}
-                          {@const block = documentation.readme.codeBlocks[segment.index]}
-                          {#if block !== undefined}
-                            <StaticCodeBlock
-                              code={block.value}
-                              language={block.language ?? 'plaintext'}
-                              highlightedHtml={segment.fallbackHtml}
-                              copyable
-                            />
-                          {:else}
-                            <div class="readme-pre-fallback">{@html segment.fallbackHtml}</div>
-                          {/if}
-                        {/if}
-                      {/each}
-                    </div>
-                  {/snippet}
-                  {#if overviewStage !== undefined}
-                    <div class="dx-reference" role="region" aria-label="Reference usage">
-                      <p class="dx-reference__label">Reference usage</p>
-                      {@render readmeBody()}
-                    </div>
-                  {:else}
-                    {@render readmeBody()}
-                  {/if}
-                  {#if overviewStage !== undefined}
-                    <div class="dx-stage">
-                      <div class="dx-stage__bar">
-                        <span class="dx-stage__dot" aria-hidden="true"></span>
-                        <span class="dx-stage__label">Live preview</span>
-                        <h3 class="dx-stage__title">{overviewStage.title}</h3>
-                      </div>
-                      <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
-                      <div
-                        class="dx-stage__canvas"
-                        role="region"
-                        aria-label="Overview preview"
-                        tabindex="0"
-                      >
-                        {#if mountErrors[overviewStage.mountId] !== undefined}
-                          {@const error = mountErrors[overviewStage.mountId]}
-                          <Callout variant="danger" title="This preview failed to render">
-                            <p>{error?.message}</p>
-                          </Callout>
-                        {/if}
-                        {#if overviewComponent !== undefined}
-                          <div
-                            class="example-preview"
-                            id={overviewStage.mountId}
-                            data-overview-preview-rendered
-                            data-example-preview-ready={isHydrated ? '' : undefined}
-                          >
-                            <CodeHighlighterRoot
-                              component={overviewComponent}
-                              componentProps={{ mountIdPrefix: overviewStage.mountId }}
-                            />
-                          </div>
-                        {:else}
-                          <div
-                            class="example-preview"
-                            id={overviewStage.mountId}
-                            {@attach mountScenario(overviewStage.scenario)}
-                          >
-                            <div class="preview-loading" role="status">
-                              <StatusDot status="pending" labelVisible={false} />
-                              <span>Loading preview…</span>
-                            </div>
-                          </div>
-                        {/if}
-                      </div>
-                      <Accordion bind:expandedIds={overviewExpandedIds}>
-                        <AccordionItem id={overviewStage.sourceItemId} title="Show code">
-                          {@render exampleSourcePanel(overviewStage.scenario, overviewStage.title)}
-                        </AccordionItem>
-                      </Accordion>
-                    </div>
-                  {/if}
-                </section>
-
-                <!-- -- Guidance -- -->
-                {#if component.useWhen.length > 0 || component.avoidWhen.length > 0}
-                  <section id="guidance" class="dx-section">
-                    <div class="dx-section__head">
-                      <span class="dx-section__num">{sectionNumber.get('guidance') ?? ''}</span>
-                      <h2 class="dx-section__title">When to use</h2>
-                      <span class="dx-section__rule" aria-hidden="true"></span>
-                    </div>
-                    <div class="dx-guide">
-                      {#if component.useWhen.length > 0}
-                        <div class="dx-guide__card">
-                          <div class="dx-guide__head">
-                            <span class="dx-guide__icon dx-guide__icon--use">
-                              <Check size={16} strokeWidth={1.5} aria-hidden="true" />
-                            </span>
-                            Use when
-                          </div>
-                          <ul class="dx-guide__list dx-guide__list--use">
-                            {#each component.useWhen as item, index (index)}
-                              <li>
-                                <Check size={15} strokeWidth={1.5} aria-hidden="true" />
-                                <span>{item}</span>
-                              </li>
-                            {/each}
-                          </ul>
+                  <div class="dx-guide">
+                    {#if component.useWhen.length > 0}
+                      <div class="dx-guide__card">
+                        <div class="dx-guide__head">
+                          <span class="dx-guide__icon dx-guide__icon--use">
+                            <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+                          </span>
+                          Use when
                         </div>
-                      {/if}
-                      {#if component.avoidWhen.length > 0}
-                        <div class="dx-guide__card">
-                          <div class="dx-guide__head">
-                            <span class="dx-guide__icon dx-guide__icon--avoid">
-                              <X size={16} strokeWidth={1.5} aria-hidden="true" />
-                            </span>
-                            Avoid when
-                          </div>
-                          <ul class="dx-guide__list dx-guide__list--avoid">
-                            {#each component.avoidWhen as item, index (index)}
-                              <li>
-                                <X size={15} strokeWidth={1.5} aria-hidden="true" />
-                                <span>
-                                  {item.reason}
-                                  {#if item.alternative !== undefined}
-                                    <a
-                                      class="dx-guide__alt"
-                                      href={buildComponentHref(item.alternative)}
-                                      target="_top"
-                                    >
-                                      Use {humanizeComponentName(item.alternative)} instead
-                                    </a>
-                                  {/if}
-                                </span>
-                              </li>
-                            {/each}
-                          </ul>
+                        <ul class="dx-guide__list dx-guide__list--use">
+                          {#each component.useWhen as item, index (index)}
+                            <li>
+                              <Check size={15} strokeWidth={1.5} aria-hidden="true" />
+                              <span>{item}</span>
+                            </li>
+                          {/each}
+                        </ul>
+                      </div>
+                    {/if}
+                    {#if component.avoidWhen.length > 0}
+                      <div class="dx-guide__card">
+                        <div class="dx-guide__head">
+                          <span class="dx-guide__icon dx-guide__icon--avoid">
+                            <X size={16} strokeWidth={1.5} aria-hidden="true" />
+                          </span>
+                          Avoid when
                         </div>
-                      {/if}
-                    </div>
-                  </section>
-                {/if}
-
-                <!-- -- Examples -- -->
-                {#if examples.length > 0}
-                  <section id="examples" class="dx-section">
-                    <div class="dx-section__head">
-                      <span class="dx-section__num">{sectionNumber.get('examples') ?? ''}</span>
-                      <h2 class="dx-section__title">Examples</h2>
-                      <span class="dx-section__rule" aria-hidden="true"></span>
-                    </div>
-                    <div class="dx-examples">
-                      {#each examples as { scenario, title, description } (scenario)}
-                        {@const disclosure = disclosureFor(exampleDisclosures, scenario)}
-                        {@const mountError = mountErrors[`example-mount-${scenario}`]}
-                        {#if disclosure}
-                          <section id="example-card-{scenario}" class="dx-example">
-                            <div class="dx-example__head">
-                              <div>
-                                <h3 class="dx-example__title">{title}</h3>
-                                {#if description !== undefined}
-                                  <p class="dx-example__desc">{description}</p>
+                        <ul class="dx-guide__list dx-guide__list--avoid">
+                          {#each component.avoidWhen as item, index (index)}
+                            <li>
+                              <X size={15} strokeWidth={1.5} aria-hidden="true" />
+                              <span>
+                                {item.reason}
+                                {#if item.alternative !== undefined}
+                                  <a
+                                    class="dx-guide__alt"
+                                    href={buildComponentHref(item.alternative)}
+                                    target="_top"
+                                  >
+                                    Use {humanizeComponentName(item.alternative)} instead
+                                  </a>
                                 {/if}
-                              </div>
-                            </div>
-                            <div class="dx-example__body">
-                              <div class="dx-stage">
-                                <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
-                                <div
-                                  class="dx-stage__canvas"
-                                  role="region"
-                                  aria-label={`${title} preview`}
-                                  tabindex="0"
-                                >
-                                  <div
-                                    class="example-preview"
-                                    id="example-mount-{scenario}"
-                                    {@attach mountDocumentationScenario(scenario)}
-                                  ></div>
-                                </div>
-                              </div>
+                              </span>
+                            </li>
+                          {/each}
+                        </ul>
+                      </div>
+                    {/if}
+                  </div>
+                </section>
+              {/if}
 
-                              {#if mountError !== undefined}
-                                <Callout variant="danger" title="This example failed to render">
-                                  <p class="example-error__message">{mountError.message}</p>
-                                  {#if mountError.stack !== undefined}
-                                    <pre
-                                      class="example-error__stack"
-                                      aria-label="Stack trace">{mountError.stack}</pre>
-                                  {/if}
-                                  <div class="example-error__actions">
-                                    <Button
-                                      size="sm"
-                                      variant="secondary"
-                                      aria-label="Copy error for {title}"
-                                      onclick={() => copyErrorToClipboard(mountError)}
-                                    >
-                                      Copy error
-                                    </Button>
-                                  </div>
-                                </Callout>
+              <!-- -- Examples -- -->
+              {#if examples.length > 0}
+                <section id="examples" class="dx-section">
+                  <div class="dx-section__head">
+                    <span class="dx-section__num">{sectionNumber.get('examples') ?? ''}</span>
+                    <h2 class="dx-section__title">Examples</h2>
+                    <span class="dx-section__rule" aria-hidden="true"></span>
+                  </div>
+                  <div class="dx-examples">
+                    {#each examples as { scenario, title, description } (scenario)}
+                      {@const disclosure = disclosureFor(exampleDisclosures, scenario)}
+                      {@const mountError = mountErrors[`example-mount-${scenario}`]}
+                      {#if disclosure}
+                        <section id="example-card-{scenario}" class="dx-example">
+                          <div class="dx-example__head">
+                            <div>
+                              <h3 class="dx-example__title">{title}</h3>
+                              {#if description !== undefined}
+                                <p class="dx-example__desc">{description}</p>
                               {/if}
-
-                              <Accordion bind:expandedIds={disclosure.expandedIds}>
-                                <AccordionItem id={`source-${scenario}`} title="Show code">
-                                  {@render exampleSourcePanel(scenario, title)}
-                                </AccordionItem>
-                              </Accordion>
                             </div>
-                          </section>
-                        {/if}
-                      {/each}
-                    </div>
-                  </section>
-                {/if}
-
-                <!-- -- Props -- -->
-                {#if propRows.length > 0}
-                  <section id="props" class="dx-section props-section">
-                    <div class="dx-section__head">
-                      <span class="dx-section__num">{sectionNumber.get('props') ?? ''}</span>
-                      <h2 class="dx-section__title">Props</h2>
-                      <span class="dx-section__rule" aria-hidden="true"></span>
-                    </div>
-                    <!-- tabindex makes the scroll region keyboard-accessible (WCAG 2.1.1). -->
-                    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-                    <div
-                      class={['props-table-scroll', { 'is-scrollable': propsTableOverflows }]}
-                      role="region"
-                      aria-label="Props for {componentName}"
-                      tabindex="0"
-                      {@attach (element) =>
-                        scrollOverflowSentinel(
-                          element,
-                          (overflows) => (propsTableOverflows = overflows),
-                        )}
-                    >
-                      <Table caption={`Props for ${componentName}`} density="condensed">
-                        <Table.Header>
-                          <Table.Row>
-                            {#each PROP_COLUMNS as column (column.key)}
-                              <Table.HeaderCell label={column.label} scope="col"
-                                >{column.label}</Table.HeaderCell
+                          </div>
+                          <div class="dx-example__body">
+                            <div class="dx-stage">
+                              <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable previews need keyboard access to overflow content.) -->
+                              <div
+                                class="dx-stage__canvas"
+                                role="region"
+                                aria-label={`${title} preview`}
+                                tabindex="0"
                               >
-                            {/each}
-                          </Table.Row>
-                        </Table.Header>
-                        <Table.Body>
-                          {#each propRows as prop (prop.name)}
-                            <Table.Row>
-                              <Table.Cell data-label="Name">
-                                <span class="props-name-cell">
-                                  <code class="props-name">{prop.name}</code>
-                                  <!-- `required` and `bindable` are BADGES on the
+                                <div
+                                  class="example-preview"
+                                  id="example-mount-{scenario}"
+                                  {@attach mountDocumentationScenario(scenario)}
+                                ></div>
+                              </div>
+                            </div>
+
+                            {#if mountError !== undefined}
+                              <Callout variant="danger" title="This example failed to render">
+                                <p class="example-error__message">{mountError.message}</p>
+                                {#if mountError.stack !== undefined}
+                                  <pre
+                                    class="example-error__stack"
+                                    aria-label="Stack trace">{mountError.stack}</pre>
+                                {/if}
+                                <div class="example-error__actions">
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    aria-label="Copy error for {title}"
+                                    onclick={() => copyErrorToClipboard(mountError)}
+                                  >
+                                    Copy error
+                                  </Button>
+                                </div>
+                              </Callout>
+                            {/if}
+
+                            <Accordion bind:expandedIds={disclosure.expandedIds}>
+                              <AccordionItem id={`source-${scenario}`} title="Show code">
+                                {@render exampleSourcePanel(scenario, title)}
+                              </AccordionItem>
+                            </Accordion>
+                          </div>
+                        </section>
+                      {/if}
+                    {/each}
+                  </div>
+                </section>
+              {/if}
+
+              <!-- -- Props -- -->
+              {#if propRows.length > 0}
+                <section id="props" class="dx-section props-section">
+                  <div class="dx-section__head">
+                    <span class="dx-section__num">{sectionNumber.get('props') ?? ''}</span>
+                    <h2 class="dx-section__title">Props</h2>
+                    <span class="dx-section__rule" aria-hidden="true"></span>
+                  </div>
+                  <!-- tabindex makes the scroll region keyboard-accessible (WCAG 2.1.1). -->
+                  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                  <div
+                    class={['props-table-scroll', { 'is-scrollable': propsTableOverflows }]}
+                    role="region"
+                    aria-label="Props for {componentName}"
+                    tabindex="0"
+                    {@attach (element) =>
+                      scrollOverflowSentinel(
+                        element,
+                        (overflows) => (propsTableOverflows = overflows),
+                      )}
+                  >
+                    <Table caption={`Props for ${componentName}`} density="condensed">
+                      <Table.Header>
+                        <Table.Row>
+                          {#each PROP_COLUMNS as column (column.key)}
+                            <Table.HeaderCell label={column.label} scope="col"
+                              >{column.label}</Table.HeaderCell
+                            >
+                          {/each}
+                        </Table.Row>
+                      </Table.Header>
+                      <Table.Body>
+                        {#each propRows as prop (prop.name)}
+                          <Table.Row>
+                            <Table.Cell data-label="Name">
+                              <span class="props-name-cell">
+                                <code class="props-name">{prop.name}</code>
+                                <!-- `required` and `bindable` are BADGES on the
                                        name now, not columns. As columns they cost
                                        two of six columns to say "no" with an
                                        em-dash on most rows, and in the stacked
@@ -1838,238 +1737,234 @@
                                        column header that used to name them is
                                        gone — an unexplained "req" is a worse
                                        trade than four extra characters. -->
-                                  {#if prop.required}
-                                    <span class="dx-prop-flag dx-prop-flag--req">required</span>
-                                  {/if}
-                                  {#if prop.bindable}
-                                    <span class="dx-prop-flag dx-prop-flag--bind">bindable</span>
-                                  {/if}
-                                </span>
-                              </Table.Cell>
-                              <Table.Cell data-label="Type">
-                                {@const typeMembers = splitUnionType(prop.type)}
-                                {#if typeMembers.length === 1 || isShortUnion(typeMembers)}
-                                  {@const full = typeMembers.join(' | ')}
-                                  {#if full.length > SINGLE_TYPE_PREVIEW_CHARS}
-                                    <code class="props-type"
-                                      >{full.slice(0, SINGLE_TYPE_PREVIEW_CHARS)}…</code
-                                    >
-                                    <details class="props-type__more">
-                                      <summary>Show full type</summary>
-                                      <code class="props-type">{full}</code>
-                                    </details>
-                                  {:else}
-                                    <code class="props-type">{full}</code>
-                                  {/if}
-                                {:else}
-                                  {@const compact = typeMembers.every((m) => m.length <= 12)}
-                                  <code
-                                    class={[
-                                      'props-type',
-                                      'props-type--union',
-                                      compact && 'props-type--union-compact',
-                                    ]}
+                                {#if prop.required}
+                                  <span class="dx-prop-flag dx-prop-flag--req">required</span>
+                                {/if}
+                                {#if prop.bindable}
+                                  <span class="dx-prop-flag dx-prop-flag--bind">bindable</span>
+                                {/if}
+                              </span>
+                            </Table.Cell>
+                            <Table.Cell data-label="Type">
+                              {@const typeMembers = splitUnionType(prop.type)}
+                              {#if typeMembers.length === 1 || isShortUnion(typeMembers)}
+                                {@const full = typeMembers.join(' | ')}
+                                {#if full.length > SINGLE_TYPE_PREVIEW_CHARS}
+                                  <code class="props-type"
+                                    >{full.slice(0, SINGLE_TYPE_PREVIEW_CHARS)}…</code
                                   >
-                                    {#each typeMembers.slice(0, UNION_PREVIEW_COUNT) as member, index (index)}
-                                      <span class="props-type__member"
-                                        >{#if index > 0}<span
-                                            class="props-type__sep"
-                                            aria-hidden="true">|</span
-                                          >{/if}<span class="props-type__value">{member}</span
-                                        ></span
-                                      >
-                                    {/each}
-                                  </code>
-                                  {#if typeMembers.length > UNION_PREVIEW_COUNT}
-                                    <!-- A `<details>` SIBLING, never a child of
+                                  <details class="props-type__more">
+                                    <summary>Show full type</summary>
+                                    <code class="props-type">{full}</code>
+                                  </details>
+                                {:else}
+                                  <code class="props-type">{full}</code>
+                                {/if}
+                              {:else}
+                                {@const compact = typeMembers.every((m) => m.length <= 12)}
+                                <code
+                                  class={[
+                                    'props-type',
+                                    'props-type--union',
+                                    compact && 'props-type--union-compact',
+                                  ]}
+                                >
+                                  {#each typeMembers.slice(0, UNION_PREVIEW_COUNT) as member, index (index)}
+                                    <span class="props-type__member"
+                                      >{#if index > 0}<span
+                                          class="props-type__sep"
+                                          aria-hidden="true">|</span
+                                        >{/if}<span class="props-type__value">{member}</span></span
+                                    >
+                                  {/each}
+                                </code>
+                                {#if typeMembers.length > UNION_PREVIEW_COUNT}
+                                  <!-- A `<details>` SIBLING, never a child of
                                          `<code>`: `code` is phrasing content and
                                          `details` is flow content, so nesting it
                                          makes the parser reflow the tree. -->
-                                    <details class="props-type__more">
-                                      <summary
-                                        >{typeMembers.length - UNION_PREVIEW_COUNT} more members</summary
-                                      >
-                                      <code class="props-type props-type--union">
-                                        {#each typeMembers.slice(UNION_PREVIEW_COUNT) as member, index (index)}
-                                          <span class="props-type__member"
-                                            ><span class="props-type__sep" aria-hidden="true"
-                                              >|</span
-                                            ><span class="props-type__value">{member}</span></span
-                                          >
-                                        {/each}
-                                      </code>
-                                    </details>
-                                  {/if}
+                                  <details class="props-type__more">
+                                    <summary
+                                      >{typeMembers.length - UNION_PREVIEW_COUNT} more members</summary
+                                    >
+                                    <code class="props-type props-type--union">
+                                      {#each typeMembers.slice(UNION_PREVIEW_COUNT) as member, index (index)}
+                                        <span class="props-type__member"
+                                          ><span class="props-type__sep" aria-hidden="true">|</span
+                                          ><span class="props-type__value">{member}</span></span
+                                        >
+                                      {/each}
+                                    </code>
+                                  </details>
                                 {/if}
-                              </Table.Cell>
-                              <Table.Cell data-label="Default">
-                                {#if prop.defaultValue !== undefined}
-                                  <code class="props-default">{prop.defaultValue}</code>
-                                {:else}
-                                  <span class="props-dash" aria-hidden="true">—</span>
-                                {/if}
-                              </Table.Cell>
-                              <Table.Cell data-label="Description">
-                                {#if prop.description !== undefined}
-                                  <span class="props-description"
-                                    >{@html renderPropDescription(prop.description)}</span
-                                  >
-                                {:else}
-                                  <span class="props-dash" aria-hidden="true">—</span>
-                                {/if}
-                              </Table.Cell>
-                            </Table.Row>
-                          {/each}
-                        </Table.Body>
-                      </Table>
-                    </div>
-                  </section>
-                {/if}
-
-                <!-- -- Accessibility -- -->
-                {#if component.a11y !== undefined}
-                  {@const a11y = component.a11y}
-                  <section id="accessibility" class="dx-section">
-                    <div class="dx-section__head">
-                      <span class="dx-section__num">{sectionNumber.get('accessibility') ?? ''}</span
-                      >
-                      <h2 class="dx-section__title">Accessibility</h2>
-                      <span class="dx-section__rule" aria-hidden="true"></span>
-                    </div>
-                    {#if a11y.pattern !== undefined}
-                      <div class="dx-a11y-alert">
-                        <Alert variant="info">
-                          {#snippet icon()}
-                            <Accessibility size={18} strokeWidth={1.5} aria-hidden="true" />
-                          {/snippet}
-                          Implements the {a11y.pattern} pattern.
-                        </Alert>
-                      </div>
-                    {/if}
-                    <div class="dx-a11y">
-                      {#if a11y.keyboard !== undefined && a11y.keyboard.length > 0}
-                        <div class="dx-keys">
-                          {#each a11y.keyboard as shortcut, index (index)}
-                            <div class="dx-keys__row">
-                              <div class="dx-keys__key-list">
-                                {#each shortcut.keys.split(/\s+\/\s+/) as key, keyIndex (keyIndex)}
-                                  {#if keyIndex === 0}
-                                    <Kbd label={key} />
-                                  {:else}
-                                    <span class="dx-keys__alternative">
-                                      <span class="dx-keys__separator">/</span>
-                                      <Kbd label={key} />
-                                    </span>
-                                  {/if}
-                                {/each}
-                              </div>
-                              <div class="dx-keys__action">{shortcut.action}</div>
-                            </div>
-                          {/each}
-                        </div>
-                      {/if}
-                      {#if a11y.notes !== undefined && a11y.notes.length > 0}
-                        <div class="dx-notes">
-                          {#each a11y.notes as note, index (index)}
-                            <div class="dx-note">
-                              <ShieldCheck size={15} strokeWidth={1.5} aria-hidden="true" />
-                              <span>{note}</span>
-                            </div>
-                          {/each}
-                        </div>
-                      {/if}
-                    </div>
-                  </section>
-                {/if}
-
-                <!-- -- Related -- -->
-                {#if component.related.length > 0}
-                  <section id="related" class="dx-section">
-                    <div class="dx-section__head">
-                      <span class="dx-section__num">{sectionNumber.get('related') ?? ''}</span>
-                      <h2 class="dx-section__title">Related</h2>
-                      <span class="dx-section__rule" aria-hidden="true"></span>
-                    </div>
-                    <div class="dx-related">
-                      {#each component.related as related (related)}
-                        <a class="dx-rel" href={buildComponentHref(related)} target="_top">
-                          <span class="dx-rel__top">
-                            <span class="dx-rel__name">{humanizeComponentName(related)}</span>
-                            <ArrowUpRight
-                              class="dx-rel__arrow"
-                              size={16}
-                              strokeWidth={1.5}
-                              aria-hidden="true"
-                            />
-                          </span>
-                        </a>
-                      {/each}
-                    </div>
-                  </section>
-                {/if}
-
-                <!-- -- Raw artifacts (demoted from a primary tab) -- -->
-                <section class="dx-section dx-raw">
-                  <Collapsible
-                    trigger="Raw artifacts"
-                    onToggle={(open) => {
-                      if (open) hasOpenedRawArtifacts = true;
-                    }}
-                  >
-                    {#if hasOpenedRawArtifacts}
-                      <div class="dx-raw__grid">
-                        <div class="dx-raw__panel">
-                          <h3>Manifest entry</h3>
-                          <CodeBlock
-                            highlighter={depictHighlighter}
-                            code={jsonBlock(documentation.rawArtifacts.manifestEntry)}
-                            language="json"
-                            copyable
-                          />
-                        </div>
-                        <div class="dx-raw__panel">
-                          <h3>Schema</h3>
-                          <CodeBlock
-                            highlighter={depictHighlighter}
-                            code={jsonBlock(documentation.rawArtifacts.schema)}
-                            language="json"
-                            copyable
-                          />
-                        </div>
-                        <div class="dx-raw__panel">
-                          <h3>Variables</h3>
-                          <CodeBlock
-                            highlighter={depictHighlighter}
-                            code={jsonBlock(documentation.rawArtifacts.variables)}
-                            language="json"
-                            copyable
-                          />
-                        </div>
-                        <div class="dx-raw__panel">
-                          <h3>Constraints</h3>
-                          <CodeBlock
-                            highlighter={depictHighlighter}
-                            code={jsonBlock(documentation.rawArtifacts.constraints)}
-                            language="json"
-                            copyable
-                          />
-                        </div>
-                        <div class="dx-raw__panel">
-                          <h3>Examples</h3>
-                          <CodeBlock
-                            highlighter={depictHighlighter}
-                            code={jsonBlock(documentation.rawArtifacts.examples)}
-                            language="json"
-                            copyable
-                          />
-                        </div>
-                      </div>
-                    {/if}
-                  </Collapsible>
+                              {/if}
+                            </Table.Cell>
+                            <Table.Cell data-label="Default">
+                              {#if prop.defaultValue !== undefined}
+                                <code class="props-default">{prop.defaultValue}</code>
+                              {:else}
+                                <span class="props-dash" aria-hidden="true">—</span>
+                              {/if}
+                            </Table.Cell>
+                            <Table.Cell data-label="Description">
+                              {#if prop.description !== undefined}
+                                <span class="props-description"
+                                  >{@html renderPropDescription(prop.description)}</span
+                                >
+                              {:else}
+                                <span class="props-dash" aria-hidden="true">—</span>
+                              {/if}
+                            </Table.Cell>
+                          </Table.Row>
+                        {/each}
+                      </Table.Body>
+                    </Table>
+                  </div>
                 </section>
-              </main>
-            </div>
-          {/if}
+              {/if}
+
+              <!-- -- Accessibility -- -->
+              {#if component.a11y !== undefined}
+                {@const a11y = component.a11y}
+                <section id="accessibility" class="dx-section">
+                  <div class="dx-section__head">
+                    <span class="dx-section__num">{sectionNumber.get('accessibility') ?? ''}</span>
+                    <h2 class="dx-section__title">Accessibility</h2>
+                    <span class="dx-section__rule" aria-hidden="true"></span>
+                  </div>
+                  {#if a11y.pattern !== undefined}
+                    <div class="dx-a11y-alert">
+                      <Alert variant="info">
+                        {#snippet icon()}
+                          <Accessibility size={18} strokeWidth={1.5} aria-hidden="true" />
+                        {/snippet}
+                        Implements the {a11y.pattern} pattern.
+                      </Alert>
+                    </div>
+                  {/if}
+                  <div class="dx-a11y">
+                    {#if a11y.keyboard !== undefined && a11y.keyboard.length > 0}
+                      <div class="dx-keys">
+                        {#each a11y.keyboard as shortcut, index (index)}
+                          <div class="dx-keys__row">
+                            <div class="dx-keys__key-list">
+                              {#each shortcut.keys.split(/\s+\/\s+/) as key, keyIndex (keyIndex)}
+                                {#if keyIndex === 0}
+                                  <Kbd label={key} />
+                                {:else}
+                                  <span class="dx-keys__alternative">
+                                    <span class="dx-keys__separator">/</span>
+                                    <Kbd label={key} />
+                                  </span>
+                                {/if}
+                              {/each}
+                            </div>
+                            <div class="dx-keys__action">{shortcut.action}</div>
+                          </div>
+                        {/each}
+                      </div>
+                    {/if}
+                    {#if a11y.notes !== undefined && a11y.notes.length > 0}
+                      <div class="dx-notes">
+                        {#each a11y.notes as note, index (index)}
+                          <div class="dx-note">
+                            <ShieldCheck size={15} strokeWidth={1.5} aria-hidden="true" />
+                            <span>{note}</span>
+                          </div>
+                        {/each}
+                      </div>
+                    {/if}
+                  </div>
+                </section>
+              {/if}
+
+              <!-- -- Related -- -->
+              {#if component.related.length > 0}
+                <section id="related" class="dx-section">
+                  <div class="dx-section__head">
+                    <span class="dx-section__num">{sectionNumber.get('related') ?? ''}</span>
+                    <h2 class="dx-section__title">Related</h2>
+                    <span class="dx-section__rule" aria-hidden="true"></span>
+                  </div>
+                  <div class="dx-related">
+                    {#each component.related as related (related)}
+                      <a class="dx-rel" href={buildComponentHref(related)} target="_top">
+                        <span class="dx-rel__top">
+                          <span class="dx-rel__name">{humanizeComponentName(related)}</span>
+                          <ArrowUpRight
+                            class="dx-rel__arrow"
+                            size={16}
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
+                        </span>
+                      </a>
+                    {/each}
+                  </div>
+                </section>
+              {/if}
+
+              <!-- -- Raw artifacts (demoted from a primary tab) -- -->
+              <section class="dx-section dx-raw">
+                <Collapsible
+                  trigger="Raw artifacts"
+                  onToggle={(open) => {
+                    if (open) hasOpenedRawArtifacts = true;
+                  }}
+                >
+                  {#if hasOpenedRawArtifacts}
+                    <div class="dx-raw__grid">
+                      <div class="dx-raw__panel">
+                        <h3>Manifest entry</h3>
+                        <CodeBlock
+                          highlighter={depictHighlighter}
+                          code={jsonBlock(documentation.rawArtifacts.manifestEntry)}
+                          language="json"
+                          copyable
+                        />
+                      </div>
+                      <div class="dx-raw__panel">
+                        <h3>Schema</h3>
+                        <CodeBlock
+                          highlighter={depictHighlighter}
+                          code={jsonBlock(documentation.rawArtifacts.schema)}
+                          language="json"
+                          copyable
+                        />
+                      </div>
+                      <div class="dx-raw__panel">
+                        <h3>Variables</h3>
+                        <CodeBlock
+                          highlighter={depictHighlighter}
+                          code={jsonBlock(documentation.rawArtifacts.variables)}
+                          language="json"
+                          copyable
+                        />
+                      </div>
+                      <div class="dx-raw__panel">
+                        <h3>Constraints</h3>
+                        <CodeBlock
+                          highlighter={depictHighlighter}
+                          code={jsonBlock(documentation.rawArtifacts.constraints)}
+                          language="json"
+                          copyable
+                        />
+                      </div>
+                      <div class="dx-raw__panel">
+                        <h3>Examples</h3>
+                        <CodeBlock
+                          highlighter={depictHighlighter}
+                          code={jsonBlock(documentation.rawArtifacts.examples)}
+                          language="json"
+                          copyable
+                        />
+                      </div>
+                    </div>
+                  {/if}
+                </Collapsible>
+              </section>
+            </main>
+          </div>
         </div>
       {/if}
     </div>
@@ -2671,14 +2566,8 @@
 
   /* ===== Layout + TOC ===== */
   /*
-   * Split view: documentation reads on the left, the live preview stays put on
-   * the right. The preview is the reason this page exists, so it holds its own
-   * column and its own scroll position rather than being one section you scroll
-   * past — the old inline stage was a fixed 360px box buried mid-page.
-   */
-  /*
-   * Documentation view: ONE column, full width. The preview no longer takes a
-   * fixed 38rem out of every page — that rail is what crushed the accessibility
+   * Documentation: ONE column, full width, below the Playground. The preview no
+   * longer takes a fixed 38rem out of every page — that rail is what crushed the accessibility
    * notes into a half-width sub-column, shredded the keyboard-shortcut table to
    * one word per line, and forced the props table into stacked six-line cards at
    * ordinary desktop widths.
@@ -2694,64 +2583,17 @@
     min-width: 0;
   }
 
-  /* View switcher. */
-  .dx-views {
-    display: flex;
-    gap: var(--cinder-space-1);
-    padding-block-start: clamp(1rem, 2vw, 1.5rem);
-    border-block-end: 1px solid var(--cinder-border-muted);
-  }
-
-  /* The Documentation panel opens with its own full-width section index, which
-   * carries a rule of its own. Stacked directly under this one that read as two
-   * separate nav bars sitting on top of each other. When the documentation layout
-   * follows, drop this rule so the tab row and the section index form ONE header
-   * group with a single divider beneath the pair. The Playground panel has no
-   * section index, so there the rule stays and the tabs keep their own edge. */
-  .dx-views:has(+ .dx-layout) {
-    border-block-end-color: transparent;
-  }
-  .dx-views__tab {
-    padding: var(--cinder-space-2) var(--cinder-space-3);
-    border: none;
-    border-block-end: 2px solid transparent;
-    background: transparent;
-    color: var(--cinder-text-subtle);
-    font-size: var(--cinder-text-sm);
-    cursor: pointer;
-  }
-  .dx-views__tab[aria-selected='true'] {
-    color: var(--cinder-text-default);
-    font-weight: var(--cinder-font-medium);
-    border-block-end-color: var(--cinder-accent-solid);
-  }
-  @media (hover: hover) {
-    .dx-views__tab:hover {
-      color: var(--cinder-text-default);
-    }
-  }
-  .dx-views__tab:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-    border-radius: var(--cinder-radius-sm);
-  }
-  @media (forced-colors: active) {
-    .dx-views__tab:focus-visible {
-      outline: var(--cinder-ring-width) solid ButtonText;
-      box-shadow: none;
-    }
-  }
-
   /*
-   * Playground view: a real stage, with the props panel beside it rather than
+   * Playground: a real stage, with the props panel beside it rather than
    * stacked under a 38rem column. The stage takes the space; the panel takes
-   * what a form needs and no more.
+   * what a form needs and no more. The documentation follows directly below,
+   * so the block keeps only a modest gap beneath it.
    */
   .dx-playground {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
     gap: clamp(1.5rem, 3vw, 2.5rem);
-    padding-block: clamp(1.25rem, 2vw, 1.75rem) clamp(3rem, 6vw, 5rem);
+    padding-block: clamp(1.25rem, 2vw, 1.75rem) clamp(1rem, 2vw, 1.5rem);
     align-items: start;
   }
   .dx-playground__stage {
@@ -3002,7 +2844,6 @@
   }
   .dx.is-focus-mode .dx-playground__panel,
   .dx.is-focus-mode .dx-stage__note,
-  .dx.is-focus-mode .dx-views,
   .dx.is-focus-mode .dx-toc,
   .dx.is-focus-mode .dx-content,
   .dx.is-focus-mode .dx-hero {
@@ -3025,8 +2866,7 @@
     border-block-end: 1px solid var(--cinder-border-muted);
     /* Match the surface this sits ON, not the page behind it. The section index
      * lives inside the white documentation card, so filling it with `--cinder-surface-canvas`
-     * painted a grey band across the card — which, stacked directly under the
-     * Documentation/Playground tab row and its rule, read as a second nav bar.
+     * painted a grey band across the card, which read as a second nav bar.
      * Sticky positioning still needs an opaque-enough fill to occlude content
      * scrolling beneath, so this stays a near-solid surface rather than going
      * fully transparent. */
@@ -3517,9 +3357,6 @@
   }
 
   /* ===== Playground ===== */
-  .dx-play__intro {
-    margin-block-end: var(--cinder-space-5);
-  }
   .dx-play__skipped {
     margin: 0;
     font-size: var(--cinder-text-xs);

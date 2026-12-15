@@ -178,19 +178,6 @@ afterEach(() => {
   }
 });
 
-/**
- * Switch the page to the Playground view and settle.
- *
- * The Playground is one of two VIEWS now (decision 2) rather than a rail pinned
- * beside the prose — the rail took a fixed 38rem out of every page width and
- * starved the documentation column. So a test asserting on playground markup has
- * to select the view first, exactly as a reader does.
- */
-async function showPlayground(): Promise<void> {
-  await fireEvent.click(screen.getByRole('tab', { name: 'Playground' }));
-  await tick();
-}
-
 async function findHeroHeading(name: string): Promise<HTMLHeadingElement> {
   return waitFor(() => {
     const heading = document.querySelector<HTMLHeadingElement>('#component-name');
@@ -371,7 +358,7 @@ describe('component-page single-scroll layout', () => {
     await tick();
   });
 
-  test('keeps the hero, tabs and layout sections inside the single gutter owner', async () => {
+  test('keeps the hero, playground and layout sections inside the single gutter owner', async () => {
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Button');
 
@@ -381,7 +368,7 @@ describe('component-page single-scroll layout', () => {
     // the canvas itself is not wrapped by one, and the hero heading sits inside one.
     expect(document.querySelectorAll('.dx__inner').length).toBeGreaterThan(0);
     expect(document.querySelector('.dx-hero h1')?.closest('.dx__inner')).not.toBeNull();
-    expect(document.querySelector('.dx-views')?.closest('.dx__inner')).not.toBeNull();
+    expect(document.querySelector('.dx-playground')?.closest('.dx__inner')).not.toBeNull();
     expect(canvas?.parentElement?.closest('.dx__inner')).toBeNull();
 
     unmount();
@@ -545,33 +532,25 @@ describe('component-page single-scroll layout', () => {
     await tick();
   });
 
-  test('defaults to the documentation view and switches to the playground on demand', async () => {
+  test('shows the playground above the documentation on one page, with no view tabs', async () => {
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Button');
 
-    // Documentation is the default: the prose column gets the full width, which
-    // is the whole point of the split.
-    expect(document.querySelector('.dx-layout')).toBeTruthy();
-    expect(document.querySelector('.dx-playground')).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Documentation' }).getAttribute('aria-selected')).toBe(
-      'true',
-    );
-
-    await showPlayground();
-
-    // …and the two views are genuinely exclusive, rather than a rail pinned
-    // beside the prose taking a fixed 38rem out of every page.
-    expect(document.querySelector('.dx-playground')).toBeTruthy();
-    expect(document.querySelector('.dx-layout')).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Playground' }).getAttribute('aria-selected')).toBe(
-      'true',
-    );
+    const playground = document.querySelector('.dx-playground');
+    const documentation = document.querySelector('.dx-layout');
+    expect(playground).not.toBeNull();
+    expect(documentation).not.toBeNull();
+    // The component comes first and the documentation follows it.
+    expect(
+      playground!.compareDocumentPosition(documentation!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByRole('tablist')).toBeNull();
 
     unmount();
     await tick();
   });
 
-  test('defers loading the bare component implementation until Playground is selected', async () => {
+  test('loads the bare component implementation only once the page hydrates', async () => {
     let loadCount = 0;
     const { unmount } = render(ComponentPage, {
       props: {
@@ -582,11 +561,6 @@ describe('component-page single-scroll layout', () => {
       },
     });
     await findHeroHeading('Button');
-    await tick();
-
-    expect(loadCount).toBe(0);
-
-    await showPlayground();
     await Promise.resolve();
     await tick();
 
@@ -595,32 +569,9 @@ describe('component-page single-scroll layout', () => {
     await tick();
   });
 
-  test('makes the active view linkable through the URL', async () => {
-    const { unmount } = render(ComponentPage);
-    await findHeroHeading('Button');
-
-    await showPlayground();
-    expect(window.location.search).toContain('view=playground');
-
-    // The default view is expressed by DROPPING the parameter, so the canonical
-    // documentation URL stays clean.
-    await fireEvent.click(screen.getByRole('tab', { name: 'Documentation' }));
-    await tick();
-    expect(window.location.search).not.toContain('view=');
-
-    unmount();
-    await tick();
-  });
-
   test('shows the Playground with a control derived from a select prop', async () => {
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Button');
-
-    // The documentation view does NOT carry the playground — that is the point
-    // of the split.
-    expect(document.querySelector('.dx-playground')).toBeNull();
-
-    await showPlayground();
 
     // `variant` is a select prop with a default → a control is generated.
     expect(document.querySelector('.dx-playground')).toBeTruthy();
@@ -652,7 +603,6 @@ describe('component-page single-scroll layout', () => {
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Button');
 
-    await showPlayground();
     const play = document.querySelector('.dx-playground');
     expect(play).not.toBeNull();
 
@@ -681,7 +631,6 @@ describe('component-page single-scroll layout', () => {
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Button');
 
-    await showPlayground();
     const note = document.querySelector('.dx-play__note');
     expect(note?.textContent).toContain('no adjustable props');
     expect(screen.queryByRole('group', { name: 'Stage width' })).toBeNull();
@@ -727,7 +676,6 @@ describe('component-page single-scroll layout', () => {
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Autocomplete');
 
-    await showPlayground();
     const play = document.querySelector('.dx-playground');
     expect(play).not.toBeNull();
     // No generated snippet — the component is documented through its examples…
@@ -762,7 +710,6 @@ describe('component-page single-scroll layout', () => {
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Button group');
 
-    await showPlayground();
     const noteText = document.querySelector('.dx-play__note')?.textContent ?? '';
     expect(noteText).toMatch(/structured\s+child composition/);
     expect(noteText).not.toContain('data, callbacks');
@@ -786,7 +733,6 @@ describe('component-page single-scroll layout', () => {
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Button');
 
-    await showPlayground();
     const play = document.querySelector('.dx-playground');
     expect(play).not.toBeNull();
     expect(play?.querySelector('pre[data-language="svelte"]')).toBeNull();
@@ -917,28 +863,6 @@ describe('component-page and the operating system theme', () => {
   });
 });
 
-describe("component-page view switch and the reader's place in the page", () => {
-  const happyWindow = window as unknown as { happyDOM: { setURL(url: string): void } };
-
-  test('switching views keeps the URL fragment the reader arrived on', async () => {
-    happyWindow.happyDOM.setURL('http://localhost/page/button#props');
-    const { unmount } = render(ComponentPage);
-    await findHeroHeading('Button');
-
-    await showPlayground();
-    expect(window.location.hash).toBe('#props');
-    expect(new URLSearchParams(window.location.search).get('view')).toBe('playground');
-
-    await fireEvent.click(screen.getByRole('tab', { name: 'Documentation' }));
-    await tick();
-    expect(window.location.hash).toBe('#props');
-    expect(window.location.search).toBe('');
-
-    unmount();
-    await tick();
-  });
-});
-
 describe('component-page stage controls and the shareable URL', () => {
   const happyWindow = window as unknown as { happyDOM: { setURL(url: string): void } };
 
@@ -952,12 +876,11 @@ describe('component-page stage controls and the shareable URL', () => {
     happyWindow.happyDOM.setURL(url);
     const { unmount } = render(ComponentPage);
     await findHeroHeading('Button');
-    await showPlayground();
     return unmount;
   }
 
   test('a width chosen after arriving on ?w= replaces it, so a reload restores the choice', async () => {
-    const unmount = await mountPlaygroundAt('http://localhost/page/button?w=768&view=playground');
+    const unmount = await mountPlaygroundAt('http://localhost/page/button?w=768&theme=dark');
 
     await fireEvent.click(screen.getByRole('button', { name: 'Mobile' }));
     expect(toolbarSearch().width).toBe('375');
@@ -966,7 +889,7 @@ describe('component-page stage controls and the shareable URL', () => {
     expect(toolbarSearch().width).toBeNull();
 
     // Reloading the URL the controls left behind lands on the width the reader chose.
-    expect(new URLSearchParams(window.location.search).get('view')).toBe('playground');
+    expect(new URLSearchParams(window.location.search).get('theme')).toBe('dark');
 
     await fireEvent.click(screen.getByRole('button', { name: 'Tablet' }));
     expect(toolbarSearch().width).toBe('768');
@@ -976,7 +899,7 @@ describe('component-page stage controls and the shareable URL', () => {
   });
 
   test('leaving focus mode removes ?focus=, and entering it records it again', async () => {
-    const unmount = await mountPlaygroundAt('http://localhost/page/button?focus=1&view=playground');
+    const unmount = await mountPlaygroundAt('http://localhost/page/button?focus=1');
 
     expect(screen.getByRole('button', { name: 'Exit' }).getAttribute('aria-pressed')).toBe('true');
     await fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
@@ -990,7 +913,7 @@ describe('component-page stage controls and the shareable URL', () => {
   });
 
   test('Escape leaves focus mode and removes ?focus= like the Exit button does', async () => {
-    const unmount = await mountPlaygroundAt('http://localhost/page/button?focus=1&view=playground');
+    const unmount = await mountPlaygroundAt('http://localhost/page/button?focus=1');
 
     await fireEvent.keyDown(window, { key: 'Escape' });
     await tick();
@@ -1005,7 +928,7 @@ describe('component-page stage controls and the shareable URL', () => {
   });
 
   test('a page the reader never touches keeps its URL clean', async () => {
-    const unmount = await mountPlaygroundAt('http://localhost/page/button?view=playground');
+    const unmount = await mountPlaygroundAt('http://localhost/page/button');
 
     expect(toolbarSearch()).toEqual({ width: null, focus: null });
 
