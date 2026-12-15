@@ -86,6 +86,10 @@ The component has no router dependency. Consumers using a client-side router ([S
 </NavigationBar>
 ```
 
+## Hosting a MegaMenu
+
+A MegaMenu in the `items` snippet is a nested labelled `nav` landmark, so give it a distinct `label` such as `Products`, never the default `Main navigation`. Pick its `viewportPlacement` from the `variant` the bar supplies: `overlay` on the desktop bar, `inline` inside the collapsed mobile panel. Its disclosure model is unchanged. In the desktop layout Escape closes an open MegaMenu panel first, because the trigger handler calls `preventDefault()` and the bar's cooperative Escape rule then skips. In the collapsed layout the panel is portaled and keyboard events are bridged to the bar rather than reaching the MegaMenu's own handlers, so Escape closes the whole mobile menu and returns focus to the toggle. MegaMenu links do not carry `data-cinder-navigation-item`, so close the mobile menu from an `onclick` on the MegaMenu when an unmodified link is clicked.
+
 ## Visibility and Focus Tree
 
 The items panel uses `visibility: hidden` (not `display: none` or `inert`) when closed. `visibility: hidden` removes the panel and its children from the accessibility tree immediately when the menu closes, without waiting for the CSS transition to complete. This means:

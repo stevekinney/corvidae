@@ -35,6 +35,7 @@ The headings follow Cinder’s [group label pattern](../../../documentation/inte
 | `indicatorVisible` | `boolean` | no | `true` | Render an active trigger indicator bar. |
 | `label` | `string` | no | `"Main navigation"` | Accessible name for the navigation landmark. |
 | `openOnHover` | `boolean` | no | `false` | Hover opens top-level content instead of click-only mode. |
+| `viewportPlacement` | `"inline"` \| `"overlay"` | no | `"inline"` | `inline` keeps the panel in normal flow below the triggers (the default). `overlay` takes it out of flow and anchors it under the trigger row, for a menu in a header or another fixed-height container. Use `inline` inside a collapsed mobile menu panel, which scrolls and would clip an overlay. Has no effect when `viewportVisible` is `false`. |
 | `viewportVisible` | `boolean` | no | `true` | Render the shared content viewport wrapper. |
 | `items` | `(opaque)` | yes | — | Top-level trigger/content entries. Not expressible in JSON Schema; see the component types for the signature. |
 

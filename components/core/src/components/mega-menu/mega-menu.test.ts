@@ -968,3 +968,90 @@ describe('MegaMenu', () => {
     }
   });
 });
+
+const placementItems = [
+  {
+    id: 'products',
+    label: 'Products',
+    sections: [
+      {
+        id: 'platform',
+        title: 'Platform',
+        links: [{ id: 'components', label: 'Components', href: '/components' }],
+      },
+    ],
+  },
+  {
+    id: 'resources',
+    label: 'Resources',
+    sections: [{ id: 'learn', links: [{ id: 'docs', label: 'Docs', href: '/docs' }] }],
+  },
+];
+
+describe('MegaMenu viewportPlacement', () => {
+  test('default and inline leave no placement attribute on the open viewport', async () => {
+    for (const props of [{}, { viewportPlacement: 'inline' as const }]) {
+      const { container } = render(MegaMenu, { items: placementItems, ...props });
+      await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLElement));
+      const viewport = requiredInstance(
+        container.querySelector('.cinder-mega-menu__viewport'),
+        HTMLElement,
+      );
+      expect(viewport.hasAttribute('data-cinder-viewport-placement')).toBe(false);
+      cleanup();
+    }
+  });
+
+  test('overlay sets the attribute when open, including without the viewport class', async () => {
+    for (const viewportVisible of [true, false]) {
+      const { container } = render(MegaMenu, {
+        items: placementItems,
+        viewportPlacement: 'overlay',
+        viewportVisible,
+      });
+      expect(container.querySelector('[data-cinder-viewport-placement]')).toBeNull();
+      await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLElement));
+      const wrapper = container.querySelector('[data-cinder-viewport-placement]');
+      expect(wrapper?.getAttribute('data-cinder-viewport-placement')).toBe('overlay');
+      expect(wrapper?.classList.contains('cinder-mega-menu__viewport')).toBe(viewportVisible);
+      cleanup();
+    }
+  });
+
+  test('an unknown value behaves as inline', async () => {
+    const { container } = render(MegaMenu, {
+      items: placementItems,
+      viewportPlacement: 'floating' as never,
+    });
+    await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLElement));
+    expect(container.querySelector('[data-cinder-viewport-placement]')).toBeNull();
+  });
+
+  for (const viewportPlacement of ['inline', 'overlay'] as const) {
+    test(`${viewportPlacement} keeps the disclosure behaviour`, async () => {
+      const { container } = render(MegaMenu, { items: placementItems, viewportPlacement });
+      const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(trigger.hasAttribute('aria-controls')).toBe(false);
+
+      await fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      const panelId = trigger.getAttribute('aria-controls') ?? '';
+      expect(container.querySelector(`[id="${panelId}"]`)).not.toBeNull();
+
+      trigger.focus();
+      await fireEvent.keyDown(trigger, { key: 'Escape' });
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(trigger);
+
+      await fireEvent.click(trigger);
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      outside.focus();
+      await fireEvent.focusOut(trigger, { relatedTarget: outside });
+      await tick();
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      outside.remove();
+    });
+  }
+});

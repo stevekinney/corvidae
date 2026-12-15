@@ -1,5 +1,10 @@
 <script lang="ts" module>
-  export type { DividerOrientation, DividerProps, DividerTone } from './divider.types.ts';
+  export type {
+    DividerLabelAlign,
+    DividerOrientation,
+    DividerProps,
+    DividerTone,
+  } from './divider.types.ts';
 </script>
 
 <script lang="ts">
@@ -13,6 +18,8 @@
     inset = false,
     tone = 'subtle',
     decorative = true,
+    children,
+    labelAlign = 'center',
     ...rest
   }: DividerProps = $props();
 
@@ -24,7 +31,29 @@
   attributes (aria-hidden, role, aria-orientation, data-cinder-*) win against
   any caller overrides — Svelte 5 attribute order is "last wins."
 -->
-{#if decorative}
+{#if children && orientation !== 'vertical'}
+  <!--
+    A role="separator" element's children are presentational, which would hide the label or
+    button. The wrapper therefore has no role; the line segments are the aria-hidden decoration.
+  -->
+  <div
+    {...rest}
+    class={mergedClass}
+    data-cinder-orientation="horizontal"
+    data-cinder-tone={tone}
+    data-cinder-inset={inset || undefined}
+    data-cinder-content=""
+    data-cinder-label-align={labelAlign}
+  >
+    {#if labelAlign !== 'start'}
+      <span class="cinder-divider__line" aria-hidden="true"></span>
+    {/if}
+    <span class="cinder-divider__content">{@render children()}</span>
+    {#if labelAlign !== 'end'}
+      <span class="cinder-divider__line" aria-hidden="true"></span>
+    {/if}
+  </div>
+{:else if decorative}
   {#if orientation === 'vertical'}
     <span
       {...rest}

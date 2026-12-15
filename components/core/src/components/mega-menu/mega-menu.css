@@ -90,6 +90,24 @@
     box-shadow: var(--cinder-shadow-lg);
   }
 
+  /*
+   * viewportPlacement="overlay": the panel leaves normal flow and hangs under the trigger row,
+   * so a menu in a fixed-height header does not grow it. Keyed on the data attribute because the
+   * wrapper has no class when viewportVisible is false. .cinder-mega-menu is position: relative.
+   */
+  .cinder-mega-menu [data-cinder-viewport-placement='overlay'] {
+    position: absolute;
+    /* Symmetric insets plus an auto end margin anchor the panel to the start edge in LTR and RTL. */
+    inset-inline: 0;
+    margin-inline-end: auto;
+    inset-block-start: 100%;
+    margin-block-start: var(--cinder-space-2);
+    z-index: var(--cinder-z-dropdown);
+    inline-size: max-content;
+    min-inline-size: 20rem;
+    max-inline-size: min(48rem, calc(100vw - 2 * var(--cinder-space-4)));
+  }
+
   .cinder-mega-menu__content {
     display: grid;
     gap: var(--cinder-space-4);
