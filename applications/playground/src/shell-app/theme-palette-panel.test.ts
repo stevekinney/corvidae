@@ -11,6 +11,7 @@ import { evaluator } from './theme-builder-test-support.ts';
 import { createEnvelope } from './theme-envelope.ts';
 import ThemePalettePanel from './theme-palette-panel.svelte';
 import {
+  anchoredFamily,
   applyPaletteState,
   buildPaletteProposal,
   PALETTE_FAMILY_OPTIONS,
@@ -59,8 +60,9 @@ const settle = async () => {
   await tick();
 };
 
-async function open() {
+async function open(start: ThemeWorkbenchState['paletteStart'] = null) {
   const workbench = new ThemeWorkbenchState();
+  if (start !== null) workbench.openPalette(start);
   const controller = new ThemeBuilderController({ workbench, evaluator, persistence: null });
   await controller.start();
   let closed = 0;
@@ -104,6 +106,19 @@ describe('every family applies cleanly', () => {
 });
 
 describe('the Create palette panel', () => {
+  test("opened from a family's main color, it starts from that family and the typed color", async () => {
+    await open({ family: 'success', seed: '#0ea5e9' });
+    expect(target.querySelector<HTMLInputElement>('[id="palette-seed"]')!.value).toBe('#0ea5e9');
+    expect(target.querySelector('[data-testid="palette-roles-light"]')).not.toBeNull();
+    expect(target.textContent).toContain('success.solid');
+  });
+
+  test('only a family main color anchors a family', () => {
+    expect(anchoredFamily('accent.solid')).toBe('accent');
+    expect(anchoredFamily('accent.text')).toBeUndefined();
+    expect(anchoredFamily('space.0')).toBeUndefined();
+  });
+
   test('shows nothing until a seed is given, then both modes separately, labeled OKLCH', async () => {
     await open();
     expect(target.querySelector('[data-testid="palette-roles-light"]')).toBeNull();

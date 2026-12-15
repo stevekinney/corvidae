@@ -17,8 +17,14 @@
   } from './theme-export-snapshot.ts';
   import { defaultThemeEvaluator } from './theme-runtime-evaluator.ts';
 
-  type Props = { controller: ThemeBuilderController; open: boolean; onClose: () => void };
-  let { controller, open, onClose }: Props = $props();
+  type Props = {
+    controller: ThemeBuilderController;
+    open: boolean;
+    onClose: () => void;
+    /** Close Export and show the checks, so the items to acknowledge can be read first. */
+    onReviewChecks?: (() => void) | undefined;
+  };
+  let { controller, open, onClose, onReviewChecks }: Props = $props();
 
   const evaluator = defaultThemeEvaluator();
   let snapshot = $state.raw<ExportSnapshot | null>(null);
@@ -95,6 +101,17 @@
           description="Acknowledging releases the CSS and DTCG exports. It does not turn a finding into a pass."
           onValueChange={(next) => (acknowledged = next)}
         />
+        {#if onReviewChecks !== undefined}
+          <div class="export__review">
+            <Button
+              label="Read them in Checks"
+              variant="secondary"
+              size="sm"
+              onclick={onReviewChecks}
+              data-testid="export-review-checks"
+            />
+          </div>
+        {/if}
       {/if}
 
       <ul class="export__list" aria-label="Export formats">
@@ -166,6 +183,9 @@
   .export p,
   .export h3 {
     margin: 0;
+  }
+  .export__review {
+    padding-inline-start: 1.5rem;
   }
   .export__intro,
   .export__base,

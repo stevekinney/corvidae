@@ -88,8 +88,41 @@ function rowOf(record: AuthoringRecord): CatalogueRow {
   };
 }
 
-/** Every public token as a catalogue row, in the authoring catalogue's stable order. */
-export const catalogueRows: readonly CatalogueRow[] = AUTHORING_CATALOGUE.records.map(rowOf);
+/** The numeric step a CSS property ends in: `--cinder-space-0-5` is 0.5, `--cinder-space-1` is 1. */
+function stepOf(cssProperty: string): number | undefined {
+  const match = /-(\d+)(?:-(\d+))?$/.exec(cssProperty);
+  if (match === null) return undefined;
+  return Number(match[2] === undefined ? match[1] : `${match[1]}.${match[2]}`);
+}
+
+/**
+ * Put each scale's members in step order, in the slots the scale already holds. The corpus
+ * names the 1 step `space.one` (an integer key would reorder the JSON object), so source order
+ * lists it after `space.32`. A scale whose steps are words (radius) keeps source order.
+ */
+function inStepOrder(records: readonly AuthoringRecord[]): AuthoringRecord[] {
+  const ordered = [...records];
+  const byScale = new Map<string, number[]>();
+  ordered.forEach((record, index) => {
+    if (record.scale === undefined) return;
+    byScale.set(record.scale, [...(byScale.get(record.scale) ?? []), index]);
+  });
+  for (const slots of byScale.values()) {
+    const members = slots.map((slot) => records[slot]!);
+    const steps = members.map((record) => stepOf(record.cssProperty));
+    if (steps.some((step) => step === undefined)) continue;
+    const sorted = members
+      .map((record, index) => ({ record, step: steps[index]! }))
+      .toSorted((left, right) => left.step - right.step);
+    slots.forEach((slot, index) => (ordered[slot] = sorted[index]!.record));
+  }
+  return ordered;
+}
+
+/** Every public token as a catalogue row: the authoring catalogue's order, scales in step order. */
+export const catalogueRows: readonly CatalogueRow[] = inStepOrder(AUTHORING_CATALOGUE.records).map(
+  rowOf,
+);
 
 export function rowsInGroup(group: CatalogueGroupId): readonly CatalogueRow[] {
   return catalogueRows.filter((row) => row.group === group);

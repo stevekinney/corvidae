@@ -15,6 +15,8 @@ import {
   StylesheetError,
 } from '@lostgradient/cinder/tokens/runtime';
 
+import { reportFindings } from './theme-check-engine.ts';
+import { distinctAcknowledgeable } from './theme-check-grouping.ts';
 import { THEME_CONTEXT_IDS, type ThemeContextId } from './theme-draft-types.ts';
 import { envelopeDownload, themeFileSlug } from './theme-envelope.ts';
 import { planPortable, type PortablePlan } from './theme-export-portable.ts';
@@ -128,13 +130,21 @@ export function planTailwindExport(
   snapshot: ExportSnapshot,
   acknowledged: boolean,
 ): ExportArtifact {
-  const acknowledgeable = snapshot.counts['needs-review'] + snapshot.counts.advisory;
+  const acknowledgeable = acknowledgeableCount(snapshot);
   return tailwindArtifact(snapshot, normalBlock(snapshot, acknowledged, acknowledgeable));
+}
+
+/**
+ * The needs-review and advisory items the author acknowledges, counted as the checks list
+ * shows them: a finding that holds in every motion setting is one item, not three.
+ */
+function acknowledgeableCount(snapshot: ExportSnapshot): number {
+  return distinctAcknowledgeable(reportFindings(snapshot.report));
 }
 
 /** Build every artifact for a snapshot. Blocked artifacts carry no files. */
 export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): ExportPlan {
-  const acknowledgeable = snapshot.counts['needs-review'] + snapshot.counts.advisory;
+  const acknowledgeable = acknowledgeableCount(snapshot);
   const normal = normalBlock(snapshot, acknowledged, acknowledgeable);
   const portable: PortablePlan =
     snapshot.baseIsCurrent && snapshot.sourceIsValid

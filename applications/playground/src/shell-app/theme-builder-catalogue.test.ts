@@ -15,9 +15,11 @@ import {
 } from './theme-builder-catalogue.ts';
 
 describe('the token catalogue', () => {
-  it('lists every public registry entry exactly once, in source order', () => {
+  it('lists every public registry entry exactly once', () => {
     const publicEntries = TOKEN_REGISTRY.entries.filter((entry) => entry.public);
-    expect(catalogueRows.map((row) => row.path)).toEqual(publicEntries.map((entry) => entry.path));
+    const paths = catalogueRows.map((row) => row.path);
+    expect(new Set(paths).size).toBe(paths.length);
+    expect(paths.toSorted()).toEqual(publicEntries.map((entry) => entry.path).toSorted());
   });
 
   it('partitions the rows across the rail groups', () => {
@@ -72,6 +74,14 @@ describe('the token catalogue', () => {
       ),
     ).toEqual([first]);
     expect(filterRowsBy(catalogueRows, NO_FILTERS, new Set())).toBe(catalogueRows);
+  });
+
+  it('lists the spacing scale in step order, the 1 step among its neighbours', () => {
+    const spacing = rowsInGroup('foundations')
+      .filter((row) => row.path.startsWith('space.'))
+      .map((row) => row.path);
+    expect(spacing.slice(0, 4)).toEqual(['space.0', 'space.0-5', 'space.one', 'space.1-5']);
+    expect(spacing.at(-1)).toBe('space.32');
   });
 
   it('names a half step with a decimal point, as the scale writes it', () => {

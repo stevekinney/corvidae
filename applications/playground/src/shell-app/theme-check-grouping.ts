@@ -53,6 +53,13 @@ export function distinctOutstanding(records: readonly ReportRecord[]): number {
   return groupAcrossMotion(records.filter((record) => OUTSTANDING.has(record.severity))).length;
 }
 
+const ACKNOWLEDGEABLE: ReadonlySet<Severity | null> = new Set(['needs-review', 'advisory']);
+
+/** Distinct findings export asks the author to acknowledge: what the checks list shows. */
+export function distinctAcknowledgeable(records: readonly ReportRecord[]): number {
+  return groupAcrossMotion(records.filter((record) => ACKNOWLEDGEABLE.has(record.severity))).length;
+}
+
 const MOTION_LABELS: Record<string, string> = {
   default: 'default motion',
   reduced: 'reduced motion',

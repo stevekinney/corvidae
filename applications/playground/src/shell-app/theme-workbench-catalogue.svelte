@@ -248,8 +248,12 @@
         size="sm"
         aria-expanded={workbench.paletteOpen}
         onclick={() => {
-          workbench.paletteOpen = !workbench.paletteOpen;
-          if (layout === 'mobile' && workbench.paletteOpen) workbench.openEditorSheet();
+          if (workbench.paletteOpen) {
+            workbench.paletteOpen = false;
+            return;
+          }
+          workbench.openPalette();
+          if (layout === 'mobile') workbench.openEditorSheet();
         }}
       >
         <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />

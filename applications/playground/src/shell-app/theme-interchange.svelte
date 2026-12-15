@@ -10,8 +10,12 @@
   import ThemeExportDialog from './theme-export-dialog.svelte';
   import ThemeImportDialog from './theme-import-dialog.svelte';
 
-  type Props = { controller: ThemeBuilderController };
-  let { controller }: Props = $props();
+  type Props = {
+    controller: ThemeBuilderController;
+    /** Show the checks, for the export dialog's "Read them in Checks". */
+    onReviewChecks?: (() => void) | undefined;
+  };
+  let { controller, onReviewChecks }: Props = $props();
 
   let exporting = $state(false);
   let importing = $state(false);
@@ -38,7 +42,17 @@
 </div>
 
 {#if exporting}
-  <ThemeExportDialog {controller} open={exporting} onClose={() => (exporting = false)} />
+  <ThemeExportDialog
+    {controller}
+    open={exporting}
+    onClose={() => (exporting = false)}
+    onReviewChecks={onReviewChecks === undefined
+      ? undefined
+      : () => {
+          exporting = false;
+          onReviewChecks();
+        }}
+  />
 {/if}
 {#if importing}
   <ThemeImportDialog {controller} open={importing} onClose={() => (importing = false)} />

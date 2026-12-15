@@ -94,6 +94,12 @@ describe('gating', () => {
     expect(artifact(held, 'report').available).toBe(true);
   });
 
+  test('the acknowledgement counts each finding once, not once per motion setting', () => {
+    const records = snapshot.counts['needs-review'] + snapshot.counts.advisory;
+    expect(held.acknowledgeable).toBeGreaterThan(0);
+    expect(held.acknowledgeable).toBeLessThan(records);
+  });
+
   test('an accessibility error blocks CSS and portable exports but not source or report', async () => {
     const bad = createDraft({
       ...snapshot.envelope,

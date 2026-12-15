@@ -177,6 +177,11 @@
     gap: 8px;
     min-width: 0;
   }
+  /* A proposal or a blocked note takes the whole actions row. The proposal sizes its tables
+     from its own width, so it has no width of its own to claim a share of the row with. */
+  .remediation:has(.blocked, [data-testid='remediation-proposal']) {
+    flex: 1 1 100%;
+  }
   .blocked {
     display: grid;
     gap: 6px;

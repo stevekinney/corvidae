@@ -108,6 +108,12 @@
     {#if notice !== null}
       <span class="app-bar__notice" aria-hidden="true" data-testid="history-notice">{notice}</span>
     {/if}
+    {#if exportBlocked}
+      <!-- Visible beside the count, not only in its tooltip; the readiness below is read aloud. -->
+      <span class="app-bar__blocked" aria-hidden="true" data-testid="export-blocked">
+        Export blocked
+      </span>
+    {/if}
     <Button
       variant="ghost"
       size="sm"
@@ -134,7 +140,7 @@
       {READINESS_LABELS[workbench.exportReadiness]}
     </span>
     {#if controller !== undefined}
-      <ThemeInterchange {controller} />
+      <ThemeInterchange {controller} onReviewChecks={() => (workbench.checksOpen = true)} />
     {:else}
       <Button label="Export" variant="primary" size="sm" disabled />
     {/if}
@@ -194,6 +200,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .app-bar__blocked {
+    color: var(--cinder-status-danger-text, var(--cinder-text-default));
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    white-space: nowrap;
+  }
   .sr-only {
     position: absolute;
     width: 1px;
@@ -216,6 +228,7 @@
       justify-content: space-between;
     }
     .app-bar__save-detail,
+    .app-bar__blocked,
     .app-bar__back-text {
       display: none;
     }

@@ -65,6 +65,12 @@ export function familyMembers(family: PaletteFamily): FamilyMember[] {
   });
 }
 
+/** The palette family a token anchors (its family's main color), if it anchors one. */
+export function anchoredFamily(path: string): PaletteFamily | undefined {
+  const palette = AUTHORING_CATALOGUE.records.find((record) => record.path === path)?.palette;
+  return palette?.anchor === true ? palette.family : undefined;
+}
+
 type SkipReason = 'locked' | 'alias' | 'not-a-color';
 
 export type RoleProposal = {

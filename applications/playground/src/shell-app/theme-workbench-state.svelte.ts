@@ -12,6 +12,7 @@
  * selected token is not in the category being shown.
  */
 
+import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
 import {
   catalogueRowByPath,
   NO_FILTERS,
@@ -20,6 +21,7 @@ import {
   type CatalogueFilters,
   type CatalogueGroupId,
 } from './theme-builder-catalogue.ts';
+
 import type { ExportReadiness } from './theme-check-types.ts';
 import type { ThemePreviewContext, ThemePreviewProperty } from './theme-preview-message.ts';
 import { DEFAULT_THEME_PREVIEW_SCENE_ID, themePreviewSceneById } from './theme-preview-scenes.ts';
@@ -66,6 +68,14 @@ export class ThemeWorkbenchState {
   previewExpanded = $state(false);
   /** Whether the editor shows the palette generator (COR-263) in place of the selected token. */
   paletteOpen = $state(false);
+  /** The family and seed the palette generator starts from when a color editor opens it. */
+  paletteStart = $state.raw<{ family: PaletteFamily; seed: string } | null>(null);
+
+  /** Open the palette generator, optionally starting from a family and a seed color. */
+  openPalette(start: { family: PaletteFamily; seed: string } | null = null): void {
+    this.paletteStart = start;
+    this.paletteOpen = true;
+  }
   groupId = $state<CatalogueGroupId>(startingSelection().group);
   filter = $state('');
   /** The changed, alias, and recipe filters; each active one must hold. */

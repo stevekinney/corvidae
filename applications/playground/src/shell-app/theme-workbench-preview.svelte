@@ -164,23 +164,6 @@
             })}
         />
       </div>
-      {#if layout === 'mobile'}
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label={workbench.previewExpanded ? 'Shrink the preview' : 'Expand the preview'}
-          aria-pressed={workbench.previewExpanded}
-          onclick={() => (workbench.previewExpanded = !workbench.previewExpanded)}
-          data-testid="toggle-preview-size"
-        >
-          {#if workbench.previewExpanded}
-            <Minimize2 size={16} strokeWidth={1.75} aria-hidden="true" />
-          {:else}
-            <Maximize2 size={16} strokeWidth={1.75} aria-hidden="true" />
-          {/if}
-        </Button>
-      {/if}
     </div>
   </div>
   {#if workbench.proposalPreview || workbench.preview.error !== null}
@@ -216,10 +199,29 @@
     -->
     {#if workbench.previewIsLastValid}
       <p class="preview__stale" data-testid="stale-preview" role="status">
-        Showing the last applied value. Apply your input to preview it.
+        Not applied yet. Press Enter or Apply to see your value here.
       </p>
     {/if}
   </div>
+  <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
+  {#if layout === 'mobile'}
+    <div class="preview__size">
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-pressed={workbench.previewExpanded}
+        onclick={() => (workbench.previewExpanded = !workbench.previewExpanded)}
+        data-testid="toggle-preview-size"
+      >
+        {#if workbench.previewExpanded}
+          <Minimize2 size={16} strokeWidth={1.75} aria-hidden="true" />
+        {:else}
+          <Maximize2 size={16} strokeWidth={1.75} aria-hidden="true" />
+        {/if}
+        Full preview
+      </Button>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -307,6 +309,11 @@
   }
   .preview[data-layout='mobile'] .preview__stage {
     padding: 8px;
+  }
+  .preview__size {
+    display: flex;
+    justify-content: center;
+    padding: 0 8px 8px;
   }
   .preview[data-layout='mobile'] .preview__context {
     margin-inline-start: 0;

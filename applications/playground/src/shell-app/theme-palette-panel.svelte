@@ -33,8 +33,10 @@
   };
   let { controller, workbench, onClose }: Props = $props();
 
-  let seed = $state('');
-  let family = $state<PaletteFamily>('accent');
+  // A color editor can open the panel on its own family with its typed color as the seed.
+  const start = untrack(() => workbench.paletteStart);
+  let seed = $state(start?.seed ?? '');
+  let family = $state<PaletteFamily>(start?.family ?? 'accent');
   let gamut = $state<OutputGamut>('srgb');
   let selectedModes = $state<ReadonlySet<PaletteColorMode>>(new Set(PALETTE_COLOR_MODES));
   let included = $state<ReadonlySet<string>>(new Set());

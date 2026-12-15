@@ -210,6 +210,14 @@ test('every dialog returns focus to its trigger, by Escape and by its own button
   };
   const menu = themeMenu(page);
 
+  // Naming a theme starts in the name field, so typing names it.
+  for (const item of ['New theme', 'Rename']) {
+    await fromMenu(item)();
+    await expect(page.locator('#theme-name-input')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+
   await roundTrip(page, fromMenu('New theme'), menu, 'New theme', 'Escape');
   await roundTrip(page, fromMenu('New theme'), menu, 'New theme', { button: 'Cancel' });
   await roundTrip(page, fromMenu('Rename'), menu, 'Rename theme', 'Escape');

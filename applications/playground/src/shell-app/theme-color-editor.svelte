@@ -46,6 +46,7 @@
     type EditScope,
   } from './theme-token-edit.ts';
   import type { TokenEditorProps } from './theme-token-editors.ts';
+  import { anchoredFamily } from './theme-palette-proposal.ts';
 
   let { controller, workbench, row }: TokenEditorProps = $props();
 
@@ -78,6 +79,13 @@
   const options = $derived(scopeOptions(context));
   const subject = $derived(`${row.path} (${context.colorMode})`);
   const linked = $derived(mode === 'alias' || mode === 'recipe');
+  /** A family's main color: changing it alone leaves the other color mode and its tiers behind. */
+  const family = $derived(anchoredFamily(row.path));
+
+  function buildPalette(): void {
+    if (family === undefined) return;
+    workbench.openPalette({ family, seed: textError === null ? text : '' });
+  }
   const aliasOf = $derived(
     envelope === null || scope === null
       ? []
@@ -220,14 +228,14 @@
       onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
     />
 
-    {#if envelope !== null}
-      <ThemeColorSummary
-        {row}
-        {envelope}
-        {context}
-        color={shown}
-        onFollow={(path) => workbench.followToken(path, row.path)}
-      />
+    {#if family !== undefined && scopeChoice === 'color-mode'}
+      <div class="brand" data-testid="palette-suggestion">
+        <p class="note">
+          This changes the {family} color in {context.colorMode} mode only. To set light and dark and
+          the colors drawn from it together, build a palette from your color.
+        </p>
+        <Button label="Build a palette" variant="secondary" size="sm" onclick={buildPalette} />
+      </div>
     {/if}
 
     {#if linked}
@@ -318,6 +326,18 @@
         onclick={() => void resetField()}
       />
     </div>
+
+    <!-- What the color is and what it reaches comes after the controls that change it, so the
+         value field and Apply are in view when the editor opens. -->
+    {#if envelope !== null}
+      <ThemeColorSummary
+        {row}
+        {envelope}
+        {context}
+        color={shown}
+        onFollow={(path) => workbench.followToken(path, row.path)}
+      />
+    {/if}
   </div>
 {/if}
 
@@ -350,6 +370,11 @@
   code {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
+  }
+  .brand {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
   }
   .note {
     margin: 0;

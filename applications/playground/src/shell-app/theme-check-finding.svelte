@@ -172,6 +172,7 @@
   .finding__actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: start;
     gap: 8px;
   }
 </style>

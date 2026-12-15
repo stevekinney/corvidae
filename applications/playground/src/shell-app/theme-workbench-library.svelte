@@ -139,6 +139,7 @@
     <Input
       id="theme-name-input"
       label="Theme name"
+      autofocus
       value={nameText}
       {...nameError === undefined ? {} : { error: nameError }}
       onValueChange={(next) => {

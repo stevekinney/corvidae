@@ -64,6 +64,17 @@
     scopeChoice = 'shared';
   });
 
+  /**
+   * Bring each new proposal into view: it renders below the preset buttons, under the fold of
+   * the inspector, so choosing a preset otherwise looks like it did nothing.
+   */
+  function reveal(shown: Proposal) {
+    return (element: HTMLElement) => {
+      void shown;
+      element.scrollIntoView({ block: 'nearest' });
+    };
+  }
+
   function propose(factor: number): void {
     if (envelope === null || draft === null || scope === null) return;
     result = '';
@@ -186,6 +197,7 @@
     {@const current = proposal}
     <div
       class="proposal"
+      {@attach reveal(current)}
       role="region"
       aria-label={`${label} proposal`}
       data-testid={`proposal-${scale}`}
