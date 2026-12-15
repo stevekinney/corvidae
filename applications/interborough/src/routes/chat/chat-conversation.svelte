@@ -3436,7 +3436,11 @@
             {/if}
           {/snippet}
           {#snippet composerControls({ folded })}
-            <ChatComposerSettings {folded}>{@render settingControls()}</ChatComposerSettings>
+            {#if codexAgent}
+              {@render settingControls()}
+            {:else}
+              <ChatComposerSettings {folded}>{@render settingControls()}</ChatComposerSettings>
+            {/if}
           {/snippet}
           {#snippet composerActions()}
             {#if !choosing && usesModel}
@@ -3646,8 +3650,12 @@
         <Select
           id="codex-chat-model"
           label="Model"
+          // hidden-label-allowed: Model is visible in the trigger beside its selected value
+          labelVisible={false}
+          valuePrefix="Model"
           size="sm"
           variant="ghost"
+          presentation="listbox"
           width="auto"
           value={codexModelName}
           options={[{ value: codexModelName, label: codexModelName }]}

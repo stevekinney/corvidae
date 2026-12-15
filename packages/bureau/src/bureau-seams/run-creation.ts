@@ -708,6 +708,9 @@ export function createRunCreation<D extends AgentDefinitions>(
               lastRunId: runId,
               lastRunStatus: 'aborted',
               lastFinishReason: 'aborted',
+              lastRunEndReason: runsStoppedByShutdown.has(activeRun)
+                ? SESSION_END_REASON_HOST_STOPPED
+                : null,
               ...runnerStateMetadata(runner, lastState),
             },
             agentName,

@@ -3401,6 +3401,7 @@
           starting={composerStarting ?? composerWaitsForHistory}
           clearOnSubmit={clearComposerOnSubmit}
           allowFollowUp={followUpsEnabled && !composerCompact}
+          {liveFollowUps}
           queueing={!liveFollowUps && (approvalWaiting || followUps.holding)}
           compact={composerCompact}
           actions={composerActions}

@@ -561,6 +561,31 @@ for (const width of [375, 1280]) {
     const runningCommand = transcript.getByRole('button', { name: /^Running printf ready…/ });
     try {
       await expect(runningCommand.locator('[data-elapsed]')).toBeVisible();
+      const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+      const model = page.getByLabel('Model', { exact: true });
+      const sendButton = page.getByRole('button', { name: 'Send message', exact: true });
+      const runClock = page.locator('[data-chat-running]');
+      await expect(composer).toHaveAttribute('placeholder', 'Message Codex Chat Proof…');
+      await expect(sendButton).toBeVisible();
+      await expect(sendButton).toBeDisabled();
+      await expect(page.locator('[data-chat-composer-status="note"]')).toHaveText(
+        'A message sent now reaches Codex Chat Proof while it works.',
+      );
+      if (width === 375) {
+        for (const phoneWidth of [320, 375]) {
+          await resizeAndSettle(page, { width: phoneWidth, height: 900 });
+          await expect(runClock).toBeHidden();
+          const boxes = await readBoxes(page, { model, stop, send: sendButton });
+          const centerY = (box: typeof boxes.model) => box.y + box.height / 2;
+          expect(Math.abs(centerY(boxes.model) - centerY(boxes.stop))).toBeLessThan(1);
+          expect(Math.abs(centerY(boxes.stop) - centerY(boxes.send))).toBeLessThan(1);
+          expect(boxes.model.x).toBeLessThan(boxes.stop.x);
+          expect(boxes.stop.x).toBeLessThan(boxes.send.x);
+        }
+      } else {
+        await expect(runClock).toContainText('Running');
+        await expect(runClock).toBeVisible();
+      }
       await captureForDesignReview(page, {
         route: '/chats/:chat',
         state: 'direct codex command running',
@@ -615,8 +640,14 @@ for (const width of [375, 1280]) {
     await send('hold');
     await stop.click();
     const stopped = transcript.getByText('Stopped by you', { exact: true });
+    const retainedChanges = transcript.getByText(
+      'Changes Codex Chat Proof already made stay in the folder.',
+      { exact: true },
+    );
     const continueTurn = transcript.getByRole('button', { name: 'Continue', exact: true });
     await expect(stopped).toBeVisible();
+    await expect(retainedChanges).toBeVisible();
+    await expect(transcript.getByRole('button', { name: 'Discard', exact: true })).toHaveCount(0);
     if (width === 1280) {
       const { badge, action } = await readBoxes(page, { badge: stopped, action: continueTurn });
       expect(action.x).toBeGreaterThan(badge.x + badge.width);
@@ -626,6 +657,11 @@ for (const width of [375, 1280]) {
       route: '/chats/:chat',
       state: 'direct codex stopped',
       source: SOURCE,
+      ready: async () => {
+        await retainedChanges.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+        await expect(retainedChanges).toBeInViewport({ ratio: 1 });
+        await expect(continueTurn).toBeInViewport({ ratio: 1 });
+      },
     });
     await continueTurn.click();
     await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
@@ -710,4 +746,67 @@ test('restores a waiting Codex approval in Chat and Reviews after restart', asyn
     state: 'direct codex command denied in Reviews',
     source: SOURCE,
   });
+});
+
+test('reopens interrupted and idle Codex chats on the same thread', async ({ page, request }) => {
+  test.slow();
+  const endpoint = `${E2E_BARRIER_URL}/codex-chat/restartable`;
+  const prepared = await request.get(endpoint);
+  expect(prepared.ok()).toBe(true);
+  const { origin } = (await prepared.json()) as { origin: string };
+  await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  const transcript = page.getByRole('log', { name: 'Messages' });
+  const replies = transcript.getByText('ready', { exact: true });
+  const stop = page.getByRole('button', { name: 'Stop generating' });
+  const first = 'First turn before we close.';
+
+  async function send(text: string) {
+    await composer.fill(text);
+    await composer.press('Enter');
+  }
+
+  async function restart(chatUrl: string) {
+    await page.goto('about:blank');
+    const restarted = await request.post(endpoint);
+    expect(restarted.ok()).toBe(true);
+    await page.goto(chatUrl);
+  }
+
+  await send(first);
+  await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
+  const chatUrl = page.url();
+  await expect(replies).toHaveCount(1);
+  await expect(stop).toBeHidden();
+  await send('hold');
+  await expect(stop).toBeVisible();
+
+  await restart(chatUrl);
+  const closed = transcript.getByText(
+    'Interborough closed while Codex Chat Proof was working. What it finished is kept.',
+    { exact: true },
+  );
+  await expect(closed).toBeVisible();
+  await expect(replies).toHaveCount(1);
+  await expect(composer).toBeVisible();
+  const chatRow = page
+    .getByRole('list', { name: 'Chats' })
+    .getByRole('listitem')
+    .filter({ hasText: first });
+  await expect(chatRow.getByText('Stopped', { exact: true })).toBeVisible();
+  await captureForDesignReview(page, {
+    route: '/chats/:chat',
+    state: 'direct Codex chat reopened after host stop',
+    source: SOURCE,
+  });
+  await transcript.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page).toHaveURL(chatUrl);
+  await expect(replies).toHaveCount(2);
+  await expect(stop).toBeHidden();
+  await expect(closed).toHaveCount(0);
+
+  await restart(chatUrl);
+  await expect(replies).toHaveCount(2);
+  await expect(closed).toHaveCount(0);
+  await expect(composer).toHaveAttribute('placeholder', 'Message Codex Chat Proof…');
 });

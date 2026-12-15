@@ -72,6 +72,8 @@
      * provided, Stop is shown beside it instead of replacing it. Default `false`.
      */
     allowFollowUp?: boolean;
+    /** Sends follow-ups to the active run. Keeps the normal placeholder and leaves Send beside Stop. */
+    liveFollowUps?: boolean;
     /**
      * Whether anything sent now waits, behind a decision such as a tool approval or for a run to
      * finish. While a draft is present, Send reads Queue with the queue icon. Default `false`.
@@ -353,6 +355,7 @@
     sendDisabledReason,
     sending = false,
     allowFollowUp = false,
+    liveFollowUps = false,
     queueing = false,
     queueNote,
     error,
@@ -440,7 +443,7 @@
   const showSendingSpinner = $derived((sending && !allowFollowUp) || starting !== undefined);
   // While a run works and the composer takes follow-ups, the placeholder says what typing does now.
   const resolvedPlaceholder = $derived(
-    sending && allowFollowUp && !answering && starting === undefined
+    sending && allowFollowUp && !liveFollowUps && !answering && starting === undefined
       ? followUpPlaceholder
       : placeholder,
   );
@@ -767,11 +770,11 @@
       return () => assign(null);
     };
   }
-  // Stop takes Send's place while the chat is working. In follow-up mode Send comes back beside
-  // Stop once a message is typed, so the message can still be sent without a keyboard.
+  // Queued follow-ups put Send beside Stop once a message is typed. Live follow-ups keep both
+  // controls in place throughout the run.
   const stopOffered = $derived(sending && onstop !== undefined && starting === undefined);
-  const showStopButton = $derived(stopOffered && (!allowFollowUp || !canSubmit));
-  const showSideStopButton = $derived(stopOffered && allowFollowUp && canSubmit);
+  const showStopButton = $derived(stopOffered && !(allowFollowUp && (liveFollowUps || canSubmit)));
+  const showSideStopButton = $derived(stopOffered && !showStopButton);
   // When the run ends, Stop goes away: the side button unmounts, and the main button turns back into
   // a Send that is disabled while the box is empty. If either held focus, hand focus to Send (or
   // the textarea while Send is disabled) before it goes, so focus is not dropped to the body.
@@ -1905,6 +1908,7 @@
       bind:this={formElement}
       class={classNames('chat-input', isDragOver && 'chat-input-dragover', className)}
       data-compact={compact || undefined}
+      data-live-follow-ups={liveFollowUps || undefined}
       data-controls-folded={folded || undefined}
       data-ready={(canSubmit && !offline && !showStopButton) || undefined}
       data-queueing={queueing || undefined}
@@ -2471,11 +2475,17 @@
     font-variant-numeric: tabular-nums;
   }
 
+  @media (max-width: 639.98px) {
+    .chat-input[data-live-follow-ups] .chat-input-running {
+      display: none;
+    }
+  }
+
   /* In the narrowest column the word gives way to the clock: "Running 0:12" beside Stop left the
    * placeholder a column that broke "follow-up…" onto a second line. The word is only hidden
    * from the eye (it stays in the live region's text), and the clock stays. */
   @container (max-inline-size: 21.99rem) {
-    .chat-input-running-label {
+    .chat-input:not([data-live-follow-ups]) .chat-input-running-label {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -3032,6 +3042,12 @@
 
   .chat-input-footer-left > :global(.cinder-select-field.select-variant-ghost) {
     flex: none;
+  }
+
+  .chat-input[data-live-follow-ups]
+    .chat-input-footer-left
+    > :global(.cinder-select-field.select-variant-ghost) {
+    flex: 0 1 auto;
   }
 
   .chat-input-footer-right {
