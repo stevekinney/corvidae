@@ -68,6 +68,8 @@ export type ControllerDeps = {
 };
 
 const SAVE_DEBOUNCE_MS = 300;
+/** What an evaluation a newer request replaced reports; the newer request answers instead. */
+const SUPERSEDED = 'Superseded by a newer edit.';
 
 export class ThemeBuilderCore {
   library = $state.raw<ThemeLibrary>(emptyLibrary());
@@ -189,7 +191,7 @@ export class ThemeBuilderCore {
   > {
     const id = contextId(context);
     const result = await this.gate.request(this.evaluator, envelope.id, envelope, revision, id);
-    if (result === null) return { ok: false, message: 'Superseded by a newer edit.', path: null };
+    if (result === null) return { ok: false, message: SUPERSEDED, path: null };
     if (!result.ok) {
       const first = result.diagnostics[0];
       return {
@@ -209,7 +211,7 @@ export class ThemeBuilderCore {
     const values = await this.#valuesFor(envelope, revision, this.workbench.context);
     if (this.active !== entry && this.active?.draft.envelope.id !== envelope.id) return;
     if (!values.ok) {
-      if (values.path !== null || values.message !== 'Superseded by a newer edit.') {
+      if (values.path !== null || values.message !== SUPERSEDED) {
         this.evaluationError = values.message;
       }
       return;
@@ -249,7 +251,7 @@ export class ThemeBuilderCore {
     const values = await this.#valuesFor(entry.draft.envelope, entry.draft.revision, context);
     if (!values.ok) {
       // A superseded request is answered by the newer one; a real failure ends the request.
-      if (values.path !== null || values.message !== 'Superseded by a newer edit.') {
+      if (values.path !== null || values.message !== SUPERSEDED) {
         this.workbench.dropPendingContext(context);
       }
       return;
@@ -344,7 +346,21 @@ export class ThemeBuilderCore {
     history: ThemeHistory,
     label: string,
   ): Promise<CommitOutcome> {
-    const values = await this.#valuesFor(draft.envelope, draft.revision, this.workbench.context);
+    // Check the edit in the context the preview is heading to. A context switch made while the
+    // check runs supersedes its request; the edit is still valid, so check it again in the
+    // context now requested rather than dropping it. A theme switch ends the commit.
+    let context = this.workbench.requestedContext;
+    let values = await this.#valuesFor(draft.envelope, draft.revision, context);
+    while (
+      !values.ok &&
+      values.path === null &&
+      values.message === SUPERSEDED &&
+      !this.stopped &&
+      this.active?.draft.envelope.id === entry.draft.envelope.id
+    ) {
+      context = this.workbench.requestedContext;
+      values = await this.#valuesFor(draft.envelope, draft.revision, context);
+    }
     if (!values.ok) {
       this.rejection = { message: values.message, path: values.path };
       return { ok: false, message: values.message, path: values.path };
@@ -353,7 +369,10 @@ export class ThemeBuilderCore {
     this.evaluationError = null;
     this.setEntry({ ...entry, draft, history });
     this.draftValues = values.map;
-    this.workbench.setProperties(values.list);
+    // Landing the context with the map completes a switch whose own request this one superseded.
+    const switched = contextId(context) !== contextId(this.workbench.context);
+    this.workbench.applyContext(context, values.list);
+    if (switched) void this.#renderShipped(draft.envelope);
     this.workbench.proposalPreview = false;
     this.announcement = label;
     this.syncStatus();

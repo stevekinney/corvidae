@@ -259,6 +259,49 @@ describe('context changes made before the previous one has landed', () => {
     expect(workbench.requestedContext).toEqual(workbench.context);
   });
 
+  // A first-time user typed a color, pressed Enter and switched to Dark at once: the switch's
+  // evaluation superseded the edit's, and the edit was dropped with its text left unapplied.
+  test('a context switched while an edit is being checked keeps the edit and lands the context', async () => {
+    const workbench = new ThemeWorkbenchState();
+    let holding = false;
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const held: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        if (holding && context.startsWith('light')) {
+          holding = false;
+          began.resolve();
+          await release.promise;
+        }
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: held,
+      persistence: null,
+      newId: () => 'theme-held',
+      now: () => '2026-10-14T00:00:00.000Z',
+    });
+    await controller.start();
+
+    holding = true;
+    const committing = controller.commit(setRadius(6));
+    await began.promise;
+    workbench.setContext({ colorMode: 'dark', motion: 'default' });
+    release.resolve();
+
+    expect(await committing).toEqual({ ok: true, changed: true });
+    expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { medium: px(6) } });
+    for await (const _ of awakeTurns()) {
+      if (workbench.context.colorMode === 'dark') break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'default' });
+    expect(workbench.requestedContext).toEqual(workbench.context);
+    expect(workbench.properties[0]?.value).toBe('6px');
+  });
+
   test('a change that cannot be evaluated gives the request back to the applied context', async () => {
     const workbench = new ThemeWorkbenchState();
     const failing: ThemeEvaluator = {
