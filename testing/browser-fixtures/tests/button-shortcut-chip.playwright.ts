@@ -68,7 +68,8 @@ for (const theme of ['light', 'dark'] as const) {
       expect(result.color, `${id} glyph colour`).toBe(result.buttonColor);
       expect(result.opacity, `${id} glyph opacity`).toBe('1');
       expect(result.borderWidth, `${id} border`).toBe('0px');
-      // The button's own gap (6px) and the chip's step after it (4px).
+      // The button's own gap and the chip's step after it: 6px and 4px, or 4px and 6px at the
+      // two small sizes, so the chip always sits 10px after the label.
       expect(result.gap, `${id} gap`).toBeGreaterThanOrEqual(9.5);
     }
   });
