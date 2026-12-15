@@ -109,8 +109,12 @@
     workbench.selectGroup(target.id);
   }
 
+  // Colors only lists the colors of every category together, which is why its tabs are gone and
+  // its count is larger than the Colors tab's; the count says so.
   const countText = $derived(
-    `${rows.length} ${workbench.filters.color ? 'color ' : ''}${rows.length === 1 ? 'token' : 'tokens'}`,
+    workbench.filters.color
+      ? `${rows.length} color ${rows.length === 1 ? 'token' : 'tokens'} from every category`
+      : `${rows.length} ${rows.length === 1 ? 'token' : 'tokens'}`,
   );
 
   function choose(row: CatalogueRow): void {
@@ -244,7 +248,7 @@
     </div>
     <!-- Rendered before the controller arrives, disabled, so the list below it never moves down
          when the page finishes loading. -->
-    {#if workbench.groupId === 'semantic' && !workbench.filters.color}
+    {#if workbench.groupId === 'semantic' || workbench.filters.color}
       <Button
         variant="secondary"
         size="sm"
@@ -260,7 +264,7 @@
         }}
       >
         <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
-        {workbench.paletteOpen ? 'Close palette generator' : 'Create palette'}
+        {workbench.paletteOpen ? 'Close palette' : 'Create palette'}
       </Button>
     {/if}
   </div>

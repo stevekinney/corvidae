@@ -101,7 +101,7 @@
         (next) => (workbench.editorSheetDetent = next ?? 'medium')
       }
       detents={['peek', 'medium', 'large']}
-      title={workbench.paletteOpen ? 'Palette' : (selected?.name ?? 'Edit token')}
+      title={workbench.paletteOpen ? 'Create palette' : (selected?.name ?? 'Edit token')}
       placement="bottom"
       modal={false}
     >
@@ -212,6 +212,9 @@
     .column--preview {
       order: 0;
       position: static;
+      /* With enlarged text the frame's minimum and the bars outgrow the column; it scrolls then,
+         as the other columns do, rather than losing the frame's bottom to the clipped page. */
+      overflow: auto;
     }
     .stack {
       display: grid;

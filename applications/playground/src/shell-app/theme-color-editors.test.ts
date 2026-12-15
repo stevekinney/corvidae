@@ -176,7 +176,7 @@ describe('the color editor', () => {
     const editor = target.querySelector('[data-testid="color-token-editor"]')!;
     const suggestion = editor.querySelector('[data-testid="palette-suggestion"]')!;
     expect(editor.firstElementChild).toBe(suggestion);
-    const build = button('Build a palette from this color')!;
+    const build = button('Create a palette from this color')!;
     expect(suggestion.contains(build)).toBe(true);
     expect(build.getAttribute('data-variant') ?? build.className).toContain('primary');
     expect(button('Apply')!.getAttribute('data-variant') ?? button('Apply')!.className).toContain(
@@ -185,6 +185,18 @@ describe('the color editor', () => {
     build.click();
     await settle();
     expect(workbench.paletteOpen).toBe(true);
+  });
+
+  test("a typed value waiting on a family's main color makes Apply the filled action", async () => {
+    await open('accent.solid');
+    const variant = (label: string) =>
+      button(label)!.getAttribute('data-variant') ?? button(label)!.className;
+    await type('theme-builder-color-accent-solid-text', 'oklch(0.62 0.2 30)');
+    expect(variant('Apply')).toContain('primary');
+    expect(variant('Create a palette from this color')).toContain('secondary');
+    // A value that does not parse cannot be kept, so Apply does not lead.
+    await type('theme-builder-color-accent-solid-text', 'not a color');
+    expect(variant('Apply')).toContain('secondary');
   });
 
   test("a color that is not a family's main color has no palette lead and a primary Apply", async () => {

@@ -34,8 +34,10 @@
     controller: ThemeBuilderController;
     workbench: ThemeWorkbenchState;
     onClose: () => void;
+    /** In the phone's sheet, whose title already names the panel: no box and no second title. */
+    inSheet?: boolean;
   };
-  let { controller, workbench, onClose }: Props = $props();
+  let { controller, workbench, onClose, inSheet = false }: Props = $props();
 
   // A color editor can open the panel on its own family with its typed color as the seed.
   const start = untrack(() => workbench.paletteStart);
@@ -214,8 +216,13 @@
   }
 </script>
 
-<section class="palette" aria-labelledby="palette-heading" data-testid="palette-panel">
-  <h3 id="palette-heading">Build a palette from one color</h3>
+<section
+  class="palette"
+  aria-labelledby="palette-heading"
+  data-testid="palette-panel"
+  data-in-sheet={inSheet || undefined}
+>
+  <h3 id="palette-heading" class:sr-only={inSheet}>Create a palette from one color</h3>
   <p class="note">
     Generate a family from one seed color. The proposal is built from the shipped baseline, so your
     current overrides never move an offset or an anchor. Nothing changes until you apply.
@@ -344,6 +351,21 @@
     padding: 12px;
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
+  }
+  .palette[data-in-sheet] {
+    padding: 0;
+    border: 0;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
   h3,
   h4 {

@@ -83,6 +83,27 @@ describe('the preset controls', () => {
     expect(controller.draft!.envelope.overrides.shared).toEqual({});
   });
 
+  // The radius proposal once named radius.control and radius.surface both as followers that
+  // "are not changed" and as skipped, so a person could not tell whether they would change.
+  test('every alias a proposal mentions is named once, as following or as left alone', async () => {
+    const { controller, workbench } = await controllerFor();
+    mounted = mount(ThemeScalePresets, {
+      target,
+      props: { controller, workbench, scale: 'radius', label: 'Radius' },
+    });
+    await settle();
+    button('Comfortable (1.25)').click();
+    await settle();
+    const following = target.querySelector('[data-testid="proposal-radius-dependents"]');
+    const leftAlone = target.querySelector('[data-testid="proposal-radius-skipped"]');
+    expect(following?.textContent).toContain('without being written');
+    const named = (node: Element | null) =>
+      (node?.textContent ?? '').match(/[a-z]+(?:\.[a-z0-9-]+)+/g) ?? [];
+    const followers = new Set(named(following));
+    expect(followers.size).toBeGreaterThan(0);
+    for (const path of named(leftAlone)) expect(followers.has(path)).toBe(false);
+  });
+
   test('Apply is one undoable transaction, reapplying says so, and a stale proposal cannot apply', async () => {
     const { controller } = await open();
     button('Compact (0.75)').click();

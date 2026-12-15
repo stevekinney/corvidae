@@ -87,6 +87,22 @@ test.describe('routes', () => {
   });
 });
 
+test.describe('enlarged text', () => {
+  // At 200% text the preview frame outgrew its column and the page clips at the screen, so the
+  // frame's bottom could not be reached at all.
+  test('1280px at 200% text: the whole preview frame can be scrolled into view', async ({
+    page,
+  }) => {
+    await openBuilder(page, { width: 1280, height: 900 });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const frame = page.getByTestId('theme-preview-frame');
+    await frame.evaluate((node) => node.scrollIntoView({ block: 'end' }));
+    const box = (await frame.boundingBox())!;
+    // Whole pixels: layout leaves a fraction of a pixel at the edge.
+    expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(900);
+  });
+});
+
 test.describe('responsive layout', () => {
   const SIZES = [
     { width: 1440, height: 900 },

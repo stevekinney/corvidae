@@ -64,6 +64,11 @@
   );
   const shown = $derived(working ?? committed);
   const dirty = $derived(working !== null && !sameColor(working, committed));
+  /*
+   * A typed value waiting to be kept makes Apply the one filled action: the family's palette
+   * button steps back, so the eye lands on what keeps the value rather than on another task.
+   */
+  const keepsTyped = $derived(dirty && textError === null);
   const key = $derived(
     bufferKey(row.path, scopeChoice === 'shared' ? 'source' : contextId(context)),
   );
@@ -231,8 +236,8 @@
           readable contrast in both.
         </p>
         <Button
-          label="Build a palette from this color"
-          variant="primary"
+          label="Create a palette from this color"
+          variant={keepsTyped ? 'secondary' : 'primary'}
           size="sm"
           onclick={buildPalette}
         />
@@ -359,7 +364,7 @@
     <div class="actions">
       <Button
         label="Apply"
-        variant={family === undefined ? 'primary' : 'secondary'}
+        variant={family === undefined || keepsTyped ? 'primary' : 'secondary'}
         disabled={!dirty || textError !== null}
         onclick={() => void apply()}
       />

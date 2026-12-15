@@ -208,6 +208,15 @@
     </div>
   {/if}
   <div class="preview__stage">
+    <!--
+      A typed value that is not applied yet: a valid one is previewed, an invalid one leaves the
+      preview on the last valid revision. On a wide screen the note sits above the frame, which
+      gives up the room, so it covers none of the preview and moves nothing outside the stage;
+      the phone's strip is too short, so there it sits in the bar under the strip.
+    -->
+    {#if layout !== 'mobile'}
+      {@render pendingNote(false)}
+    {/if}
     <iframe
       bind:this={frame}
       class="preview__frame"
@@ -215,15 +224,6 @@
       src={initialSrc}
       data-testid="theme-preview-frame"
     ></iframe>
-    <!--
-      A typed value that is not applied yet: a valid one is previewed, an invalid one leaves the
-      preview on the last valid revision. On a wide screen the note sits over the preview it
-      describes, so it never moves the rest of the page; the phone's strip is too short to cover,
-      so there it sits in the bar under the strip.
-    -->
-    {#if layout !== 'mobile'}
-      {@render pendingNote(false)}
-    {/if}
   </div>
   <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
   {#if sizeBar}
@@ -286,15 +286,16 @@
   }
   .preview__stage {
     position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     flex: 1 1 auto;
     min-height: 0;
     padding: 12px;
     background: var(--cinder-surface-inset);
   }
   .preview__stale {
-    position: absolute;
-    inset-block-end: 20px;
-    inset-inline: 20px;
+    flex: none;
     margin: 0;
     padding: 6px 10px;
     border: 1px solid var(--cinder-border);
@@ -307,8 +308,8 @@
   }
   .preview__frame {
     display: block;
+    flex: 1 1 auto;
     width: 100%;
-    height: 100%;
     min-height: 16rem;
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
@@ -335,6 +336,8 @@
       min-width: 0;
     }
     .preview__frame {
+      /* The strip sets the frame's size, and the scaled frame below relies on it exactly. */
+      flex: none;
       height: 11rem;
       min-height: 0;
     }

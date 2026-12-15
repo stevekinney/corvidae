@@ -56,6 +56,14 @@
   const applyCount = $derived(
     proposal === null ? 0 : selectableSelection(proposal, selected).length,
   );
+  /** Tokens that change only by following a changed step through an alias or recipe. */
+  const followers = $derived(
+    proposal === null ? [] : [...proposal.dependents.aliases, ...proposal.dependents.recipes],
+  );
+  /** Skipped steps that do not follow either: they keep their value. */
+  const leftAlone = $derived(
+    proposal === null ? [] : proposal.skipped.filter((entry) => !followers.includes(entry.path)),
+  );
   const activeLabel = $derived(SCALE_PRESETS.find((preset) => preset.id === active)?.label);
   const stale = $derived(
     proposal !== null &&
@@ -303,21 +311,21 @@
           {/each}
         </tbody>
       </table>
-      <p class="muted" data-testid={`proposal-${scale}-dependents`}>
-        Follow these values: {current.dependents.aliases.length} aliases and
-        {current.dependents.recipes.length} recipes
-        {#if current.dependents.aliases.length + current.dependents.recipes.length > 0}
-          ({[...current.dependents.aliases, ...current.dependents.recipes]
-            .slice(0, 8)
-            .join(', ')}{current.dependents.aliases.length + current.dependents.recipes.length > 8
-            ? ', …'
-            : ''}).
-        {/if}
-        They are not changed.
-      </p>
-      {#if current.skipped.length > 0}
+      <!-- Each alias is named once: a follower changes through its source, and only what neither
+           changes nor follows is listed as left as it is. -->
+      {#if followers.length > 0}
+        <p class="muted" data-testid={`proposal-${scale}-dependents`}>
+          {followers.length === 1
+            ? 'This token follows'
+            : `These ${followers.length} tokens follow`}
+          the new values through an alias or recipe, without being written:
+          {followers.slice(0, 8).join(', ')}{followers.length > 8 ? ', …' : ''}.
+        </p>
+      {/if}
+      {#if leftAlone.length > 0}
         <p class="muted" data-testid={`proposal-${scale}-skipped`}>
-          Skipped: {current.skipped.map((entry) => `${entry.path} (${entry.kind})`).join(', ')}.
+          Left as {leftAlone.length === 1 ? 'it is' : 'they are'}:
+          {leftAlone.map((entry) => `${entry.path} (${entry.kind})`).join(', ')}.
         </p>
       {/if}
       <div class="buttons">

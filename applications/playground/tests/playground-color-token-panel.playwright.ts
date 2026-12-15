@@ -32,7 +32,9 @@ test('the documentation shell links its color entry point to the filtered builde
   const colors = page.getByRole('button', { name: 'Colors only', exact: true });
   await expect(colors).toHaveAttribute('aria-pressed', 'true');
   const count = page.getByTestId('catalogue-count');
-  await expect(count).toHaveText(/^\d+ color tokens$/);
+  await expect(count).toHaveText(/^\d+ color tokens from every category$/);
+  // Colors from every category can still start a palette.
+  await expect(page.getByRole('button', { name: 'Create palette' })).toBeVisible();
   const total = Number((await count.textContent())!.split(' ')[0]);
   expect(total).toBeGreaterThan(83);
   await expect(page.locator('[data-token-row-button]:visible')).toHaveCount(total);

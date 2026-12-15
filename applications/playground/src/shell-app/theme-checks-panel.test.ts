@@ -153,6 +153,14 @@ group('the proposal', () => {
     expect(proposal.textContent).toContain('oklch(0.93 0.01 245)');
     expect(proposal.textContent).toContain('Output gamut: sRGB');
     expect(proposal.textContent).toContain('foreground-oklch-remediation/2');
+    // A change that is the same in every motion setting is one row naming all of them, not one
+    // row per setting repeating the same before and after.
+    const changeRows = [
+      ...proposal.querySelectorAll('.proposal__table:not([data-testid]) tbody tr'),
+    ].map((row) => [...row.children].map((cell) => cell.textContent?.trim()));
+    const changes = changeRows.map(([path, , before, after]) => `${path} ${before} ${after}`);
+    expect(new Set(changes).size).toBe(changes.length);
+    expect(changeRows.some(([, contexts]) => (contexts ?? '').includes(','))).toBe(true);
     expect(
       proposal.querySelectorAll('[data-testid="remediation-measurements"] tbody tr').length,
     ).toBeGreaterThan(0);

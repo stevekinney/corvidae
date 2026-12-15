@@ -26,7 +26,34 @@
     value === null ? 'not measured' : `${value.toFixed(2)}:1`;
   const PAGE = 20;
   let shown = $state(PAGE);
-  const rows = $derived(proposal.changes.slice(0, shown));
+  /*
+   * One row per change: a token whose before and after are the same in several contexts (the
+   * motion settings, usually) is listed once with every context it applies in, rather than
+   * once per context saying the same thing.
+   */
+  const grouped = $derived.by(() => {
+    const byChange = new Map<
+      string,
+      { path: string; role: string; before: string; after: string; contexts: string[] }
+    >();
+    for (const change of proposal.changes) {
+      const key = JSON.stringify([change.path, change.role, change.before, change.after]);
+      const existing = byChange.get(key);
+      if (existing === undefined) {
+        byChange.set(key, {
+          path: change.path,
+          role: change.role,
+          before: change.before,
+          after: change.after,
+          contexts: [change.context],
+        });
+      } else {
+        existing.contexts.push(change.context);
+      }
+    }
+    return [...byChange.values()];
+  });
+  const rows = $derived(grouped.slice(0, shown));
 </script>
 
 <section
@@ -84,10 +111,12 @@
         </tr>
       </thead>
       <tbody>
-        {#each rows as row (`${row.path}@${row.context}`)}
+        {#each rows as row (`${row.path}@${row.contexts.join(',')}`)}
           <tr data-role={row.role}>
             <th scope="row"><code>{row.path}</code></th>
-            <td data-label="Context">{row.context}</td>
+            <td data-label={row.contexts.length === 1 ? 'Context' : 'Contexts'}>
+              {row.contexts.join(', ')}
+            </td>
             <td data-label="Before"><code>{row.before}</code></td>
             <td data-label="After"><code>{row.after}</code></td>
           </tr>
@@ -95,9 +124,9 @@
       </tbody>
     </table>
   </div>
-  {#if proposal.changes.length > shown}
+  {#if grouped.length > shown}
     <Button
-      label={`Show ${Math.min(PAGE, proposal.changes.length - shown)} more`}
+      label={`Show ${Math.min(PAGE, grouped.length - shown)} more`}
       variant="secondary"
       size="sm"
       onclick={() => (shown += PAGE)}

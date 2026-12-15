@@ -97,7 +97,12 @@
 >
   {#if controller !== undefined && workbench.paletteOpen}
     <h2 id="editor-heading" class="sr-only">Palette generator</h2>
-    <ThemePalettePanel {controller} {workbench} onClose={() => (workbench.paletteOpen = false)} />
+    <ThemePalettePanel
+      {controller}
+      {workbench}
+      {inSheet}
+      onClose={() => (workbench.paletteOpen = false)}
+    />
   {:else if row === undefined}
     <h2 id="editor-heading" class="sr-only">Selected token</h2>
     <p class="muted">Choose a token to edit it.</p>

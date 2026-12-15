@@ -100,6 +100,10 @@ test('the preview follows a typed color before Apply, and Escape puts it back', 
   const before = await frameVariable(page, '--cinder-accent-solid');
   await field(page, 'l-input').fill('0.8');
   await expect(page.getByTestId('live-preview')).toBeVisible();
+  // The note sits above the preview it describes and covers none of it.
+  const note = (await page.getByTestId('live-preview').boundingBox())!;
+  const frame = (await page.getByTestId('theme-preview-frame').boundingBox())!;
+  expect(note.y + note.height).toBeLessThanOrEqual(frame.y);
   await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).not.toBe(before);
   // Nothing is committed while it previews.
   await expect(undo(page)).toBeDisabled();
@@ -151,8 +155,10 @@ test("a family's main color leads to the palette that sets light and dark togeth
   page,
 }) => {
   await openColors(page);
-  await page.getByRole('button', { name: 'Build a palette from this color' }).click();
-  await expect(page.getByRole('heading', { name: 'Build a palette from one color' })).toBeVisible();
+  await page.getByRole('button', { name: 'Create a palette from this color' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Create a palette from one color' }),
+  ).toBeVisible();
 });
 
 test('light and dark are edited independently and compared side by side', async ({ page }) => {
