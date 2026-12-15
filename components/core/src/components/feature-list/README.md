@@ -30,7 +30,7 @@
 
 Each feature is an item of a list with its title as a heading at `headingLevel` (default 3, typed 2 to 6). The default `grid` presentation sets each feature as a title-led block, in up to `columns` (2, 3 or 4) columns; the grid has fewer as its own container narrows, not the viewport. `presentation="list"` stacks compact items whose title runs in before the description on one line, for use beside a screenshot. Write a title with no closing punctuation: the list adds a full stop after it.
 
-An item's `icon` is a snippet, such as a `@lucide/svelte` icon rendered in it, the same way KeyFacts takes one. It is decorative and hidden from assistive technology. `iconStyle="tile"` draws it in a small accent-tinted rounded square above the title; `inline` draws a small accent icon before the title.
+An item's `icon` is a snippet, such as a `@lucide/svelte` icon rendered in it, the same way KeyFacts takes one. It is decorative and hidden from assistive technology. `iconStyle="tile"` draws it in a `FeaturedIcon`, a small accent-tinted rounded square, above the title; `inline` draws a small accent icon before the title.
 
 An item with an `href` gets a link after its description. Its visible text is `linkLabel` (default "Learn more"), and its accessible name adds the feature's title, such as "Learn more about Push to deploy", so a list of links is not a list of identical names.
 
