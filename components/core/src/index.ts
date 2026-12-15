@@ -885,6 +885,16 @@ export type {
 export { default as PricingCard } from './components/pricing-card/index.ts';
 export type { PricingCardProps } from './components/pricing-card/index.ts';
 
+export { default as PricingComparison } from './components/pricing-comparison/index.ts';
+export type {
+  PricingComparisonCallToAction,
+  PricingComparisonFeature,
+  PricingComparisonGroup,
+  PricingComparisonProps,
+  PricingComparisonTier,
+  PricingComparisonValue,
+} from './components/pricing-comparison/index.ts';
+
 export { default as PreviewPanel } from './components/preview-panel/index.ts';
 export type { PreviewPanelProps, PreviewPanelStatus } from './components/preview-panel/index.ts';
 

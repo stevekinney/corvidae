@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Compares plans feature by feature in a table with a sticky plan header, and as one stacked block per plan when its container is narrow.",
+  "tags": ["pricing", "comparison", "marketing", "landing-page"],
+  "useWhen": [
+    "Setting several plans side by side on a pricing page, grouped by the features each includes.",
+    "Showing which plan has a feature and which gives how much of it, such as storage or seats."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Choosing one plan from two or three, each with a short list of what it has.",
+      "alternative": "pricing-card"
+    },
+    {
+      "reason": "Listing what a single product does, with no plans to compare.",
+      "alternative": "feature-list"
+    }
+  ],
+  "related": ["pricing-card", "section", "feature-list", "button", "badge"],
+  "rationale": "Nearest alternative: PricingCard — one plan as a card with a short list of features; PricingComparison sets every plan against every feature in one table, and falls back to a block per plan in a narrow container."
+}
