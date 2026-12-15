@@ -2,6 +2,7 @@ import { formatBytes } from '~/src/lib/format/index.ts';
 
 /** The words the chat view uses outside its states. */
 export const CHAT_COPY = {
+  codexCommandStartupRecovery: 'Check the command and working folder, then ask Codex to try again.',
   /**
    * Why a chat's last run stopped, under its last message when the page opens on the chat again.
    * The task's own message wins; these are the words for a stop that left none.

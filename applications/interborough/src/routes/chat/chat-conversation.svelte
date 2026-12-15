@@ -239,6 +239,7 @@
   import CodexChatApproval from './codex-chat-approval.svelte';
   import {
     codexActivity,
+    codexCommandFailedToStart,
     codexDecisionLine,
     codexToolArguments,
     codexToolResult,
@@ -2160,11 +2161,10 @@
           return { verb: 'Running', detail: `${args.command}…`, kind: 'execute', tense: 'present' };
         const commandResult = codexToolResult(call.name, result);
         const command = commandResult?.kind === 'command' ? commandResult : undefined;
-        const exit = command?.exitCode ?? null;
         const verb =
           command?.status === 'declined'
             ? 'Asked to run'
-            : command?.status === 'failed' && exit === null
+            : codexCommandFailedToStart(command)
               ? 'Failed to run'
               : 'Ran';
         return {
@@ -3049,6 +3049,9 @@
     <div class="weft-chat-codex-output">
       <CodeBlock code={codex.output} />
     </div>
+    {#if codexCommandFailedToStart(codex)}
+      <p class="weft-chat-codex-recovery">{CHAT_COPY.codexCommandStartupRecovery}</p>
+    {/if}
   {:else if codex?.kind === 'files'}
     {#each codex.changes as change (change.path)}
       {@const counts = countPatchChanges(change.diff)}
@@ -3894,5 +3897,11 @@
     max-block-size: 16rem;
     overflow: auto;
     overflow-wrap: anywhere;
+  }
+
+  .weft-chat-codex-recovery {
+    margin: var(--cinder-space-2) 0 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
 </style>

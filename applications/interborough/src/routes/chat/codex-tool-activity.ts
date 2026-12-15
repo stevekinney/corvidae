@@ -31,6 +31,12 @@ const fileResult = z.object({
   changes: z.array(z.object({ path: z.string(), diff: z.string() })),
 });
 
+export function codexCommandFailedToStart(
+  command: z.infer<typeof commandResult> | undefined,
+): boolean {
+  return command?.status === 'failed' && command.exitCode === null;
+}
+
 /** Keep media in Chat's standard step renderer. Codex command and patch output is text. */
 export function codexToolResult(name: string, result: ToolResult | undefined) {
   if (result === undefined || (result.parts?.length ?? 0) > 0) return undefined;

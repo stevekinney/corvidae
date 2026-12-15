@@ -610,6 +610,11 @@ for (const width of [375, 1280]) {
     await expect(commandOutput).toBeHidden();
     await completedCommand.click();
     await expect(commandOutput).toBeVisible();
+    const startupRecovery = transcript.getByText(
+      'Check the command and working folder, then ask Codex to try again.',
+      { exact: true },
+    );
+    await expect(startupRecovery).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex command completed',
@@ -623,6 +628,8 @@ for (const width of [375, 1280]) {
     });
     await expect(failedCommand.locator('[data-status=failed]')).toBeVisible();
     await expect(failedCommand).toHaveAccessibleName('Failed to run missing-command');
+    await expect(transcript.getByText('Executable not found', { exact: true })).toBeVisible();
+    await expect(startupRecovery).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex command failed to start',
