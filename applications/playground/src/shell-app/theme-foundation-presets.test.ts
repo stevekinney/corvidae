@@ -73,12 +73,9 @@ describe('scale membership', () => {
     const marked = (scale: string) =>
       AUTHORING_CATALOGUE.records.filter((record) => record.scale === scale).map((r) => r.path);
     expect(scaleMembers('spacing')).toHaveLength(19);
-    expect(scaleMembers('radius')).toEqual([
-      'radius.small',
-      'radius.medium',
-      'radius.large',
-      'radius.full',
-    ]);
+    // radius.full is the fully rounded sentinel, marked off the scale: a multiplier has no
+    // meaning for it (three times 9999px is still a pill, written as 29997px).
+    expect(scaleMembers('radius')).toEqual(['radius.small', 'radius.medium', 'radius.large']);
     for (const scale of ['spacing', 'radius']) {
       expect(marked(scale).toSorted()).toEqual([...scaleMembers(scale)].toSorted());
     }
@@ -115,10 +112,12 @@ describe('the factors', () => {
       unit: 'rem',
     });
     const radius = proposal(1.25, 'radius');
-    expect(radius.rows.find((row) => row.path === 'radius.full')!.proposed).toEqual({
-      value: 12498.75,
-      unit: 'px',
+    expect(radius.rows.map((row) => row.path)).not.toContain('radius.full');
+    expect(radius.rows.find((row) => row.path === 'radius.large')!.proposed).toEqual({
+      value: 0.9375,
+      unit: 'rem',
     });
+    expect(scaleDimension({ value: 4, unit: 'px' }, 1.25)).toEqual({ value: 5, unit: 'px' });
     for (const row of proposal(1).rows) expect(row.proposed).toEqual(row.base);
     expect(scaleDimension({ value: 0.1, unit: 'rem' }, 3)).toEqual({ value: 0.3, unit: 'rem' });
   });

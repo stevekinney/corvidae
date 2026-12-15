@@ -116,7 +116,7 @@ describe('the real catalogue', async () => {
     }
   });
 
-  test('radius scale membership is the public literal dimension members of the radius group', () => {
+  test('radius scale membership is the literal radius members except the fully rounded sentinel', () => {
     const foundation = JSON.parse(
       readFileSync(
         new URL('../../src/tokens/sets/foundation.tokens.json', import.meta.url),
@@ -125,8 +125,9 @@ describe('the real catalogue', async () => {
     ) as { radius: Record<string, any> };
     const literalMembers = Object.entries(foundation.radius)
       .filter(([name, member]) => !name.startsWith('$') && typeof member.$value === 'object')
-      .map(([name]) => `radius.${name}`);
-    expect(literalMembers).toHaveLength(4);
+      .map(([name]) => `radius.${name}`)
+      .filter((path) => path !== 'radius.full');
+    expect(literalMembers).toHaveLength(3);
     expect(catalogue.scales['radius']!.toSorted()).toEqual(literalMembers.toSorted());
     const scaled = catalogue.records.filter((record) => record.scale === 'radius');
     expect(scaled.map((record) => record.path).toSorted()).toEqual(literalMembers.toSorted());
@@ -309,6 +310,29 @@ describe('spacing scale validation', () => {
     expect(catalogue.scales['radius']).toEqual(['radius.small']);
     expect(catalogue.records.find((record) => record.path === 'radius.small')!.scale).toBe(
       'radius',
+    );
+  });
+
+  test('a member marked off scale stays in its group but out of the scale', () => {
+    const corpus = cloneCorpus(loadProfileCorpus());
+    baseDocument(corpus)['radius'] = {
+      $type: 'dimension',
+      small: publicToken('--cinder-radius-small', 'radius', { scale: 'radius' }),
+      full: publicToken('--cinder-radius-full', 'radius', { scale: false }),
+    };
+    const catalogue = buildAuthoringCatalogue(corpus.resolver, corpus.documentsByPath);
+    expect(catalogue.scales['radius']).toEqual(['radius.small']);
+    expect(
+      catalogue.records.find((record) => record.path === 'radius.full')!.scale,
+    ).toBeUndefined();
+  });
+
+  test('an off-scale mark outside every scale group is rejected', () => {
+    const run = build((base) => {
+      base['motion'].fast.$extensions['com.lostgradient.cinder'].scale = false;
+    });
+    expect(run).toThrow(
+      'Token "motion.fast" is marked off scale but is not a public literal dimension in a scale group.',
     );
   });
 });
