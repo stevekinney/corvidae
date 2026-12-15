@@ -3,10 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 import { matchesDirectionStyleRule } from './text-direction-css.ts';
-import {
-  resetDirectionStyleSheetIndex,
-  styleSheetDeclaresDirection,
-} from './text-direction-sheet-index.ts';
+import { directionRules, resetDirectionStyleSheetIndex } from './text-direction-sheet-index.ts';
 import { createCssRule } from './text-direction-test-helpers.ts';
 
 setupHappyDom();
@@ -17,6 +14,21 @@ afterEach(() => {
 });
 
 const parentOf = (element: HTMLElement) => element.parentElement;
+
+/**
+ * Whether the index sends the walk anywhere in `sheet`: an unreadable sheet is
+ * walked live, and an `@import` is followed into the imported sheet's own
+ * entry, as `matchesDirectionStyleRule` does.
+ */
+function styleSheetDeclaresDirection(sheet: CSSStyleSheet): boolean {
+  const rules = directionRules(sheet);
+  if (rules === null) return true;
+  return rules.some((rule) => {
+    if (rule.type !== 3) return true;
+    const imported: unknown = Reflect.get(rule, 'styleSheet');
+    return imported instanceof CSSStyleSheet && styleSheetDeclaresDirection(imported);
+  });
+}
 
 function withDocumentStyleSheets<T>(styleSheets: unknown[], callback: () => T): T {
   const descriptor = Object.getOwnPropertyDescriptor(document, 'styleSheets');

@@ -120,26 +120,6 @@ export function directionChildren(rule: CSSRule): readonly CSSRule[] | undefined
   return childIndex.get(rule);
 }
 
-/**
- * Whether `sheet` declares `direction` on any rule in its tree — including
- * inside nesting, `@scope`, conditional at-rules, and `@import`ed sheets.
- *
- * Permissive on purpose: anything it cannot read is reported as `true` and
- * left for the caller's full (already guarded) walk. It also ignores whether a
- * conditional rule is currently active, because the caller evaluates that.
- */
-export function styleSheetDeclaresDirection(sheet: CSSStyleSheet): boolean {
-  const rules = directionRules(sheet);
-  if (rules === null) return true;
-  return rules.some((rule) => rule.type !== 3 || importedSheetDeclaresDirection(rule));
-}
-
-function importedSheetDeclaresDirection(rule: CSSRule): boolean {
-  const imported: unknown = Reflect.get(rule, 'styleSheet');
-  if (!(imported instanceof CSSStyleSheet)) return false;
-  return styleSheetDeclaresDirection(imported);
-}
-
 function sameRules(previous: readonly CSSRule[], current: CSSRuleList): boolean {
   for (let index = 0; index < previous.length; index++) {
     if (previous[index] !== current[index]) return false;
