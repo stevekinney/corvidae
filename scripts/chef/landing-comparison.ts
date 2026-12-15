@@ -30,6 +30,7 @@ import {
   readComparisonSourceBytes,
   sourcesPass,
 } from './design-verdict.ts';
+import { unreachedComponentPaths } from './interborough-reach.ts';
 import { fixtureComparisonProblem } from './landing-fixture-comparison.ts';
 import {
   defaultRunner,
@@ -47,6 +48,7 @@ const reviewReceipt = z.object({
   head: z.string(),
   captureScopeDigests: z.array(z.string()),
   witnesses: z.record(z.string(), z.array(specificationPath).min(1)),
+  fixtureWitnesses: z.record(z.string(), z.array(z.string()).min(1)).optional(),
   mountedOverlayWitnesses: z
     .record(
       z.string(),
@@ -90,6 +92,27 @@ function exactOverlayFrames(
   return frames;
 }
 
+/**
+ * What the review receipt owes each unresolved interface path. A path Interborough renders needs a
+ * capture witness in `witnesses`. A component path no Interborough source reaches
+ * (`interborough-reach.ts`) can have none, so it needs a fixture witness in `fixtureWitnesses`
+ * instead (owner decision, 2026-12-15, COR-3150); `landing-fixture-comparison.ts` then holds that
+ * witness to the verified fixture report. Naming a capture witness for it too is refused.
+ */
+export function reviewWitnessProblem(
+  review: Pick<z.infer<typeof reviewReceipt>, 'witnesses' | 'fixtureWitnesses'>,
+  paths: { review: ReadonlySet<string>; fixtureOnly: ReadonlySet<string> },
+): string | undefined {
+  const capture = [...paths.review].filter((path) => !paths.fixtureOnly.has(path));
+  if (!sameList(Object.keys(review.witnesses).toSorted(), capture.toSorted()))
+    return 'independent comparison review must name witnesses for every unresolved interface path';
+  for (const path of paths.review) {
+    if (paths.fixtureOnly.has(path) && review.fixtureWitnesses?.[path] === undefined)
+      return `independent comparison review must name a fixture witness for ${path}, which no Interborough source renders`;
+  }
+  return undefined;
+}
+
 type ComparisonContext = {
   head: string;
   base: string;
@@ -112,6 +135,7 @@ function checkCaptureScopes(
     report: z.infer<typeof diffReport>;
   }[],
   scopeDigests: readonly string[],
+  fixtureOnlyPaths: ReadonlySet<string>,
 ): string | undefined {
   const { head, worktree, runner, pathPrefix, read } = context;
   const git = (...args: string[]) => runner(['git', ...args], { cwd: worktree });
@@ -217,8 +241,11 @@ function checkCaptureScopes(
       !sameList(review.data.captureScopeDigests, scopeDigests)
     )
       return 'independent comparison review does not match the candidate and capture scope';
-    if (!sameList(Object.keys(review.data.witnesses).toSorted(), [...reviewPaths].toSorted()))
-      return 'independent comparison review must name witnesses for every unresolved interface path';
+    const witnessProblem = reviewWitnessProblem(review.data, {
+      review: reviewPaths,
+      fixtureOnly: fixtureOnlyPaths,
+    });
+    if (witnessProblem !== undefined) return witnessProblem;
     for (const specs of Object.values(review.data.witnesses)) {
       for (const spec of specs) {
         if (!selected.has(spec))
@@ -390,11 +417,19 @@ export function landingComparisonProblem(
       report: primaryEvidence.data,
     });
     scopeDigests.add(captureScopeDigest);
+    // Read once at the candidate head and shared by the capture and fixture checks.
+    const unreachedPaths = needsFixture
+      ? unreachedComponentPaths(
+          context.interfacePaths.filter((path) => path.startsWith('components/')),
+          { runner, worktree, head },
+        )
+      : new Set<string>();
     const captureProblem = checkCaptureScopes(
       context,
       baseline,
       captures,
       [...scopeDigests].toSorted(),
+      unreachedPaths,
     );
     if (captureProblem !== undefined || !needsFixture) return captureProblem;
     if (sources.fixture === null) return 'component changes require a focused fixture comparison';
@@ -408,7 +443,7 @@ export function landingComparisonProblem(
     );
     if (!verified.evidence || JSON.stringify(verified.evidence) !== JSON.stringify(sources.fixture))
       return 'fixture screen verdicts do not match the recorded comparison';
-    return fixtureComparisonProblem(fixtureReport, context);
+    return fixtureComparisonProblem(fixtureReport, { ...context, unreachedPaths });
   } catch (error) {
     return `design comparison evidence could not be read: ${error instanceof Error ? error.message : String(error)}`;
   }

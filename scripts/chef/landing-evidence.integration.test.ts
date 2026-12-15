@@ -10,6 +10,7 @@ import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { comparisonDigest, designVerdictPath, run as recordVerdict } from './design-verdict.ts';
 import { createExecutionStateStore } from './execution-state.ts';
+import { isReachCommand, treeRunner } from './interborough-reach.test-support.ts';
 import { recordCarry } from './landing-comparison.ts';
 import {
   ACCORDION_FIXTURE,
@@ -21,10 +22,12 @@ import {
   COMPARISON_PANEL_SPEC,
   COMPARISON_SPEC,
   comparisonAnswers,
+  DATA_GRID_FIXTURE,
   fixtureBatch,
   jobsAnswer,
   landingIdentity,
   mockCaptureInventory,
+  reachFiles,
   runsAnswer,
   unchangedReport,
   VALID_FIXTURE,
@@ -115,6 +118,7 @@ async function evidence(
   actualIntegrationTree?: string,
   actualBase?: string,
   overrides?: Record<string, RunnerResult>,
+  reach: Record<string, string> = reachFiles(),
 ): Promise<string | undefined> {
   const loaded = loadedVerification();
   const { request } = loaded;
@@ -174,12 +178,17 @@ async function evidence(
             duplicate.conclusion === 'failure' ? 'failure' : 'success',
           )),
   };
+  // The reads that decide which components Interborough renders come from a tree, not one by one.
+  const tree = treeRunner(reach);
   const runner: Runner = (command, options) =>
-    answers[command.slice(1).join(' ') + (options?.input ?? '')] ?? {
-      code: 1,
-      stdout: '',
-      stderr: 'unexpected command',
-    };
+    answers[command.slice(1).join(' ') + (options?.input ?? '')] ??
+    (isReachCommand(command)
+      ? tree.runner(command, options)
+      : {
+          code: 1,
+          stdout: '',
+          stderr: 'unexpected command',
+        });
   return validateLandingEvidence(
     loaded,
     {
@@ -383,8 +392,13 @@ function withComparisonArtifacts(evidenceHead?: string) {
     staging,
     output,
     writeJson,
-    check: (paths = [UI_PATH], overrides?: Record<string, RunnerResult>, incomingBase?: string) =>
-      evidence(paths, undefined, undefined, undefined, undefined, incomingBase, overrides),
+    check: (
+      paths = [UI_PATH],
+      overrides?: Record<string, RunnerResult>,
+      incomingBase?: string,
+      reach?: Record<string, string>,
+    ) =>
+      evidence(paths, undefined, undefined, undefined, undefined, incomingBase, overrides, reach),
     cleanup: () =>
       rmSync(join(state.stateDirectory, 'design-verdicts'), { recursive: true, force: true }),
   };
@@ -1735,6 +1749,112 @@ test.each([
     }
   },
 );
+
+// A component no Interborough source renders cannot have a capture witness, so the fixture review
+// witnesses it instead (owner decision, 2026-12-15, COR-3150).
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
+test('witnesses a component Interborough never renders by the fixture review, and one it renders by a capture', async () => {
+  const comparison = withComparisonArtifacts();
+  try {
+    const { baseline, head } = comparison;
+    const path = 'components/core/src/components/data-grid/_internal/column-model.svelte.ts';
+    const paths = [path];
+    const slug = 'data-grid';
+    const selected = captureScope(baseline, head, paths);
+    const run = (sha: string) => ({
+      sha,
+      exitCode: 0,
+      shards: 6,
+      requestedScope: slug,
+      componentScope: slug,
+      imageCount: 1,
+      chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+    });
+    const renders = { before: run(baseline), after: run(head) };
+    const report = {
+      ...unchangedReport(baseline, head, `${slug}/primary.png`),
+      repeatEvidence: { status: 'stable', renders, affected: [] },
+      screens: [{ viewport: `${slug}/primary.png`, status: 'unchanged', component: slug }],
+      scope: {
+        changedInterfacePaths: paths,
+        selectedSpecifications: [],
+        fixtureComponentSlugs: [slug],
+        armComponentSlugs: { before: [slug], after: [slug] },
+        renders,
+      },
+    };
+    const tree = {
+      code: 0,
+      stdout: [path, COMPARISON_SPEC, DATA_GRID_FIXTURE].join('\0'),
+      stderr: '',
+    };
+    const base = {
+      [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
+      [`ls-tree -r --name-only -z ${head}`]: tree,
+      [`ls-tree -r --name-only -z ${baseline}`]: tree,
+      ...fixtureBatch(baseline, { [DATA_GRID_FIXTURE]: VALID_FIXTURE }),
+      ...fixtureBatch(head, { [DATA_GRID_FIXTURE]: VALID_FIXTURE }),
+    };
+    const unrendered = reachFiles([slug]);
+    const rendered = reachFiles();
+    const check = (reach: Record<string, string>, overrides = base) =>
+      comparison.check(paths, overrides, undefined, reach);
+    comparison.record({ selected, fixture: true, fixtureData: report });
+    const review = (fields: object) =>
+      comparison.writeJson(comparison.output('comparison-review.json'), {
+        head,
+        captureScopeDigests: [
+          comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+        ],
+        fixtureReportDigest: comparisonDigest(readFileSync(comparison.output('fixture-diff.json'))),
+        witnesses: {},
+        ...fields,
+      });
+    const fixtureWitnesses = { [path]: [slug] };
+
+    // No Interborough source names the component: the fixture witness stands for the capture.
+    review({ fixtureWitnesses });
+    expect(await check(unrendered)).toBeUndefined();
+    // Neither review names it.
+    review({});
+    expect(await check(unrendered)).toContain('fixture witness for');
+    review({ fixtureWitnesses: {} });
+    expect(await check(unrendered)).toContain('fixture witness for');
+    // The witness is bound to the verified fixture report and its head.
+    review({ fixtureWitnesses, fixtureReportDigest: 'f'.repeat(64) });
+    expect(await check(unrendered)).toContain('does not match the head and report');
+    review({ fixtureWitnesses, head: 'f'.repeat(40) });
+    expect(await check(unrendered)).toContain('comparison review');
+    // It names a selected fixture only, and no path that no fixture owns.
+    review({ fixtureWitnesses: { [path]: ['accordion'] } });
+    expect(await check(unrendered)).toContain('does not match the evidence plan');
+    review({
+      fixtureWitnesses: { ...fixtureWitnesses, 'components/core/src/tokens/x.ts': [slug] },
+    });
+    expect(await check(unrendered)).toContain('every shared component path');
+    // A reach that cannot be read is never read as unreached.
+    review({ fixtureWitnesses });
+    expect(
+      await check(unrendered, {
+        ...base,
+        [`show ${head}:components/core/src/index.ts`]: { code: 128, stdout: '', stderr: 'fatal' },
+      }),
+    ).toContain('could not be read');
+
+    // A component Interborough renders still needs a capture witness; a fixture witness alone fails.
+    expect(await check(rendered)).toContain(
+      'must name witnesses for every unresolved interface path',
+    );
+    review({ fixtureWitnesses, witnesses: { [path]: [COMPARISON_SPEC] } });
+    expect(await check(rendered)).toBeUndefined();
+    // And a capture witness cannot stand in for the fixture witness of a path no capture can show.
+    expect(await check(unrendered)).toContain(
+      'must name witnesses for every unresolved interface path',
+    );
+  } finally {
+    comparison.cleanup();
+  }
+});
 
 // spawn-free: fixture declarations and comparison metadata come from the in-process landing runner.
 test.each([

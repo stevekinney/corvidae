@@ -243,6 +243,36 @@ export function captureScope(
   };
 }
 
+const RENDERING_SOURCE = 'applications/interborough/src/routes/schedules/page.svelte';
+export const DATA_GRID_FIXTURE = 'components/core/src/components/data-grid/data-grid-fixtures.ts';
+const REACH_EXPORTS = {
+  button: ['Button'],
+  'segmented-control': ['SegmentedControl'],
+  'data-grid': ['DataGrid', 'parseDelimitedText'],
+} as const;
+
+/**
+ * The tree `interborough-reach.ts` reads at the head (`treeRunner` answers for it): the Cinder
+ * barrel, each component's own source, and one Interborough route that names every component the
+ * tests change. A component in `unrendered` is named by no source outside its own directory.
+ */
+export function reachFiles(unrendered: readonly string[] = []): Record<string, string> {
+  const files: Record<string, string> = {
+    'components/core/src/index.ts': Object.entries(REACH_EXPORTS)
+      .map(
+        ([slug, names]) => `export { ${names.join(', ')} } from './components/${slug}/index.ts';`,
+      )
+      .join('\n'),
+    [RENDERING_SOURCE]: Object.entries(REACH_EXPORTS)
+      .filter(([slug]) => !unrendered.includes(slug))
+      .flatMap(([, names]) => names)
+      .join(' '),
+  };
+  for (const [slug, names] of Object.entries(REACH_EXPORTS))
+    files[`components/core/src/components/${slug}/${slug}.svelte`] = names.join(' ');
+  return files;
+}
+
 /** Git observations for an interface diff and a candidate with a concrete schedule witness. */
 export function comparisonAnswers(base: string, head: string, paths: string[]) {
   const routes = 'applications/interborough/src/application/routes.ts';

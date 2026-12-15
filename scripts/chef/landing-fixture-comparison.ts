@@ -43,6 +43,8 @@ type FixtureContext = {
   identicalMoves: ReadonlySet<string>;
   runner: Runner;
   read: (path: string) => Uint8Array | undefined;
+  /** The changed component paths no Interborough source renders (`interborough-reach.ts`). */
+  unreachedPaths: ReadonlySet<string>;
 };
 
 /** Requires exact Git-proven fixture coverage of the concrete plan and independently named witnesses. */
@@ -139,10 +141,13 @@ export function fixtureComparisonProblem(
     return 'fixture repeat evidence does not match the rendered images';
 
   const required = new Set(concreteFixtureSlugs(allChanged, knownSlugs));
+  // A shared path (no single fixture owns it) and a component path Interborough never renders both
+  // need the review to name their fixture witnesses. The latter has no capture witness to name
+  // (owner decision, 2026-12-15, COR-3150), so this binds it to the verified fixture report.
   const shared = new Set<string>();
   for (const path of allChanged) {
-    const concrete = concreteFixtureSlugs([path], knownSlugs);
-    if (path.startsWith('components/') && context.isInterfacePath(path) && concrete.length === 0)
+    if (!path.startsWith('components/') || !context.isInterfacePath(path)) continue;
+    if (concreteFixtureSlugs([path], knownSlugs).length === 0 || context.unreachedPaths.has(path))
       shared.add(path);
   }
   if (shared.size > 0 || affected.length > 0) {
@@ -168,7 +173,7 @@ export function fixtureComparisonProblem(
         !fixtureWitnesses ||
         !sameList(Object.keys(fixtureWitnesses).toSorted(), [...shared].toSorted())
       )
-        return 'independent fixture comparison review must name witnesses for every shared component path';
+        return 'independent fixture comparison review must name witnesses for every shared component path or component path Interborough does not render';
       for (const witnesses of Object.values(fixtureWitnesses))
         for (const slug of witnesses) required.add(slug);
     }
