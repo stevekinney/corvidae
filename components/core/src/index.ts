@@ -450,6 +450,13 @@ export type {
   ErrorStateVariant,
 } from './components/error-state/index.ts';
 
+export { default as EventCalendar } from './components/event-calendar/index.ts';
+export type {
+  EventCalendarEvent,
+  EventCalendarProps,
+  EventCalendarTone,
+} from './components/event-calendar/index.ts';
+
 export { default as Faq } from './components/faq/index.ts';
 export type {
   FaqColumns,

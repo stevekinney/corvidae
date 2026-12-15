@@ -10,7 +10,7 @@
   ],
   "avoidWhen": [
     { "reason": "Letting the user edit a schedule or a cron expression — use schedule-builder." },
-    { "reason": "Showing dated events on a calendar grid — use calendar." }
+    { "reason": "Showing dated events on a calendar grid — use event-calendar." }
   ],
   "related": [],
   "rationale": "Nearest alternative: ScheduleBuilder — WeekSchedule only displays; it has no inputs."

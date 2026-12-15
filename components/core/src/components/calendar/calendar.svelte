@@ -6,6 +6,18 @@
   import { tick, untrack } from 'svelte';
   import type { CalendarProps } from './calendar.types.ts';
   import { classNames } from '../../utilities/class-names.ts';
+  import {
+    addDays,
+    addMonths,
+    clampDayToMonth,
+    createCalendarDate,
+    isSupportedCalendarDate,
+    localTodayIso,
+    parseIsoDate,
+    startOfMonth,
+    startOfWeek,
+    toIsoDate,
+  } from '../../_internal/calendar-date.ts';
 
   type CalendarRangeValue = {
     start: string | undefined;
@@ -27,16 +39,6 @@
   };
 
   const WEEKDAY_INDEXES = [0, 1, 2, 3, 4, 5, 6] as const;
-  const MINIMUM_CALENDAR_YEAR = 0;
-  const MAXIMUM_CALENDAR_YEAR = 9999;
-
-  function createCalendarDate(year: number, monthValue: number, day: number): Date {
-    const date = new Date(0);
-    date.setUTCHours(0, 0, 0, 0);
-    date.setUTCFullYear(year, monthValue, day);
-    return date;
-  }
-
   let {
     id,
     selectionMode = 'single',
@@ -63,61 +65,6 @@
   const titleId = $derived(`${rootId}-title`);
   const monthGridId = $derived(`${rootId}-grid`);
 
-  function parseISODate(iso: string | undefined): Date | null {
-    if (!iso) return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-    if (!match) return null;
-    const year = Number(match[1]);
-    const monthValue = Number(match[2]);
-    const day = Number(match[3]);
-    if (monthValue < 1 || monthValue > 12) return null;
-    const date = createCalendarDate(year, monthValue - 1, day);
-    if (
-      date.getUTCFullYear() !== year ||
-      date.getUTCMonth() !== monthValue - 1 ||
-      date.getUTCDate() !== day
-    ) {
-      return null;
-    }
-    return date;
-  }
-
-  function toISODate(date: Date): string {
-    const year = String(date.getUTCFullYear()).padStart(4, '0');
-    const monthValue = String(date.getUTCMonth() + 1).padStart(2, '0');
-    const day = String(date.getUTCDate()).padStart(2, '0');
-    return `${year}-${monthValue}-${day}`;
-  }
-
-  function isSupportedCalendarDate(date: Date): boolean {
-    const year = date.getUTCFullYear();
-    return year >= MINIMUM_CALENDAR_YEAR && year <= MAXIMUM_CALENDAR_YEAR;
-  }
-
-  function localTodayIso(): string {
-    const today = new Date();
-    return `${String(today.getFullYear()).padStart(4, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  }
-
-  function startOfMonth(date: Date): Date {
-    return createCalendarDate(date.getUTCFullYear(), date.getUTCMonth(), 1);
-  }
-
-  function addDays(date: Date, days: number): Date {
-    const next = new Date(date);
-    next.setUTCDate(next.getUTCDate() + days);
-    return next;
-  }
-
-  function addMonths(date: Date, months: number): Date {
-    return createCalendarDate(date.getUTCFullYear(), date.getUTCMonth() + months, 1);
-  }
-
-  function startOfWeek(date: Date, weekStart: number): Date {
-    const offset = (date.getUTCDay() - weekStart + 7) % 7;
-    return addDays(date, -offset);
-  }
-
   function isISOWithinBounds(iso: string): boolean {
     if (min && iso < min) return false;
     if (max && iso > max) return false;
@@ -138,14 +85,14 @@
   ): string {
     const selectedValue =
       valueProp ?? (selectionMode === 'range' ? (rangeEndProp ?? rangeStartProp) : undefined);
-    if (selectedValue && parseISODate(selectedValue)) {
+    if (selectedValue && parseIsoDate(selectedValue)) {
       if (min && selectedValue < min) return min;
       if (max && selectedValue > max) return max;
       return selectedValue;
     }
-    if (monthProp && parseISODate(monthProp)) return monthProp;
-    if (min && parseISODate(min) && fallbackIso < min) return min;
-    if (max && parseISODate(max) && fallbackIso > max) return max;
+    if (monthProp && parseIsoDate(monthProp)) return monthProp;
+    if (min && parseIsoDate(min) && fallbackIso < min) return min;
+    if (max && parseIsoDate(max) && fallbackIso > max) return max;
     return fallbackIso;
   }
 
@@ -185,9 +132,9 @@
       untrack(() => todayIso),
     ),
   );
-  const anchorDate = $derived(parseISODate(anchorIso) ?? parseISODate(todayIso)!);
+  const anchorDate = $derived(parseIsoDate(anchorIso) ?? parseIsoDate(todayIso)!);
   let visibleMonthDate = $state(
-    startOfMonth(parseISODate(initialAnchorIso) ?? parseISODate(initialTodayIso)!),
+    startOfMonth(parseIsoDate(initialAnchorIso) ?? parseIsoDate(initialTodayIso)!),
   );
   let focusedIso = $state(initialFocusedIso);
   let hoverIso = $state<string | undefined>(undefined);
@@ -239,10 +186,10 @@
     const gridStart = startOfWeek(first, firstDayOfWeek);
     const selectedIso = value;
     const start =
-      selectedRangeStart && parseISODate(selectedRangeStart) ? selectedRangeStart : undefined;
-    const end = selectedRangeEnd && parseISODate(selectedRangeEnd) ? selectedRangeEnd : undefined;
+      selectedRangeStart && parseIsoDate(selectedRangeStart) ? selectedRangeStart : undefined;
+    const end = selectedRangeEnd && parseIsoDate(selectedRangeEnd) ? selectedRangeEnd : undefined;
     const preview = hoverIso ?? rangeHover;
-    const previewEnd = preview && parseISODate(preview) ? preview : undefined;
+    const previewEnd = preview && parseIsoDate(preview) ? preview : undefined;
     const rangeLow =
       start && (end ?? previewEnd)
         ? start < (end ?? previewEnd!)
@@ -275,7 +222,7 @@
     for (let index = 0; index < 42; index += 1) {
       const date = addDays(gridStart, index);
       const supported = isSupportedCalendarDate(date);
-      const iso = supported ? toISODate(date) : '';
+      const iso = supported ? toIsoDate(date) : '';
       next.push({
         iso,
         day: date.getUTCDate(),
@@ -317,11 +264,11 @@
   });
 
   async function focusDate(iso: string, moveDomFocus = false) {
-    const parsed = parseISODate(iso);
+    const parsed = parseIsoDate(iso);
     if (!parsed) return;
     if (min && iso < min) iso = min;
     if (max && iso > max) iso = max;
-    const clamped = parseISODate(iso);
+    const clamped = parseIsoDate(iso);
     if (!clamped) return;
     focusedIso = iso;
     visibleMonthDate = startOfMonth(clamped);
@@ -332,7 +279,7 @@
   }
 
   function commitDate(iso: string) {
-    if (disabled || !parseISODate(iso) || isDateDisabled(iso)) return;
+    if (disabled || !parseIsoDate(iso) || isDateDisabled(iso)) return;
     if (selectionMode === 'range') {
       const start = selectedRangeStart;
       const end = selectedRangeEnd;
@@ -356,35 +303,30 @@
 
   function rangeContainsDisabledDate(start: string, end: string): boolean {
     if (!disabledDate) return false;
-    const first = parseISODate(start);
-    const last = parseISODate(end);
+    const first = parseIsoDate(start);
+    const last = parseIsoDate(end);
     if (!first || !last) return true;
-    for (let date = addDays(first, 1); toISODate(date) < end; date = addDays(date, 1)) {
-      if (isDateDisabled(toISODate(date))) return true;
+    for (let date = addDays(first, 1); toIsoDate(date) < end; date = addDays(date, 1)) {
+      if (isDateDisabled(toIsoDate(date))) return true;
     }
     return false;
   }
 
   async function moveFocusedByDays(delta: number) {
-    const base = parseISODate(focusedIso) ?? visibleMonthDate;
+    const base = parseIsoDate(focusedIso) ?? visibleMonthDate;
     const next = addDays(base, delta);
-    await focusDate(toISODate(next), true);
-  }
-
-  function clampDayToMonth(year: number, monthValue: number, day: number): Date {
-    const lastDay = createCalendarDate(year, monthValue + 1, 0).getUTCDate();
-    return createCalendarDate(year, monthValue, Math.min(day, lastDay));
+    await focusDate(toIsoDate(next), true);
   }
 
   async function moveFocusedByMonths(delta: number, moveDomFocus = true) {
-    const base = parseISODate(focusedIso) ?? visibleMonthDate;
+    const base = parseIsoDate(focusedIso) ?? visibleMonthDate;
     const monthStart = addMonths(startOfMonth(base), delta);
     const candidate = clampDayToMonth(
       monthStart.getUTCFullYear(),
       monthStart.getUTCMonth(),
       base.getUTCDate(),
     );
-    await focusDate(toISODate(candidate), moveDomFocus);
+    await focusDate(toIsoDate(candidate), moveDomFocus);
   }
 
   async function handleKeydown(event: KeyboardEvent) {
@@ -409,16 +351,16 @@
         break;
       case 'Home': {
         event.preventDefault();
-        const focused = parseISODate(focusedIso) ?? visibleMonthDate;
+        const focused = parseIsoDate(focusedIso) ?? visibleMonthDate;
         const weekStart = startOfWeek(focused, firstDayOfWeek);
-        await focusDate(toISODate(weekStart), true);
+        await focusDate(toIsoDate(weekStart), true);
         break;
       }
       case 'End': {
         event.preventDefault();
-        const focused = parseISODate(focusedIso) ?? visibleMonthDate;
+        const focused = parseIsoDate(focusedIso) ?? visibleMonthDate;
         const weekEnd = addDays(startOfWeek(focused, firstDayOfWeek), 6);
-        await focusDate(toISODate(weekEnd), true);
+        await focusDate(toIsoDate(weekEnd), true);
         break;
       }
       case 'PageUp':
@@ -444,7 +386,7 @@
     if (!isSupportedCalendarDate(prev)) return false;
     if (!min) return true;
     const monthEnd = createCalendarDate(prev.getUTCFullYear(), prev.getUTCMonth() + 1, 0);
-    return toISODate(monthEnd) >= min;
+    return toIsoDate(monthEnd) >= min;
   }
 
   function canGoNextMonth(): boolean {
@@ -452,7 +394,7 @@
     if (!isSupportedCalendarDate(next)) return false;
     if (!max) return true;
     const monthStart = createCalendarDate(next.getUTCFullYear(), next.getUTCMonth(), 1);
-    return toISODate(monthStart) <= max;
+    return toIsoDate(monthStart) <= max;
   }
 </script>
 
