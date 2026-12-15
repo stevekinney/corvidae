@@ -111,7 +111,13 @@
     </li>
     <li>
       <p class="weft-no-provider__text">{copy.restartStep}</p>
-      <Button variant="secondary" disabled={reloading} onclick={onReload} label={copy.reload} />
+      <Button
+        variant="secondary"
+        class="weft-no-provider__reload"
+        disabled={reloading}
+        onclick={onReload}
+        label={copy.reload}
+      />
     </li>
   </ol>
 {/snippet}
@@ -123,8 +129,17 @@
     flex-direction: column;
     gap: var(--cinder-space-4);
     margin: 0;
-    padding-inline-start: var(--cinder-space-6);
+    /* Padded on both sides, so the list's centre is the details' centre. */
+    padding-inline: var(--cinder-space-6);
     text-align: start;
+  }
+
+  /* The steps read from the start edge, but the one button among them sits on the stack's centre
+   * line, like every other action in a centred empty state (COR-3141). */
+  .weft-no-provider__steps > li > :global(.weft-no-provider__reload) {
+    display: flex;
+    inline-size: fit-content;
+    margin-inline: auto;
   }
 
   .weft-no-provider__text {
