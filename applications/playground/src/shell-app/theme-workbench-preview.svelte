@@ -105,6 +105,18 @@
   }
 </script>
 
+{#snippet pendingNote()}
+  {#if workbench.livePreview}
+    <p class="preview__stale" data-testid="live-preview" role="status">
+      Previewing your value. Press Enter or Apply to keep it.
+    </p>
+  {:else if workbench.previewIsLastValid}
+    <p class="preview__stale" data-testid="stale-preview" role="status">
+      Not applied yet. Press Enter or Apply to see your value here.
+    </p>
+  {/if}
+{/snippet}
+
 <section
   class="preview"
   aria-labelledby="preview-heading"
@@ -194,22 +206,19 @@
       data-testid="theme-preview-frame"
     ></iframe>
     <!--
-      Typing input that has not been applied yet leaves the preview on the last valid revision.
-      The note sits over the preview it describes, so it never moves the rest of the page.
+      A typed value that is not applied yet: a valid one is previewed, an invalid one leaves the
+      preview on the last valid revision. On a wide screen the note sits over the preview it
+      describes, so it never moves the rest of the page; the phone's strip is too short to cover,
+      so there it sits in the bar under the strip.
     -->
-    {#if workbench.livePreview}
-      <p class="preview__stale" data-testid="live-preview" role="status">
-        Previewing your value. Press Enter or Apply to keep it.
-      </p>
-    {:else if workbench.previewIsLastValid}
-      <p class="preview__stale" data-testid="stale-preview" role="status">
-        Not applied yet. Press Enter or Apply to see your value here.
-      </p>
+    {#if layout !== 'mobile'}
+      {@render pendingNote()}
     {/if}
   </div>
   <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
   {#if layout === 'mobile'}
     <div class="preview__size">
+      {@render pendingNote()}
       <Button
         variant="secondary"
         size="sm"
@@ -314,12 +323,17 @@
   .preview[data-layout='mobile'] .preview__stage {
     padding: 8px;
   }
-  /* The strip is short: the note keeps to its bottom edge instead of covering the scene. */
+  /* In the bar under the strip: a line of text beside Full preview, not a floating card. */
   .preview[data-layout='mobile'] .preview__stale {
-    inset-block-end: 12px;
-    inset-inline: 12px;
-    padding: 4px 8px;
+    position: static;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
     font-size: var(--cinder-text-xs);
+    text-align: start;
   }
   /*
    * At real size the strip shows only the top of a scene, often a form with no accent in view,
@@ -340,7 +354,9 @@
   /* The strip is pinned over the token list, so every part of it paints, this row included. */
   .preview__size {
     display: flex;
+    align-items: center;
     justify-content: center;
+    gap: 8px;
     padding: 0 8px 8px;
     border-block-end: 1px solid var(--cinder-border);
     background: var(--cinder-surface-inset);

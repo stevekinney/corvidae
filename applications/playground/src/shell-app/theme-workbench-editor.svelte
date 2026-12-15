@@ -89,7 +89,12 @@
   }
 </script>
 
-<section class="editor" aria-labelledby="editor-heading" data-testid="editor-slot">
+<section
+  class="editor"
+  class:editor--sheet={inSheet}
+  aria-labelledby="editor-heading"
+  data-testid="editor-slot"
+>
   {#if controller !== undefined && workbench.paletteOpen}
     <h2 id="editor-heading" class="sr-only">Palette generator</h2>
     <ThemePalettePanel {controller} {workbench} onClose={() => (workbench.paletteOpen = false)} />
@@ -194,6 +199,12 @@
     min-width: 0;
     padding: 16px;
     overflow-wrap: anywhere;
+    /* The surface the editor sits on, for a pinned row inside it to cover what scrolls beneath:
+       the inspector column is raised, the phone's sheet (a non-modal drawer) is inset. */
+    --_theme-editor-surface: var(--cinder-surface-raised);
+  }
+  .editor--sheet {
+    --_theme-editor-surface: var(--cinder-surface-inset);
   }
   .editor__header {
     display: grid;

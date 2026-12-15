@@ -8,7 +8,11 @@
 
 import { catalogueRowByPath } from './theme-builder-catalogue.ts';
 import type { ThemeBuilderPersistence } from './theme-builder-persistence.svelte.ts';
-import { EvaluationGate, type ThemeEvaluator } from './theme-draft-evaluation.ts';
+import {
+  EvaluationGate,
+  type ThemeEvaluation,
+  type ThemeEvaluator,
+} from './theme-draft-evaluation.ts';
 import {
   contextId,
   editableState,
@@ -71,6 +75,10 @@ const SAVE_DEBOUNCE_MS = 300;
 /** What an evaluation a newer request replaced reports; the newer request answers instead. */
 const SUPERSEDED = 'Superseded by a newer edit.';
 
+/** What an evaluation reads besides the base: two envelopes equal here evaluate the same. */
+const evaluatedState = (envelope: ThemeEnvelope): string =>
+  JSON.stringify([envelope.overrides, envelope.cssOverrides]);
+
 export class ThemeBuilderCore {
   library = $state.raw<ThemeLibrary>(emptyLibrary());
   ready = $state(false);
@@ -99,6 +107,13 @@ export class ThemeBuilderCore {
   readonly #shipped = new WeakMap<object, ThemeEnvelope>();
   #commitQueue: Promise<unknown> = Promise.resolve();
   #liveRequest = 0;
+  /** The last typed value's evaluation, for the commit that applies the same state to reuse. */
+  #previewed: {
+    base: ThemeEnvelope['base'];
+    context: ThemeContextId;
+    state: string;
+    evaluation: Promise<ThemeEvaluation>;
+  } | null = null;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(deps: ControllerDeps) {
@@ -182,6 +197,32 @@ export class ThemeBuilderCore {
     return contextId(this.workbench.context);
   }
 
+  /**
+   * The evaluator for `envelope` in `context`: the typed value's preview when it evaluated the
+   * same state, otherwise the real one. Evaluation depends only on the base, the overrides and
+   * the context, so Apply right after typing takes the preview's answer, finished or still in
+   * flight, instead of queueing a second evaluation of the same state behind it.
+   */
+  #reusingPreview(envelope: ThemeEnvelope, context: ThemeContextId): ThemeEvaluator {
+    const previewed = this.#previewed;
+    if (
+      previewed === null ||
+      previewed.base !== envelope.base ||
+      previewed.context !== context ||
+      previewed.state !== evaluatedState(envelope)
+    ) {
+      return this.evaluator;
+    }
+    return {
+      evaluate: (_source, revision, requested) =>
+        previewed.evaluation.then((evaluation) => ({
+          ...evaluation,
+          revision,
+          context: requested,
+        })),
+    };
+  }
+
   async #valuesFor(
     envelope: ThemeEnvelope,
     revision: number,
@@ -191,7 +232,13 @@ export class ThemeBuilderCore {
     | { ok: false; message: string; path: string | null }
   > {
     const id = contextId(context);
-    const result = await this.gate.request(this.evaluator, envelope.id, envelope, revision, id);
+    const result = await this.gate.request(
+      this.#reusingPreview(envelope, id),
+      envelope.id,
+      envelope,
+      revision,
+      id,
+    );
     if (result === null) return { ok: false, message: SUPERSEDED, path: null };
     if (!result.ok) {
       const first = result.diagnostics[0];
@@ -315,11 +362,13 @@ export class ThemeBuilderCore {
     }
     const candidate = applyEdit(entry.draft, edit);
     if (!candidate.ok) return false;
-    const values = await this.#valuesFor(
-      candidate.draft.envelope,
-      entry.draft.revision,
-      this.workbench.context,
-    );
+    const { envelope } = candidate.draft;
+    const context = contextId(this.workbench.context);
+    const evaluation = this.evaluator.evaluate(envelope, entry.draft.revision, context);
+    // A failure is reported by the request below; this copy only waits for a commit to reuse.
+    evaluation.catch(() => undefined);
+    this.#previewed = { base: envelope.base, context, state: evaluatedState(envelope), evaluation };
+    const values = await this.#valuesFor(envelope, entry.draft.revision, this.workbench.context);
     // A save replaces the active entry object, so the theme is compared by id, as render does.
     if (!values.ok || request !== this.#liveRequest) return false;
     if (this.active?.draft.envelope.id !== entry.draft.envelope.id) return false;

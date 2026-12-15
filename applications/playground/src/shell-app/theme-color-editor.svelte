@@ -417,20 +417,19 @@
    * editor is in view, beside whatever field is being edited. The phone's sheet is too short to
    * give a pinned row the room.
    */
-  @media (min-width: 768px) {
-    .actions {
-      position: sticky;
-      inset-block-end: 0;
-      z-index: 1;
-      padding-block: 8px;
-      border-block-start: 1px solid var(--cinder-border-muted);
-      /* The inspector column's own surface, so the pinned row covers what scrolls beneath it. */
-      background: var(--cinder-surface-raised);
-    }
+  /* Apply stays in view below the controls that change it, in the inspector column and in the
+     phone's editor sheet: one row of two buttons, so it never takes much of a short sheet. */
+  .actions {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    padding-block: 8px;
+    border-block-start: 1px solid var(--cinder-border-muted);
+    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
+    background: var(--_theme-editor-surface, var(--cinder-surface-raised));
   }
-  @media (max-width: 479.98px) {
-    .actions {
-      flex-direction: column;
-    }
+  /* A field scrolled into view to be edited stops above the pinned row instead of under it. */
+  .color-editor :global(input) {
+    scroll-margin-block-end: 4.5rem;
   }
 </style>

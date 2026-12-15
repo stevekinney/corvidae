@@ -187,6 +187,35 @@ describe('committing', () => {
     expect(controller.history!.entries).toHaveLength(1);
   });
 
+  test('Apply after a typed preview reuses its evaluation instead of queueing another', async () => {
+    const workbench = new ThemeWorkbenchState();
+    let evaluations = 0;
+    const counted: ThemeEvaluator = {
+      evaluate(source, revision, context) {
+        if (source.id !== 'shipped') evaluations += 1;
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: counted,
+      persistence: null,
+    });
+    await controller.start();
+    const previewing = controller.previewEdit(setRadius(9).edit);
+    const committing = controller.commit(setRadius(9));
+    await previewing;
+    expect(await committing).toEqual({ ok: true, changed: true });
+    await waitUntil(() => workbench.properties.some((property) => property.value === '9px'), {
+      message: 'the committed radius',
+    });
+    const afterCommit = evaluations;
+    // A different value is evaluated afresh.
+    await controller.previewEdit(setRadius(10).edit);
+    expect(evaluations).toBe(afterCommit + 1);
+    expect(afterCommit).toBe(2);
+  });
+
   test('a value cleared while its preview is still being evaluated never paints', async () => {
     const workbench = new ThemeWorkbenchState();
     let hold: Promise<void> | null = null;
