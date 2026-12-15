@@ -303,3 +303,23 @@ export default [
     expect(result.violations.some((v) => v.includes('non-literal'))).toBe(true);
   });
 });
+
+describe('extraction order', () => {
+  it('returns entries and violations in path order, whatever order the directory lists them', async () => {
+    // Playwright deals the sweep's tests to shards by position, so every shard container must
+    // build the manifest in the same order. A directory listing is in filesystem order, which
+    // differs between containers (COR-3146).
+    const slugs = ['zebra', 'alpha', 'mango', 'banner', 'kbd', 'select', 'radio-group', 'tabs'];
+    const root = makeRoot(
+      slugs.map((component) => ({
+        component,
+        filename: `${component}-fixtures.ts`,
+        content: `export default [{ name: 'first', props: {} }];\n`,
+      })),
+    );
+
+    const result = await extractFixtures(root);
+
+    expect(result.entries.map((entry) => entry.componentName)).toEqual(slugs.toSorted());
+  });
+});
