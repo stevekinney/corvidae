@@ -17,7 +17,7 @@ const environmentSchema = z.object({
   playgroundStaticScratch: z.string().optional().meta({ env: 'PLAYGROUND_STATIC_SCRATCH' }),
   playgroundStaticScreenshots: z.string().optional().meta({ env: 'PLAYGROUND_STATIC_SCREENSHOTS' }),
   port: z.string().optional().meta({ env: 'PORT' }),
-  vercelGitCommitSha: z.string().optional().meta({ env: 'VERCEL_GIT_COMMIT_SHA' }),
+  buildCommitSha: z.string().optional().meta({ env: 'WORKERS_CI_COMMIT_SHA' }),
 });
 
 const keyByEnvironmentName: Record<string, keyof z.infer<typeof environmentSchema>> = {
@@ -32,7 +32,7 @@ const keyByEnvironmentName: Record<string, keyof z.infer<typeof environmentSchem
   PLAYGROUND_STATIC_SCRATCH: 'playgroundStaticScratch',
   PLAYGROUND_STATIC_SCREENSHOTS: 'playgroundStaticScreenshots',
   PORT: 'port',
-  VERCEL_GIT_COMMIT_SHA: 'vercelGitCommitSha',
+  WORKERS_CI_COMMIT_SHA: 'buildCommitSha',
 };
 
 // Environmentalist's built-in `env` source reads nothing under the `browser`

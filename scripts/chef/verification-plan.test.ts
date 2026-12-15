@@ -181,8 +181,8 @@ describe('assignment gate and verification plan', () => {
 
   test('makes playground deployment-reachable changes provider-verified before integration', () => {
     for (const path of [
-      'applications/playground/vercel.json',
-      'applications/playground/scripts/ignore-build.sh',
+      'applications/playground/static-host.json',
+      'applications/playground/wrangler.jsonc',
       'components/core/src/index.ts',
     ]) {
       const plan = createVerificationPlan({

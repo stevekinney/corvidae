@@ -31,7 +31,7 @@ describe('peak resident set', () => {
 });
 
 describe('source revision', () => {
-  it('prefers the Vercel commit SHA and reports a dirty tree', () => {
+  it('prefers the Workers Builds commit SHA and reports a dirty tree', () => {
     expect(
       readSourceRevision('v'.repeat(40), (args) => (args[0] === 'status' ? ' M a' : 'h')),
     ).toEqual({ sourceSha: 'v'.repeat(40), dirty: true });

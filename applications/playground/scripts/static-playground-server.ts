@@ -1,10 +1,10 @@
 /**
- * A static host for the exported Playground that behaves like the Vercel project serving it.
+ * A static host for the exported Playground that behaves like the Cloudflare Worker serving it.
  *
  * It serves one directory and nothing else: no development server, no compiler. Routing comes
- * from `applications/playground/vercel.json`, read at startup rather than copied, so a change to
+ * from `applications/playground/static-host.json`, read at startup rather than copied, so a change to
  * the deployed `cleanUrls`, `rewrites`, `redirects`, or `headers` changes what the gate checks.
- * Vercel's order applies: redirects first, then the filesystem (with clean URLs), then rewrites,
+ * The order is: redirects first, then the filesystem (with clean URLs), then rewrites,
  * and a path that matches no file is a 404 (the export writes no `404.html`). Configured headers
  * apply to every matching response, including redirects and 404s.
  *
@@ -29,10 +29,10 @@ import {
 } from './static-host-policy.ts';
 
 const PLAYGROUND_ROOT = join(import.meta.dirname, '..');
-const VERCEL_CONFIGURATION_PATH = join(PLAYGROUND_ROOT, 'vercel.json');
+const STATIC_HOST_CONFIGURATION_PATH = join(PLAYGROUND_ROOT, 'static-host.json');
 
 export async function loadStaticHostConfiguration(
-  path = VERCEL_CONFIGURATION_PATH,
+  path = STATIC_HOST_CONFIGURATION_PATH,
 ): Promise<StaticHostConfiguration> {
   return parseStaticHostConfiguration(await Bun.file(path).json());
 }
@@ -162,7 +162,7 @@ async function main(): Promise<void> {
     options: {
       directory: { type: 'string' },
       'port-file': { type: 'string' },
-      'vercel-config': { type: 'string' },
+      'static-host-config': { type: 'string' },
     },
     strict: true,
   });
@@ -171,7 +171,7 @@ async function main(): Promise<void> {
   }
   const server = startStaticServer({
     directory: values.directory,
-    configuration: await loadStaticHostConfiguration(values['vercel-config']),
+    configuration: await loadStaticHostConfiguration(values['static-host-config']),
   });
   await writePortFile(values['port-file'], server.port);
   process.stdout.write(`[static-playground] static server listening at ${server.origin}\n`);

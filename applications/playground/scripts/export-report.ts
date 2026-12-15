@@ -47,17 +47,17 @@ export const runGit: GitRunner = (args) => {
 };
 
 /**
- * The source the export was built from. Vercel's checkout names its commit in
- * `VERCEL_GIT_COMMIT_SHA`; anywhere else `git rev-parse HEAD` does. The tree is dirty when
+ * The source the export was built from. Workers Builds names its commit in
+ * `WORKERS_CI_COMMIT_SHA`; anywhere else `git rev-parse HEAD` does. The tree is dirty when
  * `git status --porcelain` prints anything.
  */
 export function readSourceRevision(
-  vercelGitCommitSha = readEnvironmentConfiguration().vercelGitCommitSha,
+  buildCommitSha = readEnvironmentConfiguration().buildCommitSha,
   git: GitRunner = runGit,
 ): SourceRevision {
   const sourceSha =
-    vercelGitCommitSha !== undefined && vercelGitCommitSha !== ''
-      ? vercelGitCommitSha
+    buildCommitSha !== undefined && buildCommitSha !== ''
+      ? buildCommitSha
       : git(['rev-parse', 'HEAD']) || null;
   const status = git(['status', '--porcelain']);
   return { sourceSha, dirty: status === null ? null : status.length > 0 };

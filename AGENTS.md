@@ -2,7 +2,7 @@
 
 Corvidae is a public, pre-release Bun and Turborepo workspace. Libraries are private workspace source packages; applications own their executable toolchains. Corvidae's GitHub Actions run its checks and may release applications from its own GitHub Releases. Keep Git-hook installation out of the workspace; the checked-in Claude Code hooks run inside agent sessions.
 
-The private `stevekinney/corvidae-mirror` repository owns source transforms for public package mirrors. The ignore command in `applications/playground/vercel.json` builds only when a change can affect the site.
+The private `stevekinney/corvidae-mirror` repository owns source transforms for public package mirrors. The playground's Worker deploys through Workers Builds with watch paths that cover the playground's workspace dependencies.
 
 See `documentation/repository/` for mechanics and history and `.agents/skills/chef/references/` for coordination.
 

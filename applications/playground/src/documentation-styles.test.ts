@@ -14,7 +14,7 @@ describe('documentation stylesheet', () => {
     expect(stylesheet).toContain('.cinder-command-palette');
     expect(stylesheet).toContain('.cinder-command-item');
     expect(stylesheet).not.toContain('@import');
-    // Vercel serves static CSS compressed. The cache-disabled transfer budget
+    // The host serves static CSS compressed. The cache-disabled transfer budget
     // is measured on those response bytes, not the decoded stylesheet size.
     expect(Bun.gzipSync(stylesheet).byteLength).toBeLessThan(100_000);
   });

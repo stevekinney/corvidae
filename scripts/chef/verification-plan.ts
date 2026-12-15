@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import ts from 'typescript';
+import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
+import { captureProducer, registeredCaptures, type CaptureData } from './capture-inventory.ts';
 import {
   dependencyClosure,
   reachesPlaygroundDeployment,
   readWorkspaces,
-} from '../../applications/playground/scripts/ignore-build.ts';
-import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
-import { captureProducer, registeredCaptures, type CaptureData } from './capture-inventory.ts';
+} from './playground-deployment.ts';
 
 const INTERFACE_PATH =
   /^(?:applications\/interborough\/src\/(?:application|routes|styles)\/|components\/[^/]+\/src\/)/;
