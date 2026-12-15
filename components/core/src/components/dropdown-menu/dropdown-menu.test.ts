@@ -60,6 +60,22 @@ describe('DropdownMenu', () => {
     expect(document.activeElement?.textContent).toContain('Invite people');
   });
 
+  test('the opening focus leaves an item focus already reached', async () => {
+    // Regression: the first item is focused a tick after the menu opens. Focus that reached
+    // another item in between (a fast keyboard user, or a slow open) was taken back, so the
+    // next Enter activated the first item instead of the one the person had chosen.
+    const { container } = renderFixture();
+    requiredInstance(container.querySelector('.trigger'), HTMLElement).click();
+    flushSync();
+    const chosen = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      (item) => item.textContent?.includes('Invite people'),
+    );
+    requiredInstance(chosen, HTMLElement).focus();
+    await tick();
+    await tick();
+    expect(document.activeElement?.textContent).toContain('Invite people');
+  });
+
   test('printable keys move focus to the next matching menu item', async () => {
     const { container } = renderFixture();
     await fireEvent.click(requiredInstance(container.querySelector('.trigger'), HTMLElement));
