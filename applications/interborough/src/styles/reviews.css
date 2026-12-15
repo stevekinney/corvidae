@@ -8,7 +8,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--cinder-space-4);
-  max-inline-size: 72rem;
   min-inline-size: 0;
 }
 

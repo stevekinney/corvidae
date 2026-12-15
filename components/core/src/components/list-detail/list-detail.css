@@ -434,6 +434,15 @@
     overflow-y: visible;
   }
 
+  /* A list showing its empty state ("no match") has no rows to grow with, so it keeps the height it
+   * is given, and the state centres in the room under the list's header, as it does beside a
+   * detail (owner, 2026-12-15). */
+  .cinder-list-detail[data-cinder-layout='stacked'][data-cinder-showing='list']:has(
+      .cinder-list-detail__rows .cinder-data-list-empty
+    ) {
+    block-size: 100%;
+  }
+
   /* Both panes at full width, the detail under the list and set off from it by a rule. */
   .cinder-list-detail__below {
     display: flex;

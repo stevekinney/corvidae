@@ -68,7 +68,7 @@
         onAuthExpired={expire}
         onIdentityMismatch={() => void lifetime.refresh()}
       >
-        <main class="weft-shell-outlet" data-width="wide">
+        <main class="weft-shell-outlet" data-width="full">
           {@render children()}
         </main>
       </Shell>

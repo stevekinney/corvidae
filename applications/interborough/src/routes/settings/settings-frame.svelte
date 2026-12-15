@@ -207,7 +207,7 @@
   </div>
 
   {#if staticBody}
-    <div class="weft-settings__content">
+    <div class="weft-settings__content weft-settings__content--whole">
       {@render staticBody()}
     </div>
   {:else if phase === 'ready' && schema.data !== undefined && snapshot.data !== undefined}
@@ -306,6 +306,12 @@
     min-inline-size: 0;
   }
 
+  /* A section drawn whole by one body fills its row, the rest of the page's height, so its empty
+     state centres in the room under the heading. */
+  .weft-settings__content--whole {
+    align-self: stretch;
+  }
+
   .weft-settings__status {
     display: inline-flex;
     gap: var(--cinder-space-1);
@@ -330,7 +336,7 @@
         'header'
         'banner'
         'content';
-      grid-template-rows: auto;
+      grid-template-rows: auto auto auto 1fr;
     }
 
     .weft-settings__nav {

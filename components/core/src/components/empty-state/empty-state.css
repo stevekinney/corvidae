@@ -157,6 +157,12 @@
     text-wrap: balance;
   }
 
+  /* A details snippet that renders nothing this time (its content is conditional) leaves no block:
+   * an empty one would keep its margin and the stack's gap, and lift the stack off the centre. */
+  .cinder-empty-state-details:empty {
+    display: none;
+  }
+
   @media (forced-colors: active) {
     .cinder-empty-state-icon {
       border: 1px solid CanvasText;

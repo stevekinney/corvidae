@@ -738,7 +738,6 @@
     flex-direction: column;
     gap: var(--cinder-space-4);
     min-width: 0;
-    max-inline-size: 60rem;
     container-type: inline-size;
   }
 

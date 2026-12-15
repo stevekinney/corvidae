@@ -25,12 +25,12 @@ describe('the views', () => {
 });
 
 describe('page width by kind of page', () => {
-  test('a stacked list keeps its readable measure, a list with detail and operators stay wide, and a form and prose read', () => {
+  test('a list, a list with detail and a table share one frame, an editor and the overview take the outlet, and a form and prose read', () => {
     expect(PAGE_KINDS.map((kind) => [kind, pageWidth(kind)])).toEqual([
-      ['list', 'list'],
-      ['list-detail', 'full'],
+      ['list', 'content'],
+      ['list-detail', 'content'],
       ['panes', 'panes'],
-      ['table', 'full'],
+      ['table', 'content'],
       ['editor', 'full'],
       ['overview', 'full'],
       ['form', 'reading'],
@@ -46,30 +46,30 @@ describe('page width by kind of page', () => {
   });
 
   test('one area holds pages of more than one width, so the width is not the area’s', () => {
-    // The record catalogues have the bounded list measure; their details and editors use the outlet.
+    // The record catalogues and their details share the content frame; their editors use the outlet.
     for (const pattern of ['/agents', '/workflows', '/runs', '/schedules', '/goals']) {
-      expect(widthOf(pattern), pattern).toBe('list');
+      expect(widthOf(pattern), pattern).toBe('content');
     }
-    expect(widthOf('/goals/:goal')).toBe('full');
-    expect(widthOf('/schedules/:schedule')).toBe('full');
+    expect(widthOf('/goals/:goal')).toBe('content');
+    expect(widthOf('/schedules/:schedule')).toBe('content');
     expect(widthOf('/agents/new')).toBe('full');
     expect(widthOf('/agents/:agent/edit')).toBe('full');
     // A run's setup is a form in the reading column, beside the wide run page of the same workflow.
     expect(widthOf('/workflows/:workflow/run')).toBe('reading');
-    expect(widthOf('/workflows/:workflow/runs/:run')).toBe('full');
+    expect(widthOf('/workflows/:workflow/runs/:run')).toBe('content');
   });
 
   test('gives every tab of an agent’s page one width and view, so the header does not move between tabs', () => {
     const detail = routes.find((route) => route.pattern === '/agents/:agent');
     for (const tab of ['instructions', 'access', 'hooks', 'memory', 'settings']) {
       const pattern = `/agents/:agent/${tab}`;
-      expect(widthOf(pattern), pattern).toBe('full');
+      expect(widthOf(pattern), pattern).toBe('content');
       expect(routes.find((route) => route.pattern === pattern)?.view, pattern).toBe(detail?.view);
     }
-    expect(widthOf('/agents/:agent')).toBe('full');
+    expect(widthOf('/agents/:agent')).toBe('content');
   });
 
-  test('the operator tables stay wide and every settings section has the page to itself, its navigation beside one column', () => {
+  test('the operator tables share the content frame and every settings section has the page to itself, its navigation beside one column', () => {
     for (const pattern of [
       '/capabilities',
       '/runs/:run',
@@ -80,18 +80,20 @@ describe('page width by kind of page', () => {
       '/settings/api-reference',
       '/health/audit',
     ]) {
-      expect(widthOf(pattern), pattern).toBe('full');
+      expect(widthOf(pattern), pattern).toBe('content');
     }
     expect(widthOf('/settings')).toBe('full');
     expect(widthOf('/settings/models')).toBe('full');
     expect(widthOf('/settings/allowed-models')).toBe('full');
-    expect(widthOf('/settings/plugins')).toBe('full');
+    // Plugins is a list with its detail, so it takes the content frame; Settings' own reading measure
+    // (`settings-frame.svelte`) holds every section's column to one edge inside either width.
+    expect(widthOf('/settings/plugins')).toBe('content');
     expect(widthOf('/settings/data-and-retention')).toBe('full');
     // The chat list sits beside the open chat and each pane carries its own inset, so every chat
     // route is the whole page as panes, which the outlet does not pad.
     for (const pattern of ['/chats', '/chats/new', '/chats/:chat']) {
       expect(widthOf(pattern), pattern).toBe('panes');
     }
-    expect(widthOf('/hooks')).toBe('list');
+    expect(widthOf('/hooks')).toBe('content');
   });
 });
