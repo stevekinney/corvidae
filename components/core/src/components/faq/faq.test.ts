@@ -78,7 +78,11 @@ describe('Faq as a list', () => {
   });
 
   test('falls back to level three for an untyped heading level, never h0 or h9', () => {
-    const { container } = render(Faq, { items: ITEMS, presentation: 'list', headingLevel: 9 });
+    const { container } = render(Faq, {
+      items: ITEMS,
+      presentation: 'list',
+      headingLevel: 9 as never,
+    });
     expect(container.querySelectorAll('h3')).toHaveLength(3);
     expect(container.querySelector('h9')).toBeNull();
   });

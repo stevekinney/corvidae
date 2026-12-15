@@ -132,6 +132,12 @@
     margin-inline-start: auto;
   }
 
+  /* The badge is a little taller than the name's line, so it overhangs its row rather than
+   * pushing the featured card's name and price lower than its neighbours'. */
+  .cinder-pricing-card__featured-badge {
+    margin-block: calc(-1 * var(--cinder-space-1));
+  }
+
   .cinder-pricing-card__featured-badge ~ .cinder-pricing-card__selected-flag {
     margin-inline-start: 0;
   }

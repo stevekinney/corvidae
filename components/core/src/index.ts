@@ -452,6 +452,16 @@ export type {
   FaqProps,
 } from './components/faq/index.ts';
 
+export { default as FeatureList } from './components/feature-list/index.ts';
+export type {
+  FeatureListColumns,
+  FeatureListHeadingLevel,
+  FeatureListIconStyle,
+  FeatureListItem,
+  FeatureListPresentation,
+  FeatureListProps,
+} from './components/feature-list/index.ts';
+
 export { default as FilterBar } from './components/filter-bar/index.ts';
 export type {
   AppliedFilter,

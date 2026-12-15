@@ -1,0 +1,97 @@
+<script lang="ts" module>
+  export type {
+    FeatureListColumns,
+    FeatureListHeadingLevel,
+    FeatureListIconStyle,
+    FeatureListItem,
+    FeatureListPresentation,
+    FeatureListProps,
+  } from './feature-list.types.ts';
+</script>
+
+<script lang="ts">
+  import { classNames } from '../../utilities/class-names.ts';
+  import { devWarn } from '../../utilities/dev-warn.ts';
+  import Link from '../link/link.svelte';
+  import VisuallyHidden from '../visually-hidden/visually-hidden.svelte';
+
+  import type { FeatureListItem, FeatureListProps } from './feature-list.types.ts';
+
+  let {
+    items,
+    presentation = 'grid',
+    columns = 3,
+    iconStyle = 'tile',
+    headingLevel = 3,
+    class: customClassName,
+    ...rest
+  }: FeatureListProps = $props();
+
+  // Only 2 to 6 are typed; an untyped caller's other value falls back to 3, never <h0> or <h9>.
+  const tag = $derived(
+    `h${Number.isInteger(headingLevel) && headingLevel >= 2 && headingLevel <= 6 ? headingLevel : 3}`,
+  );
+
+  // Keyed lists throw on a repeated key, so a repeated id keeps only its first item.
+  const renderableItems = $derived.by(() => {
+    const seen = new Set<string>();
+    const result: FeatureListItem[] = [];
+    let hasDuplicates = false;
+    for (const item of Array.isArray(items) ? items : []) {
+      if (seen.has(item.id)) {
+        hasDuplicates = true;
+      } else {
+        seen.add(item.id);
+        result.push(item);
+      }
+    }
+    if (hasDuplicates) {
+      devWarn(
+        '[cinder/FeatureList] Duplicate item ids detected. Each id must be unique. Duplicates were removed; only the first item with each id is shown.',
+      );
+    }
+    return result;
+  });
+
+  const isList = $derived(presentation === 'list');
+  const columnCount = $derived(columns === 2 || columns === 4 ? columns : 3);
+</script>
+
+{#snippet itemLink(item: FeatureListItem)}
+  {#if item.href}
+    <p class="cinder-feature-list__link">
+      <Link href={item.href}
+        >{item.linkLabel ?? 'Learn more'}<VisuallyHidden>{` about ${item.title}`}</VisuallyHidden
+        ></Link
+      >
+    </p>
+  {/if}
+{/snippet}
+
+<div
+  {...rest}
+  class={classNames('cinder-feature-list', customClassName)}
+  data-cinder-presentation={isList ? 'list' : undefined}
+  data-cinder-columns={isList ? undefined : columnCount}
+  data-cinder-icon-style={iconStyle === 'inline' ? 'inline' : undefined}
+>
+  <ul class="cinder-feature-list__list">
+    {#each renderableItems as item (item.id)}
+      <li class="cinder-feature-list__item">
+        {#if item.icon && iconStyle !== 'inline'}
+          <span class="cinder-feature-list__icon" aria-hidden="true">{@render item.icon()}</span>
+        {/if}
+        <div class="cinder-feature-list__text">
+          <svelte:element this={tag} class="cinder-feature-list__title">
+            {#if item.icon && iconStyle === 'inline'}
+              <span class="cinder-feature-list__icon" aria-hidden="true">{@render item.icon()}</span
+              >
+            {/if}{item.title}</svelte:element
+          >
+          <span class="cinder-feature-list__description">{item.description}</span>
+          {@render itemLink(item)}
+        </div>
+      </li>
+    {/each}
+  </ul>
+</div>
