@@ -660,10 +660,11 @@
               {@const agentName =
                 agent === undefined ? undefined : agentLabel(displayName(agent), undefined)}
               {@const line = reviewLineTwo(item.review, undefined)}
+              {@const from = line.from ?? agentName}
               <!-- The agent's name takes the ellipsis; the irreversible consequence stays separate. -->
               <span class="ib-review-row__kind">
                 <span class="ib-review-row__from"
-                  >{line.kind}{agentName === undefined ? '' : `, ${agentName}`}</span
+                  >{line.kind}{from === undefined ? '' : `, ${from}`}</span
                 >
               </span>
             {/snippet}

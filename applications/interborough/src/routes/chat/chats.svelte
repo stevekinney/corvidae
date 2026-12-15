@@ -53,8 +53,14 @@
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import { CHAT_READINESS_PATHS } from '~/src/application/first-run.ts';
   import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { listAgentDefinitions } from '~/src/lib/agent-definitions.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
-  import { getContext, listAgents, listContexts } from '~/src/lib/bureau-client.ts';
+  import {
+    getContext,
+    listAgents,
+    listContexts,
+    type ChatContext,
+  } from '~/src/lib/bureau-client.ts';
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
   import { listBureauReviews } from '~/src/lib/bureau-reviews.ts';
   import { combinePages } from '~/src/lib/combine-pages.ts';
@@ -203,11 +209,19 @@
   const waitingChats = $derived(new Set(waitingChatIds(reviews.data ?? [])));
   const failedChats = $derived(chatsWithFailedRun(tasks.data?.tasks ?? []));
   const stoppedChats = $derived(chatsWithStoppedRun(tasks.data?.tasks ?? []));
+  function rowFor(context: ChatContext): SessionRow {
+    return sessionRow(
+      context,
+      questions,
+      failedChats,
+      waitingChats,
+      stoppedChats,
+      codexAgents.has(context.agentName),
+    );
+  }
   /** The open chat as a row, when it is on no loaded page: an old chat, or an archived one. */
   const openChatRow = $derived(
-    open.data === undefined || openIsListed
-      ? undefined
-      : sessionRow(open.data, questions, failedChats, waitingChats, stoppedChats),
+    open.data === undefined || openIsListed ? undefined : rowFor(open.data),
   );
   /**
    * Every chat the list holds that is not archived, whatever the search and the segments leave. An
@@ -223,7 +237,7 @@
         ],
         (contexts) => contexts,
         (context) => context.id,
-      ).map((context) => sessionRow(context, questions, failedChats, waitingChats, stoppedChats)),
+      ).map(rowFor),
     ),
   );
   const agentName = (row: SessionRow): string => agentLabel(row.agentName, catalog.data);
@@ -276,13 +290,35 @@
     }),
     undefined,
   );
+  // Only a host-stopped row needs the runtime to distinguish a resumable Codex chat.
+  const definitions = createQuery(
+    () => ({
+      queryKey: queryKeys.agents.definitions(),
+      queryFn: ({ signal }) => listAgentDefinitions({ signal }),
+      enabled:
+        open.data?.endReason === 'host-stopped' ||
+        loaded.some((context) => context.endReason === 'host-stopped') ||
+        archived.data?.pages.some((page) =>
+          page.contexts.some((context) => context.endReason === 'host-stopped'),
+        ) === true,
+      retry: false,
+    }),
+    undefined,
+  );
+  const codexAgents = $derived(
+    new Set(
+      (definitions.data ?? [])
+        .filter((agent) => agent.runtime === 'codex')
+        .map((agent) => agent.id),
+    ),
+  );
   const archivedRows = $derived(
     chatListRows(
       combinePages(
         archived.data?.pages,
         (page) => page.contexts,
         (context) => context.id,
-      ).map((context) => sessionRow(context, questions, failedChats, waitingChats, stoppedChats)),
+      ).map(rowFor),
     ),
   );
   /** The list the view reads: the archived chats, or the rest. */

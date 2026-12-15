@@ -73,6 +73,20 @@ describe('chat message grouping', () => {
     expect(visibleMessageIds).toEqual(['call', 'unpaired-result']);
   });
 
+  test('keys successive bands separately when the conversation returns to a timestamp', () => {
+    const messages = [
+      message({ id: 'first', role: 'user' }),
+      message({ id: 'reply', role: 'assistant', createdAt: '2026-05-05T12:00:00.000Z' }),
+      message({ id: 'follow-up', role: 'user' }),
+    ];
+    const rows = buildMessagesWithDateSeparators(messages, new Set());
+    expect(rows.filter((row) => row.type === 'date').map(chatRenderRowKey)).toEqual([
+      'date-first',
+      'date-reply',
+      'date-follow-up',
+    ]);
+  });
+
   test('does not emit date separators for hidden paired-only result days', () => {
     const messages = [
       message({
@@ -166,7 +180,7 @@ describe('chat render rows', () => {
       'second',
     ]);
     expect(rows.map(chatRenderRowKey)).toEqual([
-      'date-2026-05-04T12:00:00.000Z',
+      'date-first',
       'msg-first',
       'unread-first',
       'msg-second',
@@ -184,7 +198,7 @@ describe('chat render rows', () => {
     const items = buildMessagesWithDateSeparators(messages, findPairedToolResultIds(messages));
 
     expect(buildChatRenderRows(items, { firstUnreadId: 'first' }).map(chatRenderRowKey)).toEqual([
-      'date-2026-05-04T12:00:00.000Z',
+      'date-first',
       'unread-start',
       'msg-first',
       'msg-second',

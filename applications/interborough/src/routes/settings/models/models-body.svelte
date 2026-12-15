@@ -79,7 +79,9 @@
   const connected = $derived(providers.data?.providers.some((entry) => entry.connected) === true);
 
   /** The provider whose Connect or Manage dialog is open. */
-  let connecting = $state<string | null>(null);
+  let connecting = $state<string | null>(
+    router.current.search.get('connect') === 'openai' ? 'openai' : null,
+  );
 
   /** The list of models did not come back, though a read of it gave the page its providers before. */
   const failure = $derived.by((): CatalogFailure | undefined => {

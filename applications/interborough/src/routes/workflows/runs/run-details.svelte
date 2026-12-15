@@ -7,6 +7,7 @@
    * one (with a topology that opens in a drawer), and every line the run logged. The run's status is
    * not here: it is in the header, once.
    */
+  import { chatgptRunFailureTitle } from '~/src/lib/chatgpt-run-failure.ts';
   import {
     DescriptionList,
     Section,
@@ -191,7 +192,9 @@
   // What the run said when it stopped, in one line: never an error's JSON. A canceled run's status
   // line already says it was canceled, so the message says nothing more (row 55h).
   const message = $derived(
-    task?.statusMessage && task.status !== 'canceled' ? oneLine(task.statusMessage) : '',
+    task?.statusMessage && task.status !== 'canceled'
+      ? oneLine(chatgptRunFailureTitle(task.statusMessage))
+      : '',
   );
 
   const tokens = $derived(

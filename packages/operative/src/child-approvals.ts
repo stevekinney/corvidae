@@ -9,6 +9,10 @@
 /** What the child asks to do: a command, or a change to files. */
 export type ChildApprovalAction = 'command' | 'file-change';
 
+/** The native session permission offered alongside an ordinary one-time approval. */
+export type ChildApprovalRememberScope =
+  { readonly kind: 'command'; readonly program: string } | { readonly kind: 'file-change' };
+
 /** What a person is asked to decide, and which child asks. */
 export interface ChildApprovalRequest {
   /** The run whose tool call started the child. The review belongs to it and to its owner. */
@@ -24,12 +28,22 @@ export interface ChildApprovalRequest {
   readonly command?: string | undefined;
   /** The directory the command runs in, when the child names one. */
   readonly cwd?: string | undefined;
+  /** Files described by the native action before it asked for approval. */
+  readonly changes?: readonly { readonly path: string; readonly diff: string }[] | undefined;
+  /** Total files described by the approval before the preview is bounded. */
+  readonly fileCount?: number | undefined;
   /** Why the child asks, in its own words, when it says. */
   readonly reason?: string | undefined;
+  /** If present, an explicit approval can also remember this permission in the native session. */
+  readonly rememberScope?: ChildApprovalRememberScope | undefined;
   /** The question shown to the person. */
   readonly prompt: string;
+  /** When the external runtime first parked this request. */
+  readonly requestedAt?: number | undefined;
   /** Aborting it closes the review: the child no longer waits for an answer. */
   readonly signal: AbortSignal;
+  /** The remote request stays pending when the local host disconnects. */
+  readonly detaching?: AbortSignal | undefined;
 }
 
 /**
@@ -38,10 +52,22 @@ export interface ChildApprovalRequest {
  */
 export type ChildApprovalOutcome = 'approve' | 'deny' | 'closed';
 
+/** The operator's decision and the reason for a denial, when supplied. */
+export type ChildApprovalDecision =
+  | ({ readonly outcome: 'approve'; readonly remember?: true } & ChildApprovalReceipt)
+  | { readonly outcome: 'closed' }
+  | ({ readonly outcome: 'deny'; readonly reason?: string } & ChildApprovalReceipt);
+
+interface ChildApprovalReceipt {
+  readonly decisionSurface?: 'chat' | 'reviews';
+  readonly decidedAt?: number;
+}
+
 /**
  * Where a child run's approval becomes a review. `request` resolves once the review is decided or
  * closed, and never resolves while a person has yet to answer a review that is still open.
  */
 export interface ChildApprovalGate {
   request(input: ChildApprovalRequest): Promise<ChildApprovalOutcome>;
+  requestDecision?(input: ChildApprovalRequest): Promise<ChildApprovalDecision>;
 }

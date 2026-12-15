@@ -72,16 +72,18 @@ export function chatStatusWord(
   waitingChats: ReadonlySet<string> = new Set(),
   lapsed: ReadonlySet<string> = lapsedChats,
   stoppedChats: ReadonlySet<string> = new Set(),
+  resumable = false,
 ): ChatStatusWord {
   const stopped = lapsed.has(context.id);
   if (!stopped && (context.activity === 'awaiting-input' || waitingChats.has(context.id))) {
     return 'Waiting on you';
   }
   if (context.activity === 'running') return 'Running';
+  const stoppedByHost = context.endReason === 'host-stopped';
   return settledStatusWord({
     failed: failedChats.has(context.id),
-    ended: context.endReason === 'host-stopped',
-    stopped: stoppedChats.has(context.id),
+    ended: stoppedByHost && !resumable,
+    stopped: stoppedChats.has(context.id) || stoppedByHost,
   });
 }
 
@@ -140,8 +142,16 @@ export function sessionRow(
   failedChats: ReadonlySet<string> = new Set(),
   waitingChats: ReadonlySet<string> = new Set(),
   stoppedChats: ReadonlySet<string> = new Set(),
+  resumable = false,
 ): SessionRow {
-  const status = chatStatusWord(context, failedChats, waitingChats, undefined, stoppedChats);
+  const status = chatStatusWord(
+    context,
+    failedChats,
+    waitingChats,
+    undefined,
+    stoppedChats,
+    resumable,
+  );
   const preview = context.lastMessagePreview?.trim();
   const snippet =
     (status === 'Waiting on you' ? questions.get(context.id) : undefined) ??

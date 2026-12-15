@@ -17,7 +17,13 @@ import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import { REVIEW_REMEMBER_MARKER, REVIEW_REMEMBER_TOOL } from './access-provider.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
 import { decisionPrimary } from './approval-primary.ts';
-import { conversation, newThreadId, runToEnd, untilChatLoaded } from './chat-support.ts';
+import {
+  conversation,
+  deleteChats,
+  newThreadId,
+  runToEnd,
+  untilChatLoaded,
+} from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
@@ -1695,3 +1701,89 @@ for (const width of WIDTHS) {
     await checkA11y(`an open review at ${width}px`);
   });
 }
+
+test('/reviews captures a Codex command approval on phone and desktop', async ({
+  page,
+  request,
+}) => {
+  const threadId = newThreadId('reviews-codex-command');
+  try {
+    await runToEnd(request, 'demo:tool-runner', threadId, 'Refund order-1001');
+    const original = await waitingReviewOf(request, threadId);
+    let submitted: Record<string, unknown> | undefined;
+    await page.route('**/jsonrpc', async (route) => {
+      const call = route.request().postDataJSON() as {
+        method?: string;
+        id?: unknown;
+        params?: Record<string, unknown>;
+      };
+      if (call.method === 'bureau.reviews.resolve') {
+        submitted = call.params;
+        return route.fulfill({
+          json: {
+            jsonrpc: '2.0',
+            id: call.id,
+            result: {
+              id: original.id,
+              kind: 'human-wait',
+              decision: 'deny',
+              receipt: 'applied',
+            },
+          },
+        });
+      }
+      if (call.method !== 'bureau.reviews.list' && call.method !== 'bureau.reviews.get') {
+        return route.fallback();
+      }
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        result?: Record<string, unknown> & { reviews?: Array<Record<string, unknown>> };
+      };
+      const change = (review: Record<string, unknown>) => {
+        if (review['id'] !== original.id) return review;
+        const { approval: _approval, round: _round, ...pending } = review;
+        return {
+          ...pending,
+          kind: 'human-wait',
+          signalName: 'child-approval',
+          child: {
+            protocol: 'codex',
+            childRunId: 'codex-review-example',
+            action: 'command',
+            command: 'bun test',
+            cwd: 'workbench',
+            reason: 'Verify the current changes.',
+          },
+        };
+      };
+      if (body.result !== undefined) {
+        body.result =
+          body.result.reviews === undefined
+            ? change(body.result)
+            : { ...body.result, reviews: body.result.reviews.map(change) };
+      }
+      return route.fulfill({ response, json: body });
+    });
+
+    await page.goto(inboxAt(original));
+    const pane = paneOf(page);
+    await expect(pane.getByRole('heading', { name: 'Run bun test?' })).toBeVisible();
+    await expect(pane.getByText('Command approval', { exact: true })).toBeVisible();
+    await expect(
+      pane.getByRole('group', { name: 'Input' }).getByText('workbench', { exact: true }),
+    ).toBeVisible();
+    await expect(pane.getByText('bun test', { exact: true })).toHaveCount(1);
+    await captureApprovalAtWidths(page, 'pending Codex command approval');
+    await pane.getByLabel('Note (optional)', { exact: true }).fill('Tests are already running.');
+    await pane.getByRole('button', { name: 'Deny', exact: true }).click();
+    await expect
+      .poll(() => submitted)
+      .toMatchObject({
+        id: original.id,
+        decision: 'deny',
+        reason: 'Tests are already running.',
+      });
+  } finally {
+    await deleteChats([threadId]);
+  }
+});

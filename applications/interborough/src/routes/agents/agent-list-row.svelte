@@ -88,7 +88,9 @@
       {#if count !== undefined}
         <span data-testid="agent-chat-count">{count}</span>
       {/if}
-      {#if row.builtIn}<span data-testid="agent-built-in">{AGENTS_COPY.row.builtIn}</span>{/if}
+      {#if row.codex}<span>Codex</span>{:else if row.builtIn}<span data-testid="agent-built-in"
+          >{AGENTS_COPY.row.builtIn}</span
+        >{/if}
       <code class="ib-agent-id" data-testid="agent-identifier">{row.id}</code>
     {:else}
       <span class="ib-agent-row__description" data-testid="agent-description"
@@ -96,10 +98,13 @@
       >
       {#if count !== undefined}
         <span class="ib-agent-row__count">
-          <span data-testid="agent-chat-count">{count}</span>{#if row.builtIn}, <span
-              data-testid="agent-built-in">{AGENTS_COPY.row.builtIn}</span
+          <span data-testid="agent-chat-count">{count}</span>{#if row.codex}, <span>Codex</span
+            >{:else if row.builtIn}, <span data-testid="agent-built-in"
+              >{AGENTS_COPY.row.builtIn}</span
             >{/if}
         </span>
+      {:else if row.codex}
+        <span>Codex</span>
       {/if}
     {/if}
   </span>

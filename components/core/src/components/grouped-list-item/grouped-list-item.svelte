@@ -29,6 +29,8 @@
     trailing,
     action,
     actions,
+    actionsTogether = false,
+    largeActions = false,
     chevron,
     chevronColumn = false,
     titleLines,
@@ -91,6 +93,7 @@
     selected && 'cinder-grouped-list-item--selected',
     timed && 'cinder-grouped-list-item--timed',
     hasActions && 'cinder-grouped-list-item--actions',
+    hasActions && largeActions && 'cinder-grouped-list-item--large-actions',
     showChevron && 'cinder-grouped-list-item--chevron',
     !showChevron && chevronColumn && 'cinder-grouped-list-item--chevron-column',
     arriving && 'cinder-grouped-list-item--arriving',
@@ -166,12 +169,15 @@
       <div class="cinder-grouped-list-item__action">{@render action()}</div>
     {/if}
     {#if hasActions && actions}
-      <div class="cinder-grouped-list-item__actions">
+      <div
+        class="cinder-grouped-list-item__actions"
+        class:cinder-grouped-list-item__actions--together={actionsTogether}
+      >
         {#each actions as item, index (index)}
           {@const reasonId = `${generatedId}-action-${index}-reason`}
           {#if item.href !== undefined}
             <Button
-              variant="secondary"
+              variant={item.variant ?? 'secondary'}
               size="sm"
               href={item.href}
               aria-label={item.accessibleName}
@@ -185,7 +191,7 @@
             </Button>
           {:else}
             <Button
-              variant="secondary"
+              variant={item.variant ?? 'secondary'}
               size="sm"
               aria-label={item.accessibleName}
               data-changes={item.changes ? '' : undefined}

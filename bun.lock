@@ -51,6 +51,7 @@
         "@lostgradient/chat": "workspace:*",
         "@lostgradient/chatgpt-sign-in": "workspace:*",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/codex-app-server": "workspace:*",
         "@lostgradient/connected-apps": "workspace:*",
         "@lostgradient/credentials": "workspace:*",
         "@lostgradient/cryptography": "workspace:*",
@@ -63,6 +64,7 @@
         "@lostgradient/memory": "workspace:*",
         "@lostgradient/operative": "workspace:*",
         "@lostgradient/operative-anthropic": "workspace:*",
+        "@lostgradient/operative-codex": "workspace:*",
         "@lostgradient/operative-gemini": "workspace:*",
         "@lostgradient/operative-openai": "workspace:*",
         "@lostgradient/plugin-anthropic": "workspace:*",
@@ -592,11 +594,16 @@
     },
     "packages/codex-app-server": {
       "name": "@lostgradient/codex-app-server",
+      "dependencies": {
+        "smol-toml": "catalog:",
+        "ws": "catalog:",
+      },
       "devDependencies": {
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
+        "@types/ws": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },

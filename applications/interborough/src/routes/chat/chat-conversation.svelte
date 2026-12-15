@@ -50,10 +50,14 @@
     Banner,
     Button,
     Chip,
+    CodeBlock,
     ConfirmDialog,
+    countPatchChanges,
     EmptyState,
     Link,
     PageHeader,
+    Select,
+    SourceDiffViewer,
     Stack,
     ToolCallPanel,
     VisuallyHidden,
@@ -69,6 +73,7 @@
     ChatContextMeter,
     ChatMessageAssets,
     ChatQuestion,
+    CINDER_NOTES_METADATA_KEY,
     classifyQuestion,
     createConversationHistory,
     DEFAULT_TURN_LABELS,
@@ -76,6 +81,7 @@
     hasTranscriptText,
     holdApprovalPlacement,
     McpApp,
+    resolveMessageNotes,
     resolveTurnOutcome,
     turnStateOf as turnStateFromOutcome,
     type ChatApprovalDetails,
@@ -143,6 +149,8 @@
   import { NEW_CHAT_FROM_WORKFLOWS } from '~/src/lib/new-chat-address.ts';
   import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
   import { isRunning, listAllTasks, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { CHATGPT_RUN_FAILURE, chatgptRunFailure } from '~/src/lib/chatgpt-run-failure.ts';
+  import { getChatgptConnection, openChatgptSignIn } from '~/src/lib/host-chatgpt.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { readMcpHostContext } from '~/src/lib/mcp-host-context.ts';
   import {
@@ -157,7 +165,11 @@
     policyReasonOf,
     reasonSaysAlways,
   } from '~/src/lib/tool-text.ts';
-  import { getBureauReview, listBureauReviews } from '~/src/lib/bureau-reviews.ts';
+  import {
+    getBureauReview,
+    listBureauReviews,
+    resolveBureauReview,
+  } from '~/src/lib/bureau-reviews.ts';
   import InlineMarkdown from '~/src/lib/inline-markdown.svelte';
   import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
   import { getPrincipalStore, hasPrincipalStore } from '~/src/lib/scopes.svelte.ts';
@@ -224,7 +236,20 @@
     toolCallFacts,
     withoutNamedFacts,
   } from './tool-call-host-facts.ts';
-  import { stoppedRunIdOf } from './event-notes.ts';
+  import CodexChatApproval from './codex-chat-approval.svelte';
+  import {
+    codexActivity,
+    codexCommandFailedToStart,
+    codexDecisionLine,
+    codexToolArguments,
+    codexToolResult,
+  } from './codex-tool-activity.ts';
+  import {
+    FOLLOW_UP_METADATA_KEY,
+    hasLiveCodexChild,
+    stoppedRunIdOf,
+    withChildReviewNotes,
+  } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
   import { settledStatusWord } from './session-groups.ts';
   import { lapsedChats } from './lapsed-chats.svelte.ts';
@@ -579,7 +604,7 @@
   const readiness = useChatReadiness();
   const chatMissing = $derived.by(() => {
     const ready = readiness();
-    return choosing && ready !== undefined && ready !== 'ready' ? ready : undefined;
+    return choosing && !codexAgent && ready !== undefined && ready !== 'ready' ? ready : undefined;
   });
 
   // An agent that a disabled plugin ships (`plugin:name`) cannot run, and the composer says so with
@@ -591,12 +616,27 @@
       // COR-2429: an agent the list leaves out may also be one a person disabled, which the
       // definition says.
       enabled:
-        !choosing &&
-        (agent.includes(':') ||
-          (agents.data !== undefined && !agents.data.some((entry) => entry.name === agent))),
+        agent !== '' &&
+        (agentSummary?.kind === 'file' ||
+          (!choosing &&
+            (agent.includes(':') ||
+              (agents.data !== undefined && !agents.data.some((entry) => entry.name === agent))))),
       retry: false,
     }),
     undefined,
+  );
+  const codexAgent = $derived(definition.data?.definition?.codex != null);
+  $effect(() => {
+    if (!codexAgent || readOnly || session.streaming || context.data?.activity !== 'running')
+      return;
+    // A Codex stream can finish before the Bureau records terminal activity. Retry the read only
+    // while the local stream is idle and the Bureau still reports work in progress.
+    // poll-reason: fallback
+    const retry = setInterval(() => void context.refetch({ cancelRefetch: false }), 1000);
+    return () => clearInterval(retry);
+  });
+  const codexModelName = $derived(
+    definition.data?.definition?.model.replace(/^codex\//u, '') ?? '',
   );
   const agentUnavailable = $derived(definition.data?.state === 'unavailable');
   // COR-2429: a person disabled the agent, so the chat is read-only until it is enabled again.
@@ -769,7 +809,7 @@
       disabledAgent: agentDisabled
         ? { agent: unavailableName, enable: () => void enableDisabledAgent() }
         : undefined,
-      ended: endedByRestart,
+      ended: endedByRestart && !codexAgent,
       // A missing model provider is Chat's `unconfigured` availability here (COR-2285 V4), not the
       // blocked row the other composers draw.
       noProvider: false,
@@ -783,8 +823,11 @@
         restoredDraftAt === undefined
           ? undefined
           : { when: draftTime(restoredDraftAt, clock()), discard: forgetDraft },
-      queuedFollowUps: session.queuedFollowUps,
-      note: appliesNote,
+      queuedFollowUps: codexAgent ? 0 : session.queuedFollowUps,
+      note:
+        codexAgent && session.streaming
+          ? `A message sent now reaches ${agentShown} while it works.`
+          : appliesNote,
       working: session.streaming && !choosing,
     }),
   );
@@ -1234,10 +1277,17 @@
   // of, so it is drawn on the row it belongs to (`withStopLine`). A chat the server stopped when it
   // restarted says so under what arrived, in place of the plain line the canceled run left
   // (`withEndedLine`).
+  const codexRestartMessage = $derived(
+    `Interborough closed while ${agentShown} was working. What it finished is kept.`,
+  );
   const lined = $derived(
     withoutAssetParts(
       withTypedAnswers(
-        withEndedLine(withStopLine(session.conversation, { tools: toolInfo }), endedByRestart),
+        withEndedLine(
+          withStopLine(session.conversation, { tools: toolInfo }),
+          endedByRestart,
+          codexAgent ? codexRestartMessage : undefined,
+        ),
         session.schemaOfAnswer,
       ),
     ),
@@ -1288,11 +1338,148 @@
   // on. Every other last turn's stop is Chat's (`outcome`). A failed attempt of an earlier turn
   // keeps its line (row 20b) with nothing beside it, since Retry runs the last turn again.
   const retryNoteId = $derived(readOnly ? undefined : failedStopNoteId(shown));
+  let reconnectAttempt = $state<string>();
+  let openingChatgpt = $state(false);
+  // The outcome reads chat controls declared below this query. Wait for initialization.
+  let canInspectChatgptFailure = $state(false);
+  onMount(() => {
+    canInspectChatgptFailure = true;
+  });
+  const latestPlanFailure = $derived.by(() => {
+    if (lastStop?.state.kind === 'failed') return chatgptRunFailure(lastStop.state.cause);
+    if (retryNoteId === undefined) return undefined;
+    for (const id of shown.ids.slice(lastTurnStart(shown))) {
+      const row = shown.messages[id];
+      if (row === undefined) continue;
+      const note = resolveMessageNotes(row)?.find((entry) => entry.id === retryNoteId);
+      if (note?.kind === 'stopped') return chatgptRunFailure(note.reason);
+    }
+    return undefined;
+  });
+  const chatgptConnection = createQuery(
+    () => ({
+      queryKey: ['host', 'chatgpt'],
+      queryFn: ({ signal }) => getChatgptConnection(signal),
+      enabled:
+        !readOnly &&
+        (reconnectAttempt !== undefined ||
+          (canInspectChatgptFailure && latestPlanFailure === 'not-eligible')),
+      // poll-reason: fallback
+      refetchInterval: (query) =>
+        reconnectAttempt !== undefined && query.state.data?.pending !== false ? 1000 : false,
+    }),
+    undefined,
+  );
+  const reconnectedChatgpt = $derived(
+    reconnectAttempt !== undefined &&
+      chatgptConnection.data?.pending === false &&
+      chatgptConnection.data.signedIn,
+  );
+  const waitingForChatgpt = $derived(
+    openingChatgpt || (reconnectAttempt !== undefined && chatgptConnection.data?.pending !== false),
+  );
+  async function reconnectChatgpt(): Promise<void> {
+    if (waitingForChatgpt) return;
+    openingChatgpt = true;
+    try {
+      const started = await openChatgptSignIn();
+      reconnectAttempt = started.attemptId;
+      await chatgptConnection.refetch();
+    } catch {
+      void showToast('ChatGPT sign-in didn’t finish. Try again.', { variant: 'danger' });
+    } finally {
+      openingChatgpt = false;
+    }
+  }
+  const ineligiblePlanCopy = $derived.by(() => {
+    const account = chatgptConnection.data;
+    return account?.email && (account.issue === 'not-eligible' || account.planUse === 'not_granted')
+      ? `The plan of ${account.email} doesn’t include use outside ChatGPT.`
+      : 'Agents can’t run on this account’s ChatGPT plan.';
+  });
+  function planRecovery(cause: string): Extract<ChatTurnState, { kind: 'failed' }>['recovery'] {
+    const failure = chatgptRunFailure(cause);
+    if (failure === undefined || readOnly) return undefined;
+    const failureTitle = CHATGPT_RUN_FAILURE[failure];
+    if (failure === 'usage-limit')
+      return {
+        title: failureTitle,
+        action: { label: 'Use an API key', href: router.href('/settings/models?connect=openai') },
+      };
+    if (failure === 'not-eligible')
+      return {
+        title: failureTitle,
+        hideRetry: true,
+        action: { label: 'Open model settings', href: router.href('/settings/models') },
+      };
+    return reconnectedChatgpt
+      ? { title: failureTitle }
+      : {
+          title: failureTitle,
+          hideRetry: true,
+          action: {
+            label: waitingForChatgpt ? 'Signing in…' : 'Sign in again',
+            disabled: waitingForChatgpt,
+            onclick: () => void reconnectChatgpt(),
+          },
+        };
+  }
+  const planFailureBeforeReply = $derived.by(() => {
+    if (retryNoteId === undefined) return undefined;
+    for (const messageId of shown.ids.slice(lastTurnStart(shown))) {
+      const message = shown.messages[messageId];
+      if (message === undefined) continue;
+      const notes = resolveMessageNotes(message) ?? [];
+      const note = notes.find((entry) => entry.id === retryNoteId);
+      if (note?.kind !== 'stopped') continue;
+      const failure = chatgptRunFailure(note.reason);
+      const recovery = planRecovery(note.reason);
+      if (failure === undefined || recovery === undefined) return undefined;
+      return { messageId, message, notes, note, failure, recovery };
+    }
+    return undefined;
+  });
+
+  const transcript = $derived.by(() => {
+    const early = planFailureBeforeReply;
+    if (early === undefined) return shown;
+    return {
+      ...shown,
+      messages: {
+        ...shown.messages,
+        [early.messageId]: {
+          ...early.message,
+          metadata: {
+            ...early.message.metadata,
+            [CINDER_NOTES_METADATA_KEY]: early.notes.filter((note) => note.id !== early.note.id),
+          },
+        },
+      },
+    };
+  });
+
   function turnState(message: Message): ChatTurnState | undefined {
     const state = turnStateFromOutcome(outcome, message);
-    return state?.kind === 'failed' && failedTurnExplanation !== undefined
-      ? { ...state, explanationLink: failedTurnExplanation }
-      : state;
+    if (state?.kind !== 'failed') return state;
+    const recovery = planRecovery(state.cause);
+    if (recovery !== undefined) {
+      const failure = chatgptRunFailure(state.cause);
+      const cause =
+        failure === 'not-eligible'
+          ? ineligiblePlanCopy
+          : failure === 'sign-in-again' && !reconnectedChatgpt
+            ? 'This answer is incomplete. Sign in again, then retry.'
+            : 'This answer is incomplete.';
+      return {
+        ...state,
+        recovery,
+        cause,
+        keeps: failure === 'not-eligible' ? '' : 'Retry keeps what was written so far.',
+      };
+    }
+    return failedTurnExplanation === undefined
+      ? state
+      : { ...state, explanationLink: failedTurnExplanation };
   }
 
   const discardableRun = $derived(
@@ -1306,10 +1493,27 @@
   async function discardTurn(): Promise<boolean> {
     return discardableRun !== undefined && (await session.discardTurn(discardableRun));
   }
+  let continuingCodex = $state(false);
   async function resumeTurn(): Promise<boolean> {
-    return discardableRun !== undefined && (await session.resumeTurn(discardableRun));
+    if (!codexAgent)
+      return discardableRun !== undefined && (await session.resumeTurn(discardableRun));
+    if (continuingCodex || session.streaming) return false;
+    continuingCodex = true;
+    try {
+      await session.send('Continue from where you stopped.');
+      return session.failure === undefined;
+    } finally {
+      continuingCodex = false;
+    }
   }
-  const turnLabels: Partial<ChatTurnLabels> = {
+  const turnLabels = $derived<Partial<ChatTurnLabels>>({
+    ...(codexAgent
+      ? {
+          stopped: 'Stopped by you',
+          stoppedBeforeAnswer: 'Stopped by you',
+          continueDescription: `Changes ${agentShown} already made stay in the folder.`,
+        }
+      : {}),
     commandFailed: (command, beforeAnswer) =>
       command === 'discard'
         ? beforeAnswer
@@ -1320,7 +1524,7 @@
             ? CHAT_COPY.resumeTurn.failedBeforeAnswer
             : CHAT_COPY.resumeTurn.failed
           : DEFAULT_TURN_LABELS.commandFailed(command, beforeAnswer),
-  };
+  });
 
   // The messages that offer a branch. A run that is going, or that the page is still reading, has
   // not finished its last message.
@@ -1959,6 +2163,36 @@
   );
   /** The call's sentence on the timeline, in the tense the call is in. */
   function describeCall(call: ToolCall, result?: ToolResult): ToolCallPresentation {
+    if (call.name === 'codex:command' || call.name === 'codex:file-change') {
+      const args = codexToolArguments(call.arguments);
+      if (call.name === 'codex:command' && args?.command !== undefined) {
+        if (result === undefined)
+          return { verb: 'Running', detail: `${args.command}…`, kind: 'execute', tense: 'present' };
+        const commandResult = codexToolResult(call.name, result);
+        const command = commandResult?.kind === 'command' ? commandResult : undefined;
+        const verb =
+          command?.status === 'declined'
+            ? 'Asked to run'
+            : codexCommandFailedToStart(command)
+              ? 'Failed to run'
+              : 'Ran';
+        return {
+          verb,
+          detail: args.command,
+          kind: 'execute',
+          tense: 'past',
+        };
+      }
+      if (call.name === 'codex:file-change' && args?.paths !== undefined) {
+        const paths = args.paths;
+        return {
+          verb: result === undefined ? 'Editing' : 'Edited',
+          detail: paths.length === 1 ? (paths[0] ?? 'a file') : `${paths.length} files`,
+          kind: 'write',
+          tense: result === undefined ? 'present' : 'past',
+        };
+      }
+    }
     const entry = entriesByCall.get(call.id);
     return describeToolCall(
       call,
@@ -1989,8 +2223,48 @@
     };
   }
   /** What the page knows of one call beyond its messages: where the page reads it differently, the clock its time ran on, and where its answer lives. */
-  function factsOf(callId: string): ToolCallHostFacts | undefined {
+  function factsOf(callId: string, pair?: ToolCallPair): ToolCallHostFacts | undefined {
     const entry = entriesByCall.get(callId);
+    const name = pair?.call.name ?? entry?.name;
+    if (name === 'codex:command' || name === 'codex:file-change') {
+      const nativeResult =
+        codexToolResult(name, pair?.result) ?? codexActivity(name, entry?.result);
+      const decision = codexDecisionLine(nativeResult?.approvalDecision);
+      const command = nativeResult?.kind === 'command' ? nativeResult : undefined;
+      const exit = command?.exitCode;
+      let resultSummary = exit == null ? undefined : `exit ${exit}`;
+      if (nativeResult?.kind === 'files' && nativeResult.changes.length > 0) {
+        let added = 0;
+        let removed = 0;
+        for (const { diff } of nativeResult.changes) {
+          const counts = countPatchChanges(diff);
+          added += counts.added;
+          removed += counts.removed;
+        }
+        resultSummary = `${added} added, ${removed} removed`;
+      }
+      const resultLine = [decision, resultSummary].filter((part) => part !== undefined).join(', ');
+      const status =
+        command?.status === 'declined' || nativeResult?.approvalDecision?.outcome === 'deny'
+          ? 'denied'
+          : command?.status === 'failed' ||
+              (exit != null && exit !== 0) ||
+              pair?.result?.outcome === 'error'
+            ? 'failed'
+            : entry?.state === 'interrupted'
+              ? 'interrupted'
+              : undefined;
+      const startedAt = session.callStarts.get(callId);
+      return {
+        pinned: true,
+        inlineDuration: name === 'codex:command',
+        inlineOutput: nativeResult !== undefined,
+        resultLine,
+        ...(status === undefined ? {} : { status }),
+        ...(startedAt === undefined ? {} : { startedAt }),
+        ...(command?.durationMs == null ? {} : { durationMilliseconds: command.durationMs }),
+      };
+    }
     if (entry === undefined) return undefined;
     const group =
       entry.state === 'failed'
@@ -1998,7 +2272,7 @@
             candidate.entries.some((candidateEntry) => candidateEntry.callId === callId),
           )
         : undefined;
-    return toolCallFacts(entry, {
+    const facts = toolCallFacts(entry, {
       decisions: decisionContext,
       opensPanel:
         chatToolPanelFor(entry) !== undefined && structuredResultText(entry) !== undefined,
@@ -2006,6 +2280,10 @@
       retryable:
         group !== undefined && retryMessageForFailedStep(group.entries, callId) !== undefined,
     });
+    if (entry.name.replace('__', ':') === 'codex:delegate' && entry.state === 'done') {
+      return { ...facts, resultLine: '' };
+    }
+    return facts;
   }
   /** What the page sets on an approval's card: who asked, why nobody can answer it, the grant it offers, and what is true of the connection. */
   function approvalAppearanceOf(callId: string): ToolApprovalAppearance | undefined {
@@ -2155,8 +2433,9 @@
   let latestRunStopped = $state<boolean | undefined>();
   const chatStatus = $derived.by(() => {
     if (choosing || Object.keys(session.conversation.messages).length === 0) return undefined;
-    if (endedByRestart) return CHAT_COPY.status.ended;
-    if (approvalWaits || shownRequests.length > 0) return CHAT_COPY.status.waiting;
+    if (endedByRestart) return codexAgent ? CHAT_COPY.status.stopped : CHAT_COPY.status.ended;
+    if (approvalWaits || shownRequests.length > 0 || codexApproval !== undefined)
+      return CHAT_COPY.status.waiting;
     if (runGoing && !parkedOnLapsed) return CHAT_COPY.status.running;
     // `shown` intentionally removes the canonical stopped/failed line once its richer outcome
     // row owns it. Keep the title state attached to that durable stop, not that filtered view.
@@ -2365,12 +2644,73 @@
     () => ({
       queryKey: queryKeys.bureauReviews.list(),
       queryFn: ({ signal }) => listBureauReviews({ signal }),
-      enabled: waitingOnPerson,
+      enabled:
+        waitingOnPerson ||
+        (codexAgent && !choosing && !readOnly) ||
+        (session.streaming && hasLiveCodexChild(shown)),
       // poll-reason: fallback
       refetchInterval: bureauLive() ? false : REREAD_POLL_MILLISECONDS,
       retry: false,
     }),
     undefined,
+  );
+  const codexApproval = $derived(
+    codexAgent && !readOnly
+      ? pendingReviews.data?.find(
+          (review) =>
+            review.kind === 'human-wait' &&
+            review.child?.protocol === 'codex' &&
+            review.sessionId === sessionId,
+        )
+      : undefined,
+  );
+  const codexApprovalAnchor = $derived.by(() =>
+    shown.ids.findLast((id) => {
+      const message = shown.messages[id];
+      return message?.hidden === false && (message.role === 'assistant' || message.role === 'user');
+    }),
+  );
+  async function decideCodex(
+    id: string,
+    decision: 'approve' | 'deny',
+    reason: string,
+    remember: boolean,
+  ) {
+    await resolveBureauReview({
+      id,
+      decision,
+      decisionSurface: 'chat',
+      ...(reason === '' ? {} : { reason }),
+      ...(remember ? { remember: true } : {}),
+    });
+    await pendingReviews.refetch();
+  }
+
+  const conversationWithChildReviews = $derived(
+    withChildReviewNotes(
+      transcript,
+      (pendingReviews.data ?? []).flatMap((review) => {
+        if (
+          review.kind !== 'human-wait' ||
+          review.status !== 'pending' ||
+          review.sessionId !== sessionId ||
+          review.child?.protocol !== 'codex'
+        )
+          return [];
+        return [
+          {
+            childRunId: review.child.childRunId,
+            subject:
+              review.child.action === 'command'
+                ? `Asked to run ${review.child.command ?? 'a command'}`
+                : review.child.changes?.length === 1
+                  ? `Asked to change ${review.child.changes[0]?.path ?? 'a file'}`
+                  : 'Asked to change files',
+            href: router.href(`/reviews?review=${encodeURIComponent(inboxKey(review))}`),
+          },
+        ];
+      }),
+    ),
   );
   /** The calls the Bureau's pending reviews of this chat hold, once they have been read. */
   const reviewedCalls = $derived(
@@ -2713,7 +3053,36 @@
   {@const entry = entriesByCall.get(pair.call.id)}
   {@const panel = entry === undefined ? undefined : chatToolPanelFor(entry)}
   {@const resultText = entry === undefined ? undefined : structuredResultText(entry)}
-  {#if entry !== undefined && panel !== undefined && entry.state === 'done' && resultText !== undefined}
+  {@const codex = codexToolResult(pair.call.name, pair.result)}
+  {#if codex?.kind === 'command'}
+    <div class="weft-chat-codex-output">
+      <CodeBlock code={codex.output} />
+    </div>
+    {#if codexCommandFailedToStart(codex)}
+      <p class="weft-chat-codex-recovery">{CHAT_COPY.codexCommandStartupRecovery}</p>
+    {/if}
+  {:else if codex?.kind === 'files'}
+    {#each codex.changes as change (change.path)}
+      {@const counts = countPatchChanges(change.diff)}
+      <div class="weft-chat-codex-output">
+        <div class="weft-chat-codex-diff-label">
+          <code>{change.path}</code>
+          <span>{counts.added} added, {counts.removed} removed</span>
+        </div>
+        <SourceDiffViewer
+          patch={change.diff}
+          variant="inline"
+          headers={false}
+          expanded
+          wrap={false}
+          tabindex={0}
+          ariaLabel={`Changes to ${change.path}`}
+        >
+          {#snippet empty()}<CodeBlock code={change.diff} />{/snippet}
+        </SourceDiffViewer>
+      </div>
+    {/each}
+  {:else if entry !== undefined && panel !== undefined && entry.state === 'done' && resultText !== undefined}
     {@const loadResource = () => loadPluginApp(panel.plugin, panel.app)}
     {@const onToolCall = pluginToolCaller(panel.plugin, panel.app)}
     <McpApp
@@ -2903,7 +3272,27 @@
     <VisuallyHidden role="status" aria-live="polite" data-testid="chat-decision-announcement">
       {announcement}
     </VisuallyHidden>
+    {#snippet stoppedCodexTurn()}
+      <div class="weft-chat-codex-stop">
+        <span class="weft-chat-codex-stop__status">
+          <Badge variant="neutral">Stopped by you</Badge>
+          <span>Changes {agentShown} already made stay in the folder.</span>
+        </span>
+        {#if !readOnly}
+          <Button
+            data-changes
+            variant="primary"
+            size="sm"
+            loading={continuingCodex}
+            onclick={() => void resumeTurn()}>Continue</Button
+          >
+        {/if}
+      </div>
+    {/snippet}
     {#snippet regenerationStatus({ message }: ChatRowContext)}
+      {#if codexAgent && message.role === 'user' && message.metadata['_deliveryStatus'] !== 'failed' && (message.metadata[FOLLOW_UP_METADATA_KEY] === true || typeof message.metadata['sessionInputId'] === 'string')}
+        <span class="weft-chat-live-follow-up">Sent while {agentShown} was working</span>
+      {/if}
       {#if session.regeneration?.messageId === message.id}
         <Alert variant={session.regeneration.status === 'failed' ? 'danger' : 'info'}>
           <p class="weft-chat-approval__title">
@@ -2955,7 +3344,7 @@
           bind:this={chat}
           id={`chat-${sessionId}`}
           codeHighlighter={chatCodeHighlighter}
-          conversation={choosing ? unstartedConversation : shown}
+          conversation={choosing ? unstartedConversation : conversationWithChildReviews}
           adapter={chatAdapter}
           {...mayRegenerate ? { onRegenerate: regenerateAnswer } : {}}
           messageStatus={regenerationStatus}
@@ -3005,8 +3394,20 @@
               }
             : {}}
           {...!readOnly && session.canRetryTurn ? { onRetryTurn: retryTurn } : {}}
-          {...!readOnly && discardableRun !== undefined ? { onDiscardTurn: discardTurn } : {}}
-          {...!readOnly && discardableRun !== undefined ? { onContinueTurn: resumeTurn } : {}}
+          {...!readOnly && !codexAgent && discardableRun !== undefined
+            ? { onDiscardTurn: discardTurn }
+            : {}}
+          {...!readOnly &&
+          (discardableRun !== undefined || (codexAgent && lastStop?.state.kind === 'stopped'))
+            ? { onContinueTurn: resumeTurn }
+            : {}}
+          {...codexAgent &&
+          !endedByRestart &&
+          !runGoing &&
+          latestRunStopped === true &&
+          lastStop === undefined
+            ? { trailing: stoppedCodexTurn }
+            : {}}
           {hostQuestions}
           composerHeader={choosing && agent !== '' ? newChatHeader : undefined}
           composerLead={choosing && (fromWorkflows || agent === '' || (phone.current && moreAgents))
@@ -3021,6 +3422,7 @@
                 : undefined}
           composerStarting={startingFirstMessage ? CHAT_COPY.newChatWelcome.starting : undefined}
           clearComposerOnSubmit={!choosing}
+          liveFollowUps={codexAgent}
           composerPlacement={choosing && !phone.current ? 'centered' : 'docked'}
           composerFormattingToolbar
           composerAnswering={answering}
@@ -3048,10 +3450,14 @@
             {/if}
           {/snippet}
           {#snippet composerControls({ folded })}
-            <ChatComposerSettings {folded}>{@render settingControls()}</ChatComposerSettings>
+            {#if codexAgent}
+              {@render settingControls()}
+            {:else}
+              <ChatComposerSettings {folded}>{@render settingControls()}</ChatComposerSettings>
+            {/if}
           {/snippet}
           {#snippet composerActions()}
-            {#if !choosing && usesModel}
+            {#if !choosing && usesModel && !(codexAgent && phone.current && session.streaming)}
               <ChatContextMeter
                 report={contextWindow.data === undefined
                   ? undefined
@@ -3096,7 +3502,16 @@
             <!-- A failed run's line says why it stopped in a few words, and leads to the Run page's
                  explanation of the failure (COR-2533), for every failed attempt on record. -->
             <!-- The link and Retry are one group a Cinder space apart, never touching. -->
-            {#if !readOnly && ((note.kind === 'stopped' && note.failed === true) || note.id === retryNoteId)}
+            {#if !readOnly && codexAgent && endedByRestart && note.kind === 'stopped' && note.reason === codexRestartMessage}
+              <Button
+                data-changes
+                size="sm"
+                variant="primary"
+                loading={continuingCodex}
+                disabled={session.streaming}
+                onclick={() => void resumeTurn()}>Continue</Button
+              >
+            {:else if !readOnly && ((note.kind === 'stopped' && note.failed === true) || note.id === retryNoteId)}
               <Stack direction="row" align="center" wrap gap="var(--cinder-space-3)">
                 {#if note.kind === 'stopped' && note.failed === true}
                   {@const failedRunId = stoppedRunIdOf(note.id)}
@@ -3132,6 +3547,55 @@
               <!-- A message of only files has no bubble to show. A row with no file is Chat's own;
                Chat draws the calls of a turn in one group, with their approvals. -->
               {@render renderDefault()}
+            {/if}
+            {#if planFailureBeforeReply?.messageId === message.id}
+              {@const early = planFailureBeforeReply}
+              <Alert variant="danger" heading={early.recovery.title}>
+                Failed before an answer.
+                {#if early.failure === 'not-eligible'}
+                  {ineligiblePlanCopy}
+                {:else if early.failure === 'sign-in-again' && !reconnectedChatgpt}
+                  Sign in again, then retry.
+                {/if}
+                {#snippet actions()}
+                  {#if early.recovery.action?.href !== undefined}
+                    <Button variant="secondary" size="sm" href={early.recovery.action.href}>
+                      {early.recovery.action.label}
+                    </Button>
+                  {:else if early.recovery.action !== undefined}
+                    <Button
+                      data-changes
+                      variant="secondary"
+                      size="sm"
+                      disabled={early.recovery.action.disabled ?? false}
+                      onclick={early.recovery.action.onclick}
+                    >
+                      {early.recovery.action.label}
+                    </Button>
+                  {/if}
+                  {#if !early.recovery.hideRetry}
+                    <Button
+                      data-changes
+                      variant="secondary"
+                      size="sm"
+                      disabled={!session.canRetryTurn}
+                      onclick={() => void retryTurn()}
+                    >
+                      {CHAT_COPY.stopLine.retry}
+                    </Button>
+                  {/if}
+                {/snippet}
+              </Alert>
+            {/if}
+            {#if codexApproval?.kind === 'human-wait' && message.id === codexApprovalAnchor}
+              {#key codexApproval.id}
+                <CodexChatApproval
+                  review={codexApproval}
+                  agent={agentShown}
+                  decide={(decision, note, remember) =>
+                    decideCodex(codexApproval.id, decision, note, remember)}
+                />
+              {/key}
             {/if}
             <ChatMessageAssets
               assets={messageAssetsOf(assets)}
@@ -3196,7 +3660,22 @@
        before it has a session (applied once the first message has started it). Rendered once, in
        the row or folded into the one Settings control. -->
     {#snippet settingControls()}
-      {#if usesModel}
+      {#if codexAgent}
+        <Select
+          id="codex-chat-model"
+          label="Model"
+          // hidden-label-allowed: Model is visible in the trigger beside its selected value
+          labelVisible={false}
+          valuePrefix="Model"
+          size="sm"
+          variant="ghost"
+          presentation="listbox"
+          width="auto"
+          value={codexModelName}
+          options={[{ value: codexModelName, label: codexModelName }]}
+          readonly
+        />
+      {:else if usesModel}
         <ModelPicker
           {sessionId}
           agentName={agent}
@@ -3239,29 +3718,29 @@
           onDraft={(value) => (draftEffort = value)}
         />
       {/if}
-      <SettingSelect
-        {sessionId}
-        id="weft-chat-permission"
-        label={SETTINGS.permission}
-        options={SETTINGS.permissionOptions}
-        current={choosing ? (draftPermission ?? 'on-changes') : context.data?.permissionMode}
-        revision={context.data?.configVersion}
-        send={(value, commandId, expectedRevision) =>
-          steerContext({
-            contextId: sessionId,
-            commandId,
-            expectedRevision,
-            permissionMode: value as PermissionMode,
-          })}
-        notices={SETTINGS.permissionNotices}
-        reload={reloadContext}
-        locked={steering}
-        unavailable={cannotSteer}
-        onBusyChange={(busy) => (steering = busy)}
-        onApplied={(value) => noted('toolCall', SETTINGS.permission, value)}
-        draft={choosing}
-        onDraft={(value) => (draftPermission = value)}
-      />
+      {#if !codexAgent}<SettingSelect
+          {sessionId}
+          id="weft-chat-permission"
+          label={SETTINGS.permission}
+          options={SETTINGS.permissionOptions}
+          current={choosing ? (draftPermission ?? 'on-changes') : context.data?.permissionMode}
+          revision={context.data?.configVersion}
+          send={(value, commandId, expectedRevision) =>
+            steerContext({
+              contextId: sessionId,
+              commandId,
+              expectedRevision,
+              permissionMode: value as PermissionMode,
+            })}
+          notices={SETTINGS.permissionNotices}
+          reload={reloadContext}
+          locked={steering}
+          unavailable={cannotSteer}
+          onBusyChange={(busy) => (steering = busy)}
+          onApplied={(value) => noted('toolCall', SETTINGS.permission, value)}
+          draft={choosing}
+          onDraft={(value) => (draftPermission = value)}
+        />{/if}
     {/snippet}
 
     <!-- The prompts and the other agents to chat with, under a new chat's composer. -->
@@ -3392,3 +3871,46 @@
     />
   {/if}
 </div>
+
+<style>
+  .weft-chat-codex-stop {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--cinder-space-2);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .weft-chat-codex-stop__status {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--cinder-space-2);
+  }
+
+  .weft-chat-live-follow-up {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .weft-chat-codex-diff-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--cinder-space-2);
+  }
+
+  .weft-chat-codex-output {
+    min-inline-size: 0;
+    max-block-size: 16rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .weft-chat-codex-recovery {
+    margin: var(--cinder-space-2) 0 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+</style>

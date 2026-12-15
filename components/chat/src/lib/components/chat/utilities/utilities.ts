@@ -107,6 +107,12 @@ function isOptionalString(value: unknown): boolean {
   return value === undefined || typeof value === 'string';
 }
 
+function isOptionalCount(value: unknown): boolean {
+  return (
+    value === undefined || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
+  );
+}
+
 function isMessageNoteInfo(value: unknown): value is MessageNoteInfo {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   if (!('id' in value) || !isNonEmptyString(value.id) || !('kind' in value)) return false;
@@ -139,6 +145,44 @@ function isMessageNoteInfo(value: unknown): value is MessageNoteInfo {
         'status' in value &&
         typeof value.status === 'string' &&
         CHILD_RUN_STATUSES.has(value.status) &&
+        isOptionalString('toolCallId' in value ? value.toolCallId : undefined) &&
+        (!('billing' in value) ||
+          value.billing === undefined ||
+          value.billing === 'plan-token' ||
+          value.billing === 'api-key') &&
+        isOptionalCount('startedAt' in value ? value.startedAt : undefined) &&
+        isOptionalCount('endedAt' in value ? value.endedAt : undefined) &&
+        (!('activity' in value) ||
+          (Array.isArray(value.activity) &&
+            value.activity.every(
+              (item: unknown) =>
+                typeof item === 'object' &&
+                item !== null &&
+                'id' in item &&
+                isNonEmptyString(item.id) &&
+                'text' in item &&
+                isNonEmptyString(item.text) &&
+                (!('kind' in item) ||
+                  item.kind === undefined ||
+                  item.kind === 'command' ||
+                  item.kind === 'file' ||
+                  item.kind === 'message') &&
+                (!('running' in item) ||
+                  item.running === undefined ||
+                  typeof item.running === 'boolean') &&
+                isOptionalString('detail' in item ? item.detail : undefined) &&
+                isOptionalCount('durationMs' in item ? item.durationMs : undefined) &&
+                isOptionalCount('added' in item ? item.added : undefined) &&
+                isOptionalCount('removed' in item ? item.removed : undefined),
+            ))) &&
+        (!('review' in value) ||
+          value.review === undefined ||
+          (typeof value.review === 'object' &&
+            value.review !== null &&
+            'subject' in value.review &&
+            isNonEmptyString(value.review.subject) &&
+            'href' in value.review &&
+            isNonEmptyString(value.review.href))) &&
         isOptionalString(href)
       );
     case 'stopped':

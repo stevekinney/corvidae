@@ -22,7 +22,12 @@
     SelectableRow,
   } from '@lostgradient/cinder';
   import { ChevronRight } from '@lucide/svelte';
-  import { useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
+  import {
+    createMutation,
+    createQuery,
+    useQueryClient,
+    type CreateQueryResult,
+  } from '@tanstack/svelte-query';
   import { onDestroy, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
@@ -44,6 +49,7 @@
     type PluginsSnapshot,
     type PluginStanding,
   } from '~/src/lib/host-plugins.ts';
+  import { codexSetupBadge, getCodexSetup, installCodex } from '~/src/lib/host-codex.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
@@ -144,11 +150,68 @@
   let connecting = $state<string | null>(null);
   // The open plugin's key. The list fills it from the address, and a problem's `Show both` sets it.
   let openKey = $state<string | null>(null);
+  let listDetailFrame: HTMLDivElement | undefined = $state();
+
+  $effect(() => {
+    const frame = listDetailFrame;
+    if (openKey === null || frame === undefined) return;
+    let cancelled = false;
+    const revealSelectedCodex = async (): Promise<void> => {
+      await tick();
+      if (cancelled) return;
+      const list = frame.querySelector<HTMLElement>(
+        '[data-cinder-layout="split"] .cinder-list-detail__rows',
+      );
+      if (list === null) return;
+      const selectedCodex = list.querySelector<HTMLElement>(
+        '.cinder-list-detail__row:has([data-plugin-row="codex"][aria-current="true"])',
+      );
+      if (selectedCodex === null) return;
+      // Reveal deep links in the list without scrolling Settings or the details pane.
+      const top = list.getBoundingClientRect().top;
+      const bottom = top + list.clientHeight;
+      const row = selectedCodex.getBoundingClientRect();
+      if (row.bottom > bottom) list.scrollTop += Math.ceil(row.bottom - bottom);
+      else if (row.top < top) list.scrollTop -= Math.ceil(top - row.top);
+    };
+    void revealSelectedCodex();
+    const layout = new MutationObserver(() => void revealSelectedCodex());
+    layout.observe(frame, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-cinder-layout'],
+    });
+    const size = new ResizeObserver(() => void revealSelectedCodex());
+    size.observe(frame);
+    return () => {
+      cancelled = true;
+      layout.disconnect();
+      size.disconnect();
+    };
+  });
   /** Whether the person gave up on a read that took longer than usual. */
   let canceled = $state(false);
   let reverting = $state(false);
 
   const snapshot = $derived(plugins.data);
+  const codexSetup = createQuery(
+    () => ({
+      queryKey: ['host', 'codex'],
+      queryFn: ({ signal }) => getCodexSetup(signal),
+      staleTime: 0,
+      enabled: snapshot?.plugins.some((plugin) => plugin.descriptor.name === 'codex') === true,
+      retry: false,
+    }),
+    undefined,
+  );
+  // The detail pane remounts at layout breakpoints. Keep the install on the Plugins page.
+  const codexInstall = createMutation(() => ({
+    mutationFn: () => installCodex(),
+    onSuccess: async (setup) => {
+      queryClient.setQueryData(['host', 'codex'], setup);
+      await plugins.refetch();
+    },
+  }));
   const showVersions = $derived(
     snapshot?.plugins.some(
       (plugin) => plugin.descriptor.version !== snapshot.plugins[0]?.descriptor.version,
@@ -413,6 +476,7 @@
     <!-- Keep the measured panes mounted while the loading rows give way to the plugin list. -->
     <div
       class="ib-plugins__frame"
+      bind:this={listDetailFrame}
       data-shortcut-region="list-detail"
       data-testid={loading ? 'plugins-loading' : undefined}
     >
@@ -453,6 +517,8 @@
               plugin,
               isShadowed(snapshot, plugin) ? plugin.enabled : drafts.enabledOf(plugin),
             )}
+            {@const setupBadge =
+              plugin.descriptor.name === 'codex' ? codexSetupBadge(codexSetup.data) : undefined}
             <SelectableRow
               selected={row.selected}
               selectedState="current"
@@ -474,7 +540,9 @@
               {/snippet}
               {#snippet description()}
                 <span class="ib-plugins__row-line">
-                  <Badge variant={status.variant} size="sm">{status.label}</Badge>
+                  <Badge variant={setupBadge === undefined ? status.variant : 'neutral'} size="sm"
+                    >{setupBadge ?? status.label}</Badge
+                  >
                   {#if showSourceKinds}
                     <span class="ib-plugins__row-kind">{sourceWord(plugin.source)}</span>
                   {/if}
@@ -490,6 +558,10 @@
           {#if snapshot !== undefined}
             <PluginDetail
               {plugin}
+              codexSetup={plugin.descriptor.name === 'codex' ? codexSetup.data : undefined}
+              installCodex={() => codexInstall.mutate()}
+              codexInstalling={codexInstall.isPending}
+              codexInstallFailed={codexInstall.isError}
               {drafts}
               locked={locked || isShadowed(snapshot, plugin)}
               onDisable={(target) => void askDisable(target)}

@@ -50,6 +50,25 @@ const outcome = await outcomeOf(async () => {
       text: '{"decision":"decline"}',
       forkPoint: { threadId: 'thread-1', lastTurnId: 'turn-1' },
     });
+    const note = await Array.fromAsync(
+      runner.runTurn({
+        ...input,
+        runId: 'denial-note',
+        approvals: {
+          request: async () => 'deny',
+          requestDecision: async () => ({ outcome: 'deny', reason: 'Keep the reviewed draft.' }),
+        },
+      }),
+    );
+    expect(note).toContainEqual({
+      type: 'message',
+      text: 'steered:Approval denied. The operator’s reason: Keep the reviewed draft.',
+    });
+    expect(note).toContainEqual({
+      type: 'message',
+      text: '{"decision":"decline"}',
+      forkPoint: { threadId: 'thread-2', lastTurnId: 'turn-1' },
+    });
     const checkpoint = first.at(-1);
     if (checkpoint?.type !== 'state') throw new Error('Missing the thread checkpoint.');
 
@@ -74,5 +93,5 @@ const outcome = await outcomeOf(async () => {
   }
 });
 
-test('the runner answers an approval and then steers the same thread in a new process', () =>
+test('the runner answers a native approval, forwards a denial note and steers a resumed thread', () =>
   rethrow(outcome));

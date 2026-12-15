@@ -34,12 +34,15 @@ import {
   taskNoteAnnouncements,
   TOOL_GRANT_SETTLED_EVENT_NAME,
   WAKEUP_SCHEDULED_EVENT_NAME,
+  withChildReviewNotes,
   withEventNotes,
   withHeldStopLines,
   withStopReason,
   withStoredMemoryNotes,
   type NoteAnnouncement,
 } from './event-notes.ts';
+
+const CHILD_RUN_PROGRESS_EVENT_NAME = 'bureau.child-run-progress';
 
 const THREAD = 'thread-1';
 const conversation = (): ConversationHistory =>
@@ -238,6 +241,50 @@ describe('withEventNotes', () => {
     expect([...twice.ids].flatMap((id) => notesOn(twice, id))).toHaveLength(2);
   });
 
+  test('a delegated Codex card stays on the tool call as the parent writes another reply', () => {
+    const withCall = appendToolCall(conversation(), {
+      id: 'delegate-1',
+      name: 'codex:delegate',
+      arguments: {},
+    });
+    const callRowId = withCall.ids.at(-1)!;
+    const reply = appendMessages(withCall, {
+      id: 'a3',
+      role: 'assistant',
+      content: 'Codex finished.',
+    });
+    const started = announced(
+      custom(CHILD_RUN_STARTED_EVENT_NAME, {
+        parentRunId: 'run',
+        childRunId: 'codex1',
+        childAgentName: 'Codex',
+        toolCallId: 'delegate-1',
+      }),
+    );
+    const shown = withEventNotes(reply, [started]);
+    expect(notesOn(shown, callRowId)).toMatchObject([{ agentName: 'Codex', href: '/runs/run' }]);
+    expect(notesOn(shown, 'a3')).toEqual([]);
+  });
+
+  test('a pending Codex review decorates only its live child and disappears when decided', () => {
+    const started = announced(
+      custom(CHILD_RUN_STARTED_EVENT_NAME, {
+        parentRunId: 'run',
+        childRunId: 'codex1',
+        childAgentName: 'Codex',
+      }),
+    );
+    const live = withEventNotes(conversation(), [started]);
+    const subject = 'Asked to run bun test';
+    const href = '/reviews?review=bureau%3Areview-1';
+    const review = { childRunId: 'codex1', subject, href };
+    expect(notesOn(withChildReviewNotes(live, [review]), 'a2')).toMatchObject([
+      { review: { subject, href } },
+    ]);
+    expect(withChildReviewNotes(live, [])).toBe(live);
+    expect(withChildReviewNotes(live, [{ ...review, childRunId: 'unrelated' }])).toBe(live);
+  });
+
   test('a child run’s end changes the line its start left', () => {
     const started = announced(
       custom(CHILD_RUN_STARTED_EVENT_NAME, {
@@ -254,6 +301,54 @@ describe('withEventNotes', () => {
     expect(notesOn(running, 'a2')).toMatchObject([{ kind: 'child-run', status: 'running' }]);
     expect(notesOn(withEventNotes(running, [settled]), 'a2')).toMatchObject([
       { kind: 'child-run', status: 'completed' },
+    ]);
+  });
+
+  test('replaces a running Codex activity row with the completed item', () => {
+    const started = announced(
+      custom(CHILD_RUN_STARTED_EVENT_NAME, {
+        parentRunId: 'run',
+        childRunId: 'codex1',
+        childAgentName: 'Codex',
+      }),
+    );
+    const update = (message: string, detail?: string) =>
+      announced(
+        custom(CHILD_RUN_PROGRESS_EVENT_NAME, {
+          childRunId: 'codex1',
+          itemId: 'command-1',
+          message,
+          kind: 'command',
+          ...(detail === undefined ? { running: true } : { detail, durationMs: 150 }),
+        }),
+      );
+    const running = withEventNotes(conversation(), [started, update('Running bun test…')]);
+    const billed = announced(
+      custom(CHILD_RUN_PROGRESS_EVENT_NAME, {
+        childRunId: 'codex1',
+        billing: 'plan-token',
+        startedAt: 1_900_000_000_000,
+      }),
+    );
+    const done = withEventNotes(running, [
+      billed,
+      update('Ran bun test (exit 0)', 'all tests pass'),
+    ]);
+    expect(notesOn(done, 'a2')).toMatchObject([
+      {
+        kind: 'child-run',
+        billing: 'plan-token',
+        startedAt: 1_900_000_000_000,
+        activity: [
+          {
+            id: 'command-1',
+            text: 'Ran bun test (exit 0)',
+            kind: 'command',
+            detail: 'all tests pass',
+            durationMs: 150,
+          },
+        ],
+      },
     ]);
   });
 
@@ -447,6 +542,61 @@ describe('the lines of why earlier runs stopped (B06, row 20b)', () => {
 });
 
 describe('carryLiveNotes', () => {
+  test('does not replace new Codex activity and billing with the prior card during a live restore', () => {
+    const started = announced(
+      custom(CHILD_RUN_STARTED_EVENT_NAME, {
+        parentRunId: 'run',
+        childRunId: 'codex1',
+        childAgentName: 'Codex',
+      }),
+    );
+    const before = withEventNotes(conversation(), [started]);
+    const live = withEventNotes(before, [
+      announced(
+        custom(CHILD_RUN_PROGRESS_EVENT_NAME, {
+          childRunId: 'codex1',
+          billing: 'plan-token',
+          startedAt: 1_900_000_000_000,
+        }),
+      ),
+      announced(
+        custom(CHILD_RUN_PROGRESS_EVENT_NAME, {
+          childRunId: 'codex1',
+          itemId: 'command',
+          message: 'Ran bun test',
+          kind: 'command',
+          detail: 'Passed',
+        }),
+      ),
+    ]);
+    const retained = carryLiveNotes(before, live);
+    expect(notesOn(retained, 'a2')).toMatchObject([
+      {
+        billing: 'plan-token',
+        activity: [{ id: 'command', detail: 'Passed' }],
+      },
+    ]);
+    const settled = withEventNotes(retained, [
+      announced({
+        type: 'CUSTOM',
+        name: CHILD_RUN_SETTLED_EVENT_NAME,
+        timestamp: 1_900_000_016_000,
+        value: {
+          childRunId: 'codex1',
+          status: 'completed',
+        },
+      }),
+    ]);
+    expect(notesOn(carryLiveNotes(settled, before), 'a2')).toMatchObject([
+      {
+        status: 'completed',
+        startedAt: 1_900_000_000_000,
+        endedAt: 1_900_000_016_000,
+        activity: [{ id: 'command', detail: 'Passed' }],
+      },
+    ]);
+  });
+
   test('keeps what only the stream said on the rows a fresh read still has', () => {
     const live = withEventNotes(conversation(), [
       announced(custom(WAKEUP_SCHEDULED_EVENT_NAME, { runId: 'run', duration: 1, wakeAt: 5 })),

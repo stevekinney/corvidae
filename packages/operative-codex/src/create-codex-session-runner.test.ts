@@ -59,7 +59,10 @@ function input(overrides: Partial<ExternalTurnInput> = {}): ExternalTurnInput {
   };
 }
 
-function harness(result: CodexTurnResult | Error = completed()) {
+function harness(
+  result: CodexTurnResult | Error = completed(),
+  notifications: readonly CodexTurnEvent[] = [agentReply],
+) {
   const calls: string[][] = [];
   const steerReceived = Promise.withResolvers<void>();
   const start: NonNullable<CodexSessionRunnerOptions['start']> = async (options) => {
@@ -82,7 +85,7 @@ function harness(result: CodexTurnResult | Error = completed()) {
           },
           async *[Symbol.asyncIterator]() {
             await steerReceived.promise;
-            yield agentReply;
+            yield* notifications;
             if (result instanceof Error) {
               done.reject(result);
               throw result;
@@ -121,6 +124,55 @@ function harness(result: CodexTurnResult | Error = completed()) {
 }
 
 describe('Codex session runner', () => {
+  test('reports a native command start and completion with the same tool call', async () => {
+    const command = {
+      type: 'commandExecution' as const,
+      id: 'command-1',
+      command: 'pwd',
+      cwd: '/workspace',
+      pluginId: null,
+      scriptPath: null,
+      processId: null,
+      source: 'agent' as const,
+      status: 'inProgress' as const,
+      commandActions: [],
+      aggregatedOutput: null,
+      exitCode: null,
+      durationMs: null,
+    };
+    const scope = { threadId: 'thread-1', turnId: 'turn-1' };
+    const { runner } = harness(completed(), [
+      { method: 'item/started', params: { ...scope, item: command, startedAtMs: 0 } },
+      {
+        method: 'item/completed',
+        params: {
+          ...scope,
+          completedAtMs: 1,
+          item: { ...command, status: 'completed', aggregatedOutput: '/workspace', exitCode: 0 },
+        },
+      },
+      agentReply,
+    ]);
+    const events = await Array.fromAsync(
+      runner().runTurn(
+        input({
+          claimInput: async (deliver) => {
+            await deliver?.('Proceed.');
+            return [];
+          },
+        }),
+      ),
+    );
+    const commandRows = events.filter(
+      (event) => event.type === 'tool-start' || event.type === 'tool',
+    );
+    expect(commandRows.map((event) => [event.type, event.call.id])).toEqual([
+      ['tool-start', 'command-1'],
+      ['tool', 'command-1'],
+    ]);
+    expect(commandRows[1]).toMatchObject({ output: { output: '/workspace', exitCode: 0 } });
+  });
+
   test('saves the thread, steers the live turn, and reopens it with a new client', async () => {
     const { calls, runner } = harness();
     const first = await Array.fromAsync(

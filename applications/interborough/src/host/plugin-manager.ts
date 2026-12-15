@@ -642,8 +642,9 @@ export async function createPluginManager(options: PluginManagerOptions): Promis
           missing = true;
         }
       }
-      status = missing ? 'needs-setup' : 'running';
       const listedMissing = codes.includes('secret-missing');
+      if (missing) status = 'needs-setup';
+      else if (listedMissing) status = 'running';
       if (missing && !listedMissing) codes = [...codes, 'secret-missing'];
       if (!missing && listedMissing) codes = codes.filter((code) => code !== 'secret-missing');
     }

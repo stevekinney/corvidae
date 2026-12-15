@@ -53,7 +53,13 @@ function agents() {
 
 type ModelsResult = {
   selectable: boolean;
-  models: Array<{ provider: string; model: string; displayName: string; denied?: true }>;
+  models: Array<{
+    provider: string;
+    model: string;
+    displayName: string;
+    denied?: true;
+    unavailable?: true;
+  }>;
   default: { provider: string; model: string } | null;
 };
 
@@ -153,6 +159,33 @@ describe('bureau.agents.models for a file agent', () => {
         .map((row) => `${row.provider}/${row.model}`)
         .toSorted(),
     );
+  });
+
+  it('lists an expired ChatGPT plan model as disabled and hides the same model after sign-out', async () => {
+    const served = await serve();
+    await served.put('picker.md', agentFileText({ model: KNOWN_MODEL }));
+    await served.bureau.agents.refresh();
+    const expired = {
+      ...GPT,
+      provider: 'chatgpt',
+      availability: 'unavailable',
+      showWhileUnavailable: true,
+    } as const;
+    served.bureau.models.replace([...catalogRows, expired]);
+
+    const waiting = await modelsOf(served, 'picker');
+    expect(waiting.result.models).toContainEqual({
+      provider: expired.provider,
+      model: expired.model,
+      displayName: expired.model,
+      unavailable: true,
+    });
+
+    const { showWhileUnavailable, ...signedOut } = expired;
+    void showWhileUnavailable;
+    served.bureau.models.replace([...catalogRows, signedOut]);
+    const after = await modelsOf(served, 'picker');
+    expect(after.result.models.some((model) => model.provider === 'chatgpt')).toBe(false);
   });
 
   it('lists the listed models the catalog holds, in the order the file lists them', async () => {

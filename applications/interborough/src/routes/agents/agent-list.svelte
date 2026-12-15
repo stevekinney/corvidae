@@ -118,7 +118,15 @@
   // not list as able to run, so an agent in both lists is available.
   // An agent a person disabled (COR-2429) stays among them, marked Disabled, so it can be enabled again.
   const availableRows = $derived.by(() => {
-    const running = (agents.data ?? []).map((agent) => availableRow(agent, usage.get(agent.name)));
+    const codexAgents = new Set(
+      (definitions.data ?? [])
+        .filter((entry) => entry.runtime === 'codex')
+        .map((entry) => entry.id),
+    );
+    const running = (agents.data ?? []).map((agent) => ({
+      ...availableRow(agent, usage.get(agent.name)),
+      codex: codexAgents.has(agent.name),
+    }));
     const listed = new Set(running.map((row) => row.id));
     const disabledRows = (definitions.data ?? [])
       .filter((entry) => entry.state === 'disabled' && !listed.has(entry.id))

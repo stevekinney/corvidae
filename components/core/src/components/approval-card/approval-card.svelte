@@ -121,6 +121,7 @@
     footnote,
     inputLabel,
     context,
+    detailPreview,
     view = $bindable('fields'),
     now,
     onResolve,
@@ -818,7 +819,11 @@
     </header>
 
     <div class="cinder-approval-card__detail-body">
-      {@render operationPreview()}
+      {#if detailPreview === undefined}
+        {@render operationPreview()}
+      {:else}
+        {@render detailPreview()}
+      {/if}
       {@render filesTouchedSection()}
       {@render argumentsPreviewSection()}
 

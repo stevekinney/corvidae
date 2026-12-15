@@ -1,6 +1,6 @@
 # Codex App Server
 
-`@lostgradient/codex-app-server` is a standalone client for OpenAI's Codex App Server. It starts `codex app-server` as a child process, speaks its JSON-RPC protocol over stdio, and gives a caller typed threads and turns. It uses `node:child_process` only, so it runs on Node 22 and Bun, and it depends on no other workspace.
+`@lostgradient/codex-app-server` is a standalone client for OpenAI's Codex App Server. It gives callers typed threads and turns on Node 22 and Bun without other Corvidae packages. `CodexAppServerClient.start` runs a child process over stdio. `connectManagedCodex` uses the pinned Codex daemon over a local Unix socket so active turns can survive a host restart.
 
 It pins Codex 0.174.0 (`PINNED_CODEX_VERSION`). A missing binary raises `CodexBinaryNotFoundError`, a binary older than the pin raises `CodexVersionError`, and a newer binary starts and reports `newer-server` through the diagnostics hook. No experimental capability is requested.
 
@@ -33,6 +33,10 @@ try {
 - Diagnostics. A line that is not JSON, a message with neither `method` nor `id`, a response for an unknown id and a notification whose method the pinned protocol does not define (never routed, even for a live turn), a notification no thread or turn claims, and an early event no starting turn claims are skipped and reported through `onDiagnostic`, never thrown. A response to a request the caller already aborted is dropped without a report.
 - Environment. The child gets exactly `environment`, or `PATH` and `HOME` only when none is passed; the host's environment is never inherited wholesale.
 - Process ownership. The child leads its own process group; `close()` closes its input, sends SIGTERM to the group and sends SIGKILL after `terminationGraceMilliseconds`. The child is also ended when the parent exits or takes SIGTERM, SIGINT or SIGHUP, and when the parent is killed outright it ends because its input closes.
+
+## Managed daemon
+
+Pass an app-owned Codex home, the pinned executable, and a credential to `connectManagedCodex`. Serialize changes to the home and wait for its active turns before rotating the credential. Closing the returned client detaches it from the daemon. Reconnect with `reattach` to resume a waiting approval with the same credential. `stopManagedCodex` stops the daemon when the app is done with that home. The managed client uses `smol-toml` for its configuration and `ws` for the Unix socket transport.
 
 ## Credentials, renewal and time limits
 

@@ -55,6 +55,8 @@ import {
   reviewRememberTool,
 } from './access-provider.ts';
 import { createBarrier, createBarrierAgents } from './barrier-agent.ts';
+import { startCodexChatHost } from './codex-chat-host.ts';
+import { CODEX_DELEGATION_AGENT, codexDelegationAgent } from './codex-delegation-agent.ts';
 import { startConnectHost, type ConnectHost } from './connect-host.ts';
 import {
   E2E_BARRIER_PORT,
@@ -439,6 +441,7 @@ const host = await startHost({
       ...createModelAgents(),
       ...createRegenerationProofAgent(),
       ...createFailingAgents(),
+      [CODEX_DELEGATION_AGENT]: codexDelegationAgent(() => host.bureau, scratch),
     },
     withBureauTools: {
       'workflow-revision': workflowRevisionAgent,
@@ -799,6 +802,8 @@ const [
 // The barrier's control: the one route a spec uses to learn that a run is waiting and to let it
 // go. It binds loopback only and exists in this process alone, never in the host. The journey's
 // host holds its runs on a barrier of its own, under `/journey`.
+let codexChatHost: ReturnType<typeof startCodexChatHost> | undefined;
+let codexRestartHost: ReturnType<typeof startCodexChatHost> | undefined;
 let cancellationRequests = 0;
 let qualificationReleased = false;
 let qualificationStarted = false;
@@ -833,6 +838,34 @@ const barrierControl = Bun.serve({
       POST: () => {
         barrier.release();
         return Response.json({ released: true });
+      },
+    },
+    '/codex-chat/origin': {
+      GET: async () => {
+        codexChatHost ??= startCodexChatHost(buildDirectory);
+        const { url, workspace } = await codexChatHost;
+        return Response.json({ origin: url.origin, workspace });
+      },
+    },
+    '/codex-chat/release-command': {
+      POST: async () => {
+        const fixture = await codexChatHost;
+        if (fixture === undefined) return new Response('Start the fixture first', { status: 409 });
+        fixture.releaseCommands();
+        return Response.json({ released: true });
+      },
+    },
+    '/codex-chat/restartable': {
+      GET: async () => {
+        codexRestartHost ??= startCodexChatHost(buildDirectory, true);
+        const { url } = await codexRestartHost;
+        return Response.json({ origin: url.origin });
+      },
+      POST: async () => {
+        const fixture = await codexRestartHost;
+        if (fixture === undefined) return new Response('Start the fixture first', { status: 409 });
+        const url = await fixture.restart();
+        return Response.json({ origin: url.origin });
       },
     },
     '/chat-proof/waiting': {
@@ -917,6 +950,14 @@ reportStartupPhase('all-fixtures-ready');
 
 async function shutDown(): Promise<void> {
   await barrierControl.stop(true);
+  await codexChatHost?.then(
+    (started) => started.close(),
+    () => undefined,
+  );
+  await codexRestartHost?.then(
+    (started) => started.close(),
+    () => undefined,
+  );
   for (const ledgerWorker of ledgerWorkers) ledgerWorker[Symbol.dispose]();
   for (const versionedWorker of versionedWorkers) await versionedWorker.disconnect();
   await longPollWorker.stop();

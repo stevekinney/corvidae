@@ -10,7 +10,7 @@
    * the question (`undoMilliseconds`). A structured answer (a form) is committed by "Send answer" in
    * the footer, beside what the agent does next: picking a value in the form sends nothing.
    */
-  import { Button, Collapsible } from '@lostgradient/cinder';
+  import { ApprovalCard, Button, Collapsible } from '@lostgradient/cinder';
   import { ChatQuestion, classifyQuestion } from '@lostgradient/chat';
 
   import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
@@ -21,9 +21,11 @@
   import { uploadAsset } from '~/src/lib/bureau-assets.ts';
   import type { BureauHumanWait } from '~/src/lib/bureau-reviews.ts';
   import IdentifierText from '~/src/lib/identifier-text.svelte';
+  import { reviewKindLabel, reviewTitle } from './review-items.ts';
   import { choiceButtons } from './choice-buttons.ts';
   import type { ReviewOutcome } from './review-outcome.ts';
   import ReviewResolution from './review-resolution.svelte';
+  import CodexFileChangePreview from './codex-file-change-preview.svelte';
   import ReviewSource from './review-source.svelte';
 
   interface QuestionPaneProps {
@@ -38,6 +40,7 @@
   let { review, answering, outcome, onAnswer }: QuestionPaneProps = $props();
 
   const waiting = $derived(review.status === 'pending');
+  const codex = $derived(review.child?.protocol === 'codex' ? review.child : undefined);
   const displayName = useAgentDisplayName();
   /** Who asked, as the disclosure names them: the agent's display name. */
   const saidBy = $derived(
@@ -68,69 +71,118 @@
 </script>
 
 <div class="ib-review-detail" data-kind="human-wait" data-review={review.id}>
-  <div class="ib-review-detail__content">
-    <p class="ib-review-detail__eyebrow">{REVIEWS_COPY.questionEyebrow}</p>
-    <h2 class="ib-review-detail__question" id={`review-${review.id}-question`}>
-      <IdentifierText
-        text={review.prompt ?? REVIEWS_COPY.questionFallback}
-        identifiers={review.agentName === undefined ? [] : [review.agentName]}
-      />
-    </h2>
-    <ReviewSource {review} {waiting} />
-    {#if review.said !== undefined && review.said !== review.prompt}
-      <!-- COR-2426, row 25f: what the agent said when it asked, collapsed under its first words. -->
-      <div class="ib-review-detail__said" data-testid="review-said">
-        <Collapsible
-          trigger={REVIEWS_COPY.said(saidBy, shorten(review.said))}
-          variant="flat"
-          framed={false}
-        >
-          <p class="ib-review-detail__said-text">{review.said}</p>
-        </Collapsible>
-      </div>
-    {/if}
-    {#if waiting}
-      <div class="ib-review-detail__answer" bind:this={answerElement} data-question-answer-region>
-        <ChatQuestion
-          {...{ 'data-changes': true }}
-          id={`review-${review.id}`}
-          {schema}
-          labels={{ chooseAnswerPlaceholder: REVIEWS_COPY.ownAnswerPlaceholder }}
-          answerInComposer={false}
-          busy={answering}
-          issues={outcome?.issues ?? []}
-          failed={outcome !== undefined && outcome.issues === undefined}
-          uploadFile={async (file, signal) => (await uploadAsset(file, { signal })).assetId}
-          undoMilliseconds={answerUndoMilliseconds()}
-          externalSubmit={structured}
-          onHoldChange={(isHeld) => (held = isHeld)}
-          onSubmit={onAnswer}
+  {#if codex !== undefined && waiting}
+    <ApprovalCard
+      layout="detail"
+      headingLevel={2}
+      eyebrow={reviewKindLabel(review)}
+      question={reviewTitle(review)}
+      tool={{ name: codex.cwd ?? 'the working folder', risk: 'medium' }}
+      toolPrefix={codex.action === 'command'
+        ? 'It wants to run a command in'
+        : `It wants to change ${codex.fileCount === undefined ? 'files' : codex.fileCount === 1 ? '1 file' : `${codex.fileCount} files`} in`}
+      operation={codex.action === 'command'
+        ? {
+            kind: 'command',
+            command: codex.command ?? '',
+            argsPreview: {
+              Command: codex.command ?? '',
+              ...(codex.cwd === undefined ? {} : { Folder: codex.cwd }),
+            },
+          }
+        : { kind: 'other' }}
+      policyVersion="codex"
+      idempotencyKey={review.id}
+      state="pending"
+      noteInitiallyOpen
+      {...answering ? { disabledReason: 'Saving your decision…' } : {}}
+      {...outcome === undefined ? {} : { failure: { summary: outcome.message || outcome.title } }}
+      onResolve={({ decision, reason }) => {
+        if (decision === 'approve' || decision === 'deny') onAnswer({ decision, note: reason });
+      }}
+    >
+      {#snippet context()}
+        <ReviewSource {review} {waiting} />
+        {#if codex.reason !== undefined}
+          <details>
+            <summary>Why Codex wants to do this</summary>
+            <p>{codex.reason}</p>
+          </details>
+        {/if}
+      {/snippet}
+      {#snippet detailPreview()}
+        {#if codex.action !== 'command'}
+          <CodexFileChangePreview changes={codex.changes} fileCount={codex.fileCount} />
+        {/if}
+      {/snippet}
+    </ApprovalCard>
+  {:else}
+    <div class="ib-review-detail__content">
+      <p class="ib-review-detail__eyebrow">
+        {codex === undefined ? REVIEWS_COPY.questionEyebrow : reviewKindLabel(review)}
+      </p>
+      <h2 class="ib-review-detail__question" id={`review-${review.id}-question`}>
+        <IdentifierText
+          text={reviewTitle(review)}
+          identifiers={review.agentName === undefined ? [] : [review.agentName]}
         />
-      </div>
-      {#if outcome !== undefined && outcome.issues === undefined && outcome.message !== ''}
-        <p class="ib-review-detail__note" role="alert">{outcome.message}</p>
+      </h2>
+      <ReviewSource {review} {waiting} />
+      {#if codex === undefined && review.said !== undefined && review.said !== review.prompt}
+        <!-- COR-2426, row 25f: what the agent said when it asked, collapsed under its first words. -->
+        <div class="ib-review-detail__said" data-testid="review-said">
+          <Collapsible
+            trigger={REVIEWS_COPY.said(saidBy, shorten(review.said))}
+            variant="flat"
+            framed={false}
+          >
+            <p class="ib-review-detail__said-text">{review.said}</p>
+          </Collapsible>
+        </div>
       {/if}
-      {#if pickCount > 0}
-        <p class="ib-review-detail__note ib-review-detail__hint">
-          {REVIEWS_COPY.pickHint(pickCount)}
-        </p>
-      {/if}
-    {:else}
-      <ReviewResolution {review} />
-    {/if}
-  </div>
-  {#if waiting}
-    <div class="ib-review-detail__footer">
-      <p class="ib-review-detail__footer-note">{REVIEWS_COPY.answerHint}</p>
-      {#if structured}
-        <Button
-          type="submit"
-          form={`review-${review.id}-form`}
-          variant="primary"
-          disabled={answering || held}
-          label={REVIEWS_COPY.sendAnswer}
-        />
+      {#if waiting}
+        <div class="ib-review-detail__answer" bind:this={answerElement} data-question-answer-region>
+          <ChatQuestion
+            {...{ 'data-changes': true }}
+            id={`review-${review.id}`}
+            {schema}
+            labels={{ chooseAnswerPlaceholder: REVIEWS_COPY.ownAnswerPlaceholder }}
+            answerInComposer={false}
+            busy={answering}
+            issues={outcome?.issues ?? []}
+            failed={outcome !== undefined && outcome.issues === undefined}
+            uploadFile={async (file, signal) => (await uploadAsset(file, { signal })).assetId}
+            undoMilliseconds={answerUndoMilliseconds()}
+            externalSubmit={structured}
+            onHoldChange={(isHeld) => (held = isHeld)}
+            onSubmit={onAnswer}
+          />
+        </div>
+        {#if outcome !== undefined && outcome.issues === undefined && outcome.message !== ''}
+          <p class="ib-review-detail__note" role="alert">{outcome.message}</p>
+        {/if}
+        {#if pickCount > 0}
+          <p class="ib-review-detail__note ib-review-detail__hint">
+            {REVIEWS_COPY.pickHint(pickCount)}
+          </p>
+        {/if}
+      {:else}
+        <ReviewResolution {review} />
       {/if}
     </div>
+    {#if waiting}
+      <div class="ib-review-detail__footer">
+        <p class="ib-review-detail__footer-note">{REVIEWS_COPY.answerHint}</p>
+        {#if structured}
+          <Button
+            type="submit"
+            form={`review-${review.id}-form`}
+            variant="primary"
+            disabled={answering || held}
+            label={REVIEWS_COPY.sendAnswer}
+          />
+        {/if}
+      </div>
+    {/if}
   {/if}
 </div>

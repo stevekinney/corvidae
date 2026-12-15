@@ -141,10 +141,11 @@ export type ButtonProps = SharedHtmlAttributes &
     /** Expand to container width. */
     fullWidth?: boolean;
     /**
-     * Draw the button face at least 44px tall and wide on coarse pointers. Compact buttons ignore it.
+     * Draw the button face at least 44px tall and wide. Use `true` on coarse pointers or
+     * `'always'` for all pointers. Compact buttons ignore it.
      * @default false
      */
-    touchFace?: boolean;
+    touchFace?: boolean | 'always';
     /**
      * Show a spinner and make the button inert while work is in flight. The button gets
      * `aria-disabled` and `aria-busy` (not the native `disabled`, so it keeps focus), keeps its
@@ -229,10 +230,11 @@ export interface ButtonSchemaProps {
    */
   fullWidth?: boolean;
   /**
-   * Draw the button face at least 44px tall and wide on coarse pointers. Compact buttons ignore it.
+   * Draw the button face at least 44px tall and wide. Use `true` on coarse pointers or
+   * `'always'` for all pointers. Compact buttons ignore it.
    * @default false
    */
-  touchFace?: boolean;
+  touchFace?: boolean | 'always';
   /**
    * Show a spinner and make the button inert (`aria-disabled`, still focusable) while work is
    * in flight; the label stays and the width holds.

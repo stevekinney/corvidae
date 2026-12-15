@@ -31,6 +31,7 @@ export type AgentRow = {
   readonly state: 'available' | 'unavailable' | 'disabled';
   /** Whether the host ships the agent itself: defined in code, with no plugin's namespace. */
   readonly builtIn: boolean;
+  readonly codex?: boolean;
   /** Whether the agent is a file, which has an editor. */
   readonly editable: boolean;
   /** Whether the agent answers with a model, so a chat with it needs a provider. */

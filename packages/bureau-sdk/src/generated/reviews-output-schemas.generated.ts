@@ -172,11 +172,40 @@ export const reviewsOutputSchemas = {
             additionalProperties: false,
             properties: {
               action: { enum: ['command', 'file-change'], type: 'string' },
+              changes: {
+                items: {
+                  additionalProperties: false,
+                  properties: { diff: { type: 'string' }, path: { type: 'string' } },
+                  required: ['path', 'diff'],
+                  type: 'object',
+                },
+                type: 'array',
+              },
               childRunId: { type: 'string' },
               command: { type: 'string' },
               cwd: { type: 'string' },
+              fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
               protocol: { type: 'string' },
               reason: { type: 'string' },
+              rememberScope: {
+                oneOf: [
+                  {
+                    additionalProperties: false,
+                    properties: {
+                      kind: { const: 'command', type: 'string' },
+                      program: { type: 'string' },
+                    },
+                    required: ['kind', 'program'],
+                    type: 'object',
+                  },
+                  {
+                    additionalProperties: false,
+                    properties: { kind: { const: 'file-change', type: 'string' } },
+                    required: ['kind'],
+                    type: 'object',
+                  },
+                ],
+              },
             },
             required: ['childRunId', 'protocol', 'action'],
             type: 'object',
@@ -427,11 +456,40 @@ export const reviewsOutputSchemas = {
                   additionalProperties: false,
                   properties: {
                     action: { enum: ['command', 'file-change'], type: 'string' },
+                    changes: {
+                      items: {
+                        additionalProperties: false,
+                        properties: { diff: { type: 'string' }, path: { type: 'string' } },
+                        required: ['path', 'diff'],
+                        type: 'object',
+                      },
+                      type: 'array',
+                    },
                     childRunId: { type: 'string' },
                     command: { type: 'string' },
                     cwd: { type: 'string' },
+                    fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
                     protocol: { type: 'string' },
                     reason: { type: 'string' },
+                    rememberScope: {
+                      oneOf: [
+                        {
+                          additionalProperties: false,
+                          properties: {
+                            kind: { const: 'command', type: 'string' },
+                            program: { type: 'string' },
+                          },
+                          required: ['kind', 'program'],
+                          type: 'object',
+                        },
+                        {
+                          additionalProperties: false,
+                          properties: { kind: { const: 'file-change', type: 'string' } },
+                          required: ['kind'],
+                          type: 'object',
+                        },
+                      ],
+                    },
                   },
                   required: ['childRunId', 'protocol', 'action'],
                   type: 'object',
@@ -764,11 +822,40 @@ export const reviewsOutputSchemas = {
                   additionalProperties: false,
                   properties: {
                     action: { enum: ['command', 'file-change'], type: 'string' },
+                    changes: {
+                      items: {
+                        additionalProperties: false,
+                        properties: { diff: { type: 'string' }, path: { type: 'string' } },
+                        required: ['path', 'diff'],
+                        type: 'object',
+                      },
+                      type: 'array',
+                    },
                     childRunId: { type: 'string' },
                     command: { type: 'string' },
                     cwd: { type: 'string' },
+                    fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
                     protocol: { type: 'string' },
                     reason: { type: 'string' },
+                    rememberScope: {
+                      oneOf: [
+                        {
+                          additionalProperties: false,
+                          properties: {
+                            kind: { const: 'command', type: 'string' },
+                            program: { type: 'string' },
+                          },
+                          required: ['kind', 'program'],
+                          type: 'object',
+                        },
+                        {
+                          additionalProperties: false,
+                          properties: { kind: { const: 'file-change', type: 'string' } },
+                          required: ['kind'],
+                          type: 'object',
+                        },
+                      ],
+                    },
                   },
                   required: ['childRunId', 'protocol', 'action'],
                   type: 'object',

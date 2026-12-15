@@ -924,4 +924,9 @@
       );
     }
   }
+
+  .cinder-button[data-cinder-hit-target='44'][data-cinder-touch-face='always'] {
+    min-block-size: var(--cinder-touch-target-min);
+    min-inline-size: var(--cinder-touch-target-min);
+  }
 }

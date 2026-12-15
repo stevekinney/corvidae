@@ -152,6 +152,7 @@ export type AgentsOperationTypes = {
         readonly path: string;
         readonly size: number;
       }> | null;
+      readonly runtime?: 'codex';
       readonly source: 'code' | 'file';
       readonly state: 'ready' | 'invalid' | 'unavailable' | 'disabled';
       readonly text: string | null;
@@ -173,6 +174,7 @@ export type AgentsOperationTypes = {
         readonly owner: string;
         readonly plugin: string | null;
         readonly problem: SharedCodeIssuesMessage_037571b6 | null;
+        readonly runtime?: 'codex';
         readonly source: 'code' | 'file';
         readonly state: 'ready' | 'invalid' | 'unavailable' | 'disabled';
         readonly unavailable: { readonly code: 'plugin-disabled'; readonly message: string } | null;
@@ -258,6 +260,7 @@ export type AgentsOperationTypes = {
         readonly displayName: string;
         readonly model: string;
         readonly provider: string;
+        readonly unavailable?: true;
         readonly unpriced?: true;
       }>;
       readonly selectable: boolean;

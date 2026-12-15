@@ -246,11 +246,11 @@ describe('useChatMessageGroups paired tool-result filtering', () => {
       'third',
     ]);
     expect(rows.map(chatRenderRowKey)).toEqual([
-      'date-2026-05-08T12:00:00.000Z',
+      'date-first',
       'msg-first',
       'unread-first',
       'msg-second',
-      'date-2026-05-09T12:00:00.000Z',
+      'date-third',
       'msg-third',
       'typing',
     ]);
@@ -274,14 +274,10 @@ describe('useChatMessageGroups paired tool-result filtering', () => {
     expect(rows.map(chatRenderRowKey)).toEqual([
       'unread-start',
       'msg-invalid',
-      'date-2026-05-10T12:00:00.000Z',
+      'date-valid',
       'msg-valid',
     ]);
-    expect(startRows.map(chatRenderRowKey)).toEqual([
-      'date-2026-05-10T12:00:00.000Z',
-      'unread-start',
-      'msg-valid',
-    ]);
+    expect(startRows.map(chatRenderRowKey)).toEqual(['date-valid', 'unread-start', 'msg-valid']);
     expect(chatRenderRowKey({ type: 'unread-divider', afterMessageId: null })).toBe('unread-start');
   });
 });

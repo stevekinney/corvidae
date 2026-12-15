@@ -93,14 +93,25 @@ export function canonicalModel(written: string, catalog: AgentCatalog): string {
   return row === undefined ? '' : `${row.provider}/${row.model}`;
 }
 
+type HostModelProvider = {
+  readonly name: string;
+  readonly connected: boolean;
+  readonly showModelsWhenUnavailable?: boolean | undefined;
+};
+
 /** A row of a provider the host reports without a key, which the catalog keeps `unavailable` (COR-2143). */
 function isUnconnectedRow(
   row: CatalogModel,
-  hostProviders: readonly { readonly name: string; readonly connected: boolean }[] | undefined,
+  hostProviders: readonly HostModelProvider[] | undefined,
 ): boolean {
   return (
     row.availability === 'unavailable' &&
-    (hostProviders ?? []).some((provider) => provider.name === row.provider && !provider.connected)
+    (hostProviders ?? []).some(
+      (provider) =>
+        provider.name === row.provider &&
+        !provider.connected &&
+        !provider.showModelsWhenUnavailable,
+    )
   );
 }
 
@@ -113,7 +124,7 @@ function isUnconnectedRow(
 export function keptModel(
   written: string,
   catalog: AgentCatalog,
-  hostProviders: readonly { readonly name: string; readonly connected: boolean }[] | undefined,
+  hostProviders: readonly HostModelProvider[] | undefined,
 ): string | undefined {
   if (written === '') return undefined;
   const listed = canonicalModel(written, catalog);
@@ -149,7 +160,7 @@ export function unavailableReason(
  */
 export function modelGroups(
   catalog: AgentCatalog,
-  hostProviders: readonly { readonly name: string; readonly connected: boolean }[] | undefined,
+  hostProviders: readonly HostModelProvider[] | undefined,
   restrictions: ModelRestrictions,
   kept: string | undefined,
 ): readonly ModelGroup[] {
@@ -180,6 +191,8 @@ export function modelGroups(
   const separator = kept === undefined ? -1 : kept.indexOf('/');
   const unconnected = new Map<string, ModelChoice[]>();
   for (const provider of hostProviders ?? []) {
+    // ChatGPT models already appear under OpenAI in the picker.
+    if (provider.name === 'openai' && byProvider.has('chatgpt')) continue;
     if (!provider.connected && !byProvider.has(provider.name)) unconnected.set(provider.name, []);
   }
   if (kept !== undefined && separator > 0) {

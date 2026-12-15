@@ -20,6 +20,10 @@ export type ToolCallHostFacts = {
   durationMilliseconds?: number;
   /** When the call started, in milliseconds since the Unix epoch, as the host's clock recorded it. */
   startedAt?: number;
+  /** In an expanded group, put the time on its own call row. */
+  inlineDuration?: boolean;
+  /** Use the host's panel as the expanded row's output. */
+  inlineOutput?: boolean;
   /** Where the call's answer lives, when it is a page: the row's line becomes a link there. */
   resultHref?: string;
   /** Whether a failed call can be retried now. `false` hides Retry this step on it; Copy error stays. Default: it can, when the host handles `onRetryStep`. */
@@ -87,7 +91,7 @@ export type ToolApprovalAppearance = Partial<
 /** The host's hooks into Chat's tool timeline and approvals. */
 export type ToolCallHost = {
   /** The host's facts about a call, by its id. */
-  facts?: ((toolCallId: string) => ToolCallHostFacts | undefined) | undefined;
+  facts?: ((toolCallId: string, pair?: ToolCallPair) => ToolCallHostFacts | undefined) | undefined;
   /**
    * How long the steps of a group took in all, in milliseconds, by the ids of its calls, when the
    * host reads the clock better than the sum of the steps: calls that ran together count once.

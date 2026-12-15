@@ -16,6 +16,7 @@ import type {
 } from '../bureau-types/facade';
 import type { RuntimeTimeoutHandle } from '@lostgradient/lifecycle';
 import { detachBestEffortPromise } from '../bureau-construction-support';
+import { externalTurnSlotsOf } from '../external-runner-agent';
 import { disposeRunEventFeed } from '../run-event-feed-attachment.ts';
 import { serializeUnknownError } from '../serialization';
 
@@ -56,6 +57,7 @@ export function createShutdown<D extends AgentDefinitions>(
     activeRuns,
     erroredActiveRuns,
     recoveredActiveRuns,
+    detachableExternalRuns,
     runsStoppedByShutdown,
     catalogRuns,
     runToolboxes,
@@ -213,12 +215,24 @@ export function createShutdown<D extends AgentDefinitions>(
       // Terminal events of the runs 'abort' aborts. Awaited, under a bound,
       // before the session-persistence drain below — see that await.
       const abortedRunTerminals: Array<Promise<void>> = [];
+      if (policy !== 'drain') {
+        for (const run of activeRuns) {
+          const detaching = detachableExternalRuns.get(run);
+          if (detaching === undefined) continue;
+          detachedRuns.add(run);
+          detaching.abort();
+          abortedRunTerminals.push(run.result.then(() => undefined));
+        }
+      }
       // COR-1630 — the results of the catalog runs 'abort' aborts: each handle settling is what
       // starts that run's asset release, so the release is known only after it.
       const abortedCatalogRunResults: Array<Promise<void>> = [];
       const abortActiveRuns = policy === 'abort' || (policy === 'detach' && !runtime.durable);
       const abortCatalogRuns = policy === 'abort' || policy === 'detach';
-      if (abortActiveRuns) {
+      const externalTurns = new Set(
+        policy === 'detach' ? externalTurnSlotsOf(core.tasks).values() : [],
+      );
+      if (abortActiveRuns || externalTurns.size > 0) {
         // Deliberately NOT awaited here (or anywhere gating the
         // unconditional engine/storage teardown below): a caller-owned
         // `ActiveRun` whose underlying provider call never honors its
@@ -240,17 +254,29 @@ export function createShutdown<D extends AgentDefinitions>(
         // terminal listeners remove it first), as `whenActiveRunTerminal`
         // requires.
         for (const activeRun of activeRuns) {
+          // Workflows and external turns with a review checkpoint can recover. A local external
+          // turn without a checkpoint ends here, with the host-stop reason recorded on its chat.
+          if (!abortActiveRuns && !externalTurns.has(activeRun.runId)) continue;
           // A run this process recovered is left running for the next one, as under 'detach'.
+          if (detachableExternalRuns.has(activeRun)) continue;
           if (runtime.durable && recoveredActiveRuns.has(activeRun)) continue;
+          detachedRuns.delete(activeRun);
           abortedRunTerminals.push(peers.whenActiveRunTerminal(activeRun));
           runsStoppedByShutdown.add(activeRun);
           activeRun.abort('Bureau disposed');
         }
-        // A run that already reported its error is over; it is not aborted, only waited for
-        // under the same bound, so its terminal session save starts before the engine goes.
-        for (const erroredRun of erroredActiveRuns) {
-          abortedRunTerminals.push(peers.whenErroredRunEnds(erroredRun));
+      } else if (policy === 'drain') {
+        for (const activeRun of activeRuns) {
+          runTerminals.push(peers.whenActiveRunTerminal(activeRun));
         }
+      }
+      // A run that already reported its error runs its terminal save under the original policy,
+      // even if a different external turn was stopped while detaching.
+      const erroredRunTerminals = abortActiveRuns ? abortedRunTerminals : runTerminals;
+      for (const erroredRun of erroredActiveRuns) {
+        erroredRunTerminals.push(peers.whenErroredRunEnds(erroredRun));
+      }
+      if (abortCatalogRuns) {
         // AB-22 review fix: `bureau.run(...)` dispatches are tracked
         // separately (see `trackCatalogRun`) since a catalog `RunnableAgent`'s
         // returned handle is not necessarily backed by a bureau-owned
@@ -265,16 +291,6 @@ export function createShutdown<D extends AgentDefinitions>(
         // already cached at this point, every subsequent shutdown()/dispose()
         // call would return the same rejection forever instead of ever
         // completing cleanup (review round 2, Codex).
-      } else {
-        // 'drain' waits caller-owned runs; 'detach' leaves durable caller-owned runs for recovery.
-        for (const activeRun of activeRuns) {
-          if (policy === 'drain') runTerminals.push(peers.whenActiveRunTerminal(activeRun));
-        }
-        for (const erroredRun of erroredActiveRuns) {
-          runTerminals.push(peers.whenErroredRunEnds(erroredRun));
-        }
-      }
-      if (abortCatalogRuns) {
         const currentCatalogRuns = [...catalogRuns];
         for (const catalogRun of currentCatalogRuns) {
           try {

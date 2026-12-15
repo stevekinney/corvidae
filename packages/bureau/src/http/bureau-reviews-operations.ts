@@ -321,7 +321,7 @@ const humanWaitReviewSchema = z.object({
    * The child run that asks, for the approval a child run that is not an Operative agent (Codex,
    * for one) puts to a person; absent for every other human wait. `runId` is then the parent run
    * whose tool call started the child, and `signalName` is `child-approval`. Approving or denying
-   * answers the child directly: no `answer` is taken, and `remember` is refused.
+   * answers the child directly. A native request may offer a session permission in `rememberScope`.
    */
   child: z
     .object({
@@ -335,6 +335,17 @@ const humanWaitReviewSchema = z.object({
       command: z.string().optional(),
       /** The directory the command runs in, when the child names one. */
       cwd: z.string().optional(),
+      /** File changes supplied for the same native approval request. */
+      changes: z.array(z.object({ path: z.string(), diff: z.string() })).optional(),
+      /** Number of files described by the original approval request. */
+      fileCount: z.number().int().nonnegative().optional(),
+      /** The permission offered for the rest of the native session. */
+      rememberScope: z
+        .discriminatedUnion('kind', [
+          z.object({ kind: z.literal('command'), program: z.string() }),
+          z.object({ kind: z.literal('file-change') }),
+        ])
+        .optional(),
       /** Why the child asks, in its own words, when it says. */
       reason: z.string().optional(),
     })
@@ -563,7 +574,10 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
   action: 'command' | 'file-change';
   command?: string;
   cwd?: string;
+  changes?: NonNullable<ChildReviewOrigin['changes']>[number][];
+  fileCount?: number;
   reason?: string;
+  rememberScope?: NonNullable<ChildReviewOrigin['rememberScope']>;
 } {
   return {
     childRunId: origin.childRunId,
@@ -571,6 +585,9 @@ function projectChildOrigin(origin: ChildReviewOrigin): {
     action: origin.action,
     ...(origin.command === undefined ? {} : { command: origin.command }),
     ...(origin.cwd === undefined ? {} : { cwd: origin.cwd }),
+    ...(origin.changes === undefined ? {} : { changes: [...origin.changes] }),
+    ...(origin.fileCount === undefined ? {} : { fileCount: origin.fileCount }),
+    ...(origin.rememberScope === undefined ? {} : { rememberScope: origin.rememberScope }),
     ...(origin.reason === undefined ? {} : { reason: origin.reason }),
   };
 }
@@ -1300,15 +1317,23 @@ export const reviewsResolveOperation = defineOperation<
     ) {
       throw reviewNotFound(input.id);
     }
-    if (input.remember === true && review.kind !== 'tool-approval') {
+    if (
+      input.remember === true &&
+      review.kind !== 'tool-approval' &&
+      !(review.kind === 'human-wait' && review.child?.rememberScope !== undefined)
+    ) {
       const fault: OperationFault = {
         code: 'Unprocessable',
-        message: 'Only a tool approval can be remembered; a human wait takes an answer',
+        message: 'This review does not offer a remembered approval.',
         data: { reason: 'remember addressed to a human wait' },
       };
       throw fault;
     }
-    if (input.decisionSurface !== undefined && review.kind !== 'tool-approval') {
+    if (
+      input.decisionSurface !== undefined &&
+      review.kind !== 'tool-approval' &&
+      review.child?.protocol !== 'codex'
+    ) {
       const fault: OperationFault = {
         code: 'Unprocessable',
         message: 'Only a tool approval records where it was decided',

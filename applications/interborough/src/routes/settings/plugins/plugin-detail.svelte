@@ -23,9 +23,12 @@
 
   import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
   import { listAgentDefinitions } from '~/src/lib/agent-definitions.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
   import { listSkills } from '~/src/lib/bureau-skills.ts';
   import type { PluginProblem, PluginStanding } from '~/src/lib/host-plugins.ts';
+  import { codexSetupBadge, type CodexSetup } from '~/src/lib/host-codex.ts';
   import { queryKeys } from '~/src/lib/query.ts';
+  import CodexSetupSection from './codex-setup.svelte';
   import PluginConfiguration from './plugin-configuration.svelte';
   import type { PluginDrafts } from './plugin-drafts.svelte.ts';
   import PluginProblemCard from './plugin-problem-card.svelte';
@@ -41,6 +44,10 @@
 
   interface Props {
     plugin: PluginStanding;
+    codexSetup?: CodexSetup | undefined;
+    installCodex: () => void;
+    codexInstalling: boolean;
+    codexInstallFailed: boolean;
     drafts: PluginDrafts;
     /** Whether the host keeps its plugin choices and secrets in its deployment. */
     locked: boolean;
@@ -68,6 +75,10 @@
 
   let {
     plugin,
+    codexSetup,
+    installCodex,
+    codexInstalling,
+    codexInstallFailed,
     drafts,
     locked,
     onDisable,
@@ -84,6 +95,7 @@
   const title = $derived(plugin.descriptor.title);
   const enabled = $derived(drafts.enabledOf(plugin));
   const status = $derived(statusOf(plugin, enabled));
+  const setupBadge = $derived(codexSetupBadge(codexSetup));
   const running = $derived(plugin.status === 'running');
   const disabled = $derived(plugin.status === 'disabled');
   const provider = $derived(providerOf(plugin));
@@ -119,7 +131,25 @@
   /** The agents the plugin holds back while it is off: its own, with no available agent of the same name. */
   const heldBack = $derived(heldBackAgents(name, agents.data ?? []));
 
-  const inUse = $derived(inUseSentence(plugin));
+  const codexConsumers = createQuery(
+    () => ({
+      queryKey: queryKeys.agents.list(),
+      queryFn: ({ signal }) => listAgents({ signal }),
+      enabled: name === 'codex' && running && setupBadge === undefined,
+      retry: false,
+    }),
+    undefined,
+  );
+  const codexAgentNames = $derived(
+    name !== 'codex'
+      ? []
+      : (codexConsumers.data ?? [])
+          .filter(
+            (agent) => agent.visibility !== 'hidden' && agent.tools?.includes('codex:delegate'),
+          )
+          .map((agent) => agent.displayName),
+  );
+  const inUse = $derived(inUseSentence(plugin, codexAgentNames));
   /** The problems the page draws as cards here; a missing secret is the Secrets section's to say. */
   const problems = $derived(
     problemsListed ? [] : plugin.problems.filter((problem) => problem.code !== 'secret-missing'),
@@ -162,10 +192,18 @@
         <span class="ib-plugin__version">{plugin.descriptor.version}</span>
       </div>
       <p class="ib-plugin__description">{plugin.descriptor.description}</p>
+      {#if codexSetup?.available === false}
+        <p class="ib-plugin__description">
+          Codex runs only where Interborough runs on your own computer, so it is unavailable on this
+          host.
+        </p>
+      {/if}
     </div>
     <div class="ib-plugin__controls">
-      {#if showStatus}
-        <Badge variant={status.variant} size="sm">{status.label}</Badge>
+      {#if setupBadge !== undefined || showStatus}
+        <Badge variant={setupBadge === undefined ? status.variant : 'neutral'} size="sm"
+          >{setupBadge ?? status.label}</Badge
+        >
       {/if}
       {#if plugin.descriptor.required}
         <span class="ib-plugin__always-on">{copy.alwaysOn}</span>
@@ -176,7 +214,7 @@
           // hidden-label-allowed: the list badge and the switch's position already say whether it is on
           labelVisible={false}
           checked={enabled}
-          disabled={locked}
+          disabled={locked || codexSetup?.available === false}
           pending={checking}
           onValueChangeRequest={request}
         />
@@ -215,10 +253,22 @@
       {
         term: copy.sections.source,
         definition: sourceLocation,
-        note: sourceKind(plugin.source),
+        note:
+          name === 'codex' ? 'Part of Interborough, loaded at startup' : sourceKind(plugin.source),
       },
     ]}
   />
+
+  {#if codexSetup?.available}
+    <section class="ib-plugin__section">
+      <CodexSetupSection
+        setup={codexSetup}
+        install={installCodex}
+        installing={codexInstalling}
+        failed={codexInstallFailed}
+      />
+    </section>
+  {/if}
 
   {#if groups.length > 0}
     <section class="ib-plugin__section" data-testid="plugin-adds">

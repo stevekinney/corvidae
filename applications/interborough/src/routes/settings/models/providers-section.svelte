@@ -20,6 +20,7 @@
 
   import { MODELS_COPY } from '~/src/application/copy/models.ts';
   import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+  import ChatgptProviderRow from './chatgpt-provider-row.svelte';
   import ConnectDialog from './connect-dialog.svelte';
   import ManageDialog from './manage-dialog.svelte';
   import RemoveKeyDialog from './remove-key-dialog.svelte';
@@ -51,8 +52,10 @@
   let removing = $state<string | null>(null);
 
   const locked = $derived(snapshot.lockReason !== undefined);
-  const entries = $derived(providersInOrder(snapshot.providers));
-  const anyConnected = $derived(entries.some((entry) => entry.connected));
+  const entries = $derived(
+    providersInOrder(snapshot.providers.filter((entry) => entry.name !== 'chatgpt')),
+  );
+  const anyConnected = $derived(snapshot.providers.some((entry) => entry.connected));
   /** Whether the provider being managed holds a key the dialog can replace or remove: a keyless one has none. */
   const managedHasKey = $derived(
     snapshot.providers.some((entry) => entry.name === managing && entry.hasKey),
@@ -108,17 +111,28 @@
                 onclick: () => (connecting = provider.name),
               },
             ]}
-        <GroupedListItem
-          data-provider={provider.name}
-          {...provider.connected || tagline !== undefined ? { subtitle } : {}}
-          actions={rowActions.map((item) => ({
-            ...item,
-            disabled: locked,
-            ...(locked ? { disabledReason: MODELS_COPY.locked } : {}),
-          }))}
-        >
-          {#snippet title()}{name}{/snippet}
-        </GroupedListItem>
+        {#if provider.name === 'openai'}
+          <ChatgptProviderRow
+            hasKey={provider.hasKey}
+            {locked}
+            openKey={() => {
+              if (provider.hasKey) managing = provider.name;
+              else connecting = provider.name;
+            }}
+          />
+        {:else}
+          <GroupedListItem
+            data-provider={provider.name}
+            {...provider.connected || tagline !== undefined ? { subtitle } : {}}
+            actions={rowActions.map((item) => ({
+              ...item,
+              disabled: locked,
+              ...(locked ? { disabledReason: MODELS_COPY.locked } : {}),
+            }))}
+          >
+            {#snippet title()}{name}{/snippet}
+          </GroupedListItem>
+        {/if}
       {/each}
     </GroupedList>
   </div>

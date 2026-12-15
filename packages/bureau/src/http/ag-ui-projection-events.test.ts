@@ -296,6 +296,20 @@ describe('child runs', () => {
     expect(JSON.stringify(events)).not.toContain('secret prompt');
   });
 
+  it('projects a bounded child activity row with a stable item identifier', () => {
+    const result = projector().handleRecorded(RECORDED.childProgress, {
+      childRunId: 'child-1',
+      progress: { message: 'Ran bun test (exit 0)', checkpoint: { id: 'command-1' } },
+    });
+    expect(result.events).toMatchObject([
+      {
+        type: EventType.CUSTOM,
+        name: 'bureau.child-run-progress',
+        value: { childRunId: 'child-1', itemId: 'command-1', message: 'Ran bun test (exit 0)' },
+      },
+    ]);
+  });
+
   it.each([
     [RECORDED.childCompleted, 'completed'],
     [RECORDED.childFailed, 'failed'],

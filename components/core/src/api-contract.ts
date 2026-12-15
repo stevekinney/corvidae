@@ -186,7 +186,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('soft') },
       size: { optional: true, type_kind: 'TSTypeReference', default: L('md') },
       fullWidth: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
-      touchFace: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      touchFace: { optional: true, type_kind: 'TSUnionType', default: L(false) },
       loading: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       loadingStatus: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       loadingWidth: { optional: true, type_kind: 'TSUnionType', default: L('hold') },
@@ -431,6 +431,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       staleAge: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       // Text actions (COR-2329): buttons at the end of the row, full width under it on a phone.
       actions: { optional: true, type_kind: 'TSArrayType', default: NO_DEFAULT },
+      actionsTogether: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      largeActions: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       chevron: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
       // COR-2227: the clamps, the one row tooltip, the chevron's column, and a row that arrives.
       chevronColumn: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },

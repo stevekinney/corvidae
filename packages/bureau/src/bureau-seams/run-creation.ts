@@ -106,7 +106,7 @@ import {
   taskOriginOfStart,
   taskOriginTag,
 } from '../task-origin';
-import type { TaskToolGrant } from '../task-registry';
+import type { TaskRecord, TaskToolGrant } from '../task-registry';
 import { attachRunEventFeed } from '../run-event-feed-attachment.ts';
 import { bindRunWorkspaceAuthority } from '../run-authority.ts';
 import {
@@ -473,6 +473,12 @@ export function createRunCreation<D extends AgentDefinitions>(
     try {
       externalTurn.claim(sessionId, runId);
       const fresh = await peers.loadConversation(sessionId);
+      const previousRun = fresh.session?.metadata['lastRunId'];
+      const previousTask =
+        typeof previousRun === 'string' ? await core.tasks.record(previousRun) : undefined;
+      if (previousTask?.externalCheckpoint !== undefined && previousTask.settled === undefined) {
+        throw new BureauError('The previous turn is waiting to be restored.', 'CONFLICT');
+      }
       return { ...fresh, state: savedRunnerState(fresh.session?.metadata, externalRunner) };
     } catch (refusal) {
       await releaseRunCreationClaim(ledgerClaim, refusal);
@@ -495,11 +501,21 @@ export function createRunCreation<D extends AgentDefinitions>(
       readonly message: ExternalActiveRunOptions['message'] | undefined;
       /** The text the start was made with, for a start that carries no message of its own. */
       readonly fallbackMessage: ExternalActiveRunOptions['message'];
+      readonly conversation: Conversation;
       readonly runSessionInputGate: ExternalActiveRunOptions['sessionInput'];
     },
   ): ActiveRun {
     const { runSessionInputGate, fallbackMessage, message, ...options } = turn;
-    return createExternalActiveRun(externalRunner, {
+    const { runId, sessionId } = options;
+    const baseHistory = options.conversation.current;
+    const detaching =
+      runId === undefined ||
+      sessionId === undefined ||
+      externalRunner.resumeTurn === undefined ||
+      runtime.kv === undefined
+        ? undefined
+        : new AbortController();
+    const activeRun = createExternalActiveRun(externalRunner, {
       ...options,
       message: message ?? fallbackMessage,
       approvals: core.childApprovals.gate,
@@ -507,8 +523,50 @@ export function createRunCreation<D extends AgentDefinitions>(
       ...(runtime.durable === undefined
         ? {}
         : { checkpointStore: runtime.durable.checkpointStore }),
+      ...(detaching === undefined || runId === undefined || sessionId === undefined
+        ? {}
+        : {
+            detaching: detaching.signal,
+            async onProgress(state: JSONValue | undefined, conversation: Conversation) {
+              const incarnation = runSessionIncarnations.get(runId);
+              if (incarnation === undefined) return;
+              await peers.saveSession(
+                sessionId,
+                conversation,
+                runnerStateMetadata(externalRunner, state),
+                options.agentName,
+                baseHistory,
+                incarnation,
+                undefined,
+                true,
+                (current) => {
+                  if (current?.metadata['lastRunId'] !== runId) {
+                    throw new BureauError('The external run is no longer current.', 'CONFLICT');
+                  }
+                },
+              );
+            },
+            async onCheckpoint(state: JSONValue | undefined, nextStep: number) {
+              await core.tasks.saveExternalCheckpoint(
+                runId,
+                state === undefined ? undefined : { state, nextStep },
+              );
+              if (state === undefined) core.detachableExternalRuns.delete(activeRun);
+              else core.detachableExternalRuns.set(activeRun, detaching);
+            },
+          }),
       runtime: runtimeServices,
     });
+    if (detaching !== undefined && options.recoveryCheckpoint !== undefined) {
+      core.detachableExternalRuns.set(activeRun, detaching);
+    }
+    return activeRun;
+  }
+
+  function settleIfAbandoned(sessionId: string, runId: string, activeRun: ActiveRun): void {
+    if (core.detachableExternalRuns.get(activeRun)?.signal.aborted !== true) {
+      peers.settleAbandonedRun(sessionId, runId, activeRun);
+    }
   }
 
   /**
@@ -535,6 +593,149 @@ export function createRunCreation<D extends AgentDefinitions>(
           if (slots.get(sessionId) === runId) slots.delete(sessionId);
         }),
     );
+  }
+
+  /** Rejoins the original external task after its process lease lapses. */
+  async function recoverExternalRun(
+    record: TaskRecord,
+    lease: { readonly key: string; readonly expected: string | null },
+  ): Promise<'recovered' | 'lost-race' | 'not-applicable'> {
+    const { taskId: runId, contextId: sessionId, agentName, owner, externalCheckpoint } = record;
+    if (
+      record.external !== true ||
+      agentName === null ||
+      typeof externalCheckpoint !== 'object' ||
+      externalCheckpoint === null ||
+      !Object.hasOwn(externalCheckpoint, 'state') ||
+      !Number.isSafeInteger(externalCheckpoint.nextStep) ||
+      externalCheckpoint.nextStep < 1
+    )
+      return 'not-applicable';
+
+    using externalTurn = holdExternalTurnSlot();
+    if (core.runAdmissionClosed || externalTurnSlots().has(sessionId)) return 'lost-race';
+    externalTurn.claim(sessionId, runId);
+    const { session, conversation } = await peers.loadConversation(sessionId);
+    if (
+      session === undefined ||
+      session.incarnation !== record.incarnation ||
+      session.agentName !== agentName ||
+      session.metadata['lastRunId'] !== runId ||
+      sessionArchivedAtOf(session.metadata) !== null ||
+      !isSessionAuthorityAuthorized(session.metadata, owner)
+    )
+      return 'not-applicable';
+
+    const agent = await core.agentCatalog.findToStart(agentName);
+    const runner = externalRunnerOf(agent);
+    if (agent === undefined || runner?.resumeTurn === undefined) return 'not-applicable';
+    if (core.runAdmissionClosed) return 'lost-race';
+    if (!(await core.tasks.claimExternalTask(record, lease))) return 'lost-race';
+
+    const baseHistory = conversation.current;
+    let lastState = savedRunnerState(session.metadata, runner);
+    const activeRun = createExternalRun(runner, {
+      runId,
+      sessionId,
+      agentName,
+      owner,
+      message: undefined,
+      fallbackMessage: '',
+      conversation,
+      state: lastState,
+      recoveryCheckpoint: externalCheckpoint.state,
+      firstStep: externalCheckpoint.nextStep,
+      onState: (state) => {
+        lastState = state;
+      },
+      runSessionInputGate: peers.sessionInputGateFor(sessionId, runId, record.incarnation),
+    });
+    activeRuns.add(activeRun);
+    runSessionIdentifiers.set(activeRun, sessionId);
+    runSessionIncarnations.set(runId, record.incarnation);
+    runAttribution.set(
+      runId,
+      chatRunAttribution(agentName, owner, externalSessionAgent(agentName, agent)),
+    );
+    peers.expectTerminalSessionRecord(runId);
+
+    const disposeFrame = createRunFrameForwarder(
+      runId,
+      activeRun,
+      (frame) => peers.emitLiveFrame({ type: 'run-envelope', runId, frame }),
+      { clock: runtimeServices.clock.now },
+    );
+    const disposeEvents = attachRunEventFeed(runId, activeRun, runEventFeeds, {
+      now: runtimeServices.clock.now,
+      outcomeDetails: runOutcomeDetails,
+      onError: (cause) =>
+        diagnose({
+          level: 'error',
+          scope: 'event-feed',
+          message: `[bureau] Could not record a recovered external event for run "${runId}".`,
+          cause,
+        }),
+    });
+    activeRun.once('run.completed', (event) => {
+      const status = isFailureFinishReason(event.finishReason) ? 'error' : 'completed';
+      peers.persistTerminalSession(
+        () =>
+          peers.saveRunTerminalSession(
+            runId,
+            sessionId,
+            event.conversation,
+            {
+              lastRunId: runId,
+              lastRunStatus: status,
+              lastFinishReason: event.finishReason,
+              ...(status === 'error' ? { lastError: serializeUnknownError(event.error) } : {}),
+              ...runnerStateMetadata(runner, lastState),
+            },
+            agentName,
+            baseHistory,
+          ),
+        { runId, sessionId, status, spend: { agentName, owner, costEstimate: event.costEstimate } },
+      );
+    });
+    activeRun.once('run.aborted', (event) => {
+      peers.persistTerminalSession(
+        () =>
+          peers.saveRunTerminalSession(
+            runId,
+            sessionId,
+            event.conversation,
+            {
+              lastRunId: runId,
+              lastRunStatus: 'aborted',
+              lastFinishReason: 'aborted',
+              lastRunEndReason: runsStoppedByShutdown.has(activeRun)
+                ? SESSION_END_REASON_HOST_STOPPED
+                : null,
+              ...runnerStateMetadata(runner, lastState),
+            },
+            agentName,
+            baseHistory,
+          ),
+        {
+          runId,
+          sessionId,
+          status: 'aborted',
+          spend: { agentName, owner, costEstimate: event.costEstimate },
+        },
+      );
+    });
+    detachBestEffortPromise(
+      activeRun.result.finally(() => {
+        activeRuns.delete(activeRun);
+        peers.disposeRegisteredStreamListeners([disposeFrame, disposeEvents]);
+        peers.releaseTerminalRunReviewState(runId);
+        peers.abandonTerminalSessionRecord(runId);
+      }),
+    );
+
+    keepExternalTurnUntilRecorded(runner, externalTurn, activeRun, sessionId, runId);
+    store.register(activeRun, runId);
+    return 'recovered';
   }
 
   /** Resolves the session-bound agent before a run has claimed any durable state. */
@@ -1283,8 +1484,8 @@ export function createRunCreation<D extends AgentDefinitions>(
           assertRunCreationStillOpen(sessionId);
         }
         // COR-3134 — the turn of an external agent is the runner's, on the same run surface: it
-        // is never a workflow, so a restart fails it (the lease sweep settles it `owner-lost`)
-        // and never resends it; the runner resumes from the state its last turn left.
+        // is never a workflow. A runner that records a checkpoint may reattach to the same
+        // external turn. The lease sweep settles other abandoned turns without resending them.
         activeRun =
           externalRunner !== undefined
             ? createExternalRun(externalRunner, {
@@ -1695,7 +1896,7 @@ export function createRunCreation<D extends AgentDefinitions>(
           peers.abandonTerminalSessionRecord(runId);
           // A quietly settled run can stay `running` in the store. Only an abandoned one is
           // handled: a terminal event already left `running` before the result settled.
-          peers.settleAbandonedRun(sessionId, runId, activeRun);
+          settleIfAbandoned(sessionId, runId, activeRun);
         }),
       );
 
@@ -1949,5 +2150,5 @@ export function createRunCreation<D extends AgentDefinitions>(
     }
   }
 
-  return { createRunFromRequest, locateRunCreationReceipt };
+  return { createRunFromRequest, locateRunCreationReceipt, recoverExternalRun };
 }

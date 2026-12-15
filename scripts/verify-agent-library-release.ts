@@ -2,6 +2,7 @@ import { $ } from 'bun';
 import { appendFile, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { catalog } from '../package.json';
 import { verifyInstalledBureauSdk } from '../packages/bureau-sdk/scripts/verify-installed.ts';
@@ -1479,7 +1480,7 @@ try {
       process.chdir(workingDirectory);
     }
   } else if (library === 'codex-app-server') {
-    // The installed manifest names the root entry alone and needs nothing installed beside it.
+    // The installed manifest exposes the root entry and the two managed-server dependencies.
     const installed = join(consumer, 'node_modules', packageName);
     const manifest = (await Bun.file(join(installed, 'package.json')).json()) as Record<
       string,
@@ -1496,7 +1497,10 @@ try {
       engines.bun !== '>=1.4.0' ||
       'private' in manifest ||
       JSON.stringify(Object.keys(manifest['exports'] as object)) !== JSON.stringify(['.']) ||
-      Object.keys(Object(manifest['dependencies'])).length > 0 ||
+      !isDeepStrictEqual(manifest['dependencies'], {
+        'smol-toml': catalog['smol-toml'],
+        ws: catalog.ws,
+      }) ||
       Object.keys(Object(manifest['peerDependencies'])).length > 0
     ) {
       throw new Error(

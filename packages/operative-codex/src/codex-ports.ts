@@ -21,6 +21,8 @@ export interface CodexThreadPort {
 
 /** What the tool needs of `CodexAppServerClient`, so a test can stand in for the process. */
 export interface CodexClientPort {
+  /** The billing source selected by the host for this client, when known. */
+  readonly billing?: 'plan-token' | 'api-key';
   startThread(parameters?: ThreadStartParams): Promise<CodexThreadPort>;
   close(): Promise<void>;
 }

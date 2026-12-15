@@ -1367,3 +1367,148 @@ test.describe('COR-2886 phone Plugins', () => {
     await expect(detail(page, 'inspectors').getByRole('switch', { name: 'Enabled' })).toBeChecked();
   });
 });
+
+test.describe('Codex Setup', () => {
+  test('shows the pinned installation, then reflects the connected credential without a restart', async ({
+    page,
+  }) => {
+    let installedVersion: string | undefined;
+    let billing: 'api-key' | 'plan-token' | undefined;
+    let hasApiKey = false;
+    const finishInstall = Promise.withResolvers<void>();
+    const setup = () => ({
+      available: true,
+      release: '0.174.0',
+      installedVersion,
+      billing,
+      hasApiKey,
+      ...(billing === 'plan-token' ? { email: 'alex@example.test' } : {}),
+    });
+    await page.route('**/jsonrpc', async (route) => {
+      const body = route.request().postDataJSON() as { id: unknown; method: string } | null;
+      if (body?.method !== 'bureau.agents.list') return route.fallback();
+      return route.fulfill({
+        json: {
+          jsonrpc: '2.0',
+          id: body.id,
+          result: {
+            agents: [
+              {
+                name: 'assistant',
+                displayName: 'Assistant',
+                description: null,
+                definitionRevision: 1,
+                kind: 'file',
+                a2a: false,
+                media: null,
+                tools: ['codex:delegate'],
+              },
+            ],
+          },
+        },
+      });
+    });
+    await page.route('**/host/codex', (route) => route.fulfill({ json: setup() }));
+    await page.route('**/host/plugins', async (route) => {
+      const response = await route.fetch();
+      const snapshot = (await response.json()) as {
+        plugins: { descriptor: { name: string }; status: string }[];
+      };
+      const status =
+        installedVersion === '0.174.0' && billing !== undefined ? 'running' : 'needs-setup';
+      await route.fulfill({
+        response,
+        json: {
+          ...snapshot,
+          plugins: snapshot.plugins.map((plugin) =>
+            plugin.descriptor.name === 'codex' ? { ...plugin, status } : plugin,
+          ),
+        },
+      });
+    });
+    await page.route('**/host/codex/install', async (route) => {
+      await finishInstall.promise;
+      installedVersion = '0.174.0';
+      billing = 'plan-token';
+      return route.fulfill({ json: setup() });
+    });
+
+    await open(page, 'codex', 1280, E2E_BASE_URL);
+    const pane = detail(page, 'codex');
+    await expect(pane.getByText('Needs setup', { exact: true })).toBeVisible();
+    await expect(pane.getByText('Part of Interborough, loaded at startup')).toBeVisible();
+    await expect(pane.getByText('Codex 0.174.0 isn’t installed on this computer.')).toBeVisible();
+    await expect(row(page, 'codex')).toHaveAttribute('aria-current', 'true');
+    await expect(row(page, 'codex')).toBeInViewport({ ratio: 0.99 });
+    const settingsLink = pane.getByRole('link', { name: 'Open model settings' });
+    const installButton = pane.getByRole('button', { name: 'Install Codex' });
+    const credentialNote = pane.getByText('Sign in with ChatGPT or save an OpenAI API key.');
+    const desktop = await readBoxes(page, { action: settingsLink, note: credentialNote });
+    expect(desktop.action.x).toBeGreaterThan(desktop.note.x);
+    expect(desktop.action.y).toBeLessThan(desktop.note.y + desktop.note.height);
+    for (const width of [320, 375, 639]) {
+      await resizeAndSettle(page, { width, height: 900 });
+      const phone = await readBoxes(page, {
+        action: settingsLink,
+        install: installButton,
+        note: credentialNote,
+      });
+      expect(phone.action.y).toBeGreaterThanOrEqual(phone.note.y + phone.note.height);
+      expect(phone.action.x).toBeCloseTo(phone.note.x);
+      expect(phone.action.height).toBeGreaterThanOrEqual(44);
+      expect(phone.install.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(settingsLink).toHaveAttribute('data-cinder-hit-target', '44');
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await expect(row(page, 'codex')).toBeInViewport({ ratio: 0.99 });
+    await captureAtEveryWidth(page, 'codex-needs-setup');
+
+    installedVersion = '0.173.0';
+    await page.reload();
+    await expect(pane.getByText('Wrong version', { exact: true })).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-wrong-version');
+    await pane.getByRole('button', { name: 'Install Codex' }).click();
+    try {
+      const installing = pane.getByRole('button', { name: 'Installing…' });
+      await expect(installing).toBeDisabled();
+      await resizeAndSettle(page, { width: 375, height: 900 });
+      await expect(installing).toBeDisabled();
+      await captureAtEveryWidth(page, 'codex-installing', ROUTE, [1280, 768, 375], async () => {
+        await expect(installing).toBeDisabled();
+      });
+    } finally {
+      finishInstall.resolve();
+    }
+    await expect(pane.getByText('Needs setup', { exact: true })).toHaveCount(0);
+    await expect(pane.getByText('Installed', { exact: true })).toBeVisible();
+    await expect(pane.getByText('Set', { exact: true })).toBeVisible();
+    await expect(pane.getByText(/Runs on your ChatGPT plan, alex@example.test/)).toBeVisible();
+    await expect(pane.getByText('Assistant uses Codex.')).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-ready-with-plan');
+
+    hasApiKey = true;
+    await page.reload();
+    await expect(
+      pane.getByText('The saved API key is used only if you sign out.', { exact: false }),
+    ).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-ready');
+
+    billing = 'api-key';
+    await page.reload();
+    await expect(pane.getByText('Runs on your OpenAI API key.')).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-ready-with-key');
+  });
+
+  test('shows the deployment restriction and disables the Codex switch', async ({ page }) => {
+    await page.route('**/host/codex', (route) =>
+      route.fulfill({ json: { available: false, release: '0.174.0' } }),
+    );
+    await open(page, 'codex', 1280, E2E_BASE_URL);
+    const pane = detail(page, 'codex');
+    await expect(pane.getByText('Unavailable', { exact: true })).toBeVisible();
+    await expect(pane.getByRole('switch')).toBeDisabled();
+    await expect(pane.getByRole('heading', { name: 'Setup' })).toHaveCount(0);
+    await expect(pane.getByText(/Codex runs only where Interborough runs/)).toBeVisible();
+    await captureAtEveryWidth(page, 'codex-unavailable');
+  });
+});

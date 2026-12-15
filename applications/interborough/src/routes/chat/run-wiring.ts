@@ -77,6 +77,7 @@ import { getLastRun, getTask, listChildRuns, type TaskView } from '~/src/lib/bur
 import { acknowledgeEvent, readEvents } from './ag-ui-events.ts';
 import {
   FOLLOW_UP_METADATA_KEY,
+  hasLiveCodexChild,
   INPUTS_DELIVERED_EVENT_NAME,
   noteAnnouncementKey,
   noteAnnouncementOf,
@@ -676,7 +677,10 @@ function approvalDeadlinesOf(interrupts: readonly Interrupt[]): ApprovalDeadline
 /** The questions among `interrupts`, as the page shows them. */
 function humanRequestsOf(interrupts: readonly Interrupt[]): HumanRequest[] {
   return interrupts
-    .filter((interrupt) => interrupt.reason === 'human-wait')
+    .filter(
+      (interrupt) =>
+        interrupt.reason === 'human-wait' && !interrupt.id.startsWith('child-approval:'),
+    )
     .map((interrupt) => {
       const schema = answerSchemaOf(interrupt);
       return {
@@ -775,7 +779,7 @@ async function* parkApprovals(
     // away with it, so the end of the turn puts both on the page's rows. Changing a note to the
     // status it already has is no change, so an end that was stamped here is stamped again safely.
     const settled = announced.filter(
-      (announcement) => isNoteAnnouncement(announcement) && announcement.kind === 'child-settled',
+      (announcement) => isNoteAnnouncement(announcement) && announcement.kind !== 'note',
     );
     announced.splice(0, announced.length, ...new Set([...placed.unplaced, ...settled]));
     stamped();
@@ -863,7 +867,7 @@ function isNoteAnnouncement(announced: Announced): announced is NoteAnnouncement
 function isLiveChildAnnouncement(announced: Announced): announced is NoteAnnouncement {
   return (
     isNoteAnnouncement(announced) &&
-    (announced.kind === 'child-settled' || announced.note.kind === 'child-run')
+    (announced.kind !== 'note' || announced.note.kind === 'child-run')
   );
 }
 
@@ -1206,7 +1210,16 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
    */
   async function cancelRun(nativeRunId: string): Promise<boolean> {
     const encoded = encodeURIComponent(nativeRunId);
-    const accepted = await send(`${AG_UI_PATH}/runs/${encoded}/cancel`, { method: 'POST' }).then(
+    const announcements = unstamped;
+    const replay = assetRun?.id === nativeRunId ? assetRun.announcements : [];
+    const childAnnouncements = [...replay, ...announcements].filter(isLiveChildAnnouncement);
+    const live = withEventNotes(options.conversation(), childAnnouncements, {
+      anchorAnywhere: true,
+    });
+    const hasCodexChild = hasLiveCodexChild(live, nativeRunId);
+    const accepted = await send(`${AG_UI_PATH}/runs/${encoded}/cancel`, {
+      method: 'POST',
+    }).then(
       (response) => response.ok,
       () => false,
     );
@@ -1220,6 +1233,34 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       await Array.fromAsync(ended);
     } catch {
       // A run that is already over answers with an error event or none.
+    }
+    // The live stream can close before it delivers the child's outcome. Read the retained
+    // settlements so a child that finished just before its parent stopped keeps that outcome.
+    if (!accepted || !hasCodexChild) return accepted;
+
+    // The parent can settle while the tool is still closing its client. Allow that close to
+    // publish the child event, without waiting indefinitely if this process has lost the record.
+    for (const delay of [0, 200, 500, 1_000, 2_000, 4_000]) {
+      // poll-reason: fallback
+      if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      if (announcements !== unstamped || detached) break;
+      const retained: unknown = await send(`${AG_UI_PATH}/runs/${encoded}/child-settlements`)
+        .then((response) => (response.ok ? response.json() : undefined))
+        .catch(() => undefined);
+      if (!isRecord(retained) || !Array.isArray(retained['events'])) break;
+      if (announcements !== unstamped || detached) break;
+      for (const event of retained['events']) {
+        const note = noteAnnouncementOf(event, options.agentName());
+        if (note?.kind !== 'child-settled') continue;
+        rememberAnnouncement(replay, note);
+        rememberAnnouncement(announcements, note);
+      }
+      const current = options.conversation();
+      const updated = withEventNotes(current, announcements.filter(isLiveChildAnnouncement), {
+        anchorAnywhere: true,
+      });
+      if (updated !== current) options.onSnapshot?.(updated);
+      if (!hasLiveCodexChild(updated, nativeRunId)) break;
     }
     return accepted;
   }
@@ -1341,10 +1382,14 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         // ChatSession's controller can immediately write its pre-snapshot conversation back over
         // the note through its normal frame update path.
         if (liveChildAnnouncement !== undefined) {
-          const live = placeAnnouncements(options.conversation(), [liveChildAnnouncement], {
-            owns: (id) => !turnStartIds.has(id),
-            anchorAnywhere: true,
-          });
+          const live = placeAnnouncements(
+            options.conversation(),
+            announced.filter(isLiveChildAnnouncement),
+            {
+              owns: (id) => !turnStartIds.has(id),
+              anchorAnywhere: true,
+            },
+          );
           options.onSnapshot?.(live.conversation);
         }
       }

@@ -133,6 +133,45 @@ describe('createExternalActiveRun', () => {
     expect(rows.at(-1)?.content).toBe('two');
   });
 
+  it('announces a running native tool before it finishes and saves one correlated result', async () => {
+    const call = { id: 'native-command', name: 'codex:command', arguments: { command: 'pwd' } };
+    const announced = Promise.withResolvers<number>();
+    const finish = Promise.withResolvers<void>();
+    const run = createExternalActiveRun(
+      {
+        name: 'native',
+        async *runTurn() {
+          yield { type: 'tool-start', call };
+          await finish.promise;
+          yield { type: 'message', text: 'Checking the workspace.' };
+          yield { type: 'tool', call, outcome: 'success', output: '/workspace' };
+        },
+      },
+      { runId: 'native-run', message: 'go', conversation: conversationWithUserTurn('go') },
+    );
+    const starts: number[] = [];
+    const ends: number[] = [];
+    run.addEventListener('tools.executing', (event) => {
+      starts.push(event.step);
+      announced.resolve(event.step);
+    });
+    run.addEventListener('tools.executed', (event) => ends.push(event.step));
+
+    try {
+      expect(await announced.promise).toBe(1);
+      expect(ends).toEqual([]);
+    } finally {
+      finish.resolve();
+    }
+    const result = await run.result;
+    expect(starts).toEqual([1]);
+    expect(ends).toEqual([1]);
+    expect(result.steps.find((step) => step.step === 1)?.results[0]).toMatchObject({
+      callId: call.id,
+      content: '/workspace',
+    });
+  });
+
   it('records the generate response as the message text with no tool calls', async () => {
     const run = createExternalActiveRun(scriptedRunner([{ type: 'message', text: 'answer' }]), {
       runId: 'run-b',

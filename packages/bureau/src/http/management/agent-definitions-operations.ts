@@ -193,6 +193,7 @@ const problemSchema = z.object({
 const agentListingSchema = z.object({
   id: z.string(),
   source: z.enum(['code', 'file']),
+  runtime: z.literal('codex').optional(),
   /** `unavailable` is a code agent of a disabled plugin, listed read-only (COR-2009): it can be read and duplicated, never run. `disabled` is an agent a person disabled with `bureau.agents.disable` (COR-2429): it can be read, and runs nothing until `bureau.agents.enable`. */
   state: z.enum(['ready', 'invalid', 'unavailable', 'disabled']),
   name: z.string(),
@@ -471,6 +472,7 @@ function listingView(host: BureauAgentDefinitionsOperationHost, listing: AgentLi
   return {
     id: listing.id,
     source: listing.source,
+    ...(listing.runtime === undefined ? {} : { runtime: listing.runtime }),
     state: listing.state,
     name: listing.name,
     description: listing.description,

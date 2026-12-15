@@ -278,17 +278,23 @@ for (const decision of fileDecisions) {
     `a file change approval sends the handler decision ${decision}`,
     async (context) => {
       let seen: unknown;
+      let preview: unknown;
       const { answer } = await decided(
         context,
         {
-          fileChange: (params) => {
+          fileChange: (params, { fileChange }) => {
             seen = params;
+            preview = fileChange;
             return decision;
           },
         },
         'approve-file',
       );
       expect(seen).toMatchObject({ reason: 'write outside the workspace' });
+      expect(preview).toEqual({
+        fileCount: 1,
+        changes: [{ path: 'notes.txt', diff: '@@ -1 +1 @@\n-old\n+new' }],
+      });
       expect(answer).toEqual({ decision });
     },
   );

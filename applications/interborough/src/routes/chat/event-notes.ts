@@ -35,6 +35,7 @@ import { identifierPath } from '~/src/lib/identifier-paths.ts';
 export const MEMORY_WRITTEN_EVENT_NAME = 'bureau.memory-written';
 export const WAKEUP_SCHEDULED_EVENT_NAME = 'bureau.wakeup-scheduled';
 export const CHILD_RUN_STARTED_EVENT_NAME = 'bureau.child-run-started';
+const CHILD_RUN_PROGRESS_EVENT_NAME = 'bureau.child-run-progress';
 export const CHILD_RUN_SETTLED_EVENT_NAME = 'bureau.child-run-settled';
 /** What the Bureau says when a run's step took follow-ups the page sent (B06, row 18k); not a note. */
 export const INPUTS_DELIVERED_EVENT_NAME = 'bureau.inputs-delivered';
@@ -44,6 +45,10 @@ export const TOOL_GRANT_SETTLED_EVENT_NAME = 'bureau.tool-grant-settled';
 export const MEMORY_STORE_TOOL_NAME = 'memory_store';
 
 /** How a child run ended. */
+type ChildActivity = NonNullable<
+  Extract<MessageNoteInfo, { kind: 'child-run' }>['activity']
+>[number];
+
 type SettledStatus = Exclude<ChildRunStatus, 'running'>;
 
 /**
@@ -53,16 +58,30 @@ type SettledStatus = Exclude<ChildRunStatus, 'running'>;
 export type NoteAnnouncement =
   | { readonly kind: 'note'; readonly note: MessageNoteInfo; readonly anchor?: string | undefined }
   | {
+      readonly kind: 'child-progress';
+      readonly childRunId: string;
+      readonly item: ChildActivity;
+    }
+  | {
+      readonly kind: 'child-billing';
+      readonly childRunId: string;
+      readonly billing: 'plan-token' | 'api-key';
+      readonly startedAt: number;
+    }
+  | {
       readonly kind: 'child-settled';
       readonly childRunId: string;
       readonly status: SettledStatus;
+      readonly endedAt?: number;
     };
 
 /** What an announcement is remembered by, so a repeat of it replaces the first and never doubles. */
 export function noteAnnouncementKey(announcement: NoteAnnouncement): string {
   return announcement.kind === 'note'
     ? `note:${announcement.note.id}`
-    : `settled:${announcement.childRunId}`;
+    : announcement.kind === 'child-progress'
+      ? `progress:${announcement.childRunId}:${announcement.item.id}`
+      : `${announcement.kind}:${announcement.childRunId}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -133,18 +152,49 @@ export function noteAnnouncementOf(
     case CHILD_RUN_STARTED_EVENT_NAME: {
       const childRunId = text(value['childRunId']);
       const childAgent = text(value['childAgentName']);
+      const toolCallId = text(value['toolCallId']);
       if (childRunId === undefined || childAgent === undefined) return undefined;
+      // Delegation runs inside the parent’s durable tool call. The synthetic child ID
+      // identifies live activity and approvals but has no separate Bureau task page.
+      const runId =
+        childAgent === 'Codex' ? (text(value['parentRunId']) ?? childRunId) : childRunId;
       return {
         kind: 'note',
         note: {
           kind: 'child-run',
           id: `child:${childRunId}`,
           childRunId,
+          ...(toolCallId === undefined ? {} : { toolCallId }),
           agentName: childAgent,
           status: 'running',
-          href: runHref(childRunId),
+          href: runHref(runId),
         },
       };
+    }
+    case CHILD_RUN_PROGRESS_EVENT_NAME: {
+      const childRunId = text(value['childRunId']);
+      if (childRunId === undefined) return undefined;
+      const { billing, startedAt } = value;
+      if ((billing === 'plan-token' || billing === 'api-key') && isRepresentableTime(startedAt)) {
+        return { kind: 'child-billing', childRunId, billing, startedAt };
+      }
+      const itemId = text(value['itemId']);
+      const message = text(value['message']);
+      if (itemId === undefined || message === undefined) return undefined;
+      const { kind, running, detail, durationMs, added, removed } = value;
+      const item: ChildActivity = {
+        id: itemId,
+        text: message,
+        ...(kind === 'command' || kind === 'file' || kind === 'message' ? { kind } : {}),
+        ...(running === true ? { running } : {}),
+        ...(typeof detail === 'string' && detail.length > 0
+          ? { detail: detail.slice(0, 8000) }
+          : {}),
+        ...(count(durationMs) ? { durationMs } : {}),
+        ...(count(added) ? { added } : {}),
+        ...(count(removed) ? { removed } : {}),
+      };
+      return { kind: 'child-progress', childRunId, item };
     }
     case CHILD_RUN_SETTLED_EVENT_NAME: {
       const childRunId = text(value['childRunId']);
@@ -152,11 +202,21 @@ export function noteAnnouncementOf(
       if (childRunId === undefined || !isSettled(status)) {
         return undefined;
       }
-      return { kind: 'child-settled', childRunId, status };
+      const endedAt = event['timestamp'];
+      return {
+        kind: 'child-settled',
+        childRunId,
+        status,
+        ...(isRepresentableTime(endedAt) ? { endedAt } : {}),
+      };
     }
     default:
       return undefined;
   }
+}
+
+function count(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 function memoryNote(
@@ -317,25 +377,120 @@ function putNote(
   anchor: string | undefined,
   placement: Placement = {},
 ): ConversationHistory | undefined {
+  const callId = note.kind === 'child-run' ? note.toolCallId : undefined;
+  if (callId !== undefined) {
+    const toolRow = conversation.ids.find((id) => {
+      const row = conversation.messages[id];
+      return row?.role === 'tool-call' && row.toolCall?.id === callId;
+    });
+    return stampNote(conversation, note, toolRow);
+  }
   return stampNote(conversation, note, placementRowId(conversation, anchor, placement));
 }
 
-function settleChild(
+function updateChild(
   conversation: ConversationHistory,
-  childRunId: string,
-  status: SettledStatus,
+  announcement: Extract<
+    NoteAnnouncement,
+    { kind: 'child-settled' | 'child-progress' | 'child-billing' }
+  >,
 ): ConversationHistory | undefined {
-  const id = `child:${childRunId}`;
+  const id = `child:${announcement.childRunId}`;
   const rowId = rowHolding(conversation, id);
   const row = rowId === undefined ? undefined : conversation.messages[rowId];
   if (rowId === undefined || row === undefined) return undefined;
   return withNotes(
     conversation,
     rowId,
-    notesOf(row).map((note) =>
-      note.kind === 'child-run' && note.id === id ? { ...note, status } : note,
-    ),
+    notesOf(row).map((note) => {
+      if (note.kind !== 'child-run' || note.id !== id) return note;
+      if (announcement.kind === 'child-settled') {
+        const endedAt = announcement.endedAt ?? note.endedAt;
+        return {
+          ...note,
+          status: announcement.status,
+          ...(announcement.status === 'aborted' && note.activity !== undefined
+            ? {
+                activity: note.activity.map((item) =>
+                  item.kind === 'command' && item.running
+                    ? {
+                        ...item,
+                        running: false,
+                        text: item.text.replace(/^Running (.+)…$/, 'Stopped $1'),
+                      }
+                    : item,
+                ),
+              }
+            : {}),
+          ...(endedAt === undefined && note.startedAt === undefined
+            ? {}
+            : { endedAt: endedAt ?? Date.now() }),
+        };
+      }
+      if (announcement.kind === 'child-billing') {
+        const { billing, startedAt } = announcement;
+        return {
+          ...note,
+          billing,
+          startedAt,
+          ...(note.status === 'running' ? {} : { endedAt: note.endedAt ?? Date.now() }),
+        };
+      }
+      const activity = note.activity ?? [];
+      const { item } = announcement;
+      return {
+        ...note,
+        activity: activity.some((entry) => entry.id === item.id)
+          ? activity.map((entry) => (entry.id === item.id ? item : entry))
+          : [...activity, item].slice(-200),
+      };
+    }),
   );
+}
+
+/** Whether the given parent still has a live, in-process Codex delegation on screen. */
+export function hasLiveCodexChild(
+  conversation: ConversationHistory,
+  parentRunId?: string,
+): boolean {
+  const parentHref = parentRunId === undefined ? undefined : runHref(parentRunId);
+  return conversation.ids.some((id) => {
+    const row = conversation.messages[id];
+    return (
+      row !== undefined &&
+      notesOf(row).some(
+        (note) =>
+          note.kind === 'child-run' &&
+          note.agentName === 'Codex' &&
+          note.status === 'running' &&
+          (parentHref === undefined || note.href === parentHref),
+      )
+    );
+  });
+}
+
+/** Puts the current, owner-scoped reviews on the live card for the child that asked. */
+export function withChildReviewNotes(
+  conversation: ConversationHistory,
+  reviews: readonly { childRunId: string; subject: string; href: string }[],
+): ConversationHistory {
+  let current = conversation;
+  for (const review of reviews) {
+    const id = `child:${review.childRunId}`;
+    const rowId = rowHolding(current, id);
+    const row = rowId === undefined ? undefined : current.messages[rowId];
+    if (rowId === undefined || row === undefined) continue;
+    const notes = notesOf(row).map((note) =>
+      note.kind === 'child-run' &&
+      note.id === id &&
+      note.status === 'running' &&
+      note.review === undefined
+        ? { ...note, review: { subject: review.subject, href: review.href } }
+        : note,
+    );
+    current = withNotes(current, rowId, notes) ?? current;
+  }
+  return current;
 }
 
 /**
@@ -356,7 +511,7 @@ export function placeEventNotes(
     const next =
       announcement.kind === 'note'
         ? putNote(current, announcement.note, announcement.anchor, placement)
-        : settleChild(current, announcement.childRunId, announcement.status);
+        : updateChild(current, announcement);
     if (next === undefined) unplaced.push(announcement);
     else current = next;
   }
@@ -584,15 +739,19 @@ export function carryLiveNotes(
       const heldRow = holding === undefined ? undefined : current.messages[holding];
       const existing =
         heldRow === undefined ? undefined : notesOf(heldRow).find((entry) => entry.id === note.id);
-      // A live child can settle between two restores. Preserve that newer terminal state when a
-      // stale snapshot still describes the child as running; the next task read may otherwise
-      // overwrite the card immediately after the settlement callback.
-      if (
-        note.kind === 'child-run' &&
-        existing?.kind === 'child-run' &&
-        note.status === 'running' &&
-        existing.status !== 'running'
-      ) {
+      if (note.kind === 'child-run' && existing?.kind === 'child-run') {
+        // A live update already contains the newest fields. A later task summary can
+        // omit activity and billing, and a stale task summary can still say “running”.
+        const activity = new Map(
+          [...(note.activity ?? []), ...(existing.activity ?? [])].map((item) => [item.id, item]),
+        );
+        const merged = {
+          ...note,
+          ...existing,
+          status: existing.status === 'running' ? note.status : existing.status,
+          ...(activity.size === 0 ? {} : { activity: [...activity.values()] }),
+        };
+        current = stampNote(current, merged, holding ?? id) ?? current;
         continue;
       }
       current = stampNote(current, note, id) ?? current;

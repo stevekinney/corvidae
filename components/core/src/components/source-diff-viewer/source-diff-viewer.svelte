@@ -55,6 +55,7 @@
     expanded = $bindable(false),
     showAllLabel,
     lineNumbers = true,
+    wrap = true,
     headers = true,
     empty,
     class: className,
@@ -88,9 +89,9 @@
   // passed to `onAnnotationSelectionChange`.
   let lastEmittedSelection: SourceDiffAnnotationSelection | null = null;
 
-  // The inline variant previews the first changed lines only, so it reads the whole patch and
-  // picks those lines itself; every other form lets the parser stop at `maxLines`.
-  const preview = $derived(variant === 'inline' && !expanded);
+  // Preview variants count changed lines only. The default lets the parser stop at `maxLines`.
+  const compact = $derived(variant !== 'default');
+  const preview = $derived(compact && !expanded);
   const parsedPatch = $derived(
     parseUnifiedPatch(patch, {
       maxLines: expanded || preview ? Number.MAX_SAFE_INTEGER : maxLines,
@@ -124,7 +125,7 @@
     preview ? parsedPatch.totalLineCount > previewLines.length : parsedPatch.truncated,
   );
   const showAllText = $derived(
-    showAllLabel ?? (variant === 'inline' ? `Show all ${patchLineCount} lines` : 'Show all'),
+    showAllLabel ?? (compact ? `Show all ${patchLineCount} lines` : 'Show all'),
   );
   const hasPatchContent = $derived(parsedPatch.files.length > 0 || parsedPatch.totalLineCount > 0);
   const normalizedAriaLabelledBy = $derived(normalizeAriaLabel(nativeAriaLabelledBy));
@@ -391,7 +392,8 @@
   bind:this={rootElement}
   {...rest}
   class={classNames('cinder-source-diff-viewer', className)}
-  data-cinder-variant={variant === 'inline' ? 'inline' : undefined}
+  data-cinder-variant={compact ? variant : undefined}
+  data-cinder-line-wrap={wrap ? undefined : 'off'}
   role="region"
   aria-label={normalizedAriaLabel}
   aria-labelledby={normalizedAriaLabelledBy}
@@ -560,7 +562,7 @@
             : 'cinder-source-diff-viewer__show-all'}
           onclick={() => showAll()}
         >
-          {#if variant === 'inline'}
+          {#if compact}
             <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
           {/if}
           {showAllText}

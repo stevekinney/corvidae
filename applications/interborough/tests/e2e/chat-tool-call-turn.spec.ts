@@ -24,8 +24,10 @@ import {
   toolCallTurnMessages,
 } from '~/fixtures/tool-call-turn.ts';
 import { decisionPrimary } from './approval-primary.ts';
+import { deleteChats } from './chat-support.ts';
+import { CODEX_DELEGATION_AGENT, CODEX_REVIEW_COMMAND } from './codex-delegation-agent.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
-import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { E2E_BARRIER_URL, E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
@@ -394,4 +396,488 @@ test.describe('the shipped turn display is Chat’s one timeline (21a, 21b, 21c)
     await expect(rail(page).getByRole('list').first()).toBeAttached();
     expect(TOOL_CALL_TURN_CALLS).toBeGreaterThan(1);
   });
+});
+
+for (const width of [375, 1280]) {
+  test(`delegates to Codex and reviews its command from chat at ${width} pixels`, async ({
+    page,
+  }) => {
+    let thread: string | undefined;
+    const reviewPage = await page.context().newPage();
+    try {
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto(
+        `${E2E_BASE_URL}/chats/new?agent=${encodeURIComponent(CODEX_DELEGATION_AGENT)}`,
+      );
+      await page.getByRole('textbox').fill('Review the notes.');
+      await page.getByRole('textbox').press('Enter');
+      await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
+      thread = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1) ?? '');
+
+      const child = page
+        .locator('.chat-tool-call-group [data-kind="child-run"]')
+        .filter({ hasText: 'Codex' });
+      await expect(child.getByText('On your ChatGPT plan')).toBeVisible();
+      await expect(child.getByText('Waiting on you')).toBeVisible();
+      await expect(child.getByRole('link', { name: 'View run' })).toHaveAttribute(
+        'href',
+        /^\/runs\/run-/,
+      );
+      await child.getByText('Ran cat notes.txt → exit 0').click();
+      await expect(child.getByText('The fixture contains two notes.')).toBeVisible();
+      await child.getByText('Edited notes.txt').click();
+      await expect(child.getByText('+new', { exact: true })).toBeVisible();
+      const review = child.getByRole('link', { name: 'Review', exact: true });
+      await expect(review).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'codex delegation awaiting approval',
+        source: SOURCE,
+      });
+
+      const href = await review.getAttribute('href');
+      if (href === null) throw new Error('The child review has no address.');
+      await reviewPage.goto(new URL(href, E2E_BASE_URL).href);
+      await expect(
+        reviewPage.getByRole('heading', { name: `Run ${CODEX_REVIEW_COMMAND}?`, exact: true }),
+      ).toBeVisible();
+      await reviewPage.getByRole('button', { name: 'Deny', exact: true }).click();
+      await expect(child.getByText('Asked to change draft.txt')).toBeVisible();
+      const fileReview = await review.getAttribute('href');
+      if (fileReview === null) throw new Error('The file review has no address.');
+      await resizeAndSettle(reviewPage, { width, height: 900 });
+      await reviewPage.goto(new URL(fileReview, E2E_BASE_URL).href);
+      await expect(
+        reviewPage.getByRole('heading', { name: 'Change draft.txt?', exact: true }),
+      ).toBeVisible();
+      const patch = reviewPage.getByRole('region', { name: 'Changes to draft.txt' });
+      await expect(patch.getByText('Removed line 1: unreviewed draft')).toBeAttached();
+      await expect(patch.getByText('Added line 1: reviewed draft')).toBeAttached();
+      const risk = reviewPage.getByText('It wants to change 1 file in', { exact: false });
+      const boxes = await readBoxes(reviewPage, { risk, patch });
+      expect(boxes.risk.y + boxes.risk.height).toBeLessThan(boxes.patch.y);
+      await captureForDesignReview(reviewPage, {
+        route: '/reviews',
+        state: 'codex file change approval',
+        source: SOURCE,
+      });
+      await reviewPage.getByRole('button', { name: 'Deny', exact: true }).click();
+      await expect(child.getByText('Finished', { exact: true })).toBeVisible();
+      await expect(page.getByText(/"untrusted":/)).toHaveCount(0);
+      await expect(child.getByText('1 command, 1 file change')).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'codex delegation finished',
+        source: SOURCE,
+      });
+    } finally {
+      await reviewPage.close();
+      if (thread) await deleteChats([thread], E2E_BASE_URL);
+    }
+  });
+}
+
+for (const width of [375, 1280]) {
+  test(`uses a direct Codex agent in Chat at ${width} pixels`, async ({ page, request }) => {
+    const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
+    expect(prepared.ok()).toBe(true);
+    const { origin } = (await prepared.json()) as { origin: string };
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+
+    async function send(message: string) {
+      const composer = page.getByRole('textbox').last();
+      await composer.fill(message);
+      await composer.press('Enter');
+    }
+
+    const transcript = page.getByRole('log', { name: 'Messages' });
+    const stop = page.getByRole('button', { name: 'Stop generating' });
+    await send('approve-file');
+    await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
+    const approval = page.getByRole('alert').filter({ hasText: 'Change notes.txt?' });
+    const patch = approval.getByRole('region', { name: 'Changes to notes.txt' });
+    await expect(patch.getByText('Removed line 1: old')).toBeAttached();
+    await expect(patch.getByText('Added line 1: new')).toBeAttached();
+    await expect(patch).toHaveCSS('border-inline-start-width', '1px');
+    await expect(patch.locator('.cinder-source-diff-viewer__lines')).toHaveCSS(
+      'border-radius',
+      '0px',
+    );
+    await expect(patch.locator('[data-cinder-line-kind=addition]')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
+    await expect(approval.getByRole('link', { name: 'Review in deck' })).toHaveAttribute(
+      'href',
+      /\/reviews\?review=bureau(?:%3A|:)/,
+    );
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex file approval',
+      source: SOURCE,
+    });
+    await approval.getByRole('button', { name: 'Deny', exact: true }).click();
+    await expect(transcript.getByText('{"decision":"decline"}')).toBeVisible();
+
+    await expect(stop).toBeHidden();
+    await send('approve-command');
+    const commandApproval = page.getByRole('alert').filter({ hasText: 'Run rm -rf build?' });
+    await expect(
+      commandApproval.getByRole('checkbox', {
+        name: 'Allow rm for the rest of this chat',
+      }),
+    ).toBeVisible();
+    await expect(commandApproval.locator('time')).toHaveText(/just now|\d+ (?:sec|min)\.? ago/);
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex command approval',
+      source: SOURCE,
+    });
+    await commandApproval.getByRole('button', { name: 'Add note' }).click();
+    await commandApproval.getByRole('textbox', { name: 'Note' }).fill('Keep the existing build.');
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex approval with denial note',
+      source: SOURCE,
+    });
+    await commandApproval.getByRole('button', { name: 'Deny', exact: true }).click();
+    await expect(
+      transcript.getByText(
+        'steered:Approval denied. The operator’s reason: Keep the existing build.',
+      ),
+    ).toBeVisible();
+
+    await expect(stop).toBeHidden();
+    await send('approve-command');
+    await commandApproval
+      .getByRole('checkbox', { name: 'Allow rm for the rest of this chat' })
+      .check();
+    await commandApproval.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(transcript.getByText('{"decision":"acceptForSession"}')).toBeVisible();
+
+    await expect(stop).toBeHidden();
+    await send('run-command-slow');
+    const runningCommand = transcript.getByRole('button', { name: /^Running printf ready…/ });
+    try {
+      await expect(runningCommand.locator('[data-elapsed]')).toBeVisible();
+      const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+      const model = page.getByLabel('Model', { exact: true });
+      const sendButton = page.getByRole('button', { name: 'Send message', exact: true });
+      const runClock = page.locator('[data-chat-running]');
+      await expect(composer).toHaveAttribute('placeholder', 'Message Codex Chat Proof…');
+      await expect(sendButton).toBeVisible();
+      await expect(sendButton).toBeDisabled();
+      await expect(page.locator('[data-chat-composer-status="note"]')).toHaveText(
+        'A message sent now reaches Codex Chat Proof while it works.',
+      );
+      if (width === 375) {
+        for (const phoneWidth of [320, 375]) {
+          await resizeAndSettle(page, { width: phoneWidth, height: 900 });
+          await expect(runClock).toBeHidden();
+          const boxes = await readBoxes(page, { model, stop, send: sendButton });
+          const centerY = (box: typeof boxes.model) => box.y + box.height / 2;
+          expect(Math.abs(centerY(boxes.model) - centerY(boxes.stop))).toBeLessThan(1);
+          expect(Math.abs(centerY(boxes.stop) - centerY(boxes.send))).toBeLessThan(1);
+          expect(boxes.model.x).toBeLessThan(boxes.stop.x);
+          expect(boxes.stop.x).toBeLessThan(boxes.send.x);
+          const value = model.getByText('gpt-5', { exact: true });
+          await expect(value).toBeVisible();
+          expect(
+            await value.evaluate((element) => element.scrollWidth <= element.clientWidth),
+          ).toBe(true);
+        }
+      } else {
+        await expect(runClock).toContainText('Running');
+        await expect(runClock).toBeVisible();
+      }
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'direct codex command running',
+        source: SOURCE,
+        ready: async () => {
+          await runningCommand.scrollIntoViewIfNeeded();
+          await expect(runningCommand).toBeInViewport();
+        },
+      });
+    } finally {
+      const released = await request.post(`${E2E_BARRIER_URL}/codex-chat/release-command`);
+      expect(released.ok()).toBe(true);
+    }
+    const completedCommand = transcript.getByRole('button', { name: /Ran printf ready.*exit 0/ });
+    await expect(completedCommand).toContainText('3.0s');
+    const commandOutput = transcript.getByText('Fixture command output', { exact: true });
+    await expect(commandOutput).toBeHidden();
+    await completedCommand.click();
+    await expect(commandOutput).toBeVisible();
+    const startupRecovery = transcript.getByText(
+      'Check the command and working folder, then ask Codex to try again.',
+      { exact: true },
+    );
+    await expect(startupRecovery).toHaveCount(0);
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex command completed',
+      source: SOURCE,
+    });
+
+    await expect(stop).toBeHidden();
+    await send('fail-command');
+    const failedCommand = transcript.getByRole('button', {
+      name: /^Failed to run missing-command/,
+    });
+    await expect(failedCommand.locator('[data-status=failed]')).toBeVisible();
+    await expect(failedCommand).toHaveAccessibleName('Failed to run missing-command');
+    await expect(transcript.getByText('Executable not found', { exact: true })).toBeVisible();
+    await expect(startupRecovery).toBeVisible();
+    await expect(page.getByTestId('chat-header').getByText('Done', { exact: true })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex command failed to start',
+      source: SOURCE,
+    });
+
+    await expect(stop).toBeHidden();
+    await send('hold');
+    await expect(stop).toBeVisible();
+    await send('Use the latest notes.');
+    await expect(transcript.getByText('steered:Use the latest notes.')).toBeVisible();
+    await expect(transcript.getByText('Sent while Codex Chat Proof was working')).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex delivered follow-up',
+      source: SOURCE,
+    });
+
+    await expect(stop).toBeHidden();
+    await send('hold');
+    await stop.click();
+    const stopped = transcript.getByText('Stopped by you', { exact: true });
+    const retainedChanges = transcript.getByText(
+      'Changes Codex Chat Proof already made stay in the folder.',
+      { exact: true },
+    );
+    const continueTurn = transcript.getByRole('button', { name: 'Continue', exact: true });
+    await expect(stopped).toBeVisible();
+    await expect(retainedChanges).toBeVisible();
+    await expect(transcript.getByRole('button', { name: 'Discard', exact: true })).toHaveCount(0);
+    if (width === 1280) {
+      const { badge, action } = await readBoxes(page, { badge: stopped, action: continueTurn });
+      expect(action.x).toBeGreaterThan(badge.x + badge.width);
+      expect(Math.abs(action.y + action.height / 2 - badge.y - badge.height / 2)).toBeLessThan(1);
+    }
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'direct codex stopped',
+      source: SOURCE,
+      ready: async () => {
+        await retainedChanges.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+        await expect(retainedChanges).toBeInViewport({ ratio: 1 });
+        await expect(continueTurn).toBeInViewport({ ratio: 1 });
+      },
+    });
+    await continueTurn.click();
+    await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(transcript.getByText('steered:Use the latest notes.')).toBeVisible();
+    await expect(transcript.getByText('ready', { exact: true })).toBeVisible();
+  });
+}
+
+test('scrolls wide Codex command output and numbered file changes inside Chat on a phone', async ({
+  page,
+  request,
+}) => {
+  const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
+  expect(prepared.ok()).toBe(true);
+  const { origin } = (await prepared.json()) as { origin: string };
+  await resizeAndSettle(page, { width: 320, height: 900 });
+  await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+  const transcript = page.getByRole('log', { name: 'Messages' });
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  await composer.fill('run-command-wide');
+  await composer.press('Enter');
+  try {
+    await expect(transcript.getByRole('button', { name: /^Running printf ready…/ })).toBeVisible();
+  } finally {
+    const released = await request.post(`${E2E_BARRIER_URL}/codex-chat/release-command`);
+    expect(released.ok()).toBe(true);
+  }
+
+  const command = transcript.getByRole('button', { name: /^Ran printf ready/ });
+  const change = transcript.getByRole('button', { name: /^Edited wide-notes.txt/ });
+  await command.click();
+  await change.click();
+  const output = transcript.locator('.cinder-code-block__viewport');
+  const diff = transcript.getByRole('region', { name: 'Changes to wide-notes.txt' });
+  await expect(diff.locator('.cinder-source-diff-viewer__line-number')).toHaveCount(4);
+  await expect(diff.getByText(/^Removed line 1: old/)).toBeAttached();
+  await expect(diff.getByText(/^Added line 1: new/)).toBeAttached();
+
+  for (const width of [320, 375]) {
+    await resizeAndSettle(page, { width, height: 900 });
+    const dimensions = await output.evaluate((element) => {
+      const panel = element.closest<HTMLElement>('.weft-chat-codex-output');
+      if (!panel) throw new Error('Missing command output panel');
+      panel.scrollTop = 80;
+      return {
+        height: panel.clientHeight,
+        scrollTop: panel.scrollTop,
+        cap: parseFloat(getComputedStyle(document.documentElement).fontSize) * 16,
+      };
+    });
+    expect(dimensions.height).toBeLessThanOrEqual(dimensions.cap);
+    expect(dimensions.scrollTop).toBeGreaterThan(0);
+
+    for (const viewport of [output, diff]) {
+      await expect(viewport).toHaveAttribute('tabindex', '0');
+      expect(
+        await viewport.evaluate((element) => {
+          element.scrollLeft = 80;
+          return element.scrollLeft;
+        }),
+      ).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
+test('sends a message to Codex while a command approval is waiting', async ({ page, request }) => {
+  const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
+  expect(prepared.ok()).toBe(true);
+  const { origin } = (await prepared.json()) as { origin: string };
+  await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  await composer.fill('approve-command');
+  await composer.press('Enter');
+  const approval = page.getByRole('alert').filter({ hasText: 'Run rm -rf build?' });
+  await expect(approval).toBeVisible();
+  await composer.fill('Check the project notes first.');
+  await composer.press('Enter');
+  const transcript = page.getByRole('log', { name: 'Messages' });
+  await expect(
+    transcript.getByText('Check the project notes first.', { exact: true }),
+  ).toBeVisible();
+  await expect(approval).toBeVisible();
+  await approval.getByRole('button', { name: 'Deny', exact: true }).click();
+  await expect(transcript.getByText('steered:Check the project notes first.')).toBeVisible();
+});
+
+test('restores a waiting Codex approval in Chat and Reviews after restart', async ({
+  page,
+  request,
+}) => {
+  test.slow();
+  const endpoint = `${E2E_BARRIER_URL}/codex-chat/restartable`;
+  const prepared = await request.get(endpoint);
+  expect(prepared.ok()).toBe(true);
+  const { origin } = (await prepared.json()) as { origin: string };
+  await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+  const composer = page.getByRole('textbox').last();
+  await composer.fill('approve-command');
+  await composer.press('Enter');
+  await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
+  const chatUrl = page.url();
+  const approval = page.getByRole('alert').filter({ hasText: 'Run rm -rf build?' });
+  const reviewLink = approval.getByRole('link', { name: 'Review in deck' });
+  await expect(reviewLink).toBeVisible();
+  const reviewAddress = await reviewLink.getAttribute('href');
+  expect(reviewAddress).toMatch(/\/reviews\?review=bureau(?:%3A|:)/);
+
+  await page.goto('about:blank');
+  const restarted = await request.post(endpoint);
+  expect(restarted.ok()).toBe(true);
+  await page.goto(chatUrl);
+  await expect(approval).toBeVisible();
+  await expect(page.getByText('Answer below', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Waiting for approval', { exact: true })).toBeVisible();
+  await expect(reviewLink).toHaveAttribute('href', reviewAddress ?? '');
+  await captureForDesignReview(page, {
+    route: '/chats/:chat',
+    state: 'direct codex approval restored after restart',
+    source: SOURCE,
+  });
+  await reviewLink.click();
+  await expect(page).toHaveURL(/\/reviews\?review=/);
+  const review = page.getByRole('region', { name: 'Review' });
+  await expect(review.getByRole('heading', { name: 'Run rm -rf build?' })).toBeVisible();
+  await captureForDesignReview(page, {
+    route: '/reviews',
+    state: 'direct codex review restored after restart',
+    source: SOURCE,
+  });
+  await review.getByRole('button', { name: 'Deny', exact: true }).click();
+  await page.goto(chatUrl);
+  await expect(approval).toBeHidden();
+  const transcript = page.getByRole('log', { name: 'Messages' });
+  await expect(transcript.getByText('{"decision":"decline"}')).toBeVisible();
+  await expect(transcript.getByText(/Denied by you in Reviews/)).toBeVisible();
+  await captureForDesignReview(page, {
+    route: '/chats/:chat',
+    state: 'direct codex command denied in Reviews',
+    source: SOURCE,
+  });
+});
+
+test('reopens interrupted and idle Codex chats on the same thread', async ({ page, request }) => {
+  test.slow();
+  const endpoint = `${E2E_BARRIER_URL}/codex-chat/restartable`;
+  const prepared = await request.get(endpoint);
+  expect(prepared.ok()).toBe(true);
+  const { origin } = (await prepared.json()) as { origin: string };
+  await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  const transcript = page.getByRole('log', { name: 'Messages' });
+  const replies = transcript.getByText('ready', { exact: true });
+  const stop = page.getByRole('button', { name: 'Stop generating' });
+  const first = 'First turn before we close.';
+
+  async function send(text: string) {
+    await composer.fill(text);
+    await composer.press('Enter');
+  }
+
+  async function restart(chatUrl: string) {
+    await page.goto('about:blank');
+    const restarted = await request.post(endpoint);
+    expect(restarted.ok()).toBe(true);
+    await page.goto(chatUrl);
+  }
+
+  await send(first);
+  await expect(page).toHaveURL(/\/chats\/(?!new(?:$|\?))[^/?]+$/);
+  const chatUrl = page.url();
+  await expect(replies).toHaveCount(1);
+  await expect(stop).toBeHidden();
+  await send('hold');
+  await expect(stop).toBeVisible();
+
+  await restart(chatUrl);
+  const closed = transcript.getByText(
+    'Interborough closed while Codex Chat Proof was working. What it finished is kept.',
+    { exact: true },
+  );
+  await expect(closed).toBeVisible();
+  await expect(replies).toHaveCount(1);
+  await expect(composer).toBeVisible();
+  const chatRow = page
+    .getByRole('list', { name: 'Chats' })
+    .getByRole('listitem')
+    .filter({ hasText: first });
+  await expect(chatRow.getByText('Stopped', { exact: true })).toBeVisible();
+  await captureForDesignReview(page, {
+    route: '/chats/:chat',
+    state: 'direct Codex chat reopened after host stop',
+    source: SOURCE,
+  });
+  await transcript.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page).toHaveURL(chatUrl);
+  await expect(replies).toHaveCount(2);
+  await expect(stop).toBeHidden();
+  await expect(closed).toHaveCount(0);
+
+  await restart(chatUrl);
+  await expect(replies).toHaveCount(2);
+  await expect(closed).toHaveCount(0);
+  await expect(composer).toHaveAttribute('placeholder', 'Message Codex Chat Proof…');
 });

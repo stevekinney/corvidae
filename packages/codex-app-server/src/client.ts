@@ -1,10 +1,13 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { ModelListResponse } from './protocol/v2/ModelListResponse.ts';
 
 import {
   isCommandExecutionDecision,
   isFileChangeDecision,
+  pendingFileChanges,
+  type ApprovalContext,
   type CodexApprovalHandlers,
 } from './approvals.ts';
 import {
@@ -49,11 +52,14 @@ import type { ThreadResumeParams } from './protocol/v2/ThreadResumeParams.ts';
 import type { ThreadStartParams } from './protocol/v2/ThreadStartParams.ts';
 import { ServerProcess } from './server-process.ts';
 import { CodexThread, turnIdOf, type CodexThreadSession } from './thread.ts';
+import type { CodexTurn } from './turn.ts';
+import { connectUnixServer, type ServerTransport } from './unix-server-transport.ts';
 import { PINNED_CODEX_VERSION, compareVersions, versionFromUserAgent } from './version.ts';
 
 const DEFAULT_MAX_LINE_BYTES = 8 * 1024 * 1024;
 const DEFAULT_TERMINATION_GRACE_MILLISECONDS = 5_000;
 const STANDARD_ERROR_TAIL_LENGTH = 4096;
+const MAX_REATTACH_NOTIFICATIONS = 512;
 
 export interface CodexClientInfo {
   readonly name: string;
@@ -64,6 +70,8 @@ export interface CodexClientInfo {
 export interface CodexAppServerOptions {
   /** The Codex binary. It is looked up on the child's `PATH`, which is the caller's `environment`. */
   readonly executable?: string;
+  /** Connect to a running App Server over a private Unix socket instead of launching a child. */
+  readonly unixSocket?: string;
   /** Arguments placed before `app-server`, for a launcher that needs them. */
   readonly prefixArguments?: readonly string[];
   /** Arguments placed after `app-server`, such as `-c key=value` overrides. */
@@ -138,7 +146,7 @@ export interface CodexServerIdentity extends InitializeResponse {
 
 /** One `codex app-server` child, its connection, and the token it was started with. */
 interface Session {
-  readonly process: ServerProcess;
+  readonly process: ServerTransport;
   readonly connection: JsonRpcConnection;
   readonly redactor: Redactor | undefined;
   /** What the child wrote to standard error, already redacted, cut to its last 4096 characters. */
@@ -185,12 +193,16 @@ export class CodexAppServerClient {
   /** Redacts the token of every child that is running. */
   readonly #shield = new Shield();
   readonly #threads = new Map<string, CodexThread>();
+  readonly #reattaching = new Map<
+    string,
+    { notifications: ServerNotification[]; overflow: boolean }
+  >();
   /** Aborts, with the reason, when the client ends; it cuts short whatever a restart is waiting on. */
   readonly #lifetime = new AbortController();
   /** Every child process that is running, the current one and any a restart is starting or ending. */
-  readonly #processes = new Set<ServerProcess>();
+  readonly #processes = new Set<ServerTransport>();
   /** Children being spawned: the process is registered before the client has built a session on it. */
-  readonly #spawning = new Set<Promise<ServerProcess>>();
+  readonly #spawning = new Set<Promise<ServerTransport>>();
   #session!: Session;
   #closing: Promise<void> | undefined;
   #restarting: Promise<void> | undefined;
@@ -305,28 +317,36 @@ export class CodexAppServerClient {
     // Standard error is redacted as it arrives and only that text is kept, so cutting the tail
     // can never expose a piece of the token.
     const standardError = { tail: '' };
-    let serverProcess: ServerProcess;
+    let serverProcess: ServerTransport;
     // The child is registered the moment it spawns, before a session is built on it, so a close
     // that lands in between still ends it.
-    const starting = ServerProcess.start({
-      executable,
-      arguments: [
-        ...(this.#options.prefixArguments ?? []),
-        'app-server',
-        ...(this.#options.extraArguments ?? []),
-        ...(credential === undefined ? [] : credentialArguments(credential)),
-      ],
-      environment: this.#childEnvironment(token),
-      ...(this.#options.cwd === undefined ? {} : { cwd: this.#options.cwd }),
-      onStandardError: (text) => {
-        const safe = redactor === undefined ? text : redactor.push(text);
-        if (safe === '') return;
-        standardError.tail = (standardError.tail + safe).slice(-STANDARD_ERROR_TAIL_LENGTH);
-        this.#report({ kind: 'standard-error', text: safe });
-      },
-      terminationGraceMilliseconds:
-        this.#options.terminationGraceMilliseconds ?? DEFAULT_TERMINATION_GRACE_MILLISECONDS,
-    }).then((child) => {
+    const starting = (
+      this.#options.unixSocket !== undefined
+        ? connectUnixServer(this.#options.unixSocket, {
+            maxLineBytes: this.#options.maxLineBytes ?? DEFAULT_MAX_LINE_BYTES,
+            handshakeTimeout:
+              this.#options.requestTimeoutMilliseconds ?? DEFAULT_REQUEST_TIMEOUT_MILLISECONDS,
+          })
+        : ServerProcess.start({
+            executable,
+            arguments: [
+              ...(this.#options.prefixArguments ?? []),
+              'app-server',
+              ...(this.#options.extraArguments ?? []),
+              ...(credential === undefined ? [] : credentialArguments(credential)),
+            ],
+            environment: this.#childEnvironment(token),
+            ...(this.#options.cwd === undefined ? {} : { cwd: this.#options.cwd }),
+            onStandardError: (text) => {
+              const safe = redactor === undefined ? text : redactor.push(text);
+              if (safe === '') return;
+              standardError.tail = (standardError.tail + safe).slice(-STANDARD_ERROR_TAIL_LENGTH);
+              this.#report({ kind: 'standard-error', text: safe });
+            },
+            terminationGraceMilliseconds:
+              this.#options.terminationGraceMilliseconds ?? DEFAULT_TERMINATION_GRACE_MILLISECONDS,
+          })
+    ).then((child) => {
       this.#processes.add(child);
       return child;
     });
@@ -334,15 +354,24 @@ export class CodexAppServerClient {
     try {
       serverProcess = await starting;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      if (
+        this.#options.unixSocket === undefined &&
+        (error as NodeJS.ErrnoException).code === 'ENOENT'
+      ) {
         throw new CodexBinaryNotFoundError(executable, PINNED_CODEX_VERSION, { cause: error });
       }
-      throw new CodexStartError(`Could not start "${executable}".`, { cause: error });
+      throw new CodexStartError(
+        this.#options.unixSocket === undefined
+          ? `Could not start "${executable}".`
+          : 'Could not connect to the Codex App Server Unix socket.',
+        { cause: error },
+      );
     } finally {
       this.#spawning.delete(starting);
     }
     if (restarting) await this.#internals.afterRestartSpawn?.();
     let session: Session;
+    const fileChanges = pendingFileChanges();
     const connection = new JsonRpcConnection({
       input: serverProcess.input,
       output: serverProcess.output,
@@ -355,9 +384,12 @@ export class CodexAppServerClient {
       redactor: this.#shield,
       // A child that is not the current one has no thread to route to.
       onNotification: (notification) => {
-        if (session === this.#session) this.#route(notification);
+        if (session === this.#session) {
+          fileChanges.observe(notification);
+          this.#route(notification);
+        }
       },
-      onServerRequest: (request) => this.#answer(request),
+      onServerRequest: (request) => this.#answer(request, fileChanges),
       onClosed: (error) => this.#sessionClosed(session, error),
     });
     session = {
@@ -518,6 +550,14 @@ export class CodexAppServerClient {
     }
   }
 
+  /** One page of the models offered by this App Server for its credential. */
+  listModels(cursor?: string): Promise<ModelListResponse> {
+    return this.request<ModelListResponse>('model/list', {
+      cursor: cursor ?? null,
+      includeHidden: false,
+    });
+  }
+
   /** What Codex reports about the account it runs as. With a credential supplied, `account` is `null`. */
   readAccount(): Promise<GetAccountResponse> {
     return this.request<GetAccountResponse>('account/read', {});
@@ -543,6 +583,28 @@ export class CodexAppServerClient {
     return this.#adopt(
       await this.request<CodexThreadSession>('thread/resume', { ...parameters, threadId }, options),
     );
+  }
+
+  /** Rejoins an existing native turn if the App Server still has it running. Never starts a turn. */
+  async resumeActiveTurn(
+    threadId: string,
+    turnId: string,
+    options?: RequestOptions,
+  ): Promise<CodexTurn | undefined> {
+    if (this.#reattaching.has(threadId)) {
+      throw new Error('A client is already rejoining this Codex thread.');
+    }
+    const buffered = { notifications: [] as ServerNotification[], overflow: false };
+    this.#reattaching.set(threadId, buffered);
+    try {
+      const thread = await this.resumeThread(threadId, { excludeTurns: false }, options);
+      if (buffered.overflow) throw new Error('The Codex turn exceeded the reattach event limit.');
+      const turn = thread.activeTurn(turnId);
+      if (turn !== undefined) for (const event of buffered.notifications) thread.route(event);
+      return turn;
+    } finally {
+      this.#reattaching.delete(threadId);
+    }
   }
 
   async forkThread(
@@ -713,9 +775,23 @@ export class CodexAppServerClient {
       this.#report({ kind: 'unhandled-notification', method });
       return;
     }
+    if (method === 'serverRequest/resolved' && isRecord(params)) {
+      const id = params['requestId'];
+      if (typeof id === 'string' || typeof id === 'number') this.#approvals.resolved?.(id);
+      return;
+    }
     const threadId = isRecord(params) ? params['threadId'] : undefined;
     if (typeof threadId !== 'string') {
       this.#report({ kind: 'unhandled-notification', method });
+      return;
+    }
+    const buffered = this.#reattaching.get(threadId);
+    if (buffered !== undefined) {
+      if (buffered.notifications.length < MAX_REATTACH_NOTIFICATIONS) {
+        buffered.notifications.push(notification as ServerNotification);
+      } else {
+        buffered.overflow = true;
+      }
       return;
     }
     const outcome = this.#threads.get(threadId)?.route(notification as ServerNotification);
@@ -729,7 +805,10 @@ export class CodexAppServerClient {
     }
   }
 
-  async #answer(request: IncomingRequest): Promise<RequestOutcome> {
+  async #answer(
+    request: IncomingRequest,
+    fileChanges: ReturnType<typeof pendingFileChanges>,
+  ): Promise<RequestOutcome> {
     const { method, params, id } = request;
     if (method === 'item/commandExecution/requestApproval') {
       return this.#decide(
@@ -737,11 +816,15 @@ export class CodexAppServerClient {
         this.#approvals.commandExecution,
         isCommandExecutionDecision,
         params,
-        id,
+        { requestId: id },
       );
     }
     if (method === 'item/fileChange/requestApproval') {
-      return this.#decide(method, this.#approvals.fileChange, isFileChangeDecision, params, id);
+      const fileChange = fileChanges.forRequest(params);
+      return this.#decide(method, this.#approvals.fileChange, isFileChangeDecision, params, {
+        requestId: id,
+        ...(fileChange === undefined ? {} : { fileChange }),
+      });
     }
     this.#report({ kind: 'unsupported-server-request', method });
     return { error: { code: -32601, message: `Method not found: ${method}` } };
@@ -750,17 +833,16 @@ export class CodexAppServerClient {
   async #decide<Params, Decision>(
     method: string,
     handler:
-      | ((params: Params, context: { requestId: string | number }) => Decision | Promise<Decision>)
-      | undefined,
+      ((params: Params, context: ApprovalContext) => Decision | Promise<Decision>) | undefined,
     isDecision: (value: unknown) => boolean,
     params: unknown,
-    requestId: string | number,
+    context: ApprovalContext,
   ): Promise<RequestOutcome> {
     const declined: RequestOutcome = { result: { decision: 'decline' } };
     if (handler === undefined) return declined;
     let decision: unknown;
     try {
-      decision = await handler(params as Params, { requestId });
+      decision = await handler(params as Params, context);
     } catch (error) {
       this.#report({
         kind: 'approval-handler-failed',

@@ -581,6 +581,7 @@ async function releaseHelperChatHeldByPlugin({ host, runtime }: SessionContext):
         conversationHistory: conversation.current,
         metadata: { [SESSION_OWNER_METADATA_KEY]: ANONYMOUS_LOCAL_OWNER },
         runs: [],
+        runtime,
       }),
     );
   } finally {

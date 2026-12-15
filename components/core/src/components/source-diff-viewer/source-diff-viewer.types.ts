@@ -151,9 +151,9 @@ export type SourceDiffViewerRef = {
  * footer that reads "Showing 6 of 64 changed lines" beside a Show all action. `inline` has no
  * frame: it previews the first changed lines as bare added and removed rows, with a Show all link
  * and a chevron under them, for a diff that is one value among others, such as a patch in a
- * payload.
+ * payload. `flat` keeps the same preview behavior with a leading hairline and transparent rows.
  */
-export type SourceDiffViewerVariant = 'default' | 'inline';
+export type SourceDiffViewerVariant = 'default' | 'inline' | 'flat';
 
 /** The number of lines a patch adds and removes, as read by `countPatchChanges`. */
 export type SourceDiffChangeCounts = {
@@ -170,12 +170,12 @@ export type SourceDiffViewerProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'
   ariaLabel?: string;
   /**
    * Maximum number of diff rows to render before truncating. When the patch is longer, a Show all
-   * action under the rows renders the rest in place. In the `inline` variant the limit counts
+   * action under the rows renders the rest in place. In the `inline` and `flat` variants the limit counts
    * changed lines only, and the first ones are all that shows until Show all.
    */
   maxLines?: number;
   /**
-   * How the diff is framed: `default` or `inline`.
+   * How the diff is framed: `default`, `inline` or `flat`.
    * @default "default"
    */
   variant?: SourceDiffViewerVariant;
@@ -187,11 +187,16 @@ export type SourceDiffViewerProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'
   expanded?: boolean;
   /**
    * Label of the action that renders the rest of a truncated patch. It reads "Show all" in the
-   * `default` variant and "Show all 9 lines" (the number of lines in the patch) in `inline`.
+   * `default` variant and "Show all 9 lines" (the number of lines in the patch) in the preview variants.
    */
   showAllLabel?: string;
   /** Whether old and new line-number gutters are rendered. */
   lineNumbers?: boolean;
+  /**
+   * Whether long lines wrap. Set to false to scroll long lines horizontally inside the diff.
+   * @default true
+   */
+  wrap?: boolean;
   /**
    * Whether each file's header (its path) and each hunk's header (its line ranges) are drawn. Turn
    * them off for a change to one thing that has no file, such as an agent's instructions, where the

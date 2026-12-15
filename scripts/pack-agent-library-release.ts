@@ -313,7 +313,8 @@ function rewriteModules(code: string, source: string): string {
         (resolved.endsWith('.svelte') ? '' : '.js');
       target = path.startsWith('../') ? path : './' + path;
     } else if (
-      !isBuiltin(specifier) &&
+      // Bun recognizes `ws` as built in, but the same package still needs it on Node.
+      (!isBuiltin(specifier) || declaredDependencies.has(specifier)) &&
       !((library === 'bungalow' || library === 'operative') && specifier === 'bun:test')
     ) {
       const name = specifier

@@ -295,6 +295,13 @@ export class AgentEditorState {
   readonly #writtenEffort: Effort | null;
 
   name = $state('');
+  codex = $state(false);
+  codexFolder = $state('');
+  codexModel = $state('');
+  codexApproval = $state<'commands-and-file-changes' | 'commands-only'>(
+    'commands-and-file-changes',
+  );
+  codexFolderRejected = $state(false);
   description = $state('');
   #model = $state('');
   /**
@@ -420,6 +427,12 @@ export class AgentEditorState {
       this.#model = '';
       return;
     }
+    if (definition.codex != null) {
+      this.codex = true;
+      this.codexFolder = definition.codex.workingDirectory;
+      this.codexModel = definition.model;
+      this.codexApproval = definition.codex.approvals ?? 'commands-and-file-changes';
+    }
     this.name = definition.name;
     this.description = definition.description ?? '';
     // A copy of an agent that names no model (a scripted one) starts on the first model offered.
@@ -467,6 +480,10 @@ export class AgentEditorState {
   withCatalog(catalog: AgentCatalog, context: ModelContext = {}): AgentEditorState {
     const next = new AgentEditorState('create', catalog, undefined, context);
     next.name = this.name;
+    next.codex = this.codex;
+    next.codexFolder = this.codexFolder;
+    next.codexModel = this.codexModel;
+    next.codexApproval = this.codexApproval;
     next.#typedIdentifier = this.#typedIdentifier;
     next.description = this.description;
     next.instructions = this.instructions;
@@ -604,7 +621,14 @@ export class AgentEditorState {
 
   /** Why the model cannot be saved, in words, or `''`: a form with no model cannot (row 42m). */
   get modelError(): string {
-    return this.model === '' ? AGENT_EDITOR_COPY.newAgent.modelRequired : '';
+    const model = this.codex ? (this.codexModel ?? '') : this.model;
+    return model === '' ? AGENT_EDITOR_COPY.newAgent.modelRequired : '';
+  }
+
+  get codexFolderError(): string {
+    return (this.#attempted && this.codexFolder.trim() === '') || this.codexFolderRejected
+      ? 'Choose a folder that exists on this computer.'
+      : '';
   }
 
   /**
@@ -650,6 +674,10 @@ export class AgentEditorState {
     if (!follows && (this.identifierError !== '' || this.identifier === '')) {
       return FIELD_IDS.identifier;
     }
+    if (this.codex) {
+      if (this.modelError !== '') return FIELD_IDS.model;
+      return this.codexFolderError === '' ? undefined : 'agent-codex-folder';
+    }
     if (!this.hasModels || this.modelError !== '' || this.modelRefused) return FIELD_IDS.model;
     if (this.effortError !== '') return FIELD_IDS.effort;
     const limits = this.limitErrors;
@@ -663,7 +691,9 @@ export class AgentEditorState {
       name: this.name,
       identifier: this.#typedIdentifier ?? '',
       description: this.description,
-      model: `${this.model}\n${this.effort}`,
+      model: this.codex
+        ? JSON.stringify(['codex', this.codexModel, this.codexFolder, this.codexApproval])
+        : `${this.model}\n${this.effort}`,
       instructions: this.instructions,
       references: this.referencesKept.join('\n'),
       tools: JSON.stringify([
@@ -841,6 +871,9 @@ export class AgentEditorState {
     // See `firstProblem`: a saved agent's form cannot fix its model, effort or limits, so it does
     // not hold the save back for them. The Bureau refuses what it cannot use and says why.
     if (this.mode === 'edit') return this.nameError === '';
+    if (this.codex) {
+      return this.modelError === '' && this.codexFolderError === '' && this.#identifierIsValid();
+    }
     if (!this.hasModels || this.model === '') return false;
     if (this.effortError !== '' || Object.keys(this.limitErrors).length > 0) return false;
     return this.identifier !== '' && this.#identifierIsValid();
@@ -944,6 +977,17 @@ export class AgentEditorState {
   /** The definition to try: the form's fields without `references`, which `bureau.agents.try` refuses. */
   toTryDefinition(): AgentDefinitionInput {
     const name = this.name.trim();
+    if (this.codex) {
+      return {
+        ...(name === '' ? {} : { name }),
+        description: this.description.trim() === '' ? null : this.description,
+        model: this.codexModel ?? '',
+        tools: [],
+        card: this.card,
+        instructions: this.instructions,
+        codex: { workingDirectory: this.codexFolder.trim(), approvals: this.codexApproval },
+      };
+    }
     const offered = this.toolChoices.map((tool) => tool.name);
     const chosen = offered.filter((tool) => this.tools.includes(tool));
     const approvals = this.#approvalsFor(chosen);

@@ -27,6 +27,7 @@ import { classifyAssistantText } from '../utilities/message-narration.ts';
 export type DateItem = {
   type: 'date';
   date: Date;
+  firstMessageId: string;
 };
 
 /** Message item in the message list */
@@ -207,7 +208,7 @@ export function buildMessagesWithDateSeparators(
         const dateKey = messageDate.toDateString();
 
         if (dateKey !== lastDate) {
-          result.push({ type: 'date', date: messageDate });
+          result.push({ type: 'date', date: messageDate, firstMessageId: message.id });
           lastDate = dateKey;
         }
       }
@@ -458,7 +459,8 @@ function canGroupToolCall(
 export function chatRenderRowKey(row: ChatRenderRow): string {
   switch (row.type) {
     case 'date':
-      return `date-${row.date.toISOString()}`;
+      // Local drafts and host messages can straddle midnight on different clocks.
+      return `date-${row.firstMessageId}`;
     case 'message':
       return `msg-${row.message.id}`;
     case 'unread-divider':

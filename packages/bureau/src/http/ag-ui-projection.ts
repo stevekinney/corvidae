@@ -60,6 +60,7 @@ import {
   ASSET_PART_EVENT_NAME,
   type AssetPartAnnouncement,
   type AssetPartReference,
+  CHILD_RUN_PROGRESS_EVENT_NAME,
   CHILD_RUN_SETTLED_EVENT_NAME,
   CHILD_RUN_STARTED_EVENT_NAME,
   type ChildRunSettledAnnouncement,
@@ -110,6 +111,7 @@ export const RECORDED = {
   humanWaitParked: 'multiagent.human-wait.parked',
   wakeupScheduled: 'schedule.wakeup',
   childStarted: 'multiagent.child-workflow.started',
+  childProgress: 'multiagent.child-workflow.progress',
   childCompleted: 'multiagent.child-workflow.completed',
   childFailed: 'multiagent.child-workflow.failed',
   childAborted: 'multiagent.child-workflow.aborted',
@@ -126,6 +128,25 @@ type ToolResultDetail = Record<string, unknown> & { callId?: string; toolCallId?
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+/** The public settlement detail shared by live and retained run activity. */
+export function childRunSettlementOf(
+  name: string,
+  detail: unknown,
+): ChildRunSettledAnnouncement | undefined {
+  const childRunId = textOf(record(detail)['childRunId']);
+  if (childRunId === undefined) return undefined;
+  switch (name) {
+    case RECORDED.childCompleted:
+      return { childRunId, status: 'completed' };
+    case RECORDED.childFailed:
+      return { childRunId, status: 'failed' };
+    case RECORDED.childAborted:
+      return { childRunId, status: 'aborted' };
+    default:
+      return undefined;
+  }
 }
 
 function stepOf(detail: Record<string, unknown>): number | undefined {
@@ -317,12 +338,25 @@ export class RunProjector {
         return { events: this.announceWakeup(data) };
       case RECORDED.childStarted:
         return { events: this.announceChildStarted(data) };
+      case RECORDED.childProgress:
+        return { events: this.announceChildProgress(data) };
       case RECORDED.childCompleted:
-        return { events: this.announceChildSettled(data, 'completed') };
       case RECORDED.childFailed:
-        return { events: this.announceChildSettled(data, 'failed') };
-      case RECORDED.childAborted:
-        return { events: this.announceChildSettled(data, 'aborted') };
+      case RECORDED.childAborted: {
+        const value = childRunSettlementOf(name, data);
+        return {
+          events:
+            value === undefined
+              ? []
+              : [
+                  this.liveOnly({
+                    type: EventType.CUSTOM,
+                    name: CHILD_RUN_SETTLED_EVENT_NAME,
+                    value,
+                  }),
+                ],
+        };
+      }
       case RECORDED.runTripwire:
         this.tripwire = true;
         return { events: [] };
@@ -561,6 +595,7 @@ export class RunProjector {
     const parentRunId = textOf(data['parentRunId']);
     const childRunId = textOf(data['childRunId']);
     const childAgentName = textOf(data['childAgentName']);
+    const toolCallId = textOf(data['toolCallId']);
     if (parentRunId === undefined || childRunId === undefined || childAgentName === undefined) {
       return [];
     }
@@ -569,18 +604,46 @@ export class RunProjector {
       childRunId,
       childAgentName,
       durable: data['durable'] === true,
+      ...(toolCallId === undefined ? {} : { toolCallId }),
     };
     return [this.liveOnly({ type: EventType.CUSTOM, name: CHILD_RUN_STARTED_EVENT_NAME, value })];
   }
 
-  private announceChildSettled(
-    data: Record<string, unknown>,
-    status: ChildRunSettledAnnouncement['status'],
-  ): Event[] {
+  private announceChildProgress(data: Record<string, unknown>): Event[] {
     const childRunId = textOf(data['childRunId']);
+    const progress = record(data['progress']);
+    const message = textOf(progress['message']);
+    const checkpoint = record(progress['checkpoint']);
+    const itemId = textOf(checkpoint['id']);
+    const { kind, running, durationMs, detail, added, removed, billing, startedAt } = checkpoint;
     if (childRunId === undefined) return [];
-    const value: ChildRunSettledAnnouncement = { childRunId, status };
-    return [this.liveOnly({ type: EventType.CUSTOM, name: CHILD_RUN_SETTLED_EVENT_NAME, value })];
+    if ((billing === 'plan-token' || billing === 'api-key') && typeof startedAt === 'number') {
+      return [
+        this.liveOnly({
+          type: EventType.CUSTOM,
+          name: CHILD_RUN_PROGRESS_EVENT_NAME,
+          value: { childRunId, billing, startedAt },
+        }),
+      ];
+    }
+    if (message === undefined || itemId === undefined) return [];
+    return [
+      this.liveOnly({
+        type: EventType.CUSTOM,
+        name: CHILD_RUN_PROGRESS_EVENT_NAME,
+        value: {
+          childRunId,
+          itemId,
+          message,
+          kind,
+          running,
+          durationMs,
+          detail,
+          added,
+          removed,
+        },
+      }),
+    ];
   }
 
   private announceCalls(step: number | undefined, calls: ToolCallDetail[]): Event[] {

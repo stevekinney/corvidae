@@ -171,7 +171,7 @@
   const rows = $derived(
     pairs.map((pair, index) => {
       const presentation = describeToolCall?.(pair);
-      const facts = toolCallHost?.facts?.(pair.call.id);
+      const facts = toolCallHost?.facts?.(pair.call.id, pair);
       const questionAnswered = questionStore?.answers.has(pair.call.id) ?? false;
       // The host may say a question still waits (its result looks like a plain success); once the
       // person has answered it here, it is answered, as for any other question.
@@ -227,6 +227,8 @@
         // A call the host opens in a panel of its own, beside the conversation, in place of in its row.
         inspects: facts?.inspect === true && toolCallHost?.onInspect !== undefined,
         startedAt: facts?.startedAt,
+        inlineDuration: facts?.inlineDuration === true,
+        inlineOutput: facts?.inlineOutput === true,
         duration,
         icon: presentation ? toolActivityIcon(presentation.kind, active) : undefined,
       };
@@ -238,7 +240,9 @@
   // tool and the host words them the same way; only a call that succeeded can fold, so a failure,
   // a denial or a call waiting on a person always keeps its own row.
   function repeatKey(row: TimelineRow): string | undefined {
-    return row.status === 'succeeded' ? `${row.pair.call.name}\u0000${row.prose ?? ''}` : undefined;
+    return row.status === 'succeeded' && !row.inlineOutput
+      ? `${row.pair.call.name}\u0000${row.prose ?? ''}`
+      : undefined;
   }
   // A line the agent said between steps ends a run of identical calls: the calls on either side of
   // it are not consecutive, so they never fold across it. The list is the steps and the lines in
@@ -757,7 +761,7 @@
               >{words.stepPosition(runningPosition, pairs.length)}</span
             >
           {/if}
-          {#if runningElapsed !== undefined}
+          {#if runningElapsed !== undefined && !(groupOpen && runningRow.inlineDuration)}
             <span class="chat-tool-call-summary-duration" data-elapsed
               >{formatToolCallElapsed(runningElapsed)}</span
             >
@@ -781,7 +785,7 @@
           {#if restrained && !groupOpen && foldedStatus}
             <Badge variant="neutral" size="sm">{foldedStatus}</Badge>
           {/if}
-          {#if summaryDuration && !(rollupLine && groupOpen)}
+          {#if summaryDuration && !(groupOpen && (rollupLine || (timedRows.length === 1 && timedRows[0]?.inlineDuration)))}
             <span class="chat-tool-call-summary-duration"
               >{whollyRepeatedSummary ? repeatedSummaryDuration : summaryDuration}</span
             >
@@ -870,6 +874,7 @@
             aria-controls={row.inspects ? undefined : row.detailsId}
             aria-pressed={row.inspects ? toolCallHost?.inspectedId === row.pair.call.id : undefined}
             data-cinder-tool-call-row={row.pair.call.id}
+            data-inline-duration={row.inlineDuration || undefined}
             onclick={() =>
               row.inspects
                 ? toolCallHost?.onInspect?.(row.pair.call.id)
@@ -907,7 +912,9 @@
                 {/if}
               {/if}
               <span class="chat-tool-call-result">
-                {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
+                {#if row.resultLine && row.resultHref === undefined && (row.status !== 'failed' || row.inlineOutput)}
+                  {`→ ${row.resultLine}`}
+                {/if}
               </span>
             {/snippet}
             {@render statusIcon(row.status, row.active)}
@@ -927,12 +934,18 @@
             {/if}
             <!-- The only timed step of an open group: the header says its time, the row does not.
                  A step still waiting has run for no time to say. -->
-            {#if isShownDuration(row.duration) && row.key !== rowTimedByHeader && !(restrained && waitingStatuses.has(row.status))}
+            {#if row.inlineDuration && runningRow === row && runningElapsed !== undefined}
+              <span class="chat-tool-call-duration" data-elapsed
+                >{formatToolCallElapsed(runningElapsed)}</span
+              >
+            {:else if isShownDuration(row.duration) && (row.inlineDuration || row.key !== rowTimedByHeader) && !(restrained && waitingStatuses.has(row.status))}
               <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
             {/if}
           </button>
           <div id={row.detailsId} class="chat-tool-call-details" hidden={!open}>
-            {#if open}
+            {#if open && row.inlineOutput && toolCallHost?.panel !== undefined}
+              {@render toolCallHost.panel(row.pair)}
+            {:else if open}
               <!-- A call the host opens in a panel shows its input there: the row keeps only
                    what went wrong, so the input is not drawn twice. -->
               {#if !row.inspects}
@@ -948,7 +961,7 @@
               >{row.resultLine ?? row.resultHref}</a
             >
           {/if}
-          {#if toolCallHost?.panel !== undefined && row.status === 'succeeded'}
+          {#if toolCallHost?.panel !== undefined && row.status === 'succeeded' && !row.inlineOutput}
             {@render toolCallHost.panel(row.pair)}
           {/if}
         {/if}
@@ -1472,6 +1485,10 @@
   .chat-tool-call-duration {
     margin-inline-start: var(--cinder-space-3);
     color: var(--cinder-text-muted);
+  }
+
+  .chat-tool-call-row[data-inline-duration='true'] .chat-tool-call-duration {
+    margin-inline-start: auto;
   }
 
   /* A restrained row keeps its words, its answer, its badge and its time together, not at the far

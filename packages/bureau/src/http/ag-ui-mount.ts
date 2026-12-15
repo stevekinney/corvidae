@@ -15,6 +15,7 @@ import {
  * | `POST <p>/agents/<name>/run`    | `RunAgentInput` | An event stream. `resume` absent or empty starts a run; `resume` present resumes one. | A start is admitted or refused `THREAD_BUSY` from durable state alone, the same in every process. A resume of a human wait another process holds is delivered through `reviews.resolve` (fenced by the review's decision record), and its stream is the peer stream: the snapshot (holding the answer), the run's status, then the run's next interrupt or its outcome. |
  * | `GET <p>/threads/<threadId>/run`| none            | A stream attached to the thread's most recent root run, while it is live, parked on a human wait, or settled with a tool approval pending. Otherwise a one-event `RUN_NOT_FOUND` stream. | The thread's run is the session's `lastRunId`, attachable while the session says `running` and its durable run is unsettled, or while the session holds an unexpired approval for it. The peer stream (`ag-ui-peer-stream.ts`): `RUN_STARTED`, `MESSAGES_SNAPSHOT`, a `STATE_SNAPSHOT` with the durable run's status, then the run's outcome after a second `MESSAGES_SNAPSHOT`, or its interrupt. No step, tool, or text-delta event. |
  * | `GET <p>/runs/<runId>`          | none            | The same, for that run by native id, or a child run's stream by its own id. | The same, for a run whose durable record exists and whose session (from the durable run's input) says it is attachable. Its owner of record is the one the session recorded for it. |
+ * | `GET <p>/runs/<runId>/child-settlements` | none | JSON `{ events }` with retained child terminal events only. | Not found if this process holds no run detail. |
  * | `GET <p>/threads/<threadId>/messages` | none      | JSON `{ threadId, messages }`: the thread's conversation as AG-UI messages, whether or not a run is going. A thread the caller may not read is a `NotFound` fault, as a missing one is. | The same: it reads only the session. |
  * | `POST <p>/runs/<runId>/cancel`  | none            | JSON `{ runId, status }`; a `NotFound` fault otherwise. | The cancellation goes through `tasks.cancel`, committed to the durable run, which publishes `aborted` to the session once: `aborting` when it commits, the settled run's own `completed`, `aborted` or `error` when it had already ended, and `NotFound` for a run with no durable record. |
  *
@@ -99,6 +100,7 @@ import {
 import { releaseQuietly } from './ag-ui-lease.ts';
 import { createThreadAdmission, holdsPendingApproval } from './ag-ui-thread-admission.ts';
 import { settledOutcomeOf } from './ag-ui-peer-stream.ts';
+import { childRunSettlementOf } from './ag-ui-projection.ts';
 import { createResume } from './ag-ui-resume.ts';
 import { type OwnedSession, ownedSession, runIsOwnedBy } from './ag-ui-session-owner.ts';
 import { singleEventResponse } from './ag-ui-sink.ts';
@@ -108,7 +110,7 @@ import {
   errorEvent,
   openRunStream,
 } from './ag-ui-stream.ts';
-import type { AgUiErrorCode } from './ag-ui-vocabulary.ts';
+import { CHILD_RUN_SETTLED_EVENT_NAME, type AgUiErrorCode } from './ag-ui-vocabulary.ts';
 import { type AgUiA2uiDeclaration, a2uiDeclarationOf } from './ag-ui-surface-source.ts';
 import { ownerOfPrincipal, type OwnerAccessPredicate } from './owner-predicate.ts';
 import { createAgUiLiveFeedRegistry } from './ag-ui-live-feed.ts';
@@ -563,6 +565,26 @@ export function createAgUiMount(
     });
   }
 
+  async function readChildSettlements(runId: string, principal: Principal): Promise<Response> {
+    const owner = await authorization.ownerOf({ kind: 'run', id: runId });
+    if (owner === undefined || !may(principal, owner, 'bureau.tasks:read')) {
+      return notFound('run', runId);
+    }
+    const run = bureau.tasks.detail(runId);
+    if (run === undefined) return notFound('run', runId);
+    return json(
+      {
+        events: run.events.flatMap(({ event, detail, timestamp }) => {
+          const value = childRunSettlementOf(event, detail);
+          return value === undefined
+            ? []
+            : [{ type: 'CUSTOM', name: CHILD_RUN_SETTLED_EVENT_NAME, timestamp, value }];
+        }),
+      },
+      200,
+    );
+  }
+
   async function cancel(runId: string, principal: Principal): Promise<Response> {
     const owner = await authorization.ownerOf({ kind: 'run', id: runId });
     if (owner === undefined || !may(principal, owner, 'bureau.tasks:write')) {
@@ -1001,6 +1023,10 @@ export function createAgUiMount(
     if (segments.length === 3 && first === 'runs' && third === 'cancel') {
       if (method !== 'POST') return json({ code: 'MethodNotAllowed', message: 'Use POST' }, 405);
       return cancel(second!, principal);
+    }
+    if (segments.length === 3 && first === 'runs' && third === 'child-settlements') {
+      if (method !== 'GET') return json({ code: 'MethodNotAllowed', message: 'Use GET' }, 405);
+      return readChildSettlements(second!, principal);
     }
     return json({ code: 'NotFound', message: 'No such route' }, 404);
   }

@@ -68,16 +68,20 @@ export type SharedAgeMillisecondsAgentName_3e6ceabe = {
     | 'canceled'
     | 'superseded';
 };
-export type SharedAgeMillisecondsAgentName_d3ffea95 = {
+export type SharedAgeMillisecondsAgentName_42ea9a76 = {
   readonly ageMilliseconds: number;
   readonly agentName?: string;
   readonly child?: {
     readonly action: 'command' | 'file-change';
+    readonly changes?: ReadonlyArray<{ readonly diff: string; readonly path: string }>;
     readonly childRunId: string;
     readonly command?: string;
     readonly cwd?: string;
+    readonly fileCount?: number;
     readonly protocol: string;
     readonly reason?: string;
+    readonly rememberScope?:
+      { readonly kind: 'command'; readonly program: string } | { readonly kind: 'file-change' };
   };
   readonly id: string;
   readonly inputSchema?: Record<string, unknown>;

@@ -72,7 +72,20 @@ export function reviewTitle(review: ListedReview): string {
       summary: declaredSummary(review.approval.action.message, review.approval.reason),
     });
   }
-  if (review.kind === 'human-wait') return review.prompt ?? REVIEWS_COPY.questionFallback;
+  if (review.kind === 'human-wait') {
+    if (review.child?.protocol === 'codex') {
+      if (review.child.action === 'command') return `Run ${review.child.command ?? 'a command'}?`;
+      const files = review.child.changes ?? [];
+      const count = review.child.fileCount ?? files.length;
+      if (count === 1) return `Change ${files[0]?.path ?? 'a file'}?`;
+      if (count > 1) {
+        const folder = review.child.cwd === undefined ? '' : ` in ${review.child.cwd}`;
+        return `Change ${count} files${folder}?`;
+      }
+      return 'Change files?';
+    }
+    return review.prompt ?? REVIEWS_COPY.questionFallback;
+  }
   return draftTitle(review.artifact) ?? review.reviewType;
 }
 
@@ -101,7 +114,11 @@ export function reviewLineTwo(
     review.approval.action.irreversible === true;
   return {
     kind: reviewKindLabel(review),
-    ...(agentName === undefined ? {} : { from: REVIEWS_COPY.fromAgent(agentName) }),
+    ...(review.kind === 'human-wait' && review.child?.protocol === 'codex'
+      ? { from: 'Codex' }
+      : agentName === undefined
+        ? {}
+        : { from: REVIEWS_COPY.fromAgent(agentName) }),
     // Only a review still waiting says so: a decided one has nothing left to undo (row 25x).
     ...(irreversible ? { risk: REVIEWS_COPY.cantBeUndone } : {}),
   };
@@ -110,7 +127,12 @@ export function reviewLineTwo(
 /** The label of what kind of review it is. */
 export function reviewKindLabel(review: ListedReview): string {
   if (review.kind === 'tool-approval') return REVIEWS_COPY.toolApproval;
-  if (review.kind === 'human-wait') return REVIEWS_COPY.humanWait;
+  if (review.kind === 'human-wait') {
+    if (review.child?.protocol === 'codex') {
+      return review.child.action === 'command' ? 'Command approval' : 'File change approval';
+    }
+    return REVIEWS_COPY.humanWait;
+  }
   return REVIEWS_COPY.workflowReview;
 }
 
@@ -128,7 +150,7 @@ export function resolutionLabel(review: ListedReview): string {
     return decision === undefined ? REVIEWS_COPY.decided.closed : ENGINE_DECISION_LABELS[decision];
   }
   if (review.status === 'pending') return REVIEWS_COPY.decided.waiting;
-  if (review.kind === 'human-wait') {
+  if (review.kind === 'human-wait' && review.child?.protocol !== 'codex') {
     return review.status === 'approved'
       ? REVIEWS_COPY.decided.answered
       : REVIEWS_COPY.decided.closed;

@@ -396,6 +396,7 @@ export interface AgentListing {
   /** A code agent's map key, or a file agent's filename without `.md`. */
   readonly id: string;
   readonly source: 'code' | 'file';
+  readonly runtime?: 'codex';
   /**
    * `ready` runs; `invalid` is a file that cannot be used (see `problem`); `unavailable` is a code
    * agent of a disabled plugin (COR-2009), listed read-only so it can be read and duplicated, never
@@ -932,6 +933,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     return {
       id: entry.id,
       source: 'file',
+      ...(entry.definition?.codex === undefined ? {} : { runtime: 'codex' }),
       state: ready ? 'ready' : 'invalid',
       name: entry.definition?.name ?? entry.id,
       description: entry.definition?.description ?? null,

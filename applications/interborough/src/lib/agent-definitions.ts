@@ -98,7 +98,15 @@ export function guardrailEntriesFor(
   return ids.map((id) => configured.get(id) ?? id);
 }
 
+const codexDefinitionSchema = z.object({
+  workingDirectory: z.string(),
+  approvals: z.enum(['commands-and-file-changes', 'commands-only']).optional(),
+});
+
+type CodexDefinition = z.infer<typeof codexDefinitionSchema>;
+
 const definitionSchema = z.object({
+  codex: codexDefinitionSchema.nullish(),
   name: z.string(),
   description: z.string().nullable(),
   model: z.string(),
@@ -494,6 +502,7 @@ export type AgentWriteResult = BureauOutput<'bureau.agents.definitions.create'>;
  * `undefined`.
  */
 export type AgentDefinitionInput = {
+  readonly codex?: CodexDefinition;
   readonly name?: string;
   readonly description: string | null;
   readonly model: string;
@@ -637,6 +646,7 @@ export async function listAgentReferences(id: string, options?: Options): Promis
 const listingSchema = z.object({
   id: z.string(),
   source: z.enum(['code', 'file']),
+  runtime: z.literal('codex').optional(),
   /** `unavailable` is a code agent of a disabled plugin, `disabled` an agent a person disabled (COR-2429). */
   state: z.enum(['ready', 'invalid', 'unavailable', 'disabled']),
   unavailable: unavailableSchema,

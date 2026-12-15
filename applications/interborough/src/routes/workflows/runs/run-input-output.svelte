@@ -9,6 +9,7 @@
    * holds has its input and result here, and a run of a workflow file the engine does not hold has
    * the Bureau's record of its trigger, result and error.
    */
+  import { chatgptRunFailureTitle } from '~/src/lib/chatgpt-run-failure.ts';
   import { Alert, Button, Markdown, Section, Stack, VisuallyHidden } from '@lostgradient/cinder';
   import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { createQuery } from '@tanstack/svelte-query';
@@ -86,7 +87,9 @@
   const errorStack = $derived(workflow?.errorStack ?? '');
   // Why a run only the Bureau holds failed, in one line of its own words; empty when it said
   // nothing that reads, so no heading is drawn over nothing.
-  const bureauFailure = $derived(task?.statusMessage ? oneLine(task.statusMessage) : '');
+  const bureauFailure = $derived(
+    task?.statusMessage ? oneLine(chatgptRunFailureTitle(task.statusMessage)) : '',
+  );
   const scheduled = $derived(task !== undefined && isScheduleFire(task));
   // A goal's attempt was started by its goal with the goal's prompt, in a session no person chats
   // in: its message is the goal's, never "From you" and never "Sent in the chat".

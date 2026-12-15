@@ -1,5 +1,5 @@
 import type { ThreadItem } from '@lostgradient/codex-app-server';
-import type { ExternalTurnEvent } from '@lostgradient/operative';
+import type { ExternalTurnEvent, JSONValue } from '@lostgradient/operative';
 
 /** The most characters one progress message holds. */
 const PROGRESS_MESSAGE_LIMIT = 500;
@@ -55,27 +55,42 @@ export function progressMessageOf(item: ThreadItem): string {
   const summary = summarizeItem(item);
   if ('command' in summary) {
     const outcome = summary.exitCode === null ? summary.status : `exit ${summary.exitCode}`;
-    return clip(`Ran ${summary.command} (${outcome})`, PROGRESS_MESSAGE_LIMIT);
+    return clip(`Ran ${summary.command} → ${outcome}`, PROGRESS_MESSAGE_LIMIT);
   }
   if ('paths' in summary) {
-    return clip(`Changed ${summary.paths.join(', ')} (${summary.status})`, PROGRESS_MESSAGE_LIMIT);
+    const verb = summary.status === 'completed' ? 'Edited' : 'Couldn’t edit';
+    return clip(`${verb} ${summary.paths.join(', ')}`, PROGRESS_MESSAGE_LIMIT);
   }
   if (item.type === 'agentMessage') return clip(item.text, PROGRESS_MESSAGE_LIMIT);
   return clip(`Completed ${summary.type}`, PROGRESS_MESSAGE_LIMIT);
 }
 
-/** Projects completed command output and patches into the host's existing tool transcript. */
-export function sessionToolOf(
+function sessionCommandCall(item: Extract<ThreadItem, { type: 'commandExecution' }>) {
+  return {
+    id: item.id,
+    name: 'codex:command',
+    arguments: { command: item.command, directory: item.cwd },
+  };
+}
+
+/** Announces a native command on the same tool row that will carry its output. */
+export function sessionToolStartOf(
   item: ThreadItem,
-): Extract<ExternalTurnEvent, { type: 'tool' }> | undefined {
+): Extract<ExternalTurnEvent, { type: 'tool-start' }> | undefined {
+  if (item.type !== 'commandExecution' || item.status !== 'inProgress') return undefined;
+  return { type: 'tool-start', call: sessionCommandCall(item) };
+}
+
+/** Projects completed command output and patches into the host's existing tool transcript. */
+export function sessionToolOf(item: ThreadItem):
+  | (Omit<Extract<ExternalTurnEvent, { type: 'tool' }>, 'output'> & {
+      readonly output: Record<string, JSONValue>;
+    })
+  | undefined {
   if (item.type === 'commandExecution') {
     return {
       type: 'tool',
-      call: {
-        id: item.id,
-        name: 'codex:command',
-        arguments: { command: item.command, directory: item.cwd },
-      },
+      call: sessionCommandCall(item),
       outcome:
         item.status === 'completed' && (item.exitCode === 0 || item.exitCode === null)
           ? 'success'
@@ -108,4 +123,39 @@ export function sessionToolOf(
       status: item.status,
     },
   };
+}
+
+/** Bounded activity for the person watching the child, outside the model's tool result. */
+export function progressCheckpointOf(item: ThreadItem, running = false) {
+  switch (item.type) {
+    case 'commandExecution':
+      return {
+        id: item.id,
+        kind: 'command',
+        running,
+        durationMs: running ? undefined : (item.durationMs ?? undefined),
+        detail:
+          running || item.aggregatedOutput === null ? undefined : clip(item.aggregatedOutput, 8000),
+      };
+    case 'fileChange': {
+      const diff = item.changes
+        .map(
+          (change) => `--- ${change.path}
+${change.diff}`,
+        )
+        .join('\n');
+      const lines = item.changes.flatMap((change) => change.diff.split('\n'));
+      return {
+        id: item.id,
+        kind: 'file',
+        detail: clip(diff, 8000),
+        added: lines.filter((line) => line.startsWith('+') && !line.startsWith('+++ ')).length,
+        removed: lines.filter((line) => line.startsWith('-') && !line.startsWith('--- ')).length,
+      };
+    }
+    case 'agentMessage':
+      return { id: item.id, kind: 'message' };
+    default:
+      return { id: item.id };
+  }
 }

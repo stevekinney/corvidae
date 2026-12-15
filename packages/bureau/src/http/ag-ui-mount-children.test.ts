@@ -117,6 +117,38 @@ async function withParentAndChild<T>(
 }
 
 describe('child runs', () => {
+  it('returns a retained child settlement to the parent owner after the stream ends', async () => {
+    await withParentAndChild(async ({ bureau, handler, parent, parentRunId, childId, script }) => {
+      script.release('child-hold');
+      await bureau.children.wait({ parentRunId, childRunId: childId });
+      await waitUntil(() => {
+        const task = bureau.tasks.detail(parentRunId);
+        return (
+          task?.events.some((event) => event.event === 'multiagent.child-workflow.completed') ??
+          false
+        );
+      });
+      script.release('hold');
+      await parent.rest();
+
+      const url = `http://localhost/ag-ui/runs/${parentRunId}/child-settlements`;
+      const owner = await handler(new Request(url, { headers: as('alice-key') }));
+      const stranger = await handler(new Request(url, { headers: as('bob-key') }));
+      expect(owner.status).toBe(200);
+      expect(await owner.json()).toEqual({
+        events: [
+          {
+            type: EventType.CUSTOM,
+            name: 'bureau.child-run-settled',
+            timestamp: expect.any(Number),
+            value: { childRunId: childId, status: 'completed' },
+          },
+        ],
+      });
+      expect(stranger.status).toBe(404);
+    });
+  });
+
   it('are attachable by their owner, and the stream names the parent', async () => {
     await withParentAndChild(async ({ bureau, handler, parentRunId, childId, script }) => {
       const attached = new FrameReader(await handler(attachRunRequest(childId, as('alice-key'))));
