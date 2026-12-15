@@ -1241,6 +1241,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     // The parent can settle while the tool is still closing its client. Allow that close to
     // publish the child event, without waiting indefinitely if this process has lost the record.
     for (const delay of [0, 200, 500, 1_000, 2_000, 4_000]) {
+      // poll-reason: fallback
       if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
       if (announcements !== unstamped || detached) break;
       const retained: unknown = await send(`${AG_UI_PATH}/runs/${encoded}/child-settlements`)

@@ -39,12 +39,26 @@
         ? `${child.fileCount} files`
         : undefined,
   );
+  const question = $derived(
+    child?.action === 'file-change' && (child.fileCount ?? 0) > 1
+      ? `Change ${changeTarget}?`
+      : reviewTitle(review),
+  );
   const facts = $derived.by((): DescriptionListItem[] => {
-    if (child?.action === 'file-change' && child.fileCount === 1 && child.changes?.[0]) {
-      const file = child.changes[0];
-      const { added, removed } = countPatchChanges(file.diff);
+    if (child?.action === 'file-change' && changeTarget !== undefined && changes?.length) {
+      const { added, removed } = changes.reduce(
+        (total, file) => {
+          const counts = countPatchChanges(file.diff);
+          return { added: total.added + counts.added, removed: total.removed + counts.removed };
+        },
+        { added: 0, removed: 0 },
+      );
       return [
-        { id: 'file', term: 'File', definition: { type: 'code', value: file.path } },
+        {
+          id: 'file',
+          term: 'File',
+          definition: child.fileCount === 1 ? { type: 'code', value: changeTarget } : changeTarget,
+        },
         { id: 'change', term: 'Change', definition: `${added} added, ${removed} removed` },
       ];
     }
@@ -115,7 +129,7 @@
           })}
         </time>
       </p>
-      <h3 class="codex-review-question">{reviewTitle(review)}</h3>
+      <h3 class="codex-review-question">{question}</h3>
       {#if facts.length > 0}<DescriptionList variant="two-column" sideBySide items={facts} />{/if}
       {#if child?.action === 'file-change'}
         <CodexFileChangePreview changes={child.changes} fileCount={child.fileCount} inline />
