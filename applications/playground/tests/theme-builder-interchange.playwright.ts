@@ -309,6 +309,8 @@ test.describe('clipboard', () => {
     const dialog = await openExport(page);
     await dialog.getByRole('button', { name: /^Copy .*\.validation-report\.json$/ }).click();
     await expect(dialog.getByTestId('export-status')).toContainText('Copied');
+    // The report is far down the list; its confirmation is still where the person is looking.
+    await expect(dialog.getByTestId('export-status')).toBeInViewport();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(JSON.parse(text).format).toBe('com.lostgradient.cinder.theme-report');
   });

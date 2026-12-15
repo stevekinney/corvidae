@@ -82,8 +82,6 @@
       Every file is made from the revision checked below. Editing the draft afterwards does not
       change it; reopen Export to check the new revision.
     </p>
-    <p class="export__status" role="status" data-testid="export-status">{status}</p>
-
     {#if checking || plan === null || snapshot === null}
       <p>Checking…</p>
     {:else}
@@ -195,6 +193,9 @@ import './{artifact.files[0].filename}';</code
     {/if}
   </div>
   {#snippet footer()}
+    <!-- In the footer, a copy or download pressed far down the list is confirmed in view, and a
+         message of any length moves none of the formats. -->
+    <p class="export__status" role="status" data-testid="export-status">{status}</p>
     <Button label="Close" variant="secondary" onclick={onClose} />
   {/snippet}
 </Modal>
@@ -231,10 +232,9 @@ import './{artifact.files[0].filename}';</code
     font-size: var(--cinder-text-sm);
     overflow-wrap: anywhere;
   }
-  /* A copy or download message names its file and can take two lines; holding that room keeps
-     every format below it, and the button just pressed, from moving. */
   .export__status {
-    min-block-size: 3em;
+    flex: 1 1 12rem;
+    margin: 0;
     line-height: 1.5;
   }
   .export__list,
