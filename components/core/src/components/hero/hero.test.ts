@@ -41,7 +41,8 @@ describe('Hero', () => {
     const second = render(Hero, { title: 'Pricing', headingLevel: 2 });
     expect(second.container.querySelector('h2')).not.toBeNull();
     cleanup();
-    const untyped = render(Hero, { title: 'Pricing', headingLevel: 7 });
+    // Parsed JSON is untyped, as a JavaScript or schema-driven caller's props are.
+    const untyped = render(Hero, JSON.parse('{ "title": "Pricing", "headingLevel": 7 }'));
     expect(untyped.container.querySelector('h1')).not.toBeNull();
     expect(untyped.container.querySelector('h7')).toBeNull();
   });
