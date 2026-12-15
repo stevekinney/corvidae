@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,7 +27,7 @@ import {
   resolveEditorStylesheetUrl,
   type ComponentSource,
 } from './component-sources.ts';
-import { discoverComponents } from './discover.ts';
+import { discoverComponents, discoverExamples } from './discover.ts';
 
 describe('EDITOR_COMPONENT_SOURCE.componentStylesheetUrl', () => {
   it.each(['diff-review', 'diff-review-comments', 'review-editor'])(
@@ -165,6 +165,30 @@ describe('resolveEditorStylesheetUrl', () => {
       expect(resolveEditorStylesheetUrl(componentsRoot, 'absent-editor')).toBeNull();
     } finally {
       rmSync(componentsRoot, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('a Cinder page links only its own dependency closure', () => {
+  it('links the sidecars of the button page, never the full component list', async () => {
+    const urls = documentationExampleStylesheetUrls(
+      CINDER_COMPONENT_SOURCE,
+      'button',
+      await discoverExamples('button'),
+    );
+
+    // Every sidecar stylesheet the source tree holds, as the regression would load them all.
+    const everySidecar = readdirSync(CINDER_COMPONENT_SOURCE.componentsRoot).filter((name) =>
+      existsSync(join(CINDER_COMPONENT_SOURCE.componentsRoot, name, `${name}.css`)),
+    );
+
+    expect(everySidecar.length).toBeGreaterThan(urls.length);
+    expect(urls).not.toContain('/components/carousel/carousel.css');
+    // The page links each sidecar once, and only sidecars of components that exist.
+    expect(new Set(urls).size).toBe(urls.length);
+    for (const url of urls) {
+      const name = /^\/components\/([^/]+)\/\1\.css$/u.exec(url)?.[1];
+      expect(everySidecar).toContain(name as string);
     }
   });
 });
