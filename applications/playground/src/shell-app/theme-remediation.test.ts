@@ -106,7 +106,7 @@ describe('determinism and pinned Culori fixtures', () => {
     expect(first.gamut).toBe('srgb');
     expect(first.algorithmVersion).toBe(REMEDIATION_ALGORITHM_VERSION);
     expect(REMEDIATION_ALGORITHM_VERSION).toBe(
-      'foreground-oklch-remediation/1+oklch-chroma-grid-101/1',
+      'foreground-oklch-remediation/2+oklch-chroma-grid-101/1',
     );
     const canvas = first.results.find((result) => result.pairingId === 'text:default:canvas');
     // The neutral status background still determines the candidate. The white light canvas of
@@ -163,12 +163,25 @@ describe('the lightness grid and tie-breaking', () => {
       }
     }
     const key = (value: number) => Math.round(Math.abs(value - original.l) * 1e9);
+    // The color first: the largest chroma step, then the smallest |ΔL|, then the lower lightness.
     const best = passing.toSorted(
-      (a, b) => key(a.l) - key(b.l) || b.step - a.step || a.l - b.l,
+      (a, b) => b.step - a.step || key(a.l) - key(b.l) || a.l - b.l,
     )[0]!;
     expect(result.candidate.l).toBe(Math.round(best.l * 1e5) / 1e5);
     expect(result.candidate.c).toBe(best.c);
     expect(result.chromaStep).toBe(best.step);
+  });
+
+  test('a fix keeps the color and moves its lightness instead of turning it gray', () => {
+    // Green accent text a palette proposed, on the light inset surface. A near-gray at almost
+    // the same lightness also passes, and the search once preferred it: the text lost its color.
+    const input = synthetic('oklch(0.54372 0.16 150)', { a: 'oklch(0.955 0.004 250)' }, [
+      pairing('a'),
+    ]);
+    const result = searchForeground(input);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.candidate.c).toBeGreaterThan(0.12);
+    expect(result.candidate.l).toBeLessThan(0.54372);
   });
 
   test('hue and alpha are preserved and the output is an OKLCH literal', () => {

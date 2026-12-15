@@ -152,7 +152,7 @@ group('the proposal', () => {
     expect(proposal.textContent).toContain('text.default');
     expect(proposal.textContent).toContain('oklch(0.93 0.01 245)');
     expect(proposal.textContent).toContain('Output gamut: sRGB');
-    expect(proposal.textContent).toContain('foreground-oklch-remediation/1');
+    expect(proposal.textContent).toContain('foreground-oklch-remediation/2');
     expect(
       proposal.querySelectorAll('[data-testid="remediation-measurements"] tbody tr').length,
     ).toBeGreaterThan(0);
