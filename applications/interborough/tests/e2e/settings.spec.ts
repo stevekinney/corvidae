@@ -12,7 +12,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 import { HUMAN_INPUT_PROMPT } from '@lostgradient/plugin-demo';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import { CONNECTED_APPS_SETTINGS_COPY, SETTINGS_COPY } from '~/src/application/copy/settings.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_LOCKED_SETTING } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -448,7 +448,9 @@ test('opens Connected apps from desktop MCP setup and explains a disabled issuer
   await connectedApps.click();
   await expect(page).toHaveURL(/\/settings\/connected-apps$/);
   await expect(page.getByRole('heading', { name: 'Connected apps', exact: true })).toHaveCount(1);
-  await expect(page.getByText('Connector sign-in is disabled', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(CONNECTED_APPS_SETTINGS_COPY.disabled, { exact: true }),
+  ).toBeVisible();
   await captureForDesignReview(page, {
     route: '/settings/connected-apps',
     state: 'disabled issuer',

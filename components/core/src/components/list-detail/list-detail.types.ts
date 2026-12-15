@@ -99,7 +99,12 @@ export type ListDetailProps<T> = Omit<HTMLAttributes<HTMLDivElement>, 'children'
   onLoadingCancel?: () => void;
   /** Detail renderer for the open item. */
   detail: Snippet<[item: T]>;
-  /** Rendered in the detail pane while no item is open. A default message is shown when omitted. */
+  /**
+   * Rendered in the detail pane while no item is open, whether or not rows are listed. When omitted,
+   * a default message asks for a choice while rows are listed, and the detail stays blank while
+   * `items` is empty: there is nothing to choose. A snippet that asks for a choice should check
+   * its own list the same way.
+   */
   empty?: Snippet;
   /** Rendered in the list when `items` is empty. */
   listEmpty?: Snippet;

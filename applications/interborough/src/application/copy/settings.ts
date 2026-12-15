@@ -553,11 +553,15 @@ export const STORAGE_COPY = {
   },
 } as const;
 
+/**
+ * "sign\u2011in" uses the non-breaking hyphen (U+2011), so a balanced empty state never splits the
+ * word across two lines on a phone.
+ */
 export const CONNECTED_APPS_SETTINGS_COPY = {
   intro: 'Apps you’ve authorized to act on your behalf in this workspace.',
-  disabled: 'Connector sign-in is disabled',
+  disabled: 'Connector sign\u2011in is disabled',
   disabledDescription:
-    'This host cannot authorize apps. Sign in to a workspace with connector sign-in enabled to manage your connections.',
+    'This host cannot authorize apps. Sign in to a workspace with connector sign\u2011in enabled to manage your connections.',
   unavailable: 'Couldn’t check Connected apps',
   unavailableDescription: 'Try checking your access again.',
   loading: 'Checking Connected apps access',

@@ -31,7 +31,7 @@ import { SEEDED_GOAL_RUN_IDENTIFIER } from '@lostgradient/plugin-demo';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { RUN_STEPS_RUN_ID } from '~/fixtures/run-steps-ids.ts';
 import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
-import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
+import { CONNECTED_APPS_SETTINGS_COPY, STORAGE_COPY } from '~/src/application/copy/settings.ts';
 import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { routes } from '~/src/application/routes.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
@@ -222,7 +222,7 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
   '/settings/mcp': /\/bureau\/mcp/,
   // Each tab of the API reference prints a value only its own read gives.
   '/settings/api-keys': /Issue key/,
-  '/settings/connected-apps': /Connector sign-in is disabled/,
+  '/settings/connected-apps': new RegExp(CONNECTED_APPS_SETTINGS_COPY.disabled),
   '/settings/api-reference': /\/api\//,
   '/settings/api-reference (discovery)': /\/openapi\.json/,
   '/settings/api-reference (scopes)': /hooks:write/,

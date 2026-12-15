@@ -297,7 +297,9 @@ for (const flat of FLAT_PAGES) {
       await expect(listDetail).toBeVisible();
       await expect(listDetail).toHaveAttribute('data-cinder-layout', 'split');
 
-      // From ListDetail up to the page's main region, nothing draws a border or rounds a corner.
+      // From ListDetail up to the page's main region, nothing draws a border, and nothing above
+      // ListDetail rounds a corner: no box around it. ListDetail's own hairline takes a card's
+      // corners (owner, 2026-12-15), which the check below reads apart.
       const boxes = await listDetail.evaluate((element) => {
         const found: string[] = [];
         for (
@@ -312,7 +314,7 @@ for (const flat of FLAT_PAGES) {
             style.borderBottomWidth,
             style.borderLeftWidth,
           ].map((value) => Number.parseFloat(value));
-          const radius = Number.parseFloat(style.borderTopLeftRadius);
+          const radius = node === element ? 0 : Number.parseFloat(style.borderTopLeftRadius);
           if (widths.some((value) => value > 0) || radius > 0) {
             found.push(`${node.tagName.toLowerCase()}.${[...node.classList].join('.')}`);
           }
@@ -320,6 +322,16 @@ for (const flat of FLAT_PAGES) {
         return found;
       });
       expect(boxes).toEqual([]);
+      const corners = await listDetail.evaluate((element) => {
+        const probe = document.createElement('div');
+        probe.style.borderRadius = 'var(--cinder-radius-surface)';
+        element.append(probe);
+        const card = getComputedStyle(probe).borderTopLeftRadius;
+        probe.remove();
+        return { own: getComputedStyle(element).borderTopLeftRadius, card };
+      });
+      expect(corners.own).toBe(corners.card);
+      expect(Number.parseFloat(corners.own)).toBeGreaterThan(0);
 
       // Under tabs, the list starts on the tabs' own edge, not inset from it.
       const tabs = page

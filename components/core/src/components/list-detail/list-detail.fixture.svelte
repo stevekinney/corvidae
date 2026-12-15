@@ -11,6 +11,8 @@
     items?: Chat[];
     /** Draws a link to the archived chats as the list's footer. */
     withFooter?: boolean;
+    /** Passes the detail's own `empty` content in place of the default message. */
+    customEmpty?: boolean;
   };
 
   const defaultItems: Chat[] = [
@@ -23,11 +25,13 @@
     items = defaultItems,
     selectedKey = $bindable(null),
     withFooter = false,
+    customEmpty = false,
     ...rest
   }: FixtureProps = $props();
 </script>
 
 {#snippet archivedLink()}<a href="#archived">Archived chats</a>{/snippet}
+{#snippet customEmptyDetail()}Custom empty detail{/snippet}
 
 <ListDetail
   {items}
@@ -35,6 +39,7 @@
   label="Chats"
   bind:selectedKey
   {...withFooter ? { listFooter: archivedLink } : {}}
+  {...customEmpty ? { empty: customEmptyDetail } : {}}
   {...rest}
 >
   {#snippet header()}

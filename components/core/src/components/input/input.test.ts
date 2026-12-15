@@ -863,7 +863,8 @@ describe('Input group (leading/trailing addons)', () => {
     // Focus ring: the grouped input keeps its ring VALUE and clips it, and the
     // host pins its focus-within box-shadow to the group's ring, so ring
     // ownership moves between the input and the wrapper without a transition.
-    expect(groupedInputRule).toMatch(/clip-path:\s*inset\(0\);/);
+    // The clip sits 1px inside the box, so no hairline of the ring shows at a fractional edge.
+    expect(groupedInputRule).toMatch(/clip-path:\s*inset\(1px\);/);
     const groupedFocusRule = css.match(
       /\.cinder-input-group > \.cinder-input:focus-visible\s*\{[^}]*\}/u,
     )?.[0];
