@@ -143,6 +143,10 @@ test('a keyboard-only edit: filter, select, type, Apply, Undo', async ({ page })
   // The builder opens on Colors; the empty search offers the category that has the match, and
   // choosing it selects the match.
   await tabTo(page, 'text=Show Foundations');
+  // The empty state's two small buttons are the same height: the column once stretched this one.
+  const show = await page.getByRole('button', { name: 'Show Foundations' }).boundingBox();
+  const clear = await page.getByRole('button', { name: 'Clear filters' }).boundingBox();
+  expect(show?.height).toBe(clear?.height);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('selected-token-path')).toHaveText('radius.medium');
   await tabTo(page, '#theme-builder-foundation-radius-medium-amount');

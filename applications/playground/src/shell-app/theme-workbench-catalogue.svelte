@@ -83,7 +83,7 @@
       : (rows[0]?.path ?? null),
   );
   const groupLabel = (id: CatalogueGroupId): string =>
-    (groups.find((group) => group.id === id)?.label ?? id).toLowerCase();
+    groups.find((group) => group.id === id)?.label ?? id;
 
   /** When a search finds nothing here, the first other category where it finds something. */
   const elsewhere = $derived.by(() => {
@@ -270,11 +270,11 @@
       {#if elsewhere !== null}
         <EmptyState
           kind="filtered"
-          title={`No ${groupLabel(workbench.groupId)} tokens match`}
+          title={`Nothing in ${groupLabel(workbench.groupId)} matches`}
           description={`${elsewhere.count} ${elsewhere.count === 1 ? 'token matches' : 'tokens match'} in ${elsewhere.label}.`}
           onClearFilters={clearFilters}
         />
-        <Button variant="secondary" size="sm" onclick={() => showElsewhere(elsewhere)}>
+        <Button variant="secondary" onclick={() => showElsewhere(elsewhere)}>
           Show {elsewhere.label}
         </Button>
       {:else if filtering}
@@ -384,6 +384,8 @@
   }
   .tokens__empty {
     display: grid;
+    /* The empty state sits at the top of a tall column; stretched rows made its button an oval. */
+    align-content: start;
     justify-items: center;
     gap: 8px;
     padding: 16px 12px;
