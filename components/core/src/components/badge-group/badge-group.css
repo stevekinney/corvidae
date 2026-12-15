@@ -24,14 +24,6 @@
     transition: background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
-  /* Hero draws its own pill around an announcement; a BadgeGroup is already a pill, so the wrapper
-     steps back instead of nesting a second border. */
-  .cinder-hero__announcement:has(> .cinder-badge-group) {
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-
   .cinder-badge-group[data-cinder-size='sm'] {
     padding: var(--cinder-space-0-5) var(--cinder-space-2);
     font-size: var(--cinder-text-xs);

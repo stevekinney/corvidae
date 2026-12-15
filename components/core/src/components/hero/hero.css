@@ -66,6 +66,13 @@
     line-height: var(--cinder-leading-normal);
   }
 
+  /* A BadgeGroup is already a pill, so the wrapper steps back rather than nesting a second border. */
+  .cinder-hero__announcement:has(> .cinder-badge-group) {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
   /* A display title sized by the hero's width, capped where PageHeader's hero band caps. */
   .cinder-hero__title {
     margin: 0;
