@@ -4,13 +4,8 @@ import { readFileSync } from 'node:fs';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
-import {
-  accent,
-  bg,
-  surface,
-  surfaceRaised,
-} from '../../styles/check-token-contrast-test-values.ts';
-import { NON_TEXT, contrastRatio, wcagLuminance } from '../../tokens/runtime/contrast/index.ts';
+import { NON_TEXT, contrastRatio, wcagLuminance } from '@lostgradient/tokens/runtime/contrast';
+import { accent, bg, surface, surfaceRaised } from '@lostgradient/tokens/test/contrast-values';
 
 setupHappyDom();
 

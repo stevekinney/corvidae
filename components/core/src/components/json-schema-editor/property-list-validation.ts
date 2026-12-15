@@ -1,4 +1,4 @@
-import { ownEntry } from '../../_internal/own-entry.ts';
+import { ownEntry } from '@lostgradient/tokens/own-entry';
 export function calculatePropertyValidationErrorCount(
   propertyNames: string[],
   childValidationCounts: Record<string, number>,

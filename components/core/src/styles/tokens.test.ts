@@ -4,13 +4,12 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
 import { extractRootBlock } from '@lostgradient/component-tooling/test/token-introspection.ts';
 
-const TOKENS_BASE_PATH = join(import.meta.dir, 'tokens-base.css');
+const TOKENS_BASE_PATH = Bun.resolveSync('@lostgradient/tokens/tokens-base.css', import.meta.dir);
 
 function extractReducedMotionRootBlock(css: string): string {
   const reducedMotionMatch = css.match(

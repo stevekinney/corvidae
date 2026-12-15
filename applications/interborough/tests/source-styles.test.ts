@@ -38,13 +38,28 @@ test('source styles compile without discarded imports or other CSS warnings', as
 });
 
 /**
+ * Cinder's token sheet, reached the way its own stylesheet reaches it: through the token
+ * stylesheet that Cinder's public `styles/index.css` imports by package specifier, resolved from
+ * that stylesheet's directory. This application declares no tokens dependency of its own.
+ */
+async function readCinderTokenSheet(): Promise<string> {
+  const index = Bun.resolveSync('@lostgradient/cinder/styles/index.css', import.meta.dir);
+  const indexText = await Bun.file(index).text();
+  const tokenImport = indexText.match(/@import\s+'([^']+\/tokens\.css)'/);
+  if (tokenImport?.[1] === undefined) {
+    throw new Error('Cinder styles/index.css no longer imports a token stylesheet.');
+  }
+  const aggregator = Bun.resolveSync(tokenImport[1], dirname(index));
+  return Bun.file(join(dirname(aggregator), 'tokens-base.css')).text();
+}
+
+/**
  * The page canvas and the shell paint the background every route sits on. A
  * stale token name there resolves to nothing, the shell falls back to the
  * browser canvas, and axe measures dark-theme text against white (COR-124).
  */
 test('the page canvas and shell paint with tokens Cinder defines', async () => {
-  const cinderSource = dirname(Bun.resolveSync('@lostgradient/cinder', import.meta.dir));
-  const tokens = await Bun.file(join(cinderSource, 'styles/tokens-base.css')).text();
+  const tokens = await readCinderTokenSheet();
   const defined = new Set(
     Array.from(tokens.matchAll(/(--cinder-[a-z0-9-]+)\s*:/g), (match) => match[1]),
   );
@@ -77,8 +92,7 @@ test('the page canvas and shell paint with tokens Cinder defines', async () => {
  * may name an undefined token on purpose.
  */
 test('every --cinder-* token in Weft UI source is one Cinder defines', async () => {
-  const cinderSource = dirname(Bun.resolveSync('@lostgradient/cinder', import.meta.dir));
-  const tokens = await Bun.file(join(cinderSource, 'styles/tokens-base.css')).text();
+  const tokens = await readCinderTokenSheet();
   const defined = new Set(
     Array.from(tokens.matchAll(/(--cinder-[a-z0-9-]+)\s*:/g), (match) => match[1]),
   );

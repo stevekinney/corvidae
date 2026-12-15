@@ -161,3 +161,32 @@ test('a wildcard subpath declares every specifier its star stands for, and a met
   expect(sourceExportViolations(exports, exists, { declarations: true })).toEqual([]);
   expect(sourceExportViolations(exports, exists)).not.toEqual([]);
 });
+
+test('a library that exports data accepts stylesheet and JSON subpaths only when it opts in, and checks each target', () => {
+  const data = new Set([...existing, 'src/styles/tokens.css']);
+  const dataExists = (path: string): boolean => data.has(path);
+  const exports = {
+    '.': './src/index.ts',
+    './tokens.css': './src/styles/tokens.css',
+    './sets/*': './src/tokens/sets/*.tokens.json',
+  };
+  expect(sourceExportViolations(exports, dataExists, { assets: true })).toEqual([]);
+  expect(sourceExportViolations(exports, dataExists)).toEqual([
+    '"./tokens.css" is not a plain subpath export',
+    '"./sets/*" is not a plain subpath export',
+  ]);
+  expect(
+    sourceExportViolations(
+      { '.': './src/index.ts', './missing.css': './src/styles/missing.css' },
+      dataExists,
+      { assets: true },
+    ),
+  ).toEqual(['"./missing.css" points at a file that does not exist']);
+  expect(
+    sourceExportViolations(
+      { '.': './src/index.ts', './sets/*': './src/tokens/sets/fixed.tokens.json' },
+      dataExists,
+      { assets: true },
+    ),
+  ).toEqual(['"./sets/*" must name its asset target with the same wildcard']);
+});

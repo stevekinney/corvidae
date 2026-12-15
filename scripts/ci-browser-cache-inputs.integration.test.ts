@@ -148,11 +148,15 @@ describe.each([
       [
         ENSURE_CINDER_GENERATED,
         {
-          // The helper walks Cinder's `src` and `scripts`, and reads the root `workspaces` and the
-          // workspace manifests they list only to find the one named `@lostgradient/cinder`.
-          fingerprint: '806f9003efd36ba02c6776c3207b2b32a218e19827c523f1499c0e55ae71be5a',
+          // The helper walks Cinder's and the tokens workspace's `src` and `scripts`, reads the
+          // tokens workspace's manifest, and reads the root `workspaces` and the workspace
+          // manifests they list only to find the ones named `@lostgradient/cinder` and
+          // `@lostgradient/tokens`.
+          fingerprint: '8d4053eec4c9c86ded0fea53bde0c8485d508724a11308526e5614218e3d4ae9',
           inputs: [
             '$TURBO_ROOT$/components/core/{src,scripts}/**',
+            '$TURBO_ROOT$/components/tokens/{src,scripts}/**',
+            '$TURBO_ROOT$/components/tokens/package.json',
             '$TURBO_ROOT$/package.json',
             '$TURBO_ROOT$/bun.lock',
           ],

@@ -4,9 +4,9 @@
  * deleted them (CS:20). There is no `prepare` or install step, because
  * `workspace-contract.integration.test.ts` forbids install lifecycle scripts in every workspace.
  * The `metadata` task generates them (Turborepo runs it before every consumer), and
- * `scripts/ensure-cinder-generated.ts` (in this package) does the same for paths that bypass Turbo. The outputs that
+ * `ensureCinderGenerated` (components/core/scripts/ensure-cinder-generated.ts) does the same for paths that bypass Turbo. The outputs that
  * stay tracked are named by `isVersionControlledOutput`: the token sources the generator normalizes
- * and `documentation/tokens.md`, whose authored sections it reads back.
+ * and Cinder's `documentation/tokens.md`, whose authored sections it reads back.
  *
  * The list comes from the generator itself (`generate-artifacts.ts --list`), never from a copy
  * kept here, so a new output is covered the day it exists. Runs `bun` and `git` as subprocesses,
@@ -18,7 +18,7 @@ import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 
-import { CINDER_GENERATED_OUTPUTS } from '../ensure-cinder-generated.ts';
+import { TOKENS_GENERATED_OUTPUTS } from './generated-outputs.ts';
 import {
   isVersionControlledOutput,
   packageRoot,
@@ -48,7 +48,7 @@ const ignored = await command(['git', 'check-ignore', '--no-index', '--', ...ign
 
 test('the generator lists its outputs, and most of them are ignored', () => {
   expect(listed.code).toBe(0);
-  expect(allOutputs).toContain('documentation/tokens.md');
+  expect(allOutputs).toContain('../core/documentation/tokens.md');
   expect(allOutputs).toContain('src/tokens/index.json');
   expect(ignoredOutputs).toContain('src/styles/tokens-base.css');
   expect(ignoredOutputs).toContain('src/tokens/runtime/format-validator.generated.js');
@@ -59,10 +59,10 @@ test('git ls-files lists none of the token generator outputs that are not versio
   expect(tracked.stdout.split('\n').filter(Boolean)).toEqual([]);
 });
 
-test('ensureCinderGenerated watches every output the generator writes', () => {
+test('the generated output list names every output the generator writes', () => {
   expect(
-    ignoredOutputs.filter((path) => !CINDER_GENERATED_OUTPUTS.includes(path)),
-    'add the output to CINDER_GENERATED_OUTPUTS in components/core/scripts/ensure-cinder-generated.ts',
+    ignoredOutputs.filter((path) => !TOKENS_GENERATED_OUTPUTS.includes(path)),
+    'add the output to TOKENS_GENERATED_OUTPUTS in components/tokens/scripts/tokens/generated-outputs.ts',
   ).toEqual([]);
 });
 

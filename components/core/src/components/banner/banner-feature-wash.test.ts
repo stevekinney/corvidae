@@ -5,7 +5,6 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { readOklchToken } from '../../styles/token-contrast-test-readers.ts';
 import {
   AA_TEXT,
   clampRgb,
@@ -13,7 +12,8 @@ import {
   contrastRatio,
   oklchToLinearSrgb,
   relativeLuminance,
-} from '../../tokens/runtime/contrast/index.ts';
+} from '@lostgradient/tokens/runtime/contrast';
+import { readOklchToken } from '@lostgradient/tokens/test/contrast-readers';
 
 const css = await Bun.file(new URL('./banner.css', import.meta.url)).text();
 

@@ -48,7 +48,12 @@ function resolveImport(
 ): { target: string; layer: string | undefined } | null {
   const match = params.match(/['"]([^'"]+)['"]\s*(?:layer\(([^)]*)\))?/);
   if (!match) return null;
-  return { target: join(dirname(fromFile), match[1]!), layer: match[2]?.trim() };
+  const specifier = match[1]!;
+  // A relative import names a sibling file; a package specifier names the file its `exports` map does.
+  const target = specifier.startsWith('.')
+    ? join(dirname(fromFile), specifier)
+    : Bun.resolveSync(specifier, dirname(fromFile));
+  return { target, layer: match[2]?.trim() };
 }
 
 /**

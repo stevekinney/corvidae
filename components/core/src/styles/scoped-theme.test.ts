@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import { describe, expect, test } from 'bun:test';
 
-const TOKENS_BASE_PATH = new URL('./tokens-base.css', import.meta.url);
+const TOKENS_BASE_PATH = new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css'));
 const FOUNDATION_CSS_PATH = new URL('./foundation.css', import.meta.url);
 const CODE_BLOCK_CSS_PATH = new URL('../components/code-block/code-block.css', import.meta.url);
 const SIDEBAR_CSS_PATH = new URL('../components/sidebar/sidebar.css', import.meta.url);

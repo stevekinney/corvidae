@@ -581,7 +581,7 @@ describe('run', () => {
   test('a plan that requires a full run dispatches main.yml, and says so in text and JSON', () => {
     for (const changed of [
       ['components/core/src/components/description-list/description-list.svelte'],
-      ['components/core/src/tokens/sets/colors.tokens.json'],
+      ['components/tokens/src/tokens/sets/colors.tokens.json'],
       ['packages/weft/src/worker/protocol.ts'],
     ]) {
       const { dependencies, calls } = fake(changed);

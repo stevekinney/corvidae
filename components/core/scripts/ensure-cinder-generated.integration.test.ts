@@ -1,11 +1,13 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import {
   CINDER_GENERATED_OUTPUTS,
   CINDER_PACKAGE_NAME,
+  TOKENS_GENERATED_OUTPUTS,
+  TOKENS_PACKAGE_NAME,
   cinderGeneratedStaleness,
   ensureCinderGenerated,
 } from './ensure-cinder-generated.ts';
@@ -17,19 +19,30 @@ afterEach(() => {
 });
 
 /**
- * A repository root holding the `@lostgradient/cinder` workspace with every output, newer than its
- * one input. `directory` is where the workspace lives: the test names no directory for it.
+ * A repository root holding the `@lostgradient/cinder` and `@lostgradient/tokens` workspaces with
+ * every output, newer than their inputs. `directory` is where the Cinder workspace lives: the test
+ * names no directory for it.
  */
-function fixture(directory = 'components/core'): { root: string; cinder: string } {
+function fixture(directory = 'components/core'): {
+  root: string;
+  cinder: string;
+  tokens: string;
+} {
   const root = mkdtempSync(join(tmpdir(), 'corvidae-ensure-cinder-'));
   directories.push(root);
   const cinder = join(root, directory);
+  const tokens = join(root, 'components/token-source');
   const touch = (path: string, seconds: number) => {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, '');
     utimesSync(path, seconds, seconds);
   };
-  touch(join(cinder, 'src/tokens/sets/colors.tokens.json'), 1_000);
+  touch(join(tokens, 'src/tokens/sets/colors.tokens.json'), 1_000);
+  mkdirSync(join(tokens, 'scripts'), { recursive: true });
+  writeFileSync(join(tokens, 'package.json'), JSON.stringify({ name: TOKENS_PACKAGE_NAME }));
+  utimesSync(join(tokens, 'package.json'), 1_000, 1_000);
+  for (const output of TOKENS_GENERATED_OUTPUTS) touch(join(tokens, output), 2_000);
+  touch(join(cinder, 'src/index.ts'), 1_000);
   mkdirSync(join(cinder, 'scripts'), { recursive: true });
   touch(join(root, 'packages/component-tooling/scripts/generate.ts'), 1_000);
   touch(join(root, 'packages/component-tooling/src/schema.ts'), 1_000);
@@ -42,7 +55,7 @@ function fixture(directory = 'components/core'): { root: string; cinder: string 
   writeFileSync(join(cinder, 'package.json'), JSON.stringify({ name: CINDER_PACKAGE_NAME }));
   utimesSync(join(cinder, 'package.json'), 1_000, 1_000);
   for (const output of CINDER_GENERATED_OUTPUTS) touch(join(cinder, output), 2_000);
-  return { root, cinder };
+  return { root, cinder, tokens };
 }
 
 const freshScenario = await (async () => {
@@ -53,20 +66,20 @@ const freshScenario = await (async () => {
 })();
 
 const generationScenario = await (async () => {
-  const { root, cinder } = fixture();
-  rmSync(join(cinder, 'src/tokens/resolved/dark.json'));
+  const { root, cinder, tokens } = fixture();
+  rmSync(join(tokens, 'src/tokens/resolved/dark.json'));
   const reason = cinderGeneratedStaleness(cinder);
   let runs = 0;
   const generated = await ensureCinderGenerated({
     root,
     generate: () => {
       runs += 1;
-      writeFileSync(join(cinder, 'src/tokens/resolved/dark.json'), '');
+      writeFileSync(join(tokens, 'src/tokens/resolved/dark.json'), '');
       return 0;
     },
   });
   const second = await ensureCinderGenerated({ root, generate: () => 1 });
-  rmSync(join(cinder, 'src/styles/tokens-base.css'));
+  rmSync(join(tokens, 'src/styles/tokens-base.css'));
   const failure = await ensureCinderGenerated({ root, generate: () => 1 }).then(
     () => undefined,
     (error: unknown) => error,
@@ -77,14 +90,14 @@ const generationScenario = await (async () => {
 // The workspace is found by its package name, so a directory with another name still regenerates
 // and a root with no such workspace is an error that names the identity.
 const renamedScenario = await (async () => {
-  const { root, cinder } = fixture('components/renamed-cinder');
-  rmSync(join(cinder, 'src/tokens/resolved/dark.json'));
+  const { root, cinder, tokens } = fixture('components/renamed-cinder');
+  rmSync(join(tokens, 'src/tokens/resolved/dark.json'));
   const generatedIn: string[] = [];
   const generated = await ensureCinderGenerated({
     root,
     generate: (directory) => {
       generatedIn.push(directory);
-      writeFileSync(join(cinder, 'src/tokens/resolved/dark.json'), '');
+      writeFileSync(join(tokens, 'src/tokens/resolved/dark.json'), '');
       return 0;
     },
   });
@@ -94,8 +107,32 @@ const renamedScenario = await (async () => {
     () => undefined,
     (error: unknown) => error,
   );
-  return { cinder, generatedIn, generated, missing };
+  // A root with Cinder but no tokens workspace fails at once, before any lock is taken.
+  const withoutTokens = mkdtempSync(join(tmpdir(), 'corvidae-no-tokens-'));
+  directories.push(withoutTokens);
+  mkdirSync(join(withoutTokens, 'components/core'), { recursive: true });
+  writeFileSync(
+    join(withoutTokens, 'package.json'),
+    JSON.stringify({ workspaces: ['components/*'] }),
+  );
+  writeFileSync(
+    join(withoutTokens, 'components/core/package.json'),
+    JSON.stringify({ name: CINDER_PACKAGE_NAME }),
+  );
+  const missingTokens = await ensureCinderGenerated({ root: withoutTokens }).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  return { cinder, generatedIn, generated, missing, missingTokens, withoutTokens };
 })();
+
+test('a root with no tokens workspace is an error that names it, with no lock taken', () => {
+  expect(renamedScenario.missingTokens).toBeInstanceOf(Error);
+  expect((renamedScenario.missingTokens as Error).message).toContain(TOKENS_PACKAGE_NAME);
+  expect(existsSync(join(renamedScenario.withoutTokens, 'components/core/.generate-lock'))).toBe(
+    false,
+  );
+});
 
 test('the workspace is found by its package name, not its directory', () => {
   expect(renamedScenario.generated).toBe(true);

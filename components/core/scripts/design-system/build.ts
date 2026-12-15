@@ -168,8 +168,12 @@ async function main(): Promise<number> {
 
   step('tokens');
   const tokens = buildTokens({
-    light: readJson<ResolvedContext>(join(cinderRoot, 'src/tokens/resolved/light.json')),
-    dark: readJson<ResolvedContext>(join(cinderRoot, 'src/tokens/resolved/dark.json')),
+    light: readJson<ResolvedContext>(
+      Bun.resolveSync('@lostgradient/tokens/resolved/light', import.meta.dir),
+    ),
+    dark: readJson<ResolvedContext>(
+      Bun.resolveSync('@lostgradient/tokens/resolved/dark', import.meta.dir),
+    ),
     // The tokens are Cinder's, so their component namespaces come from Cinder's manifest alone.
     manifest: cinderSource.manifest,
     sha,
