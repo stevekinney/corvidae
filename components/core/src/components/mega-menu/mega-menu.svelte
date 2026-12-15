@@ -6,6 +6,7 @@
     MegaMenuLink,
     MegaMenuProps,
     MegaMenuSection,
+    MegaMenuViewportPlacement,
   } from './mega-menu.types.ts';
 </script>
 
@@ -28,6 +29,7 @@
     items,
     openOnHover = false,
     viewportVisible = true,
+    viewportPlacement = 'inline',
     indicatorVisible = true,
     label = 'Main navigation',
     dir: providedDirection,
@@ -474,7 +476,10 @@
   {/if}
 
   {#if openItem}
-    <div class={viewportVisible ? 'cinder-mega-menu__viewport' : undefined}>
+    <div
+      class={viewportVisible ? 'cinder-mega-menu__viewport' : undefined}
+      data-cinder-viewport-placement={viewportPlacement === 'overlay' ? 'overlay' : undefined}
+    >
       {#key openItem.id}
         <MegaMenuContent
           item={openItem}

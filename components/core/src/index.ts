@@ -748,6 +748,7 @@ export type {
   MegaMenuLink,
   MegaMenuProps,
   MegaMenuSection,
+  MegaMenuViewportPlacement,
 } from './components/mega-menu/index.ts';
 
 export { default as MenuBar } from './components/menu-bar/index.ts';

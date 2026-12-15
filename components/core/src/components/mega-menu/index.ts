@@ -7,5 +7,6 @@ export type {
   MegaMenuLink,
   MegaMenuProps,
   MegaMenuSection,
+  MegaMenuViewportPlacement,
 } from './mega-menu.types.ts';
 export { MegaMenu };

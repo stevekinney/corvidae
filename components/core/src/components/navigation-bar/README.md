@@ -41,6 +41,16 @@ Each tab takes an `icon` snippet (import the glyphs from `@lostgradient/cinder`,
 
 When a top navigation bar collapses behind a `menuToggle`, activating an enabled navigation item closes the mobile menu and returns focus to the toggle. Item or bar-level click handlers can call `event.preventDefault()` to keep the menu open for guarded navigation, local state changes, or custom routing.
 
+### Hosting a MegaMenu
+
+The `items` snippet can render a [`MegaMenu`](../mega-menu/README.md) beside `NavigationItem`s, which is how a marketing header gets a Products panel. Three rules apply:
+
+- Give the MegaMenu its own `label`, such as `Products`. It is a nested `nav` landmark, so the default `Main navigation` would repeat the bar's name.
+- Choose the panel placement from the `variant` the bar passes: `viewportPlacement={variant === 'mobile' ? 'inline' : 'overlay'}`. The overlay hangs under the 3.5rem bar on wide screens, while the collapsed mobile panel scrolls and needs the panel in flow.
+- MegaMenu links are plain anchors, so the bar's automatic close does not fire for them. Pass an `onclick` to the MegaMenu that sets `mobileMenuOpen = false` when `event.target.closest('a')` exists and the click is unmodified.
+
+The `marketing-header` example shows all three.
+
 ## Props
 
 <!-- generated:props:start -->
