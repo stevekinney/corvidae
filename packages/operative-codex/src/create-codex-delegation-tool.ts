@@ -271,6 +271,10 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         registry?.settle(childRunId, status, result);
         announce(status, reason);
       };
+      // Keep the outcome listener through cleanup so the parent still hears the settlement if it
+      // is canceled while the client is closing. The registry settles separately after cleanup.
+      const announceAbort = () =>
+        announce('aborted', typeof signal.reason === 'string' ? signal.reason : undefined);
 
       try {
         registry?.register({
@@ -292,6 +296,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         // A replay finds the thread its first attempt started: that process is gone, and Codex is
         // not resumed or sent the task again.
         if (recorded !== undefined) throw new CodexDelegationInterruptedError(recorded.taskId);
+        signal.addEventListener('abort', announceAbort, { once: true });
         return await delegate();
       } catch (error) {
         const aborted = signal.aborted;
@@ -307,6 +312,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         }
         throw thrown;
       } finally {
+        signal.removeEventListener('abort', announceAbort);
         if (holdsDirectory) busyDirectories.delete(directory);
       }
 
@@ -369,9 +375,6 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         };
         // The turn is asked to stop and then the client is closed, whatever the stop answers.
         const stop = (): void => {
-          // Record the child outcome while the parent's event collector is still attached.
-          // The registry settles separately after the interrupt and cleanup finish.
-          announce('aborted', typeof signal.reason === 'string' ? signal.reason : undefined);
           stopping ??= (async () => {
             if (turn !== undefined) {
               // The close below ends the turn whether Codex took the interrupt, refused it, or never

@@ -480,6 +480,39 @@ describe('createCodexDelegationTool: the outcome matrix', () => {
     expect(await decision).toBe('cancel');
   });
 
+  it('records parent cancellation while a failed child is still closing its client', async () => {
+    const closeStarted = Promise.withResolvers<void>();
+    const finishClose = Promise.withResolvers<void>();
+    const controller = new AbortController();
+    const h = harness({}, (start) => async (options) => {
+      const client = await start(options);
+      return {
+        ...client,
+        async close() {
+          closeStarted.resolve();
+          await finishClose.promise;
+          await client.close();
+        },
+      };
+    });
+    const { result, turn } = await runningCall(h, undefined, { signal: controller.signal });
+    turn.complete('failed');
+    await closeStarted.promise;
+    try {
+      controller.abort();
+      expect(eventTypes(h)).toEqual([
+        ChildWorkflowStartedEvent.type,
+        ChildWorkflowAbortedEvent.type,
+      ]);
+      expect(child(h).status).toBe('running');
+    } finally {
+      finishClose.resolve();
+    }
+    expect(await rejectionOf(result)).toMatchObject({ name: 'AbortError' });
+    expect(child(h).status).toBe('aborted');
+    expect(eventTypes(h)).toEqual([ChildWorkflowStartedEvent.type, ChildWorkflowAbortedEvent.type]);
+  });
+
   describe('an interrupt Codex never answers', () => {
     async function cancelledWhileInterruptHangs(withReview: boolean) {
       const h = harness({ interruptBehavior: 'hang' });
