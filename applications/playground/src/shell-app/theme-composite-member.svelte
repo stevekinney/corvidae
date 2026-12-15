@@ -138,7 +138,6 @@
     {#if parsedColor?.ok === true}
       <ThemeColorChannels
         color={parsedColor.color}
-        shipped={null}
         {subject}
         idPrefix={idBase}
         onChange={(color: DtcgColor) => onchange({ ...member, text: authoredText(color) })}

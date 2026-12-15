@@ -26,19 +26,16 @@
     colorToJson,
     convertTo,
     parseColorText,
-    readDtcgColor,
     sameColor,
     spaceDefinition,
     type DtcgColor,
   } from './theme-color-model.ts';
   import { contextId, inputKey as bufferKey } from './theme-draft-types.ts';
-  import { createEnvelope } from './theme-envelope.ts';
   import GenericTokenEditor from './theme-token-editor-generic.svelte';
   import {
     buildEdit,
     defaultScope,
     editorMode,
-    literalValueOf,
     overrideScopeFor,
     overrideValue,
     scopeOptions,
@@ -67,11 +64,6 @@
   );
   const shown = $derived(working ?? committed);
   const dirty = $derived(working !== null && !sameColor(working, committed));
-  const shipped = $derived.by(() => {
-    if (envelope === null) return null;
-    const base = createEnvelope('shipped', 'Cinder default', envelope.base);
-    return readDtcgColor(literalValueOf(base, context, row.path));
-  });
   const key = $derived(
     bufferKey(row.path, scopeChoice === 'shared' ? 'source' : contextId(context)),
   );
@@ -275,13 +267,7 @@
           onchange={(event) => changeSpace(event.currentTarget.value)}
         />
 
-        <ThemeColorChannels
-          color={shown}
-          {shipped}
-          {subject}
-          idPrefix={idBase}
-          onChange={setWorking}
-        />
+        <ThemeColorChannels color={shown} {subject} idPrefix={idBase} onChange={setWorking} />
 
         {#if binding !== null}
           <div class="picker" data-testid="color-picker-region">

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { awakeTurns, quietFor } from '@lostgradient/testing/wait-until';
+import { awakeTurns, quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
 import { bus, evaluator, tab } from './theme-builder-test-support.ts';
 import type { ThemeEvaluation, ThemeEvaluator } from './theme-draft-evaluation.ts';
@@ -300,6 +300,40 @@ describe('context changes made before the previous one has landed', () => {
     expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'default' });
     expect(workbench.requestedContext).toEqual(workbench.context);
     expect(workbench.properties[0]?.value).toBe('6px');
+  });
+
+  // An edit made the moment the builder became ready superseded the first render, which was the
+  // only path that read the shipped values: the inspector said "Shipped: Not evaluated yet".
+  test('an edit that supersedes the first render still loads the shipped values', async () => {
+    const workbench = new ThemeWorkbenchState();
+    let holding = true;
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const held: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        if (holding && source.id !== 'shipped') {
+          holding = false;
+          began.resolve();
+          await release.promise;
+        }
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: held,
+      persistence: null,
+      newId: () => 'theme-early',
+      now: () => '2026-10-14T00:00:00.000Z',
+    });
+    const starting = controller.start();
+    await began.promise;
+    const committing = controller.commit(setRadius(6));
+    release.resolve();
+    await starting;
+    expect(await committing).toEqual({ ok: true, changed: true });
+    await waitUntil(() => controller.shippedValues.size > 0, { message: 'the shipped values' });
+    expect(controller.shippedValues.has('--cinder-radius-md')).toBe(true);
   });
 
   test('a change that cannot be evaluated gives the request back to the applied context', async () => {
