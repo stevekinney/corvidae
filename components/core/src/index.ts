@@ -781,6 +781,12 @@ export type { PortalAttachmentOptions, PortalProps } from './components/portal/i
 export { default as NavigationItem } from './components/navigation-item/index.ts';
 export type { NavigationItemProps } from './components/navigation-item/index.ts';
 
+export { default as NewsletterSignup } from './components/newsletter-signup/index.ts';
+export type {
+  NewsletterSignupLayout,
+  NewsletterSignupProps,
+} from './components/newsletter-signup/index.ts';
+
 export { default as NumberInput } from './components/number-input/index.ts';
 export type { NumberInputProps } from './components/number-input/index.ts';
 
