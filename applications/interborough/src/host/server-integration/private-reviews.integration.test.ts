@@ -46,12 +46,19 @@ test('the listener serves private Reviews for each current member', async () => 
     const memberKeys = await fixture.send(keyRoute, { headers: { cookie: member } });
     expect(memberKeys.status).toBe(200);
     expect(memberKeys.headers.get('cache-control')).toBe('private, no-store');
-    expect(await memberKeys.text()).toContain('Sign in as a workspace administrator');
+    const memberKeysPage = await memberKeys.text();
+    expect(memberKeysPage).toContain('Sign in as a workspace administrator');
+    // A page the server renders takes its route's width, the same as the page reached in the
+    // browser: Settings is one full-width frame.
+    expect(memberKeysPage).toContain('class="weft-shell-outlet" data-width="full"');
     const adminResponse = await fixture.send('/reviews', { headers: { cookie: admin } });
     const memberResponse = await fixture.send('/reviews', { headers: { cookie: member } });
     expect(adminResponse.status).toBe(200);
     expect(adminResponse.headers.get('cache-control')).toBe('private, no-store');
-    expect(await adminResponse.text()).toContain(reviewId);
+    const adminPage = await adminResponse.text();
+    expect(adminPage).toContain(reviewId);
+    // Reviews is a list with its detail, so it shares the content frame with every list page.
+    expect(adminPage).toContain('class="weft-shell-outlet" data-width="content"');
     expect(memberResponse.status).toBe(200);
     expect(await memberResponse.text()).not.toContain(reviewId);
     fixture.revoke('admin');
