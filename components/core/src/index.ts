@@ -154,6 +154,14 @@ export type { CalloutProps, CalloutSemantic, CalloutVariant } from './components
 export { default as Calendar } from './components/calendar/index.ts';
 export type { CalendarProps } from './components/calendar/index.ts';
 
+export { default as CallToAction } from './components/call-to-action/index.ts';
+export type {
+  CallToActionHeadingLevel,
+  CallToActionLayout,
+  CallToActionProps,
+  CallToActionTone,
+} from './components/call-to-action/index.ts';
+
 export { default as Card } from './components/card/index.ts';
 export type {
   CardEdge,

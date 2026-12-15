@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "layout",
+  "status": "alpha",
+  "purpose": "Closes a marketing page, or a section of one, with a headline, a description and calls to action, stacked, centred, justified across a row, or split beside media.",
+  "tags": ["call-to-action", "marketing", "landing-page"],
+  "useWhen": [
+    "Closing a landing or pricing page with one clear ask, such as starting a trial or talking to sales.",
+    "Putting a short form, such as a newsletter sign-up, beside a headline and a line of copy."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Opening a marketing page with a headline, a pitch and media.",
+      "alternative": "hero"
+    },
+    {
+      "reason": "Showing a message to the person using the application, such as a warning or a prompt to finish setup.",
+      "alternative": "banner"
+    },
+    {
+      "reason": "Introducing a section further up a page.",
+      "alternative": "section"
+    }
+  ],
+  "related": ["hero", "section", "button", "banner", "container"],
+  "rationale": "Nearest alternative: Hero — the marketing opener, with an announcement pill and a display title; CallToAction is the closing ask, smaller and with a panel tone, with no announcement."
+}

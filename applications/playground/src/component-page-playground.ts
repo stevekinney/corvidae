@@ -311,6 +311,11 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
     // The category key must name a property that actually exists on each datum.
     categoryKey: 'month',
   },
+  // A closing section titled "Title" reads as a broken page, not an ask.
+  'call-to-action': {
+    title: 'Ready to ship on Friday?',
+    description: 'Start a project in a minute. Every release ships behind a switch.',
+  },
   // A hero titled "Hero" with no description reads as a broken page, not a headline.
   hero: {
     title: 'Deploys you can take back',
