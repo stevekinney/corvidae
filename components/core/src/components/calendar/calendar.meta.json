@@ -11,7 +11,8 @@
   "avoidWhen": [
     {
       "reason": "A plain browser-managed date input is sufficient and custom keyboard semantics are not required."
-    }
+    },
+    { "reason": "Showing events on the days of a month.", "alternative": "event-calendar" }
   ],
-  "related": ["date-picker", "date-range-field"]
+  "related": ["date-picker", "date-range-field", "event-calendar"]
 }

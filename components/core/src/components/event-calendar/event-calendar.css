@@ -1,0 +1,360 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+
+@layer cinder.components {
+  /* ========================================
+ * EVENT CALENDAR
+ *
+ * A month view with events in its day cells. A named size container decides between the grid and
+ * the agenda list at 40rem, so the server HTML is right at every width and no script measures it.
+ * ======================================== */
+
+  .cinder-event-calendar {
+    container: cinder-event-calendar / inline-size;
+    display: grid;
+    gap: var(--cinder-space-3);
+    font-size: var(--cinder-text-base);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-event-calendar__toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-event-calendar__heading {
+    flex: 1;
+    margin: 0;
+    font-size: var(--cinder-text-lg);
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-text-heading);
+  }
+
+  /* Grid */
+
+  .cinder-event-calendar__grid {
+    display: grid;
+    border: 1px solid var(--cinder-border);
+    border-radius: var(--cinder-radius-md);
+    overflow: hidden;
+  }
+
+  .cinder-event-calendar__row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .cinder-event-calendar__weekday {
+    padding: var(--cinder-space-1) var(--cinder-space-2);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    color: var(--cinder-text-muted);
+    background: var(--cinder-surface-inset);
+    text-align: center;
+  }
+
+  .cinder-event-calendar__cell {
+    display: grid;
+    align-content: start;
+    gap: var(--cinder-space-1);
+    min-inline-size: 0;
+    min-block-size: 6.5rem;
+    padding: var(--cinder-space-1);
+    border-block-start: 1px solid var(--cinder-border);
+    border-inline-start: 1px solid var(--cinder-border);
+    background: var(--cinder-surface-raised);
+  }
+
+  .cinder-event-calendar__row > .cinder-event-calendar__cell:first-child {
+    border-inline-start: 0;
+  }
+
+  .cinder-event-calendar__cell[data-outside] {
+    background: var(--cinder-surface-inset);
+  }
+
+  .cinder-event-calendar__cell[data-outside] .cinder-event-calendar__day {
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-event-calendar__day {
+    appearance: none;
+    justify-self: start;
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 1.75rem;
+    block-size: 1.75rem;
+    padding: 0 var(--cinder-space-1);
+    border: 0;
+    border-radius: var(--cinder-radius-full);
+    background: transparent;
+    color: var(--cinder-text-default);
+    font: inherit;
+    font-size: var(--cinder-text-sm);
+    cursor: pointer;
+  }
+
+  .cinder-event-calendar__day:hover {
+    background: var(--cinder-surface-hover);
+  }
+
+  /* Today is a filled disc with the accent text colour on it: shape and fill, never hue alone.
+     The day button also carries aria-current and ", today" in its name. */
+  .cinder-event-calendar__cell[data-today] .cinder-event-calendar__day {
+    background: var(--cinder-accent-solid);
+    color: var(--cinder-accent-contrast);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-event-calendar__day:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  .cinder-event-calendar__cell[data-today] .cinder-event-calendar__day:focus-visible {
+    box-shadow: var(--_cinder-focus-ring-filled-shadow);
+  }
+
+  /* Events */
+
+  .cinder-event-calendar__events {
+    display: grid;
+    gap: var(--cinder-space-0-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-inline-size: 0;
+  }
+
+  .cinder-event-calendar__event {
+    --_event-tone: var(--cinder-text-muted);
+    display: flex;
+    min-inline-size: 0;
+    --_start-radius: var(--cinder-radius-sm);
+    --_end-radius: var(--cinder-radius-sm);
+    /* Top left, top right, bottom right, bottom left, with the start edge on the left. */
+    border-radius: var(--_start-radius) var(--_end-radius) var(--_end-radius) var(--_start-radius);
+    background: color-mix(in oklch, var(--_event-tone), transparent 88%);
+  }
+
+  /* Bun lowers logical corner radii by language, so the right-to-left corners are physical values
+     selected by [dir='rtl'], with a reset for a nested [dir='ltr']. */
+  .cinder-event-calendar__event:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    border-radius: var(--_end-radius) var(--_start-radius) var(--_start-radius) var(--_end-radius);
+  }
+
+  .cinder-event-calendar__event[data-tone='accent'] {
+    --_event-tone: var(--cinder-accent-solid);
+  }
+
+  .cinder-event-calendar__event[data-tone='neutral'] {
+    --_event-tone: var(--cinder-text-muted);
+  }
+
+  .cinder-event-calendar__event[data-tone='success'] {
+    --_event-tone: var(--cinder-status-success-solid);
+  }
+
+  .cinder-event-calendar__event[data-tone='warning'] {
+    --_event-tone: var(--cinder-status-warning-solid);
+  }
+
+  .cinder-event-calendar__event[data-tone='danger'] {
+    --_event-tone: var(--cinder-status-danger-solid);
+  }
+
+  /* An event that carries on past a cell edge squares that edge and says so with a chevron. */
+  .cinder-event-calendar__event[data-continues-before] {
+    --_start-radius: 0;
+  }
+
+  .cinder-event-calendar__event[data-continues-after] {
+    --_end-radius: 0;
+  }
+
+  .cinder-event-calendar__event[data-continues-before]::before {
+    content: '‹' / '';
+    align-self: center;
+    padding-inline-start: var(--cinder-space-1);
+    color: var(--_event-tone);
+  }
+
+  .cinder-event-calendar__event[data-continues-after]::after {
+    content: '›' / '';
+    align-self: center;
+    padding-inline-end: var(--cinder-space-1);
+    color: var(--_event-tone);
+  }
+
+  .cinder-event-calendar__control {
+    appearance: none;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+    min-inline-size: 0;
+    min-block-size: 1.5rem;
+    padding: 0 var(--cinder-space-1);
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--cinder-text-default);
+    font: inherit;
+    font-size: var(--cinder-text-sm);
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .cinder-event-calendar__control:hover {
+    background: color-mix(in oklch, var(--_event-tone), transparent 88%);
+  }
+
+  .cinder-event-calendar__control:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  .cinder-event-calendar__dot {
+    flex-shrink: 0;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    background: var(--_event-tone);
+  }
+
+  /* Each tone has its own shape, so a tone survives greyscale and colour-blindness. */
+  .cinder-event-calendar__dot[data-shape='circle'] {
+    border-radius: var(--cinder-radius-full);
+  }
+
+  .cinder-event-calendar__dot[data-shape='ring'] {
+    border-radius: var(--cinder-radius-full);
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--_event-tone);
+  }
+
+  .cinder-event-calendar__dot[data-shape='square'] {
+    border-radius: 1px;
+  }
+
+  .cinder-event-calendar__dot[data-shape='triangle'] {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+
+  .cinder-event-calendar__dot[data-shape='diamond'] {
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+
+  .cinder-event-calendar__time {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-event-calendar__title {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cinder-event-calendar__more {
+    display: flex;
+  }
+
+  .cinder-event-calendar__more-panel {
+    max-inline-size: 20rem;
+    padding: var(--cinder-space-3);
+  }
+
+  .cinder-event-calendar__more-title {
+    margin: 0 0 var(--cinder-space-2);
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-event-calendar__more-panel .cinder-event-calendar__title {
+    white-space: normal;
+  }
+
+  /* Agenda */
+
+  .cinder-event-calendar__agenda {
+    display: grid;
+  }
+
+  .cinder-event-calendar__agenda-days {
+    display: grid;
+    gap: var(--cinder-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cinder-event-calendar__agenda-day {
+    display: grid;
+    gap: var(--cinder-space-1);
+  }
+
+  .cinder-event-calendar__agenda-heading {
+    margin: 0;
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-text-heading);
+  }
+
+  .cinder-event-calendar__today-marker {
+    color: var(--cinder-accent-text);
+    font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-event-calendar__agenda .cinder-event-calendar__title {
+    white-space: normal;
+  }
+
+  .cinder-event-calendar__empty {
+    margin: 0;
+    color: var(--cinder-text-muted);
+  }
+
+  /* Both trees are in the server HTML in the automatic layout; the container picks one. A forced
+     layout renders only its own tree. */
+  .cinder-event-calendar[data-layout='auto'] .cinder-event-calendar__agenda {
+    display: none;
+  }
+
+  @container cinder-event-calendar not (min-width: 40rem) {
+    .cinder-event-calendar[data-layout='auto'] .cinder-event-calendar__grid {
+      display: none;
+    }
+
+    .cinder-event-calendar[data-layout='auto'] .cinder-event-calendar__agenda {
+      display: grid;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .cinder-event-calendar__control:focus-visible,
+    .cinder-event-calendar__day:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: 1px;
+      box-shadow: none;
+    }
+
+    .cinder-event-calendar__event {
+      border: 1px solid ButtonText;
+    }
+
+    .cinder-event-calendar__dot {
+      forced-color-adjust: none;
+      background: ButtonText;
+    }
+
+    .cinder-event-calendar__dot[data-shape='ring'] {
+      background: transparent;
+      box-shadow: inset 0 0 0 1.5px ButtonText;
+    }
+  }
+}

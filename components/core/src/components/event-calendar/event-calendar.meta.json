@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Month view with events in its day cells, an overflow popover per day, keyboard navigation, and an agenda list in a narrow container.",
+  "tags": ["calendar", "events", "schedule", "month"],
+  "useWhen": [
+    "Showing dated events, including ones that span several days, laid out on the days of a month.",
+    "Letting people move between months and open an event or a day from the grid."
+  ],
+  "avoidWhen": [
+    { "reason": "Choosing a single date or a range of dates.", "alternative": "calendar" },
+    { "reason": "Showing recurring weekly opening hours.", "alternative": "week-schedule" },
+    { "reason": "Picking a date inside a form field.", "alternative": "date-picker" }
+  ],
+  "related": ["calendar", "week-schedule", "date-picker"],
+  "a11y": {
+    "pattern": "WAI-ARIA grid with roving tabindex",
+    "keyboard": [
+      { "keys": "Arrow keys", "action": "Move focus one day or one week." },
+      { "keys": "Home, End", "action": "Move to the first or last day of the week." },
+      { "keys": "PageUp, PageDown", "action": "Move one month, keeping the day." },
+      { "keys": "Enter, Space on a day", "action": "Select the day, then enter its events." },
+      { "keys": "Escape on an event", "action": "Return to the day." }
+    ]
+  }
+}
