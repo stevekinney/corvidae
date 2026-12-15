@@ -687,14 +687,11 @@
       />
     {:else if firstUse}
       <!-- The one list-page first use (owner report, 2026-11-19): Start run, and a chat beside it. -->
+      <!-- The header's "+" is the page's one way to make the first item, so the state has no button of its own (owner, 2026-12-15). -->
       <ListPageEmpty
         view="runs"
         title={TASK_COPY.empty.title}
         description={TASK_COPY.empty.description}
-        create={{
-          label: TASK_COPY.startRun,
-          href: router.href(START_RUN_PATH),
-        }}
         secondary={[
           {
             label: TASK_COPY.empty.chatAction,

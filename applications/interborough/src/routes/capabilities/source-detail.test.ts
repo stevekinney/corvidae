@@ -569,7 +569,7 @@ describe('the tool table', () => {
 });
 
 describe('connecting tools from the Sources tab', () => {
-  test('has Connect tools in the empty state and as the header’s labelled primary when no source is connected (rows 31z, 32a)', async () => {
+  test('has Connect tools as the empty state’s primary and the header’s labelled secondary when no source is connected (rows 31z, 32a)', async () => {
     serve({ sources: [] });
     landAt('/capabilities?tab=sources');
     const { container, findByText } = mount();
@@ -582,13 +582,13 @@ describe('connecting tools from the Sources tab', () => {
         button.textContent?.trim() === copy.source.connect.action ||
         button.getAttribute('aria-label') === copy.source.connect.action,
     );
-    // The header's and the empty state's Connect tools, both labelled primaries with the same words
-    // (owner report, 2026-11-19).
-    for (const button of buttons) {
-      expect(button.classList.contains('button-variant-primary')).toBe(true);
-    }
+    // The header's Connect tools is a labelled secondary and the empty state's is the page's one
+    // primary, with the same words (rows 31z, 32a; owner, 2026-12-15).
+    expect(buttons).toHaveLength(2);
     expect(buttons[0]?.hasAttribute('data-cinder-icon-only')).toBe(false);
     expect(buttons[0]?.classList.contains('cinder-page-header__create')).toBe(true);
+    expect(buttons[0]?.classList.contains('button-variant-secondary')).toBe(true);
+    expect(buttons[1]?.classList.contains('button-variant-primary')).toBe(true);
   });
 
   test('opens the same Connect tools page from the empty state and from the header (row 33b)', async () => {
@@ -623,7 +623,8 @@ describe('connecting tools from the Sources tab', () => {
         button.getAttribute('aria-label') === copy.source.connect.action,
     );
     expect(buttons).toHaveLength(1);
-    expect(buttons[0]?.classList.contains('button-variant-primary')).toBe(true);
+    // The header's secondary "+" on every tab (rows 31z, 32a).
+    expect(buttons[0]?.classList.contains('button-variant-secondary')).toBe(true);
     expect(buttons[0]?.classList.contains('cinder-page-header__create')).toBe(true);
   });
 });

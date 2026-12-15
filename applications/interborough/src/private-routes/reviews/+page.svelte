@@ -2,6 +2,7 @@
   import { QueryClientProvider } from '@tanstack/svelte-query';
   import { setCodeHighlighterContext } from '@lostgradient/cinder';
   import { onDestroy, untrack } from 'svelte';
+  import { routeWidth } from '~/src/application/routes.ts';
   import Shell from '~/src/application/shell/shell.svelte';
   import ToastHost, { provideToastHost } from '~/src/application/toast-host.svelte';
   import { WorkspaceLifetime } from '~/src/application/workspace-lifetime.ts';
@@ -71,7 +72,7 @@
         onAuthExpired={expire}
         onIdentityMismatch={() => void lifetime.refresh()}
       >
-        <main class="weft-shell-outlet" data-width="wide">
+        <main class="weft-shell-outlet" data-width={routeWidth('/reviews')}>
           <Reviews seed={phase.seed} />
         </main>
       </Shell>

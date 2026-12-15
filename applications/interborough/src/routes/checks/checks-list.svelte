@@ -269,7 +269,7 @@
 
 <section class="ib-checks ib-records" aria-label={CHECKS_COPY.title} data-page="checks">
   <!-- While the server gives no answer the shell draws its banner above the page; this region is
-       how the first-use state's New goal joins the controls it holds. -->
+       how the first-use state's New check joins the controls it holds. -->
   <StaleRegion stale={connection.unreachable} reason={CONNECTION_COPY.changesOff}>
     <PageHeader
       title={CHECKS_COPY.title}
@@ -306,8 +306,8 @@
         onRetry={retry}
       />
     {:else if firstUse}
-      <!-- The one list-page first use (owner report, 2026-11-19). A check is never made here, so the
-           state's one action makes the goal whose check fills the list. -->
+      <!-- The one list-page first use (owner report, 2026-11-19). A check is written as part of a goal,
+           so the state's one action, New check, opens New goal. -->
       <ListPageEmpty
         view="checks"
         title={CHECKS_COPY.empty.title}

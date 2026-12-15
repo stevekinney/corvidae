@@ -307,7 +307,7 @@ describe('filters that match nothing', () => {
 });
 
 describe('nothing yet', () => {
-  test('is the one list-page empty state: the header and its New goal stay, with no filter bar, and the state repeats New goal', async () => {
+  test('is the one list-page empty state: the header and its New goal stay, with no filter bar, and the state repeats no button', async () => {
     const view = open([]);
 
     await view.findByRole('heading', { level: 2, name: GOALS_COPY.empty.title });
@@ -317,19 +317,16 @@ describe('nothing yet', () => {
     expect(view.queryByRole('search')).toBeNull();
     expect(frameState(view.container)).toBe('empty');
 
-    // The header's and the state's New goal both make a goal, both labelled primaries.
+    // The header's New goal is the page's one primary, and the state, in no box, repeats it not
+    // (owner, 2026-12-15, replacing the owner report of 2026-11-19).
     const makers = view.getAllByRole('button', { name: GOALS_COPY.newAction });
-    expect(makers).toHaveLength(2);
-    for (const maker of makers) {
-      expect(maker.textContent?.trim()).toBe(GOALS_COPY.newAction);
-      expect(maker.classList.contains('button-variant-primary')).toBe(true);
-    }
-    const stateButton = view.container.querySelector<HTMLElement>(
-      '[data-cinder-kind="first-use"] button',
-    );
-    expect(stateButton?.closest('.cinder-empty-state')).not.toBeNull();
-    expect(stateButton?.closest('[data-cinder-bordered], .cinder-card')).toBeNull();
-    await fireEvent.click(stateButton as HTMLElement);
+    expect(makers).toHaveLength(1);
+    expect(makers[0]?.classList.contains('button-variant-primary')).toBe(true);
+    expect(makers[0]?.classList.contains('cinder-page-header__create')).toBe(true);
+    const state = view.container.querySelector('[data-cinder-kind="first-use"]');
+    expect(state?.closest('[data-cinder-bordered], .cinder-card')).toBeNull();
+    expect(state?.querySelector('button')).toBeNull();
+    await fireEvent.click(makers[0] as HTMLElement);
     expect(router.pathname).toBe('/goals/new');
   });
 });

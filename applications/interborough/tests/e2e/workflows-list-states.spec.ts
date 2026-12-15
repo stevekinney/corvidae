@@ -218,7 +218,7 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
     await expect(notes).toContainText('stopped at step 2');
     await expect(notes.getByTestId('workflow-run-counts')).toHaveText('1 run');
     const bounds = await notes.boundingBox();
-    expect(bounds?.width).toBeLessThanOrEqual(Math.min(width, 960));
+    expect(bounds?.width).toBeLessThanOrEqual(Math.min(width, 1152));
     // This sample file declares no title, so its identifier is the name of the link.
     await expect(refund.getByRole('link', { name: 'order-refund', exact: true })).toBeVisible();
     await expect(refund).toHaveAttribute('data-status', "Can't load");
@@ -291,7 +291,8 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
         await expect(page.getByRole('heading', { name: 'No workflows yet' })).toBeVisible();
         const empty = page.getByTestId('workflows-empty');
         await expect(empty.getByTestId('workflows-file-hint')).toHaveText(/Or add a file to .+\./);
-        await expect(empty.locator('.cinder-empty-state-action > a')).toHaveCount(2);
+        // Ask an agent alone: the header's New workflow is the one primary (owner, 2026-12-15).
+        await expect(empty.locator('.cinder-empty-state-action > a')).toHaveCount(1);
         await captureForDesignReview(page, {
           route: '/workflows',
           state: connected ? 'first use with a provider' : 'first use without a provider',
@@ -563,10 +564,10 @@ test('/workflows keeps each wrapped first-use touch target reachable at 320px', 
   try {
     await openWorkflows(page, 320);
     const empty = page.getByTestId('workflows-empty');
-    await expect(empty.getByRole('link', { name: 'New workflow' })).toBeVisible();
+    await expect(empty.getByRole('link', { name: 'New workflow' })).toHaveCount(0);
     await expect(ask(page)).toBeEnabled();
     const targets = empty.locator('.cinder-empty-state-action > a');
-    await expect(targets).toHaveCount(2);
+    await expect(targets).toHaveCount(1);
     const contacts = await targets.evaluateAll((elements) =>
       elements.map((element) => {
         const box = element.getBoundingClientRect();

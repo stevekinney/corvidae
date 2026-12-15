@@ -854,7 +854,7 @@ for (const width of [1280, 1920] as const) {
       const style = getComputedStyle(element);
       return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     });
-    expect(measure, `Hooks list measure at ${width}`).toBeLessThanOrEqual(960);
+    expect(measure, `Hooks list measure at ${width}`).toBeLessThanOrEqual(1152);
     if (width === 1280) {
       await captureForDesignReview(page, {
         route: '/hooks',

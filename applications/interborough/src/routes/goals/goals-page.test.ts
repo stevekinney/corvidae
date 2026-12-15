@@ -388,7 +388,7 @@ describe('creating a goal', () => {
         { reason: 'validator-missing' },
       ),
     });
-    // The header's "+" and the empty state's primary button both make a goal.
+    // The header's "+" is the one button that makes a goal (owner, 2026-12-15).
     const makers = await view.findAllByRole('button', { name: GOALS_COPY.newAction });
     await fireEvent.click(makers[0] as HTMLElement);
     await view.findByRole('heading', { level: 1, name: GOALS_COPY.form.title });

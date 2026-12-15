@@ -174,15 +174,15 @@ describe('the route outlet', () => {
     expect(frame?.getAttribute('data-state')).toBe('empty');
   });
 
-  test('sets the list width on the outlet before the route loads and keeps it through empty', async () => {
+  test('sets the content width on the outlet before the route loads and keeps it through empty', async () => {
     restore = installFetchImplementation(emptyGoals());
     landAt('/goals');
     const { findByRole, container } = mount();
     const outlet = container.querySelector('main.weft-shell-outlet');
     expect(outlet?.hasAttribute('data-density')).toBe(false);
-    expect(outlet?.getAttribute('data-width')).toBe('list');
+    expect(outlet?.getAttribute('data-width')).toBe('content');
     await findByRole('heading', { level: 2, name: VIEW_COPY.goals.empty?.title ?? '' });
-    expect(outlet?.getAttribute('data-width')).toBe('list');
+    expect(outlet?.getAttribute('data-width')).toBe('content');
   });
 
   test('carries the panes width on the chat page at the first render, before its code has loaded', () => {

@@ -61,7 +61,7 @@ const primaryButtons = (page: Page) =>
   page.locator('main button.button-variant-primary:not(.cinder-page-header__create)');
 
 for (const width of WIDTHS) {
-  test(`nothing scheduled yet is the page, with no filter row and one primary New schedule, at ${width} pixels`, async ({
+  test(`nothing scheduled yet is the page, with no filter row and the header's New schedule as its one primary, at ${width} pixels`, async ({
     page,
     checkA11y,
   }) => {
@@ -77,14 +77,13 @@ for (const width of WIDTHS) {
     await expect(filterBar(page)).toHaveCount(0);
     await expect(main.locator('li[data-schedule]')).toHaveCount(0);
 
-    // The header keeps its labelled New schedule, and the state repeats it with the same verb.
+    // The header keeps its labelled New schedule, the one primary; the state repeats it not
+    // (owner, 2026-12-15).
     await expect(headerCreate(page)).toBeVisible();
     await expect(headerCreate(page)).toHaveAccessibleName('New schedule');
     await expect(headerCreate(page)).toHaveText('New schedule');
     await expect(headerCreate(page)).toContainClass('button-variant-primary');
-    await expect(primaryButtons(page)).toHaveCount(1);
-    const create = primaryButtons(page).first();
-    await expect(create).toHaveText('New schedule');
+    await expect(primaryButtons(page)).toHaveCount(0);
     // The disc is the accent tint of a first use, with a glyph in it.
     const disc = main.locator('.cinder-empty-state-icon');
     await expect(disc).toHaveCount(1);
@@ -93,7 +92,7 @@ for (const width of WIDTHS) {
     await captureForDesignReview(page, { route: '/schedules', state: 'empty', source: SOURCE });
     await checkA11y(`schedules empty at ${width}px`);
 
-    await create.click();
+    await headerCreate(page).click();
     await expect(page).toHaveURL(/\/schedules\/new$/);
   });
 }

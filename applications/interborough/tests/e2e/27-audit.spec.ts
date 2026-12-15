@@ -208,7 +208,8 @@ test('/health/audit keeps a readable desktop measure', async ({ page }) => {
     controlsBox: controls,
     exportBox: exportButton,
   });
-  expect(area.width).toBeLessThanOrEqual(960);
+  // The page's frame is the outlet's content width (`foundation.css`), not a cap of its own.
+  expect(area.width).toBeLessThanOrEqual(1152);
   expect(detailBox.x).toBeGreaterThanOrEqual(tableViewportBox.x + tableViewportBox.width);
   for (const box of [tableViewportBox, detailBox, controlsBox, exportBox]) {
     expect(box.x).toBeGreaterThanOrEqual(area.x);

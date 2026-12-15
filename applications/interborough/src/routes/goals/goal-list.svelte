@@ -327,11 +327,11 @@
       />
     {:else if nothingYet}
       <!-- The one list-page first use (owner report, 2026-11-19). -->
+      <!-- The header's "+" is the page's one way to make the first item, so the state has no button of its own (owner, 2026-12-15). -->
       <ListPageEmpty
         view="goals"
         title={GOALS_COPY.empty.title}
         description={GOALS_COPY.empty.description}
-        create={{ label: GOALS_COPY.newAction, onclick: newGoal }}
       />
     {:else}
       <FilterBar

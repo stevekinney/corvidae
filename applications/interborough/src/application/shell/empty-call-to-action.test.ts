@@ -146,15 +146,16 @@ describe('an empty view’s call to action', () => {
     });
   }
 
-  test('of the empty schedules view is the state’s primary New schedule, which opens the creation flow', async () => {
+  test('of the empty schedules view is the header’s New schedule, which opens the creation flow', async () => {
     stubEmptyEngine();
     landAt('/schedules');
     const { container, findByRole } = mount();
 
     await findByRole('heading', { level: 2, name: VIEW_COPY.schedules.empty?.title ?? '' });
-    const action = container.querySelector<HTMLElement>(
-      '.cinder-empty-state button.button-variant-primary',
-    );
+    // The header's New schedule is the page's one primary; the state repeats it not (owner,
+    // 2026-12-15).
+    expect(container.querySelector('.cinder-empty-state .button-variant-primary')).toBeNull();
+    const action = container.querySelector<HTMLElement>('.cinder-page-header__create');
     expect(action?.textContent?.trim()).toBe(VIEW_COPY.schedules.empty?.action?.label);
     await fireEvent.click(action as HTMLElement);
 
@@ -182,15 +183,16 @@ describe('an empty view’s call to action', () => {
     expect(link.getAttribute('href')).toBe('/chats/new');
   });
 
-  test('of the empty runs list is the state’s primary Start run, which opens the picker', async () => {
+  test('of the empty runs list is the header’s Start run, which opens the picker', async () => {
     stubEmptyEngine();
     landAt('/runs');
     const { container, findByRole } = mount();
 
     await findByRole('heading', { level: 2, name: TASK_COPY.empty.title });
-    const action = container.querySelector<HTMLElement>(
-      '.cinder-empty-state .button-variant-primary',
-    );
+    // The header's Start run is the page's one primary; the state repeats it not (owner,
+    // 2026-12-15).
+    expect(container.querySelector('.cinder-empty-state .button-variant-primary')).toBeNull();
+    const action = container.querySelector<HTMLElement>('.cinder-page-header__create');
     expect(action?.textContent?.trim()).toBe(TASK_COPY.startRun);
     await fireEvent.click(action as HTMLElement);
 

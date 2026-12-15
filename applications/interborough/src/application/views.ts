@@ -61,21 +61,26 @@ export const PAGE_KINDS = [
 export type PageKind = (typeof PAGE_KINDS)[number];
 
 /**
- * How wide a page is: `reading` bounds it to the reading column at the leading gutter, `list` bounds the content at the
- * leading gutter, `full` gives it the outlet width, and `panes` removes outlet padding. The
- * shell writes it to the outlet as `data-width`, from the route, so it is on the outlet from the
- * first frame, before the route's code is loaded and before any pane measures its container.
+ * How wide a page is: `reading` bounds it to the reading column at the leading gutter, `content`
+ * bounds it to Cinder's content width at the leading gutter, `full` gives it the outlet width, and
+ * `panes` removes outlet padding. The shell writes it to the outlet as `data-width`, from the
+ * route, so it is on the outlet from the first frame, before the route's code is loaded and before
+ * any pane measures its container. It is the only thing that sets a page's width: a page root never
+ * caps itself, so every page of one width shares one frame and its header's actions stay put from
+ * page to page (owner, 2026-12-15).
  */
-export const VIEW_WIDTHS = ['reading', 'list', 'full', 'panes'] as const;
+export const VIEW_WIDTHS = ['reading', 'content', 'full', 'panes'] as const;
 
 export type ViewWidth = (typeof VIEW_WIDTHS)[number];
 
 /**
- * The width of a kind of page: a list with its detail, a table and an editor with a side panel
- * need the room, and a form or prose keeps the reading width.
+ * The width of a kind of page: a list, a list with its detail and a table share the one content
+ * frame, an editor with a side panel and the overview's columns need the outlet, and a form or
+ * prose keeps the reading width.
  */
 export function pageWidth(kind: PageKind): ViewWidth {
-  if (kind === 'panes' || kind === 'list') return kind;
+  if (kind === 'panes') return kind;
+  if (kind === 'list' || kind === 'list-detail' || kind === 'table') return 'content';
   return kind === 'form' || kind === 'reading' ? 'reading' : 'full';
 }
 

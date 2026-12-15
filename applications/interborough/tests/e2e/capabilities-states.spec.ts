@@ -523,9 +523,12 @@ for (const width of WIDTHS) {
         .getByRole('main')
         .getByRole('button', { name: copy.source.connect.action });
       await expect(connect).toHaveCount(2);
-      await expect(page.locator('main .cinder-page-header .button-variant-primary')).toHaveText(
+      // The header's Connect tools is secondary; the empty state's is the one primary (rows 31z,
+      // 32a; owner, 2026-12-15).
+      await expect(page.locator('main .cinder-page-header .button-variant-secondary')).toHaveText(
         copy.source.connect.action,
       );
+      await expect(page.locator('main .button-variant-primary')).toHaveCount(1);
       const emptyConnect = page
         .locator('main .cinder-empty-state')
         .getByRole('button', { name: copy.source.connect.action });

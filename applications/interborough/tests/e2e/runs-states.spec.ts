@@ -542,7 +542,7 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
 
 for (const width of WIDTHS) {
   test.describe(`/runs: the states of the list, at ${width} pixels`, () => {
-    test('first use is "No runs yet" with Start run beside a secondary Chat with an agent (52v, 52w)', async ({
+    test('first use is "No runs yet" under the header’s Start run, with a secondary Chat with an agent (52v, 52w)', async ({
       page,
       checkA11y,
     }) => {
@@ -563,9 +563,11 @@ for (const width of WIDTHS) {
       await expect(main.getByRole('heading', { level: 2, name: 'No runs yet' })).toBeVisible();
       // The empty state is the page: no filter bar.
       await expect(filterBar(page)).toHaveCount(0);
+      // The header's Start run is the one primary; the state repeats it not (owner, 2026-12-15).
       await expect(headerCreate(page)).toContainClass('button-variant-primary');
-      const start = main.locator('.cinder-empty-state').getByRole('link', { name: 'Start run' });
-      await expect(start).toContainClass('button-variant-primary');
+      await expect(
+        main.locator('.cinder-empty-state').getByRole('link', { name: 'Start run' }),
+      ).toHaveCount(0);
       await expect(main.getByRole('link', { name: 'Chat with an agent' })).toContainClass(
         'button-variant-secondary',
       );
@@ -576,7 +578,7 @@ for (const width of WIDTHS) {
       await captureForDesignReview(page, { route: '/runs', state: 'first use', source: SOURCE });
       await checkA11y(`runs first use at ${width}px`);
 
-      await start.click();
+      await headerCreate(page).click();
       await expect(page).toHaveURL(/\/runs\/new$/);
     });
 

@@ -179,7 +179,7 @@ describe('the Agents list, in the states of its board', () => {
     expect(container.querySelector('[data-agent^="demo:"]')).toBeNull();
   });
 
-  test('has no filter row when no agent exists, and New agent leads the state’s buttons', async () => {
+  test('has no filter row when no agent exists, and the state offers Add a plugin, not a second New agent', async () => {
     restore = bureau({
       'bureau.agents.list': () => ({ agents: [] }),
       'bureau.contexts.list': () => ({ contexts: [], nextOffset: null }),
@@ -191,7 +191,7 @@ describe('the Agents list, in the states of its board', () => {
     expectHeader(container);
     expect(queryByRole('radio', { name: /^All/ })).toBeNull();
     const state = container.querySelector('[data-cinder-kind="first-use"]');
-    expect(state?.querySelectorAll('a[href="/agents/new"]')).toHaveLength(1);
+    expect(state?.querySelectorAll('a[href="/agents/new"]')).toHaveLength(0);
     await waitFor(() => expect(state?.textContent).toContain(AGENTS_COPY.empty.addPlugin));
   });
 });

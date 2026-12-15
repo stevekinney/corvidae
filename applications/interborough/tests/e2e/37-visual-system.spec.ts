@@ -19,6 +19,36 @@ import { readBoxes } from './read-boxes.ts';
 const TRANSCRIPT_HEIGHT = 400;
 const DESKTOP = { width: 1280, height: 812 } as const;
 
+/**
+ * How far the page header sits inside the outlet's content frame at each end, and how far the frame
+ * falls short of Cinder's 72rem content width where the outlet has the room for it, in whole
+ * pixels, from one evaluation. Null until a header is drawn.
+ */
+async function headerInsetFromFrame(
+  page: Page,
+): Promise<{ start: number; end: number; frameShortOfContentWidth: number } | null> {
+  return page.evaluate(() => {
+    const outlet = document.querySelector('main.weft-shell-outlet');
+    const header = [...(outlet?.querySelectorAll('.cinder-page-header') ?? [])].find(
+      (element) => element.getBoundingClientRect().width > 0,
+    );
+    if (outlet === null || header === undefined) return null;
+    const style = getComputedStyle(outlet);
+    const box = outlet.getBoundingClientRect();
+    const gutter = parseFloat(style.paddingInlineStart);
+    const frameStart = box.left + gutter;
+    const frameEnd = box.right - parseFloat(style.paddingInlineEnd);
+    const contentWidth = 72 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const room = box.width - 2 * gutter;
+    const headerBox = header.getBoundingClientRect();
+    return {
+      start: Math.round(headerBox.left - frameStart),
+      end: Math.round(frameEnd - headerBox.right),
+      frameShortOfContentWidth: Math.round(Math.min(room, contentWidth) - (frameEnd - frameStart)),
+    };
+  });
+}
+
 /** The page roots in the outlet: its children, looking through the view frame (`display: contents`). */
 async function pageRootPaddings(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -87,7 +117,8 @@ test.describe('the outlet pads a page and nothing else does', () => {
     await resizeAndSettle(page, DESKTOP);
     await page.goto('/health/workers');
     const outlet = page.locator('main.weft-shell-outlet');
-    await expect(outlet).toHaveAttribute('data-width', 'full');
+    // The content frame is wider than the room at this width, so both sides keep the gutter.
+    await expect(outlet).toHaveAttribute('data-width', 'content');
     await expect(outlet).toHaveCSS('padding-top', '16px');
     await expect(outlet).toHaveCSS('padding-left', '24px');
     await expect(outlet).toHaveCSS('padding-right', '24px');
@@ -142,7 +173,7 @@ test.describe('each route says what kind of page it is, and every page has one d
     }
   });
 
-  test('the outlet uses the reading, full, and list widths for the corresponding page kinds', async ({
+  test('the outlet uses the reading, full, and content widths for the corresponding page kinds', async ({
     page,
   }) => {
     await resizeAndSettle(page, DESKTOP);
@@ -173,12 +204,13 @@ test.describe('each route says what kind of page it is, and every page has one d
     expect(settingsColumn).toBeLessThanOrEqual(46 * 16);
     expect(settingsColumn).toBeGreaterThanOrEqual(700);
     await page.goto('/runs');
-    await expect(outlet).toHaveAttribute('data-width', 'list');
+    await expect(outlet).toHaveAttribute('data-width', 'content');
     const runsList = page.locator('[data-page="runs"]');
     await expect(runsList).toBeVisible();
-    // Runs uses the 60rem list measure below 90rem and shares the wider Checks cap above it.
+    // Runs fills the outlet up to Cinder's 72rem content width: at 1280 the outlet is narrower than
+    // that, so the list is the outlet's width less its gutters.
     for (const [width, expected] of [
-      [1280, 960],
+      [1280, 1042],
       [1920, 1152],
     ] as const) {
       await resizeAndSettle(page, { ...DESKTOP, width });
@@ -207,6 +239,32 @@ test.describe('each route says what kind of page it is, and every page has one d
         Math.abs(await formColumn.evaluate(offsetFromGutter)),
         `form at ${width}`,
       ).toBeLessThan(1);
+    }
+  });
+
+  // Owner, 2026-12-15: list pages once had a 60rem column, three of them 72rem above 90rem, Reviews
+  // its own 72rem and Capabilities the outlet, so a page's header actions and its empty state moved
+  // from page to page. The route's kind is now the only thing that sets a page's width: every one
+  // of these kinds is the content width (`views.test.ts`), and here no page narrows it for itself.
+  test('every list, list with detail and table page fills the one content frame at every desktop width', async ({
+    page,
+  }) => {
+    const paths = ['/agents', '/workflows', '/runs', '/schedules', '/goals', '/hooks', '/checks'];
+    paths.push('/reviews', '/capabilities', '/health', '/health/audit');
+    for (const width of [1280, 1600, 1920] as const) {
+      await resizeAndSettle(page, { ...DESKTOP, width });
+      for (const path of paths) {
+        await page.goto(path);
+        await expect(page.locator('main.weft-shell-outlet')).toHaveAttribute(
+          'data-width',
+          'content',
+        );
+        // Polled, because Capabilities opens its first tool by replacing the location, which draws
+        // its header again.
+        await expect
+          .poll(() => headerInsetFromFrame(page), { message: `${path} at ${width}` })
+          .toEqual({ start: 0, end: 0, frameShortOfContentWidth: 0 });
+      }
     }
   });
 

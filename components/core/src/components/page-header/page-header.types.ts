@@ -83,6 +83,12 @@ export type PageHeaderCreateAction = {
   mutating?: boolean;
   /** A custom icon in place of the "+"; decorative, the label names the action. */
   icon?: Snippet;
+  /**
+   * The action's emphasis. `secondary` is for a page whose one primary is elsewhere, such as an
+   * empty state's own create button, so the page never draws two primaries for one action.
+   * @default 'primary'
+   */
+  variant?: 'primary' | 'secondary';
 };
 
 /** Props for the PageHeader component. */

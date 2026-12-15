@@ -135,14 +135,11 @@ describe('nothing scheduled yet (row 70p)', () => {
     expect(toolbar(container)).toBeNull();
     expect(rows(container)).toHaveLength(0);
 
-    // The header's New schedule is a labelled primary, and the state repeats it with the same verb
-    // (owner report, 2026-11-19).
+    // The header's New schedule is the page's one primary, and the state repeats it not
+    // (owner, 2026-12-15, replacing the owner report of 2026-11-19).
     expect(headerCreate(container).classList.contains('button-variant-primary')).toBe(true);
     expect(headerCreate(container).textContent?.trim()).toBe('New schedule');
-    const primaries = primaryButtons(container);
-    expect(primaries).toHaveLength(1);
-    expect(primaries[0]?.textContent?.trim()).toBe('New schedule');
-    expect(primaries[0]?.querySelector('svg')).not.toBeNull();
+    expect(primaryButtons(container)).toHaveLength(0);
     // A first use in the page layout, in no box, with the Schedules icon of the sidebar.
     const state = container.querySelector('.cinder-empty-state');
     expect(state?.getAttribute('data-cinder-kind')).toBe('first-use');
@@ -151,7 +148,7 @@ describe('nothing scheduled yet (row 70p)', () => {
       state?.querySelector('.cinder-empty-state-icon svg.lucide-calendar-clock'),
     ).not.toBeNull();
 
-    await fireEvent.click(primaries[0] as HTMLElement);
+    await fireEvent.click(headerCreate(container));
     expect(router.pathname).toBe('/schedules/new');
   });
 
@@ -170,7 +167,7 @@ describe('nothing scheduled yet (row 70p)', () => {
       scopes: ['schedules:read'],
     });
     await findByRole('heading', { level: 2, name: 'No schedules yet' });
-    const primary = primaryButtons(container)[0] as HTMLElement;
+    const primary = headerCreate(container);
     expect(primary.getAttribute('aria-disabled')).toBe('true');
     const reason = container.querySelector(`#${primary.getAttribute('aria-describedby') ?? ''}`);
     expect(reason?.textContent).toContain('schedules:write');
@@ -563,12 +560,12 @@ describe('a server that stopped answering (row 70u)', () => {
     }
   });
 
-  test('holds the empty state’s New schedule too', async () => {
+  test('holds the header’s New schedule over the empty state too', async () => {
     const monitor = unreachableMonitor();
     const { container, findByRole } = open('/schedules', emptyWorld(), { connection: monitor });
     try {
       await findByRole('heading', { level: 2, name: 'No schedules yet' });
-      expect(primaryButtons(container)[0]?.getAttribute('aria-disabled')).toBe('true');
+      expect(headerCreate(container).getAttribute('aria-disabled')).toBe('true');
     } finally {
       monitor.dispose();
     }

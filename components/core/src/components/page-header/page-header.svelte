@@ -134,6 +134,9 @@
     enabled: () => resolvedVariant === 'large',
   });
 
+  // An unknown variant from an untyped caller draws the primary the create action is by default.
+  const createVariant = $derived(createAction?.variant === 'secondary' ? 'secondary' : 'primary');
+
   // While a full-page error shows under the header its primary buttons draw as secondary.
   setActionEmphasisContext({
     get demotePrimary() {
@@ -207,12 +210,13 @@
     {#if createAction.inertReason}
       <span id={createReasonId} class="cinder-sr-only">{createAction.inertReason}</span>
     {/if}
-    <!-- A labelled primary button, never an icon alone (owner report, 2026-11-19): the page's way to
-         make its first item reads the same in the header as in its empty state. Under a full-page
+    <!-- A labelled button, primary unless the page's one primary is elsewhere (`variant`), never an
+         icon alone (owner report, 2026-11-19): the page's way to make its first item reads the same
+         in the header as in its empty state. Under a full-page
          error it draws as secondary, so Try again is the one primary. -->
     {#if createAction.href !== undefined}
       <Button
-        variant="primary"
+        variant={createVariant}
         href={createAction.href}
         aria-disabled={createAction.inertReason ? 'true' : undefined}
         aria-describedby={createAction.inertReason ? createReasonId : undefined}
@@ -225,7 +229,7 @@
       </Button>
     {:else}
       <Button
-        variant="primary"
+        variant={createVariant}
         aria-disabled={createAction.inertReason ? 'true' : undefined}
         aria-describedby={createAction.inertReason ? createReasonId : undefined}
         disabled={createAction.disabled}

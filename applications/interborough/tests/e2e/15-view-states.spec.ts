@@ -83,19 +83,65 @@ const NOT_FOUND_WIDTHS = [375, 1280] as const;
 const PHONE_WIDTH = 375;
 const BOUNDED_LISTS: readonly ViewName[] = ['agents', 'goals', 'runs', 'schedules', 'workflows'];
 
+/** Every list shares the outlet's one content frame, Cinder's 72rem content width (`foundation.css`). */
 async function expectListMeasure(page: Page, view: ViewName): Promise<void> {
-  const { measure, wide } = await page.locator('main.weft-shell-outlet').evaluate((outlet) => {
+  const measure = await page.locator('main.weft-shell-outlet').evaluate((outlet) => {
     const style = getComputedStyle(outlet);
-    return {
-      measure:
-        outlet.clientWidth -
-        parseFloat(style.paddingInlineStart) -
-        parseFloat(style.paddingInlineEnd),
-      wide: matchMedia('(min-width: 90rem)').matches,
-    };
+    return (
+      outlet.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd)
+    );
   });
-  const usesChecksMeasure = view === 'goals' || view === 'runs';
-  expect(measure).toBeLessThanOrEqual(wide && usesChecksMeasure ? 1152 : 960);
+  expect(measure, view).toBeLessThanOrEqual(1152);
+}
+
+/**
+ * An empty view's state fills the room under the page header and centres its stack there, a little
+ * above the middle (owner, 2026-12-14), rather than hanging under the header. Read in one
+ * evaluation: the state's box, the stack of its parts, and the outlet's visible bottom. Polled until
+ * the room is filled, because a tab's panel can draw its state before the page around it has its
+ * final height; a state that never fills the room still fails.
+ */
+async function expectEmptyStateFillsTheRoom(page: Page, label: string): Promise<void> {
+  const readRoom = () =>
+    page.locator('main.weft-shell-outlet').evaluate((outlet) => {
+      const state = [...outlet.querySelectorAll('.cinder-empty-state')].find(
+        (element) => element.getBoundingClientRect().height > 0,
+      );
+      if (state === undefined) return null;
+      const box = state.getBoundingClientRect();
+      const parts = [...state.children]
+        .map((child) => child.getBoundingClientRect())
+        .filter((part) => part.height > 0);
+      const top = Math.min(...parts.map((part) => part.top));
+      const bottom = Math.max(...parts.map((part) => part.bottom));
+      // The state centres its stack in its padding box; the larger bottom padding is what lifts it
+      // a little above the middle of the room.
+      const style = getComputedStyle(state);
+      const inner =
+        (box.top + parseFloat(style.paddingTop) + box.bottom - parseFloat(style.paddingBottom)) / 2;
+      return {
+        gapBelow: outlet.getBoundingClientRect().bottom - box.bottom,
+        offCentre: (top + bottom) / 2 - inner,
+      };
+    });
+  // The outlet keeps its closing spacer under the page (`foundation.css`), and nothing else.
+  await expect
+    .poll(
+      async () => {
+        const reading = await readRoom();
+        return reading?.gapBelow ?? Number.POSITIVE_INFINITY;
+      },
+      {
+        message: `${label}: room left under the empty state`,
+      },
+    )
+    .toBeLessThanOrEqual(48);
+  const room = await readRoom();
+  expect(room, `${label}: an empty state`).not.toBeNull();
+  // The outlet keeps its closing spacer under the page (`foundation.css`), and nothing else.
+  expect(room!.gapBelow, `${label}: room left under the empty state`).toBeLessThanOrEqual(48);
+  // Nothing invisible (an empty details block keeping its margin) pushes the stack off its centre.
+  expect(Math.abs(room!.offCentre), `${label}: the stack's distance from centre`).toBeLessThan(2);
 }
 
 /** The hook the hooks list's ready state is shown with; the spec deletes every hook of this name. */
@@ -238,6 +284,9 @@ for (const view of VIEW_NAMES) {
         await skeletonDrawn?.(page);
         const boundedList = BOUNDED_LISTS.includes(view);
         if (boundedList) await expectListMeasure(page, view);
+        if (outcome === 'empty') {
+          await expectEmptyStateFillsTheRoom(page, `${view} at ${width}px`);
+        }
         await captureForDesignReview(page, {
           route: PATHS[view],
           state: outcome,
@@ -1945,6 +1994,9 @@ for (const owned of OWNED_STATES) {
           await expect(page.getByRole('button', { name: RETRY_LABEL }).first()).toBeVisible();
         } else {
           await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
+        }
+        if (outcome === 'empty') {
+          await expectEmptyStateFillsTheRoom(page, `${owned.label} at ${width}px`);
         }
         await captureForDesignReview(page, {
           route: owned.address.split('?')[0] ?? owned.address,

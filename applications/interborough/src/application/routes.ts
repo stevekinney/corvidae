@@ -6,7 +6,7 @@ import { PLUGIN_PAGE_COPY } from './copy/plugin-pages.ts';
 import { SETTINGS_SECTION_COPY } from './copy/settings.ts';
 import { VIEW_COPY } from './copy/view-pages.ts';
 import { WORKFLOW_COPY } from './copy/workflows.ts';
-import type { PageKind, ViewName } from './views.ts';
+import { pageWidth, type PageKind, type ViewName, type ViewWidth } from './views.ts';
 
 /**
  * The route registry: a path pattern, the view it renders, and a lazy import of the component
@@ -409,7 +409,9 @@ export const routes: readonly RouteDefinition[] = [
     load: () => import('~/src/routes/audit/index.svelte'),
   },
   // Settings, and its sections (`settings-sections.ts`). They are full-width pages: the section
-  // navigation is a column beside one reading column, which `settings-frame.svelte` sets.
+  // navigation is a column beside one reading column, which `settings-frame.svelte` sets. Every
+  // section is the editor kind, whatever it holds (a list with its detail, a table), so Settings
+  // keeps one frame and its navigation and restart strip stay put from section to section.
   {
     pattern: '/settings',
     kind: 'editor',
@@ -462,7 +464,7 @@ export const routes: readonly RouteDefinition[] = [
   },
   {
     pattern: '/settings/plugins',
-    kind: 'list-detail',
+    kind: 'editor',
     crumb: SETTINGS_SECTION_COPY.plugins,
     view: 'settings',
     load: () => import('~/src/routes/settings/plugins/index.svelte'),
@@ -476,7 +478,7 @@ export const routes: readonly RouteDefinition[] = [
   },
   {
     pattern: '/settings/api-reference',
-    kind: 'table',
+    kind: 'editor',
     crumb: SETTINGS_SECTION_COPY.apiReference,
     view: 'settings',
     load: () => import('~/src/routes/settings/api-reference/index.svelte'),
@@ -493,3 +495,14 @@ export const routes: readonly RouteDefinition[] = [
     load: () => import('~/src/routes/plugin-page/index.svelte'),
   },
 ];
+
+/**
+ * The width of the route with this pattern, from its kind. A page the server renders draws its
+ * own outlet, outside the route outlet, and takes its width from here, so it matches the same
+ * page reached in the browser and never names a width of its own.
+ */
+export function routeWidth(pattern: string): ViewWidth {
+  const route = routes.find((candidate) => candidate.pattern === pattern);
+  if (route === undefined) throw new Error(`No route has the pattern ${pattern}.`);
+  return pageWidth(route.kind);
+}

@@ -23,7 +23,13 @@
     view: ViewName;
     title: string;
     description: string;
-    /** The page's create action, drawn primary with a "+"; it changes something, so it is held while stale. */
+    /**
+     * The page's create action, drawn primary with a "+"; it changes something, so it is held while
+     * stale. Only for a page whose header has no primary create (Checks, Chats, and Capabilities,
+     * whose header "+" is secondary by its design rows 31z and 32a): a primary header "+" stays
+     * when the list is empty, and two primaries saying the same thing is one too many (owner,
+     * 2026-12-15).
+     */
     create?: EmptyStateAction | undefined;
     /** At most a secondary or two after it, such as "Ask an agent". An action can explicitly be quiet. */
     secondary?: readonly EmptyStateAction[];

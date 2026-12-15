@@ -135,7 +135,7 @@ test.describe('/hooks: the hooks list states', () => {
   });
 
   for (const width of WIDTHS) {
-    test(`nothing yet is the page, with no filter row and one primary New hook, at ${width} pixels`, async ({
+    test(`nothing yet is the page, with no filter row and the header's New hook as its one primary, at ${width} pixels`, async ({
       page,
       checkA11y,
     }) => {
@@ -151,9 +151,10 @@ test.describe('/hooks: the hooks list states', () => {
         'A hook runs something when an event happens, for example sending a webhook when a run fails.',
       );
       await expect(main.getByRole('searchbox')).toHaveCount(0);
+      // The header's New hook is the one primary; the state repeats it not (owner, 2026-12-15).
       await expect(headerCreate(page)).toHaveAccessibleName('New hook');
-      await expect(primaryButtons(page)).toHaveCount(1);
-      await expect(primaryButtons(page).first()).toHaveText('New hook');
+      await expect(headerCreate(page)).toContainClass('button-variant-primary');
+      await expect(primaryButtons(page)).toHaveCount(0);
 
       await captureForDesignReview(page, { route: '/hooks', state: 'empty', source: SOURCE });
       await checkA11y(`hooks first use at ${width}px`);
