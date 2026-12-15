@@ -8,7 +8,6 @@ import {
   catalogueRows,
   filterRows,
   filterRowsBy,
-  firstFoundationPath,
   NO_FILTERS,
   rowsInGroup,
   sectionsOf,
@@ -27,13 +26,6 @@ describe('the token catalogue', () => {
     expect(rowsInGroup('components').every((row) => row.cssProperty.startsWith('--cinder-'))).toBe(
       true,
     );
-  });
-
-  it('selects the first foundation token in source order', () => {
-    const first = firstFoundationPath();
-    expect(first).not.toBeNull();
-    expect(rowsInGroup('foundations')[0]?.path).toBe(first!);
-    expect(catalogueRowByPath(first)?.group).toBe('foundations');
   });
 
   it('filters radius tokens by name, path, property, or type', () => {

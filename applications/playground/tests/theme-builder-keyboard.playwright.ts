@@ -140,7 +140,9 @@ test('a keyboard-only edit: filter, select, type, Apply, Undo', async ({ page })
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await tabTo(page, '#theme-builder-token-filter');
   await page.keyboard.type('radius.medium');
-  await tabTo(page, '[data-token-path="radius.medium"]');
+  // The builder opens on Colors; the empty search offers the category that has the match, and
+  // choosing it selects the match.
+  await tabTo(page, 'text=Show Foundations');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('selected-token-path')).toHaveText('radius.medium');
   await tabTo(page, '#theme-builder-foundation-radius-medium-amount');

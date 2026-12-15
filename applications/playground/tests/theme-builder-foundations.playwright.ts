@@ -1,7 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { openBuilder, selectContext, trackConsoleProblems } from './support/theme-builder.ts';
+import {
+  chooseCategory,
+  openBuilder,
+  selectContext,
+  trackConsoleProblems,
+} from './support/theme-builder.ts';
 
 /**
  * The foundation editors in a real browser: dimension, font family, font weight, number,
@@ -14,6 +19,8 @@ test.beforeEach(async ({ page }) => {
   problems = trackConsoleProblems(page);
   await openBuilder(page, { width: 1440, height: 900 });
   await expect(page.getByTestId('save-state')).toHaveText('Saved locally');
+  // The builder opens on the accent color; every test here works in Foundations.
+  await chooseCategory(page, 'Foundations');
 });
 test.afterEach(() => {
   expect(problems, 'console errors and warnings are defects').toEqual([]);

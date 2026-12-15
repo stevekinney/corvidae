@@ -11,7 +11,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
-import { firstFoundationPath, rowsInGroup } from './theme-builder-catalogue.ts';
+import { rowsInGroup } from './theme-builder-catalogue.ts';
 import { layoutForWidth } from './theme-workbench-layout.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 import ThemeWorkbench from './theme-workbench.svelte';
@@ -222,7 +222,7 @@ describe('selection', () => {
   test('a category switch keeps a selection the category lists, and otherwise selects its first token', () => {
     const workbench = new ThemeWorkbenchState();
     workbench.selectGroup('foundations');
-    expect(workbench.selectedTokenPath).toBe(firstFoundationPath());
+    expect(workbench.selectedTokenPath).toBe(rowsInGroup('foundations')[0]!.path);
     const second = rowsInGroup('foundations')[1]!;
     workbench.selectToken(second.path);
     workbench.selectGroup('semantic');

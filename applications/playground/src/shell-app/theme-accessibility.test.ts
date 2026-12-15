@@ -10,7 +10,6 @@ import {
   countReport,
   exportReadiness,
   isReportCurrent,
-  outstandingCount,
   recordForPairing,
   reportFindings,
 } from './theme-check-engine.ts';
@@ -171,7 +170,7 @@ describe('an edit that breaks contrast', () => {
     expect(sample.scenes.length).toBeGreaterThan(0);
     expect(sample.ruleId).toBe('wcag-1.4.3-text-contrast');
     expect(exportReadiness(dimmedReport, true, false)).toBe('blocked-accessibility-errors');
-    expect(outstandingCount(countReport(dimmedReport))).toBeGreaterThan(0);
+    expect(countReport(dimmedReport)['accessibility-error']).toBeGreaterThan(0);
   });
 });
 

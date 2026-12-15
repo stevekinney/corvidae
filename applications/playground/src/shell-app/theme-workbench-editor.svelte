@@ -26,8 +26,10 @@
     workbench: ThemeWorkbenchState;
     editor?: Snippet<[ThemeWorkbenchState]> | undefined;
     controller?: ThemeBuilderController | undefined;
+    /** In the phone's sheet, whose title already names the token, the name heading is hidden. */
+    inSheet?: boolean;
   };
-  let { workbench, editor, controller }: Props = $props();
+  let { workbench, editor, controller, inSheet = false }: Props = $props();
 
   const row = $derived(catalogueRowByPath(workbench.selectedTokenPath));
 
@@ -89,7 +91,9 @@
     <p class="muted">Choose a token to edit it.</p>
   {:else}
     <header class="editor__header">
-      <h2 id="editor-heading" data-testid="selected-token-name">{row.name}</h2>
+      <h2 id="editor-heading" class:sr-only={inSheet} data-testid="selected-token-name">
+        {row.name}
+      </h2>
       <dl class="editor__facts">
         <div>
           <dt>Path</dt>

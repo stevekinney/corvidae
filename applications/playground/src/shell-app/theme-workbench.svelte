@@ -16,6 +16,7 @@
   import { Drawer } from '@lostgradient/cinder';
   import { onMount, untrack, type Snippet } from 'svelte';
 
+  import { catalogueRowByPath } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import ThemeChecksDrawer from './theme-checks-drawer.svelte';
   import ThemeWorkbenchCatalogue from './theme-workbench-catalogue.svelte';
@@ -40,6 +41,7 @@
   let layout = $state<WorkbenchLayout>('desktop');
   let announcement = $state('');
   const compact = $derived(layout === 'mobile');
+  const selected = $derived(catalogueRowByPath(workbench.selectedTokenPath));
 
   onMount(() => {
     announcement = 'Theme builder';
@@ -98,11 +100,11 @@
         (next) => (workbench.editorSheetDetent = next ?? 'medium')
       }
       detents={['peek', 'medium', 'large']}
-      title={workbench.paletteOpen ? 'Palette' : 'Edit token'}
+      title={workbench.paletteOpen ? 'Palette' : (selected?.name ?? 'Edit token')}
       placement="bottom"
       modal={false}
     >
-      <ThemeWorkbenchEditor {workbench} {editor} {controller} />
+      <ThemeWorkbenchEditor {workbench} {editor} {controller} inSheet />
     </Drawer>
   {/if}
 

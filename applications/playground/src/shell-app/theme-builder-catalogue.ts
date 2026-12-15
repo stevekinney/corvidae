@@ -1,7 +1,7 @@
 /**
  * The token catalogue, built from the runtime's authoring catalogue: one row per public
  * token, grouped Foundations, then Semantic, then Components, then Source. The shell reads
- * `catalogueRows`, `rowsInGroup`, `filterRows`, `filterRowsBy`, `firstFoundationPath`, and
+ * `catalogueRows`, `rowsInGroup`, `filterRows`, `filterRowsBy`, `startingSelection`, and
  * `catalogueRowByPath`; every count here is derived from the runtime's data, never hardcoded.
  *
  * Values are not part of a row: Shipped and Draft values depend on the active context and
@@ -176,8 +176,8 @@ export function filterRowsBy(
   );
 }
 
-/** The initial editor selection: the first foundation token in source order. */
-export function firstFoundationPath(): string | null {
+/** The first foundation token in source order: the last fallback for the starting selection. */
+function firstFoundationPath(): string | null {
   return rowsInGroup('foundations')[0]?.path ?? null;
 }
 

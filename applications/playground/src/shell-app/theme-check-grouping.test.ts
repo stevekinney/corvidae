@@ -31,7 +31,7 @@ function finding(context: ThemeContextId, overrides: Partial<ReportRecord> = {})
     untested: [],
     actions: [],
     ...overrides,
-  } as ReportRecord;
+  };
 }
 
 describe('findings across motion settings', () => {
