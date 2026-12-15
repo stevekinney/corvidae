@@ -77,6 +77,16 @@ export type {
   ArticleCardProps,
 } from './components/article-card/index.ts';
 
+export { default as ArticleHeader } from './components/article-header/index.ts';
+export type {
+  ArticleHeaderAlign,
+  ArticleHeaderAuthor,
+  ArticleHeaderHeadingLevel,
+  ArticleHeaderImage,
+  ArticleHeaderProps,
+  ArticleHeaderTag,
+} from './components/article-header/index.ts';
+
 export { default as AttemptsIndicator } from './components/attempts-indicator/index.ts';
 export type {
   AttemptsIndicatorLayout,

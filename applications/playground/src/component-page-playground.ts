@@ -330,6 +330,11 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
     title: 'Shipping a design system in a week',
     excerpt: 'What we cut, what we kept, and the three decisions that made the rest easy.',
   },
+  // An article titled "ArticleHeader" reads as a broken page, not an article.
+  'article-header': {
+    title: 'Shipping a design system in a week',
+    description: 'What we cut, what we kept, and the three decisions that made the rest easy.',
+  },
   image: {
     // An inline SVG data URI rather than a remote placeholder service: the docs
     // site ships no image assets, and the examples already use this pattern

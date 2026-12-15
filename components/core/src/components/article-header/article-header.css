@@ -1,0 +1,172 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '../avatar/avatar.css';
+@import '../badge/badge.css';
+@import '../image/image.css';
+@import '../link/link.css';
+@layer cinder.components {
+  /* The top of a long-form page: a title with an optional eyebrow and standfirst, a byline, tags
+     and a cover picture. The header is the size container and its padding lives on the inner
+     wrapper, which is the part a container query may restyle. It sets no width of its own, so it
+     fills a prose Container or a wide one; its text keeps a reading measure either way. */
+  .cinder-article-header {
+    container-type: inline-size;
+    box-sizing: border-box;
+    min-inline-size: 0;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-sans);
+    text-align: center;
+  }
+
+  .cinder-article-header[data-cinder-align='start'] {
+    text-align: start;
+  }
+
+  .cinder-article-header__inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cinder-space-8);
+    box-sizing: border-box;
+    padding-block: var(--cinder-space-12);
+    padding-inline: var(--cinder-space-4);
+  }
+
+  .cinder-article-header[data-cinder-align='start'] .cinder-article-header__inner {
+    align-items: flex-start;
+  }
+
+  @container (width >= 48rem) {
+    .cinder-article-header__inner {
+      gap: var(--cinder-space-10);
+      padding-block: var(--cinder-space-16);
+    }
+  }
+
+  /* The text blocks keep a reading measure; the cover picture does not, so it can run wider. */
+  .cinder-article-header__hgroup,
+  .cinder-article-header__meta,
+  .cinder-article-header__tags,
+  .cinder-article-header__inner > .cinder-article-header__title {
+    box-sizing: border-box;
+    max-inline-size: min(100%, var(--cinder-content-width-prose));
+    min-inline-size: 0;
+  }
+
+  .cinder-article-header__hgroup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-3);
+    margin: 0;
+  }
+
+  /* The eyebrow matches Section's: neutral, never the accent. */
+  .cinder-article-header__eyebrow {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+  }
+
+  .cinder-article-header__title {
+    margin: 0;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-heading);
+    font-size: clamp(var(--cinder-text-3xl), 6cqi, var(--cinder-text-5xl));
+    font-weight: var(--cinder-font-bold);
+    letter-spacing: var(--cinder-tracking-display);
+    line-height: var(--cinder-leading-tight);
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+
+  .cinder-article-header__description {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-lg);
+    line-height: var(--cinder-leading-relaxed);
+    text-wrap: pretty;
+  }
+
+  .cinder-article-header__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cinder-space-2) var(--cinder-space-4);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-snug);
+  }
+
+  .cinder-article-header[data-cinder-align='start'] .cinder-article-header__meta,
+  .cinder-article-header[data-cinder-align='start'] .cinder-article-header__tags {
+    justify-content: flex-start;
+  }
+
+  .cinder-article-header__author {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-3);
+    min-inline-size: 0;
+    text-align: start;
+  }
+
+  .cinder-article-header__identity {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  .cinder-article-header__name {
+    color: var(--cinder-text-default);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  /* A small circle drawn in CSS joins the facts, so no separator character sits in the text. */
+  .cinder-article-header__item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-4);
+  }
+
+  :is(.cinder-article-header__author, .cinder-article-header__item)
+    ~ .cinder-article-header__item::before {
+    content: '' / '';
+    display: block;
+    inline-size: var(--cinder-space-1);
+    block-size: var(--cinder-space-1);
+    border-radius: var(--cinder-radius-full);
+    background: currentcolor;
+  }
+
+  .cinder-article-header__tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--cinder-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cinder-article-header__figure {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-2);
+    inline-size: 100%;
+    margin: 0;
+  }
+
+  .cinder-article-header__figure :where(.cinder-image) {
+    inline-size: 100%;
+    border-radius: var(--cinder-radius-lg);
+  }
+
+  .cinder-article-header__caption {
+    color: var(--cinder-text-subtle);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-snug);
+    text-wrap: pretty;
+  }
+}
