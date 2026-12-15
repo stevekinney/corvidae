@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "markdown-editor",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "basic",
+      "title": "Basic Markdown editor",
+      "description": "A labelled Markdown field with Write and Preview modes and a formatting toolbar.",
+      "code": "<script lang=\"ts\">\n  import { MarkdownEditor } from '@lostgradient/cinder';\n\n  let notes = $state('Write **notes** with a [link](https://example.com).\\n\\n- first\\n- second');\n</script>\n\n<MarkdownEditor\n  id=\"field\"\n  bind:value={notes}\n  label=\"Notes\"\n  description=\"Switch to Preview to see the rendered result.\"\n/>\n"
+    },
+    {
+      "id": "in-form-field",
+      "title": "Markdown editor in a form field",
+      "description": "The editor inside a FormField takes its label, description and error from the field.",
+      "code": "<script lang=\"ts\">\n  import { FormField, MarkdownEditor } from '@lostgradient/cinder';\n\n  let body = $state('');\n</script>\n\n<FormField\n  id=\"field\"\n  label=\"Description\"\n  description=\"Markdown is supported.\"\n  error={body.trim().length === 0 ? 'A description is required.' : undefined}\n>\n  <MarkdownEditor id=\"field\" bind:value={body} placeholder=\"What changed and why?\" />\n</FormField>\n"
+    }
+  ]
+}
