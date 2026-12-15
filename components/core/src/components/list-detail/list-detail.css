@@ -15,6 +15,14 @@
     block-size: 100%;
     min-inline-size: 0;
     min-block-size: 0;
+    /* A card's corners: the panels' fill and hairline take them (`border-radius: inherit`). The
+       root does not clip, so a focus ring at the edge stays whole; rows sit inset from the corners. */
+    border-radius: var(--cinder-radius-surface);
+  }
+
+  /* A flush list is the page itself, so it keeps square corners. */
+  .cinder-list-detail[data-cinder-flush-list] {
+    border-radius: 0;
   }
 
   /* The panes are the content surface (white in light mode, the 18.5% surface in dark). On the white

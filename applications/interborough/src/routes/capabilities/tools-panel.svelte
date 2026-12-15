@@ -271,11 +271,14 @@
             <ToolPageState kind="not-found" />
           {/snippet}
           {#snippet empty()}
-            <EmptyState
-              kind="first-use"
-              title={copy.emptyDetailTitle}
-              description={copy.emptyDetailDescription}
-            />
+            <!-- A filter that matches nothing leaves nothing to choose, so the pane asks for no choice. -->
+            {#if shown.length > 0}
+              <EmptyState
+                kind="first-use"
+                title={copy.emptyDetailTitle}
+                description={copy.emptyDetailDescription}
+              />
+            {/if}
           {/snippet}
         </ListDetail>
       {/if}

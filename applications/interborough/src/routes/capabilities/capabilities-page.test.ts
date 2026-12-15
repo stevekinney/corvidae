@@ -336,6 +336,11 @@ describe('the Tools tab', () => {
     await findByText(copy.tool.filtered.title);
     const empty = container.querySelector('[data-cinder-kind="filtered"]');
     expect(empty).not.toBeNull();
+    // Nothing is listed to choose, so the detail pane asks for no choice beside the list's state.
+    expect(container.textContent).not.toContain(copy.emptyDetailTitle);
+    expect(container.querySelector('.cinder-list-detail__detail-body')?.textContent?.trim()).toBe(
+      '',
+    );
     // The field stays, with what was typed, and the count reads at its right (row 32b); the tabs keep theirs.
     expect(
       (getByRole('searchbox', { name: copy.filterLabel.tools }) as HTMLInputElement).value,

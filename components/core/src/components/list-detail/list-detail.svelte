@@ -522,6 +522,9 @@
         {/if}
       {:else if empty}
         {@render empty()}
+      {:else if items.length === 0}
+        <!-- Nothing listed, so nothing to choose: the list's own empty state is the only message,
+             and the default detail stays blank rather than asking for a choice there is none of. -->
       {:else}
         <EmptyState title={emptyTitle} description={emptyDescription} />
       {/if}
