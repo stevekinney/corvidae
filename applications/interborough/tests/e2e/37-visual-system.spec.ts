@@ -117,7 +117,8 @@ test.describe('the outlet pads a page and nothing else does', () => {
     await resizeAndSettle(page, DESKTOP);
     await page.goto('/health/workers');
     const outlet = page.locator('main.weft-shell-outlet');
-    await expect(outlet).toHaveAttribute('data-width', 'full');
+    // The content frame is wider than the room at this width, so both sides keep the gutter.
+    await expect(outlet).toHaveAttribute('data-width', 'content');
     await expect(outlet).toHaveCSS('padding-top', '16px');
     await expect(outlet).toHaveCSS('padding-left', '24px');
     await expect(outlet).toHaveCSS('padding-right', '24px');

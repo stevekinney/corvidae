@@ -77,18 +77,17 @@ describe('page width by kind of page', () => {
       '/health',
       '/health/workers',
       '/health/storage',
-      '/settings/api-reference',
       '/health/audit',
     ]) {
       expect(widthOf(pattern), pattern).toBe('content');
     }
-    expect(widthOf('/settings')).toBe('full');
-    expect(widthOf('/settings/models')).toBe('full');
-    expect(widthOf('/settings/allowed-models')).toBe('full');
-    // Plugins is a list with its detail, so it takes the content frame; Settings' own reading measure
-    // (`settings-frame.svelte`) holds every section's column to one edge inside either width.
-    expect(widthOf('/settings/plugins')).toBe('content');
-    expect(widthOf('/settings/data-and-retention')).toBe('full');
+    // Settings is one frame: a section that holds a list or a table still takes the outlet, so the
+    // section navigation and the restart strip above every section never move between sections.
+    const settings = routes.filter((route) => route.view === 'settings');
+    expect(settings.length).toBeGreaterThan(5);
+    for (const route of settings) {
+      expect(widthOf(route.pattern), route.pattern).toBe('full');
+    }
     // The chat list sits beside the open chat and each pane carries its own inset, so every chat
     // route is the whole page as panes, which the outlet does not pad.
     for (const pattern of ['/chats', '/chats/new', '/chats/:chat']) {

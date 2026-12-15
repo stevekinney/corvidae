@@ -409,7 +409,9 @@ export const routes: readonly RouteDefinition[] = [
     load: () => import('~/src/routes/audit/index.svelte'),
   },
   // Settings, and its sections (`settings-sections.ts`). They are full-width pages: the section
-  // navigation is a column beside one reading column, which `settings-frame.svelte` sets.
+  // navigation is a column beside one reading column, which `settings-frame.svelte` sets. Every
+  // section is the editor kind, whatever it holds (a list with its detail, a table), so Settings
+  // keeps one frame and its navigation and restart strip stay put from section to section.
   {
     pattern: '/settings',
     kind: 'editor',
@@ -462,7 +464,7 @@ export const routes: readonly RouteDefinition[] = [
   },
   {
     pattern: '/settings/plugins',
-    kind: 'list-detail',
+    kind: 'editor',
     crumb: SETTINGS_SECTION_COPY.plugins,
     view: 'settings',
     load: () => import('~/src/routes/settings/plugins/index.svelte'),
@@ -476,7 +478,7 @@ export const routes: readonly RouteDefinition[] = [
   },
   {
     pattern: '/settings/api-reference',
-    kind: 'table',
+    kind: 'editor',
     crumb: SETTINGS_SECTION_COPY.apiReference,
     view: 'settings',
     load: () => import('~/src/routes/settings/api-reference/index.svelte'),
