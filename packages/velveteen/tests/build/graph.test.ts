@@ -108,6 +108,56 @@ test("external production output renders a context-using route", async () => {
   }
 });
 
+test("the server graph resolves a package's Workers build only for the Workers runtime", async () => {
+  const parent = join(process.cwd(), ".velveteen/build");
+  await mkdir(parent, { recursive: true });
+  const project = await mkdtemp(join(parent, "runtime-project-"));
+  try {
+    const fixture = await writeProductionFixture(project);
+    // Listed `bun` first, so a Bun-targeted build picks it whatever else it names.
+    const probe = join(project, "node_modules/runtime-probe");
+    await Bun.write(
+      join(probe, "package.json"),
+      JSON.stringify({
+        name: "runtime-probe",
+        type: "module",
+        exports: {
+          ".": { bun: "./bun.js", workerd: "./workerd.js", default: "./default.js" },
+        },
+      }),
+    );
+    for (const file of ["bun", "workerd", "default"])
+      await Bun.write(join(probe, `${file}.js`), `export const runtime = "${file} build";\n`);
+    await Bun.write(
+      join(fixture.routesDirectory, "+page.server.ts"),
+      `import { runtime } from "runtime-probe"; export const load = () => ({ runtime });`,
+    );
+    await Bun.write(
+      join(fixture.routesDirectory, "+page.svelte"),
+      `<script>let { data } = $props();</script><p>{data.runtime}</p>`,
+    );
+    const render = async (runtime: "bun" | "workers" | undefined) => {
+      const generation = await buildProduction({
+        projectDirectory: project,
+        routesDirectory: fixture.routesDirectory,
+        outputDirectory: join(project, `output-${runtime ?? "default"}`),
+        ...(runtime ? { runtime } : {}),
+      });
+      const application = await createApplication({ generation });
+      try {
+        return await (await application.fetch(new Request("https://example.test/"))).text();
+      } finally {
+        await application.dispose();
+      }
+    };
+    expect(await render("workers")).toContain("workerd build");
+    expect(await render(undefined)).toContain("bun build");
+    expect(await render("bun")).toContain("bun build");
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+});
+
 test("D02/D04: emitted role graphs preserve route CSS, lazy modules and the browser boundary", async () => {
   const parent = join(process.cwd(), ".velveteen/build");
   await mkdir(parent, { recursive: true });

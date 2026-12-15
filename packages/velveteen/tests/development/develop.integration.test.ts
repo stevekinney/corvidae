@@ -40,6 +40,55 @@ const standIn = join(directory, "stand-in");
 await mkdir(standIn);
 await symlink(process.execPath, join(standIn, "node"));
 
+/** This fixture's processes: every one names its directory on its command line. */
+async function fixtureProcesses(): Promise<string[]> {
+  const table = await runWithHangGuard(["ps", "-ax", "-o", "command="]);
+  return table.stdout
+    .toString()
+    .split("\n")
+    .filter((line) => line.includes(directory));
+}
+
+// A session whose front port is taken fails after starting Wrangler, which must not outlive it.
+// It runs before the main session, which shares this directory.
+const portTaken = await (async () => {
+  const holder = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => new Response("taken"),
+  });
+  try {
+    const result = await runWithHangGuard(
+      [
+        join(directory, "node_modules/.bin/velveteen"),
+        "dev",
+        "--port",
+        String(holder.port),
+      ],
+      {
+        cwd: directory,
+        env: { ...process.env, PATH: [standIn, searchPath()].join(delimiter) },
+      },
+    );
+    let leftovers: string[] = [];
+    // Wrangler's workerd children may still be exiting; anything left after that is a leak.
+    await waitUntil(
+      async () => (leftovers = await fixtureProcesses()).length === 0,
+      {
+        message: "no Wrangler left from the failed session",
+      },
+    ).catch(() => undefined);
+    return {
+      port: holder.port,
+      exitCode: result.exitCode,
+      stderr: result.stderr.toString(),
+      leftovers,
+    };
+  } finally {
+    await holder.stop(true);
+  }
+})();
+
 const progress = new HangGuardProgress();
 const session = spawnWithHangGuard(
   [join(directory, "node_modules/.bin/velveteen"), "dev", "--port", "0"],
@@ -136,6 +185,8 @@ test("serves the application with its bindings and hydrates it", async () => {
   await open("/");
   await text("#count", "count 0");
   await text("#label", "resolved by the svelte condition");
+  // Server code runs in workerd, so it resolves the Workers build even when `bun` is listed first.
+  await text("#runtime", "workerd build");
   await color("#title", "rgb(1, 2, 3)");
   await color("#outer", "rgb(10, 10, 10)");
   await page.click("#outer");
@@ -275,4 +326,10 @@ test("navigates between pages in the client and reports no problems", async () =
   await page.click('a[href="/plain"]');
   await text("#title", "Plain second");
   expect(problems).toEqual([]);
+});
+
+test("stops its Wrangler when the front port is taken", () => {
+  expect(portTaken.exitCode).toBe(1);
+  expect(portTaken.stderr).toContain(String(portTaken.port));
+  expect(portTaken.leftovers).toEqual([]);
 });

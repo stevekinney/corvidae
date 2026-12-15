@@ -67,6 +67,8 @@ export function createWorkerBuilder(
       browserPlugins,
       browserConditions: options.browserConditions,
       serverConditions: options.serverConditions,
+      // The session's server code always runs in Wrangler's workerd.
+      runtime: "workers",
       hotUpdates: { compileCache },
       onBuildMetadata: ({ browser, server }) => {
         record(browser);

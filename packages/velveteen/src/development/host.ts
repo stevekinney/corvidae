@@ -67,86 +67,108 @@ async function run(options: HostOptions): Promise<void> {
     extraArguments: options.wranglerArguments,
   });
   let stopping = false;
+  // Set when the session fails after Wrangler started: Wrangler is stopped, then the session ends.
+  let failure: { error: unknown } | undefined;
   const stop = () => {
     stopping = true;
     wrangler.child.kill();
   };
-  // Wrangler ending on its own ends the session with its status.
-  void wrangler.child.exited.then((code) => process.exit(stopping ? 0 : code));
+  // Wrangler ending ends the session: with its own status, 0 when asked to stop, 1 on a failure.
+  void wrangler.child.exited.then((code) => {
+    if (failure !== undefined) {
+      console.error(`velveteen: ${describe(failure.error)}`);
+      return process.exit(1);
+    }
+    return process.exit(stopping ? 0 : code);
+  });
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   // The caller went away without saying so.
   process.once("disconnect", stop);
-  await wrangler.serves(`${session}-${counter}`);
-
-  // Sources that changed since the Worker Wrangler is serving.
-  const unapplied = new Set<string>();
-
-  async function rebuild(): Promise<Revision> {
-    const next = await snapshot();
-    const changed = changedPaths(applied, next);
-    if (!changed.length) return revision;
-    applied = next;
-    for (const path of changed) unapplied.add(path);
-    const started = performance.now();
-    try {
-      await writeClient();
-      const identifier = `${session}-${++counter}`;
-      const result = await build(identifier);
-      follow(result.inputs);
-      const replaced = result.signature !== signature;
-      if (replaced) {
-        await result.write();
-        await wrangler.serves(identifier);
-        signature = result.signature;
-        console.info(
-          `velveteen: Worker rebuilt in ${Math.round(performance.now() - started)} ms`,
-        );
-      }
-      // Counted even when the Worker is kept: a document without client code shows a style edit
-      // only by reloading.
-      const count = revision.build + 1;
-      const dataMayDiffer =
-        replaced &&
-        [...unapplied].some((path) => !stylesOrComponent.test(path));
-      revision = { build: count, data: dataMayDiffer ? count : revision.data };
-      unapplied.clear();
-    } catch (error) {
-      revision = { ...revision, error: describe(error) };
-      console.error(`velveteen: build failed\n${revision.error}`);
-    }
-    front.publish(revision);
-    return revision;
+  try {
+    await serve();
+  } catch (error) {
+    // A front port in use, or anything else after Wrangler started: never leave it running.
+    failure = { error };
+    stop();
+    await wrangler.child.exited;
   }
 
-  // Callers share one rebuild, which starts after they ask, so it cannot miss their edit.
-  let running: Promise<Revision> = Promise.resolve(revision);
-  let queued: Promise<Revision> | undefined;
-  const current = () =>
-    (queued ??= running.then(() => {
-      queued = undefined;
-      running = rebuild();
-      return running;
-    }));
+  async function serve(): Promise<never> {
+    await wrangler.serves(`${session}-${counter}`);
 
-  const shell = (
-    (await import(join(clientDirectory, "shell.html"))) as {
-      default: Bun.HTMLBundle;
+    // Sources that changed since the Worker Wrangler is serving.
+    const unapplied = new Set<string>();
+
+    async function rebuild(): Promise<Revision> {
+      const next = await snapshot();
+      const changed = changedPaths(applied, next);
+      if (!changed.length) return revision;
+      applied = next;
+      for (const path of changed) unapplied.add(path);
+      const started = performance.now();
+      try {
+        await writeClient();
+        const identifier = `${session}-${++counter}`;
+        const result = await build(identifier);
+        follow(result.inputs);
+        const replaced = result.signature !== signature;
+        if (replaced) {
+          await result.write();
+          await wrangler.serves(identifier);
+          signature = result.signature;
+          console.info(
+            `velveteen: Worker rebuilt in ${Math.round(performance.now() - started)} ms`,
+          );
+        }
+        // Counted even when the Worker is kept: a document without client code shows a style edit
+        // only by reloading.
+        const count = revision.build + 1;
+        const dataMayDiffer =
+          replaced &&
+          [...unapplied].some((path) => !stylesOrComponent.test(path));
+        revision = {
+          build: count,
+          data: dataMayDiffer ? count : revision.data,
+        };
+        unapplied.clear();
+      } catch (error) {
+        revision = { ...revision, error: describe(error) };
+        console.error(`velveteen: build failed\n${revision.error}`);
+      }
+      front.publish(revision);
+      return revision;
     }
-  ).default;
-  const front = serveFront({
-    hostname: options.hostname,
-    port: options.port,
-    upstream: wrangler.url,
-    shell,
-    current,
-    revision,
-  });
-  process.send?.({ url: front.server.url.href });
 
-  for (;;) {
-    await current();
-    await Bun.sleep(pollMilliseconds);
+    // Callers share one rebuild, which starts after they ask, so it cannot miss their edit.
+    let running: Promise<Revision> = Promise.resolve(revision);
+    let queued: Promise<Revision> | undefined;
+    const current = () =>
+      (queued ??= running.then(() => {
+        queued = undefined;
+        running = rebuild();
+        return running;
+      }));
+
+    const shell = (
+      (await import(join(clientDirectory, "shell.html"))) as {
+        default: Bun.HTMLBundle;
+      }
+    ).default;
+    const front = serveFront({
+      hostname: options.hostname,
+      port: options.port,
+      upstream: wrangler.url,
+      shell,
+      current,
+      revision,
+    });
+    process.send?.({ url: front.server.url.href });
+
+    for (;;) {
+      await current();
+      await Bun.sleep(pollMilliseconds);
+    }
   }
 }
 
