@@ -247,7 +247,9 @@ describe('every list page’s empty state', () => {
         ].find((button) => button.textContent?.trim() === page.create);
         expect(create).toBeDefined();
         expect(create?.hasAttribute('data-cinder-icon-only')).toBe(false);
-        expect(create?.classList.contains('button-variant-primary')).toBe(true);
+        // Capabilities' Connect tools is the secondary "+" of rows 31z and 32a.
+        const emphasis = page.view === 'capabilities' ? 'secondary' : 'primary';
+        expect(create?.classList.contains(`button-variant-${emphasis}`)).toBe(true);
       }
 
       // One state, in Cinder's one layout, in no box.
@@ -259,19 +261,18 @@ describe('every list page’s empty state', () => {
       expect(navigation).toBeDefined();
       expect(iconName(state.querySelector('.cinder-empty-state-icon svg'))).toBe(navigation);
 
-      // Buttons, never text links. At most one primary on the page (owner, 2026-12-15): a header
-      // "+" stays when nothing is listed, so the state repeats no create of its own; a page with no
-      // header create (Checks, Chats) puts it in the state. Capabilities still draws two: its
-      // design rows (31z, 32a) make the header's Connect tools secondary, which PageHeader cannot
-      // draw yet.
+      // Buttons, never text links. At most one primary on the page (owner, 2026-12-15): a primary
+      // header "+" stays when nothing is listed, so the state repeats no create of its own; a page
+      // with no primary header create (Checks, Chats, and Capabilities, whose header Connect tools
+      // is secondary by rows 31z and 32a) puts it in the state.
       const actions = expectButtonsAndPlainWords(state);
-      const headerCreate = frame?.querySelector('.cinder-page-header__create');
-      if (page.view !== 'capabilities') {
-        expect(frame?.querySelectorAll('.button-variant-primary').length).toBeLessThanOrEqual(1);
-        if (headerCreate) {
-          const words = actions.map((action) => action.textContent?.trim());
-          expect(words).not.toContain(headerCreate.textContent?.trim());
-        }
+      expect(frame?.querySelectorAll('.button-variant-primary').length).toBeLessThanOrEqual(1);
+      const headerCreate = frame?.querySelector(
+        '.cinder-page-header__create.button-variant-primary',
+      );
+      if (headerCreate) {
+        const words = actions.map((action) => action.textContent?.trim());
+        expect(words).not.toContain(headerCreate.textContent?.trim());
       }
 
       // No controls over nothing: no count, search, filter or segments.

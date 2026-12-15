@@ -270,6 +270,28 @@ describe('PageHeader', () => {
     expect(bare.container.querySelector('.cinder-page-header__actions')).toBeNull();
   });
 
+  test('a create action can be secondary where the page’s one primary is elsewhere', () => {
+    const { container } = render(PageHeader, {
+      props: {
+        title: 'Capabilities',
+        createAction: { label: 'Connect tools', variant: 'secondary' },
+      },
+    });
+    const create = container.querySelector('.cinder-page-header__create');
+    expect(create?.classList.contains('button-variant-secondary')).toBe(true);
+    expect(create?.classList.contains('button-variant-primary')).toBe(false);
+    expect(create?.textContent?.trim()).toBe('Connect tools');
+    cleanup();
+    const primary = render(PageHeader, {
+      props: { title: 'Agents', createAction: { label: 'New agent', href: '/agents/new' } },
+    });
+    expect(
+      primary.container
+        .querySelector('.cinder-page-header__create')
+        ?.classList.contains('button-variant-primary'),
+    ).toBe(true);
+  });
+
   test('under an error header a primary action is secondary and still xs', () => {
     const { container } = render(Harness, { props: { withActions: true, error: true } });
     const primary = container.querySelector('.cinder-page-header__actions button');

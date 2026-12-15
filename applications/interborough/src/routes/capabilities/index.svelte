@@ -129,6 +129,8 @@
       description={copy.description}
       createAction={{
         label: copy.source.connect.action,
+        // Secondary, as rows 31z and 32a draw it: an empty tab's own Connect tools is the primary.
+        variant: 'secondary',
         disabled: locked,
         onclick: openConnect,
       }}
