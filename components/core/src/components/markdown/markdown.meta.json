@@ -10,7 +10,9 @@
     "Showing Markdown with equations: set `math`; without it, dollar signs such as \"$25–$100\" stay literal."
   ],
   "avoidWhen": [
-    { "reason": "Editing Markdown — use markdown-editor." },
+    {
+      "reason": "Editing Markdown — use markdown-editor, or the editor package's markdown editor for rich editing."
+    },
     { "reason": "Showing a single snippet of source code — use code-block." }
   ],
   "related": ["code-block", "copyable-value", "markdown-editor"],

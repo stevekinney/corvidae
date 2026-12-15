@@ -24,3 +24,7 @@ The textarea stays in the document while Preview shows, hidden, so its value sti
 The toolbar wraps the selection in `**` for bold and `_` for italic, turns it into `[text](https://)` for a link, and toggles a `- ` prefix on each selected line for a list. Pressing a command again on text it already wrapped removes the markers.
 
 Preview uses `Markdown` with its defaults, so it renders synchronously and keeps dollar signs literal.
+
+## Relation to the editor package
+
+`@lostgradient/editor` also exports a `MarkdownEditor` (Milkdown, with WYSIWYG, source and preview modes). It depends on Cinder, so Cinder cannot import it, and it brings the Milkdown and ProseMirror runtime. This component is the lightweight, dependency-free choice for a long-form form field; use the editor package's component when you need rich in-place editing.
