@@ -27,7 +27,7 @@
     text-align: center;
     padding-block: var(--cinder-space-8) var(--cinder-space-20);
     padding-inline: var(--cinder-space-4);
-    gap: var(--cinder-space-1-5);
+    gap: var(--cinder-space-2);
   }
 
   /* A phone has less height to spare, so the padding is shallower. The spacing is on the state
@@ -37,6 +37,8 @@
     padding-block: var(--cinder-space-6) var(--cinder-space-12);
   }
 
+  /* The container gap is 8px, and each margin added to it lands on a step of the spacing scale (8
+   * plus 16 is 24, plus 20 is 28), so no two children sit a gap off the scale (COR-3141). */
   /* The glyph sits in a 48px tinted disc. The disc is neutral by default (a filtered or
    * not-found state), accented for a first-use state that invites an action, success-tinted once
    * everything is done, and amber for a blocked state the person can recover from. A disabled state

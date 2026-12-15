@@ -43,7 +43,7 @@ import { HOOKS_COPY } from '~/src/routes/hooks/hook-copy.ts';
 import { newAgentModelField } from './agent-support.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
-import { E2E_BASE_URL } from './e2e-constants.ts';
+import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import {
   expect,
   holdBureauFeed,
@@ -2006,6 +2006,58 @@ for (const owned of OWNED_STATES) {
         });
       });
     }
+  }
+}
+
+/**
+ * The Health tabs' first use centres in the room under the tab strip, as a Capabilities tab's does
+ * (owner, 2026-12-15); it hung under the tabs before. Workers is empty in the showcase host's sample
+ * world (this host connects workers); Runs and Audit log are answered with nothing recorded.
+ */
+const HEALTH_FIRST_USE = [
+  {
+    address: `${E2E_SHOWCASE_URL}/health/workers`,
+    title: 'No workers connected',
+    method: undefined,
+    answer: undefined,
+  },
+  {
+    address: '/health/runs',
+    title: 'No workflow runs yet',
+    method: 'weft.workflows.list',
+    answer: { items: [], total: 0, offset: 0, limit: 50 },
+  },
+  {
+    address: '/health/audit',
+    title: 'Nothing recorded yet',
+    method: 'bureau.audit.query',
+    answer: { records: [], nextCursor: null },
+  },
+] as const;
+
+for (const tab of HEALTH_FIRST_USE) {
+  for (const width of WIDTHS) {
+    test(`${tab.address} centres its first use in the room under the tabs at ${width} pixels`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, { width, height: 900 });
+      if (tab.method !== undefined) {
+        const { method, answer } = tab;
+        await page.route('**/jsonrpc', async (route: Route) => {
+          const body = route.request().postData() ?? '';
+          if (!body.includes(`"${method}"`)) {
+            await route.fallback();
+            return;
+          }
+          await route.fulfill({
+            json: jsonRpcBody(body, answer),
+          });
+        });
+      }
+      await page.goto(tab.address);
+      await expect(page.getByRole('heading', { name: tab.title })).toBeVisible();
+      await expectEmptyStateFillsTheRoom(page, `${tab.address} at ${width}px`);
+    });
   }
 }
 

@@ -240,6 +240,11 @@ for (const width of [1280, 375, 320] as const) {
     }
     const actionRow = await boxOf(state.locator('.cinder-empty-state-action'));
     expect(Math.abs(centreOf(actionRow) - centreOf(description))).toBeLessThanOrEqual(2);
+    // The step list reads from its start edge, but its one button sits on the details' centre line
+    // (COR-3141): the geometry gate holds a lone action in a centred stack to 2px.
+    const details = await boxOf(state.locator('.cinder-empty-state-details'));
+    const reload = await boxOf(state.locator('.weft-no-provider__reload'));
+    expect(Math.abs(centreOf(reload) - centreOf(details))).toBeLessThanOrEqual(2);
     expect(connect.x).toBeGreaterThanOrEqual(actionRow.x);
     // The page never scrolls sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

@@ -14,6 +14,7 @@ import {
   tokensBaseCssPath,
 } from '../../../scripts/tokens/generator-configuration.ts';
 import { buildResolvedContexts } from '../../../scripts/tokens/resolved-contexts.ts';
+import { cinderSource } from '../../styles/cinder-source.test-support.ts';
 import { TOKEN_REGISTRY } from '../registry.generated.ts';
 import { AUTHORING_CATALOGUE } from './authoring-catalogue.generated.ts';
 import { buildAuthoringCatalogue } from './authoring-catalogue.ts';
@@ -123,7 +124,7 @@ describe('runtime evaluation of the bundled Cinder base', () => {
       const { component, cssProperty } = entry;
       if (!component || !cssProperty) throw new Error(`Missing component for ${entry.path}`);
       const stylesheet = readFileSync(
-        new URL(`../../components/${component}/${component}.css`, import.meta.url),
+        cinderSource(`components/${component}/${component}.css`),
         'utf8',
       );
       const fallback = new RegExp(`var\\(${cssProperty},\\s*(var\\(--[\\w-]+\\))\\)`, 'u').exec(

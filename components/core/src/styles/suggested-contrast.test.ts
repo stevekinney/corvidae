@@ -9,7 +9,7 @@ import {
   evaluateThemeProperties,
   measurePairing,
   requiredContrast,
-} from '../tokens/runtime/index.ts';
+} from '@lostgradient/tokens/runtime';
 
 const evaluation = evaluateThemeProperties({
   revision: 1,

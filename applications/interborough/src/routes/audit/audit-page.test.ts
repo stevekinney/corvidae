@@ -784,6 +784,11 @@ describe('an empty log', () => {
     expect(container.querySelector('[role="search"]')).toBeNull();
     expect(container.querySelector('[data-page="health"]')).not.toBeNull();
     expect(frameState(container)).toBe('empty');
+    // Marked as a first use, so Health centres it in the room under the tabs like Runs and
+    // Workers (owner, 2026-12-15).
+    expect(container.querySelector('[data-list-empty="audit"] h2')?.textContent).toBe(
+      'Nothing recorded yet',
+    );
   });
 });
 

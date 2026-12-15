@@ -64,7 +64,11 @@ describe('ButtonGroup with an Input and a Button', () => {
     test(`the Input and the Button resolve to the same control height token at size ${size}`, () => {
       const controlHeight = `var(--cinder-control-height-${size})`;
       expect(
-        declarationValue('styles/tokens-base.css', ':root', `--cinder-button-height-${size}`),
+        declarationValue(
+          Bun.resolveSync('@lostgradient/tokens/tokens-base.css', import.meta.dir),
+          ':root',
+          `--cinder-button-height-${size}`,
+        ),
       ).toBe(controlHeight);
       expect(
         declarationValue(

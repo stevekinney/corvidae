@@ -121,6 +121,7 @@
   </PageHeader>
 
   <Tabs
+    class="ib-health-frame__tabs"
     value={active}
     collapseLabel={HEALTH_FRAME_COPY.tabsLabel}
     compactTouch={active === 'audit'}
@@ -145,7 +146,7 @@
         </Tabs.Trigger>
       {/each}
     </Tabs.List>
-    <Tabs.Panel value={active}>
+    <Tabs.Panel value={active} class="ib-health-frame__panel">
       {#if connection.unreachable && !connection.browserOffline && showConnectionBanner}
         <Banner
           preset={connection.stopped ? 'out-of-date' : 'unreachable'}

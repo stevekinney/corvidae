@@ -7,11 +7,8 @@
 
 import { expect, test } from '@playwright/test';
 
-import { buildTokensBaseCss } from '../../../components/core/scripts/tokens/css-generator.ts';
-import type {
-  ResolverDocument,
-  TokenDocument,
-} from '../../../components/core/src/tokens/runtime/types.ts';
+import type { ResolverDocument, TokenDocument } from '@lostgradient/tokens/runtime/types';
+import { buildTokensBaseCss } from '../../../components/tokens/scripts/tokens/css-generator.ts';
 
 const TEST_PROPERTY = '--test-reduced-motion-duration';
 

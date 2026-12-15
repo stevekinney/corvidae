@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { fileURLToPath } from 'node:url';
 import type { TranslucentColor } from './token-contrast-test-readers.ts';
 
 import {
@@ -8,6 +9,7 @@ import {
   wcagLuminance,
 } from '../tokens/runtime/contrast/index.ts';
 import * as values from './check-token-contrast-test-values.ts';
+import { cinderSource } from './cinder-source.test-support.ts';
 
 const {
   bg,
@@ -383,18 +385,18 @@ describe('field edges (COR-1814)', () => {
   // `--cinder-control-border` (the 32% `border.control` tier) and its hover edge with
   // `--cinder-control-border-hover` (42%), which stay heavier than a container's edge, and both
   // clear 3:1 against the page and the field's own fill once the person asks for more contrast.
-  const read = (path: string) => Bun.file(new URL(path, import.meta.url)).text();
+  const read = (path: string) => Bun.file(path).text();
   const fieldStylesheets = {
-    input: '../components/input/input.css',
-    select: '../components/select/select.css',
-    combobox: '../components/combobox/combobox.css',
-    multiSelect: '../components/multi-select/multi-select.css',
-    textarea: '../components/textarea/textarea.css',
-    inputFrame: './components/_input-frame.css',
+    input: cinderSource('components/input/input.css'),
+    select: cinderSource('components/select/select.css'),
+    combobox: cinderSource('components/combobox/combobox.css'),
+    multiSelect: cinderSource('components/multi-select/multi-select.css'),
+    textarea: cinderSource('components/textarea/textarea.css'),
+    inputFrame: cinderSource('styles/components/_input-frame.css'),
   } as const;
 
   it('the field edge tokens alias the control border tiers', async () => {
-    const tokens = await read('./tokens-base.css');
+    const tokens = await read(fileURLToPath(new URL('./tokens-base.css', import.meta.url)));
     expect(tokens).toContain('--cinder-control-border: var(--cinder-border-control);');
     expect(tokens).toContain('--cinder-control-border-hover: var(--cinder-border-control-hover);');
     expect(tokens).toContain('--cinder-control-background: var(--cinder-surface-raised);');

@@ -393,6 +393,7 @@ const COMPONENT_DIRECTORIES = [
 ];
 
 const CINDER_SOURCE = 'components/core/src/';
+const TOKENS_SOURCE = 'components/tokens/src/';
 const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
@@ -414,7 +415,7 @@ const runsUnderBunTest = (path: string): boolean =>
 const TEST_FILE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$/;
 const SOURCE_TEST_ID = /data-testid=(?:\{\s*)?["'`]([\w:.-]+)["'`]/g;
 
-const TOKEN_PATH = /^components\/core\/src\/(?:tokens\/|styles\/tokens-base\.css$)/;
+const TOKEN_PATH = /^components\/tokens\/src\/(?:tokens\/|styles\/tokens-base\.css$)/;
 
 /** One-way-door paths, per AGENTS.md: persisted formats, wire protocols, published specs. */
 export const oneWayDoorRules: readonly { rule: string; pattern: RegExp }[] = [
@@ -737,7 +738,7 @@ export function wholeSuiteMatches(changed: readonly string[]): FullRunRule[] {
   const matches: FullRunRule[] = [];
   const shared = changed.find(
     (path) =>
-      path.startsWith(CINDER_SOURCE) &&
+      (path.startsWith(CINDER_SOURCE) || path.startsWith(TOKENS_SOURCE)) &&
       !TEST_FILE.test(path) &&
       !path.endsWith('.md') &&
       !path.includes('/documentation/'),

@@ -13,7 +13,10 @@ describe('stat CSS registration', () => {
   });
 
   test('keeps monospace token and platform font identifiers canonical', async () => {
-    const tokensBaseCssPath = join(import.meta.dir, 'tokens-base.css');
+    const tokensBaseCssPath = Bun.resolveSync(
+      '@lostgradient/tokens/tokens-base.css',
+      import.meta.dir,
+    );
     const contents = await Bun.file(tokensBaseCssPath).text();
 
     expect(contents).toContain('--cinder-font-mono');

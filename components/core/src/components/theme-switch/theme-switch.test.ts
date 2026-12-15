@@ -13,7 +13,7 @@ const { default: ThemeSwitch } = await import('./theme-switch.svelte');
 
 const themeSwitchCss = readFileSync(new URL('./theme-switch.css', import.meta.url), 'utf8');
 const tokensBaseCss = readFileSync(
-  new URL('../../styles/tokens-base.css', import.meta.url),
+  new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
   'utf8',
 );
 

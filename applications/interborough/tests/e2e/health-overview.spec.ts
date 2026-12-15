@@ -155,7 +155,7 @@ test.describe('the sample world', () => {
     await expect(section).toBeFocused();
   });
 
-  test('desktop content width contains overview actions and activity times without constraining the frame', async ({
+  test('desktop content width contains overview actions and activity times inside the one content frame', async ({
     page,
   }) => {
     await resizeAndSettle(page, { width: 1920, height: 900 });
@@ -172,13 +172,19 @@ test.describe('the sample world', () => {
       Number.parseFloat(getComputedStyle(element).maxInlineSize),
     );
     expect(bounds.width).toBeLessThanOrEqual(maximum);
-    expect(frame.width).toBeGreaterThan(bounds.width);
+    // The frame is the outlet's content width (`foundation.css`), which the overview fills but never
+    // exceeds, so the overview holds the same frame as every other Health tab (COR-3147).
+    expect(frame.width).toBeLessThanOrEqual(maximum + 1);
+    expect(bounds.width).toBeLessThanOrEqual(frame.width + 1);
     for (const box of [action, time]) {
       expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
     }
     await page.goto('/health/storage');
     await expect(page.locator('.ib-health-frame')).toHaveAttribute('data-tab', 'storage');
-    expect((await page.locator('.ib-health-frame').boundingBox())!.width).toBeGreaterThan(maximum);
+    expect((await page.locator('.ib-health-frame').boundingBox())!.width).toBeCloseTo(
+      frame.width,
+      0,
+    );
   });
 
   for (const width of WIDTHS) {

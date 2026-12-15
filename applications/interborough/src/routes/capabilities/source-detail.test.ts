@@ -569,7 +569,7 @@ describe('the tool table', () => {
 });
 
 describe('connecting tools from the Sources tab', () => {
-  test('has Connect tools as the empty state’s primary and the header’s labelled secondary when no source is connected (rows 31z, 32a)', async () => {
+  test('has Connect tools as the empty state’s primary and the header’s secondary "+" when no source is connected (rows 31z, 32a)', async () => {
     serve({ sources: [] });
     landAt('/capabilities?tab=sources');
     const { container, findByText } = mount();
@@ -582,10 +582,11 @@ describe('connecting tools from the Sources tab', () => {
         button.textContent?.trim() === copy.source.connect.action ||
         button.getAttribute('aria-label') === copy.source.connect.action,
     );
-    // The header's Connect tools is a labelled secondary and the empty state's is the page's one
-    // primary, with the same words (rows 31z, 32a; owner, 2026-12-15).
+    // The header's Connect tools is a secondary "+" named Connect tools, and the empty state's is
+    // the page's one primary, in words (rows 31z, 32a; every header create is a "+" alone, owner,
+    // 2026-12-15).
     expect(buttons).toHaveLength(2);
-    expect(buttons[0]?.hasAttribute('data-cinder-icon-only')).toBe(false);
+    expect(buttons[0]?.hasAttribute('data-cinder-icon-only')).toBe(true);
     expect(buttons[0]?.classList.contains('cinder-page-header__create')).toBe(true);
     expect(buttons[0]?.classList.contains('button-variant-secondary')).toBe(true);
     expect(buttons[1]?.classList.contains('button-variant-primary')).toBe(true);

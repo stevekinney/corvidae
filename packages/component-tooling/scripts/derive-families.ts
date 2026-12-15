@@ -10,7 +10,9 @@
  * that family, and any other is a single-component family named after itself (a private,
  * underscore-prefixed directory must be named). Every other file is a module, placed by the first
  * move row that matches it. Package dependencies come from source imports (TypeScript, Svelte and
- * CSS `@import`) only: a test or a fixture never adds one. A family may import another family's
+ * CSS `@import`) only: a test or a fixture never adds one. An import of a workspace package the
+ * rules name (`workspaces`, such as `@lostgradient/tokens`) is a dependency on that package, whose
+ * files are read from its own workspace. A family may import another family's
  * module while the graph stays acyclic; `subpathExports` lists each such module. A family test or
  * fixture that would need a package depending on its own family moves to core, with every test
  * that imports or builds it, and `testMoves` says why. The derivation fails, naming every problem,
@@ -40,8 +42,21 @@ export interface MoveRule {
   note?: string;
 }
 
+/**
+ * A workspace outside the package root that the map names as a package of its own: a source
+ * import of `package` (or a subpath of it) is a dependency on `name`, and its files are read from
+ * `packageRoot`.
+ */
+export interface WorkspaceRule {
+  name: string;
+  package: string;
+  packageRoot: string;
+}
+
 export interface FamilyRules {
   packageRoot: string;
+  /** Workspaces whose packages the map knows beyond the package root; each `name` is a shared package. */
+  workspaces?: WorkspaceRule[];
   componentsDirectory: string;
   families: FamilyRule[];
   moves: MoveRule[];
@@ -153,13 +168,40 @@ function companionCandidates(path: string): string[] {
 
 interface Placement {
   owner: string;
-  rule: number | 'component' | 'unplaced';
+  rule: number | 'component' | 'workspace' | 'unplaced';
+}
+
+/** A workspace file's key in the merged tree, so it never collides with a package-root path. */
+const WORKSPACE_PREFIX = '@workspace/';
+
+function workspaceKey(name: string, path: string): string {
+  return `${WORKSPACE_PREFIX}${name}/${path}`;
+}
+
+function workspaceOf(path: string): string | undefined {
+  if (!path.startsWith(WORKSPACE_PREFIX)) return undefined;
+  return path.slice(WORKSPACE_PREFIX.length).split('/')[0];
+}
+
+/** The workspace packages a file imports by specifier: `@scope/name` or any subpath of it. */
+function workspaceImportsOf(content: string, workspaces: readonly WorkspaceRule[]): string[] {
+  const names = new Set<string>();
+  for (const specifier of importSpecifiers(content)) {
+    for (const workspace of workspaces) {
+      if (specifier === workspace.package || specifier.startsWith(`${workspace.package}/`)) {
+        names.add(workspace.name);
+      }
+    }
+  }
+  return [...names];
 }
 
 interface Context {
   files: ReadonlyMap<string, string>;
   rules: FamilyRules;
   imports: Map<string, string[]>;
+  /** The workspace packages each file imports by specifier. */
+  workspaceImports: Map<string, string[]>;
   componentOf: Map<string, string>;
   problems: string[];
 }
@@ -224,6 +266,8 @@ function placeByRows(context: Context, path: string, allowCompanion: boolean): P
 }
 
 function placeFile(context: Context, path: string, allowCompanion = true): Placement {
+  const workspace = workspaceOf(path);
+  if (workspace !== undefined) return { owner: workspace, rule: 'workspace' };
   const directory = componentDirectoryOf(context, path);
   if (directory !== undefined) {
     return { owner: context.componentOf.get(directory) as string, rule: 'component' };
@@ -299,6 +343,7 @@ export function assignComponentFamilies(
     files,
     rules,
     imports: new Map(),
+    workspaceImports: new Map(),
     componentOf: new Map(),
     problems: [],
   };
@@ -464,6 +509,12 @@ function sourceGraph(
   for (const [file, targets] of context.imports) {
     const from = owners.get(file);
     if (from === undefined || from === '' || from === BY_IMPORTS || isTestFile(file)) continue;
+    // A source import of a workspace package by specifier is a dependency on that package.
+    for (const to of context.workspaceImports.get(file) ?? []) {
+      if (to === from) continue;
+      edges.get(from)?.add(to);
+      if (!witness.has(`${from} ${to}`)) witness.set(`${from} ${to}`, `${file} imports ${to}`);
+    }
     for (const target of targets) {
       const to = owners.get(target);
       if (to === undefined || to === '' || to === from || isTestFile(target)) continue;
@@ -613,16 +664,35 @@ function checkHelpers(context: Context, placements: ReadonlyMap<string, Placemen
 
 /** Derives the family map; throws {@link FamilyDerivationError} naming every problem. */
 export function deriveFamilies(
-  files: ReadonlyMap<string, string>,
+  packageFiles: ReadonlyMap<string, string>,
   rules: FamilyRules,
+  workspaceTrees: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map(),
 ): DerivedFamilies {
+  const files = new Map(packageFiles);
+  const workspaces = rules.workspaces ?? [];
+  for (const [name, tree] of workspaceTrees) {
+    for (const [path, content] of tree) files.set(workspaceKey(name, path), content);
+  }
   const context: Context = {
     files,
     rules,
     imports: buildImports(files),
+    workspaceImports: new Map(),
     componentOf: new Map(),
     problems: [],
   };
+  for (const [path, content] of files) {
+    if (!CODE_FILE.test(path)) continue;
+    const names = workspaceImportsOf(content, workspaces);
+    if (names.length > 0) context.workspaceImports.set(path, names);
+  }
+  for (const workspace of workspaces) {
+    if (!SHARED_PACKAGES.includes(workspace.name as PackageKind)) {
+      context.problems.push(
+        `Workspace "${workspace.name}" is not a shared package: name one of ${SHARED_PACKAGES.join(', ')}.`,
+      );
+    }
+  }
   assignComponents(context);
   const familyTargets = new Set(rules.families.map((family) => family.name));
   for (const [index, row] of rules.moves.entries()) {
@@ -654,6 +724,7 @@ export function deriveFamilies(
     [...owners.values()].filter((owner) => owner !== '' && owner !== BY_IMPORTS),
   );
   for (const family of context.componentOf.values()) packages.add(family);
+  for (const workspace of workspaces) packages.add(workspace.name);
   const graph = sourceGraph(context, owners, placements, packages);
   const testMoves: TestMove[] = [];
   if (graph !== undefined) {
@@ -690,7 +761,9 @@ function assemble(
       dependencies: [...(graph.edges.get(name) ?? [])].toSorted(),
       modules: [...placements]
         .filter(([path, placement]) => placement.rule !== 'component' && owners.get(path) === name)
-        .map(([path]) => path)
+        .map(([path]) =>
+          workspaceOf(path) === name ? path.slice(workspaceKey(name, '').length) : path,
+        )
         .toSorted(),
     };
   }
@@ -760,8 +833,22 @@ export async function renderFamilies(derived: DerivedFamilies): Promise<string> 
   });
 }
 
+/** Each workspace the rules name, with its files read from its package root. */
+export function readWorkspaceTrees(rules: FamilyRules): Map<string, Map<string, string>> {
+  return new Map(
+    (rules.workspaces ?? []).map((workspace) => [
+      workspace.name,
+      readPackageTree(join(REPOSITORY_ROOT, workspace.packageRoot)),
+    ]),
+  );
+}
+
 export function deriveFromRepository(rules = readRules()): DerivedFamilies {
-  return deriveFamilies(readPackageTree(join(REPOSITORY_ROOT, rules.packageRoot)), rules);
+  return deriveFamilies(
+    readPackageTree(join(REPOSITORY_ROOT, rules.packageRoot)),
+    rules,
+    readWorkspaceTrees(rules),
+  );
 }
 
 async function main(argv: readonly string[]): Promise<number> {

@@ -210,6 +210,45 @@ test('spaces the stack with the container gap and logical margins only', async (
   expect(css).not.toContain('margin-top:');
 });
 
+test('every gap between its children, container gap plus margin, is a step of the spacing scale (COR-3141)', async () => {
+  const tokens = (await Bun.file(
+    new URL('../../tokens/sets/foundation.tokens.json', import.meta.url),
+  ).json()) as {
+    space: Record<
+      string,
+      {
+        $value: { value: number; unit: string };
+        $extensions: Record<string, { cssProperty: string }>;
+      }
+    >;
+  };
+  const pixelsByProperty = new Map<string, number>();
+  for (const step of Object.values(tokens.space).filter(
+    (step) => typeof step === 'object' && '$value' in step,
+  )) {
+    const { value, unit } = step.$value;
+    const property = step.$extensions['com.lostgradient.cinder']?.cssProperty;
+    if (property !== undefined && unit === 'rem') pixelsByProperty.set(property, value * 16);
+  }
+  const pixels = (declaration: string | undefined): number => {
+    const name = /^var\((--cinder-space-[\d-]+)\)$/.exec(declaration ?? '')?.[1];
+    return (name === undefined ? undefined : pixelsByProperty.get(name)) ?? Number.NaN;
+  };
+  const gap = pixels(declarationsFor(emptyStateCss, '.cinder-empty-state').get('gap'));
+  const margins = [
+    ['.cinder-empty-state-icon', 'margin-block-end'],
+    ['.cinder-empty-state-illustration', 'margin-block-end'],
+    ['.cinder-empty-state-action', 'margin-block-start'],
+    ['.cinder-empty-state-details', 'margin-block-start'],
+  ] as const;
+  const scale = new Set(pixelsByProperty.values());
+  expect(scale.has(gap)).toBe(true);
+  for (const [selector, property] of margins) {
+    const total = gap + pixels(declarationsFor(emptyStateCss, selector).get(property));
+    expect(scale.has(total), `${selector} ${property}: a ${total}px gap`).toBe(true);
+  }
+});
+
 test('sets its own sans face so a monospace parent never reaches the title', () => {
   expect(declarationsFor(emptyStateCss, '.cinder-empty-state').get('font-family')).toBe(
     'var(--cinder-font-sans)',

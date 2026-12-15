@@ -290,7 +290,7 @@ describe('CodeBlock — numeric tokens (row 07s)', () => {
 
   test('the number token is the agreed amber in the corpus and in every theme (COR-2394)', async () => {
     const corpus = (await Bun.file(
-      new URL('../../tokens/sets/components.tokens.json', import.meta.url),
+      Bun.resolveSync('@lostgradient/tokens/sets/components', import.meta.dir),
     ).json()) as {
       'code-block': { number: { $value: unknown; $extensions: Record<string, unknown> } };
     };
@@ -303,7 +303,7 @@ describe('CodeBlock — numeric tokens (row 07s)', () => {
 
     // One declaration in the generated stylesheet: no theme block overrides the amber.
     const tokensBase = await Bun.file(
-      new URL('../../styles/tokens-base.css', import.meta.url),
+      new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
     ).text();
     const declarations = [
       ...tokensBase.matchAll(/^\s*--cinder-code-block-number:\s*([^;]+);/gm),

@@ -1,0 +1,54 @@
+{
+  "issue": "COR-2083",
+  "branch": "cor-2083",
+  "checkedAt": "c3b9a218e5aaaf5b2dcb224f1cca1ae159b93af4",
+  "briefVersion": "19bcffcfd2bf",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "git ls-files components/core/src/tokens prints nothing; components/tokens/src/tokens holds the corpus; unchanged by the merge of origin/main 2840f3e1fb."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "@lostgradient/cinder/tokens/runtime resolves; focused-checks at c3b9a218e5 ran the playground theme-builder tests (theme-runtime-bundle, theme-import-interoperability, theme-interchange-roundtrip) with 8 passed, 0 failed."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Merged head c3b9a218e5 vs base 2840f3e1fb. Dev handler: 245 stylesheets each side, 3 differ (styles/all.css and styles/index.css rewritten tokens import to /styles/tokens.css; styles/tokens-base.css header Source and Regenerate lines), the rest byte-identical (tmp/chef/scratch/COR-2083-3cbc55e4/dev-diff-full.txt). Static export: 257 stylesheets each side, 256 identical after normalizing the per-build digest, 1 differs (tokens-base.css header only) (export-css-diff.txt). Same directory holds the throwaway scripts and both outputs; nothing checked in. The Cloudflare Worker and static export path resolves stylesheets through package exports; no core src/tokens or scripts/tokens path survives outside tokens-owned relative paths."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "applications/playground/src/traversal-guard.test.ts selected and passed by focused-checks at c3b9a218e5 (8 passed, 0 failed)."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "applications/playground/src/cinder-dependencies.test.ts selected and passed by focused-checks at c3b9a218e5."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "css-fingerprint.ts at c3b9a218e5 vs base: all.css 7b7c2cfbeb69..., index.css e93f9e51bae4... equal; --rules and --rule-multiset outputs identical (17963 lines, fp-*-rules.txt, fp-*-multiset.txt); export-names.ts src/index.ts identical (1250 lines, exports-base.txt vs exports-cand.txt). Paths: tmp/chef/scratch/COR-2083-3cbc55e4/."
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "Pending (remote): the coordinator dispatches main.yml at the pushed head. The prior failure (operative-codex#test:slow, no matching test files) is gone at the merged head: main added create-codex-session-runner.integration.test.ts and bun run test:slow in packages/operative-codex exits 0 with 1 pass."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "Theme inventory from components/tokens/src/tokens/resolved equals base components/core's: dark-reduced-motion 08202cd5..., dark 9fa1e7e5..., light-reduced-motion 3e21d7d7..., light c072b78f... SHA-256 identical (themes-cand-tokens.txt vs themes-base-core.txt); full and shipping CSS fingerprints equal as under AC6."
+    },
+    {
+      "id": "AC9",
+      "status": "not-met",
+      "evidence": "Pending: the coordinator reruns the cinder-npm-release.yml publish=false dry run at the new head (green at 60b7f1bc)."
+    }
+  ]
+}

@@ -94,7 +94,7 @@ The package root also exports `TOKEN_REGISTRY`, its `TokenRegistry` and `TokenRe
 
 `tokenIndex.sources` lists each corpus file and its named root export; `tokenIndex.resolvedContexts` identifies the four resolved theme and motion contexts. For example, import `foundationTokens` for the unresolved foundation document or `resolvedDarkReducedMotionTokens` for its resolved context. The resolver's relative references still describe the corpus files, and the index maps those files to the root exports.
 
-The generated registry module reads the same JSON data used by local token tooling. Run `bun run tokens:generate` after changing the corpus and `bun run tokens:check` to verify generated data matches it.
+The generated registry module reads the same JSON data used by local token tooling. The corpus lives in the `@lostgradient/tokens` workspace (`components/tokens`): run `bun run tokens:generate` there after changing it and `bun run tokens:check` to verify generated data matches it.
 
 ## Theming
 
@@ -178,7 +178,7 @@ Cinder's A2UI catalog (COR-1310) lists the Cinder components an agent may place 
 
 ## Design system
 
-Cinder's design system for Claude Design is generated from this workspace: the tokens from `src/tokens/resolved/`, a guideline page per component from `components.json` and the component's README, a preview card per component that mounts up to four of its playground examples, and `components/bundle.js`, one script that exposes every component as `window.Cinder` so a design canvas mounts the real components. Each `Cinder.<Export>` is a React component over the Svelte one, built by `scripts/design-system/bundle-runtime.svelte.ts`; the canvas supplies React 18, and the bundle carries none. The brand book's "Consuming the components" section shows a canvas using it. The editor package's components (`components/editor/components.json`, among them `MarkdownEditor`, the default for multi-line text entry in prototypes) are included the same way: a guideline page and a preview card each, with their styles in `bundle.css`, and a bundle entry that loads the editor package, Milkdown and ProseMirror with it, only when the first editor mounts. Build it after Cinder or the editor changes. From the Corvidae root:
+Cinder's design system for Claude Design is generated from this workspace: the tokens from `components/tokens/src/tokens/resolved/`, a guideline page per component from `components.json` and the component's README, a preview card per component that mounts up to four of its playground examples, and `components/bundle.js`, one script that exposes every component as `window.Cinder` so a design canvas mounts the real components. Each `Cinder.<Export>` is a React component over the Svelte one, built by `scripts/design-system/bundle-runtime.svelte.ts`; the canvas supplies React 18, and the bundle carries none. The brand book's "Consuming the components" section shows a canvas using it. The editor package's components (`components/editor/components.json`, among them `MarkdownEditor`, the default for multi-line text entry in prototypes) are included the same way: a guideline page and a preview card each, with their styles in `bundle.css`, and a bundle entry that loads the editor package, Milkdown and ProseMirror with it, only when the first editor mounts. Build it after Cinder or the editor changes. From the Corvidae root:
 
 ```bash
 bun run --filter=@lostgradient/cinder design-system:build
@@ -245,7 +245,6 @@ From `components/core`, run the source checks (from the root, `bunx turbo run li
 bun run lint
 bun run typecheck
 bun run test
-bun run tokens:check
 ```
 
 After editing component source under `src/components/<component-id>/`, run `bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix` to refresh the README's generated regions and the root registries; the `metadata` task regenerates schemas, variables, examples and the manifest in `.metadata/`. Token corpus changes use `bun run tokens:generate`.
