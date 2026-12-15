@@ -98,7 +98,10 @@
     /* An unchecked box is only its edge, so it is the 3:1 contrast tier, not the quiet control edge
      a text field draws (owner decision, 2026-11-11). */
     border: 1px solid var(--cinder-border-contrast);
-    border-radius: var(--cinder-radius-sm);
+    /* No rounder than a third of the box, which is the shipped radius at the shipped size: a theme
+       that scales every radius up made the square box a circle, the shape that means a radio or
+       the task variant below. A smaller radius still follows the theme. */
+    border-radius: min(var(--cinder-radius-sm), calc(var(--_cinder-checkbox-size, 1.125rem) / 3));
     background: var(--cinder-control-background);
     cursor: pointer;
     display: inline-flex;
