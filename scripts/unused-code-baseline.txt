@@ -2294,6 +2294,7 @@
 ["files","components/core/src/components/secret-value-field/examples/with-reveal.example.svelte","components/core/src/components/secret-value-field/examples/with-reveal.example.svelte"]
 ["files","components/core/src/components/section-heading/examples/basic.example.svelte","components/core/src/components/section-heading/examples/basic.example.svelte"]
 ["files","components/core/src/components/section/examples/basic.example.svelte","components/core/src/components/section/examples/basic.example.svelte"]
+["files","components/core/src/components/section/examples/display.example.svelte","components/core/src/components/section/examples/display.example.svelte"]
 ["files","components/core/src/components/section/examples/tall.example.svelte","components/core/src/components/section/examples/tall.example.svelte"]
 ["files","components/core/src/components/segment/segment.type-test.ts","components/core/src/components/segment/segment.type-test.ts"]
 ["files","components/core/src/components/segmented-control/examples/basic.example.svelte","components/core/src/components/segmented-control/examples/basic.example.svelte"]

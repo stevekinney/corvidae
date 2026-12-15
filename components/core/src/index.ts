@@ -961,7 +961,12 @@ export { default as SecretValueField } from './components/secret-value-field/ind
 export type { SecretValueFieldProps } from './components/secret-value-field/index.ts';
 
 export { default as Section } from './components/section/index.ts';
-export type { SectionLevel, SectionProps } from './components/section/index.ts';
+export type {
+  SectionAlign,
+  SectionLevel,
+  SectionProps,
+  SectionSize,
+} from './components/section/index.ts';
 
 export { default as SectionHeading } from './components/section-heading/index.ts';
 export type {
