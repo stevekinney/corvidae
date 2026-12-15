@@ -38,6 +38,10 @@ Pass `href` (plus optional `target`/`rel`) to render the CTA as a link instead o
 />
 ```
 
+Add `description` for one line under the plan name and `period` (such as `"/month"`) for the billing period beside the price in smaller, muted text. `price` stays verbatim, so a price that already carries its period, such as `"$9/mo"`, renders as it always did.
+
+Set `featured` on the tier the page recommends. It draws an accent border and ring, makes the call to action a primary button, and shows a badge in the header whose text comes from `featuredLabel` (default "Most popular"). `featured` and `selected` are different statements: `selected` says "this is your current plan" and sets `aria-current` and a "Selected" flag; `featured` says "we recommend this one" and sets neither, so a card can be both. For a full section, put three cards in a `Grid` under a display `Section`, as the pricing-section example does.
+
 ## Guidance
 
 ### Use When
@@ -59,9 +63,13 @@ Pass `href` (plus optional `target`/`rel`) to render the CTA as a link instead o
 | `callToActionLabel` | `string` | yes | — | Label for the call-to-action button. |
 | `caveat` | `string` | no | — | Optional footnote or caveat beneath the features list; the runtime API also accepts a template-only snippet (e.g. a terms link). |
 | `class` | `string` | no | — | Custom class merged with `.cinder-pricing-card`. |
+| `description` | `string` | no | — | One line under the plan name that says who the plan is for. |
+| `featured` | `boolean` | no | `false` | Marks the tier the page recommends: an accent border and ring, a primary call to action, and a badge in the header. Independent of `selected`, which marks the visitor's current plan. |
+| `featuredLabel` | `string` | no | `"Most popular"` | The text of the badge a `featured` card shows in its header. |
 | `features` | `string`[] | yes | — | Feature strings to display in the bulleted list. |
 | `href` | `string` | no | — | When set, the CTA renders as an anchor (`<a href>`) instead of a `<button>`. The outer card structure stays a fixed `<div>` — only the inner CTA element swaps. |
 | `name` | `string` | yes | — | Plan name displayed as the card heading. |
+| `period` | `string` | no | — | The billing period, such as "/month", set beside the price in smaller, muted text. |
 | `price` | `string` | yes | — | Price string, e.g. "$9/mo" or "Free". |
 | `rel` | `string` \| `null` | no | — | `rel` for the CTA anchor. Only applied when `href` is set. |
 | `selected` | `boolean` | no | `false` | Whether this card is the currently selected plan. |
