@@ -30,6 +30,7 @@ export type EventCalendarEvent = {
   href?: string;
 };
 
+/** Props for the EventCalendar component: a month view with events in its day cells. */
 export type EventCalendarProps = Omit<
   HTMLAttributes<HTMLDivElement>,
   'class' | 'children' | 'onchange'

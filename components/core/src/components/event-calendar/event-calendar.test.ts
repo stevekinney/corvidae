@@ -425,14 +425,15 @@ describe('EventCalendar keyboard', () => {
     const [first, second] = [
       ...cellFor(container, '2026-06-10').querySelectorAll<HTMLElement>('[data-event-control]'),
     ];
+    if (!first || !second) throw new Error('Expected two event controls on 2026-06-10.');
     await settle(() => document.activeElement === first);
-    await key(first!, 'ArrowRight');
+    await key(first, 'ArrowRight');
     expect(document.activeElement).toBe(second);
-    await key(second!, 'ArrowRight');
+    await key(second, 'ArrowRight');
     expect(document.activeElement).toBe(second);
-    await key(second!, 'ArrowLeft');
+    await key(second, 'ArrowLeft');
     expect(document.activeElement).toBe(first);
-    await key(first!, 'ArrowLeft');
+    await key(first, 'ArrowLeft');
     expect(document.activeElement).toBe(day);
     await key(first!, 'ArrowLeft');
     expect(document.activeElement).toBe(day);

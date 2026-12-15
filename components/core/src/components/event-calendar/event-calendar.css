@@ -34,7 +34,7 @@
 
   .cinder-event-calendar__grid {
     display: grid;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
   }
@@ -60,8 +60,8 @@
     min-inline-size: 0;
     min-block-size: 6.5rem;
     padding: var(--cinder-space-1);
-    border-block-start: 1px solid var(--cinder-border);
-    border-inline-start: 1px solid var(--cinder-border);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border);
     background: var(--cinder-surface-raised);
   }
 
