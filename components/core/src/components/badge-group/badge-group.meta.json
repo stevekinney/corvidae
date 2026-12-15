@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "A pill holding a short badge and a message, usually one link, such as the announcement above a hero title.",
+  "tags": ["badge", "announcement", "marketing", "pill"],
+  "useWhen": [
+    "Announcing a release or a change above a hero title with a badge and one line of text.",
+    "Pairing a short label with a message that links on to a page."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Showing a bare status or count with no message beside it.",
+      "alternative": "badge"
+    },
+    {
+      "reason": "Telling people something about the whole page or application.",
+      "alternative": "banner"
+    }
+  ],
+  "related": ["badge", "hero", "link"],
+  "rationale": "Nearest alternative: Badge — a bare label; BadgeGroup pairs one with a message and makes the pair a single link. Callout and Banner are block-level messages; BadgeGroup is a one-line pill."
+}

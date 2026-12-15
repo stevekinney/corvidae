@@ -316,6 +316,11 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
     title: 'Ready to ship on Friday?',
     description: 'Start a project in a minute. Every release ships behind a switch.',
   },
+  // A pill reading "badge message" reads as a placeholder, not an announcement.
+  'badge-group': {
+    badge: 'New',
+    message: 'We just shipped audit logs',
+  },
   // A hero titled "Hero" with no description reads as a broken page, not a headline.
   hero: {
     title: 'Deploys you can take back',
