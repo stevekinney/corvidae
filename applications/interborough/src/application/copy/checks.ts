@@ -129,7 +129,8 @@ export const CHECKS_COPY = {
     title: 'No checks yet',
     description:
       'Each time a goal’s check, a scorer or a guardrail decides something about a run, it’s listed here.',
-    action: 'New goal',
+    /** A check is written as a goal's check, so the action opens New goal (owner, 2026-12-15). */
+    action: 'New check',
     path: '/goals/new',
   },
   noMatch: {

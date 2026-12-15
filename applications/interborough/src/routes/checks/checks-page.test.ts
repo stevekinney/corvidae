@@ -420,7 +420,7 @@ describe('the chips', () => {
 });
 
 describe('the states', () => {
-  test('first use: no filter bar, a bordered empty state with one primary New goal (C2-18)', async () => {
+  test('first use: no filter bar, a bordered empty state with one primary New check, which opens New goal (C2-18)', async () => {
     const view = open('/checks', { rows: [] });
 
     const title = await view.findByRole('heading', { level: 2, name: CHECKS_COPY.empty.title });
@@ -428,7 +428,7 @@ describe('the states', () => {
     expect(view.getByRole('heading', { level: 1, name: CHECKS_COPY.title })).not.toBeNull();
     expect(view.getByText(CHECKS_COPY.empty.description)).not.toBeNull();
     expect(view.queryByRole('search', { name: CHECKS_COPY.filtersLabel })).toBeNull();
-    const action = view.getByRole('link', { name: CHECKS_COPY.empty.action });
+    const action = view.getByRole('link', { name: 'New check' });
     expect(action.getAttribute('href')).toBe('/goals/new');
   });
 

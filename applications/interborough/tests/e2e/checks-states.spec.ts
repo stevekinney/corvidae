@@ -501,7 +501,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     await expect(bar.getByRole('searchbox')).toHaveCount(0);
     await expect(page.locator('main .cinder-page-header__create')).toHaveCount(0);
     await expect(
-      page.locator('main').getByRole('link', { name: 'New goal', exact: true }),
+      page.locator('main').getByRole('link', { name: 'New check', exact: true }),
     ).toHaveCount(0);
     // This ready frame owns the paired light and dark desktop captures. The dedicated dark case
     // below still verifies the dark rendering, but must not publish this same screenshot from both
@@ -658,7 +658,7 @@ test.describe('Load more (/checks)', () => {
 
 for (const width of WIDTHS) {
   test.describe(`the states of the list (/checks), at ${width} pixels`, () => {
-    test('first use is "No checks yet" with the only primary New goal, and no filter bar (C2-18)', async ({
+    test('first use is "No checks yet" with the only primary New check, and no filter bar (C2-18)', async ({
       page,
       checkA11y,
     }) => {
@@ -672,7 +672,7 @@ for (const width of WIDTHS) {
       await expect(main.getByRole('heading', { level: 2, name: 'No checks yet' })).toBeVisible();
       await expect(filterBar(page)).toHaveCount(0);
       await expect(primaries(page)).toHaveCount(1);
-      await expect(primaries(page)).toHaveText('New goal');
+      await expect(primaries(page)).toHaveText('New check');
       const disc = main.locator('.cinder-empty-state-icon');
       await expect(disc).toHaveCount(1);
       await expect(disc.locator('svg')).toHaveCount(1);
