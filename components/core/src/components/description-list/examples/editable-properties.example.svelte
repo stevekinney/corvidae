@@ -90,18 +90,26 @@
 {/snippet}
 
 {#snippet timeEditor({ close }: { close: () => void })}
-  <DurationField
-    id="property-time"
-    label="Time"
-    value={duration}
-    units={[
-      { value: 'min', label: 'min', milliseconds: 60_000 },
-      { value: 'h', label: 'h', milliseconds: 3_600_000 },
-    ]}
-    size="sm"
-    onValueChange={(next) => (duration = next)}
-    onblur={close}
-  />
+  <!-- NumberInput commits on Enter; this closes the editor after it. Blur must not
+       close it, or tabbing to the unit select would unmount the editor. -->
+  <div
+    role="presentation"
+    onkeydown={(event) => {
+      if (event.key === 'Enter' && event.target instanceof HTMLInputElement) close();
+    }}
+  >
+    <DurationField
+      id="property-time"
+      label="Time"
+      value={duration}
+      units={[
+        { value: 'min', label: 'min', milliseconds: 60_000 },
+        { value: 'h', label: 'h', milliseconds: 3_600_000 },
+      ]}
+      size="sm"
+      onValueChange={(next) => (duration = next)}
+    />
+  </div>
 {/snippet}
 
 {#snippet dueEditor({ close }: { close: () => void })}
