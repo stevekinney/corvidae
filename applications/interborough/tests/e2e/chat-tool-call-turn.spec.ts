@@ -630,6 +630,7 @@ for (const width of [375, 1280]) {
     await expect(failedCommand).toHaveAccessibleName('Failed to run missing-command');
     await expect(transcript.getByText('Executable not found', { exact: true })).toBeVisible();
     await expect(startupRecovery).toBeVisible();
+    await expect(page.getByTestId('chat-header').getByText('Done', { exact: true })).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'direct codex command failed to start',

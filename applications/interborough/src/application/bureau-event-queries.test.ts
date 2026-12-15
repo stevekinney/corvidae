@@ -94,14 +94,22 @@ describe('invalidateForBureauEvent', () => {
     },
   );
 
-  test.each(['run.registered', 'run.settled'])(
-    '%s asks for the tasks, and for a view that had nothing to list',
-    (kind) => {
-      const queryClient = seeded();
-      expect(invalidateForBureauEvent(queryClient, { kind })).toBe(true);
-      expect(invalidated(queryClient)).toEqual(['bureauTasks', 'emptyView', 'recentTasks']);
-    },
-  );
+  test('run.registered asks for the tasks and a view that had nothing to list', () => {
+    const queryClient = seeded();
+    expect(invalidateForBureauEvent(queryClient, { kind: 'run.registered' })).toBe(true);
+    expect(invalidated(queryClient)).toEqual(['bureauTasks', 'emptyView', 'recentTasks']);
+  });
+
+  test('run.settled also refreshes chat detail activity', () => {
+    const queryClient = seeded();
+    expect(invalidateForBureauEvent(queryClient, { kind: 'run.settled' })).toBe(true);
+    expect(invalidated(queryClient)).toEqual([
+      'bureauTasks',
+      'chatDetail',
+      'emptyView',
+      'recentTasks',
+    ]);
+  });
 
   test.each(['session.created', 'session.saved', 'session.deleted', 'steering.accepted'])(
     '%s asks for the chats, and nothing else',
@@ -203,7 +211,12 @@ describe('subscribeBureauInvalidation', () => {
       queryClient,
     );
     listener?.({ kind: 'run.settled', sequence: 1, cursor: 'a:1', emittedAtMs: 0, payload: {} });
-    expect(invalidated(queryClient)).toEqual(['bureauTasks', 'emptyView', 'recentTasks']);
+    expect(invalidated(queryClient)).toEqual([
+      'bureauTasks',
+      'chatDetail',
+      'emptyView',
+      'recentTasks',
+    ]);
     unsubscribe();
     expect(unsubscribed).toBe(true);
   });
