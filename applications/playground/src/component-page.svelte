@@ -2130,44 +2130,48 @@
             <li class="dx-nav__empty">No components match “{navFilter}”.</li>
           {/if}
         </ul>
-        <!-- A plain link, not a client-side route: the theme builder is its own
+        <!-- The dock stays pinned to the bottom of the scrolling column, so the
+             theme builder and the page controls never scroll out of reach. -->
+        <div class="dx-nav__dock">
+          <!-- A plain link, not a client-side route: the theme builder is its own
              document and bundle, so a documentation page imports none of it. -->
-        <a class="dx-nav__action" href="/theme-builder">
-          <SwatchBook size={16} strokeWidth={1.5} aria-hidden="true" />
-          <span class="dx-nav__action-label">Theme builder</span>
-        </a>
-        <!-- The two page actions live here, not in a top bar. The band they
+          <a class="dx-nav__action" href="/theme-builder">
+            <SwatchBook size={16} strokeWidth={1.5} aria-hidden="true" />
+            <span class="dx-nav__action-label">Theme builder</span>
+          </a>
+          <!-- The two page actions live here, not in a top bar. The band they
              came from restated the sidebar brand, the hero eyebrow, and the
              page `<h1>` — three duplications and one row of chrome for two
              buttons. The sidebar renders on the landing page too, so the
              theme toggle stays reachable there. -->
-        <div class="dx-nav__footer" role="toolbar" aria-label="Page controls">
-          <Tooltip text="View source on GitHub" placement="bottom">
-            <a
-              class="dx-iconbtn"
-              href="https://github.com/stevekinney/cinder"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="View source on GitHub"
-            >
-              <GithubMark size={17} strokeWidth={1.5} aria-hidden="true" />
-            </a>
-          </Tooltip>
-          <Tooltip text={themeToggleLabel} placement="bottom">
-            <button
-              type="button"
-              class="dx-iconbtn"
-              onclick={toggleTheme}
-              aria-label={themeToggleLabel}
-            >
-              {#if theme === 'dark'}
-                <Sun size={17} strokeWidth={1.5} aria-hidden="true" />
-              {:else}
-                <Moon size={17} strokeWidth={1.5} aria-hidden="true" />
-              {/if}
-            </button>
-          </Tooltip>
-          {@render toolbarActions?.()}
+          <div class="dx-nav__footer" role="toolbar" aria-label="Page controls">
+            <Tooltip text="View source on GitHub" placement="bottom">
+              <a
+                class="dx-iconbtn"
+                href="https://github.com/stevekinney/cinder"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="View source on GitHub"
+              >
+                <GithubMark size={17} strokeWidth={1.5} aria-hidden="true" />
+              </a>
+            </Tooltip>
+            <Tooltip text={themeToggleLabel} placement="bottom">
+              <button
+                type="button"
+                class="dx-iconbtn"
+                onclick={toggleTheme}
+                aria-label={themeToggleLabel}
+              >
+                {#if theme === 'dark'}
+                  <Sun size={17} strokeWidth={1.5} aria-hidden="true" />
+                {:else}
+                  <Moon size={17} strokeWidth={1.5} aria-hidden="true" />
+                {/if}
+              </button>
+            </Tooltip>
+            {@render toolbarActions?.()}
+          </div>
         </div>
       </nav>
     {/if}
@@ -2253,7 +2257,7 @@
     z-index: 20;
     width: 220px;
     overflow-y: auto;
-    padding: var(--cinder-space-4) 0;
+    padding: var(--cinder-space-4) 0 0;
     border-inline-end: 1px solid var(--cinder-border);
     background: var(--cinder-surface-raised);
     display: flex;
@@ -2308,6 +2312,14 @@
     padding: var(--cinder-space-2) var(--cinder-space-5);
     color: var(--cinder-text-subtle);
     font-size: var(--cinder-text-sm);
+  }
+
+  /* Sticks to the bottom of the nav's own scroll box. The list above it grows
+     to fill the column, so on a short list the dock still sits at the bottom. */
+  .dx-nav__dock {
+    position: sticky;
+    inset-block-end: 0;
+    background: var(--cinder-surface-raised);
   }
 
   .dx-nav__action {
@@ -2435,6 +2447,11 @@
     .dx-nav__filter,
     .dx-nav__list {
       display: none;
+    }
+
+    /* In the bar, the dock's two children are items of the row itself. */
+    .dx-nav__dock {
+      display: contents;
     }
 
     .dx-nav__action {

@@ -52,20 +52,17 @@ This is a manual practice: no workflow runs the gate or the browser suite, while
 
 ## Deployment
 
-cinder.website is served by the existing Vercel project through its Git integration, with this directory as the project's Root Directory. `vercel.json` here configures it: the install command is `cd ../.. && NODE_ENV=development bun install --frozen-lockfile`, run from the workspace root, the build command is `cd ../.. && bunx turbo run build --filter=@lostgradient/playground`, which runs this workspace's `build` script (the static export) with output in `build/`, and an ignore command skips deployments for commits that cannot change the playground. The commands call the image's own `bun`: `bunx bun@<version>` exits 1 on Vercel's build image without a word, which failed every production deployment from 2026-10-28. It also carries the site's response headers, clean URLs, the `/` rewrite, and the `/c/:name` redirect, which project settings cannot express.
+cinder.website is served by the `cinder` Cloudflare Worker, configured by `wrangler.jsonc`. The Worker applies the response headers and the `/c/:name` redirect from `vercel.json` (through `scripts/static-host-policy.ts`) and returns the exported files from its static asset binding.
 
-### Cloudflare Workers
-
-Cloudflare Workers can serve the same static export with `wrangler.jsonc`. The Worker applies the shared redirect and header rules before returning the exported files from its static asset binding.
-
-From the repository root, build and deploy to the Worker's `workers.dev` address:
+Workers Builds deploys it from this repository on every push to `main` that touches a watched path. The build runs at the repository root with `BUN_VERSION` set to the root `packageManager` version. Its commands are:
 
 ```sh
-bun install --frozen-lockfile
-bun run --filter=@lostgradient/playground build
+NODE_ENV=development bun install --frozen-lockfile && bunx turbo run build --filter=@lostgradient/playground
 bunx wrangler@4.171.1 deploy --config applications/playground/wrangler.jsonc
 ```
 
-For Workers Builds, use the repository root, `main` as the production branch, and the same build and deploy commands. Include workspace dependencies when setting build watch paths. The build sets `cinder.website` as the canonical origin, including in a test deployment.
+Build through Turborepo, not `bun run --filter=@lostgradient/playground build`: Turborepo first runs the `metadata` tasks that write `components/core/.metadata/components.json`, and the static export fails without that file. The watch paths are this workspace, `components/*`, `packages/*`, `configuration/*`, `testing/testing/*`, and the root `package.json`, `bun.lock`, `bunfig.toml`, and `tsconfig*.json`. Preview builds for other branches are off. Run the same two commands from the repository root to deploy by hand.
 
-Verify the Worker before attaching `cinder.website` as a Custom Domain. Cloudflare requires an active zone for the domain. Preserve the zone's existing DNS records when changing nameservers. The Vercel configuration keeps the current host available during the migration.
+The Cloudflare zone serves the apex from the Worker as a Custom Domain, redirects `www.cinder.website` to the apex with a single redirect rule, forces HTTPS, and sends `Strict-Transport-Security` from its security header setting rather than from the Worker.
+
+The Vercel project, configured by `vercel.json`, still builds through its Git integration but no longer serves the domain. Its install command is `cd ../.. && NODE_ENV=development bun install --frozen-lockfile`, its build command is `cd ../.. && bunx turbo run build --filter=@lostgradient/playground`, and its ignore command skips commits that cannot change the playground. The commands call the image's own `bun`: `bunx bun@<version>` exits 1 on Vercel's build image without a word, which failed every production deployment from 2026-10-28.
