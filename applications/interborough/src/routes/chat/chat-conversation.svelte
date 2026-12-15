@@ -3061,7 +3061,9 @@
           patch={change.diff}
           variant="inline"
           headers={false}
-          lineNumbers
+          expanded
+          wrap={false}
+          tabindex={0}
           ariaLabel={`Changes to ${change.path}`}
         >
           {#snippet empty()}<CodeBlock code={change.diff} />{/snippet}

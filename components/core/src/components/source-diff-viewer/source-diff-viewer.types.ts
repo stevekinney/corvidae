@@ -193,6 +193,11 @@ export type SourceDiffViewerProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'
   /** Whether old and new line-number gutters are rendered. */
   lineNumbers?: boolean;
   /**
+   * Whether long lines wrap. Set to false to scroll long lines horizontally inside the diff.
+   * @default true
+   */
+  wrap?: boolean;
+  /**
    * Whether each file's header (its path) and each hunk's header (its line ranges) are drawn. Turn
    * them off for a change to one thing that has no file, such as an agent's instructions, where the
    * rows alone are the diff.

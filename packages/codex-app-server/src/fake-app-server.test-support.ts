@@ -363,8 +363,10 @@ export class FakeAppServer {
       return;
     }
     if (text === 'hold') return;
-    if (text === 'run-command-slow' || text === 'fail-command') {
+    const wideOutput = text === 'run-command-wide';
+    if (text === 'run-command-slow' || text === 'fail-command' || wideOutput) {
       const failed = text === 'fail-command';
+      const longLine = 'workspace-file-description '.repeat(7).trimEnd();
       const item = {
         id: crypto.randomUUID(),
         type: 'commandExecution',
@@ -387,9 +389,31 @@ export class FakeAppServer {
           status: failed ? 'failed' : 'completed',
           exitCode: failed ? null : 0,
           durationMs: failed ? null : 3_000,
-          aggregatedOutput: failed ? 'Executable not found' : 'Fixture command output',
+          aggregatedOutput: failed
+            ? 'Executable not found'
+            : wideOutput
+              ? Array.from({ length: 30 }, (_, index) => `${index + 1}: ${longLine}`).join('\n')
+              : 'Fixture command output',
         },
       });
+      if (wideOutput) {
+        this.#notify('item/completed', {
+          threadId,
+          turnId: turn.turnId,
+          item: {
+            id: crypto.randomUUID(),
+            type: 'fileChange',
+            status: 'completed',
+            changes: [
+              {
+                path: 'wide-notes.txt',
+                kind: { type: 'update', move_path: null },
+                diff: `@@ -1 +1 @@\n-old ${longLine}\n+new ${longLine}`,
+              },
+            ],
+          },
+        });
+      }
       this.#agentMessage(
         turn,
         'command-answer',

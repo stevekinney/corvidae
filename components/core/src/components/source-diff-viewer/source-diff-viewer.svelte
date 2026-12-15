@@ -55,6 +55,7 @@
     expanded = $bindable(false),
     showAllLabel,
     lineNumbers = true,
+    wrap = true,
     headers = true,
     empty,
     class: className,
@@ -392,6 +393,7 @@
   {...rest}
   class={classNames('cinder-source-diff-viewer', className)}
   data-cinder-variant={compact ? variant : undefined}
+  data-cinder-line-wrap={wrap ? undefined : 'off'}
   role="region"
   aria-label={normalizedAriaLabel}
   aria-labelledby={normalizedAriaLabelledBy}

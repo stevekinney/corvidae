@@ -143,6 +143,7 @@ Contract note: this repository's `check-prop-conventions` gate bans a non-native
 | `patch` | `string` | yes | — | Unified patch text to parse and render. |
 | `showAllLabel` | `string` | no | — | Label of the action that renders the rest of a truncated patch. It reads "Show all" in the `default` variant and "Show all 9 lines" (the number of lines in the patch) in the preview variants. |
 | `variant` | `"default"` \| `"inline"` \| `"flat"` | no | `"default"` | How the diff is framed: `default`, `inline` or `flat`. |
+| `wrap` | `boolean` | no | `true` | Whether long lines wrap. Set to false to scroll long lines horizontally inside the diff. |
 | `annotationSelection` | `(opaque)` | no | — | Controlled current annotation selection. Distinct from ordinary diff navigation: setting or clearing it never affects which rows are shown. Not expressible in JSON Schema; see the component types for the signature. |
 | `empty` | `(opaque)` | no | — | Rendered when the patch is empty or contains no displayable diff rows. Falls back to a default "No patch lines to display." message — matching the `empty` snippet the chart/command families expose. Not expressible in JSON Schema; see the component types for the signature. |
 | `fileAnnotation` | `(opaque)` | no | — | Rendered next to each file's header, alongside its file-level annotation controls. Not expressible in JSON Schema; see the component types for the signature. |

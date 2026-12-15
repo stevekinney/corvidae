@@ -676,6 +676,64 @@ for (const width of [375, 1280]) {
   });
 }
 
+test('scrolls wide Codex command output and numbered file changes inside Chat on a phone', async ({
+  page,
+  request,
+}) => {
+  const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
+  expect(prepared.ok()).toBe(true);
+  const { origin } = (await prepared.json()) as { origin: string };
+  await resizeAndSettle(page, { width: 320, height: 900 });
+  await page.goto(`${origin}/chats/new?agent=codex-chat-proof`);
+  const transcript = page.getByRole('log', { name: 'Messages' });
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  await composer.fill('run-command-wide');
+  await composer.press('Enter');
+  try {
+    await expect(transcript.getByRole('button', { name: /^Running printf ready…/ })).toBeVisible();
+  } finally {
+    const released = await request.post(`${E2E_BARRIER_URL}/codex-chat/release-command`);
+    expect(released.ok()).toBe(true);
+  }
+
+  const command = transcript.getByRole('button', { name: /^Ran printf ready/ });
+  const change = transcript.getByRole('button', { name: /^Edited wide-notes.txt/ });
+  await command.click();
+  await change.click();
+  const output = transcript.locator('.cinder-code-block__viewport');
+  const diff = transcript.getByRole('region', { name: 'Changes to wide-notes.txt' });
+  await expect(diff.locator('.cinder-source-diff-viewer__line-number')).toHaveCount(4);
+  await expect(diff.getByText(/^Removed line 1: old/)).toBeAttached();
+  await expect(diff.getByText(/^Added line 1: new/)).toBeAttached();
+
+  for (const width of [320, 375]) {
+    await resizeAndSettle(page, { width, height: 900 });
+    const dimensions = await output.evaluate((element) => {
+      const panel = element.closest<HTMLElement>('.weft-chat-codex-output');
+      if (!panel) throw new Error('Missing command output panel');
+      panel.scrollTop = 80;
+      return {
+        height: panel.clientHeight,
+        scrollTop: panel.scrollTop,
+        cap: parseFloat(getComputedStyle(document.documentElement).fontSize) * 16,
+      };
+    });
+    expect(dimensions.height).toBeLessThanOrEqual(dimensions.cap);
+    expect(dimensions.scrollTop).toBeGreaterThan(0);
+
+    for (const viewport of [output, diff]) {
+      await expect(viewport).toHaveAttribute('tabindex', '0');
+      expect(
+        await viewport.evaluate((element) => {
+          element.scrollLeft = 80;
+          return element.scrollLeft;
+        }),
+      ).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test('sends a message to Codex while a command approval is waiting', async ({ page, request }) => {
   const prepared = await request.get(`${E2E_BARRIER_URL}/codex-chat/origin`);
   expect(prepared.ok()).toBe(true);

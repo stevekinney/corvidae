@@ -186,6 +186,19 @@
     border-radius: var(--cinder-radius-md);
   }
 
+  .cinder-source-diff-viewer[data-cinder-line-wrap='off'] {
+    overflow-x: auto;
+  }
+
+  .cinder-source-diff-viewer[data-cinder-line-wrap='off'] .cinder-source-diff-viewer__lines {
+    inline-size: max-content;
+    min-inline-size: 100%;
+  }
+
+  .cinder-source-diff-viewer[data-cinder-line-wrap='off'] .cinder-source-diff-viewer__line-code {
+    white-space: pre;
+  }
+
   .cinder-source-diff-viewer:is([data-cinder-variant='inline'], [data-cinder-variant='flat'])
     .cinder-source-diff-viewer__footer {
     justify-content: flex-start;
