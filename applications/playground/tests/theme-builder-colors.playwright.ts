@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
+  chooseCategory,
   previewFrame,
   selectContext,
   trackConsoleProblems,
@@ -37,6 +38,16 @@ async function openColors(page: Page, path = 'accent.solid'): Promise<void> {
   await expect(page.getByTestId('color-token-editor')).toBeVisible();
 }
 
+/**
+ * Create palette belongs to the Colors category, which the "Colors only" filter replaces; turn
+ * the filter off and choose the category before opening the generator.
+ */
+async function showPaletteGenerator(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Colors only', exact: true }).click();
+  await chooseCategory(page, 'Colors');
+  await page.getByRole('button', { name: 'Create palette' }).click();
+}
+
 const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true });
 
@@ -52,7 +63,7 @@ test('the picker, the text field and the channel fields edit one authored value'
   page,
 }) => {
   await openColors(page);
-  await expect(authored(page)).toHaveText('oklch(0.5 0.22 270)');
+  await expect(authored(page)).toHaveText('oklch(0.52 0.24 272)');
 
   // Picker to fields: a keyboard step on the picker's hue slider moves every other control.
   const hue = page.getByTestId('color-picker-region').getByRole('slider', { name: 'Hue' });
@@ -60,7 +71,7 @@ test('the picker, the text field and the channel fields edit one authored value'
   await hue.press('Shift+ArrowRight');
   const afterPicker = await field(page, 'text').inputValue();
   expect(afterPicker).toMatch(/^oklch\(/);
-  expect(afterPicker).not.toBe('oklch(0.5 0.22 270)');
+  expect(afterPicker).not.toBe('oklch(0.52 0.24 272)');
   const hueText = afterPicker.replace(')', '').split(' ').at(-1)!;
   await expect(field(page, 'h-input')).toHaveValue(hueText);
 
@@ -160,7 +171,7 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   await openColors(page);
   const shipped = (await authored(page).textContent())!;
 
-  await page.getByRole('button', { name: 'Create palette' }).click();
+  await showPaletteGenerator(page);
   await expect(page.getByTestId('palette-panel')).toBeVisible();
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await expect(page.getByTestId('palette-roles-light')).toBeVisible();
@@ -195,7 +206,7 @@ test('a locked role and an existing override are never silently replaced', async
   await apply(page).click();
   await expect(authored(page)).toHaveText('oklch(0.6 0.1 250)');
 
-  await page.getByRole('button', { name: 'Create palette' }).click();
+  await showPaletteGenerator(page);
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await expect(page.getByText('Existing overrides')).toBeVisible();
   await page.getByRole('button', { name: 'Apply palette' }).click();

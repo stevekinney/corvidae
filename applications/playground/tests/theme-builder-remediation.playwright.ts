@@ -1,7 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { trackConsoleProblems, waitForPreviewApplied } from './support/theme-builder.ts';
+import {
+  openChecks,
+  trackConsoleProblems,
+  waitForPreviewApplied,
+} from './support/theme-builder.ts';
 
 /**
  * Remediation and checks navigation in a real browser (COR-487), operated with the keyboard
@@ -30,6 +34,8 @@ async function openFailingDraft(page: Page): Promise<void> {
   // Pale text on the light surfaces: a real contrast failure in the light contexts.
   await page.locator('[id="theme-builder-color-text-default-text"]').fill('oklch(0.93 0.01 245)');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  // The checks run for the page whether or not the drawer is open; the report is in the drawer.
+  await openChecks(page);
   await expect(panel(page)).toHaveAttribute('data-readiness', 'blocked-accessibility-errors', {
     timeout: 30_000,
   });

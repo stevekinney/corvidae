@@ -11,6 +11,7 @@ import {
   firstFoundationPath,
   NO_FILTERS,
   rowsInGroup,
+  sectionsOf,
 } from './theme-builder-catalogue.ts';
 
 describe('the token catalogue', () => {
@@ -78,5 +79,28 @@ describe('the token catalogue', () => {
       ),
     ).toEqual([first]);
     expect(filterRowsBy(catalogueRows, NO_FILTERS, new Set())).toBe(catalogueRows);
+  });
+
+  it('names a half step with a decimal point, as the scale writes it', () => {
+    expect(catalogueRowByPath('space.0-5')?.name).toBe('Space 0.5');
+    expect(catalogueRowByPath('space.2-5')?.name).toBe('Space 2.5');
+  });
+
+  it('sections a group by its first path segment, with numeric steps in numeric order', () => {
+    const sections = sectionsOf(rowsInGroup('foundations'));
+    const space = sections.find((section) => section.id === 'space');
+    expect(space?.label).toBe('Space');
+    const labels = space!.rows.map((entry) => entry.label);
+    expect(labels.slice(0, 5)).toEqual(['0', '0.5', '1.5', '2', '2.5']);
+    expect(labels.at(-1)).toBe('one');
+    expect(sections.flatMap((section) => section.rows).length).toBe(
+      rowsInGroup('foundations').length,
+    );
+  });
+
+  it('sections component tokens by component', () => {
+    const button = sectionsOf(rowsInGroup('components')).find((section) => section.id === 'button');
+    expect(button?.label).toBe('Button');
+    expect(button?.rows[0]?.label).toBe('background');
   });
 });

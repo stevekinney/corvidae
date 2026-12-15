@@ -91,7 +91,7 @@
   function showScene(category: 'Components' | 'Application'): void {
     const first = themePreviewScenesInCategory(category)[0];
     if (first !== undefined) workbench.selectScene(first.id);
-    workbench.setPane('preview');
+    workbench.showPreview();
   }
 
   async function apply(): Promise<void> {

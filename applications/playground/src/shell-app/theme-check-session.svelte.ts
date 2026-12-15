@@ -6,14 +6,27 @@
  * which is what keeps a stale report from ever reading as a Pass.
  */
 
-import { buildAccessibilityReport, countReport } from './theme-check-engine.ts';
-import type { AccessibilityReport } from './theme-check-types.ts';
+import { untrack } from 'svelte';
+
+import {
+  buildAccessibilityReport,
+  countReport,
+  exportReadiness,
+  isReportCurrent,
+  outstandingCount,
+} from './theme-check-engine.ts';
+import type { AccessibilityReport, ExportReadiness } from './theme-check-types.ts';
 import {
   EvaluationGate,
   type ThemeEvaluation,
   type ThemeEvaluator,
 } from './theme-draft-evaluation.ts';
-import { THEME_CONTEXT_IDS, type ThemeContextId, type ThemeEnvelope } from './theme-draft-types.ts';
+import {
+  THEME_CONTEXT_IDS,
+  type ThemeContextId,
+  type ThemeDraft,
+  type ThemeEnvelope,
+} from './theme-draft-types.ts';
 
 /** One sentence for a screen reader: the aggregate result, never a per-value readout. */
 export function aggregateAnnouncement(report: AccessibilityReport): string {
@@ -99,4 +112,44 @@ export class ThemeChecksSession {
     this.#requested = null;
     this.running = false;
   }
+}
+
+type ChecksSummaryTarget = {
+  findingsCount: number;
+  setChecks(summary: { findings: number; readiness: ExportReadiness }): void;
+};
+
+/**
+ * Keep a session checking the committed revision and mirror its outcome into the workbench's
+ * findings count and export readiness. Call it while a component initialises: it registers
+ * effects that live as long as that component, and stops the session when it unmounts. The
+ * workbench runs it once for the whole page, so the count stays current while the checks
+ * drawer is closed.
+ */
+export function runChecks(
+  session: ThemeChecksSession,
+  workbench: ChecksSummaryTarget,
+  draft: () => ThemeDraft | null,
+): void {
+  $effect(() => {
+    const value = draft();
+    if (value === null) return;
+    session.schedule(value.envelope, value.revision);
+  });
+
+  $effect(() => {
+    const value = draft();
+    const report = session.report;
+    const current = isReportCurrent(report, value?.envelope.id ?? null, value?.revision ?? null);
+    const readiness = exportReadiness(report, current, session.running);
+    workbench.setChecks({
+      findings:
+        report === null || !current
+          ? untrack(() => workbench.findingsCount)
+          : outstandingCount(countReport(report)),
+      readiness,
+    });
+  });
+
+  $effect(() => () => session.stop());
 }

@@ -3,11 +3,12 @@
  * editors (COR-489, COR-263, COR-488) plug into.
  *
  * What the shell owns is deliberately small: which token is selected, which concrete
- * context is active, which preview scene is showing, the preview revision, and the
- * mobile pane. Everything else a later issue adds (draft values, history, findings)
- * reaches the shell through `setProperties` (the committed variable map the preview
- * renders) and the status fields. Selecting a scene, switching a pane, or changing the
- * context never touches `selectedTokenPath`; only `selectToken` does.
+ * context is active, which preview scene is showing, the preview revision, and which of
+ * the shell's surfaces are open (the checks drawer, the phone editor sheet, the expanded
+ * phone preview). Everything else (draft values, history, findings) reaches the shell
+ * through `setProperties` (the committed variable map the preview renders) and the status
+ * fields. Selecting a scene, opening a surface, or changing the context never touches
+ * `selectedTokenPath`; only `selectToken` does.
  */
 
 import {
@@ -21,8 +22,6 @@ import type { ExportReadiness } from './theme-check-types.ts';
 import type { ThemePreviewContext, ThemePreviewProperty } from './theme-preview-message.ts';
 import { DEFAULT_THEME_PREVIEW_SCENE_ID, themePreviewSceneById } from './theme-preview-scenes.ts';
 import type { SaveIndicator } from './theme-save-status.ts';
-
-export type WorkbenchPane = 'edit' | 'preview' | 'checks';
 
 type PreviewPhase = 'loading' | 'ready' | 'error';
 
@@ -52,7 +51,14 @@ export class ThemeWorkbenchState {
   revision = $state(0);
   /** The committed variable map the preview renders. */
   properties = $state.raw<readonly ThemePreviewProperty[]>([]);
-  pane = $state<WorkbenchPane>('edit');
+  /** Whether the checks drawer is open. The checks keep running while it is closed. */
+  checksOpen = $state(false);
+  /** Whether the editor sheet is open; only the phone layout shows the editor in a sheet. */
+  editorSheetOpen = $state(false);
+  /** Whether the phone layout shows the preview at full height instead of as a strip. */
+  previewExpanded = $state(false);
+  /** Whether the editor shows the palette generator (COR-263) in place of the selected token. */
+  paletteOpen = $state(false);
   groupId = $state<CatalogueGroupId>('foundations');
   filter = $state('');
   /** The changed, alias, and recipe filters; each active one must hold. */
@@ -75,19 +81,16 @@ export class ThemeWorkbenchState {
   exportReadiness = $state<ExportReadiness>('checking');
   preview = $state.raw<PreviewStatus>({ phase: 'loading', appliedRevision: null, error: null });
 
-  /** Per-pane scroll offsets, kept so a pane that was hidden comes back where it was. */
-  readonly scrollByPane: Record<WorkbenchPane, number> = { edit: 0, preview: 0, checks: 0 };
-  /** Scroll offsets of the bounded scroll regions inside the panes, by `data-scroll-region`. */
-  readonly scrollByRegion: Record<string, number> = {};
-
   /** Whether the Source and dependencies disclosure is open; it stays open as the selection moves. */
   sourceDisclosureOpen = $state(false);
   /** The token a followed dependent or recipe input was reached from (COR-488), or `null`. */
   originTokenPath = $state<string | null>(null);
 
+  /** Choosing a token shows its editor, so it also closes the palette generator. */
   selectToken(path: string | null): void {
     this.selectedTokenPath = path;
     this.originTokenPath = null;
+    this.paletteOpen = false;
   }
 
   /**
@@ -176,8 +179,9 @@ export class ThemeWorkbenchState {
     this.exportReadiness = summary.readiness;
   }
 
-  setPane(pane: WorkbenchPane): void {
-    this.pane = pane;
+  /** Bring the preview forward: on a phone the strip grows to full height. */
+  showPreview(): void {
+    this.previewExpanded = true;
   }
 
   selectGroup(groupId: CatalogueGroupId): void {

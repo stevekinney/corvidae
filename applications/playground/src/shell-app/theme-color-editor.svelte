@@ -183,6 +183,8 @@
   }
 
   function keydown(event: KeyboardEvent): void {
+    // An overlay holding this editor (the phone's editor sheet) already took Escape and closed.
+    if (event.key === 'Escape' && event.defaultPrevented) return;
     if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault();
       void apply();

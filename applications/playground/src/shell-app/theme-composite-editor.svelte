@@ -188,6 +188,9 @@
   }
 
   function discard(event: KeyboardEvent): void {
+    // An overlay holding this editor (the phone's editor sheet) already took Escape and closed,
+    // which destroyed this component before the key reached it here.
+    if (event.defaultPrevented) return;
     if (event.key !== 'Escape' || (buffered === undefined && !dirty)) return;
     event.preventDefault();
     event.stopPropagation();

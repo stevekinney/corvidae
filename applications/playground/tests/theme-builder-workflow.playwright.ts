@@ -3,9 +3,13 @@ import { readFile } from 'node:fs/promises';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
+  chooseThemeMenuItem,
+  closeChecks,
   hasNoHorizontalOverflow,
+  openChecks,
   previewFrame,
   selectContext,
+  selectToken,
   trackConsoleProblems,
   waitForPreviewApplied,
   type PreviewContext,
@@ -55,15 +59,8 @@ const apply = () => page.getByRole('button', { name: 'Apply', exact: true });
 const undo = () => page.getByRole('button', { name: 'Undo', exact: true });
 const panel = () => page.getByTestId('checks-panel');
 
-async function select(
-  group: 'Foundations' | 'Semantic' | 'Components',
-  path: string,
-): Promise<void> {
-  await page.locator('nav[aria-label="Token categories"] button', { hasText: group }).click();
-  await page.locator('#theme-builder-token-filter').fill(path);
-  await page.locator(`[data-token-path="${path}"]`).click();
-  await expect(page.getByTestId('selected-token-path')).toHaveText(path);
-}
+const select = (group: 'Foundations' | 'Colors' | 'Components', path: string): Promise<void> =>
+  selectToken(page, group, path);
 
 const field = (path: string, part = 'amount') =>
   page.locator(`#theme-builder-foundation-${path.replaceAll('.', '-')}-${part}`);
@@ -117,7 +114,7 @@ const errorCount = async (): Promise<number> =>
   Number(/\d+/.exec(await page.getByTestId('count-accessibility-error').innerText())![0]);
 
 test('1. creates a named theme and makes it the open theme', async () => {
-  await page.getByRole('button', { name: 'New theme' }).click();
+  await chooseThemeMenuItem(page, 'New theme');
   await page.getByLabel('Theme name').fill('Acceptance');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByTestId('theme-name')).toHaveText('Acceptance');
@@ -151,14 +148,16 @@ test('3. rejects invalid input without losing the typed text, then recovers', as
 });
 
 test('4. edits a color, and the checks stay clear', async () => {
-  await select('Semantic', 'accent.solid');
+  await select('Colors', 'accent.solid');
   await page.locator('[id="theme-builder-color-accent-solid-text"]').fill('oklch(0.45 0.2 260)');
   await apply().click();
   await expect(page.getByTestId('color-authored-text')).toHaveText('oklch(0.45 0.2 260)');
   await waitForPreviewApplied(page);
+  await openChecks(page);
   await expect(panel()).toHaveAttribute('data-readiness', /^(ready|blocked-needs-review)$/, {
     timeout: 60_000,
   });
+  await closeChecks(page);
 });
 
 test('5. edits a composite shadow member and rebinds an alias, each undoable', async () => {
@@ -219,11 +218,12 @@ test('6. exports source, CSS and portable output that match the preview', async 
 });
 
 test('7. applies a palette, sees its findings, applies one fix and undoes it', async () => {
-  await select('Semantic', 'accent.solid');
+  await select('Colors', 'accent.solid');
   await page.getByRole('button', { name: 'Create palette' }).click();
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await page.getByRole('button', { name: 'Apply palette' }).click();
   await expect(page.getByTestId('palette-panel')).toHaveCount(0);
+  await openChecks(page);
   await expect(panel()).toHaveAttribute('data-readiness', 'blocked-accessibility-errors', {
     timeout: 60_000,
   });
@@ -246,6 +246,7 @@ test('7. applies a palette, sees its findings, applies one fix and undoes it', a
   await page.getByRole('button', { name: /Undo last fix/ }).click();
   await expect.poll(errorCount, { timeout: 60_000 }).toBe(withPalette);
   await expect(page.getByTestId('checks-announcer')).toContainText('Undid');
+  await closeChecks(page);
 });
 
 test('8. blocks the normal CSS export while errors remain, but never the source', async () => {
@@ -324,18 +325,27 @@ test('11. every light, dark and motion context previews the same draft', async (
 });
 
 for (const width of [1440, 768, 390, 320]) {
-  test(`12. reflows at ${width}px with no horizontal overflow on any tab`, async () => {
+  test(`12. reflows at ${width}px with no horizontal overflow on any surface`, async () => {
     await resizeAndSettle(page, { width, height: width >= 768 ? 1000 : 800 });
     await expect(page.getByTestId('theme-workbench')).toBeVisible();
     expect(await hasNoHorizontalOverflow(page), `${width}px`).toBe(true);
-    const tabs = page.getByRole('tab');
-    if ((await tabs.count()) > 0) {
-      for (const name of ['Preview', 'Checks', 'Edit']) {
-        await page.getByRole('tab', { name }).click();
-        expect(await hasNoHorizontalOverflow(page), `${width}px, ${name} tab`).toBe(true);
-      }
-      // Switching tabs keeps the selected token and the draft.
+
+    // The checks drawer.
+    await openChecks(page);
+    expect(await hasNoHorizontalOverflow(page), `${width}px, checks drawer`).toBe(true);
+    await closeChecks(page);
+
+    if (width < 768) {
+      // The expanded preview strip.
+      const toggle = page.getByTestId('toggle-preview-size');
+      await toggle.click();
+      expect(await hasNoHorizontalOverflow(page), `${width}px, expanded preview`).toBe(true);
+      await toggle.click();
+      // The editor sheet keeps the selected token and the draft.
+      await page.locator('[data-token-row-button]').first().click();
       await expect(page.getByTestId('selected-token-path')).not.toHaveText('');
+      expect(await hasNoHorizontalOverflow(page), `${width}px, editor sheet`).toBe(true);
+      await page.keyboard.press('Escape');
     }
     await resizeAndSettle(page, { width: 1440, height: 1000 });
   });

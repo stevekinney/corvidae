@@ -9,18 +9,21 @@
    * out of date and can never read as a Pass.
    */
   import { Button, Select } from '@lostgradient/cinder';
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
   import type { OutputGamut } from './theme-chroma-grid.ts';
   import {
     countReport,
     exportReadiness,
     isReportCurrent,
-    outstandingCount,
     reportFindings,
   } from './theme-check-engine.ts';
   import ThemeCheckFinding from './theme-check-finding.svelte';
-  import { aggregateAnnouncement, ThemeChecksSession } from './theme-check-session.svelte.ts';
+  import {
+    aggregateAnnouncement,
+    runChecks,
+    ThemeChecksSession,
+  } from './theme-check-session.svelte.ts';
   import { SEVERITIES, type ReportRecord, type Severity } from './theme-check-types.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import type { ThemeEvaluator } from './theme-draft-evaluation.ts';
@@ -41,13 +44,30 @@
     controller?: ThemeBuilderController;
     /** Supplies the evaluations; the real runtime unless a test passes another. */
     evaluator?: ThemeEvaluator;
+    /**
+     * A session the page already runs with `runChecks`, so the panel can mount and unmount (in
+     * the checks drawer) without restarting the checks. Without it the panel runs its own.
+     */
+    session?: ThemeChecksSession;
   };
-  let { workbench, controller, evaluator = defaultThemeEvaluator() }: Props = $props();
+  let {
+    workbench,
+    controller,
+    evaluator = defaultThemeEvaluator(),
+    session: sharedSession,
+  }: Props = $props();
 
   /** The evaluation target fixes are computed for; sRGB unless the author picks Display P3. */
   let gamut = $state<OutputGamut>('srgb');
 
-  const session = new ThemeChecksSession(untrack(() => evaluator));
+  const session = untrack(() => sharedSession) ?? new ThemeChecksSession(untrack(() => evaluator));
+  if (untrack(() => sharedSession) === undefined) {
+    runChecks(
+      session,
+      untrack(() => workbench),
+      () => controller?.draft ?? null,
+    );
+  }
 
   const SEVERITY_TITLES: Record<Severity, string> = {
     'invalid-source': 'Invalid source',
@@ -85,24 +105,6 @@
       items: findings.filter((finding) => finding.severity === severity),
     })).filter((group) => group.items.length > 0),
   );
-
-  $effect(() => {
-    const value = draft;
-    if (value === null) return;
-    session.schedule(value.envelope, value.revision);
-  });
-
-  $effect(() => {
-    workbench.setChecks({
-      findings:
-        counts === null || !current
-          ? untrack(() => workbench.findingsCount)
-          : outstandingCount(counts),
-      readiness,
-    });
-  });
-
-  onDestroy(() => session.stop());
 
   const STATUS_LINES: Record<typeof readiness, string> = {
     checking: 'Checking this revision in all six contexts.',

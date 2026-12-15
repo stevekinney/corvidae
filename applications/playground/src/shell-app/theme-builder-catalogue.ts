@@ -17,7 +17,7 @@ import {
 
 export const CATALOGUE_GROUPS = [
   { id: 'foundations', label: 'Foundations' },
-  { id: 'semantic', label: 'Semantic' },
+  { id: 'semantic', label: 'Colors' },
   { id: 'components', label: 'Components' },
   { id: 'source', label: 'Source' },
 ] as const;
@@ -54,8 +54,17 @@ function groupOf(record: AuthoringRecord): CatalogueGroupId {
   return record.category === 'color' ? 'semantic' : 'foundations';
 }
 
+/** A hyphen between two digits is a decimal step (`space.0-5` is the 0.5 step), not a word break. */
+function readable(text: string): string {
+  return text
+    .replaceAll(/(\d)-(\d)/g, '$1\u0000$2')
+    .replaceAll('.', ' ')
+    .replaceAll('-', ' ')
+    .replaceAll('\u0000', '.');
+}
+
 function friendlyName(path: string): string {
-  const words = path.replaceAll('.', ' ').replaceAll('-', ' ');
+  const words = readable(path);
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -146,6 +155,48 @@ export function filterRowsBy(
 /** The initial editor selection: the first foundation token in source order. */
 export function firstFoundationPath(): string | null {
   return rowsInGroup('foundations')[0]?.path ?? null;
+}
+
+type CatalogueSectionRow = {
+  row: CatalogueRow;
+  /** The row's name inside its section: the path after the section's own segment. */
+  label: string;
+};
+
+export type CatalogueSection = {
+  id: string;
+  label: string;
+  rows: readonly CatalogueSectionRow[];
+};
+
+/**
+ * Split rows into the sections the token list shows: by component for component tokens, by
+ * first path segment otherwise. Sections keep catalogue order. Inside a section, steps whose
+ * label is a number come first in numeric order (so `0.5` sits between `0` and `1`), then the
+ * rest in catalogue order.
+ */
+export function sectionsOf(rows: readonly CatalogueRow[]): readonly CatalogueSection[] {
+  const sections = new Map<string, CatalogueSectionRow[]>();
+  for (const row of rows) {
+    const id = row.component ?? row.path.split('.')[0]!;
+    const rest = row.path.startsWith(`${id}.`) ? row.path.slice(id.length + 1) : row.path;
+    const label = rest.replaceAll(/(\d)-(\d)/g, '$1.$2');
+    const list = sections.get(id) ?? [];
+    list.push({ row, label });
+    sections.set(id, list);
+  }
+  return [...sections].map(([id, list]) => {
+    const numeric = list
+      .filter((entry) => /^\d+(\.\d+)?$/.test(entry.label))
+      .toSorted((a, b) => Number(a.label) - Number(b.label));
+    const other = list.filter((entry) => !numeric.includes(entry));
+    const words = readable(id);
+    return {
+      id,
+      label: words.charAt(0).toUpperCase() + words.slice(1),
+      rows: [...numeric, ...other],
+    };
+  });
 }
 
 export function catalogueRowByPath(path: string | null): CatalogueRow | undefined {

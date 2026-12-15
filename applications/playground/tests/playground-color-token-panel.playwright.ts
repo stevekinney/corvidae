@@ -29,7 +29,7 @@ test('the documentation shell links its color entry point to the filtered builde
   await expect(page.getByTestId('theme-workbench')).toBeVisible();
   await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
 
-  const colors = page.getByRole('button', { name: 'Colors', exact: true });
+  const colors = page.getByRole('button', { name: 'Colors only', exact: true });
   await expect(colors).toHaveAttribute('aria-pressed', 'true');
   const count = page.getByTestId('catalogue-count');
   await expect(count).toHaveText(/^\d+ color tokens$/);

@@ -1,17 +1,20 @@
 <script lang="ts">
   /*
-   * The local theme library: a theme switcher; create, rename (a conflict keeps the dialog
-   * open with the error on the field), duplicate; delete, which names the theme and moves it
-   * to Trash; the Trash view with Restore; and permanent deletion behind its own
-   * confirmation whose copy names the loss of the embedded base, draft and history.
+   * The theme menu: its trigger names the open theme, and the menu holds everything done to a
+   * whole theme. It lists the themes saved in this browser (choosing one opens it), then New,
+   * Rename and Duplicate, then the two whole-theme resets (one color mode, or every change; both
+   * can be undone), then Trash and Move to Trash. Rename keeps its dialog open with the error on
+   * the field when the name is taken; Move to Trash names the theme; Trash restores a theme or
+   * deletes it permanently behind a confirmation that names what is lost.
    */
-  import { Button, ConfirmDialog, Input, Modal, Select } from '@lostgradient/cinder';
+  import { Button, ConfirmDialog, Dropdown, Input, Modal } from '@lostgradient/cinder';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { trashedThemes } from './theme-library.ts';
+  import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
-  type Props = { controller: ThemeBuilderController };
-  let { controller }: Props = $props();
+  type Props = { controller: ThemeBuilderController; workbench: ThemeWorkbenchState };
+  let { controller, workbench }: Props = $props();
 
   type NameDialog = { mode: 'create' | 'rename'; id: string | null } | null;
   let nameDialog = $state<NameDialog>(null);
@@ -23,20 +26,21 @@
   let notice = $state('');
 
   const activeId = $derived(controller.library.activeId);
-  const name = $derived(controller.draft?.envelope.name ?? '');
-  const options = $derived(
+  const name = $derived(controller.draft?.envelope.name ?? workbench.themeName);
+  const themes = $derived(
     controller.activeThemes.map((entry) => ({
-      value: entry.draft.envelope.id,
-      label: entry.draft.envelope.name,
+      id: entry.draft.envelope.id,
+      name: entry.draft.envelope.name,
     })),
   );
   const trash = $derived(trashedThemes(controller.library));
+  const mode = $derived(workbench.context.colorMode);
   const nameOf = (id: string | null): string =>
     id === null ? '' : (controller.library.entries[id]?.draft.envelope.name ?? '');
 
-  function openName(mode: 'create' | 'rename'): void {
-    nameDialog = { mode, id: activeId };
-    nameText = mode === 'rename' ? name : '';
+  function openName(next: 'create' | 'rename'): void {
+    nameDialog = { mode: next, id: activeId };
+    nameText = next === 'rename' ? name : '';
     nameError = undefined;
   }
 
@@ -68,39 +72,51 @@
   }
 </script>
 
-<section class="library" aria-label="Theme library" data-testid="theme-library">
-  {#if options.length > 0}
-    <div class="library__switcher">
-      <Select
-        id="theme-builder-theme-switcher"
-        label="Theme"
-        {options}
-        value={activeId ?? ''}
-        onchange={(event) => void controller.switchTheme(event.currentTarget.value)}
-      />
-    </div>
-  {/if}
-  <div class="library__actions" role="group" aria-label="Theme actions">
-    <Button label="New theme" variant="secondary" size="sm" onclick={() => openName('create')} />
-    <Button label="Rename" variant="secondary" size="sm" onclick={() => openName('rename')} />
-    <Button
-      label="Duplicate"
-      variant="secondary"
-      size="sm"
-      onclick={() => activeId !== null && void controller.duplicateTheme(activeId)}
-    />
-    <Button label="Delete" variant="secondary" size="sm" onclick={() => (deleting = activeId)} />
-    <Button
-      label={`Trash (${trash.length})`}
-      variant="secondary"
-      size="sm"
-      onclick={() => (trashOpen = true)}
-    />
-  </div>
+<div class="library" data-testid="theme-library">
+  <Dropdown id="theme-builder-theme-menu">
+    <Dropdown.Trigger variant="secondary" size="sm" aria-label={`Theme: ${name}`}>
+      <span class="library__name" data-testid="theme-name">{name}</span>
+    </Dropdown.Trigger>
+    <Dropdown.Menu>
+      {#if themes.length > 1}
+        <Dropdown.Label>Themes in this browser</Dropdown.Label>
+        {#each themes as theme (theme.id)}
+          <Dropdown.Item
+            itemRole="menuitemradio"
+            checked={theme.id === activeId}
+            onclick={() => void controller.switchTheme(theme.id)}
+          >
+            {theme.name}
+          </Dropdown.Item>
+        {/each}
+        <Dropdown.Separator />
+      {/if}
+      <Dropdown.Item onclick={() => openName('create')}>New theme</Dropdown.Item>
+      <Dropdown.Item onclick={() => openName('rename')}>Rename</Dropdown.Item>
+      <Dropdown.Item onclick={() => activeId !== null && void controller.duplicateTheme(activeId)}>
+        Duplicate
+      </Dropdown.Item>
+      <Dropdown.Separator />
+      <Dropdown.Item
+        onclick={() =>
+          void controller.reset({ kind: 'color-mode', colorMode: mode }, `Reset ${mode} mode`)}
+      >
+        Reset {mode} mode
+      </Dropdown.Item>
+      <Dropdown.Item onclick={() => void controller.reset({ kind: 'theme' }, 'Reset theme')}>
+        Reset theme
+      </Dropdown.Item>
+      <Dropdown.Separator />
+      <Dropdown.Item onclick={() => (trashOpen = true)}>Trash ({trash.length})</Dropdown.Item>
+      <Dropdown.Item variant="danger" onclick={() => (deleting = activeId)}>
+        Move to Trash
+      </Dropdown.Item>
+    </Dropdown.Menu>
+  </Dropdown>
   {#if notice !== ''}
     <p class="library__error" role="alert">{notice}</p>
   {/if}
-</section>
+</div>
 
 <Modal
   open={nameDialog !== null}
@@ -196,25 +212,22 @@
 <style>
   .library {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 8px 12px;
-    min-width: 0;
-  }
-  .library__switcher {
-    flex: 1 1 12rem;
-    max-width: 18rem;
-    min-width: 0;
-  }
-  .library__actions {
-    display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
+    min-width: 0;
+  }
+  .library__name {
+    display: inline-block;
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
   }
   .library__error {
-    flex: 1 1 100%;
     margin: 0;
     color: var(--cinder-status-danger-text, var(--cinder-text-default));
+    font-size: var(--cinder-text-sm);
   }
   .trash {
     display: grid;
