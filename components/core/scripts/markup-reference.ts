@@ -18,7 +18,7 @@ import * as htmlPlugin from 'prettier/plugins/html';
 import { format } from 'prettier/standalone';
 
 /** The components the reference covers, each with the documentation examples that show its markup. */
-export const markupReferenceComponents: ReadonlyArray<{
+const markupReferenceComponents: ReadonlyArray<{
   component: string;
   name: string;
   examples: readonly string[];
