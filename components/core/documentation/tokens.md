@@ -953,6 +953,8 @@ Component-owned custom-property theming surfaces, one section per component (bes
 | `--cinder-statistic-value-line-height` | `1.1` | Value line height (unitless). |
 | `--cinder-statistic-change-gap` | `var(--cinder-space-1)` | Gap between the change indicator icon and its label. |
 | `--cinder-statistic-change-font-size` | `var(--cinder-text-sm)` | Change indicator font size. |
+| `--cinder-statistic-trend-width` | `5rem` | Width of the trend sparkline when it shares the value row. |
+| `--cinder-statistic-trend-height` | `2rem` | Height of the trend sparkline. |
 
 <!-- END GENERATED TOKEN TABLE -->
 

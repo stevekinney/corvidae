@@ -209,6 +209,7 @@ export const appFixtureDeclarations = {
   'statistic-group-nested': ['assertion'],
   'statistic-group-six-cell': ['assertion'],
   'statistic-group-three': ['assertion'],
+  'statistic-group-trend': ['assertion'],
   'status-dot': ['assertion'],
   surface: ['assertion'],
   'table-of-contents': ['assertion'],

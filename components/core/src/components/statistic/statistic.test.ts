@@ -441,6 +441,8 @@ describe('Statistic', () => {
       '--cinder-statistic-column-gap',
       '--cinder-statistic-label-font-size',
       '--cinder-statistic-row-gap',
+      '--cinder-statistic-trend-height',
+      '--cinder-statistic-trend-width',
       '--cinder-statistic-value-font-size',
       '--cinder-statistic-value-font-weight',
       '--cinder-statistic-value-line-height',
@@ -556,5 +558,98 @@ describe('Statistic aligned', () => {
     expect(
       plain.container.querySelector('.cinder-statistic')?.hasAttribute('data-cinder-aligned'),
     ).toBe(false);
+  });
+});
+
+describe('Statistic trend', () => {
+  const change = { value: '4%', direction: 'up' as const };
+
+  test('draws one decorative sparkline of an area and a line', () => {
+    const { container } = render(Statistic, { label: 'Revenue', value: 1, trend: [1, 3, 2, 5] });
+    const root = container.querySelector('.cinder-statistic');
+    expect(root?.getAttribute('data-cinder-has-trend')).toBe('');
+    const trends = container.querySelectorAll('.cinder-statistic__trend');
+    expect(trends).toHaveLength(1);
+    expect(trends[0]?.getAttribute('aria-hidden')).toBe('true');
+    expect(trends[0]?.querySelectorAll('svg path')).toHaveLength(2);
+    const line = container.querySelector('.cinder-statistic__trend-line')?.getAttribute('d') ?? '';
+    expect(line.match(/M/g)).toHaveLength(1);
+    expect(line.match(/L/g)).toHaveLength(3);
+  });
+
+  test('fewer than two finite points draw nothing and leave the DOM as it was', () => {
+    const baseline = render(Statistic, { label: 'Revenue', value: 1, id: 'same' });
+    const expected = baseline.container.innerHTML;
+    cleanup();
+    for (const trend of [[], [4], [4, Number.NaN]]) {
+      const { container } = render(Statistic, { label: 'Revenue', value: 1, id: 'same', trend });
+      expect(container.querySelector('.cinder-statistic__trend')).toBeNull();
+      expect(container.innerHTML).toBe(expected);
+      cleanup();
+    }
+  });
+
+  test('the accessible name is the same with and without a trend', () => {
+    const plain = render(Statistic, { label: 'Revenue', value: 1, id: 'same' });
+    const plainName = plain.container
+      .querySelector('.cinder-statistic')
+      ?.getAttribute('aria-labelledby');
+    cleanup();
+    const { container } = render(Statistic, {
+      label: 'Revenue',
+      value: 1,
+      id: 'same',
+      trend: [1, 2],
+    });
+    expect(container.querySelector('.cinder-statistic')?.getAttribute('aria-labelledby')).toBe(
+      plainName,
+    );
+  });
+
+  test('the trend carries the change direction and none without a change', () => {
+    for (const direction of ['up', 'down', 'neutral'] as const) {
+      const { container } = render(Statistic, {
+        label: 'Revenue',
+        value: 1,
+        trend: [1, 2],
+        change: { ...change, direction },
+      });
+      expect(
+        container.querySelector('.cinder-statistic__trend')?.getAttribute('data-cinder-direction'),
+      ).toBe(direction);
+      cleanup();
+    }
+    const { container } = render(Statistic, { label: 'Revenue', value: 1, trend: [1, 2] });
+    expect(
+      container.querySelector('.cinder-statistic__trend')?.hasAttribute('data-cinder-direction'),
+    ).toBe(false);
+  });
+
+  test('a flat series has finite coordinates', () => {
+    const { container } = render(Statistic, { label: 'Seats', value: 8, trend: [5, 5, 5] });
+    for (const path of container.querySelectorAll('.cinder-statistic__trend path')) {
+      expect(path.getAttribute('d')).not.toContain('NaN');
+    }
+  });
+
+  test('a loading statistic draws no trend', () => {
+    const { container } = render(Statistic, {
+      label: 'Revenue',
+      value: 1,
+      loading: true,
+      trend: [1, 2, 3],
+    });
+    expect(container.querySelector('.cinder-statistic__trend')).toBeNull();
+    expect(
+      container.querySelector('.cinder-statistic')?.hasAttribute('data-cinder-has-trend'),
+    ).toBe(false);
+  });
+
+  test('every trend custom property the CSS reads is a public variable', () => {
+    const read = [...statisticCss.matchAll(/var\((--cinder-statistic-trend-[a-z-]+)/g)].map(
+      (match) => match[1] ?? '',
+    );
+    expect(read.length).toBeGreaterThan(0);
+    for (const name of read) expect(statVariables).toContain(name);
   });
 });

@@ -224,6 +224,8 @@ export const COMPONENT_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-statistic-value-line-height',
       '--cinder-statistic-change-gap',
       '--cinder-statistic-change-font-size',
+      '--cinder-statistic-trend-width',
+      '--cinder-statistic-trend-height',
     ],
   },
   {

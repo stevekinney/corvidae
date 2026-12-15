@@ -1519,6 +1519,42 @@
           }
         }
       }
+    },
+    "trend": {
+      "width": {
+        "$type": "dimension",
+        "$value": {
+          "value": 5,
+          "unit": "rem"
+        },
+        "$description": "Width of the trend sparkline when it shares the value row.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-statistic-trend-width",
+            "public": true,
+            "category": "size",
+            "component": "statistic",
+            "cssRecipe": null
+          }
+        }
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": {
+          "value": 2,
+          "unit": "rem"
+        },
+        "$description": "Height of the trend sparkline.",
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssProperty": "--cinder-statistic-trend-height",
+            "public": true,
+            "category": "size",
+            "component": "statistic",
+            "cssRecipe": null
+          }
+        }
+      }
     }
   },
   "statistic-group": {
