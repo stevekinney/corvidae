@@ -282,7 +282,10 @@ export async function buildProductionGraph(
     ],
     outdir: serverDirectory,
     ...(options.optimizeImports ? { optimizeImports: options.optimizeImports } : {}),
-    target: "bun",
+    // A Workers build resolves `workerd` and `worker`. Bun's own target always adds `bun`, which a
+    // package listing it before `workerd` would then win, so Workers builds target Node, as
+    // Wrangler does, with the Workers conditions named.
+    target: options.runtime === "workers" ? "node" : "bun",
     files: { ...files },
     splitting: true,
     minify: options.mode !== "development",
@@ -297,7 +300,7 @@ export async function buildProductionGraph(
       "process.env.NODE_ENV": JSON.stringify(options.mode ?? "production"),
     },
     conditions: [
-      "bun",
+      ...(options.runtime === "workers" ? ["workerd", "worker"] : ["bun"]),
       "svelte",
       options.mode ?? "production",
       ...(options.serverConditions ?? []),

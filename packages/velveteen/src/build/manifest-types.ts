@@ -59,8 +59,11 @@ export type ProductionGraphOptions = {
   browserModulePreload?: boolean | undefined;
   browserConditions?: readonly string[] | undefined;
   serverConditions?: readonly string[] | undefined;
+  runtime?: ServerRuntime | undefined;
   hotUpdates?: { compileCache: CompileCache } | undefined;
 };
+/** Where the server graph runs: Bun or Node through a Fetch host, or Cloudflare Workers. */
+export type ServerRuntime = "bun" | "workers";
 export type ProductionGraphResult = {
   manifest: ProductionManifest;
   metadata: { browser: Bun.BuildMetafile; server: Bun.BuildMetafile };

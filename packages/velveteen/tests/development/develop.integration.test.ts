@@ -136,6 +136,8 @@ test("serves the application with its bindings and hydrates it", async () => {
   await open("/");
   await text("#count", "count 0");
   await text("#label", "resolved by the svelte condition");
+  // Server code runs in workerd, so it resolves the Workers build even when `bun` is listed first.
+  await text("#runtime", "workerd build");
   await color("#title", "rgb(1, 2, 3)");
   await color("#outer", "rgb(10, 10, 10)");
   await page.click("#outer");

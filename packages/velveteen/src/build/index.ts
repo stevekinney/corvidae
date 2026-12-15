@@ -8,7 +8,10 @@ import { normalizeBasePath } from "./paths.ts";
 import type {
   ProductionGeneration,
   ProductionGraphResult,
+  ServerRuntime,
 } from "./manifest-types.ts";
+
+export type { ServerRuntime };
 
 function contains(directory: string, file: string) {
   const path = relative(directory, file);
@@ -56,6 +59,11 @@ export async function buildProduction(options: {
   browserConditions?: readonly string[];
   /** Extra Bun export conditions for the server graph that renders those routes. */
   serverConditions?: readonly string[];
+  /**
+   * Where the server graph runs. `"bun"`, the default, suits Bun or Node through a Fetch host.
+   * `"workers"` resolves packages to their Cloudflare Workers builds (`workerd`, `worker`).
+   */
+  runtime?: ServerRuntime;
   /**
    * Build the server half of a hot-updating session, as `velveteen dev` does. Components render
    * the markup a hot-updating browser bundle hydrates, documents link no stylesheets because that
@@ -121,6 +129,7 @@ export async function buildProduction(options: {
       browserModulePreload: options.browserModulePreload,
       browserConditions,
       serverConditions: [...(options.serverConditions ?? [])],
+      runtime: options.runtime ?? "bun",
       hotUpdates: options.hotUpdates,
     });
     await onBuildMetadata?.(result.metadata);
