@@ -641,6 +641,14 @@ export type {
   InvocationRuleValueChoice,
 } from './components/invocation-rule-builder/index.ts';
 
+export { default as JobListing } from './components/job-listing/index.ts';
+export type {
+  JobListingGroupBy,
+  JobListingHeadingLevel,
+  JobListingItem,
+  JobListingProps,
+} from './components/job-listing/index.ts';
+
 export { default as JsonDiffViewer } from './components/json-diff-viewer/index.ts';
 export type { JsonDiffViewerProps } from './components/json-diff-viewer/index.ts';
 
