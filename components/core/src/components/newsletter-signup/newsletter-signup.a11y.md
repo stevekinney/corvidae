@@ -20,7 +20,7 @@ A novel interaction model includes a new disclosure or keyboard pattern, enterin
 
 ### Focus management
 
-The component moves no focus. An invalid address shows the browser's own validation message at the field. After a failed submit the field keeps its value and focus stays on the button that was pressed, so the person can press it again. When the submit succeeds the form is replaced by the success message.
+An invalid address shows the browser's own validation message at the field. After a failed submit the field keeps its value and focus stays on the button that was pressed, so the person can press it again. When the submit succeeds the form is replaced by the success message; if focus was inside the form, it moves to that message (`tabindex="-1"`) instead of falling to the page body. Focus that had already left the form stays where it is.
 
 ### Keyboard matrix
 

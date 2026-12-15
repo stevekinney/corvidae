@@ -130,6 +130,27 @@ describe('NewsletterSignup', () => {
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
+  test('moves focus from the removed form to the success message', async () => {
+    const { container } = render(NewsletterSignup, { onSubmit: () => Promise.resolve() });
+    required<HTMLButtonElement>(container, 'button').focus();
+    await submitWith(container, 'ada@example.com');
+    await waitUntil(() => container.querySelector('.cinder-newsletter-signup__success') !== null);
+    const success = required(container, '.cinder-newsletter-signup__success');
+    expect(document.activeElement).toBe(success);
+    expect(success.getAttribute('tabindex')).toBe('-1');
+  });
+
+  test('leaves focus alone when it was outside the form at success', async () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    const { container } = render(NewsletterSignup, { onSubmit: () => Promise.resolve() });
+    await submitWith(container, 'ada@example.com');
+    outside.focus();
+    await waitUntil(() => container.querySelector('.cinder-newsletter-signup__success') !== null);
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
   test('announces an error and keeps the typed address when the promise rejects', async () => {
     const { container } = render(NewsletterSignup, {
       onSubmit: () => Promise.reject(new Error('offline')),

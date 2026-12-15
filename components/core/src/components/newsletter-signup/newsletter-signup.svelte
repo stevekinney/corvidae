@@ -3,6 +3,8 @@
 </script>
 
 <script lang="ts">
+  import { tick } from 'svelte';
+
   import { classNames } from '../../utilities/class-names.ts';
   import Button from '../button/button.svelte';
   import Input from '../input/input.svelte';
@@ -30,6 +32,7 @@
   let pending = $state(false);
   let succeeded = $state(false);
   let failed = $state(false);
+  let successElement: HTMLParagraphElement | undefined = $state();
 
   async function handleSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -44,7 +47,13 @@
     failed = false;
     try {
       await onSubmit?.(email.trim());
+      // The form is about to be removed; focus inside it would fall to the page body.
+      const focusWasInForm = form.contains(document.activeElement);
       succeeded = true;
+      if (focusWasInForm) {
+        await tick();
+        successElement?.focus();
+      }
     } catch {
       failed = true;
     } finally {
@@ -92,7 +101,9 @@
   <!-- Mounted from the start so the success message is announced when it appears. -->
   <div class="cinder-newsletter-signup__status" role="status">
     {#if succeeded}
-      <p class="cinder-newsletter-signup__success">{successMessage}</p>
+      <p bind:this={successElement} class="cinder-newsletter-signup__success" tabindex="-1">
+        {successMessage}
+      </p>
     {/if}
   </div>
 </div>
