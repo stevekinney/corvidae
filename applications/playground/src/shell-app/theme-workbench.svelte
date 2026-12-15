@@ -218,6 +218,11 @@
       grid-template-rows: minmax(18rem, 48%) minmax(0, 1fr);
     }
     .column--editor {
+      /*
+       * A containing block for the editor's visually hidden captions and table heads: without
+       * one they are placed against the page, below the screen, and the whole page scrolls.
+       */
+      position: relative;
       overflow: auto;
       border-block-start: 1px solid var(--cinder-border);
     }

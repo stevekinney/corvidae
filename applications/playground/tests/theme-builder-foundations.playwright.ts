@@ -285,6 +285,11 @@ test.describe('scale presets', () => {
     // The chosen preset shows in the preview before Apply, and Cancel puts it back.
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).toBe('0.625rem');
     await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
+    // The proposal's hidden table heads stay inside the editor column: the page itself never
+    // grows taller than the screen and scrolls the app bar away.
+    expect(
+      await page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight),
+    ).toBeLessThanOrEqual(0);
     await radius.getByRole('button', { name: 'Cancel' }).click();
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).not.toBe('0.625rem');
     await expect(page.getByTestId('proposal-preview-note')).toHaveCount(0);
