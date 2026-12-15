@@ -121,15 +121,17 @@
         {/if}
       </details>
     {:else}
-      {#if item.kind === 'message'}<MessageSquare
-          class="chat-note__glyph"
-          aria-hidden="true"
-        />{/if}
-      {#if item.running}<span class="chat-note__spinner" aria-hidden="true"></span>{/if}
-      {item.text}
-      {#if item.durationMs !== undefined}<span class="chat-note__duration"
-          >{formatDuration(item.durationMs)}</span
-        >{/if}
+      <span class="chat-note__activity-entry">
+        {#if item.kind === 'message'}<MessageSquare
+            class="chat-note__glyph"
+            aria-hidden="true"
+          />{/if}
+        {#if item.running}<span class="chat-note__spinner" aria-hidden="true"></span>{/if}
+        <span>{item.text}</span>
+        {#if item.durationMs !== undefined}<span class="chat-note__duration"
+            >{formatDuration(item.durationMs)}</span
+          >{/if}
+      </span>
     {/if}
   </li>
 {/snippet}
@@ -322,6 +324,16 @@
     cursor: pointer;
   }
 
+  .chat-note__activity-entry {
+    display: flex;
+    align-items: baseline;
+    gap: var(--cinder-space-1);
+  }
+
+  .chat-note__activity-entry :global(.chat-note__glyph) {
+    align-self: flex-start;
+  }
+
   .chat-note__activity-row .added {
     color: var(--cinder-status-success-text);
   }
@@ -332,6 +344,7 @@
 
   .chat-note__spinner {
     display: inline-block;
+    flex: none;
     inline-size: 0.8em;
     block-size: 0.8em;
     border: 1px solid currentColor;

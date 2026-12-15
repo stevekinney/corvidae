@@ -492,6 +492,11 @@ describe('createCodexDelegationTool: the outcome matrix', () => {
       // The interrupt is sent and never answered: nothing closes the client until the wait ends.
       await waitUntil(() => h.interruptWaits.length === 1, { message: 'the wait to start' });
       expect(client.calls).toEqual(['thread/start', 'turn/start', 'turn/interrupt']);
+      expect(eventTypes(h)).toEqual([
+        ChildWorkflowStartedEvent.type,
+        ChildWorkflowAbortedEvent.type,
+      ]);
+      expect(child(h).status).toBe('running');
       h.interruptWaits[0]?.fire();
       const error = await rejectionOf(result);
       return { h, client, error, decision };

@@ -130,6 +130,25 @@ function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+/** The public settlement detail shared by live and retained run activity. */
+export function childRunSettlementOf(
+  name: string,
+  detail: unknown,
+): ChildRunSettledAnnouncement | undefined {
+  const childRunId = textOf(record(detail)['childRunId']);
+  if (childRunId === undefined) return undefined;
+  switch (name) {
+    case RECORDED.childCompleted:
+      return { childRunId, status: 'completed' };
+    case RECORDED.childFailed:
+      return { childRunId, status: 'failed' };
+    case RECORDED.childAborted:
+      return { childRunId, status: 'aborted' };
+    default:
+      return undefined;
+  }
+}
+
 function stepOf(detail: Record<string, unknown>): number | undefined {
   const step = detail['step'];
   return typeof step === 'number' && Number.isInteger(step) && step >= 0 ? step : undefined;
@@ -322,11 +341,22 @@ export class RunProjector {
       case RECORDED.childProgress:
         return { events: this.announceChildProgress(data) };
       case RECORDED.childCompleted:
-        return { events: this.announceChildSettled(data, 'completed') };
       case RECORDED.childFailed:
-        return { events: this.announceChildSettled(data, 'failed') };
-      case RECORDED.childAborted:
-        return { events: this.announceChildSettled(data, 'aborted') };
+      case RECORDED.childAborted: {
+        const value = childRunSettlementOf(name, data);
+        return {
+          events:
+            value === undefined
+              ? []
+              : [
+                  this.liveOnly({
+                    type: EventType.CUSTOM,
+                    name: CHILD_RUN_SETTLED_EVENT_NAME,
+                    value,
+                  }),
+                ],
+        };
+      }
       case RECORDED.runTripwire:
         this.tripwire = true;
         return { events: [] };
@@ -614,16 +644,6 @@ export class RunProjector {
         },
       }),
     ];
-  }
-
-  private announceChildSettled(
-    data: Record<string, unknown>,
-    status: ChildRunSettledAnnouncement['status'],
-  ): Event[] {
-    const childRunId = textOf(data['childRunId']);
-    if (childRunId === undefined) return [];
-    const value: ChildRunSettledAnnouncement = { childRunId, status };
-    return [this.liveOnly({ type: EventType.CUSTOM, name: CHILD_RUN_SETTLED_EVENT_NAME, value })];
   }
 
   private announceCalls(step: number | undefined, calls: ToolCallDetail[]): Event[] {

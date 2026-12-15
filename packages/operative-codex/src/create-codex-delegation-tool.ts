@@ -246,6 +246,21 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
       const childAgentName = options.childName ?? name;
       const correlation = { parentAgentName: '', parentRunId, childAgentName, childRunId };
       let finished = false;
+      let announced = false;
+      const announce = (
+        status: 'completed' | 'failed' | 'aborted',
+        reason: string | undefined,
+      ): void => {
+        if (announced) return;
+        announced = true;
+        emitter?.dispatchEvent(
+          status === 'completed'
+            ? new ChildWorkflowCompletedEvent(correlation)
+            : status === 'aborted'
+              ? new ChildWorkflowAbortedEvent({ ...correlation, reason })
+              : new ChildWorkflowFailedEvent({ ...correlation, reason: reason ?? 'failed' }),
+        );
+      };
       const finish = (
         status: 'completed' | 'failed' | 'aborted',
         reason: string | undefined,
@@ -254,13 +269,7 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         if (finished) return;
         finished = true;
         registry?.settle(childRunId, status, result);
-        emitter?.dispatchEvent(
-          status === 'completed'
-            ? new ChildWorkflowCompletedEvent(correlation)
-            : status === 'aborted'
-              ? new ChildWorkflowAbortedEvent({ ...correlation, reason })
-              : new ChildWorkflowFailedEvent({ ...correlation, reason: reason ?? 'failed' }),
-        );
+        announce(status, reason);
       };
 
       try {
@@ -360,6 +369,9 @@ export function createCodexDelegationTool(options: CreateCodexDelegationToolOpti
         };
         // The turn is asked to stop and then the client is closed, whatever the stop answers.
         const stop = (): void => {
+          // Record the child outcome while the parent's event collector is still attached.
+          // The registry settles separately after the interrupt and cleanup finish.
+          announce('aborted', typeof signal.reason === 'string' ? signal.reason : undefined);
           stopping ??= (async () => {
             if (turn !== undefined) {
               // The close below ends the turn whether Codex took the interrupt, refused it, or never

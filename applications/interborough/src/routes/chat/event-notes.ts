@@ -409,6 +409,19 @@ function updateChild(
         return {
           ...note,
           status: announcement.status,
+          ...(announcement.status === 'aborted' && note.activity !== undefined
+            ? {
+                activity: note.activity.map((item) =>
+                  item.kind === 'command' && item.running
+                    ? {
+                        ...item,
+                        running: false,
+                        text: item.text.replace(/^Running (.+)…$/, 'Stopped $1'),
+                      }
+                    : item,
+                ),
+              }
+            : {}),
           ...(endedAt === undefined && note.startedAt === undefined
             ? {}
             : { endedAt: endedAt ?? Date.now() }),
@@ -435,14 +448,22 @@ function updateChild(
   );
 }
 
-export function hasLiveCodexChild(conversation: ConversationHistory): boolean {
+/** Whether the given parent still has a live, in-process Codex delegation on screen. */
+export function hasLiveCodexChild(
+  conversation: ConversationHistory,
+  parentRunId?: string,
+): boolean {
+  const parentHref = parentRunId === undefined ? undefined : runHref(parentRunId);
   return conversation.ids.some((id) => {
     const row = conversation.messages[id];
     return (
       row !== undefined &&
       notesOf(row).some(
         (note) =>
-          note.kind === 'child-run' && note.agentName === 'Codex' && note.status === 'running',
+          note.kind === 'child-run' &&
+          note.agentName === 'Codex' &&
+          note.status === 'running' &&
+          (parentHref === undefined || note.href === parentHref),
       )
     );
   });

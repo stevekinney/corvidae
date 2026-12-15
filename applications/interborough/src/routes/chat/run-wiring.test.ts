@@ -610,6 +610,84 @@ function waiting(init?: RequestInit): Response {
 }
 
 describe('a stop', () => {
+  test.each(['aborted', 'completed'] as const)(
+    'keeps the recorded Codex child outcome after stopping the parent (%s)',
+    async (status) => {
+      const conversation = appendUserMessage(empty(), 'Review the notes');
+      const current = appendMessages(conversation, {
+        id: 'reply',
+        role: 'assistant',
+        content: 'I’ll delegate the review.',
+        metadata: {
+          'cinder:notes': [
+            {
+              kind: 'child-run',
+              id: 'child:codex-1',
+              childRunId: 'codex-1',
+              agentName: 'Codex',
+              status: 'running',
+              href: '/runs/native-1',
+              activity: [
+                { id: 'command', kind: 'command', text: 'Running printf notes…', running: true },
+              ],
+            },
+            {
+              kind: 'child-run',
+              id: 'child:codex-2',
+              childRunId: 'codex-2',
+              agentName: 'Codex',
+              status: 'running',
+              href: '/runs/another-parent',
+            },
+          ],
+        },
+      });
+      const { fetch, sent } = mount([
+        stream([started(), finished({ type: 'interrupt', interrupts: [INTERRUPT] })]),
+        Response.json({ runId: 'native-1', status: 'aborting' }),
+        stream([{ type: 'RUN_ERROR', code: 'RUN_NOT_FOUND', message: 'The live run is gone.' }]),
+        Response.json({ events: [] }),
+        Response.json({
+          events: [
+            {
+              type: 'CUSTOM',
+              name: 'bureau.child-run-settled',
+              timestamp: Date.parse('2026-11-01T00:00:01.000Z'),
+              value: { childRunId: 'codex-1', status },
+            },
+          ],
+        }),
+      ]);
+      let snapshot = current;
+      const wiring = createChatRunWiring({
+        agentName: () => 'assistant',
+        fetch,
+        conversation: () => snapshot,
+        onSnapshot: (next) => {
+          snapshot = next;
+        },
+      });
+      await frames(wiring, current);
+      expect(await wiring.cancelDroppedRun()).toBe(true);
+      expect(sent[1]?.url).toBe(`${AG_UI_PATH}/runs/native-1/cancel`);
+      expect(sent.slice(3).map(({ url }) => url)).toEqual([
+        `${AG_UI_PATH}/runs/native-1/child-settlements`,
+        `${AG_UI_PATH}/runs/native-1/child-settlements`,
+      ]);
+
+      expect(snapshot.messages['reply']?.metadata?.['cinder:notes']).toMatchObject([
+        status === 'aborted'
+          ? {
+              status: 'aborted',
+              endedAt: Date.parse('2026-11-01T00:00:01.000Z'),
+              activity: [{ text: 'Stopped printf notes', running: false }],
+            }
+          : { status: 'completed' },
+        { childRunId: 'codex-2', status: 'running' },
+      ]);
+    },
+  );
+
   test('keeps a parked approval’s native run available for its exact cancellation', async () => {
     const conversation = appendUserMessage(empty(), 'Refund it');
     const { wiring, sent } = wiringOver(
