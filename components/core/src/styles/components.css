@@ -88,6 +88,8 @@
 @import '../components/edge-to-edge-list/edge-to-edge-list.css';
 @import '../components/empty-state/empty-state.css';
 @import '../components/error-state/error-state.css';
+@import '../components/faq/faq.css';
+@import '../components/feature-list/feature-list.css';
 @import '../components/feed-boundary/feed-boundary.css';
 @import '../components/feed-event/feed-event.css';
 @import '../components/feed/feed.css';
@@ -220,6 +222,7 @@
 @import '../components/tag-input/tag-input.css';
 @import '../components/terminal-frame/terminal-frame.css';
 @import '../components/terminal-output/terminal-output.css';
+@import '../components/testimonial/testimonial.css';
 @import '../components/text/text.css';
 @import '../components/textarea/textarea.css';
 @import '../components/time-field/time-field.css';

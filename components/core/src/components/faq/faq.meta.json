@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Presents a page's frequently asked questions and answers, folded into an accordion or printed as a list in one, two or three columns or side by side.",
+  "tags": ["faq", "questions", "marketing", "accordion"],
+  "useWhen": [
+    "Answering common questions on a pricing, product or support page, with each answer folded away until asked for.",
+    "Printing every question and answer at once, in columns or with each answer beside its question."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Folding any other content, such as settings groups, into panels.",
+      "alternative": "accordion"
+    },
+    {
+      "reason": "Answers that need rich content such as links, lists or images.",
+      "alternative": "accordion"
+    }
+  ],
+  "related": ["accordion", "accordion-item", "section", "feature-list"],
+  "rationale": "Nearest alternative: Accordion — a general disclosure group for any content; Faq takes data, adds a printed list presentation and its columns, and wires the question headings to the page outline."
+}

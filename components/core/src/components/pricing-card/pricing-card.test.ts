@@ -309,4 +309,59 @@ describe('PricingCard CSS contract', () => {
     const caveatBlock = css.match(/\.cinder-pricing-card__caveat\s*\{[^}]*\}/)?.[0] ?? '';
     expect(caveatBlock).toContain('var(--cinder-text-subtle)');
   });
+
+  test('draws no description, period, badge or featured attribute when none are given', () => {
+    const { container } = render(PricingCard, { props: { ...BASE_PROPS } });
+    const root = container.querySelector('.cinder-pricing-card');
+    expect(container.querySelector('.cinder-pricing-card__description')).toBeNull();
+    expect(container.querySelector('.cinder-pricing-card__period')).toBeNull();
+    expect(container.querySelector('.cinder-badge')).toBeNull();
+    expect(root?.hasAttribute('data-cinder-featured')).toBe(false);
+  });
+
+  test('renders the description under the name and the period inside the price', () => {
+    const { container } = render(PricingCard, {
+      props: { ...BASE_PROPS, price: '$15', period: '/month', description: 'For small teams.' },
+    });
+    expect(container.querySelector('.cinder-pricing-card__description')?.textContent).toBe(
+      'For small teams.',
+    );
+    const price = container.querySelector('.cinder-pricing-card__price');
+    expect(price?.textContent?.trim()).toBe('$15/month');
+    expect(price?.querySelector('.cinder-pricing-card__period')?.textContent).toBe('/month');
+  });
+
+  test('featured shows the default badge, marks the root and makes the CTA primary', () => {
+    const { container } = render(PricingCard, { props: { ...BASE_PROPS, featured: true } });
+    const root = container.querySelector('.cinder-pricing-card');
+    expect(root?.hasAttribute('data-cinder-featured')).toBe(true);
+    expect(
+      container.querySelector('.cinder-pricing-card__heading-row .cinder-badge')?.textContent,
+    ).toContain('Most popular');
+    expect(container.querySelector('.cinder-pricing-card__footer button')?.className).toContain(
+      'primary',
+    );
+  });
+
+  test('featuredLabel replaces the badge text', () => {
+    const { container } = render(PricingCard, {
+      props: { ...BASE_PROPS, featured: true, featuredLabel: 'Best value' },
+    });
+    expect(container.querySelector('.cinder-badge')?.textContent).toContain('Best value');
+  });
+
+  test('featured is independent of selected: it sets no aria-current', () => {
+    const { container } = render(PricingCard, { props: { ...BASE_PROPS, featured: true } });
+    const root = container.querySelector('.cinder-pricing-card');
+    expect(root?.hasAttribute('aria-current')).toBe(false);
+    expect(root?.hasAttribute('data-cinder-selected')).toBe(false);
+  });
+
+  test('a card that is both featured and selected shows the badge and the Selected flag', () => {
+    const { container } = render(PricingCard, {
+      props: { ...BASE_PROPS, featured: true, selected: true },
+    });
+    expect(container.querySelector('.cinder-badge')).not.toBeNull();
+    expect(container.querySelector('.cinder-pricing-card__selected-flag')).not.toBeNull();
+  });
 });

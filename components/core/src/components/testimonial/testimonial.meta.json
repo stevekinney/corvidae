@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Shows one customer quote with who said it, and optionally the customer's logo and a star rating, on a plain or card surface.",
+  "tags": ["testimonial", "quote", "marketing", "social-proof"],
+  "useWhen": [
+    "Putting a customer's words and name on a marketing page, alone and centred or in a grid of cards.",
+    "Pairing a quote with the customer's logo or a star rating as social proof."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Quoting text inside an article or documentation page; use a plain blockquote element."
+    },
+    {
+      "reason": "Showing a person's name, role and photo with no quote, such as a team page.",
+      "alternative": "avatar"
+    },
+    {
+      "reason": "Collecting a rating from the visitor.",
+      "alternative": "rating"
+    }
+  ],
+  "related": ["avatar", "rating", "section", "grid", "card"],
+  "rationale": "Nearest alternative: Card — a generic bordered surface with no quote semantics; Testimonial is a figure with a blockquote and a caption, with its own quotation marks, logo, rating and author line."
+}

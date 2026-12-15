@@ -442,6 +442,26 @@ export type {
   ErrorStateVariant,
 } from './components/error-state/index.ts';
 
+export { default as Faq } from './components/faq/index.ts';
+export type {
+  FaqColumns,
+  FaqHeadingLevel,
+  FaqItem,
+  FaqLayout,
+  FaqPresentation,
+  FaqProps,
+} from './components/faq/index.ts';
+
+export { default as FeatureList } from './components/feature-list/index.ts';
+export type {
+  FeatureListColumns,
+  FeatureListHeadingLevel,
+  FeatureListIconStyle,
+  FeatureListItem,
+  FeatureListPresentation,
+  FeatureListProps,
+} from './components/feature-list/index.ts';
+
 export { default as FilterBar } from './components/filter-bar/index.ts';
 export type {
   AppliedFilter,
@@ -1481,6 +1501,15 @@ export type {
   TerminalOutputProps,
   TerminalTextRun,
 } from './components/terminal-output/index.ts';
+
+export { default as Testimonial } from './components/testimonial/index.ts';
+export type {
+  TestimonialAlign,
+  TestimonialAuthor,
+  TestimonialProps,
+  TestimonialSize,
+  TestimonialSurface,
+} from './components/testimonial/index.ts';
 
 export { default as ZoomPanViewer } from './components/zoom-pan-viewer/index.ts';
 export type { ZoomPanViewerProps } from './components/zoom-pan-viewer/index.ts';

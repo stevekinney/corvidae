@@ -62,6 +62,25 @@ export type PricingCardProps = SharedHtmlAttributes &
     name: string;
     /** Price string, e.g. "$9/mo" or "Free". Rendered verbatim — include any currency symbol and billing period. */
     price: string;
+    /**
+     * The billing period, such as "/month", set beside the price in smaller, muted text. `price`
+     * stays verbatim, so a caller that already writes the period into `price` is unaffected.
+     */
+    period?: string;
+    /** One line under the plan name that says who the plan is for. */
+    description?: string;
+    /**
+     * Marks the tier the page recommends: an accent border and ring, a primary call to action,
+     * and a badge in the header. It is independent of `selected`, which marks the visitor's
+     * current plan.
+     * @default false
+     */
+    featured?: boolean;
+    /**
+     * The text of the badge a `featured` card shows in its header.
+     * @default "Most popular"
+     */
+    featuredLabel?: string;
     /** List of feature strings to display. Rendered as a bulleted list. */
     features: string[];
     /** Label for the call-to-action button. */
@@ -90,6 +109,21 @@ export interface PricingCardSchemaProps {
   name: string;
   /** Price string, e.g. "$9/mo" or "Free". */
   price: string;
+  /** The billing period, such as "/month", set beside the price in smaller, muted text. */
+  period?: string;
+  /** One line under the plan name that says who the plan is for. */
+  description?: string;
+  /**
+   * Marks the tier the page recommends: an accent border and ring, a primary call to action, and
+   * a badge in the header. Independent of `selected`, which marks the visitor's current plan.
+   * @default false
+   */
+  featured?: boolean;
+  /**
+   * The text of the badge a `featured` card shows in its header.
+   * @default "Most popular"
+   */
+  featuredLabel?: string;
   /** Feature strings to display in the bulleted list. */
   features: string[];
   /** Label for the call-to-action button. */

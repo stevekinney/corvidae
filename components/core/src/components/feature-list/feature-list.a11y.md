@@ -1,0 +1,33 @@
+# FeatureList design and accessibility review
+
+Complete this record before merge. Automated checks can detect malformed APIs, missing semantics, and structural regressions. They cannot decide that a component is drab, bulbous, ugly, has a poor layout, or whether the interaction model is wrong. Those judgments require human review.
+
+## Design review (required)
+
+- Reviewer: _Pending — the owner._
+- Review outcome: _Pending — record approved or changes requested before merge._
+- Nearest neighbours: KeyFacts, Grid, Section.
+- Why this component exists: KeyFacts is a wrapping row of short facts, and a hand-built feature grid repeats the same icon tile, heading, description and link on every marketing page. FeatureList is that block as data, drawn from the layouts of common feature sections: a grid of icon-and-title blocks, and a compact run-in list beside a screenshot.
+- Findings and resolutions: One component with a `presentation`, not two. The icon is a snippet, as KeyFacts types it. Tile and inline icons are light-surface accent tints only. The grid's columns come from the container's width, capped at `columns`. The run-in list puts the title and description in one block with the title as an inline heading, so the heading outline is the same in both presentations.
+
+## Novel interaction accessibility review
+
+A novel interaction model includes a new disclosure or keyboard pattern, entering or leaving the top layer, or making previously static content interactive.
+
+- Applies: No. FeatureList is static content; its only controls are the optional links.
+- Reviewer: Not applicable.
+- Review outcome: Not applicable.
+
+### Focus management
+
+FeatureList takes no focus and moves none. The only tab stops are the optional links, in source order.
+
+### Keyboard matrix
+
+| Key or gesture | Context         | Expected behavior                                   |
+| -------------- | --------------- | --------------------------------------------------- |
+| Tab            | Inside the list | Moves between the learn-more links in source order. |
+
+### Assistive-technology announcements
+
+The features are a `ul`, so a screen reader announces the item count. Each title is a heading, in both presentations, so the features can be reached by heading. Icons are `aria-hidden`. Each link's accessible name is its label plus "about" and the feature's title, so the visible label is contained in the name.
