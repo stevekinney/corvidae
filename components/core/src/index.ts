@@ -1429,6 +1429,16 @@ export type {
   GuidanceStorage,
 } from './components/guidance-region/index.ts';
 
+export { default as Hero } from './components/hero/index.ts';
+export type {
+  HeroHeadingLevel,
+  HeroLayout,
+  HeroMediaFrame,
+  HeroMediaPlacement,
+  HeroProps,
+  HeroTone,
+} from './components/hero/index.ts';
+
 export { default as InlineConfirm } from './components/inline-confirm/index.ts';
 export type { InlineConfirmProps } from './components/inline-confirm/index.ts';
 

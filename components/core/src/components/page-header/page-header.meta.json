@@ -12,8 +12,9 @@
   "avoidWhen": [
     { "reason": "Rendering section-scoped headings within page content — use section-heading." },
     {
-      "reason": "Building a marketing page with photography and several columns of copy — compose container (see its hero-section example)."
+      "reason": "Opening a marketing page with an announcement, calls to action and a screenshot or photo.",
+      "alternative": "hero"
     }
   ],
-  "related": ["section-heading", "container", "app-bar"]
+  "related": ["section-heading", "container", "app-bar", "hero"]
 }

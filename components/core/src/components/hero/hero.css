@@ -1,0 +1,203 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* A marketing hero: an announcement, a display title, a description, actions and media. It
+     answers to its own width through a container query, so it lays out the same in a narrow
+     column as on a narrow screen. Its height comes from its content, never the viewport. */
+  .cinder-hero {
+    --_cinder-hero-surface: transparent;
+    container-type: inline-size;
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    background: var(--_cinder-hero-surface);
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-sans);
+  }
+
+  .cinder-hero[data-cinder-tone='tint'] {
+    --_cinder-hero-surface: color-mix(
+      in oklch,
+      var(--cinder-accent-solid) 6%,
+      var(--cinder-surface-canvas)
+    );
+  }
+
+  .cinder-hero__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-12);
+    box-sizing: border-box;
+    max-inline-size: var(--cinder-content-width-wide);
+    margin-inline: auto;
+    padding: var(--cinder-space-16) var(--cinder-space-4);
+  }
+
+  .cinder-hero__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--cinder-space-6);
+    min-inline-size: 0;
+  }
+
+  .cinder-hero:is([data-cinder-layout='centered'], [data-cinder-layout='backdrop'])
+    .cinder-hero__copy {
+    align-items: center;
+    max-inline-size: var(--cinder-content-width-prose);
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  /* A pill above the title: neutral text with room for one accent link. */
+  .cinder-hero__announcement {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cinder-space-2);
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    padding: var(--cinder-space-1) var(--cinder-space-3);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-surface-canvas);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+  }
+
+  /* A display title sized by the hero's width, capped where PageHeader's hero band caps. */
+  .cinder-hero__title {
+    margin: 0;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-heading);
+    font-size: clamp(var(--cinder-text-4xl), 7cqi, 3.75rem);
+    font-weight: var(--cinder-font-bold);
+    letter-spacing: var(--cinder-tracking-display);
+    line-height: var(--cinder-leading-tight);
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+
+  .cinder-hero__description {
+    margin: 0;
+    max-inline-size: var(--cinder-content-width-prose);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-lg);
+    line-height: var(--cinder-leading-relaxed);
+    text-wrap: pretty;
+  }
+
+  .cinder-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cinder-space-3) var(--cinder-space-4);
+    margin-block-start: var(--cinder-space-2);
+  }
+
+  .cinder-hero:is([data-cinder-layout='centered'], [data-cinder-layout='backdrop'])
+    .cinder-hero__actions {
+    justify-content: center;
+  }
+
+  .cinder-hero__extra {
+    min-inline-size: 0;
+    color: var(--cinder-text-subtle);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-hero__media {
+    min-inline-size: 0;
+  }
+
+  /* Images and video fill the media's width and keep their shape. */
+  .cinder-hero__media :where(img, video, picture, svg) {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  .cinder-hero__media[data-cinder-frame='framed'] {
+    padding: var(--cinder-space-2);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-lg);
+    background: var(--cinder-surface-inset);
+  }
+
+  /* The inner corner nests inside the tray's: the tray's radius less its padding. */
+  .cinder-hero__media[data-cinder-frame='framed'] > :where(*) {
+    overflow: hidden;
+    border-radius: calc(var(--cinder-radius-lg) - var(--cinder-space-2));
+    box-shadow: var(--cinder-shadow-lg);
+  }
+
+  /* Split: side by side once each column has room, the media on the chosen side. */
+  @container (width >= 56rem) {
+    .cinder-hero__inner {
+      padding: var(--cinder-space-24) var(--cinder-space-8);
+    }
+
+    .cinder-hero[data-cinder-layout='split'] .cinder-hero__inner {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      gap: var(--cinder-space-16);
+    }
+
+    .cinder-hero[data-cinder-media-placement='start'] .cinder-hero__media {
+      order: -1;
+    }
+  }
+
+  /* Backdrop: the media fills the hero behind a scrim in the page's own colour, so the copy keeps
+     the contrast it has on the page. */
+  .cinder-hero__backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+  }
+
+  .cinder-hero__backdrop :where(img, video, picture) {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .cinder-hero__backdrop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: color-mix(in oklch, var(--cinder-surface-canvas) 84%, transparent);
+  }
+
+  /* Two soft accent glows at opposite corners, behind the copy. */
+  .cinder-hero__glow {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        ellipse 50% 60% at 15% 0%,
+        color-mix(in oklch, var(--cinder-accent-solid) 18%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 45% 55% at 90% 100%,
+        color-mix(in oklch, var(--cinder-accent-solid) 12%, transparent),
+        transparent 70%
+      );
+  }
+
+  /* More contrast or forced colours: no glow, and an opaque scrim over any backdrop. */
+  @media (prefers-contrast: more), (forced-colors: active) {
+    .cinder-hero__glow {
+      display: none;
+    }
+
+    .cinder-hero__backdrop::after {
+      background: var(--cinder-surface-canvas);
+    }
+  }
+}

@@ -311,6 +311,11 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
     // The category key must name a property that actually exists on each datum.
     categoryKey: 'month',
   },
+  // A hero titled "Hero" with no description reads as a broken page, not a headline.
+  hero: {
+    title: 'Deploys you can take back',
+    description: 'Every release ships behind a switch, so a bad one is one click from gone.',
+  },
   image: {
     // An inline SVG data URI rather than a remote placeholder service: the docs
     // site ships no image assets, and the examples already use this pattern
