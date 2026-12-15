@@ -12,9 +12,11 @@ export type FooterLink = {
  * assistive technology, since the icon alone carries no text.
  */
 export type FooterSocialLink = {
+  /** A stable key for the link, unique within `social`. */
   id: string;
   /** The link's accessible name, such as "Acme on GitHub". */
   label: string;
+  /** Where the link goes, such as the company's profile on that network. */
   href: string;
   /** An icon component, such as one from `@lucide/svelte`. It is drawn hidden from assistive technology. */
   icon: Component<{ size?: number; 'aria-hidden'?: 'true' }>;

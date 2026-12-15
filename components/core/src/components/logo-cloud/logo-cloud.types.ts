@@ -3,6 +3,7 @@ import type { HTMLAttributes } from 'svelte/elements';
 
 /** One logo in a LogoCloud. */
 export type LogoCloudLogo = {
+  /** A stable key for the logo, unique within `logos`. */
   id: string;
   /** The logo's image address. A data URI or any other image source works. */
   src: string;
