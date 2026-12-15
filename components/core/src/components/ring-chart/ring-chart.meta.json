@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Shows progress toward a target for several measures at once as concentric rings with an optional centre value.",
+  "tags": ["chart", "gauge", "activity"],
+  "useWhen": [
+    "Showing a few measures as progress toward their own targets, such as activity rings.",
+    "Highlighting one headline value in the centre of several related measures."
+  ],
+  "avoidWhen": [
+    { "reason": "Showing a single value's progress; use Progress or Meter." },
+    { "reason": "Showing parts of one whole; use DonutChart." },
+    { "reason": "Comparing many measures or exact magnitudes; use BarChart." }
+  ],
+  "related": ["progress", "meter", "donut-chart", "bar-chart"],
+  "rationale": "Nearest alternative: Progress is one value with a progressbar role; this is a multi-series chart with a legend and data table."
+}
