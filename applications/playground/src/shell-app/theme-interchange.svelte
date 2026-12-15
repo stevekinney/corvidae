@@ -12,7 +12,7 @@
 
   type Props = {
     controller: ThemeBuilderController;
-    /** Show the checks, for the export dialog's "Read them in Checks". */
+    /** Show the checks, for the export dialog's "Read them in Checks" and "Fix them in Checks". */
     onReviewChecks?: (() => void) | undefined;
   };
   let { controller, onReviewChecks }: Props = $props();

@@ -105,14 +105,18 @@
   }
 </script>
 
-{#snippet pendingNote()}
+<!--
+  On a phone the note shares one line with Full preview, and a second line went under the
+  editor sheet, so it says only what the preview shows; Apply sits in view in the sheet.
+-->
+{#snippet pendingNote(short: boolean)}
   {#if workbench.livePreview}
     <p class="preview__stale" data-testid="live-preview" role="status">
-      Previewing your value. Press Enter or Apply to keep it.
+      {short ? 'Previewing your value' : 'Previewing your value. Press Enter or Apply to keep it.'}
     </p>
   {:else if workbench.previewIsLastValid}
     <p class="preview__stale" data-testid="stale-preview" role="status">
-      Not applied yet. Press Enter or Apply to see your value here.
+      {short ? 'Not applied yet' : 'Not applied yet. Press Enter or Apply to see your value here.'}
     </p>
   {/if}
 {/snippet}
@@ -212,13 +216,13 @@
       so there it sits in the bar under the strip.
     -->
     {#if layout !== 'mobile'}
-      {@render pendingNote()}
+      {@render pendingNote(false)}
     {/if}
   </div>
   <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
   {#if layout === 'mobile'}
     <div class="preview__size">
-      {@render pendingNote()}
+      {@render pendingNote(true)}
       <Button
         variant="secondary"
         size="sm"

@@ -94,6 +94,8 @@ export type RoleProposal = {
   /** The explicit override already on this role in this mode, if any. */
   override: { scope: OverrideScope; text: string } | null;
   skipped: SkipReason | null;
+  /** Why the contrast fit (`theme-palette-contrast.ts`) changed or added this role, if it did. */
+  contrastNote: string | null;
 };
 
 export type PaletteProposal = {
@@ -131,7 +133,8 @@ function baselinesFor(
   });
 }
 
-function overrideOf(
+/** The explicit override a role already carries in this color mode, if any. */
+export function overrideOf(
   envelope: ThemeEnvelope,
   colorMode: PaletteColorMode,
   path: string,
@@ -204,6 +207,7 @@ export function buildPaletteProposal(input: {
         reducedFromChroma: role.gridStep === 100 ? null : role.requestedChroma,
         override: overrideOf(input.envelope, colorMode, role.path),
         skipped,
+        contrastNote: null,
       };
     });
   }

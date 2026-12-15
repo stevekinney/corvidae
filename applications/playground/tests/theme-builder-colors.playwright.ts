@@ -113,6 +113,34 @@ test('the preview follows a typed color before Apply, and Escape puts it back', 
   await expect(undo(page)).toBeEnabled();
 });
 
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('a typed color keeps its note on one line above the editor sheet, and Apply in view', async ({
+    page,
+  }) => {
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+    await waitForPreviewApplied(page);
+    await page.locator(`[data-token-path="accent.solid"]`).click();
+    await expect(page.getByTestId('color-token-editor')).toBeVisible();
+    await field(page, 'text').fill('oklch(0.62 0.2 30)');
+    const note = page.getByTestId('live-preview');
+    await expect(note).toBeVisible();
+    // A second line of the note once went under the sheet, cut off mid-sentence.
+    const noteBox = (await note.boundingBox())!;
+    // One line is under two font sizes tall, whatever the line height is set to.
+    const fontSize = await note.evaluate((element) =>
+      parseFloat(getComputedStyle(element).fontSize),
+    );
+    expect(noteBox.height).toBeLessThan(fontSize * 2);
+    // The sheet's top edge is where its drag handle sits.
+    const sheetTop = (await page.locator('.cinder-drawer__drag-handle').first().boundingBox())!.y;
+    expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(sheetTop);
+    await expect(apply(page)).toBeInViewport();
+  });
+});
+
 test('a brand color leads to the palette that sets light and dark together', async ({ page }) => {
   await openColors(page);
   await page.getByRole('button', { name: 'Build a palette from this color' }).click();
@@ -207,19 +235,34 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   await expect(
     page.getByTestId('palette-roles-light').getByTestId('palette-proposed').first(),
   ).toHaveText(/^oklch\(/);
-  await expect(page.getByTestId('palette-panel')).toContainText('does not check or assert');
+  // The sky blue is too light for white labels in light mode: the fit moves the anchor's
+  // lightness, keeps its hue, and the role says so. Dark mode keeps the seed.
+  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
+  const lightAnchor = page.getByTestId('palette-roles-light').getByTestId('palette-role').first();
+  await expect(lightAnchor.getByTestId('palette-proposed')).toHaveText(
+    /^oklch\(0\.5\d* [\d.]+ 237\.322\)$/,
+  );
+  await expect(lightAnchor.getByTestId('palette-contrast-note')).toContainText(
+    'oklch(0.68469 0.14787 237.322)',
+  );
 
   // The preview shows the proposal before Apply; the draft is untouched.
   await page.getByRole('button', { name: 'Preview Application' }).click();
   await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
   await waitForPreviewApplied(page);
-  expect(await frameVariable(page, '--cinder-accent-solid')).toContain('68.469%');
+  expect(await frameVariable(page, '--cinder-accent-solid')).toMatch(/^oklch\(5\d/);
   await expect(undo(page)).toBeDisabled();
 
   await page.getByRole('button', { name: 'Apply palette' }).click();
   await expect(page.getByTestId('palette-panel')).toHaveCount(0);
-  await expect(authored(page)).toHaveText('oklch(0.68469 0.14787 237.322)');
+  await expect(authored(page)).toHaveText(/^oklch\(0\.5\d* [\d.]+ 237\.322\)$/);
   await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.68469 0.14787 237.322)');
+  // Applying a fitted palette leaves no accessibility error behind.
+  await expect(page.getByTestId('export-readiness')).toHaveAttribute(
+    'data-readiness',
+    /^(ready|needs-review)$/,
+    { timeout: 30_000 },
+  );
 
   // One undo reverts both modes' roles.
   await undo(page).click();

@@ -122,6 +122,11 @@ export class ThemeBuilderCore {
     this.persistence = deps.persistence;
   }
 
+  /** The evaluator this builder renders and checks with, for work that measures a candidate. */
+  get themeEvaluator(): ThemeEvaluator {
+    return this.evaluator;
+  }
+
   get active(): ThemeEntry | null {
     const id = this.library.activeId;
     return id === null ? null : (this.library.entries[id] ?? null);

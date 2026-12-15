@@ -93,6 +93,24 @@
           This snapshot is out of date. Close and reopen Export to check the current revision.
         </Callout>
       {/if}
+      {#if snapshot.readiness === 'blocked-accessibility-errors'}
+        <!-- Blocked is not a dead end: the errors are one step away, with a fix for most. -->
+        <Callout variant="danger" title="Accessibility errors block the CSS files">
+          <p class="export__callout-text">
+            Fix them in Checks, where most have a suggested fix. The source file is still available
+            below.
+          </p>
+          {#if onReviewChecks !== undefined}
+            <Button
+              label="Fix them in Checks"
+              variant="primary"
+              size="sm"
+              onclick={onReviewChecks}
+              data-testid="export-fix-in-checks"
+            />
+          {/if}
+        </Callout>
+      {/if}
       {#if plan.acknowledgeable > 0 && snapshot.readiness !== 'blocked-accessibility-errors'}
         <Checkbox
           id="theme-export-acknowledge"
@@ -186,6 +204,9 @@
   }
   .export__review {
     padding-inline-start: 1.5rem;
+  }
+  .export p.export__callout-text {
+    margin-block-end: 8px;
   }
   .export__intro,
   .export__base,
