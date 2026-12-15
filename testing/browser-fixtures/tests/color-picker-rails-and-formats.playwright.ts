@@ -1,0 +1,49 @@
+/// <reference lib="dom" />
+/**
+ * ColorPicker's hue and alpha rails are dragged and clicked, so they show a pointer and an edge
+ * on hover (a disabled picker shows neither); and its copyable formats are the values they copy,
+ * so with enlarged text they wrap rather than being cut short, and no descender is clipped.
+ */
+
+import { expect, test } from '@playwright/test';
+import { fixtureRoute } from './layout-fixture.ts';
+
+test('the hue and alpha rails show a pointer and a hover edge, and not when disabled', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(fixtureRoute('color-picker'), { waitUntil: 'load' });
+  const hue = page.getByRole('slider', { name: 'Hue' }).first();
+  await expect(hue).toHaveCSS('cursor', 'pointer');
+  await expect(hue).toHaveCSS('box-shadow', 'none');
+  await hue.hover();
+  await expect(hue).not.toHaveCSS('box-shadow', 'none');
+
+  // The picker's own disabled state: the rail says it can't be used and gains no edge.
+  await hue.evaluate((rail) =>
+    rail.closest('.cinder-color-picker')!.setAttribute('data-cinder-disabled', ''),
+  );
+  await expect(hue).toHaveCSS('cursor', 'not-allowed');
+  await expect(hue).toHaveCSS('box-shadow', 'none');
+});
+
+for (const size of ['100%', '200%']) {
+  test(`at ${size} text every copyable format shows its whole value`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(fixtureRoute('color-picker'), { waitUntil: 'load' });
+    await page.addStyleTag({ content: `html { font-size: ${size} !important; }` });
+    const formats = page.getByRole('group', { name: 'Copy color formats' }).first();
+    await expect(formats.getByRole('button')).toHaveCount(3);
+    const clipped = await formats.evaluate((group) =>
+      [...group.querySelectorAll<HTMLElement>('button span')]
+        .filter(
+          (span) => span.scrollWidth > span.clientWidth || span.scrollHeight > span.clientHeight,
+        )
+        .map(
+          (span) =>
+            `${span.className || 'span'} "${span.textContent?.trim()}" ${span.scrollWidth}x${span.scrollHeight} in ${span.clientWidth}x${span.clientHeight}`,
+        ),
+    );
+    expect(clipped).toEqual([]);
+  });
+}
