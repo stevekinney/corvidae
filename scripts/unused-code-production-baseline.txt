@@ -3495,6 +3495,7 @@
 ["files","components/core/src/components/decision-deck/examples/basic.example.svelte","components/core/src/components/decision-deck/examples/basic.example.svelte"]
 ["files","components/core/src/components/decision-deck/examples/decisions.example.svelte","components/core/src/components/decision-deck/examples/decisions.example.svelte"]
 ["files","components/core/src/components/description-list/examples/basic.example.svelte","components/core/src/components/description-list/examples/basic.example.svelte"]
+["files","components/core/src/components/description-list/examples/editable-properties.example.svelte","components/core/src/components/description-list/examples/editable-properties.example.svelte"]
 ["files","components/core/src/components/description-list/examples/formatted-values.example.svelte","components/core/src/components/description-list/examples/formatted-values.example.svelte"]
 ["files","components/core/src/components/description-list/examples/rich-definitions.example.svelte","components/core/src/components/description-list/examples/rich-definitions.example.svelte"]
 ["files","components/core/src/components/description-list/examples/variants.example.svelte","components/core/src/components/description-list/examples/variants.example.svelte"]

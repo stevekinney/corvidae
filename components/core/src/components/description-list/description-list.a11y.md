@@ -44,3 +44,14 @@ const items = [
   { id: 'email-personal', term: 'Email', definition: 'personal@example.com' },
 ];
 ```
+
+## Editable Values
+
+A definition of `{ type: 'editable' }` renders its value as a native `<button>` inside the `<dd>`, so the label stays the row's `<dt>` and the value stays in the second column. An unset value reads as a quiet "Not set" (or the `emptyLabel` you pass, such as "Add") on the same button.
+
+- **Name**: the button is named `Edit <term>: <value>` (`Edit Energy: Not set` when empty), so a screen reader hears the property, its current value and that it can be changed. The visible text is the value, which is part of the name (WCAG 2.5.3 Label in Name).
+- **Opening**: Enter or Space, or a click, replaces the button with the `editor` snippet in place. The row's control takes focus: the first focusable element inside the editor. Only one editor is open at a time; opening another row closes the first.
+- **Group**: the open editor is wrapped in `role="group"` named `Edit <term>`, so the control's own label is heard inside a named region. Give the control its own accessible label too (a `Select`, `DatePicker` or `DurationField` takes a `label`).
+- **Closing**: Escape closes the editor and returns focus to the value button that opened it. A control that uses Escape for its own popup (a listbox, a calendar) should call `preventDefault()` on that key; the list ignores an Escape that was already handled. The editor snippet also receives `close()`, which a control calls once a value is committed; it returns focus the same way.
+- **Select, date and duration**: a `Select` closes on `onValueChange`, a `DatePicker` once a date is chosen, and a `DurationField` on blur or Enter. Each keeps its own keyboard behavior (arrow keys in a listbox, typing in a date or duration input); see that component's notes.
+- **Not a live region**: the new value is read when focus returns to the button, whose name now carries it. No extra announcement is added.

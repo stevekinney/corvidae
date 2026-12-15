@@ -1,5 +1,7 @@
 <script lang="ts" module>
   export type {
+    DescriptionListEditable,
+    DescriptionListEditorContext,
     DescriptionListItem,
     DescriptionListProps,
     DescriptionListVariant,
@@ -7,7 +9,7 @@
 </script>
 
 <script lang="ts">
-  import type { DescriptionListProps } from './description-list.types.ts';
+  import type { DescriptionListEditable, DescriptionListProps } from './description-list.types.ts';
   import { phoneViewport } from '../../_internal/phone-viewport.svelte.ts';
   import { classNames } from '../../utilities/class-names.ts';
   import { devWarn } from '../../utilities/dev-warn.ts';
@@ -15,6 +17,7 @@
   import Button from '../button/button.svelte';
   import Chip from '../chip/chip.svelte';
   import CopyButton from '../copy-button/copy-button.svelte';
+  import { tick } from 'svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
   let {
@@ -86,6 +89,56 @@
     return `${count} system ${count === 1 ? 'tag' : 'tags'}`;
   }
 
+  // Editable rows: one editor is open at a time, named by its row's key. The value buttons are kept
+  // by key so closing an editor can return focus to the value that opened it.
+  let openKey = $state<string | number | undefined>();
+  const triggers = new Map<string | number, HTMLElement>();
+  let editorShell = $state<HTMLElement>();
+
+  function trackTrigger(key: string | number) {
+    return (element: HTMLElement) => {
+      triggers.set(key, element);
+      return () => {
+        if (triggers.get(key) === element) triggers.delete(key);
+      };
+    };
+  }
+
+  async function openEditor(key: string | number) {
+    openKey = key;
+    await tick();
+    // The editor takes focus so the keyboard is where the reader is looking.
+    editorShell
+      ?.querySelector<HTMLElement>(
+        'input:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      ?.focus();
+  }
+
+  async function closeEditor(key: string | number, definition: DescriptionListEditable) {
+    if (openKey !== key) return;
+    openKey = undefined;
+    definition.onClose?.();
+    await tick();
+    triggers.get(key)?.focus();
+  }
+
+  function editorKeydown(
+    event: KeyboardEvent,
+    key: string | number,
+    definition: DescriptionListEditable,
+  ) {
+    // A control that used Escape for its own popup has already handled the key.
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    void closeEditor(key, definition);
+  }
+
+  function editableLabel(term: string, definition: DescriptionListEditable): string {
+    const value = definition.value ?? '';
+    return `Edit ${term}: ${value === '' ? (definition.emptyLabel ?? 'Not set') : value}`;
+  }
+
   // The each-block keys on `item.id ?? item.term`. Two rows that share a term and
   // omit `id` collide, which Svelte surfaces as a hard `each_key_duplicate` error
   // in dev and as broken DOM reconciliation in production. Surface the misuse with
@@ -143,6 +196,37 @@
             {item.definition}
           {:else if typeof item.definition === 'function'}
             {@render item.definition()}
+          {:else if item.definition.type === 'editable'}
+            {@const editable = item.definition}
+            {@const rowKey = item.id ?? item.term}
+            {#if openKey === rowKey}
+              <!-- The editor is a group named for the term; Escape closes it from anywhere inside. -->
+              <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+              <div
+                class="cinder-description-list__editor"
+                role="group"
+                aria-label={`Edit ${item.term}`}
+                bind:this={editorShell}
+                onkeydown={(event) => editorKeydown(event, rowKey, editable)}
+              >
+                {@render editable.editor({ close: () => void closeEditor(rowKey, editable) })}
+              </div>
+            {:else}
+              <button
+                type="button"
+                class="cinder-description-list__editable"
+                data-cinder-empty={(editable.value ?? '') === '' || undefined}
+                aria-label={editableLabel(item.term, editable)}
+                aria-haspopup="true"
+                aria-expanded="false"
+                {@attach trackTrigger(rowKey)}
+                onclick={() => void openEditor(rowKey)}
+              >
+                {(editable.value ?? '') === ''
+                  ? (editable.emptyLabel ?? 'Not set')
+                  : editable.value}
+              </button>
+            {/if}
           {:else if item.definition.type === 'timestamp'}
             {@const timestamp = readTimestamp(
               item.definition.value,
