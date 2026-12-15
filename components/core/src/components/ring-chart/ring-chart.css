@@ -54,8 +54,8 @@
   /* A series' stroke is set inline so a stylesheet stroke cannot outrank it (COR-2403). */
   .cinder-ring-chart__track {
     fill: none;
-    stroke: var(--cinder-border-subtle);
-    stroke-opacity: 0.6;
+    /* The track a circular Progress draws under its value. */
+    stroke: var(--cinder-surface-inset);
   }
 
   .cinder-ring-chart__ring {

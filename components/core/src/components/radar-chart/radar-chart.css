@@ -70,13 +70,14 @@
   .cinder-radar-chart__ring,
   .cinder-radar-chart__spoke {
     fill: none;
-    stroke: var(--_cinder-chart-grid, var(--cinder-border-subtle));
-    stroke-opacity: 0.35;
+    /* The grid LineChart and AreaChart draw: the chart's grid colour, or text at low opacity. */
+    stroke: var(--_cinder-chart-grid, currentColor);
+    stroke-opacity: 0.22;
     stroke-width: 1;
   }
 
   .cinder-radar-chart__ring--outer {
-    stroke-opacity: 0.55;
+    stroke-opacity: 0.35;
   }
 
   /* Each series' fill and stroke are set inline: a stylesheet stroke here would outrank the
