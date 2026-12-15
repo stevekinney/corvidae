@@ -48,6 +48,18 @@ describe('Button iconOnly', () => {
 });
 
 describe('Button icon snippets', () => {
+  test('each icon slot names its side, so the padding on that side can be trimmed', () => {
+    const { getByTestId } = render(Button, {
+      props: { label: 'Save', leadingIcon: leadingIconSnippet, trailingIcon: trailingIconSnippet },
+    });
+    expect(getByTestId('leading-icon').parentElement?.className).toBe(
+      'cinder-button__icon cinder-button__icon--leading',
+    );
+    expect(getByTestId('trailing-icon').parentElement?.className).toBe(
+      'cinder-button__icon cinder-button__icon--trailing',
+    );
+  });
+
   test('leadingIcon and trailingIcon render in aria-hidden icon wrappers around label text', () => {
     const { container, getByText } = render(Button, {
       props: {
