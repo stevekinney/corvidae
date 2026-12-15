@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "faq",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "centered",
+      "title": "Centred accordion",
+      "description": "A display Section, centred, over an accordion of questions; one answer opens at a time.",
+      "code": "<script lang=\"ts\">\n  import { Faq, Section } from '@lostgradient/cinder';\n\n  const items = [\n    {\n      id: 'trial',\n      question: 'Is there a free trial?',\n      answer: 'Yes. Every paid plan starts with 14 days free, and no card is needed to begin.',\n    },\n    {\n      id: 'cancel',\n      question: 'Can I cancel at any time?',\n      answer:\n        'Yes. Cancel from your account settings and you keep access until the end of the period you paid for.',\n    },\n    {\n      id: 'seats',\n      question: 'How does billing work for teams?',\n      answer:\n        'You pay per active seat each month. Adding or removing a person adjusts the next invoice, pro rata.',\n    },\n    {\n      id: 'export',\n      question: 'Can I export my data?',\n      answer:\n        'Yes. Every project exports as JSON or CSV from its settings page, on every plan, with no extra charge.',\n    },\n    {\n      id: 'security',\n      question: 'Where is my data stored?',\n      answer:\n        'In the region you pick when you create a workspace, encrypted at rest and in transit.',\n    },\n  ];\n</script>\n\n<Section\n  size=\"display\"\n  align=\"center\"\n  eyebrow=\"FAQ\"\n  title=\"Frequently asked questions\"\n  description=\"Can't find an answer here? Our support team replies within a day.\"\n>\n  <div style=\"max-inline-size: var(--cinder-content-width-prose); margin-inline: auto;\">\n    <Faq {items} headingLevel={3} />\n  </div>\n</Section>\n"
+    },
+    {
+      "id": "columns",
+      "title": "Three-column list",
+      "description": "Every question and answer printed at once in three columns; the list drops to two and then one column as its container narrows.",
+      "code": "<script lang=\"ts\">\n  import { Faq, Section } from '@lostgradient/cinder';\n\n  const items = [\n    {\n      id: 'regions',\n      question: 'Which regions do you run in?',\n      answer: 'Twelve regions across North America, Europe and Asia Pacific, with more on the way.',\n    },\n    {\n      id: 'uptime',\n      question: 'What uptime do you promise?',\n      answer: 'Our paid plans carry a 99.95% monthly uptime commitment, with credits when we miss it.',\n    },\n    {\n      id: 'support',\n      question: 'How fast does support reply?',\n      answer: 'Under an hour on Pro and Enterprise during working hours, and within a day on Starter.',\n    },\n    {\n      id: 'migrate',\n      question: 'Can you help me migrate?',\n      answer: 'Yes. Our team imports your projects and checks the result with you before you switch.',\n    },\n    {\n      id: 'sso',\n      question: 'Do you support single sign-on?',\n      answer: 'SAML and OIDC are on Enterprise, along with SCIM provisioning for your directory.',\n    },\n    {\n      id: 'discount',\n      question: 'Are there discounts for nonprofits?',\n      answer: 'Registered nonprofits and schools get 50% off any paid plan. Ask us to apply it.',\n    },\n  ];\n</script>\n\n<Section\n  size=\"display\"\n  align=\"center\"\n  eyebrow=\"FAQ\"\n  title=\"Questions, answered\"\n  description=\"The things people ask us most before they sign up.\"\n>\n  <Faq {items} presentation=\"list\" columns={3} headingLevel={3} />\n</Section>\n"
+    },
+    {
+      "id": "side-by-side",
+      "title": "Side by side",
+      "description": "A start-aligned display Section over a list with each question beside its answer and a rule between rows; it stacks when the container is narrow.",
+      "code": "<script lang=\"ts\">\n  import { Faq, Section } from '@lostgradient/cinder';\n\n  const items = [\n    {\n      id: 'start',\n      question: 'How do I get started?',\n      answer:\n        'Create a workspace, connect a repository, and push. Your first deploy is live in about a minute.',\n    },\n    {\n      id: 'preview',\n      question: 'What is a preview deployment?',\n      answer:\n        'A copy of your site built from a branch, with its own URL, so reviewers see a change before it merges.',\n    },\n    {\n      id: 'rollback',\n      question: 'Can I roll back a bad release?',\n      answer: 'Yes. Pick any earlier deployment and promote it; the switch takes under a second.',\n    },\n    {\n      id: 'domains',\n      question: 'Can I use my own domain?',\n      answer:\n        'Yes. Add it in settings, point a record at us, and we issue and renew the certificate for you.',\n    },\n  ];\n</script>\n\n<Section\n  size=\"display\"\n  eyebrow=\"FAQ\"\n  title=\"Frequently asked questions\"\n  description=\"Short answers to the questions teams ask in their first week.\"\n>\n  <Faq {items} presentation=\"list\" layout=\"side-by-side\" headingLevel={3} />\n</Section>\n"
+    }
+  ]
+}

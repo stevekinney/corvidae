@@ -442,6 +442,16 @@ export type {
   ErrorStateVariant,
 } from './components/error-state/index.ts';
 
+export { default as Faq } from './components/faq/index.ts';
+export type {
+  FaqColumns,
+  FaqHeadingLevel,
+  FaqItem,
+  FaqLayout,
+  FaqPresentation,
+  FaqProps,
+} from './components/faq/index.ts';
+
 export { default as FilterBar } from './components/filter-bar/index.ts';
 export type {
   AppliedFilter,

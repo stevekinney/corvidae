@@ -1,4 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '../avatar/avatar.css';
+@import '../rating/rating.css';
 @layer cinder.components {
   /* One customer quote: an optional logo and rating, the quote, and who said it. It answers to
      its own width through a container query, so a featured quote sizes to the room it has. */
