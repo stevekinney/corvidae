@@ -12,8 +12,6 @@
  *   (`bureau.run()`) is announced by `run.settled` alone: its registration, actions and release are
  *   not published (`packages/bureau/src/create-bureau.ts`, COR-1302), so a view of runs reads such a
  *   run when it settles, and polls only while this feed is not live (COR-1730, COR-1725).
- *   Settlement also refreshes the open chat's activity. The run stream can end before the task
- *   registry records its terminal state.
  * - `notification.created`: the caller's notifications (`['bureau-notifications']`). The Bureau writes
  *   a built-in notification after the event that caused it is published, so this one is what tells
  *   the bell it exists; a host's own notification has no other event.
@@ -135,9 +133,6 @@ export function invalidateForBureauEvent(
   let handled = false;
   if (RUN_EVENT_KINDS.has(frame.kind)) {
     void queryClient.invalidateQueries({ queryKey: BUREAU_TASKS_KEY_PREFIX });
-    if (frame.kind === 'run.settled') {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.contexts.details() });
-    }
     handled = true;
   }
   if (FIRST_ITEM_EVENT_KINDS.has(frame.kind)) {

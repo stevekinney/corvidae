@@ -1460,6 +1460,7 @@ test.describe('Codex Setup', () => {
     }
     await expect(settingsLink).toHaveAttribute('data-cinder-hit-target', '44');
     await resizeAndSettle(page, { width: 1280, height: 900 });
+    await expect(row(page, 'codex')).toBeInViewport({ ratio: 0.99 });
     await captureAtEveryWidth(page, 'codex-needs-setup');
 
     installedVersion = '0.173.0';

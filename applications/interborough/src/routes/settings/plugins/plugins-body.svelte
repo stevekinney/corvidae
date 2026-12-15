@@ -156,7 +156,8 @@
     const frame = listDetailFrame;
     if (openKey === null || frame === undefined) return;
     let cancelled = false;
-    void tick().then(() => {
+    const revealSelectedCodex = async (): Promise<void> => {
+      await tick();
       if (cancelled) return;
       const list = frame.querySelector<HTMLElement>(
         '[data-cinder-layout="split"] .cinder-list-detail__rows',
@@ -171,9 +172,17 @@
       const row = selectedCodex.getBoundingClientRect();
       if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
       if (row.top < viewport.top) list.scrollTop += row.top - viewport.top;
+    };
+    void revealSelectedCodex();
+    const observer = new MutationObserver(() => void revealSelectedCodex());
+    observer.observe(frame, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-cinder-layout'],
     });
     return () => {
       cancelled = true;
+      observer.disconnect();
     };
   });
   /** Whether the person gave up on a read that took longer than usual. */

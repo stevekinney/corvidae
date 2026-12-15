@@ -41,7 +41,6 @@ export type WorkflowAggregateGroupBy =
  */
 export const queryKeys = {
   contexts: {
-    details: () => ['contexts', 'detail'] as const,
     /** One chat session, as `bureau.contexts.get` shows it. */
     detail: (contextId: string) => ['contexts', 'detail', contextId] as const,
     /** The newest chats, for a picker that continues one (`bureau.contexts.list`). */

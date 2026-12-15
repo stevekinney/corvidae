@@ -112,7 +112,10 @@
   import { usePageDetails, usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import { showToast } from '~/src/application/toast-host.svelte';
   import { getConnection } from '~/src/application/connection.svelte.ts';
-  import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import {
+    useBureauEventSource,
+    useBureauEventsLive,
+  } from '~/src/application/live-polling.svelte.ts';
   import { browserWorkspaceStorage } from '~/src/application/workspace-lifetime.ts';
   import {
     forkContext,
@@ -2626,6 +2629,15 @@
   // of the same kind is read again.
   const REREAD_POLL_MILLISECONDS = 3_000;
   const bureauLive = useBureauEventsLive();
+  const bureauEvents = useBureauEventSource();
+  onMount(() =>
+    bureauEvents?.subscribe((frame) => {
+      // A Codex stream can finish before the Bureau records its terminal activity.
+      if (frame.kind === 'run.settled' && codexAgent && context.data?.activity === 'running') {
+        void context.refetch();
+      }
+    }),
+  );
   const waitingOnPerson = $derived(
     !choosing &&
       !session.streaming &&
