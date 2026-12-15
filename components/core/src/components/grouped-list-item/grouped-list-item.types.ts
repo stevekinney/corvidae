@@ -86,6 +86,8 @@ export type GroupedListItemProps = Omit<HTMLLiAttributes, 'class' | 'children' |
   actions?: GroupedListItemAction[];
   /** Keep related actions on one line in a narrow row, allowing their labels to wrap. */
   actionsTogether?: boolean;
+  /** Place the actions under the text and draw each action at least 44px tall. */
+  largeActions?: boolean;
   /** Draws a trailing chevron. Left unset, a row with `href` draws one. */
   chevron?: boolean;
   /**

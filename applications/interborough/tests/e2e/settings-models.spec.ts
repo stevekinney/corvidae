@@ -16,6 +16,7 @@ import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 import { sampleCatalogModels, withSampleCatalog } from './sample-catalog.ts';
 
 const SOURCE = 'settings-models.spec.ts';
@@ -1375,6 +1376,25 @@ test.describe('ChatGPT plan in Models settings', () => {
       const row = providerRow(page, 'openai');
       const signIn = row.getByRole('button', { name: 'Continue with ChatGPT' });
       await expect(signIn).toBeEnabled();
+      if (width === 375) {
+        const useKey = row.getByRole('button', { name: 'Use an API key' });
+        const title = row.getByText('OpenAI', { exact: true });
+        for (const phoneWidth of [320, 375, 639]) {
+          await resizeAndSettle(page, { width: phoneWidth, height: 900 });
+          const { keyBox, signInBox, titleBox } = await readBoxes(page, {
+            keyBox: useKey,
+            signInBox: signIn,
+            titleBox: title,
+          });
+          expect(keyBox.height).toBeGreaterThanOrEqual(44);
+          expect(signInBox.height).toBeGreaterThanOrEqual(44);
+          expect(keyBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+          expect(Math.abs(keyBox.y - signInBox.y)).toBeLessThan(1);
+          expect(Math.abs(keyBox.x - titleBox.x)).toBeLessThan(1);
+          expect(signInBox.x).toBeGreaterThanOrEqual(keyBox.x + keyBox.width);
+        }
+        await resizeAndSettle(page, { width, height: 900 });
+      }
       await captureForDesignReview(page, {
         route: ROUTE,
         state: 'chatgpt-signed-out',
