@@ -28,6 +28,10 @@ Use the public props and documented examples to provide accessible names, descri
 
 When SectionHeading accepts snippets or arbitrary children, the caller owns the semantics inside those children. Prefer native elements first, and add ARIA only when it matches the rendered behavior.
 
+## Badge
+
+A `badge` renders inside the heading element, so it is part of the heading's accessible name: a heading titled "Seats" with the badge "10/20 seats" is announced as "Seats 10/20 seats", and the badge is not dropped when navigating by headings. A badge qualifies the section, which is why it sits inside the heading rather than beside it. Keep it to a few words, because a long badge makes every heading-list entry long. A Badge is a span, valid phrasing content inside a heading, and it is not focusable.
+
 ## Verification
 
 - Render SectionHeading in the playground or a focused test fixture.

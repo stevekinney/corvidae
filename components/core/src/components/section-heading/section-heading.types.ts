@@ -35,4 +35,9 @@ export type SectionHeadingProps = {
   /** Optional tablist. When both `actions` and `tabs` are present, `tabs`
    *  sits on a second row inside the shared root container. */
   tabs?: Snippet;
+  /** Short status text shown as a neutral Badge right after the title, such as "10/20 seats". It
+   *  describes the section, so keep it to a few words. It renders inside the heading element and
+   *  is read together with the title as part of the heading text ("Seats 10/20 seats"). Empty or
+   *  whitespace-only text renders nothing. */
+  badge?: string;
 };
