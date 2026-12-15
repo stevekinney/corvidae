@@ -30,6 +30,12 @@
      consumers. */
   .cinder-form-field__error:not([data-cinder-error]) {
     position: absolute;
+    /* Anchored at its containing block's top, not left at its place in the flow. A field has no
+       containing block of its own, so in a field far down a scrolling column the region's
+       in-flow position sat against the page, outside the column's clipping, and made the whole
+       document taller than the screen: a scroll into view then moved the page. Only the block
+       axis is pinned; the inline position stays where the flow puts it, inside the column. */
+    inset-block-start: 0;
     width: 1px;
     height: 1px;
     padding: 0;

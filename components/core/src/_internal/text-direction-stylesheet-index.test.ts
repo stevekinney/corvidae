@@ -3,10 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 import { matchesDirectionStyleRule } from './text-direction-css.ts';
-import {
-  resetDirectionStyleSheetIndex,
-  styleSheetDeclaresDirection,
-} from './text-direction-sheet-index.ts';
+import { directionRules, resetDirectionStyleSheetIndex } from './text-direction-sheet-index.ts';
 import { createCssRule } from './text-direction-test-helpers.ts';
 
 setupHappyDom();
@@ -17,6 +14,21 @@ afterEach(() => {
 });
 
 const parentOf = (element: HTMLElement) => element.parentElement;
+
+/**
+ * Whether the index sends the walk anywhere in `sheet`: an unreadable sheet is
+ * walked live, and an `@import` is followed into the imported sheet's own
+ * entry, as `matchesDirectionStyleRule` does.
+ */
+function styleSheetDeclaresDirection(sheet: CSSStyleSheet): boolean {
+  const rules = directionRules(sheet);
+  if (rules === null) return true;
+  return rules.some((rule) => {
+    if (rule.type !== 3) return true;
+    const imported: unknown = Reflect.get(rule, 'styleSheet');
+    return imported instanceof CSSStyleSheet && styleSheetDeclaresDirection(imported);
+  });
+}
 
 function withDocumentStyleSheets<T>(styleSheets: unknown[], callback: () => T): T {
   const descriptor = Object.getOwnPropertyDescriptor(document, 'styleSheets');
@@ -220,14 +232,17 @@ describe('caching', () => {
   });
 
   test('caches a positive result even for a sheet containing @import', () => {
-    const importedReads = { reads: 0 };
-    const imported = sheet([styleRule('.imported', 'rtl')], importedReads);
+    // The imported sheet's own rule count is read on each query (that is how a
+    // late-loading import is noticed); its nested rules are not walked again.
+    const nestedReads = { reads: 0 };
+    const imported = sheet([groupRule([styleRule('.imported', 'rtl')], nestedReads)]);
     const target = sheet([importRule(imported)]);
 
     expect(styleSheetDeclaresDirection(target)).toBe(true);
-    const afterFirst = importedReads.reads;
+    const afterFirst = nestedReads.reads;
+    expect(afterFirst).toBeGreaterThan(0);
     for (let i = 0; i < 10; i++) styleSheetDeclaresDirection(target);
-    expect(importedReads.reads).toBe(afterFirst);
+    expect(nestedReads.reads).toBe(afterFirst);
   });
 
   // `replace()`/`replaceSync()` throw on any sheet that is not constructed, so
@@ -318,6 +333,79 @@ describe('matchesDirectionStyleRule integration', () => {
       matchesDirectionStyleRule(element, parentOf),
     );
     expect(matched).toBe(false);
+  });
+
+  // The theme builder imports a 20,421-rule stylesheet that declares `direction`
+  // on 10 rules; a whole-sheet skip cannot help it, so every query walked every
+  // rule (~300ms per menu open). Only branches that lead to a declaration are
+  // walked now.
+  test('a sheet that declares direction somewhere walks only the branches that lead to it', () => {
+    const element = document.createElement('div');
+    element.className = 'not-me';
+    document.body.append(element);
+
+    const unrelatedReads = { reads: 0 };
+    const unrelated = groupRule([styleRule('.a'), styleRule('.b')], unrelatedReads);
+    const target = sheet([styleRule('.someone-else', 'rtl'), unrelated]);
+
+    withDocumentStyleSheets([target], () => {
+      expect(matchesDirectionStyleRule(element, parentOf)).toBe(false);
+      const afterFirst = unrelatedReads.reads;
+      for (let i = 0; i < 50; i++) {
+        expect(matchesDirectionStyleRule(element, parentOf)).toBe(false);
+      }
+      expect(unrelatedReads.reads).toBe(afterFirst);
+    });
+  });
+
+  test('an imported sheet that declares direction somewhere is pruned the same way', () => {
+    const element = document.createElement('div');
+    element.className = 'not-me';
+    document.body.append(element);
+
+    const unrelatedReads = { reads: 0 };
+    const imported = sheet([
+      groupRule([styleRule('.a')], unrelatedReads),
+      styleRule('.someone-else', 'rtl'),
+    ]);
+    Object.defineProperty(imported, 'ownerNode', { configurable: true, value: null });
+    Object.defineProperty(imported, 'ownerRule', { configurable: true, value: {} });
+
+    withDocumentStyleSheets([sheet([importRule(imported)])], () => {
+      expect(matchesDirectionStyleRule(element, parentOf)).toBe(false);
+      const afterFirst = unrelatedReads.reads;
+      for (let i = 0; i < 50; i++) matchesDirectionStyleRule(element, parentOf);
+      expect(unrelatedReads.reads).toBe(afterFirst);
+    });
+  });
+
+  test('a pruned walk still finds a direction rule nested deep in a matching branch', () => {
+    const element = document.createElement('div');
+    element.className = 'rtl-target';
+    document.body.append(element);
+
+    const target = sheet([
+      groupRule([styleRule('.a'), styleRule('.b')]),
+      groupRule([styleRule('.c'), groupRule([styleRule('.rtl-target', 'rtl')])]),
+    ]);
+    withDocumentStyleSheets([target], () => {
+      expect(matchesDirectionStyleRule(element, parentOf)).toBe(true);
+      expect(matchesDirectionStyleRule(element, parentOf)).toBe(true);
+    });
+  });
+
+  test('a constructed sheet whose contents are swapped at the same count is indexed again', () => {
+    const element = document.createElement('div');
+    element.className = 'rtl-target';
+    document.body.append(element);
+
+    const rules: CSSRule[] = [styleRule('.someone-else', 'rtl')];
+    const target = constructedSheet(rules);
+    withDocumentStyleSheets([target], () => {
+      expect(matchesDirectionStyleRule(element, parentOf)).toBe(false);
+      rules[0] = styleRule('.rtl-target', 'rtl');
+      expect(matchesDirectionStyleRule(element, parentOf)).toBe(true);
+    });
   });
 
   // The regression this whole module exists for: a document that declares no

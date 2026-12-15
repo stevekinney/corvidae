@@ -1,69 +1,53 @@
 <script lang="ts">
   /*
-   * The theme builder workbench shell: a persistent toolbar, a category rail, the
-   * catalogue and editor slot, the preview slot, and the checks slot. At 1200px and wider
-   * the preview and checks sit beside the editor; from 768px they sit in a row below it;
-   * below 768px the Edit, Preview, and Checks panes become tab panels that stay mounted
-   * (so the preview iframe keeps its state) and restore their scroll position when shown
-   * again. Theme values never style this chrome: they reach only the preview iframe.
+   * The theme builder workbench. One app bar, any draft notices, then the work itself, arranged
+   * so a person can pick a token, change it, and see the effect without scrolling:
    *
-   * COR-490, COR-489, COR-263, and COR-488 plug in through `state` (the typed store) and
-   * the `editor` and `checks` snippets.
+   * - 1200px and wider: three full-height columns, each scrolling on its own: the token list,
+   *   the preview, and the editor for the selected token.
+   * - 768px through 1199px: the token list beside a column holding the preview above the editor.
+   * - Below 768px: the page scrolls. The preview is a strip pinned to the top (it can expand),
+   *   the token list follows, and choosing a token opens its editor in a sheet from the bottom.
+   *
+   * The checks run for the whole page and open in a drawer from the app bar. The preview iframe
+   * is mounted once and never moves, so it keeps its state across every layout change. Theme
+   * values never style this chrome: they reach only the preview iframe.
    */
-  import { Tabs } from '@lostgradient/cinder';
-  import { onMount, tick, untrack, type Snippet } from 'svelte';
+  import { Drawer } from '@lostgradient/cinder';
+  import { onMount, untrack, type Snippet } from 'svelte';
 
+  import { catalogueRowByPath } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
-  import ThemeChecksPanel from './theme-checks-panel.svelte';
-  import ThemeFoundationsView from './theme-foundations-view.svelte';
+  import ThemeChecksDrawer from './theme-checks-drawer.svelte';
   import ThemeWorkbenchCatalogue from './theme-workbench-catalogue.svelte';
   import ThemeWorkbenchDraftBar from './theme-workbench-draft-bar.svelte';
-  import ThemeWorkbenchLibrary from './theme-workbench-library.svelte';
   import ThemeWorkbenchEditor from './theme-workbench-editor.svelte';
   import { observeLayout, type WorkbenchLayout } from './theme-workbench-layout.ts';
   import ThemeWorkbenchPreview from './theme-workbench-preview.svelte';
-  import ThemeWorkbenchRail from './theme-workbench-rail.svelte';
-  import { ThemeWorkbenchState, type WorkbenchPane } from './theme-workbench-state.svelte.ts';
+  import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
   import ThemeWorkbenchToolbar from './theme-workbench-toolbar.svelte';
 
   type Props = {
     workbench?: ThemeWorkbenchState;
-    /** The selected token's value editor (COR-489, COR-263, COR-488). */
+    /** Replaces the selected token's value editor; tests use it to isolate the shell. */
     editor?: Snippet<[ThemeWorkbenchState]>;
-    /** Accessibility findings (COR-259, COR-487). */
-    checks?: Snippet<[ThemeWorkbenchState]>;
     /** Where the preview iframe loads from; tests point it at a static fixture. */
     previewPath?: string;
     /** The draft, history and storage controller (COR-490); without it the shell is inert. */
     controller?: ThemeBuilderController;
   };
-  let {
-    workbench = new ThemeWorkbenchState(),
-    editor,
-    checks,
-    previewPath,
-    controller,
-  }: Props = $props();
+  let { workbench = new ThemeWorkbenchState(), editor, previewPath, controller }: Props = $props();
 
   let layout = $state<WorkbenchLayout>('desktop');
   let announcement = $state('');
-  let panes: Partial<Record<WorkbenchPane, HTMLElement>> = {};
-
-  const PANE_LABELS: Record<WorkbenchPane, string> = {
-    edit: 'Edit',
-    preview: 'Preview',
-    checks: 'Checks',
-  };
   const compact = $derived(layout === 'mobile');
+  const selected = $derived(catalogueRowByPath(workbench.selectedTokenPath));
 
   onMount(() => {
     announcement = 'Theme builder';
-    const stop = observeLayout(window, (next) => {
+    return observeLayout(window, (next) => {
       layout = next;
     });
-    return () => {
-      stop();
-    };
   });
 
   $effect(() => {
@@ -73,40 +57,9 @@
     return () => active.stop();
   });
 
-  function remember(pane: WorkbenchPane): void {
-    workbench.scrollByPane[pane] = window.scrollY;
-    for (const region of panes[pane]?.querySelectorAll<HTMLElement>('[data-scroll-region]') ?? []) {
-      workbench.scrollByRegion[region.dataset['scrollRegion']!] = region.scrollTop;
-    }
-  }
-
-  async function restore(pane: WorkbenchPane): Promise<void> {
-    await tick();
-    window.scrollTo({ top: workbench.scrollByPane[pane], behavior: 'instant' });
-    for (const region of panes[pane]?.querySelectorAll<HTMLElement>('[data-scroll-region]') ?? []) {
-      region.scrollTop = workbench.scrollByRegion[region.dataset['scrollRegion']!] ?? 0;
-    }
-  }
-
-  function switchPane(next: string): void {
-    const pane = next as WorkbenchPane;
-    if (pane === workbench.pane) return;
-    remember(workbench.pane);
-    workbench.setPane(pane);
-    announcement = `${PANE_LABELS[pane]} tab selected`;
-    void restore(pane);
-  }
-
   function focusHeading(event: MouseEvent): void {
     event.preventDefault();
     document.getElementById('theme-builder-heading')?.focus();
-  }
-
-  function registerPane(node: HTMLElement, name: WorkbenchPane) {
-    panes[name] = node;
-    return () => {
-      delete panes[name];
-    };
   }
 </script>
 
@@ -120,136 +73,96 @@
 
   <ThemeWorkbenchToolbar {workbench} {controller} />
   {#if controller !== undefined}
-    <ThemeWorkbenchLibrary {controller} />
     <ThemeWorkbenchDraftBar {controller} {workbench} />
   {/if}
 
-  {#if compact}
-    <Tabs value={workbench.pane} onValueChange={switchPane}>
-      <Tabs.List label="Workbench sections">
-        {#each Object.entries(PANE_LABELS) as [value, label] (value)}
-          <Tabs.Trigger
-            {value}
-            id={`theme-builder-tab-${value}`}
-            controls={`theme-builder-pane-${value}`}
-          >
-            {label}
-          </Tabs.Trigger>
-        {/each}
-      </Tabs.List>
-    </Tabs>
-  {/if}
-
   <div class="body">
-    <div
-      class="pane pane--edit"
-      id="theme-builder-pane-edit"
-      {@attach (node) => registerPane(node, 'edit')}
-      role={compact ? 'tabpanel' : 'region'}
-      aria-labelledby={compact ? 'theme-builder-tab-edit' : undefined}
-      aria-label={compact ? undefined : 'Edit'}
-      hidden={compact && workbench.pane !== 'edit'}
-    >
-      <ThemeWorkbenchRail {workbench} />
-      <div class="main">
-        <ThemeWorkbenchCatalogue {workbench} {layout} {controller} />
-        {#if controller !== undefined && workbench.groupId === 'foundations'}
-          <ThemeFoundationsView {controller} {workbench} />
-        {/if}
-        <ThemeWorkbenchEditor {workbench} {editor} {controller} />
-      </div>
+    <div class="column column--tokens">
+      <ThemeWorkbenchCatalogue {workbench} {layout} {controller} />
     </div>
-
-    <div class="side">
-      <div
-        class="pane pane--card"
-        id="theme-builder-pane-preview"
-        {@attach (node) => registerPane(node, 'preview')}
-        role={compact ? 'tabpanel' : 'region'}
-        aria-labelledby={compact ? 'theme-builder-tab-preview' : undefined}
-        aria-label={compact ? undefined : 'Preview'}
-        hidden={compact && workbench.pane !== 'preview'}
-      >
-        <ThemeWorkbenchPreview {workbench} {previewPath} />
+    <div class="stack">
+      <div class="column column--preview">
+        <ThemeWorkbenchPreview {workbench} {layout} {previewPath} />
       </div>
-      <div
-        class="pane pane--card"
-        id="theme-builder-pane-checks"
-        {@attach (node) => registerPane(node, 'checks')}
-        role={compact ? 'tabpanel' : 'region'}
-        aria-labelledby={compact ? 'theme-builder-tab-checks' : undefined}
-        aria-label={compact ? undefined : 'Checks'}
-        hidden={compact && workbench.pane !== 'checks'}
-      >
-        <section aria-labelledby="checks-heading" class="checks">
-          <h2 id="checks-heading">Checks</h2>
-          {#if checks !== undefined}
-            {@render checks(workbench)}
-          {:else if controller !== undefined}
-            <ThemeChecksPanel {workbench} {controller} />
-          {:else}
-            <p class="muted">
-              {workbench.findingsCount === 0
-                ? 'No findings. Checks run once a theme is open.'
-                : `${workbench.findingsCount} findings.`}
-            </p>
-          {/if}
-        </section>
-      </div>
+      {#if !compact}
+        <div class="column column--editor" data-scroll-region="editor">
+          <ThemeWorkbenchEditor {workbench} {editor} {controller} />
+        </div>
+      {/if}
     </div>
   </div>
+
+  {#if compact}
+    <Drawer
+      bind:open={() => workbench.editorSheetOpen, (next) => (workbench.editorSheetOpen = next)}
+      bind:detent={
+        () => workbench.editorSheetDetent,
+        (next) => (workbench.editorSheetDetent = next ?? 'medium')
+      }
+      detents={['peek', 'medium', 'large']}
+      title={workbench.paletteOpen ? 'Palette' : (selected?.name ?? 'Edit token')}
+      placement="bottom"
+      modal={false}
+    >
+      <ThemeWorkbenchEditor {workbench} {editor} {controller} inSheet />
+    </Drawer>
+  {/if}
+
+  {#if controller !== undefined}
+    <ThemeChecksDrawer {workbench} {controller} />
+  {/if}
 </div>
 
 <style>
   .workbench {
     display: grid;
-    gap: 16px;
+    grid-template-rows: auto auto minmax(0, 1fr);
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
-    padding: 16px;
+    min-height: 100dvh;
     color: var(--cinder-text-default);
+    background: var(--cinder-surface-canvas);
   }
   .workbench > :global(*) {
     min-width: 0;
   }
   .body,
-  .side,
-  .pane--edit,
-  .main {
+  .stack {
     display: grid;
-    gap: 16px;
-    min-width: 0;
-  }
-  .body,
-  .pane--edit {
     grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
   }
-  .main {
-    align-content: start;
+  .column {
+    min-width: 0;
+    min-height: 0;
   }
-  .pane[hidden] {
-    display: none;
-  }
-  .pane--card {
-    padding: 12px;
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-lg);
+  .column--tokens {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     background: var(--cinder-surface-raised);
   }
-  .checks {
-    display: grid;
-    gap: 8px;
+  .column--editor {
+    background: var(--cinder-surface-raised);
   }
-  h2 {
-    margin: 0;
-    font-size: var(--cinder-text-md);
-    font-weight: var(--cinder-font-semibold);
+  /*
+   * Below 768px the page scrolls and the preview strip comes first, pinned to the top. The stack
+   * steps aside so the strip's sticky containing block is the whole body, not its own wrapper.
+   */
+  .stack {
+    display: contents;
   }
-  .muted {
-    margin: 0;
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
+  .column--preview {
+    order: -1;
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    /*
+     * The strip changes height when it expands. Anchoring on it would scroll the page by that
+     * change and lose the person's place when it shrinks again, so anchor on the token list.
+     */
+    overflow-anchor: none;
   }
   .skip-link {
     position: absolute;
@@ -274,27 +187,44 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /* 768px through 1199px: a 176px rail beside the main region; preview and checks in a row below. */
+  /* The body becomes the screen: every column scrolls on its own and the page does not. */
   @media (min-width: 768px) {
-    .pane--edit {
-      grid-template-columns: 176px minmax(0, 1fr);
+    .workbench {
+      height: 100dvh;
+      min-height: 0;
+      /* Clip, not hide: a hidden box is still a scroll container that scrollIntoView can move. */
+      overflow: clip;
     }
-    .side {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: start;
+    .body {
+      grid-template-columns: 280px minmax(0, 1fr);
+    }
+    .column--tokens {
+      border-inline-end: 1px solid var(--cinder-border);
+      overflow: clip;
+    }
+    .column--preview {
+      order: 0;
+      position: static;
+    }
+    .stack {
+      display: grid;
+      grid-template-rows: minmax(18rem, 48%) minmax(0, 1fr);
+    }
+    .column--editor {
+      overflow: auto;
+      border-block-start: 1px solid var(--cinder-border);
     }
   }
-  /* 1200px and wider: a 208px rail, a flexible editor, and a 360px preview and checks column. */
   @media (min-width: 1200px) {
     .body {
-      grid-template-columns: minmax(0, 1fr) 360px;
-      align-items: start;
+      grid-template-columns: 300px minmax(0, 1fr) 380px;
     }
-    .pane--edit {
-      grid-template-columns: 208px minmax(0, 1fr);
+    .stack {
+      display: contents;
     }
-    .side {
-      grid-template-columns: minmax(0, 1fr);
+    .column--editor {
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--cinder-border);
     }
   }
 </style>

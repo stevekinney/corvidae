@@ -29,6 +29,10 @@
     const backgroundEvaluator = createWorkerEvaluator(newWorker);
     installThemeEvaluator(backgroundEvaluator);
     workbench.setFilters(filtersFromSearch(window.location.search));
+    // The preview starts in the page's own appearance; its Light and Dark control changes it after.
+    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+      workbench.setContext({ colorMode: 'dark', motion: 'default' });
+    }
     controller = new ThemeBuilderController({
       workbench,
       evaluator,

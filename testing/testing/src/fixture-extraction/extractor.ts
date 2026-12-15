@@ -8,7 +8,14 @@ export async function extractFixtures(componentsRoot: string): Promise<FixtureEx
   const glob = new Bun.Glob('**/*-fixtures.ts');
   const entries: FixtureExtractResult['entries'] = [];
   const violations: string[] = [];
+  // A directory scan lists files in filesystem order, which differs between machines and
+  // containers. Playwright deals the sweep's tests to shards by position, so every container
+  // must see the manifest in one order (COR-3146).
+  const relativePaths: string[] = [];
   for await (const relativePath of glob.scan({ cwd: componentsRoot })) {
+    relativePaths.push(relativePath);
+  }
+  for (const relativePath of relativePaths.toSorted()) {
     const result = await loadFixtureFile(join(componentsRoot, relativePath));
     if (result.kind === 'entry') entries.push(result.entry);
     else if (result.kind === 'violations') violations.push(...result.violations);

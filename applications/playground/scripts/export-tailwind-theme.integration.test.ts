@@ -11,13 +11,22 @@ import { planExports } from '../src/shell-app/theme-export-plan.ts';
 import { takeExportSnapshot } from '../src/shell-app/theme-export-snapshot.ts';
 import { createRuntimeEvaluator } from '../src/shell-app/theme-runtime-evaluator.ts';
 
-const edit = applyEdit(createDraft(createEnvelope('parity', 'CLI parity', cinderThemeBase())), {
+const radius = applyEdit(createDraft(createEnvelope('parity', 'CLI parity', cinderThemeBase())), {
   kind: 'set-override',
   scope: 'dark',
   path: 'radius.medium',
   node: { $type: 'dimension', $value: { value: 19, unit: 'px' } },
 });
-if (!edit.ok || !edit.changed) throw new Error('The test theme edit was rejected.');
+if (!radius.ok || !radius.changed) throw new Error('The test theme edit was rejected.');
+// Advisories never hold an export, so the theme needs a needs-review finding to be withheld: a
+// translucent page surface has no known backdrop, and every pairing on it needs review.
+const edit = applyEdit(radius.draft, {
+  kind: 'set-override',
+  scope: 'light',
+  path: 'surface.base',
+  node: { $type: 'color', $value: { colorSpace: 'oklch', components: [1, 0, 0], alpha: 0.5 } },
+});
+if (!edit.ok || !edit.changed) throw new Error('The translucent surface edit was rejected.');
 
 const snapshot = await takeExportSnapshot(edit.draft, createRuntimeEvaluator());
 const expected = planExports(snapshot, true).artifacts.find(({ kind }) => kind === 'tailwind');

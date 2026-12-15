@@ -1,43 +1,25 @@
 <script lang="ts">
   /*
-   * The persistent toolbar: theme name, the concrete context (color mode and motion),
-   * the Import and Export actions, and the status area (save state, findings, preview
-   * revision). It stays visible on every pane.
+   * The app bar: the one row of chrome above the workbench. On the start side, the way back to
+   * the component docs, the page heading and the theme menu (which names the open theme). On the
+   * end side, undo and redo, the save state, the checks button (with the number of outstanding
+   * findings), and Import and Export. Export is the page's one primary action.
    */
-  import { Button, Callout, Select } from '@lostgradient/cinder';
+  import { Badge, Button } from '@lostgradient/cinder';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import Redo2 from '@lucide/svelte/icons/redo-2';
+  import Undo2 from '@lucide/svelte/icons/undo-2';
 
-  import {
-    THEME_PREVIEW_COLOR_MODES,
-    THEME_PREVIEW_MOTIONS,
-    type ThemePreviewColorMode,
-    type ThemePreviewMotion,
-  } from './theme-preview-message.ts';
-  import type { ExportReadiness } from './theme-check-types.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import type { ExportReadiness } from './theme-check-types.ts';
   import ThemeInterchange from './theme-interchange.svelte';
+  import ThemeWorkbenchLibrary from './theme-workbench-library.svelte';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
   type Props = { workbench: ThemeWorkbenchState; controller?: ThemeBuilderController | undefined };
   let { workbench, controller }: Props = $props();
 
-  const COLOR_MODE_LABELS: Record<ThemePreviewColorMode, string> = {
-    light: 'Light',
-    dark: 'Dark',
-  };
-  const MOTION_LABELS: Record<ThemePreviewMotion, string> = {
-    default: 'Default motion',
-    reduced: 'Reduced motion',
-    'forced-reduced-motion': 'Forced reduced motion',
-  };
-  const colorModeOptions = THEME_PREVIEW_COLOR_MODES.map((value) => ({
-    value,
-    label: COLOR_MODE_LABELS[value],
-  }));
-  const motionOptions = THEME_PREVIEW_MOTIONS.map((value) => ({
-    value,
-    label: MOTION_LABELS[value],
-  }));
-
+  /** What the checks button says about exporting the checked revision. */
   const READINESS_LABELS: Record<ExportReadiness, string> = {
     checking: 'Checks running',
     stale: 'Checks out of date',
@@ -47,143 +29,212 @@
     ready: 'No blocking findings in the checked scenes',
   };
 
-  const findingsLabel = $derived(
-    `${workbench.findingsCount} ${workbench.findingsCount === 1 ? 'finding' : 'findings'}`,
-  );
+  const issues = $derived(workbench.findingsCount);
+  const exportBlocked = $derived(workbench.exportReadiness.startsWith('blocked'));
+
+  /*
+   * An undo, redo or reset shows beside the save state for a few seconds, since it can change
+   * values the author is not looking at. Assistive technology already hears it from the page's
+   * announcer, so this copy is visual only.
+   */
+  const NOTICE_MILLISECONDS = 4000;
+  let notice = $state<string | null>(null);
+  $effect(() => {
+    const latest = controller?.historyNotice ?? null;
+    if (latest === null) return;
+    notice = latest.text;
+    const timer = setTimeout(() => (notice = null), NOTICE_MILLISECONDS);
+    return () => clearTimeout(timer);
+  });
 </script>
 
-<header class="toolbar" aria-label="Theme builder toolbar">
-  <div class="toolbar__title">
+<header class="app-bar" aria-label="Theme builder toolbar">
+  <div class="app-bar__start">
+    <Button
+      variant="ghost"
+      size="sm"
+      href="/"
+      aria-label="Back to the Cinder components"
+      data-testid="back-to-components"
+    >
+      <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+      <span class="app-bar__back-text">Components</span>
+    </Button>
     <h1 id="theme-builder-heading" tabindex="-1">Theme builder</h1>
-    <p class="toolbar__theme">
-      <span class="toolbar__label">Theme</span>
-      <span data-testid="theme-name">{workbench.themeName}</span>
-    </p>
-  </div>
-
-  <div class="toolbar__controls" role="group" aria-label="Preview context">
-    <div class="toolbar__field">
-      <Select
-        id="theme-builder-color-mode"
-        label="Color mode"
-        options={colorModeOptions}
-        value={workbench.requestedContext.colorMode}
-        onchange={(event) =>
-          workbench.setContext({
-            colorMode: event.currentTarget.value as ThemePreviewColorMode,
-            motion: workbench.requestedContext.motion,
-          })}
-      />
-    </div>
-    <div class="toolbar__field">
-      <Select
-        id="theme-builder-motion"
-        label="Motion"
-        options={motionOptions}
-        value={workbench.requestedContext.motion}
-        onchange={(event) =>
-          workbench.setContext({
-            colorMode: workbench.requestedContext.colorMode,
-            motion: event.currentTarget.value as ThemePreviewMotion,
-          })}
-      />
-    </div>
     {#if controller !== undefined}
-      <ThemeInterchange {controller} />
+      <ThemeWorkbenchLibrary {controller} {workbench} />
     {:else}
-      <Button label="Export" variant="secondary" disabled />
+      <span class="app-bar__theme" data-testid="theme-name">{workbench.themeName}</span>
     {/if}
   </div>
 
-  <ul class="toolbar__status" aria-label="Draft status" data-testid="workbench-status">
-    <li data-testid="save-state">
-      {workbench.saveStatus === 'saved' ? 'Saved locally' : 'Unsaved locally'}
-    </li>
-    <li data-testid="findings-count">{findingsLabel}</li>
-    <li data-testid="export-readiness" data-readiness={workbench.exportReadiness}>
+  <div class="app-bar__end">
+    {#if controller !== undefined}
+      <div class="app-bar__history" role="group" aria-label="History">
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label="Undo"
+          title={controller.undoLabel === null ? 'Undo' : `Undo ${controller.undoLabel}`}
+          disabled={!controller.canUndo}
+          onclick={() => void controller.undo()}
+        >
+          <Undo2 size={16} strokeWidth={1.75} aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label="Redo"
+          title={controller.redoLabel === null ? 'Redo' : `Redo ${controller.redoLabel}`}
+          disabled={!controller.canRedo}
+          onclick={() => void controller.redo()}
+        >
+          <Redo2 size={16} strokeWidth={1.75} aria-hidden="true" />
+        </Button>
+      </div>
+    {/if}
+    <span
+      class="app-bar__save"
+      data-testid="save-state"
+      data-state={workbench.saveStatus}
+      role="status"
+    >
+      {workbench.saveStatus === 'saved' ? 'Saved' : 'Not saved'}<span class="app-bar__save-detail"
+        >&nbsp;locally</span
+      >
+    </span>
+    {#if notice !== null}
+      <span class="app-bar__notice" aria-hidden="true" data-testid="history-notice">{notice}</span>
+    {/if}
+    {#if exportBlocked}
+      <!-- Visible beside the count, not only in its tooltip; the readiness below is read aloud. -->
+      <span class="app-bar__blocked" aria-hidden="true" data-testid="export-blocked">
+        Export blocked
+      </span>
+    {/if}
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-haspopup="dialog"
+      aria-expanded={workbench.checksOpen}
+      aria-describedby="theme-builder-readiness"
+      onclick={() => (workbench.checksOpen = !workbench.checksOpen)}
+      title={READINESS_LABELS[workbench.exportReadiness]}
+      data-testid="open-checks"
+    >
+      Checks
+      {#if issues > 0}
+        <Badge variant={exportBlocked ? 'danger' : 'warning'} size="xs" data-testid="findings-count"
+          >{issues}<span class="sr-only">&nbsp;{issues === 1 ? 'issue' : 'issues'}</span></Badge
+        >
+      {/if}
+    </Button>
+    <span
+      class="sr-only"
+      id="theme-builder-readiness"
+      data-testid="export-readiness"
+      data-readiness={workbench.exportReadiness}
+    >
       {READINESS_LABELS[workbench.exportReadiness]}
-    </li>
-    <li data-testid="preview-revision">
-      Preview revision {workbench.revision}{workbench.previewIsStale ? ' (updating)' : ''}
-    </li>
-  </ul>
-
-  {#if workbench.storageNotice?.notice}
-    <div class="toolbar__notice" data-testid="storage-notice">
-      <Callout variant="warning" title="Unsaved locally">
-        {workbench.storageNotice.notice}
-      </Callout>
-    </div>
-  {/if}
+    </span>
+    {#if controller !== undefined}
+      <ThemeInterchange {controller} onReviewChecks={() => (workbench.checksOpen = true)} />
+    {:else}
+      <Button label="Export" variant="primary" size="sm" disabled />
+    {/if}
+  </div>
 </header>
 
 <style>
-  .toolbar {
+  .app-bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px 16px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    min-width: 0;
+    padding: 8px 16px;
+    border-block-end: 1px solid var(--cinder-border);
+    background: var(--cinder-surface-raised);
+  }
+  .app-bar__start,
+  .app-bar__end,
+  .app-bar__history {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
   }
-  .toolbar__title {
-    flex: 1 1 14rem;
-    min-width: 0;
+  .app-bar__start {
+    flex: 1 1 auto;
+  }
+  .app-bar__end {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .app-bar__history {
+    gap: 2px;
   }
   h1 {
     margin: 0;
-    font-size: var(--cinder-text-xl);
+    font-size: var(--cinder-text-md);
     font-weight: var(--cinder-font-semibold);
+    white-space: nowrap;
   }
   h1:focus {
     outline: none;
   }
-  .toolbar__theme {
-    margin: 0;
+  .app-bar__theme,
+  .app-bar__save {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
-    overflow-wrap: anywhere;
+    white-space: nowrap;
   }
-  .toolbar__label {
-    margin-inline-end: 0.5ch;
+  .app-bar__notice {
+    overflow: hidden;
+    max-width: 22rem;
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .toolbar__controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px;
-    min-width: 0;
+  .app-bar__blocked {
+    color: var(--cinder-status-danger-text, var(--cinder-text-default));
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    white-space: nowrap;
   }
-  .toolbar__field {
-    flex: 1 1 10rem;
-    max-width: 14rem;
-    min-width: 0;
-  }
-  .toolbar__status {
-    display: flex;
-    flex-wrap: wrap;
-    flex: 1 1 100%;
-    gap: 4px 16px;
-    margin: 0;
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
     padding: 0;
-    list-style: none;
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  .toolbar__notice {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
+  /* A phone keeps the start side on one line and moves the actions to a second row. */
   @media (max-width: 767.98px) {
-    .toolbar__controls {
-      width: 100%;
+    .app-bar {
+      padding: 8px 12px;
     }
-    .toolbar__field {
-      max-width: none;
+    .app-bar__end {
+      flex: 1 1 100%;
+      flex-wrap: nowrap;
+      gap: 4px;
+      justify-content: space-between;
     }
-  }
-  @media (max-width: 479.98px) {
-    .toolbar__field {
-      flex-basis: 100%;
+    .app-bar__save-detail,
+    .app-bar__blocked,
+    .app-bar__back-text {
+      display: none;
+    }
+    .app-bar__notice {
+      flex: 1 1 0;
+      min-width: 0;
     }
   }
 </style>

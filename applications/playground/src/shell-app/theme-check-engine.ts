@@ -318,11 +318,6 @@ export function isReportCurrent(
   );
 }
 
-/** Findings that block or hold a passing report: not advisories. */
-export function outstandingCount(counts: ReportCounts): number {
-  return counts['invalid-source'] + counts['accessibility-error'] + counts['needs-review'];
-}
-
 /**
  * Export readiness. Accessibility errors block the normal export, Needs review blocks a
  * passing report, advisories never change it, and a stale or missing report is never ready.

@@ -48,7 +48,7 @@ An unexpected server failure answers 500 with a message that carries no detail. 
 
 ## Cloudflare Workers
 
-Build the application before bundling a Worker, then make the Worker entry import the build-output modules. The entry constructs `createApplication` with the generated `manifest` and `registry`, and passes `fetchAssetSource(env.ASSETS)` for the Worker static-assets binding. It can also pass `env` as `platform`, mount Fetch services, and export Durable Object classes normally:
+Build the application with `runtime: "workers"` before bundling a Worker, then make the Worker entry import the build-output modules. That runtime resolves packages to their Workers builds (the `workerd` and `worker` export conditions); the default, `"bun"`, suits Bun or Node through a Fetch host. The entry constructs `createApplication` with the generated `manifest` and `registry`, and passes `fetchAssetSource(env.ASSETS)` for the Worker static-assets binding. It can also pass `env` as `platform`, mount Fetch services, and export Durable Object classes normally:
 
 ```ts
 import {
@@ -84,7 +84,7 @@ bun add --dev wrangler
 bunx velveteen dev
 ```
 
-The Worker is the one your Wrangler configuration names. `main` points at your own entry, written as in [Package a Worker for Wrangler](#package-a-worker-for-wrangler): it imports `./velveteen-manifest.js` and `./velveteen-registry.js`, which the command supplies, and exports any Durable Object classes. Bindings, `vars`, `.dev.vars` and migrations are Wrangler's, and its state stays in `.wrangler/state`, so Durable Objects keep their data across rebuilds and restarts. The configuration needs an assets binding, with no directory:
+Server code always runs in Wrangler's workerd, so the command builds it with `runtime: "workers"`: a package resolves to its Workers build. The Worker is the one your Wrangler configuration names. `main` points at your own entry, written as in [Package a Worker for Wrangler](#package-a-worker-for-wrangler): it imports `./velveteen-manifest.js` and `./velveteen-registry.js`, which the command supplies, and exports any Durable Object classes. Bindings, `vars`, `.dev.vars` and migrations are Wrangler's, and its state stays in `.wrangler/state`, so Durable Objects keep their data across rebuilds and restarts. The configuration needs an assets binding, with no directory:
 
 ```jsonc
 // wrangler.jsonc
@@ -236,6 +236,7 @@ const generation = await buildProduction({
   routesDirectory: join(project, "routes"),
   staticDirectory: join(project, "static"),
   outputDirectory: join(project, "output"),
+  runtime: "workers",
 });
 
 const entry = join(generation.directory, "worker.ts");
@@ -246,6 +247,7 @@ const bundle = await Bun.build({
   outdir: join(artifact, "worker"),
   target: "node",
   format: "esm",
+  conditions: ["workerd", "worker"],
   external: ["node:*", "cloudflare:*"],
 });
 if (!bundle.success) throw new Error(bundle.logs.join("\n"));

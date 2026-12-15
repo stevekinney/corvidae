@@ -8,8 +8,10 @@
  * lightness; for each lightness the largest passing chroma on the shared 101-step grid
  * (`chromaGrid`, `originalChroma * j / 100`, `j = 100 … 0`) is taken, where "passing" means
  * every target RGB channel is in `[0, 1]` (no clipping) and EVERY affected known pairing
- * still passes after the candidate is composited. Candidates order by smallest absolute
- * lightness change, then smallest chroma reduction, then lower lightness.
+ * still passes after the candidate is composited. Candidates order by smallest chroma
+ * reduction, then smallest absolute lightness change, then lower lightness: a fix keeps the
+ * color and moves its lightness, so accent text stays green and gets darker rather than
+ * turning gray at almost the same lightness (owner decision, 2026-12-15).
  *
  * Culori (through `theme-chroma-grid.ts` and the shared runtime) is the only color engine.
  */
@@ -22,6 +24,7 @@ import {
 } from '@lostgradient/cinder/tokens/runtime';
 
 import {
+  CHROMA_GRID_STEPS,
   CHROMA_GRID_VERSION,
   inOutputGamut,
   largestPassingChroma,
@@ -29,7 +32,7 @@ import {
 } from './theme-chroma-grid.ts';
 
 /** Recorded in every proposal and report; a change to the search invalidates them. */
-export const REMEDIATION_ALGORITHM_VERSION = `foreground-oklch-remediation/1+${CHROMA_GRID_VERSION}`;
+export const REMEDIATION_ALGORITHM_VERSION = `foreground-oklch-remediation/2+${CHROMA_GRID_VERSION}`;
 
 export const LIGHTNESS_STEPS = 1000;
 
@@ -310,20 +313,24 @@ export function searchForeground(input: SearchInput): SearchResult {
   let best: { l: number; c: number; step: number; delta: number } | null = null;
   for (const l of lightnessOrder(original.l)) {
     const delta = Math.round(Math.abs(l - original.l) * 1e9);
-    // A larger |ΔL| can never beat a candidate found at a smaller one.
-    if (best !== null && delta > best.delta) break;
+    // The color is kept before the lightness: once a candidate keeps the full chroma, nothing
+    // at a larger |ΔL| can beat it.
+    if (best !== null && best.step === CHROMA_GRID_STEPS && delta > best.delta) break;
+    // Only a larger grid step than the best so far can win, so smaller chromas are not measured.
+    const floor = best === null ? -1 : (original.c * best.step) / CHROMA_GRID_STEPS + 1e-12;
     const found = largestPassingChroma(l, original.h, original.c, input.gamut, (color) => {
+      if (color.c <= floor) return false;
       if (!inOutputGamut({ l: round(color.l, 5), c: round(color.c, 5), h: color.h }, input.gamut)) {
         return false;
       }
       return evaluateCandidate(input, plan, roundedCandidate(color.l, color.c, original), null);
     });
     if (found === null) continue;
-    const better =
-      best === null ||
-      found.step > best.step ||
-      (found.step === best.step && delta === best.delta && l < best.l);
-    if (better) best = { l, c: found.chroma, step: found.step, delta };
+    // Lightness order already puts the smaller |ΔL|, then the lower lightness, first, so at an
+    // equal grid step the first candidate found is the one kept.
+    if (best === null || found.step > best.step) {
+      best = { l, c: found.chroma, step: found.step, delta };
+    }
   }
   if (best === null) {
     const points = probePoints(input, original);

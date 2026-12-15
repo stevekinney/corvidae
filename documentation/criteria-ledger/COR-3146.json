@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3146",
+  "branch": "cor-3146",
+  "checkedAt": "b0b36b4687bb5a622b8f653c2dde97a8e25e1a33",
+  "briefVersion": "080ca544915e",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "extractFixtures listed fixture files in filesystem order, so each shard container built the manifest and Playwright sweep in a different order; --shard partitions by position, so tests ran in two shards (41 duplicated in run 49601484552 replica a, 24 banner tests in shards 3 and 4)."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "testing/testing/src/fixture-extraction/manifest.test.ts 'extraction order' failed before the sort and passes after."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "visual-diff run 49606532408 on b0b36b4 with banner,button: success; before/Merge and after/Merge success."
+    }
+  ]
+}

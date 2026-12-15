@@ -1,7 +1,7 @@
 /**
  * The token catalogue, built from the runtime's authoring catalogue: one row per public
  * token, grouped Foundations, then Semantic, then Components, then Source. The shell reads
- * `catalogueRows`, `rowsInGroup`, `filterRows`, `filterRowsBy`, `firstFoundationPath`, and
+ * `catalogueRows`, `rowsInGroup`, `filterRows`, `filterRowsBy`, `startingSelection`, and
  * `catalogueRowByPath`; every count here is derived from the runtime's data, never hardcoded.
  *
  * Values are not part of a row: Shipped and Draft values depend on the active context and
@@ -17,7 +17,7 @@ import {
 
 export const CATALOGUE_GROUPS = [
   { id: 'foundations', label: 'Foundations' },
-  { id: 'semantic', label: 'Semantic' },
+  { id: 'semantic', label: 'Colors' },
   { id: 'components', label: 'Components' },
   { id: 'source', label: 'Source' },
 ] as const;
@@ -54,8 +54,17 @@ function groupOf(record: AuthoringRecord): CatalogueGroupId {
   return record.category === 'color' ? 'semantic' : 'foundations';
 }
 
+/** A hyphen between two digits is a decimal step (`space.0-5` is the 0.5 step), not a word break. */
+function readable(text: string): string {
+  return text
+    .replaceAll(/(\d)-(\d)/g, '$1\u0000$2')
+    .replaceAll('.', ' ')
+    .replaceAll('-', ' ')
+    .replaceAll('\u0000', '.');
+}
+
 function friendlyName(path: string): string {
-  const words = path.replaceAll('.', ' ').replaceAll('-', ' ');
+  const words = readable(path);
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -79,20 +88,77 @@ function rowOf(record: AuthoringRecord): CatalogueRow {
   };
 }
 
-/** Every public token as a catalogue row, in the authoring catalogue's stable order. */
-export const catalogueRows: readonly CatalogueRow[] = AUTHORING_CATALOGUE.records.map(rowOf);
+/** The numeric step a CSS property ends in: `--cinder-space-0-5` is 0.5, `--cinder-space-1` is 1. */
+function stepOf(cssProperty: string): number | undefined {
+  const match = /-(\d+)(?:-(\d+))?$/.exec(cssProperty);
+  if (match === null) return undefined;
+  return Number(match[2] === undefined ? match[1] : `${match[1]}.${match[2]}`);
+}
+
+/**
+ * Put each scale's members in step order, in the slots the scale already holds. The corpus
+ * names the 1 step `space.one` (an integer key would reorder the JSON object), so source order
+ * lists it after `space.32`. A scale whose steps are words (radius) keeps source order.
+ */
+function inStepOrder(records: readonly AuthoringRecord[]): AuthoringRecord[] {
+  const ordered = [...records];
+  const byScale = new Map<string, number[]>();
+  ordered.forEach((record, index) => {
+    if (record.scale === undefined) return;
+    byScale.set(record.scale, [...(byScale.get(record.scale) ?? []), index]);
+  });
+  for (const slots of byScale.values()) {
+    const members = slots.map((slot) => records[slot]!);
+    const steps = members.map((record) => stepOf(record.cssProperty));
+    if (steps.some((step) => step === undefined)) continue;
+    const sorted = members
+      .map((record, index) => ({ record, step: steps[index]! }))
+      .toSorted((left, right) => left.step - right.step);
+    slots.forEach((slot, index) => (ordered[slot] = sorted[index]!.record));
+  }
+  return ordered;
+}
+
+/** Every public token as a catalogue row: the authoring catalogue's order, scales in step order. */
+export const catalogueRows: readonly CatalogueRow[] = inStepOrder(AUTHORING_CATALOGUE.records).map(
+  rowOf,
+);
 
 export function rowsInGroup(group: CatalogueGroupId): readonly CatalogueRow[] {
   return catalogueRows.filter((row) => row.group === group);
 }
 
-/** Case-insensitive match over the friendly label, path, CSS property, type, and component. */
+/**
+ * Words people search for that the token names do not use, and the term the names use instead:
+ * Cinder calls the brand color the accent and corner rounding the radius.
+ */
+const SEARCH_SYNONYMS: Readonly<Record<string, string>> = {
+  brand: 'accent',
+  primary: 'accent',
+  corner: 'radius',
+  corners: 'radius',
+  rounding: 'radius',
+  roundness: 'radius',
+  rounded: 'radius',
+  typeface: 'font',
+  margin: 'space',
+  padding: 'space',
+  spacing: 'space',
+};
+
+/**
+ * Case-insensitive match over the friendly label, path, CSS property, type, and component. A
+ * word Cinder names differently (`brand`, `corner`) also matches the term it uses.
+ */
 export function filterRows(rows: readonly CatalogueRow[], query: string): readonly CatalogueRow[] {
   const needle = query.trim().toLowerCase();
   if (needle === '') return rows;
+  const needles = Object.hasOwn(SEARCH_SYNONYMS, needle)
+    ? [needle, SEARCH_SYNONYMS[needle]!]
+    : [needle];
   return rows.filter((row) =>
     [row.name, row.path, row.cssProperty, row.type, row.component ?? ''].some((field) =>
-      field.toLowerCase().includes(needle),
+      needles.some((candidate) => field.toLowerCase().includes(candidate)),
     ),
   );
 }
@@ -143,9 +209,61 @@ export function filterRowsBy(
   );
 }
 
-/** The initial editor selection: the first foundation token in source order. */
-export function firstFoundationPath(): string | null {
+/** The first foundation token in source order: the last fallback for the starting selection. */
+function firstFoundationPath(): string | null {
   return rowsInGroup('foundations')[0]?.path ?? null;
+}
+
+/** The token the builder opens on: the accent, the color most themes change first. */
+const STARTING_TOKEN_PATH = 'accent.solid';
+
+/** The starting token's group and path, falling back to the first color, then the first token. */
+export function startingSelection(): { group: CatalogueGroupId; path: string | null } {
+  const start = catalogueRowByPath(STARTING_TOKEN_PATH) ?? rowsInGroup('semantic')[0];
+  if (start !== undefined) return { group: start.group, path: start.path };
+  return { group: 'foundations', path: firstFoundationPath() };
+}
+
+type CatalogueSectionRow = {
+  row: CatalogueRow;
+  /** The row's name inside its section: the path after the section's own segment. */
+  label: string;
+};
+
+export type CatalogueSection = {
+  id: string;
+  label: string;
+  rows: readonly CatalogueSectionRow[];
+};
+
+/**
+ * Split rows into the sections the token list shows: by component for component tokens, by
+ * first path segment otherwise. Sections keep catalogue order. Inside a section, steps whose
+ * label is a number come first in numeric order (so `0.5` sits between `0` and `1`), then the
+ * rest in catalogue order.
+ */
+export function sectionsOf(rows: readonly CatalogueRow[]): readonly CatalogueSection[] {
+  const sections = new Map<string, CatalogueSectionRow[]>();
+  for (const row of rows) {
+    const id = row.component ?? row.path.split('.')[0]!;
+    const rest = row.path.startsWith(`${id}.`) ? row.path.slice(id.length + 1) : row.path;
+    const label = rest.replaceAll(/(\d)-(\d)/g, '$1.$2');
+    const list = sections.get(id) ?? [];
+    list.push({ row, label });
+    sections.set(id, list);
+  }
+  return [...sections].map(([id, list]) => {
+    const numeric = list
+      .filter((entry) => /^\d+(\.\d+)?$/.test(entry.label))
+      .toSorted((a, b) => Number(a.label) - Number(b.label));
+    const other = list.filter((entry) => !numeric.includes(entry));
+    const words = readable(id);
+    return {
+      id,
+      label: words.charAt(0).toUpperCase() + words.slice(1),
+      rows: [...numeric, ...other],
+    };
+  });
 }
 
 export function catalogueRowByPath(path: string | null): CatalogueRow | undefined {

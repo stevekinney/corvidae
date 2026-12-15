@@ -14,7 +14,7 @@ import {
   type ActiveScope,
 } from './text-direction-scope.ts';
 import { resolveNestedSelector } from './text-direction-selectors.ts';
-import { styleSheetDeclaresDirection } from './text-direction-sheet-index.ts';
+import { directionChildren, directionRules } from './text-direction-sheet-index.ts';
 export type { ScopeRoot } from './text-direction-css-primitives.ts';
 export { hasScopePseudoClass, replaceScopePseudoClass } from './text-direction-scope-pseudo.ts';
 
@@ -26,17 +26,12 @@ export function matchesDirectionStyleRule(
   const styleSheets = collectDirectionStyleSheets(element);
   for (const [sheet, fallbackRoot] of styleSheets) {
     if (!isActiveStyleSheet(sheet)) continue;
-    // A sheet that declares `direction` nowhere in its rule tree cannot produce
-    // a match — the only `true` below requires `rule.style.direction` — so skip
-    // it before resolving nested selectors, `@scope` roots, or container
-    // conditions. Cached per sheet; see text-direction-sheet-index.ts.
-    if (!styleSheetDeclaresDirection(sheet)) continue;
-    let rules: CSSRuleList;
-    try {
-      rules = sheet.cssRules;
-    } catch {
-      continue;
-    }
+    // Only a branch that declares `direction` can produce a match — the only
+    // `true` below requires `rule.style.direction` — so walk the indexed rules
+    // that lead to one, before resolving nested selectors, `@scope` roots, or
+    // container conditions. Cached per sheet; see text-direction-sheet-index.ts.
+    const rules = sheetRules(sheet);
+    if (rules === null || rules.length === 0) continue;
     if (
       matchesDirectionStyleRuleList(
         element,
@@ -49,6 +44,25 @@ export function matchesDirectionStyleRule(
       return true;
   }
   return false;
+}
+
+/** The indexed rules of a sheet, or its live rules when it could not be indexed. */
+function sheetRules(sheet: CSSStyleSheet): readonly CSSRule[] | CSSRuleList | null {
+  const indexed = directionRules(sheet);
+  if (indexed !== null) return indexed;
+  try {
+    return sheet.cssRules;
+  } catch {
+    // Cross-origin sheets may deny CSSOM access.
+    return null;
+  }
+}
+
+/** The indexed nested rules of a rule, or its live nested rules when the index never read them. */
+function nestedRulesOf(
+  rule: CSSRule,
+): readonly CSSRule[] | CSSRuleList | Iterable<CSSRule> | undefined {
+  return directionChildren(rule) ?? readNestedCssRules(rule);
 }
 
 // A disabled stylesheet, or one whose sheet-level `media` doesn't currently
@@ -127,7 +141,7 @@ function matchesNestedRules(
 function matchesDirectionRule(rule: CSSRule, context: DirectionRuleContext): boolean {
   if (rule.type === 3) return matchesImportedRule(rule, context);
   if (isCssStyleRule(rule)) return matchesStyleRule(rule, context);
-  const nestedRules = readNestedCssRules(rule);
+  const nestedRules = nestedRulesOf(rule);
   if (isScopeRule(rule)) {
     const scope = createActiveScope(
       rule,
@@ -149,6 +163,11 @@ function matchesDirectionRule(rule: CSSRule, context: DirectionRuleContext): boo
 function matchesImportedRule(rule: CSSRule, context: DirectionRuleContext): boolean {
   const imported: unknown = Reflect.get(rule, 'styleSheet');
   if (typeof imported !== 'object' || imported === null) return false;
+  // An imported sheet is indexed under its own key, so it is pruned like any other.
+  if (imported instanceof CSSStyleSheet) {
+    const indexed = directionRules(imported);
+    if (indexed !== null) return matchesNestedRules(indexed, context);
+  }
   try {
     const rules: unknown = Reflect.get(imported, 'cssRules');
     return isCssRuleCollection(rules) && matchesNestedRules(rules, context);
@@ -167,7 +186,7 @@ function matchesStyleRule(rule: CSSStyleRule, context: DirectionRuleContext): bo
       return false;
     }
   }
-  return matchesNestedRules(readNestedCssRules(rule), context);
+  return matchesNestedRules(nestedRulesOf(rule), context);
 }
 
 function isConditionalRuleActive(

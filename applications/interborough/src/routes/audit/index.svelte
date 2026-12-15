@@ -716,14 +716,18 @@
               {/if}
             {/snippet}
             {#snippet empty()}
-              <EmptyState
-                kind="first-use"
-                headingLevel={2}
-                title={copy.emptyDetailTitle}
-                description={copy.emptyDetailDescription}
-              >
-                {#snippet icon()}<FileText aria-hidden="true" />{/snippet}
-              </EmptyState>
+              <!-- A filter that matches nothing leaves nothing to choose, so the pane asks for no
+                   choice. -->
+              {#if events.length > 0}
+                <EmptyState
+                  kind="first-use"
+                  headingLevel={2}
+                  title={copy.emptyDetailTitle}
+                  description={copy.emptyDetailDescription}
+                >
+                  {#snippet icon()}<FileText aria-hidden="true" />{/snippet}
+                </EmptyState>
+              {/if}
             {/snippet}
           </ListDetail>
         </div>
@@ -863,9 +867,9 @@
   /* Side by side the panels draw the box's hairline themselves, and a second one around them
    * doubled it (COR-2843). Stacked (a phone) or with the detail below the list, ListDetail draws
    * none, so the layout draws the one frame there. */
+  /* The corners are ListDetail's own, a card's; the frame clips its table's corners to them. */
   .ib-audit__frame :global(.ib-audit__layout) {
     min-inline-size: 0;
-    border-radius: var(--cinder-radius-md);
     overflow: hidden;
   }
 

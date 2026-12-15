@@ -1,7 +1,7 @@
 <script lang="ts">
   /*
-   * The toolbar's Export and Import actions (COR-486). Both stay on every pane. Each opens
-   * a dialog that is mounted only while open, so the export plan and the import preflight
+   * The app bar's Import and Export actions (COR-486). Export is the page's primary action. Each
+   * opens a dialog that is mounted only while open, so the export plan and the import preflight
    * cost nothing until asked for, and focus returns to the button that opened it.
    */
   import { Button } from '@lostgradient/cinder';
@@ -10,8 +10,12 @@
   import ThemeExportDialog from './theme-export-dialog.svelte';
   import ThemeImportDialog from './theme-import-dialog.svelte';
 
-  type Props = { controller: ThemeBuilderController };
-  let { controller }: Props = $props();
+  type Props = {
+    controller: ThemeBuilderController;
+    /** Show the checks, for the export dialog's "Read them in Checks" and "Fix them in Checks". */
+    onReviewChecks?: (() => void) | undefined;
+  };
+  let { controller, onReviewChecks }: Props = $props();
 
   let exporting = $state(false);
   let importing = $state(false);
@@ -20,23 +24,35 @@
 
 <div class="interchange" role="group" aria-label="Import and export">
   <Button
-    label="Export"
-    variant="secondary"
-    disabled={!hasTheme}
-    onclick={() => (exporting = true)}
-    data-testid="open-export"
-  />
-  <Button
     label="Import"
     variant="secondary"
+    size="sm"
     disabled={!hasTheme}
     onclick={() => (importing = true)}
     data-testid="open-import"
   />
+  <Button
+    label="Export"
+    variant="primary"
+    size="sm"
+    disabled={!hasTheme}
+    onclick={() => (exporting = true)}
+    data-testid="open-export"
+  />
 </div>
 
 {#if exporting}
-  <ThemeExportDialog {controller} open={exporting} onClose={() => (exporting = false)} />
+  <ThemeExportDialog
+    {controller}
+    open={exporting}
+    onClose={() => (exporting = false)}
+    onReviewChecks={onReviewChecks === undefined
+      ? undefined
+      : () => {
+          exporting = false;
+          onReviewChecks();
+        }}
+  />
 {/if}
 {#if importing}
   <ThemeImportDialog {controller} open={importing} onClose={() => (importing = false)} />
@@ -45,7 +61,6 @@
 <style>
   .interchange {
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
   }
 </style>

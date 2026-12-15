@@ -1,7 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-import { openBuilder, trackConsoleProblems } from './support/theme-builder.ts';
+import { computeSourceDigest } from '@lostgradient/cinder/tokens/runtime';
+
+import {
+  chooseCategory,
+  openBuilder,
+  trackConsoleProblems,
+  waitForPreviewApplied,
+} from './support/theme-builder.ts';
 
 /**
  * Export and import in a real browser (COR-486): the lossless round trip through the
@@ -26,7 +33,7 @@ async function openReady(page: Page): Promise<void> {
 }
 
 async function setRadius(page: Page, value: number): Promise<void> {
-  await page.getByRole('navigation', { name: 'Token categories' }).getByText('Foundations').click();
+  await chooseCategory(page, 'Foundations');
   await page.locator('[data-token-path="radius.medium"]').click();
   await page.locator(RADIUS_UNIT).selectOption('px');
   await page.locator(RADIUS).fill(String(value));
@@ -126,10 +133,10 @@ test.describe('export and re-import', () => {
   }) => {
     await openReady(page);
     const dialog = await openExport(page);
-    // The shipped theme carries review and advisory items; CSS and DTCG wait for acknowledgement.
-    await expect(dialog.getByTestId('export-css-blocked')).toContainText('acknowledgement');
-    await expect(dialog.getByTestId('export-tailwind-blocked')).toContainText('acknowledgement');
-    await dialog.getByLabel(/I have read the \d+ items/).check();
+    // The shipped theme carries advisories only: they are reported but hold no export.
+    await expect(dialog.getByLabel(/I have read the \d+ items?/)).toHaveCount(0);
+    await expect(dialog.getByTestId('export-css-blocked')).toHaveCount(0);
+    await expect(dialog.getByTestId('export-tailwind-blocked')).toHaveCount(0);
     await expect(dialog.getByTestId('export-source')).toContainText('Cinder Theme v1');
     await expect(dialog.getByTestId('export-source')).toContainText('not a standard DTCG');
     await expect(dialog.getByTestId('export-portable-blocked')).toContainText(
@@ -190,7 +197,7 @@ test.describe('a failed import changes nothing', () => {
     await expect(page.getByTestId('draft-value')).toHaveText('5px');
     await expect.poll(() => frameRadius(page)).toBe('5px');
     await expect(page.getByTestId('save-state')).toHaveText('Saved locally');
-    await expect(page.getByTestId('preview-revision')).not.toContainText('updating');
+    await waitForPreviewApplied(page);
     // Only the edit is on the undo stack; an import that failed added nothing.
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
@@ -201,7 +208,15 @@ test.describe('a failed import changes nothing', () => {
   }) => {
     await openReady(page);
     const exported = JSON.parse(await downloadSource(page)) as Record<string, any>;
+    // The digest is the base's identity and the version only labels it, so an incompatible base
+    // is a different corpus, honestly digested, not just another version label.
+    const resolver = { ...exported['base'].resolver, description: 'Another Cinder corpus' };
     exported['base'].packageVersion = '0.0.0-other';
+    exported['base'].resolver = resolver;
+    exported['base'].sourceDigest = await computeSourceDigest({
+      resolver,
+      documents: exported['base'].documents,
+    });
     const dialog = await pasteAndCheck(page, JSON.stringify(exported));
     await expect(dialog.getByTestId('import-headline')).toContainText('incompatible Cinder base');
     await expect(dialog.getByTestId('import-base')).toContainText('0.0.0-other');

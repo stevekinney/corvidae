@@ -4,8 +4,9 @@
    * proposes an OKLCH value for every role in that family, for the light and the dark color
    * mode separately, against the immutable shipped baseline. Nothing is committed until Apply,
    * and Apply writes only the selected color modes as one undoable transaction. The preview
-   * frame shows the proposal in the active color mode before Apply. Applying a palette makes
-   * no accessibility claim; the checks still run afterwards.
+   * frame shows the proposal in the active color mode before Apply. Before it previews or
+   * applies, the proposal is fitted to the contrast checks (`theme-palette-contrast.ts`), and
+   * the checks run again afterwards.
    */
   import { Button, Callout, Checkbox, Input, Select } from '@lostgradient/cinder';
   import { onDestroy, untrack } from 'svelte';
@@ -16,11 +17,14 @@
   import {
     applyPaletteState,
     buildPaletteProposal,
+    familyMembers,
     PALETTE_COLOR_MODES,
     PALETTE_FAMILY_OPTIONS,
     selectedRoles,
     type PaletteColorMode,
+    type PaletteProposal,
   } from './theme-palette-proposal.ts';
+  import { fitPaletteToContrast, PaletteFitCancelled } from './theme-palette-contrast.ts';
   import { themePreviewScenesInCategory } from './theme-preview-scenes.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
   import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
@@ -32,8 +36,10 @@
   };
   let { controller, workbench, onClose }: Props = $props();
 
-  let seed = $state('');
-  let family = $state<PaletteFamily>('accent');
+  // A color editor can open the panel on its own family with its typed color as the seed.
+  const start = untrack(() => workbench.paletteStart);
+  let seed = $state(start?.seed ?? '');
+  let family = $state<PaletteFamily>(start?.family ?? 'accent');
   let gamut = $state<OutputGamut>('srgb');
   let selectedModes = $state<ReadonlySet<PaletteColorMode>>(new Set(PALETTE_COLOR_MODES));
   let included = $state<ReadonlySet<string>>(new Set());
@@ -47,7 +53,50 @@
       ? null
       : buildPaletteProposal({ seed, family, gamut, envelope, locked: controller.lockedPaths }),
   );
-  const proposal = $derived(result?.ok ? result.proposal : null);
+  const generated = $derived(result?.ok ? result.proposal : null);
+
+  // The generated proposal knows nothing about contrast; the fit moves what it must so the
+  // checks pass in both modes. It takes up to a few seconds, so it waits for typing to settle,
+  // and a newer proposal cancels it. Nothing previews or applies until it is done.
+  let fitted = $state<PaletteProposal | null>(null);
+  let fitting = $state(false);
+  let fitTicket = 0;
+  $effect(() => {
+    const base = generated;
+    const overrides = included;
+    const locked = controller.lockedPaths;
+    const revision = controller.draft?.revision ?? 0;
+    const ticket = ++fitTicket;
+    const isCurrent = () => ticket === fitTicket;
+    untrack(() => {
+      fitted = null;
+      fitting = base !== null && envelope !== null;
+    });
+    if (base === null || envelope === null) return;
+    const source = envelope;
+    void (async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 250));
+      if (!isCurrent()) return;
+      try {
+        const next = await fitPaletteToContrast({
+          proposal: base,
+          envelope: source,
+          includeOverrides: overrides,
+          locked,
+          evaluator: controller.themeEvaluator,
+          revision,
+          isCurrent,
+        });
+        if (!isCurrent()) return;
+        fitted = next;
+      } catch (error) {
+        if (error instanceof PaletteFitCancelled || !isCurrent()) return;
+        message = `The palette could not be fitted to the contrast checks: ${error instanceof Error ? error.message : String(error)}`;
+      }
+      fitting = false;
+    })();
+  });
+  const proposal = $derived(fitted ?? generated);
   const seedError = $derived(result !== null && !result.ok ? result.message : undefined);
   const selection = $derived({ modes: selectedModes, includeOverrides: included });
   const chosen = $derived(proposal === null ? [] : selectedRoles(proposal, selection));
@@ -65,7 +114,7 @@
   // The preview shows the proposal in the active color mode; it ends when the panel does.
   $effect(() => {
     void workbench.context.colorMode;
-    const shown = proposal !== null && chosen.length > 0 ? proposal : null;
+    const shown = fitted !== null && chosen.length > 0 ? fitted : null;
     untrack(() => {
       if (shown !== null && envelope !== null) {
         previewing = true;
@@ -91,26 +140,38 @@
   function showScene(category: 'Components' | 'Application'): void {
     const first = themePreviewScenesInCategory(category)[0];
     if (first !== undefined) workbench.selectScene(first.id);
-    workbench.setPane('preview');
+    workbench.showPreview();
   }
 
   async function apply(): Promise<void> {
-    if (envelope === null || proposal === null || chosen.length === 0 || applying) return;
+    if (envelope === null || fitted === null || chosen.length === 0 || applying) return;
+    const toApply = fitted;
     applying = true;
     previewing = false;
     const modes = PALETTE_COLOR_MODES.filter((mode) => selectedModes.has(mode));
+    // Counted now: once the commit lands, the proposal is rebuilt against the new draft and
+    // every role it just set already holds its proposed value.
+    const changedRoles = chosen.length;
+    const appliedFamily = family;
     const outcome = await controller.commit({
       kind: 'edit',
       label: `Apply ${familyLabel} palette (${modes.join(', ')})`,
-      state: applyPaletteState(envelope, proposal, selection),
+      state: applyPaletteState(envelope, toApply, selection),
     });
     applying = false;
     if (!outcome.ok) {
       message = outcome.message;
       return;
     }
-    controller.announcement = `Applied the ${familyLabel} palette to ${chosen.length} roles in ${modes.join(' and ')}. Accessibility checks have not been run on it.`;
+    controller.announcement = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode. Accessibility checks have not been run on it yet.`;
     onClose();
+    // Land on the family's main color with the preview in front, not on whatever was selected.
+    // On a phone that means closing the sheet the palette was in, which would cover the preview.
+    const members = familyMembers(appliedFamily);
+    const anchor = members.find((member) => member.anchor) ?? members[0];
+    if (anchor !== undefined) workbench.selectToken(anchor.path);
+    workbench.editorSheetOpen = false;
+    workbench.showPreview();
   }
 
   function cancel(): void {
@@ -124,7 +185,7 @@
 </script>
 
 <section class="palette" aria-labelledby="palette-heading" data-testid="palette-panel">
-  <h3 id="palette-heading">Create palette</h3>
+  <h3 id="palette-heading">Build a palette from one color</h3>
   <p class="note">
     Generate a family from one seed color. The proposal is built from the shipped baseline, so your
     current overrides never move an offset or an anchor. Nothing changes until you apply.
@@ -206,9 +267,14 @@
         onclick={() => showScene('Application')}
       />
     </div>
-    <Callout variant="info" title="No accessibility claim">
-      Applying a palette does not check or assert accessibility. Run the checks after you apply.
-    </Callout>
+    <p class="note" role="status" data-testid="palette-fit">
+      {#if fitting}
+        Fitting the palette to the contrast checks in light and dark mode…
+      {:else if fitted !== null}
+        Fitted to the contrast checks: where a color could not pass as generated, its lightness
+        moved, and the role says so. Checks run again after you apply.
+      {/if}
+    </p>
   {/if}
 
   {#if message !== null}
@@ -219,7 +285,9 @@
     <Button
       label="Apply palette"
       variant="primary"
-      disabled={chosen.length === 0 || applying}
+      disabled={chosen.length === 0 || applying || fitted === null}
+      loading={fitting}
+      loadingStatus="Fitting the palette to the contrast checks"
       onclick={() => void apply()}
     />
     <Button label="Cancel" variant="secondary" onclick={cancel} />

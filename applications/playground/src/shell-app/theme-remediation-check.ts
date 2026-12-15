@@ -13,6 +13,7 @@
  */
 
 import { buildAccessibilityReport, reportFindings } from './theme-check-engine.ts';
+import { acrossMotionKey } from './theme-check-grouping.ts';
 import type { AccessibilityReport, ReportRecord, Severity } from './theme-check-types.ts';
 import type { ThemeEvaluation, ThemeEvaluator } from './theme-draft-evaluation.ts';
 import {
@@ -61,16 +62,17 @@ export async function reportForEnvelope(
 
 export type FindingKey = `${string}|${Severity}`;
 
+// Keyed as the checks list groups findings, so the resolved count matches what the author sees.
 function findingKeys(report: AccessibilityReport): Map<FindingKey, ReportRecord> {
   const keys = new Map<FindingKey, ReportRecord>();
   for (const record of reportFindings(report)) {
-    if (record.severity !== null) keys.set(`${record.id}|${record.severity}`, record);
+    if (record.severity !== null) keys.set(findingKey(record), record);
   }
   return keys;
 }
 
 export const findingKey = (record: ReportRecord): FindingKey =>
-  `${record.id}|${record.severity ?? 'advisory'}`;
+  acrossMotionKey(record) as FindingKey;
 
 export type CheckOutcome =
   | { ok: true; resolved: number; introduced: 0; unchangedContexts: number }

@@ -464,9 +464,12 @@
        run its box-shadow transition — the ring fading in while the group's
        ring vanished. With the value unchanged and only the clip toggling
        (not a transitioned property), ring ownership moves between the input
-       and the wrapper without any animation. The clip is the border box, so
-       nothing the input paints itself is affected. */
-    clip-path: inset(0);
+       and the wrapper without any animation. The clip sits 1px inside the
+       border box: at a fractional position the ring and a clip on the box's
+       own edge round to different device pixels, and a hairline of the ring
+       showed along the input's top, under the group's ring. The input is
+       transparent here, so the clip hides nothing it paints. */
+    clip-path: inset(1px);
   }
 
   @media (pointer: coarse) {
@@ -475,6 +478,9 @@
          layout or moving the chrome that the group paints. */
       min-height: var(--_cinder-input-height);
       margin-block: -1px;
+      /* The clip also clips taps, so it keeps the reach whole. Across the
+         borders the input's ring lies exactly under the group's own. */
+      clip-path: inset(0);
     }
   }
 

@@ -1,7 +1,7 @@
 /**
  * A Workers application for the development command's tests: a layout and page holding state, a
  * child component, global and scoped styles, a package that publishes only a `svelte` condition, a
- * form action, a document without client code, and a SQLite Durable Object.
+ * package whose `bun` build comes before its `workerd` one, a form action, a document without client code, and a SQLite Durable Object.
  */
 import { join } from "node:path";
 
@@ -73,6 +73,7 @@ export default {
 <p id="note">{data.note}</p>
 <p id="label">{label}</p>
 <p id="kind">{data.kind}</p>
+<p id="runtime">{data.runtime}</p>
 <p id="submitted">{form?.submitted ?? "nothing submitted"}</p>
 <button id="inner" onclick={() => inner++}>inner {inner}</button>
 <form method="POST"><button id="add">Add</button></form>
@@ -82,10 +83,12 @@ export default {
   #title { color: rgb(1, 2, 3); }
 </style>
 `,
-  "routes/+page.server.ts": `export const load = async ({ platform }) => {
+  "routes/+page.server.ts": `import { runtime } from "runtime-probe";
+
+export const load = async ({ platform }) => {
   const counter = platform.COUNTER.get(platform.COUNTER.idFromName("visits"));
   const response = await counter.fetch("https://counter.invalid/");
-  return { count: await response.text(), note: "first note" };
+  return { count: await response.text(), note: "first note", runtime };
 };
 
 export const actions = {
@@ -117,6 +120,25 @@ export const actions = {
   "components/greeting.ts": `export const greeting = "first greeting";
 `,
   "static/robots.txt": `User-agent: *
+`,
+  // Server code runs in workerd, so it gets this package's Workers build though `bun` is first.
+  "runtime/package.json": JSON.stringify({
+    name: "runtime-probe",
+    version: "1.0.0",
+    type: "module",
+    exports: {
+      ".": {
+        bun: "./bun.js",
+        workerd: "./workerd.js",
+        default: "./default.js",
+      },
+    },
+  }),
+  "runtime/bun.js": `export const runtime = "bun build";
+`,
+  "runtime/workerd.js": `export const runtime = "workerd build";
+`,
+  "runtime/default.js": `export const runtime = "default build";
 `,
   "label/package.json": JSON.stringify({
     name: "conditional-label",
@@ -155,6 +177,7 @@ export async function writeApplication(
       dependencies: {
         "@lostgradient/velveteen": velveteenArchive,
         "conditional-label": "file:./label",
+        "runtime-probe": "file:./runtime",
         svelte: "5.57.1",
       },
       devDependencies: { wrangler: "4.170.0" },

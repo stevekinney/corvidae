@@ -60,6 +60,22 @@ describe('DropdownMenu', () => {
     expect(document.activeElement?.textContent).toContain('Invite people');
   });
 
+  test('the opening focus leaves an item focus already reached', async () => {
+    // Regression: the first item is focused a tick after the menu opens. Focus that reached
+    // another item in between (a fast keyboard user, or a slow open) was taken back, so the
+    // next Enter activated the first item instead of the one the person had chosen.
+    const { container } = renderFixture();
+    requiredInstance(container.querySelector('.trigger'), HTMLElement).click();
+    flushSync();
+    const chosen = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      (item) => item.textContent?.includes('Invite people'),
+    );
+    requiredInstance(chosen, HTMLElement).focus();
+    await tick();
+    await tick();
+    expect(document.activeElement?.textContent).toContain('Invite people');
+  });
+
   test('printable keys move focus to the next matching menu item', async () => {
     const { container } = renderFixture();
     await fireEvent.click(requiredInstance(container.querySelector('.trigger'), HTMLElement));
@@ -154,6 +170,34 @@ describe('DropdownMenu', () => {
     await waitFor(() => expect(container.querySelector('[role="menu"]')).not.toBeNull());
 
     expect(container.querySelector('[role="menu"]')?.getAttribute('dir')).toBe('rtl');
+  });
+
+  /*
+   * Resolving an inherited direction scans the page's stylesheets, and the watcher re-resolves on
+   * every attribute or child change along the trigger's ancestors. A closed menu must do neither:
+   * on a page that edits its own DOM often, it held the main thread for hundreds of milliseconds.
+   */
+  test('a closed menu does not watch its ancestors for a direction change', async () => {
+    const prototype = MutationObserver.prototype;
+    const original = prototype.observe;
+    const watched: Node[] = [];
+    prototype.observe = function observe(this: MutationObserver, target, options) {
+      watched.push(target);
+      return original.call(this, target, options);
+    };
+    try {
+      render(DropdownDirectionFixture, { props: { providerDirection: 'rtl' } });
+      await tick();
+      const trigger = requiredInstance(document.body.querySelector('.trigger'), HTMLElement);
+      expect(watched.includes(trigger)).toBe(false);
+
+      await fireEvent.click(trigger);
+      await waitFor(() => expect(document.body.querySelector('[role="menu"]')).not.toBeNull());
+      expect(document.body.querySelector('[role="menu"]')?.getAttribute('dir')).toBe('rtl');
+      expect(watched.some((node) => node === trigger)).toBe(true);
+    } finally {
+      prototype.observe = original;
+    }
   });
 
   test('renders no style attribute at all on the non-popover fallback path when neither anchor nor consumer style is set', async () => {

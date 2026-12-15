@@ -166,12 +166,31 @@ describe('ListDetail', () => {
     ).toBe(false);
   });
 
-  test('renders the list empty state and a custom empty detail title', () => {
-    const { getByText } = render(ListDetailFixture, {
+  test('with nothing listed, draws the list empty state and leaves the detail blank', () => {
+    const { container, getByText, queryByText } = render(ListDetailFixture, {
       props: { items: [], selectionLocation: memoryLocation(), emptyTitle: 'Pick a chat' },
     });
 
     expect(getByText('No chats yet')).toBeTruthy();
+    // Nothing to choose, so the detail asks for no choice.
+    expect(queryByText('Pick a chat')).toBeNull();
+    expect(detailText(container)).toBe('');
+  });
+
+  test('with nothing listed, still draws a caller’s own empty detail', () => {
+    const { getByText } = render(ListDetailFixture, {
+      props: { items: [], selectionLocation: memoryLocation(), customEmpty: true },
+    });
+
+    expect(getByText('No chats yet')).toBeTruthy();
+    expect(getByText('Custom empty detail')).toBeTruthy();
+  });
+
+  test('with rows listed and none open, draws the custom empty detail title', () => {
+    const { getByText } = render(ListDetailFixture, {
+      props: { selectionLocation: memoryLocation(), emptyTitle: 'Pick a chat' },
+    });
+
     expect(getByText('Pick a chat')).toBeTruthy();
   });
 

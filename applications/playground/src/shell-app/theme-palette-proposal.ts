@@ -65,6 +65,12 @@ export function familyMembers(family: PaletteFamily): FamilyMember[] {
   });
 }
 
+/** The palette family a token anchors (its family's main color), if it anchors one. */
+export function anchoredFamily(path: string): PaletteFamily | undefined {
+  const palette = AUTHORING_CATALOGUE.records.find((record) => record.path === path)?.palette;
+  return palette?.anchor === true ? palette.family : undefined;
+}
+
 type SkipReason = 'locked' | 'alias' | 'not-a-color';
 
 export type RoleProposal = {
@@ -88,6 +94,8 @@ export type RoleProposal = {
   /** The explicit override already on this role in this mode, if any. */
   override: { scope: OverrideScope; text: string } | null;
   skipped: SkipReason | null;
+  /** Why the contrast fit (`theme-palette-contrast.ts`) changed or added this role, if it did. */
+  contrastNote: string | null;
 };
 
 export type PaletteProposal = {
@@ -125,7 +133,8 @@ function baselinesFor(
   });
 }
 
-function overrideOf(
+/** The explicit override a role already carries in this color mode, if any. */
+export function overrideOf(
   envelope: ThemeEnvelope,
   colorMode: PaletteColorMode,
   path: string,
@@ -198,6 +207,7 @@ export function buildPaletteProposal(input: {
         reducedFromChroma: role.gridStep === 100 ? null : role.requestedChroma,
         override: overrideOf(input.envelope, colorMode, role.path),
         skipped,
+        contrastNote: null,
       };
     });
   }

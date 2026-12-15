@@ -128,7 +128,12 @@
  * Size variants
  * ---------------------------------------- */
 
+  /* `--_cinder-button-padding-x` carries each size's inline padding, so the icon trim below can
+     take from whichever size the button is. The two small sizes also close the icon-to-label gap
+     to 4px: 6px matched their inline padding, so the icon read as a separate item. */
   .cinder-button.button-size-extra-small {
+    --_cinder-button-padding-x: var(--cinder-button-padding-x-xs);
+    gap: var(--cinder-space-1);
     font-size: var(--cinder-button-font-size-xs);
     padding: var(--cinder-button-padding-y-xs) var(--cinder-button-padding-x-xs);
     min-height: var(--cinder-button-height-xs);
@@ -136,6 +141,8 @@
   }
 
   .cinder-button.button-size-small {
+    --_cinder-button-padding-x: var(--cinder-button-padding-x-sm);
+    gap: var(--cinder-space-1);
     font-size: var(--cinder-button-font-size-sm);
     padding: var(--cinder-button-padding-y-sm) var(--cinder-button-padding-x-sm);
     min-height: var(--cinder-button-height-sm);
@@ -143,6 +150,7 @@
   }
 
   .cinder-button.button-size-medium {
+    --_cinder-button-padding-x: var(--cinder-button-padding-x-md);
     font-size: var(--cinder-button-font-size-md);
     padding: var(--cinder-button-padding-y-md) var(--cinder-button-padding-x-md);
     min-height: var(--cinder-button-height-md);
@@ -150,10 +158,28 @@
   }
 
   .cinder-button.button-size-large {
+    --_cinder-button-padding-x: var(--cinder-button-padding-x-lg);
     font-size: var(--cinder-button-font-size-lg);
     padding: var(--cinder-button-padding-y-lg) var(--cinder-button-padding-x-lg);
     min-height: var(--cinder-button-height-lg);
     border-radius: var(--cinder-button-radius-lg);
+  }
+
+  /* An icon's glyph sits inside its box (Lucide's strokes start 2 units into 24), so the padding
+     on an icon's side reads wider than the padding beside the words. Take 2px off that side so
+     both ends of the button look even. Only the icon slots are marked with their side: an icon
+     passed among a button's own children sits beside bare text nodes, which CSS cannot see. A
+     trailing icon followed by a shortcut hint is not at the edge, so that side keeps its padding. */
+  .cinder-button[class*='button-size-']:not([data-cinder-icon-only]):has(
+      > .cinder-button__icon--leading
+    ) {
+    padding-inline-start: calc(var(--_cinder-button-padding-x) - var(--cinder-space-0-5));
+  }
+
+  .cinder-button[class*='button-size-']:not([data-cinder-icon-only]):has(
+      > .cinder-button__icon--trailing:last-child
+    ) {
+    padding-inline-end: calc(var(--_cinder-button-padding-x) - var(--cinder-space-0-5));
   }
 
   /* `flush`: a quiet button that starts a line under text draws no face at rest, so its words are

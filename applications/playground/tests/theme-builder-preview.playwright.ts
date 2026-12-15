@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  chooseCategory,
   chromeSnapshot,
+  closeChecks,
   hasNoHorizontalOverflow,
   inlineVariables,
   openBuilder,
+  openChecks,
   postToPreview,
   previewFrame,
   selectContext,
@@ -38,13 +41,13 @@ test.describe('routes', () => {
     await openBuilder(page);
     await expect(page).toHaveTitle(/Theme builder/);
     await expect(page.getByRole('heading', { level: 1, name: 'Theme builder' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Token categories' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Token categories' })).toBeVisible();
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     expect(await page.locator('meta[name="robots"]').count()).toBe(0);
   });
 
   test('a direct request opens the preview frame, noindex, with a scene', async ({ page }) => {
-    await page.goto('/theme-builder/preview');
+    await page.goto(`/theme-builder/preview?scene=${SCENE_ID}`);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: 'Button variants' })).toBeVisible();
@@ -100,61 +103,81 @@ test.describe('responsive layout', () => {
       expect(await hasNoHorizontalOverflow(page)).toBe(true);
       await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
       await expect(page.getByTestId('save-state')).toBeVisible();
-      await expect(page.getByTestId('findings-count')).toBeVisible();
+      await expect(page.getByTestId('open-checks')).toBeVisible();
+      await expect(page.getByRole('tablist')).toHaveCount(0);
+      await expect(page.getByTestId('theme-preview-frame')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Tokens', exact: true })).toBeAttached();
+      await expect(page.getByRole('heading', { name: 'Preview', exact: true })).toBeAttached();
 
       if (size.width >= 768) {
-        // Edit, preview, and checks are all on the page at once.
-        await expect(page.getByRole('tablist')).toHaveCount(0);
-        await expect(page.getByRole('heading', { name: 'Token catalogue' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Preview', exact: true })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Checks', exact: true })).toBeVisible();
-        await expect(page.getByTestId('theme-preview-frame')).toBeVisible();
-        return;
+        // The token list, the preview and the editor are all on the page at once.
+        await expect(page.locator('[data-token-row-button]').first()).toBeVisible();
+        await expect(page.getByTestId('editor-slot')).toBeVisible();
       }
 
-      // Below 768px the three tabs stay directly visible, in one row, with no overflow menu.
-      const tabs = page.getByRole('tab');
-      await expect(tabs).toHaveText(['Edit', 'Preview', 'Checks']);
-      const boxes = await tabs.evaluateAll((nodes) =>
-        nodes.map((node) => node.getBoundingClientRect().top),
-      );
-      expect(new Set(boxes.map(Math.round)).size).toBe(1);
-      for (const name of ['Preview', 'Checks', 'Edit']) {
-        await page.getByRole('tab', { name }).click();
-        await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
-        expect(await hasNoHorizontalOverflow(page)).toBe(true);
-      }
-      await page.getByRole('tab', { name: 'Preview' }).click();
-      await expect(page.getByTestId('theme-preview-frame')).toBeVisible();
-      await page.getByRole('tab', { name: 'Checks' }).click();
-      await expect(page.getByRole('heading', { name: 'Checks', exact: true })).toBeVisible();
+      // The checks open in a drawer on every width.
+      const checks = await openChecks(page);
+      await expect(page.getByRole('complementary', { name: 'Checks' })).toBeVisible();
+      await expect(checks).toBeVisible();
+      expect(await hasNoHorizontalOverflow(page)).toBe(true);
+      await closeChecks(page);
+
+      if (size.width >= 768) return;
+
+      // Below 768px the preview is a strip that expands, and a token opens its editor in a sheet.
+      const toggle = page.getByTestId('toggle-preview-size');
+      await toggle.click();
+      await expect(page.getByTestId('preview-pane')).toHaveAttribute('data-expanded', 'true');
+      expect(await hasNoHorizontalOverflow(page)).toBe(true);
+      await toggle.click();
+      await expect(page.getByTestId('preview-pane')).not.toHaveAttribute('data-expanded', 'true');
+      const row = page.locator('[data-token-row-button]').first();
+      const name = await row.getAttribute('aria-label');
+      await row.click();
+      await expect(page.getByRole('complementary', { name: name! })).toBeVisible();
+      await expect(page.getByTestId('editor-slot')).toBeVisible();
+      expect(await hasNoHorizontalOverflow(page)).toBe(true);
     });
   }
 
-  test('390px: tabs keep the selection, the context, and the scroll position', async ({ page }) => {
+  test('390px: the sheet, drawer and preview strip keep the selection, the context, and the scroll position', async ({
+    page,
+  }) => {
     await openBuilder(page, { width: 390, height: 844 });
     const rows = page.locator('[data-token-row-button]');
     const target = rows.nth(5);
     const path = await target.getAttribute('data-token-path');
     await target.scrollIntoViewIfNeeded();
     await target.click();
+    await expect(page.getByTestId('editor-slot')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('editor-slot')).toBeHidden();
     await selectContext(page, { colorMode: 'dark', motion: 'reduced' });
+
+    // Closing the drawer returns focus to the Checks button, which scrolls into view with it.
+    await openChecks(page);
+    await closeChecks(page);
+    await expect(page.getByTestId('open-checks')).toBeFocused();
+
     const scrollBefore = await page.evaluate(() => {
       // The site styles smooth scrolling; an instant jump makes the reading deterministic.
       window.scrollTo({ top: 180, behavior: 'instant' });
       return window.scrollY;
     });
-
-    await page.getByRole('tab', { name: 'Preview' }).click();
-    await page.getByRole('tab', { name: 'Checks' }).click();
-    await page.getByRole('tab', { name: 'Edit' }).click();
+    const toggle = page.getByTestId('toggle-preview-size');
+    await toggle.click();
+    await toggle.click();
 
     await expect(page.locator(`[data-token-path="${path}"]`)).toHaveAttribute(
       'aria-current',
       'true',
     );
-    await expect(page.getByLabel('Color mode')).toHaveValue('dark');
-    await expect(page.getByLabel('Motion')).toHaveValue('reduced');
+    await expect(
+      page
+        .getByRole('radiogroup', { name: 'Color mode', exact: true })
+        .getByRole('radio', { name: 'Dark', exact: true }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#theme-builder-motion')).toHaveValue('reduced');
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollBefore - 4);
   });
 
@@ -239,8 +262,13 @@ test.describe('iframe isolation', () => {
     await page.getByLabel('Search tokens').fill('radius');
     await expect(page.getByTestId('catalogue-count')).toContainText('tokens');
     await page.getByLabel('Search tokens').fill('');
-    await page.getByRole('button', { name: /Semantic/ }).click();
-    await expect(page.getByTestId('catalogue-count')).toContainText('in semantic');
+    await chooseCategory(page, 'Colors');
+    await expect(
+      page
+        .locator('#theme-builder-token-categories')
+        .getByRole('radio', { name: 'Colors', exact: true }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('catalogue-count')).toHaveText(/^\d+ tokens$/);
     await page.locator('[data-token-row-button]').nth(1).click();
     await expect(page.locator('[data-token-row-button][aria-current="true"]')).toHaveCount(1);
     expect(await hasNoHorizontalOverflow(page)).toBe(true);

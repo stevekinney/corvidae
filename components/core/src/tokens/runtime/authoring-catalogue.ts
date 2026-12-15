@@ -101,6 +101,10 @@ function dispositionOf(
  * Reads the scale membership the corpus declares and checks it against the
  * group it is defined over: every public literal dimension member of the group
  * is marked, every mark sits on such a member, and each appears exactly once.
+ *
+ * `"scale": false` marks a member that lives in a scale's group but is not a
+ * step on it, such as `radius.full`, a sentinel for fully rounded corners: a
+ * multiplier applied to the scale would turn it into a meaningless number.
  */
 function collectScales(
   baseIndex: ReadonlyMap<string, CorpusEntry>,
@@ -109,9 +113,14 @@ function collectScales(
 ): Record<string, string[]> {
   const scales: Record<string, string[]> = {};
   const claimed = new Map<string, string>();
+  const offScale = new Set<string>();
   for (const [path, extensions] of baseExtensions) {
     const scale = extensions['scale'];
     if (scale === undefined) continue;
+    if (scale === false) {
+      offScale.add(path);
+      continue;
+    }
     if (typeof scale !== 'string' || ownEntry(scaleGroups, scale) === undefined) {
       const shown = typeof scale === 'string' ? scale : JSON.stringify(scale);
       throw new Error(`Token "${path}" declares unknown scale "${shown}".`);
@@ -131,6 +140,10 @@ function collectScales(
           `Scale "${scale}" member "${entry.path}" is not a public literal dimension in group "${group}".`,
         );
       }
+      if (inGroup && literalDimension && offScale.has(entry.path)) {
+        offScale.delete(entry.path);
+        continue;
+      }
       if (inGroup && literalDimension && !marked) {
         throw new Error(
           `Public literal dimension "${entry.path}" in group "${group}" lacks scale "${scale}" metadata.`,
@@ -139,6 +152,13 @@ function collectScales(
       if (marked) members.push(entry.path);
     }
     scales[scale] = members;
+  }
+  // Every off-scale mark must have been met above, on a literal dimension in a scale's group.
+  const [stray] = offScale;
+  if (stray !== undefined) {
+    throw new Error(
+      `Token "${stray}" is marked off scale but is not a public literal dimension in a scale group.`,
+    );
   }
   return scales;
 }

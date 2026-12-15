@@ -41,8 +41,14 @@
   const setOpen = getDropdownSetOpen();
   const localeContext = getLocaleContext();
   let directionRevision = $state(0);
+  /*
+   * Resolving an inherited direction reads every stylesheet rule that could style an ancestor,
+   * which is slow on a page with large stylesheets. A closed menu shows nothing, so it resolves
+   * (and watches its ancestors) only while open; closed, it carries only an explicit `dir`.
+   */
   const resolvedDirection = $derived.by(() => {
     void directionRevision;
+    if (!context.isOpen) return direction === 'auto' ? undefined : direction;
     if (direction === 'auto') {
       return resolveTextDirection(context.anchorElement, localeContext?.direction) ?? direction;
     }
@@ -108,7 +114,7 @@
   });
 
   $effect(() => {
-    if (direction && direction !== 'auto') return;
+    if (!context.isOpen || (direction && direction !== 'auto')) return;
     return observeTextDirection(context.anchorElement, () => {
       directionRevision += 1;
     });
@@ -122,7 +128,7 @@
     if (focusedFallbackOpen) return;
     if (context.initialFocus === 'none') return;
     focusedFallbackOpen = true;
-    void tick().then(() => focusMenuItem(context.initialFocus === 'last' ? -1 : 0));
+    void tick().then(focusInitialItem);
   });
 
   const MENU_ITEM_SELECTOR = [
@@ -192,6 +198,17 @@
     });
     return () => observer.disconnect();
   });
+
+  /**
+   * Focus the first (or last) item once the menu has opened, unless focus has already reached
+   * an item: that happens a tick after opening, and taking focus back would make the next Enter
+   * activate an item the person did not choose.
+   */
+  function focusInitialItem(): void {
+    const active = menuElement?.ownerDocument.activeElement;
+    if (active && active !== menuElement && menuElement?.contains(active)) return;
+    focusMenuItem(context.initialFocus === 'last' ? -1 : 0);
+  }
 
   function focusMenuItem(index: number): void {
     const items = getOwnedMenuItems();
@@ -314,7 +331,7 @@
 
     if (isOpenNow) {
       if (context.initialFocus === 'none') return;
-      void tick().then(() => focusMenuItem(context.initialFocus === 'last' ? -1 : 0));
+      void tick().then(focusInitialItem);
     }
   }
 </script>

@@ -3,9 +3,13 @@ import { readFile } from 'node:fs/promises';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
+  chooseThemeMenuItem,
+  closeChecks,
   hasNoHorizontalOverflow,
+  openChecks,
   previewFrame,
   selectContext,
+  selectToken,
   trackConsoleProblems,
   waitForPreviewApplied,
   type PreviewContext,
@@ -15,8 +19,9 @@ import {
  * The complete builder workflow on one page, step by step (COR-254): create a theme; edit a
  * foundation token, a spacing token, a motion token, a color, a composite and an alias; export
  * source, CSS and portable output and compare them with what the preview shows; apply a
- * palette and see its findings; apply a remediation fix and undo it; re-import the exported
- * source and reach the identical draft; reload and find the same draft; then walk every light,
+ * palette that passes the checks; follow Export to a failing color's fix, apply it and undo
+ * it; re-import the exported source and reach the identical draft; reload and find the same
+ * draft; then walk every light,
  * dark and motion context and the four reference widths with no horizontal overflow.
  *
  * The steps run in order against one page, so each is its own test with the default budget and
@@ -55,15 +60,8 @@ const apply = () => page.getByRole('button', { name: 'Apply', exact: true });
 const undo = () => page.getByRole('button', { name: 'Undo', exact: true });
 const panel = () => page.getByTestId('checks-panel');
 
-async function select(
-  group: 'Foundations' | 'Semantic' | 'Components',
-  path: string,
-): Promise<void> {
-  await page.locator('nav[aria-label="Token categories"] button', { hasText: group }).click();
-  await page.locator('#theme-builder-token-filter').fill(path);
-  await page.locator(`[data-token-path="${path}"]`).click();
-  await expect(page.getByTestId('selected-token-path')).toHaveText(path);
-}
+const select = (group: 'Foundations' | 'Colors' | 'Components', path: string): Promise<void> =>
+  selectToken(page, group, path);
 
 const field = (path: string, part = 'amount') =>
   page.locator(`#theme-builder-foundation-${path.replaceAll('.', '-')}-${part}`);
@@ -117,7 +115,7 @@ const errorCount = async (): Promise<number> =>
   Number(/\d+/.exec(await page.getByTestId('count-accessibility-error').innerText())![0]);
 
 test('1. creates a named theme and makes it the open theme', async () => {
-  await page.getByRole('button', { name: 'New theme' }).click();
+  await chooseThemeMenuItem(page, 'New theme');
   await page.getByLabel('Theme name').fill('Acceptance');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByTestId('theme-name')).toHaveText('Acceptance');
@@ -151,14 +149,16 @@ test('3. rejects invalid input without losing the typed text, then recovers', as
 });
 
 test('4. edits a color, and the checks stay clear', async () => {
-  await select('Semantic', 'accent.solid');
+  await select('Colors', 'accent.solid');
   await page.locator('[id="theme-builder-color-accent-solid-text"]').fill('oklch(0.45 0.2 260)');
   await apply().click();
   await expect(page.getByTestId('color-authored-text')).toHaveText('oklch(0.45 0.2 260)');
   await waitForPreviewApplied(page);
+  await openChecks(page);
   await expect(panel()).toHaveAttribute('data-readiness', /^(ready|blocked-needs-review)$/, {
     timeout: 60_000,
   });
+  await closeChecks(page);
 });
 
 test('5. edits a composite shadow member and rebinds an alias, each undoable', async () => {
@@ -218,17 +218,36 @@ test('6. exports source, CSS and portable output that match the preview', async 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('7. applies a palette, sees its findings, applies one fix and undoes it', async () => {
-  await select('Semantic', 'accent.solid');
+test('7. applies a palette that passes the checks, then fixes a failing color and undoes the fix', async () => {
+  await select('Colors', 'accent.solid');
   await page.getByRole('button', { name: 'Create palette' }).click();
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
+  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks', {
+    timeout: 60_000,
+  });
   await page.getByRole('button', { name: 'Apply palette' }).click();
   await expect(page.getByTestId('palette-panel')).toHaveCount(0);
+  await openChecks(page);
+  // The palette is fitted to the contrast checks, so it adds no accessibility error.
+  await expect(panel()).toHaveAttribute('data-readiness', /^(ready|needs-review)$/, {
+    timeout: 60_000,
+  });
+  await closeChecks(page);
+
+  // A light accent fails under its white labels; Export says so and leads to Checks.
+  await select('Colors', 'accent.solid');
+  await page.locator('[id="theme-builder-color-accent-solid-text"]').fill('oklch(0.85 0.1 237)');
+  await apply().click();
+  await expect(page.getByTestId('color-authored-text')).toHaveText('oklch(0.85 0.1 237)');
+  const dialog = await openExport();
+  await dialog.getByTestId('export-fix-in-checks').click();
+  await expect(page.getByRole('dialog', { name: 'Export theme' })).toHaveCount(0);
+  await expect(panel()).toBeVisible();
   await expect(panel()).toHaveAttribute('data-readiness', 'blocked-accessibility-errors', {
     timeout: 60_000,
   });
-  const withPalette = await errorCount();
-  expect(withPalette).toBeGreaterThan(0);
+  const failing = await errorCount();
+  expect(failing).toBeGreaterThan(0);
 
   // Summary to the first finding, then its proposal.
   await page.getByRole('button', { name: /Go to the first accessibility errors/ }).click();
@@ -241,11 +260,12 @@ test('7. applies a palette, sees its findings, applies one fix and undoes it', a
   await expect(proposal).toBeVisible({ timeout: 30_000 });
   await expect(proposal.getByTestId('remediation-measurements')).toBeVisible();
   await proposal.getByRole('button', { name: /Apply fix/ }).click();
-  await expect.poll(errorCount, { timeout: 60_000 }).toBeLessThan(withPalette);
+  await expect.poll(errorCount, { timeout: 60_000 }).toBeLessThan(failing);
 
   await page.getByRole('button', { name: /Undo last fix/ }).click();
-  await expect.poll(errorCount, { timeout: 60_000 }).toBe(withPalette);
+  await expect.poll(errorCount, { timeout: 60_000 }).toBe(failing);
   await expect(page.getByTestId('checks-announcer')).toContainText('Undid');
+  await closeChecks(page);
 });
 
 test('8. blocks the normal CSS export while errors remain, but never the source', async () => {
@@ -324,18 +344,27 @@ test('11. every light, dark and motion context previews the same draft', async (
 });
 
 for (const width of [1440, 768, 390, 320]) {
-  test(`12. reflows at ${width}px with no horizontal overflow on any tab`, async () => {
+  test(`12. reflows at ${width}px with no horizontal overflow on any surface`, async () => {
     await resizeAndSettle(page, { width, height: width >= 768 ? 1000 : 800 });
     await expect(page.getByTestId('theme-workbench')).toBeVisible();
     expect(await hasNoHorizontalOverflow(page), `${width}px`).toBe(true);
-    const tabs = page.getByRole('tab');
-    if ((await tabs.count()) > 0) {
-      for (const name of ['Preview', 'Checks', 'Edit']) {
-        await page.getByRole('tab', { name }).click();
-        expect(await hasNoHorizontalOverflow(page), `${width}px, ${name} tab`).toBe(true);
-      }
-      // Switching tabs keeps the selected token and the draft.
+
+    // The checks drawer.
+    await openChecks(page);
+    expect(await hasNoHorizontalOverflow(page), `${width}px, checks drawer`).toBe(true);
+    await closeChecks(page);
+
+    if (width < 768) {
+      // The expanded preview strip.
+      const toggle = page.getByTestId('toggle-preview-size');
+      await toggle.click();
+      expect(await hasNoHorizontalOverflow(page), `${width}px, expanded preview`).toBe(true);
+      await toggle.click();
+      // The editor sheet keeps the selected token and the draft.
+      await page.locator('[data-token-row-button]').first().click();
       await expect(page.getByTestId('selected-token-path')).not.toHaveText('');
+      expect(await hasNoHorizontalOverflow(page), `${width}px, editor sheet`).toBe(true);
+      await page.keyboard.press('Escape');
     }
     await resizeAndSettle(page, { width: 1440, height: 1000 });
   });

@@ -1115,7 +1115,10 @@
                38rem rail pinned beside the prose starved both, so the two stack
                rather than sit side by side. -->
           <div class="dx-playground" role="region" aria-label="Playground">
-            <div class="dx-playground__stage">
+            <div
+              class="dx-playground__stage"
+              style:--dx-stage-w={previewWidth === null ? undefined : `${previewWidth}px`}
+            >
               <!-- Stage controls. Width simulation and focus mode used to live on
                      the shell's top bar and act on an iframe; they now sit with the
                      stage they resize, and work by constraining a plain container. -->
@@ -1549,7 +1552,7 @@
                         </div>
                       {/if}
                     </div>
-                    <Accordion bind:expandedIds={overviewExpandedIds}>
+                    <Accordion class="dx-stage__source" bind:expandedIds={overviewExpandedIds}>
                       <AccordionItem id={overviewStage.sourceItemId} title="Show code">
                         {@render exampleSourcePanel(overviewStage.scenario, overviewStage.title)}
                       </AccordionItem>
@@ -1655,6 +1658,14 @@
                                   {@attach mountDocumentationScenario(scenario)}
                                 ></div>
                               </div>
+                              <Accordion
+                                class="dx-stage__source"
+                                bind:expandedIds={disclosure.expandedIds}
+                              >
+                                <AccordionItem id={`source-${scenario}`} title="Show code">
+                                  {@render exampleSourcePanel(scenario, title)}
+                                </AccordionItem>
+                              </Accordion>
                             </div>
 
                             {#if mountError !== undefined}
@@ -1677,12 +1688,6 @@
                                 </div>
                               </Callout>
                             {/if}
-
-                            <Accordion bind:expandedIds={disclosure.expandedIds}>
-                              <AccordionItem id={`source-${scenario}`} title="Show code">
-                                {@render exampleSourcePanel(scenario, title)}
-                              </AccordionItem>
-                            </Accordion>
                           </div>
                         </section>
                       {/if}
@@ -1738,10 +1743,10 @@
                                        gone — an unexplained "req" is a worse
                                        trade than four extra characters. -->
                                 {#if prop.required}
-                                  <span class="dx-prop-flag dx-prop-flag--req">required</span>
+                                  <Badge variant="danger" size="xs">required</Badge>
                                 {/if}
                                 {#if prop.bindable}
-                                  <span class="dx-prop-flag dx-prop-flag--bind">bindable</span>
+                                  <Badge variant="accent" size="xs">bindable</Badge>
                                 {/if}
                               </span>
                             </Table.Cell>
@@ -3205,6 +3210,14 @@
   .dx-stage__canvas {
     padding: clamp(1rem, 2.5vw, 1.75rem);
   }
+  /* "Show code" is the stage card's footer, not a second card inside it: the
+     stage already draws the border, radius and shadow, so the Accordion keeps
+     only a divider above it. */
+  .dx-stage :global(.cinder-accordion.dx-stage__source) {
+    border: 0;
+    border-block-start: 1px solid var(--cinder-border-muted);
+    border-radius: 0;
+  }
   .dx-stage__note {
     margin: 0;
     padding: var(--cinder-space-1) var(--cinder-space-3) var(--cinder-space-2);
@@ -3583,26 +3596,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-1-5, 0.375rem);
-  }
-  .dx-prop-flag {
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-xs);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    padding: var(--cinder-space-0-5, 0.125rem) var(--cinder-space-1-5, 0.375rem);
-    border-radius: var(--cinder-radius-sm);
-    margin-inline-start: var(--cinder-space-1);
-  }
-  .dx-prop-flag--req {
-    color: var(--cinder-status-danger-text);
-    background: var(--cinder-status-danger-background);
-    border: 1px solid var(--cinder-status-danger-border);
-  }
-  .dx-prop-flag--bind {
-    color: var(--cinder-accent-text);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
-    border: 1px solid color-mix(in oklch, var(--cinder-accent-solid), transparent 72%);
-    margin-inline-start: 0;
   }
   /* The cap's escape hatch. Nothing is discarded — a reader checking whether a
      given member exists can still open it. */
