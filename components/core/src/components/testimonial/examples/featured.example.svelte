@@ -19,8 +19,13 @@
     <svg role="img" aria-label="Northwind" width="132" height="28" viewBox="0 0 132 28" fill="none">
       <circle cx="14" cy="14" r="11" stroke="currentColor" stroke-width="3" />
       <path d="M8 14h12M14 8v12" stroke="currentColor" stroke-width="3" />
-      <text x="34" y="20" fill="currentColor" font-size="18" font-weight="700" font-family="sans-serif"
-        >Northwind</text
+      <text
+        x="34"
+        y="20"
+        fill="currentColor"
+        font-size="18"
+        font-weight="700"
+        font-family="sans-serif">Northwind</text
       >
     </svg>
   {/snippet}

@@ -93,7 +93,7 @@ describe('Testimonial', () => {
     const untyped = render(Testimonial, {
       quote: 'Fine.',
       author: AUTHOR,
-      rating: 'five' as unknown as number,
+      rating: 'five' as never,
     });
     expect(untyped.container.querySelector('[role="img"]')).toBeNull();
   });

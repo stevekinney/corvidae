@@ -24,9 +24,9 @@ FeatureList takes no focus and moves none. The only tab stops are the optional l
 
 ### Keyboard matrix
 
-| Key or gesture | Context | Expected behavior |
-| --- | --- | --- |
-| Tab | Inside the list | Moves between the learn-more links in source order. |
+| Key or gesture | Context         | Expected behavior                                   |
+| -------------- | --------------- | --------------------------------------------------- |
+| Tab            | Inside the list | Moves between the learn-more links in source order. |
 
 ### Assistive-technology announcements
 

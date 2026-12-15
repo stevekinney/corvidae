@@ -16,17 +16,20 @@
     {
       id: 'uptime',
       question: 'What uptime do you promise?',
-      answer: 'Our paid plans carry a 99.95% monthly uptime commitment, with credits when we miss it.',
+      answer:
+        'Our paid plans carry a 99.95% monthly uptime commitment, with credits when we miss it.',
     },
     {
       id: 'support',
       question: 'How fast does support reply?',
-      answer: 'Under an hour on Pro and Enterprise during working hours, and within a day on Starter.',
+      answer:
+        'Under an hour on Pro and Enterprise during working hours, and within a day on Starter.',
     },
     {
       id: 'migrate',
       question: 'Can you help me migrate?',
-      answer: 'Yes. Our team imports your projects and checks the result with you before you switch.',
+      answer:
+        'Yes. Our team imports your projects and checks the result with you before you switch.',
     },
     {
       id: 'sso',

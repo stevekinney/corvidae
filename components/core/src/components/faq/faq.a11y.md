@@ -24,10 +24,10 @@ The accordion's triggers are the only tab stops, in source order, and activating
 
 ### Keyboard matrix
 
-| Key or gesture | Context | Expected behavior |
-| --- | --- | --- |
-| Tab | Accordion | Moves between question buttons in source order. |
-| Enter or Space | A question button | Opens or closes its answer. |
+| Key or gesture | Context           | Expected behavior                               |
+| -------------- | ----------------- | ----------------------------------------------- |
+| Tab            | Accordion         | Moves between question buttons in source order. |
+| Enter or Space | A question button | Opens or closes its answer.                     |
 
 ### Assistive-technology announcements
 

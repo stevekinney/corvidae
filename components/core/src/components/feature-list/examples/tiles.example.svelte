@@ -31,14 +31,16 @@
     {
       id: 'rollback',
       title: 'Roll back in a second',
-      description: 'Pick an earlier release and promote it. Nothing to rebuild, nothing to wait for.',
+      description:
+        'Pick an earlier release and promote it. Nothing to rebuild, nothing to wait for.',
       icon: rollback,
       href: '#rollback',
     },
     {
       id: 'access',
       title: 'Roles and access',
-      description: 'Give each person exactly the projects they need, and take them away just as fast.',
+      description:
+        'Give each person exactly the projects they need, and take them away just as fast.',
       icon: access,
     },
     {
@@ -50,7 +52,8 @@
     {
       id: 'secrets',
       title: 'Encrypted secrets',
-      description: 'Keep keys out of your repository, scoped per environment and rotated on demand.',
+      description:
+        'Keep keys out of your repository, scoped per environment and rotated on demand.',
       icon: secrets,
     },
   ];

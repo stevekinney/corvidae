@@ -22,7 +22,7 @@
       id: 'global',
       title: 'Global from day one',
       description: 'Twelve regions, picked automatically from where your traffic comes from.',
-      icon: global,
+      icon: regions,
     },
     {
       id: 'secure',
@@ -40,7 +40,7 @@
 </script>
 
 {#snippet fast()}<Gauge />{/snippet}
-{#snippet global()}<Globe />{/snippet}
+{#snippet regions()}<Globe />{/snippet}
 {#snippet secure()}<ShieldCheck />{/snippet}
 {#snippet integrations()}<Plug />{/snippet}
 

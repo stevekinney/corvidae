@@ -114,7 +114,7 @@ describe('FeatureList', () => {
   });
 
   test('renders nothing for an untyped non-array of items', () => {
-    const { container } = render(FeatureList, { items: undefined as unknown as typeof ITEMS });
+    const { container } = render(FeatureList, { items: undefined as never });
     expect(container.querySelectorAll('li')).toHaveLength(0);
   });
 

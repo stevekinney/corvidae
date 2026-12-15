@@ -135,7 +135,7 @@ describe('Faq items', () => {
 
   test('renders nothing for an untyped non-array of items', () => {
     const { container } = render(Faq, {
-      items: undefined as unknown as typeof ITEMS,
+      items: undefined as never,
       presentation: 'list',
     });
     expect(container.querySelectorAll('li')).toHaveLength(0);
