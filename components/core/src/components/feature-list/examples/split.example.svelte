@@ -46,7 +46,11 @@
   title="A faster way to get changes live"
   description="Ship from the branch you already have, and keep the way back one click away."
 >
-  <Grid minItemWidth="20rem" gap="var(--cinder-space-12)" style="align-items: center;">
+  <Grid
+    columns="repeat(auto-fit, minmax(min(20rem, 100%), 1fr))"
+    gap="var(--cinder-space-12)"
+    style="align-items: center;"
+  >
     <FeatureList {items} presentation="list" headingLevel={3} />
     <div
       style="padding: var(--cinder-space-2); border: var(--cinder-border-width) solid var(--cinder-border-muted); border-radius: var(--cinder-radius-lg); background: var(--cinder-surface-inset);"

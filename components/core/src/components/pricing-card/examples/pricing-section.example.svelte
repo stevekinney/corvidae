@@ -62,7 +62,11 @@
       <Segment value="monthly">Monthly</Segment>
       <Segment value="annual">Annual (save 20%)</Segment>
     </SegmentedControl>
-    <Grid minItemWidth="16rem" gap="var(--cinder-space-6)" style="inline-size: 100%;">
+    <Grid
+      columns="repeat(auto-fit, minmax(min(16rem, 100%), 1fr))"
+      gap="var(--cinder-space-6)"
+      style="inline-size: 100%;"
+    >
       {#each plans as plan (plan.name)}
         <PricingCard
           name={plan.name}

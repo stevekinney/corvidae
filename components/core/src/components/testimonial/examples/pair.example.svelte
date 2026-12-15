@@ -8,7 +8,7 @@
   import { Grid, Testimonial } from '@lostgradient/cinder';
 </script>
 
-<Grid minItemWidth="18rem" gap="var(--cinder-space-10)">
+<Grid columns="repeat(auto-fit, minmax(min(18rem, 100%), 1fr))" gap="var(--cinder-space-10)">
   <Testimonial
     quote="Onboarding a new engineer used to take a week of tickets. Now it takes an afternoon."
     author={{ name: 'Marcus Webb', role: 'Engineering Manager, Lumen' }}

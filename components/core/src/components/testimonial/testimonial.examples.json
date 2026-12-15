@@ -13,7 +13,7 @@
       "id": "pair",
       "title": "Two side by side",
       "description": "Two testimonials in a two-column grid; each quote answers to its own width, and the pair stacks on a narrow screen.",
-      "code": "<script lang=\"ts\">\n  import { Grid, Testimonial } from '@lostgradient/cinder';\n</script>\n\n<Grid minItemWidth=\"18rem\" gap=\"var(--cinder-space-10)\">\n  <Testimonial\n    quote=\"Onboarding a new engineer used to take a week of tickets. Now it takes an afternoon.\"\n    author={{ name: 'Marcus Webb', role: 'Engineering Manager, Lumen' }}\n  />\n  <Testimonial\n    quote=\"The audit trail alone paid for it. Our security review went from a month to three days.\"\n    author={{ name: 'Sofia Alvarez', role: 'CISO, Meridian Health' }}\n  />\n</Grid>\n"
+      "code": "<script lang=\"ts\">\n  import { Grid, Testimonial } from '@lostgradient/cinder';\n</script>\n\n<Grid columns=\"repeat(auto-fit, minmax(min(18rem, 100%), 1fr))\" gap=\"var(--cinder-space-10)\">\n  <Testimonial\n    quote=\"Onboarding a new engineer used to take a week of tickets. Now it takes an afternoon.\"\n    author={{ name: 'Marcus Webb', role: 'Engineering Manager, Lumen' }}\n  />\n  <Testimonial\n    quote=\"The audit trail alone paid for it. Our security review went from a month to three days.\"\n    author={{ name: 'Sofia Alvarez', role: 'CISO, Meridian Health' }}\n  />\n</Grid>\n"
     },
     {
       "id": "grid",
