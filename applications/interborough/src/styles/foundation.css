@@ -73,6 +73,9 @@
   box-sizing: content-box;
   block-size: var(--cinder-space-6);
   padding-block-end: var(--cinder-toast-reserve-padding);
+  /* A page that fills the room makes the outlet a flex column; the spacer keeps its height there
+     under a page taller than the window instead of shrinking to nothing. */
+  flex-shrink: 0;
 }
 
 .weft-shell-outlet[data-width='reading'] {
@@ -100,7 +103,15 @@
  * view in the application and straight in the outlet on its server-rendered sections. The chat page
  * keeps its panes' own sizing, except for its first use, which is a plain page. */
 .weft-shell-outlet:is(:not([data-width='panes']), :has([data-chat-first-use])):has(
-    > .weft-view > :is(.ib-records, .ib-reviews, .ib-capabilities, .ib-not-found, .weft-settings),
+    > .weft-view
+      > :is(
+        .ib-records,
+        .ib-reviews,
+        .ib-capabilities,
+        .ib-health-frame,
+        .ib-not-found,
+        .weft-settings
+      ),
     > .weft-settings
   ) {
   display: flex;
@@ -109,9 +120,33 @@
 
 .weft-shell-outlet
   > .weft-view
-  > :is(.ib-records, .ib-reviews, .ib-capabilities, .ib-not-found, .weft-settings),
+  > :is(
+    .ib-records,
+    .ib-reviews,
+    .ib-capabilities,
+    .ib-health-frame,
+    .ib-not-found,
+    .weft-settings
+  ),
 .weft-shell-outlet > .weft-settings {
   flex: 1 0 auto;
+}
+
+/* A Health tab showing its first use passes the frame's spare height down to its state, so it
+ * centres in the room under the tab strip as a Capabilities tab's does (owner, 2026-12-15). Each
+ * box between the panel and the state is a flex column already; it only has to grow. */
+.ib-health-frame__tabs:has([data-list-empty]) {
+  flex-grow: 1;
+}
+
+.ib-health-frame__panel:has([data-list-empty]) {
+  display: flex;
+  flex-direction: column;
+}
+
+.ib-health-frame__panel:has([data-list-empty]) :has(> [data-list-empty]),
+.ib-health-frame__panel:has([data-list-empty]) :has(> * > [data-list-empty]) {
+  flex-grow: 1;
 }
 
 /* A Settings-wide restart strip is the first row of the outlet, directly under the top bar.

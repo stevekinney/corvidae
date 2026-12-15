@@ -106,7 +106,8 @@ export const WORKFLOW_COPY = {
         'A workflow is a set of steps that agents and tools run in order. Build one yourself, or, once a provider is connected, describe it and an agent drafts it.',
       askAction: 'Ask an agent to write one',
       checkingProvider: 'Checking for a model provider.',
-      needsProvider: 'Ask an agent to write one needs a model provider.',
+      /** Under the muted Ask an agent button, and its reason: the label is right above, so the line does not repeat it. */
+      needsProvider: 'Needs a model provider.',
       connectProvider: 'Connect a provider',
       /** The small, human-only hint under the two first-use actions. */
       fileHint: 'Or add a file to the workflows folder.',

@@ -2,6 +2,7 @@
   import { ApiKeySettingsProvider } from '@lostgradient/api-key-settings/svelte';
   import ApiKeySettings from '@lostgradient/api-key-settings/ui';
   import { ErrorState, Skeleton } from '@lostgradient/cinder';
+  import { KeyRound } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { API_KEY_SETTINGS_COPY, SETTINGS_SECTION_COPY } from '~/src/application/copy/settings.ts';
@@ -50,7 +51,9 @@
     {:else if access.data?.allowed}
       <ApiKeySettingsProvider scope={access.data.scope} {cache} {transport}>
         <div class="ib-api-keys">
-          <ApiKeySettings showHeading={false} />
+          <ApiKeySettings showHeading={false}>
+            {#snippet emptyIcon()}<KeyRound aria-hidden="true" />{/snippet}
+          </ApiKeySettings>
         </div>
       </ApiKeySettingsProvider>
     {:else}

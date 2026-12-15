@@ -9,7 +9,7 @@
   import { tick, untrack, type Snippet } from 'svelte';
 
   import { classNames } from '../../utilities/class-names.ts';
-  import { ownEntry } from '../../_internal/own-entry.ts';
+  import { ownEntry } from '@lostgradient/tokens/own-entry';
   import { normalizeDateValue } from '../../_internal/date-value.ts';
   import Button from '../button/button.svelte';
   import Checkbox from '../checkbox/checkbox.svelte';

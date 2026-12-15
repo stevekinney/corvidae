@@ -1316,7 +1316,10 @@ describe('SegmentedControl — the selected segment is a raised surface pill', (
 describe('SegmentedControl — on a coarse pointer', () => {
   const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
   const foundation = readFileSync(new URL('../../styles/foundation.css', import.meta.url), 'utf8');
-  const tokens = readFileSync(new URL('../../styles/tokens-base.css', import.meta.url), 'utf8');
+  const tokens = readFileSync(
+    new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
+    'utf8',
+  );
   const rem = (source: string, property: string): number => {
     const value = new RegExp(`${property}:\\s*([\\d.]+)rem;`).exec(source)?.[1];
     expect(value, property).toBeDefined();

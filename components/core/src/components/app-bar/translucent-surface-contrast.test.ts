@@ -9,7 +9,6 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { readOklchToken, readTranslucentToken } from '../../styles/token-contrast-test-readers.ts';
 import {
   clampRgb,
   compositeOver,
@@ -18,7 +17,8 @@ import {
   relativeLuminance,
   type OklchColor,
   type Rgb,
-} from '../../tokens/runtime/contrast/index.ts';
+} from '@lostgradient/tokens/runtime/contrast';
+import { readOklchToken, readTranslucentToken } from '@lostgradient/tokens/test/contrast-readers';
 
 const css = await Bun.file(
   new URL('../../styles/components/_translucent-surface.css', import.meta.url),

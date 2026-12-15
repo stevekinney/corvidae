@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { compile, compileModule, preprocess } from 'svelte/compiler';
 import ts from 'typescript';
 
@@ -303,4 +303,71 @@ export async function emitLibrary(sourceDirectory: string, libraryRoot: string):
       await Bun.write(destination, Bun.file(path));
     }
   }
+}
+
+/**
+ * Where an `exports` map sends `subpath` (`.` or `./name`), or undefined when it sends it nowhere.
+ * A `*` in a key stands for the same text in its target, as Node resolves a pattern.
+ */
+export function exportsMapTarget(
+  exports: Readonly<Record<string, string>>,
+  subpath: string,
+): string | undefined {
+  const exact = Object.hasOwn(exports, subpath) ? exports[subpath] : undefined;
+  if (exact !== undefined) return exact;
+  for (const [key, target] of Object.entries(exports)) {
+    const star = key.indexOf('*');
+    if (star === -1) continue;
+    const prefix = key.slice(0, star);
+    const suffix = key.slice(star + 1);
+    if (subpath.length < key.length - 1 || !subpath.startsWith(prefix)) continue;
+    if (!subpath.endsWith(suffix)) continue;
+    return target.replace('*', subpath.slice(prefix.length, subpath.length - suffix.length));
+  }
+  return undefined;
+}
+
+/**
+ * Rewrites each quoted `<packageName>/<subpath>` specifier in a staged file to the relative path
+ * of the file the package's `exports` name, under `targetRoot` (`<stage>/src`, or `<stage>/.types/src`
+ * for a declaration). A release vendors the sources of a private workspace into its own `src`, so
+ * the published files cannot name the workspace. A specifier the package does not export throws:
+ * leaving it would publish a file that imports a package no consumer can install.
+ */
+export function rewriteWorkspaceSpecifiers(options: {
+  text: string;
+  file: string;
+  packageName: string;
+  exports: Readonly<Record<string, string>>;
+  targetRoot: string;
+}): string {
+  const { text, file, packageName, exports, targetRoot } = options;
+  const escaped = packageName.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const specifier = new RegExp(`(['"])${escaped}((?:/[^'"]*)?)\\1`, 'g');
+  return text.replace(specifier, (_match, quote: string, rest: string) => {
+    const target = exportsMapTarget(exports, rest === '' ? '.' : `.${rest}`);
+    if (target === undefined || !target.startsWith('./src/')) {
+      throw new Error(
+        `${file} imports ${packageName}${rest}, which ${packageName} does not export`,
+      );
+    }
+    const relativePath = relative(dirname(file), join(targetRoot, target.slice('./src/'.length)))
+      .split(sep)
+      .join('/');
+    return `${quote}${relativePath.startsWith('.') ? relativePath : `./${relativePath}`}${quote}`;
+  });
+}
+
+/**
+ * The files a vendored workspace would overwrite in the staged release: each of `vendored` that
+ * `exists` already, other than the `expected` ones the release replaces on purpose. Merging two
+ * source trees silently lets the second win, so a collision (two workspaces' own `src/index.ts`)
+ * would publish the wrong root barrel under a green build.
+ */
+export function vendoredCollisions(
+  vendored: Iterable<string>,
+  exists: (path: string) => boolean,
+  expected: readonly string[] = [],
+): string[] {
+  return [...vendored].filter((path) => exists(path) && !expected.includes(path)).toSorted();
 }

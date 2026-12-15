@@ -510,7 +510,7 @@ describe('evidence plan: whole-suite plans require the sharded full run', () => 
     expect(rules('components/core/src/components/button/button.svelte')).toEqual([
       'whole-suite: shared Cinder component or token change reaches the whole Interborough suite',
     ]);
-    expect(rules('components/core/src/styles/tokens-base.css')).toContain(
+    expect(rules('components/tokens/src/styles/tokens-base.css')).toContain(
       'whole-suite: token change reaches every fixture slug',
     );
     expect(rules('applications/interborough/src/application/routes.ts')).toEqual([
@@ -572,7 +572,7 @@ describe('evidence plan: end-to-end specs', () => {
   test('a shared Cinder component or a token runs the whole Interborough suite', () => {
     for (const path of [
       'components/core/src/components/button/button.svelte',
-      'components/core/src/tokens/sets/colors.tokens.json',
+      'components/tokens/src/tokens/sets/colors.tokens.json',
     ])
       expect(computeEvidencePlan([path], standIn({ files })).e2e_specs).toEqual([
         'tests/e2e/agents-list.spec.ts',

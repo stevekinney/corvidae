@@ -17,8 +17,9 @@ type RegistryEntry = { component?: unknown; cssProperty?: unknown; public?: unkn
 const registryCache = new Map<string, Promise<RegistryEntry[]>>();
 
 export function resolveRegistryPath(componentDirectory: string): string {
+  // The registry belongs to the tokens workspace, a sibling of every component workspace.
   const packageRoot = join(componentDirectory, '..', '..', '..');
-  return join(packageRoot, 'src', 'tokens', 'registry.generated.json');
+  return join(packageRoot, '..', 'tokens', 'src', 'tokens', 'registry.generated.json');
 }
 
 /**

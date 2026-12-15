@@ -11,7 +11,9 @@ import { CONTROL_SIZE_NAMES } from '../../_internal/control-size-names.ts';
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 
 const buttonCss = await Bun.file(new URL('./button.css', import.meta.url)).text();
-const tokens = await Bun.file(new URL('../../styles/tokens-base.css', import.meta.url)).text();
+const tokens = await Bun.file(
+  new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
+).text();
 
 const rem = (name: string): number => {
   const space = new RegExp(`--cinder-space-${name.replace('.', '-')}:\\s*([\\d.]+)rem;`).exec(

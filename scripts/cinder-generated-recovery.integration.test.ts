@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { publishedBrowserBuildDirectory } from '../applications/interborough/src/host/build-info.ts';
-import { CINDER_GENERATED_OUTPUTS } from '../components/core/scripts/ensure-cinder-generated.ts';
+import {
+  CINDER_GENERATED_OUTPUTS,
+  TOKENS_GENERATED_OUTPUTS,
+} from '../components/core/scripts/ensure-cinder-generated.ts';
 import { HangGuardProgress, spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { linkNodeModules } from './chef/text-guards.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
@@ -49,8 +52,11 @@ async function verifyRecovery(): Promise<void> {
   const scratch = await mkdtemp(join(tmpdir(), 'corvidae-recovery-'));
   const copy = join(scratch, 'checkout');
   const cinder = join(copy, 'components/core');
-  const missing = () =>
-    CINDER_GENERATED_OUTPUTS.filter((output) => !existsSync(join(cinder, output)));
+  const tokens = join(copy, 'components/tokens');
+  const missing = () => [
+    ...TOKENS_GENERATED_OUTPUTS.filter((output) => !existsSync(join(tokens, output))),
+    ...CINDER_GENERATED_OUTPUTS.filter((output) => !existsSync(join(cinder, output))),
+  ];
   try {
     const added = await run(['git', 'worktree', 'add', '--detach', copy, 'HEAD'], root);
     if (added.code !== 0) return void (setup = added);
@@ -84,7 +90,7 @@ test('the isolated checkout is created with no generated files', () => {
   rethrow(scenario);
   expect(setup?.code, setup?.output).toBe(0);
   // The copy starts as a fresh checkout: every generated file is absent.
-  expect(freshMissing).toEqual(CINDER_GENERATED_OUTPUTS);
+  expect(freshMissing).toEqual([...TOKENS_GENERATED_OUTPUTS, ...CINDER_GENERATED_OUTPUTS]);
 });
 
 test("Interborough's build entry regenerates Cinder's files and builds", () => {

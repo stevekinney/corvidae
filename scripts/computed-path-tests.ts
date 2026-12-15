@@ -38,6 +38,7 @@ export interface ComputedPathRule {
 }
 
 const CINDER = 'components/core/';
+const TOKENS = 'components/tokens/';
 const CHAT = 'components/chat/';
 const EDITOR = 'components/editor/';
 const TERMINAL = 'components/terminal/';
@@ -69,7 +70,6 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     tests: [
       'components/core/src/styles/component-variables-contract.test.ts',
       'components/core/src/styles/source-style-imports.test.ts',
-      'components/core/src/styles/check-token-contrast-border-indicators.test.ts',
       'components/core/src/styles/components/row-item.test.ts',
       'components/core/src/styles/components/label-value.test.ts',
       'components/core/src/components/banner/banner-warning-tint.test.ts',
@@ -77,10 +77,15 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     reads: 'Cinder component sources and stylesheets by a path it computes',
   },
   {
-    changed: ['applications/interborough/src/'],
-    workspace: 'components/core',
-    tests: ['components/core/src/styles/check-token-contrast-border-indicators.test.ts'],
-    reads: 'Interborough component sources by a path it computes',
+    changed: [`${CINDER}src/`, 'applications/interborough/src/'],
+    workspace: 'components/tokens',
+    tests: [
+      'components/tokens/src/styles/check-token-contrast-border-indicators.test.ts',
+      'components/tokens/src/styles/check-token-contrast-borders.test.ts',
+      'components/tokens/src/styles/check-token-contrast-code-block.test.ts',
+      'components/tokens/src/tokens/modal-surface-pairing.test.ts',
+    ],
+    reads: 'Cinder and Interborough component sources and stylesheets by a path it computes',
   },
   {
     changed: [CINDER, CHAT, EDITOR],
@@ -174,13 +179,13 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     reads: 'the stylesheets of the rows its placeholders stand in for, by a relative URL',
   },
   {
-    changed: [`${CINDER}src/`, 'applications/interborough/src/'],
+    changed: [`${CINDER}src/`, `${TOKENS}src/`, 'applications/interborough/src/'],
     workspace: 'applications/interborough',
     tests: ['applications/interborough/tests/source-styles.test.ts'],
     reads: "Cinder's token stylesheet and every Interborough source file by a path it computes",
   },
   {
-    changed: [`${CINDER}src/tokens/`, `${CINDER}src/styles/`],
+    changed: [`${TOKENS}src/tokens/`, `${TOKENS}src/styles/`],
     workspace: 'applications/playground',
     tests: ['applications/playground/src/shell-app/theme-color-editors.test.ts'],
     reads: "Cinder's theme token values through the runtime theme sources",
