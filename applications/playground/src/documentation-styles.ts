@@ -60,7 +60,13 @@ export function buildPlaygroundStylesheet(name: PlaygroundStylesheetName): Promi
         entrypoints: [virtualEntrypoint],
         files: { [virtualEntrypoint]: stylesheetEntry(componentsByStylesheet[name]) },
         minify: true,
-        target: 'browser',
+        // `target: 'browser'` makes Bun lower CSS for legacy browsers, and it expands every `:is()`
+        // selector into `:-webkit-any()`, `:-moz-any()` and `:is()` copies. Table's generated stack
+        // rules are made of `:is()` selectors, so that lowering tripled a 164 KB source into 298 KB
+        // and put more than half of every documentation page's CSS into one sheet. The `bun` target
+        // bundles `@import`s and minifies without lowering, which matches how the same component
+        // sheets are served raw as per-page sidecars.
+        target: 'bun',
       }),
     );
     if (!result.success) {

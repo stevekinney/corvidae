@@ -18,6 +18,15 @@ describe('documentation stylesheet', () => {
     // is measured on those response bytes, not the decoded stylesheet size.
     expect(Bun.gzipSync(stylesheet).byteLength).toBeLessThan(100_000);
   });
+
+  test('is not lowered into vendor-prefixed duplicates of its selectors', async () => {
+    for (const name of ['documentation', 'landing'] as const) {
+      const stylesheet = await buildPlaygroundStylesheet(name);
+
+      expect(stylesheet).not.toContain(':-webkit-any(');
+      expect(stylesheet).not.toContain(':-moz-any(');
+    }
+  });
 });
 
 describe('landing stylesheet', () => {
