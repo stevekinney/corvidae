@@ -356,6 +356,13 @@ function solidImage(hex: string): string {
   );
 }
 
+/** An invented wordmark as an inline SVG, so a seeded logo needs no asset or network. */
+function wordmark(name: string): string {
+  const width = name.length * 17 + 12;
+  const markup = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='40' viewBox='0 0 ${width} 40'><text x='${width / 2}' y='28' text-anchor='middle' font-family='Georgia,serif' font-size='24' font-weight='700' fill='#7b8494'>${name}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(markup)}`;
+}
+
 /**
  * Per-component seeds for STRUCTURAL props whose generic placeholder is
  * technically valid but reads as nonsense. `ShortcutHint.keys` is the clear
@@ -396,6 +403,14 @@ const COMPONENT_VALUE_SEEDS: Readonly<Record<string, Readonly<Record<string, unk
     ],
   },
   'shortcut-hint': { keys: ['Meta', 'Shift', 'P'] },
+  // Logos synthesized from the generic array shape point at the word "Src one".
+  'logo-cloud': {
+    logos: ['Quillmark', 'Harborline', 'Fernwood', 'Brightloop', 'Tallyhouse'].map((name) => ({
+      id: name.toLowerCase(),
+      src: wordmark(name),
+      alt: name,
+    })),
+  },
 };
 
 function requiredTextSeed(prop: PropManifest, manifest: ComponentManifest): string {

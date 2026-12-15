@@ -691,6 +691,15 @@ export type {
 export { default as LocaleProvider } from './components/locale-provider/index.ts';
 export type { LocaleProviderProps, TextDirection } from './components/locale-provider/index.ts';
 
+export { default as LogoCloud } from './components/logo-cloud/index.ts';
+export type {
+  LogoCloudAlign,
+  LogoCloudColumns,
+  LogoCloudLayout,
+  LogoCloudLogo,
+  LogoCloudProps,
+} from './components/logo-cloud/index.ts';
+
 export { LIST_DETAIL_SHORTCUTS, default as ListDetail } from './components/list-detail/index.ts';
 export type {
   ListDetailListBodyContext,
