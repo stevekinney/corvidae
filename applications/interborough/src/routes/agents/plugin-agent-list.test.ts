@@ -195,7 +195,7 @@ describe('the agents a disabled plugin holds back', () => {
     expect(container.querySelector('[data-testid="agents-available"]')).not.toBeNull();
   });
 
-  test('are the whole page, with Enable and restart first and New agent beside it, when no agent can run', async () => {
+  test('are the whole page, with Enable and restart alone and the header’s New agent the one create, when no agent can run', async () => {
     landAt('/agents');
     serve({ 'bureau.agents.list': () => ({ agents: [] }) });
     const { container, findByRole, queryByRole } = mount();
@@ -208,7 +208,8 @@ describe('the agents a disabled plugin holds back', () => {
     const buttons = [...(state?.querySelectorAll('a, button') ?? [])].map((control) =>
       control.textContent?.trim(),
     );
-    expect(buttons).toEqual(['Enable and restart', 'New agent']);
+    // The header's New agent is the one create, so the state does not repeat it (owner, 2026-12-15).
+    expect(buttons).toEqual(['Enable and restart']);
     // No filter row is drawn, and the header keeps its labelled New agent.
     expect(queryByRole('radio', { name: /^All/ })).toBeNull();
     expect(container.querySelector('.cinder-page-header__create')?.textContent?.trim()).toBe(

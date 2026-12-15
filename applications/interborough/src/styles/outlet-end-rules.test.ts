@@ -23,6 +23,9 @@ describe('the end of the outlet', () => {
     expect(ruleOf(css, '.weft-shell-outlet::after')).toMatch(
       /block-size:\s*var\(--cinder-space-6\);/,
     );
+    // A page that fills the room makes the outlet a flex column, where a spacer that may shrink
+    // gives up its height to a page taller than the window: Health › Storage ended flush.
+    expect(ruleOf(css, '.weft-shell-outlet::after')).toMatch(/flex-shrink:\s*0;/);
   });
 
   test('no page reaches through the outlet’s old bottom padding', async () => {

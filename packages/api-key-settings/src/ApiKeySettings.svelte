@@ -1,7 +1,15 @@
 <script lang="ts">
   import { activateResource } from '@lostgradient/backchannel-svelte';
-  import { Button, Checkbox, ConfirmDialog, DatePicker, Input, Select } from '@lostgradient/cinder';
-  import { onDestroy } from 'svelte';
+  import {
+    Button,
+    Checkbox,
+    ConfirmDialog,
+    DatePicker,
+    EmptyState,
+    Input,
+    Select,
+  } from '@lostgradient/cinder';
+  import { onDestroy, type Snippet } from 'svelte';
   import {
     getApiKeySettingsHost,
     useApiKeysIssue,
@@ -10,7 +18,14 @@
     useApiKeysRotate,
   } from './svelte.ts';
 
-  let { showHeading = true }: { showHeading?: boolean } = $props();
+  let {
+    showHeading = true,
+    emptyIcon,
+  }: {
+    showHeading?: boolean;
+    /** The host page's own icon for the no-keys state, drawn in the empty state's disc. */
+    emptyIcon?: Snippet;
+  } = $props();
 
   const host = getApiKeySettingsHost();
   const list = useApiKeysList(host, () => ({}));
@@ -169,30 +184,42 @@
         >Issue key</Button
       >
     </form>
-    {#if list.data.keys.length === 0}
-      <p class="key-empty">No keys yet. Issued keys appear here.</p>
-    {/if}
-    <ul class="key-list">
-      {#each list.data.keys as key (key.id)}
-        <li>
-          {key.label} ({key.subject}) <code>{key.id}</code>
-          <div>
-            Last used: {key.lastUsedAt === undefined
-              ? 'Never used'
-              : new Date(key.lastUsedAt).toLocaleString()}
-          </div>
-          {#if key.actions.includes('rotate')}<Button
-              disabled={secretPending || secret !== undefined}
-              onclick={() => void rotateKey(key.id)}>Rotate</Button
-            >{/if}
-          {#if key.actions.includes('revoke')}<Button
-              onclick={() => {
-                revokeTarget = { id: key.id, label: key.label };
-              }}>Revoke</Button
-            >{/if}
-        </li>
-      {/each}
-    </ul>
+    <!-- Named for assistive technology only: no rule or visible heading parts it from the form
+         (owner, 2026-12-15). -->
+    <section class="key-issued" aria-label="Issued keys">
+      {#if list.data.keys.length === 0}
+        <!-- The form above is the way to a key, so the empty state names it and repeats no button. -->
+        <EmptyState
+          kind="first-use"
+          headingLevel={2}
+          title="No keys yet"
+          description="Issue a key above. Each one is listed here with when it was last used."
+          {...emptyIcon === undefined ? {} : { icon: emptyIcon }}
+        />
+      {:else}
+        <ul class="key-list">
+          {#each list.data.keys as key (key.id)}
+            <li>
+              {key.label} ({key.subject}) <code>{key.id}</code>
+              <div>
+                Last used: {key.lastUsedAt === undefined
+                  ? 'Never used'
+                  : new Date(key.lastUsedAt).toLocaleString()}
+              </div>
+              {#if key.actions.includes('rotate')}<Button
+                  disabled={secretPending || secret !== undefined}
+                  onclick={() => void rotateKey(key.id)}>Rotate</Button
+                >{/if}
+              {#if key.actions.includes('revoke')}<Button
+                  onclick={() => {
+                    revokeTarget = { id: key.id, label: key.label };
+                  }}>Revoke</Button
+                >{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
   {/if}
   <ConfirmDialog
     open={revokeTarget !== undefined}
@@ -247,9 +274,9 @@
     list-style: none;
   }
 
-  .key-empty {
-    margin: 0;
-    color: var(--cinder-text-muted);
+  .key-issued {
+    display: grid;
+    gap: var(--cinder-space-3);
   }
 
   code {

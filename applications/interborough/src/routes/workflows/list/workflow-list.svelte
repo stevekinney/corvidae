@@ -381,23 +381,20 @@
         onRetry={() => void listQuery.refetch()}
       />
     {:else if rows.length === 0 && !hasActiveFilter}
+      <!-- The header's Start workflow is the one primary, so the empty state repeats no create
+           (owner, 2026-12-15). -->
       <EmptyState
         kind="first-use"
-        title="No workflows yet"
+        data-list-empty="workflow-runs"
+        title="No workflow runs yet"
         description="Start one from a registered type, or kick one off from your SDK."
       >
         {#snippet icon()}<GitBranch aria-hidden="true" size={22} />{/snippet}
-        {#snippet action()}
-          <Button variant="primary" size="md" href={router.href('/runs/new')}>
-            <Plus aria-hidden="true" size={15} />
-            Start workflow
-          </Button>
-        {/snippet}
       </EmptyState>
     {:else if rows.length === 0}
       <EmptyState
         kind="filtered"
-        title="No workflows match"
+        title="No workflow runs match"
         description="No results for the current filter set. Try widening the status or date range, or the step and retrying filters."
         onClearFilters={clearFilters}
       />
