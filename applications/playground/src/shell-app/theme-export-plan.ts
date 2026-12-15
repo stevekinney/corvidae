@@ -3,8 +3,9 @@
  * built only from the checked snapshot, and is blocked with a reason rather than hidden.
  *
  * Gates, per the spec: an invalid source or an accessibility error blocks the normal CSS and
- * portable exports; Needs review and advisory findings hold them until acknowledged (an
- * acknowledgement never turns a finding into a pass); the source envelope and the validation
+ * portable exports; Needs review findings hold them until acknowledged (an acknowledgement
+ * never turns a finding into a pass), while advisories are reported and never hold a file; the
+ * source envelope and the validation
  * report are always available, and the source is labeled unvalidated when it is. A base this
  * build does not ship cannot be evaluated, so only its source can leave.
  */
@@ -46,7 +47,7 @@ export type ExportArtifact = {
 export type ExportPlan = {
   artifacts: ExportArtifact[];
   portable: PortablePlan;
-  /** Needs-review plus advisory findings the user may acknowledge to release CSS and DTCG. */
+  /** Needs-review findings the user acknowledges to release CSS and DTCG; advisories never hold. */
   acknowledgeable: number;
 };
 
@@ -135,7 +136,7 @@ export function planTailwindExport(
 }
 
 /**
- * The needs-review and advisory items the author acknowledges, counted as the checks list
+ * The needs-review items the author acknowledges, counted as the checks list
  * shows them: a finding that holds in every motion setting is one item, not three.
  */
 function acknowledgeableCount(snapshot: ExportSnapshot): number {

@@ -133,10 +133,10 @@ test.describe('export and re-import', () => {
   }) => {
     await openReady(page);
     const dialog = await openExport(page);
-    // The shipped theme carries review and advisory items; CSS and DTCG wait for acknowledgement.
-    await expect(dialog.getByTestId('export-css-blocked')).toContainText('acknowledgement');
-    await expect(dialog.getByTestId('export-tailwind-blocked')).toContainText('acknowledgement');
-    await dialog.getByLabel(/I have read the \d+ items/).check();
+    // The shipped theme carries advisories only: they are reported but hold no export.
+    await expect(dialog.getByLabel(/I have read the \d+ items?/)).toHaveCount(0);
+    await expect(dialog.getByTestId('export-css-blocked')).toHaveCount(0);
+    await expect(dialog.getByTestId('export-tailwind-blocked')).toHaveCount(0);
     await expect(dialog.getByTestId('export-source')).toContainText('Cinder Theme v1');
     await expect(dialog.getByTestId('export-source')).toContainText('not a standard DTCG');
     await expect(dialog.getByTestId('export-portable-blocked')).toContainText(

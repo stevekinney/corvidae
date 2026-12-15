@@ -97,7 +97,7 @@
         <Checkbox
           id="theme-export-acknowledge"
           checked={acknowledged}
-          label={`I have read the ${plan.acknowledgeable} items that need review or are advisory`}
+          label={`I have read the ${plan.acknowledgeable} ${plan.acknowledgeable === 1 ? 'item that needs' : 'items that need'} review`}
           description="Acknowledging releases the CSS and DTCG exports. It does not turn a finding into a pass."
           onValueChange={(next) => (acknowledged = next)}
         />

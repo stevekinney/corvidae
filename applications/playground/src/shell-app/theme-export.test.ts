@@ -7,7 +7,7 @@ import { CINDER_BASE } from '@lostgradient/cinder/tokens/runtime';
 import { describe, expect, test } from 'bun:test';
 
 import { cinderThemeBase } from './theme-builder-base.ts';
-import { createDraft } from './theme-draft.ts';
+import { applyEdit, createDraft } from './theme-draft.ts';
 import { createEnvelope, parseThemeEnvelope } from './theme-envelope.ts';
 import { copyOrDownload, downloadFile } from './theme-export-delivery.ts';
 import { planExports, type ExportArtifact } from './theme-export-plan.ts';
@@ -18,7 +18,18 @@ import { editedEnvelope, evaluator } from './theme-interchange-test-support.ts';
 const draft = createDraft(editedEnvelope());
 const snapshot = await takeExportSnapshot(draft, evaluator);
 const released = planExports(snapshot, true);
-const held = planExports(snapshot, false);
+
+// A translucent page surface has no known backdrop, so its contrast cannot be measured and
+// every pairing on it needs review.
+const translucent = applyEdit(createDraft(createEnvelope('glass', 'Glass', cinderThemeBase())), {
+  kind: 'set-override',
+  scope: 'light',
+  path: 'surface.base',
+  node: { $type: 'color', $value: { colorSpace: 'oklch', components: [1, 0, 0], alpha: 0.5 } },
+});
+if (!translucent.ok) throw new Error('the translucent surface edit was rejected');
+const reviewSnapshot = await takeExportSnapshot(translucent.draft, evaluator);
+const held = planExports(reviewSnapshot, false);
 const artifact = (plan: typeof released, kind: ExportArtifact['kind']): ExportArtifact =>
   plan.artifacts.find((a) => a.kind === kind)!;
 
@@ -84,7 +95,8 @@ describe('the source envelope', () => {
 });
 
 describe('gating', () => {
-  test('needs-review and advisory items hold both CSS formats and portable until acknowledged', () => {
+  test('needs-review items hold both CSS formats and portable until acknowledged', () => {
+    expect(reviewSnapshot.readiness).toBe('needs-review');
     expect(held.acknowledgeable).toBeGreaterThan(0);
     expect(artifact(held, 'css').available).toBe(false);
     expect(artifact(held, 'css').blockedReason).toContain('acknowledgement');
@@ -95,9 +107,18 @@ describe('gating', () => {
   });
 
   test('the acknowledgement counts each finding once, not once per motion setting', () => {
-    const records = snapshot.counts['needs-review'] + snapshot.counts.advisory;
     expect(held.acknowledgeable).toBeGreaterThan(0);
-    expect(held.acknowledgeable).toBeLessThan(records);
+    expect(held.acknowledgeable).toBeLessThan(reviewSnapshot.counts['needs-review']);
+  });
+
+  test('advisories alone never hold an export', () => {
+    expect(snapshot.counts['needs-review']).toBe(0);
+    expect(snapshot.counts.advisory).toBeGreaterThan(0);
+    const unacknowledged = planExports(snapshot, false);
+    expect(unacknowledged.acknowledgeable).toBe(0);
+    for (const kind of ['css', 'tailwind', 'portable-subset'] as const) {
+      expect(artifact(unacknowledged, kind).available).toBe(true);
+    }
   });
 
   test('an accessibility error blocks CSS and portable exports but not source or report', async () => {

@@ -53,9 +53,14 @@ export function distinctOutstanding(records: readonly ReportRecord[]): number {
   return groupAcrossMotion(records.filter((record) => OUTSTANDING.has(record.severity))).length;
 }
 
-const ACKNOWLEDGEABLE: ReadonlySet<Severity | null> = new Set(['needs-review', 'advisory']);
+/*
+ * Only items that need review hold an export until acknowledged; advisories are listed in Checks
+ * but never hold back a file (owner decision, 2026-12-15: the untouched default theme carries
+ * advisories, and a first-time user could not get its CSS without ticking a box for them).
+ */
+const ACKNOWLEDGEABLE: ReadonlySet<Severity | null> = new Set(['needs-review']);
 
-/** Distinct findings export asks the author to acknowledge: what the checks list shows. */
+/** Distinct findings export asks the author to acknowledge, counted as the checks list shows them. */
 export function distinctAcknowledgeable(records: readonly ReportRecord[]): number {
   return groupAcrossMotion(records.filter((record) => ACKNOWLEDGEABLE.has(record.severity))).length;
 }
