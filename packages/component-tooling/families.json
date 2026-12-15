@@ -428,6 +428,8 @@
         "donut-chart",
         "line-chart",
         "matrix-chart",
+        "radar-chart",
+        "ring-chart",
         "sparkbar",
         "spectrogram",
         "spectrum-chart",

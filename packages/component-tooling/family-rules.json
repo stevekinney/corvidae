@@ -17,6 +17,8 @@
         "line-chart",
         "donut-chart",
         "matrix-chart",
+        "radar-chart",
+        "ring-chart",
         "spectrum-chart",
         "sparkbar",
         "spectrogram",

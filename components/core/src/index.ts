@@ -956,6 +956,18 @@ export {
 } from './components/restart-state/index.ts';
 export type { RestartStatePhase, RestartStateProps } from './components/restart-state/index.ts';
 
+export { default as RingChart } from './components/ring-chart/index.ts';
+export type {
+  RingChartGap,
+  RingChartLegendPosition,
+  RingChartProps,
+  RingChartSchemaProps,
+  RingChartSchemaSeries,
+  RingChartSeries,
+  RingChartSize,
+  RingChartThickness,
+} from './components/ring-chart/index.ts';
+
 export {
   default as ScheduleBuilder,
   describeScheduleFields,
@@ -1509,6 +1521,15 @@ export type {
 
 export { default as QuotaMeter } from './components/quota-meter/index.ts';
 export type { QuotaMeterProps } from './components/quota-meter/index.ts';
+
+export { default as RadarChart } from './components/radar-chart/index.ts';
+export type {
+  RadarChartAxis,
+  RadarChartProps,
+  RadarChartSchemaProps,
+  RadarChartSchemaSeries,
+  RadarChartSeries,
+} from './components/radar-chart/index.ts';
 
 export { default as RelativeTime } from './components/relative-time/index.ts';
 export type { RelativeTimeProps } from './components/relative-time/index.ts';
