@@ -105,6 +105,14 @@ test('a keyboard-only fix: summary to finding to proposal to Apply, then Undo', 
   await expect(proposal).toContainText('oklch(0.93 0.01 245)');
   await expect(proposal.getByTestId('remediation-measurements')).toBeVisible();
   await expect(page.getByRole('button', { name: /fix all/i })).toHaveCount(0);
+  // The proposal takes the finding's whole actions row, below Show in editor, not the narrow
+  // space left beside it.
+  const widths = await proposal.evaluate((node) => {
+    const row = node.closest('[role="group"]')!.getBoundingClientRect();
+    const own = node.getBoundingClientRect();
+    return { row: row.width, own: own.width };
+  });
+  expect(widths.own).toBeGreaterThan(widths.row * 0.9);
 
   // Apply with the keyboard.
   await tabTo(page, /Apply fix/);

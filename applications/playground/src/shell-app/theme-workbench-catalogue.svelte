@@ -385,7 +385,13 @@
     gap: 8px;
     padding: 16px 12px;
   }
+  /*
+   * The list positions its visually hidden text. Without a containing block of its own, each
+   * hidden span sat against the page, made the document taller than the screen, and let a
+   * scroll into view move the whole page and carry the app bar off the top.
+   */
   .tokens__list {
+    position: relative;
     min-height: 0;
     overflow: auto;
     padding-block-end: 12px;
@@ -421,6 +427,8 @@
     gap: 12px;
     width: 100%;
     min-height: 2rem;
+    /* Room for the sticky family heading, so a row scrolled to the top is not hidden under it. */
+    scroll-margin-block-start: 2.5rem;
     padding: 4px 8px;
     border: 0;
     border-radius: var(--cinder-radius-md);

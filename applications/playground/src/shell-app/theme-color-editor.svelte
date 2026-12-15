@@ -372,6 +372,23 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  /*
+   * The color picker sits between the value fields and Apply, so a value typed above it left
+   * Apply off screen. In the inspector column the row pins to the bottom of the column while the
+   * editor is in view, beside whatever field is being edited. The phone's sheet is too short to
+   * give a pinned row the room.
+   */
+  @media (min-width: 768px) {
+    .actions {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 1;
+      padding-block: 8px;
+      border-block-start: 1px solid var(--cinder-border-muted);
+      /* The inspector column's own surface, so the pinned row covers what scrolls beneath it. */
+      background: var(--cinder-surface-raised);
+    }
+  }
   @media (max-width: 479.98px) {
     .actions {
       flex-direction: column;

@@ -310,6 +310,13 @@
   .preview[data-layout='mobile'] .preview__stage {
     padding: 8px;
   }
+  /* The strip is short: the note keeps to its bottom edge instead of covering the scene. */
+  .preview[data-layout='mobile'] .preview__stale {
+    inset-block-end: 12px;
+    inset-inline: 12px;
+    padding: 4px 8px;
+    font-size: var(--cinder-text-xs);
+  }
   /*
    * At real size the strip shows only the top of a scene, often a form with no accent in view,
    * so an edit seemed to change nothing. Collapsed, it shows the scene at half scale: twice the

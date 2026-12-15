@@ -280,6 +280,36 @@ test.describe('scale presets', () => {
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).toBe('0.625rem');
   });
 
+  test('a radius token leads to the presets that change every radius step at once', async ({
+    page,
+  }) => {
+    // From 768px the columns scroll and the page never does: visually hidden text in a column
+    // once sat against the page, made it taller than the screen, and a scroll into view then
+    // carried the app bar off the top.
+    const pageOverflow = () =>
+      page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight);
+    expect(await pageOverflow()).toBe(0);
+    await select(page, 'radius.medium');
+    const radius = page.getByTestId('presets-radius');
+    await page.getByRole('button', { name: 'Change every radius step at once' }).click();
+    await expect(radius.getByRole('button', { name: 'Compact (0.75)' })).toBeFocused();
+    await expect(radius.getByRole('heading', { name: 'Radius presets' })).toBeInViewport();
+    expect(await pageOverflow()).toBe(0);
+    await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeInViewport();
+  });
+
+  test('a row scrolled to the top of the list is not hidden under its family heading', async ({
+    page,
+  }) => {
+    await select(page, 'space.0');
+    const row = page.locator('[data-token-path="space.0"]');
+    const heading = row.locator('xpath=ancestor::section[1]').getByRole('heading').first();
+    await row.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    const rowTop = await row.evaluate((node) => node.getBoundingClientRect().top);
+    const headingBottom = await heading.evaluate((node) => node.getBoundingClientRect().bottom);
+    expect(rowTop).toBeGreaterThanOrEqual(headingBottom - 1);
+  });
+
   test('a locked token cannot be selected, an override needs its row selected, and a stale proposal cannot apply', async ({
     page,
   }) => {

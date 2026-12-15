@@ -69,6 +69,13 @@
     await controller.commit({ kind: 'reset', label: `Reset ${family.label}`, state });
   }
 
+  /** Bring the scale's presets to the top of the inspector and focus the first preset. */
+  function showPresets(scale: string): void {
+    const section = document.querySelector<HTMLElement>(`[data-testid="presets-${scale}"]`);
+    section?.scrollIntoView({ block: 'start' });
+    section?.querySelector<HTMLElement>('[role="group"] button')?.focus({ preventScroll: true });
+  }
+
   /** Back to originating token: reselect it, then return focus to its disclosure trigger. */
   async function backToOrigin(): Promise<void> {
     const origin = workbench.returnToOrigin();
@@ -112,6 +119,19 @@
       </dl>
       {#if row.description !== ''}
         <p class="muted">{row.description}</p>
+      {/if}
+      {#if family?.scale !== undefined && controller !== undefined && editor === undefined}
+        <!-- The presets that change the whole scale sit below this token's own editor, where a
+             person looking to make every corner rounder did not find them. -->
+        <div>
+          <Button
+            label={`Change every ${family.label} step at once`}
+            variant="ghost"
+            size="sm"
+            flush
+            onclick={() => showPresets(family.scale!)}
+          />
+        </div>
       {/if}
       {#if workbench.originTokenPath !== null && workbench.originTokenPath !== workbench.selectedTokenPath}
         <div>

@@ -106,14 +106,21 @@
   }
 </script>
 
-<div class="remediation" bind:this={wrapper} data-testid="remediation" aria-busy={busy}>
+<div
+  class="remediation"
+  bind:this={wrapper}
+  data-testid="remediation"
+  data-open={shown !== null || failure !== null || undefined}
+  aria-busy={busy}
+>
   {#if shown === null && failure === null}
     <Button
       label={subject.buttonLabel}
       variant="secondary"
       size="sm"
       aria-label={subject.buttonName}
-      disabled={busy}
+      loading={busy}
+      loadingStatus="Preparing a fix…"
       onclick={() => void propose()}
     />
   {/if}
@@ -178,8 +185,10 @@
     min-width: 0;
   }
   /* A proposal or a blocked note takes the whole actions row. The proposal sizes its tables
-     from its own width, so it has no width of its own to claim a share of the row with. */
-  .remediation:has(.blocked, [data-testid='remediation-proposal']) {
+     from its own width, so it has no width of its own to claim a share of the row with. The
+     rule reads this component's own state: a `:has()` naming the child view's element is
+     scoped away by Svelte and never matched. */
+  .remediation[data-open] {
     flex: 1 1 100%;
   }
   .blocked {
