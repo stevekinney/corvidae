@@ -73,22 +73,19 @@ describe('Select', () => {
 
   test('a coarse pointer draws each size at its own height, under the 44px control step', () => {
     const rootValues = new Map<string, string>();
-    const collect = (file: string, inCoarseBlock: boolean): void => {
-      parse(readFileSync(new URL(`../../styles/${file}`, import.meta.url), 'utf8')).walkRules(
-        ':root',
-        (rule) => {
-          const media = rule.parent?.type === 'atrule' ? (rule.parent as AtRule).params : undefined;
-          if (inCoarseBlock ? media !== '(pointer: coarse)' : media !== undefined) return;
-          rule.walkDecls(/^--/, (declaration) => {
-            rootValues.set(declaration.prop, declaration.value);
-          });
-        },
-      );
+    const collect = (file: URL, inCoarseBlock: boolean): void => {
+      parse(readFileSync(file, 'utf8')).walkRules(':root', (rule) => {
+        const media = rule.parent?.type === 'atrule' ? (rule.parent as AtRule).params : undefined;
+        if (inCoarseBlock ? media !== '(pointer: coarse)' : media !== undefined) return;
+        rule.walkDecls(/^--/, (declaration) => {
+          rootValues.set(declaration.prop, declaration.value);
+        });
+      });
     };
     // The cascade a coarse pointer sees: the tokens, the foundation, then the coarse block.
-    collect('tokens-base.css', false);
-    collect('foundation.css', false);
-    collect('foundation.css', true);
+    collect(new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')), false);
+    collect(new URL('../../styles/foundation.css', import.meta.url), false);
+    collect(new URL('../../styles/foundation.css', import.meta.url), true);
 
     const resolve = (value: string): string =>
       value.replace(/var\((--[\w-]+)\)/g, (_match, name: string) => {

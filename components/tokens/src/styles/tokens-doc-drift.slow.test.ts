@@ -33,9 +33,11 @@ import { serializeEntryValue } from '../tokens/runtime/value-entry.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..', '..');
 const TOKENS_CSS = join(PACKAGE_ROOT, 'src', 'styles', 'tokens-base.css');
-const TOKENS_DOC = join(PACKAGE_ROOT, 'documentation', 'tokens.md');
-const FOCUS_RING_POLICY_DOC = join(PACKAGE_ROOT, 'documentation', 'focus-ring-policy.md');
-const THEMING_DOC = join(PACKAGE_ROOT, 'documentation', 'theming.md');
+/** The documents the token generator renders into, and the policy documents that name tokens, belong to Cinder. */
+const CINDER_DOCUMENTATION = join(PACKAGE_ROOT, '..', 'core', 'documentation');
+const TOKENS_DOC = join(CINDER_DOCUMENTATION, 'tokens.md');
+const FOCUS_RING_POLICY_DOC = join(CINDER_DOCUMENTATION, 'focus-ring-policy.md');
+const THEMING_DOC = join(CINDER_DOCUMENTATION, 'theming.md');
 
 /**
  * The corpus's own view of "every base token's `:root` value", built the

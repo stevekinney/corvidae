@@ -2,10 +2,13 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { CINDER_GENERATED_OUTPUTS } from '../components/core/scripts/ensure-cinder-generated.ts';
+import {
+  CINDER_GENERATED_OUTPUTS,
+  TOKENS_GENERATED_OUTPUTS,
+} from '../components/core/scripts/ensure-cinder-generated.ts';
 import { discoverWorkspaces } from './affected-tests.ts';
 
-// Cinder's token artifacts are generated, not tracked (`components/core/.gitignore`), and its
+// Cinder's token artifacts are generated, not tracked (`components/tokens/.gitignore`), and its
 // `src/index.ts` imports them. A task of any workspace that reaches Cinder, however indirectly,
 // must therefore run after Cinder's `metadata` task, which writes them.
 
@@ -109,7 +112,9 @@ test('a root script that reads a generated Cinder file generates it first', () =
     // An export map that names the manifest path without reading it.
     if (name === 'workspace-exports.ts') continue;
     const text = readFileSync(join(root, 'scripts', name), 'utf8');
-    const reads = CINDER_GENERATED_OUTPUTS.some((output) => text.includes(output));
+    const reads = [...CINDER_GENERATED_OUTPUTS, ...TOKENS_GENERATED_OUTPUTS].some((output) =>
+      text.includes(output),
+    );
     if (reads && !text.includes('ensureCinderGenerated(')) missing.push(name);
   }
   expect(missing).toEqual([]);

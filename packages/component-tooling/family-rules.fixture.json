@@ -1,6 +1,9 @@
 {
   "$comment": "The Cinder family map's input (COR-2446). derive-families.ts combines it with the import graph and writes families.json. Paths are relative to packageRoot. Every component directory not named in a family is a single-component family named after its directory; a private (underscore) directory must be named. Moves match top to bottom and the first match wins. A test that sits beside a module a row places (the same directory, named after it) goes with that module.",
   "packageRoot": "components/core",
+  "workspaces": [
+    { "name": "tokens", "package": "@lostgradient/tokens", "packageRoot": "components/tokens" }
+  ],
   "componentsDirectory": "src/components",
   "families": [
     { "name": "accordion", "components": ["accordion", "accordion-item"], "reason": "compound" },
@@ -209,11 +212,13 @@
         "src/styles/tokens/**",
         "scripts/tokens/**",
         "src/styles/check-token-contrast-*",
+        "src/styles/token-contrast-test-readers.ts",
+        "src/styles/tokens-doc-drift.slow.test.ts",
         "src/utilities/theme-transition-guard.ts",
         "src/_internal/own-entry.ts"
       ],
       "target": "tokens",
-      "note": "theme-transition-guard and own-entry (tokens never depends on foundation): coordinator, 2026-11-17"
+      "note": "theme-transition-guard and own-entry (tokens never depends on foundation): coordinator, 2026-11-17. token-contrast-test-readers.ts is imported by the contrast tests, which move to tokens, and tokens-doc-drift.slow.test.ts imports the corpus loader in scripts/tokens and the registry internals, which the package does not export, so both sit in tokens (coordinator decision 2026-12-14 (COR-2083))."
     },
     {
       "patterns": [
@@ -234,6 +239,10 @@
         "src/ambient.d.ts",
         "src/inherited-key-reads.test.ts",
         "src/token-root-exports.test.ts",
+        "src/token-runtime.ts",
+        "src/styles/token-utilities-entry.css",
+        "src/styles/token-utilities-entry.test.ts",
+        "src/styles/json-highlight.css",
         "src/components/svg-data-uri-color-literals.slow.test.ts",
         "src/components/metadata-separators.test.ts",
         "src/components/metadata-separators.slow.test.ts",

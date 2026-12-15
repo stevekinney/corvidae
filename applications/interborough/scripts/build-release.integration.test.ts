@@ -727,9 +727,9 @@ describe('release arguments', () => {
       await buildRelease(['--version', '0.0.0-test', '--outdir', output], fixture.operations);
       expect(fixture.commands).toEqual(
         expect.arrayContaining([
-          expect.arrayContaining(['components/core/scripts/tokens/generate-validators.ts']),
+          expect.arrayContaining(['components/tokens/scripts/tokens/generate-validators.ts']),
           expect.arrayContaining([
-            'components/core/scripts/tokens/generate-artifacts.ts',
+            'components/tokens/scripts/tokens/generate-artifacts.ts',
             '--ignored-only',
           ]),
         ]),

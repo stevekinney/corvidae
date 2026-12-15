@@ -280,11 +280,11 @@ async function materializePanelRuntimeAssets(
   command: ReleaseCommand = runCommand,
 ): Promise<void> {
   await command(
-    [process.execPath, 'components/core/scripts/tokens/generate-validators.ts'],
+    [process.execPath, 'components/tokens/scripts/tokens/generate-validators.ts'],
     source,
   );
   await command(
-    [process.execPath, 'components/core/scripts/tokens/generate-artifacts.ts', '--ignored-only'],
+    [process.execPath, 'components/tokens/scripts/tokens/generate-artifacts.ts', '--ignored-only'],
     source,
   );
 }

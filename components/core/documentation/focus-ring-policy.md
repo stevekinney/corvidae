@@ -6,7 +6,7 @@ This document defines the approved strategies for `:focus-visible` rings in Cind
 
 ## Token Reference
 
-Five tokens in `src/styles/tokens-base.css` (the `/* Focus ring */` block) are the only inputs either strategy should consume.
+Five tokens in `components/tokens/src/styles/tokens-base.css` (the `/* Focus ring */` block) are the only inputs either strategy should consume.
 
 | Token | Default | Role |
 | --- | --- | --- |

@@ -11,6 +11,7 @@ import {
 } from '../../../../packages/component-tooling/src/styles/border-tier-non-border-uses.test.ts';
 
 const PACKAGE_ROOT = join(import.meta.dirname, '..', '..');
+const TOKENS_ROOT = join(PACKAGE_ROOT, '..', 'tokens');
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -50,7 +51,7 @@ describe('CIN-245: structural border tier corpus audit', () => {
   test('every corpus alias into a tier is classified', () => {
     const unclassified: string[] = [];
     for (const document of CORPUS_DOCUMENTS) {
-      const parsed: unknown = JSON.parse(readFileSync(join(PACKAGE_ROOT, document), 'utf8'));
+      const parsed: unknown = JSON.parse(readFileSync(join(TOKENS_ROOT, document), 'utf8'));
       collectAliases(parsed, [], document, unclassified);
     }
     expect(

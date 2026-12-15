@@ -1,16 +1,17 @@
-// Cinder's generated files (token artifacts and `.metadata/`) are not in version control, and
-// `components/core/src/index.ts` imports them. Turborepo orders every task after Cinder's
+// Cinder's generated files (the token artifacts the tokens workspace writes, and Cinder's `.metadata/`)
+// are not in version control, and `components/core/src/index.ts` imports them. Turborepo orders every task after Cinder's
 // `metadata` task (`scripts/cinder-generated-consumers.test.ts` enforces it), but a path that
 // bypasses Turbo (a Playwright web server, a design-review capture, a `bun test` run inside a
 // Cinder folder) has to make sure the files exist itself. They call `ensureCinderGenerated()`.
 //
 // It does nothing while every output exists and none is older than an input, and otherwise runs
-// Cinder's own `metadata` script (the token seed, the token generator and the component
-// artifacts) once, under a lock, so parallel test workers do not each regenerate.
+// the tokens workspace's `metadata` script (the token seed and the token generator) and then
+// Cinder's own (the component artifacts) once, under a lock, so parallel test workers do not each
+// regenerate.
 //
-// Cinder owns this file: it lives beside the generators it watches. The repository-wide pieces it
-// uses (the process lease, the process group and the environment) stay at the repository root.
-// The workspace is found by its package name, `@lostgradient/cinder`, never by its directory.
+// Cinder owns this file: it lives beside the component generator it watches. The repository-wide
+// pieces it uses (the process lease, the process group and the environment) stay at the repository
+// root. Each workspace is found by its package name, never by its directory.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -20,12 +21,15 @@ import {
   runOwnedProcessGroup,
 } from '../../../packages/process-lease/src/index.ts';
 import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
+import { TOKENS_GENERATED_OUTPUTS } from '../../tokens/scripts/tokens/generated-outputs.ts';
 
 /** A workspace sits two directories below the repository root, and this file sits in its `scripts`. */
 const REPOSITORY_ROOT = resolve(import.meta.dirname, '../../..');
 
 /** The name that identifies the Cinder workspace, whatever directory it lives in. */
 export const CINDER_PACKAGE_NAME = '@lostgradient/cinder';
+/** The name that identifies the tokens workspace, whatever directory it lives in. */
+export const TOKENS_PACKAGE_NAME = '@lostgradient/tokens';
 
 /** A manifest as an object, or `undefined` when the file is missing, unreadable or not an object. */
 function readManifest(path: string): Record<string, unknown> | undefined {
@@ -41,10 +45,10 @@ function readManifest(path: string): Record<string, unknown> | undefined {
 }
 
 /**
- * The directory of the workspace named `@lostgradient/cinder` below `root`: the workspaces are the
- * ones the root `package.json` lists, and the one with Cinder's package name is Cinder.
+ * The directory of the workspace named `packageName` below `root`: the workspaces are the ones the
+ * root `package.json` lists, and the one with that package name is the one.
  */
-export function findCinderDirectory(root: string): string {
+function findWorkspaceDirectory(root: string, packageName: string): string {
   const listed = readManifest(join(root, 'package.json'))?.['workspaces'];
   const patterns = Array.isArray(listed)
     ? listed.filter((pattern): pattern is string => typeof pattern === 'string')
@@ -52,34 +56,28 @@ export function findCinderDirectory(root: string): string {
   for (const pattern of patterns) {
     for (const manifest of new Bun.Glob(`${pattern}/package.json`).scanSync({ cwd: root })) {
       const name = readManifest(join(root, manifest))?.['name'];
-      if (name === CINDER_PACKAGE_NAME) return dirname(join(root, manifest));
+      if (name === packageName) return dirname(join(root, manifest));
     }
   }
   throw new Error(
-    `No workspace named ${CINDER_PACKAGE_NAME} is listed in the workspaces of ${join(root, 'package.json')}.`,
+    `No workspace named ${packageName} is listed in the workspaces of ${join(root, 'package.json')}.`,
   );
 }
 
-/** The generated outputs, relative to the Cinder package. The generator's own `--list` covers the same. */
-export const CINDER_GENERATED_OUTPUTS = [
-  'src/styles/tokens-base.css',
-  'src/styles/token-utilities.css',
-  'src/tokens/index.json',
-  'src/tokens/registry.generated.json',
-  'src/tokens/registry.generated.ts',
-  'src/tokens/resolved/light.json',
-  'src/tokens/resolved/dark.json',
-  'src/tokens/resolved/light-reduced-motion.json',
-  'src/tokens/resolved/dark-reduced-motion.json',
-  'src/tokens/runtime/authoring-catalogue.generated.ts',
-  'src/tokens/runtime/base-corpus.generated.ts',
-  'src/tokens/runtime/package-version.generated.ts',
-  'src/tokens/runtime/format-validator.generated.js',
-  'src/tokens/runtime/format-validator.generated.d.ts',
-  'src/tokens/runtime/resolver-validator.generated.js',
-  'src/tokens/runtime/resolver-validator.generated.d.ts',
-  '.metadata/components.json',
-];
+/** The directory of the workspace named `@lostgradient/cinder`. */
+export function findCinderDirectory(root: string): string {
+  return findWorkspaceDirectory(root, CINDER_PACKAGE_NAME);
+}
+
+/** The directory of the workspace named `@lostgradient/tokens`. */
+function findTokensDirectory(root: string): string {
+  return findWorkspaceDirectory(root, TOKENS_PACKAGE_NAME);
+}
+
+/** The generated outputs, relative to the Cinder package. The tokens workspace's outputs are `TOKENS_GENERATED_OUTPUTS`. */
+export const CINDER_GENERATED_OUTPUTS = ['.metadata/components.json'];
+
+export { TOKENS_GENERATED_OUTPUTS };
 
 const SKIPPED = new Set(['node_modules', '.metadata', '.types', '.turbo', 'coverage']);
 
@@ -115,17 +113,24 @@ function newestInput(directory: string, outputs: ReadonlySet<string>): number {
 export function cinderGeneratedStaleness(cinder: string): string | undefined {
   const root = resolve(cinder, '..', '..');
   const tooling = join(root, 'packages/component-tooling');
-  const outputs = CINDER_GENERATED_OUTPUTS.map((path) => join(cinder, path));
+  const tokens = findTokensDirectory(root);
+  const outputs = [
+    ...TOKENS_GENERATED_OUTPUTS.map((path) => join(tokens, path)),
+    ...CINDER_GENERATED_OUTPUTS.map((path) => join(cinder, path)),
+  ];
   const missing = outputs.find((path) => !existsSync(path));
-  if (missing !== undefined) return `${relative(cinder, missing)} is missing`;
+  if (missing !== undefined) return `${relative(root, missing)} is missing`;
   const oldest = Math.min(...outputs.map((path) => statSync(path).mtimeMs));
   const absolute = new Set(outputs);
   const input = Math.max(
+    newestInput(join(tokens, 'src'), absolute),
+    newestInput(join(tokens, 'scripts'), absolute),
     newestInput(join(cinder, 'src'), absolute),
     newestInput(join(cinder, 'scripts'), absolute),
     newestInput(join(tooling, 'scripts'), absolute),
     newestInput(join(tooling, 'src'), absolute),
     ...[
+      join(tokens, 'package.json'),
       join(cinder, 'package.json'),
       join(tooling, 'package.json'),
       join(root, 'package.json'),
@@ -153,20 +158,26 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
     // Another process may have generated while this one waited for the lock.
     const reason = cinderGeneratedStaleness(cinder);
     if (reason === undefined) return false;
-    const code =
-      generate === undefined
-        ? await runOwnedProcessGroup({
-            command: [process.execPath, 'run', 'metadata'],
-            cwd: cinder,
-            environment,
-            token: lease.token,
-            stdout: stdout ?? 'inherit',
-            register: async (pid) => {
-              await beforeRegistration?.(pid);
-              await lease.recordProcessGroup(pid);
-            },
-          })
-        : await generate(cinder);
+    // Cinder's component artifacts read the token registry, so the tokens workspace generates first.
+    let code = 0;
+    if (generate === undefined) {
+      for (const directory of [findTokensDirectory(root), cinder]) {
+        code = await runOwnedProcessGroup({
+          command: [process.execPath, 'run', 'metadata'],
+          cwd: directory,
+          environment,
+          token: lease.token,
+          stdout: stdout ?? 'inherit',
+          register: async (pid) => {
+            await beforeRegistration?.(pid);
+            await lease.recordProcessGroup(pid);
+          },
+        });
+        if (code !== 0) break;
+      }
+    } else {
+      code = await generate(cinder);
+    }
     if (code !== 0)
       throw new Error(`Cinder's metadata task failed (${reason}); run it and read its output.`);
     return true;

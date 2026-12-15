@@ -82,7 +82,12 @@ const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
 const componentsSource = join(componentsRoot, 'src');
 /** Exported so the workspace-wide gate test can read the same registry the CLI does. */
-export const tokenRegistryPath = join(componentsSource, 'tokens', 'registry.generated.json');
+export const tokenRegistryPath = join(
+  resolve(scriptDirectory, '../../../components/tokens'),
+  'src',
+  'tokens',
+  'registry.generated.json',
+);
 const defaultBaselinePath = join(
   scriptDirectory,
   '../../../components/core/scripts/token-usage-baseline.json',

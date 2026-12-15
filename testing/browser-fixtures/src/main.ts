@@ -1,4 +1,4 @@
-import '@lostgradient/cinder/utilities.css';
+import '@lostgradient/tokens/utilities.css';
 
 import type { Component } from 'svelte';
 

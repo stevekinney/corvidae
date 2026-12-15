@@ -1,9 +1,9 @@
+import { ownEntry } from '@lostgradient/tokens/own-entry';
 import type {
   BarChartDatum,
   BarChartSeries,
   ChartNumericValue,
 } from '../../components/chart.types.ts';
-import { ownEntry } from '../own-entry.ts';
 import type { NormalizedXValue } from './chart-model-utilities.ts';
 
 export function normalizeNumericValue(

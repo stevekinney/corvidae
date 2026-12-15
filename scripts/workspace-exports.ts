@@ -28,6 +28,13 @@ export function isMetadataExport(key: string, target: unknown): boolean {
 }
 const subpathKey = /^\.(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
 const sourceTarget = /^\.\/src(?:\/[A-Za-z0-9._-]+)*\/[A-Za-z0-9._-]+\.ts$/;
+/**
+ * A stylesheet or JSON file a library exports as data (the tokens workspace's `./tokens.css` and
+ * `./sets/*`). The key may carry a dot or one `*`, and the target keeps the same `*` so a pattern
+ * names a whole directory of the same kind.
+ */
+const assetKey = /^\.(?:\/[a-z0-9.*]+(?:-[a-z0-9.*]+)*)+$/;
+const assetTarget = /^\.\/src(?:\/[A-Za-z0-9._*-]+)*\/[A-Za-z0-9._*-]+\.(?:css|json)$/;
 
 /** The `.types/` declaration file the `types` script emits for a source target under `./src`. */
 function declarationTarget(source: string): string {
@@ -63,7 +70,7 @@ function isDeclarationTarget(target: unknown): boolean {
 export function sourceExportViolations(
   exports: unknown,
   exists: (relativePath: string) => boolean,
-  options: { declarations?: boolean } = {},
+  options: { declarations?: boolean; assets?: boolean } = {},
 ): string[] {
   if (typeof exports !== 'object' || exports === null || Array.isArray(exports)) {
     return ['exports must be an object mapping "." to "./src/index.ts"'];
@@ -82,6 +89,16 @@ export function sourceExportViolations(
     if (options.declarations === true && isMetadataExport(key, entry)) continue;
     const name = JSON.stringify(key);
     const target = declared(entry) ? exportSourceTarget(entry) : entry;
+    if (options.assets === true && typeof target === 'string' && assetTarget.test(target)) {
+      if (!assetKey.test(key) || key.split('*').length !== target.split('*').length) {
+        violations.push(`${name} must name its asset target with the same wildcard`);
+      } else if (target.split('/').includes('..')) {
+        violations.push(`${name} must point at a ./src/**/*.css or *.json file`);
+      } else if (!target.includes('*') && !exists(target.slice(2))) {
+        violations.push(`${name} points at a file that does not exist`);
+      }
+      continue;
+    }
     if (!subpathKey.test(key)) {
       violations.push(`${name} is not a plain subpath export`);
     } else if (typeof target !== 'string') {
