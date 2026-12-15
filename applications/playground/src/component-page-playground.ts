@@ -321,6 +321,7 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
     badge: 'New',
     message: 'We just shipped audit logs',
   },
+  'pricing-comparison': { caption: 'Feature comparison of the Starter and Team plans' },
   // A hero titled "Hero" with no description reads as a broken page, not a headline.
   hero: {
     title: 'Deploys you can take back',
@@ -448,6 +449,35 @@ const COMPONENT_VALUE_SEEDS: Readonly<Record<string, Readonly<Record<string, unk
         id: 'preview',
         title: 'Preview every branch',
         description: 'Each pull request gets its own URL with its own data.',
+      },
+    ],
+  },
+  // An icon is a component, which a seed cannot carry, so the methods draw without their tiles.
+  'contact-methods': {
+    items: [
+      {
+        id: 'email',
+        title: 'Email',
+        description: 'We answer within a day.',
+        value: 'hello@example.com',
+        href: 'mailto:hello@example.com',
+      },
+      { id: 'office', title: 'Office', value: '100 Market Street, Springfield' },
+    ],
+  },
+  'pricing-comparison': {
+    tiers: [
+      { id: 'starter', name: 'Starter', price: '$0', period: '/month' },
+      { id: 'team', name: 'Team', price: '$29', period: '/month', featured: true },
+    ],
+    groups: [
+      {
+        id: 'core',
+        label: 'Core',
+        features: [
+          { id: 'projects', label: 'Projects', values: { starter: '3', team: 'Unlimited' } },
+          { id: 'domains', label: 'Custom domains', values: { starter: false, team: true } },
+        ],
       },
     ],
   },

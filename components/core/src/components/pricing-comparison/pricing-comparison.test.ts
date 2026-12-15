@@ -1,0 +1,309 @@
+/// <reference lib="dom" />
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+
+import { setupHappyDom } from '@lostgradient/testing';
+
+// setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
+// reads `globalThis.document` / `window` at module-init (top-level, not inside test bodies),
+// so we register happy-dom's globals first and then dynamic-import testing-library below.
+setupHappyDom();
+
+const { cleanup, render, screen } = await import('@testing-library/svelte');
+const { default: PricingComparison } = await import('./pricing-comparison.svelte');
+
+afterEach(() => cleanup());
+
+const TIERS = [
+  {
+    id: 'starter',
+    name: 'Starter',
+    price: '$0',
+    period: '/month',
+    description: 'For trying things out.',
+    callToAction: { label: 'Start free', href: '/start' },
+  },
+  {
+    id: 'team',
+    name: 'Team',
+    price: '$29',
+    callToAction: { label: 'Start a trial', href: '/trial' },
+    featured: true,
+  },
+  { id: 'business', name: 'Business', price: '$99' },
+];
+
+const GROUPS = [
+  {
+    id: 'core',
+    label: 'Core',
+    features: [
+      {
+        id: 'projects',
+        label: 'Projects',
+        values: { starter: '3', team: 'Unlimited', business: 'Unlimited' },
+      },
+      {
+        id: 'previews',
+        label: 'Previews',
+        description: 'A URL per branch.',
+        values: { starter: false, team: true },
+      },
+    ],
+  },
+  {
+    id: 'security',
+    label: 'Security',
+    features: [{ id: 'sso', label: 'Single sign-on', values: { business: true } }],
+  },
+];
+
+const CAPTION = 'Feature comparison of three plans';
+const PROPS = { caption: CAPTION, tiers: TIERS, groups: GROUPS };
+
+/** The element matching `selector`, failing the test when it is missing. */
+function required(container: ParentNode, selector: string): HTMLElement {
+  const element = container.querySelector<HTMLElement>(selector);
+  if (element === null) throw new Error(`Expected ${selector}`);
+  return element;
+}
+
+describe('PricingComparison table', () => {
+  test('is a table named by its caption, with the caption hidden unless asked for', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const table = required(container, 'table');
+    expect(table.querySelector('caption')?.textContent).toBe(CAPTION);
+    expect(table.querySelector('caption')?.hasAttribute('data-cinder-visible')).toBe(false);
+    cleanup();
+    const visible = render(PricingComparison, { ...PROPS, captionVisible: true });
+    expect(visible.container.querySelector('caption')?.hasAttribute('data-cinder-visible')).toBe(
+      true,
+    );
+  });
+
+  test('has a column header per tier, a corner cell, and a colgroup row per group', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const table = required(container, 'table');
+    expect(table.querySelectorAll('thead th[scope="col"]')).toHaveLength(3);
+    expect(table.querySelectorAll('thead td')).toHaveLength(1);
+    const bodies = table.querySelectorAll('tbody');
+    expect(bodies).toHaveLength(2);
+    for (const body of bodies) {
+      const header = required(body, 'tr:first-child > th[scope="colgroup"]');
+      expect(header.getAttribute('colspan')).toBe('4');
+    }
+  });
+
+  test('gives each feature a row header with its description only when given', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const rows = [...container.querySelectorAll('table th[scope="row"]')];
+    expect(
+      rows.map((row) => row.querySelector('.cinder-pricing-comparison__label')?.textContent),
+    ).toEqual(['Projects', 'Previews', 'Single sign-on']);
+    expect(rows[0]?.querySelector('.cinder-pricing-comparison__feature-description')).toBeNull();
+    expect(
+      rows[1]?.querySelector('.cinder-pricing-comparison__feature-description')?.textContent,
+    ).toBe('A URL per branch.');
+  });
+
+  test('shows booleans as hidden text with a decorative icon and strings as plain text', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const rows = container.querySelectorAll('tbody tr:not(.cinder-pricing-comparison__group-row)');
+    const projects = rows[0]!.querySelectorAll('td');
+    expect(projects[0]?.textContent?.trim()).toBe('3');
+    expect(projects[0]?.querySelector('svg')).toBeNull();
+    const previews = rows[1]!.querySelectorAll('td');
+    expect(previews[0]?.textContent?.trim()).toBe('Not included');
+    expect(previews[1]?.textContent?.trim()).toBe('Included');
+    expect(previews[1]?.querySelector('.cinder-sr-only')).not.toBeNull();
+    expect(previews[1]?.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+    // The tier missing from `values` is not included.
+    expect(previews[2]?.textContent?.trim()).toBe('Not included');
+  });
+
+  test('lets the included and not-included text be overridden', () => {
+    const { container } = render(PricingComparison, {
+      ...PROPS,
+      includedLabel: 'Yes',
+      notIncludedLabel: 'No',
+    });
+    const cells = [...container.querySelectorAll('tbody td')].map((cell) =>
+      cell.textContent?.trim(),
+    );
+    expect(cells).toContain('Yes');
+    expect(cells).toContain('No');
+    expect(cells).not.toContain('Included');
+  });
+
+  test('draws each tier header from its fields only', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const [starter, team, business] = [...container.querySelectorAll('thead th')];
+    expect(starter?.textContent).toContain('Starter');
+    expect(starter?.querySelector('.cinder-pricing-comparison__period')?.textContent).toBe(
+      '/month',
+    );
+    expect(starter?.textContent).toContain('For trying things out.');
+    expect(team?.querySelector('.cinder-pricing-comparison__period')).toBeNull();
+    expect(team?.querySelector('.cinder-pricing-comparison__tier-description')).toBeNull();
+    expect(starter?.querySelector('a')?.getAttribute('href')).toBe('/start');
+    expect(starter?.querySelector('a')?.textContent?.trim()).toBe('Start free');
+    expect(business?.querySelector('a')).toBeNull();
+  });
+
+  test('marks the featured tier with a labelled badge and a primary action', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const [starter, team] = [...container.querySelectorAll('thead th')];
+    expect(team?.hasAttribute('data-cinder-featured')).toBe(true);
+    expect(team?.textContent).toContain('Most popular');
+    expect(starter?.hasAttribute('data-cinder-featured')).toBe(false);
+    expect(starter?.textContent).not.toContain('Most popular');
+    expect(team?.querySelector('a')?.className).toContain('primary');
+    expect(starter?.querySelector('a')?.className).toContain('secondary');
+    cleanup();
+    const renamed = render(PricingComparison, { ...PROPS, featuredLabel: 'Best value' });
+    expect(renamed.container.querySelector('thead')?.textContent).toContain('Best value');
+  });
+
+  test('has the call-to-action links as the only tab stops, in tier order', () => {
+    const { container } = render(PricingComparison, PROPS);
+    // happy-dom has no tab navigation, so read the tab order from the document: the focusable
+    // elements of the table in source order, none taken out of it with a negative tabindex.
+    const stops = [
+      ...container.querySelectorAll('.cinder-pricing-comparison__table :is(a, button, [tabindex])'),
+    ];
+    expect(stops.map((stop) => stop.getAttribute('href'))).toEqual(['/start', '/trial']);
+    expect(stops.every((stop) => stop.getAttribute('tabindex') !== '-1')).toBe(true);
+  });
+});
+
+describe('PricingComparison stacked layout', () => {
+  test('is a group named by the caption, beside the table under one root', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const root = required(container, '.cinder-pricing-comparison');
+    const table = required(root, '.cinder-pricing-comparison__table');
+    const stacked = required(root, '.cinder-pricing-comparison__stacked');
+    expect(table.parentElement).toBe(root);
+    expect(stacked.parentElement).toBe(root);
+    expect(stacked.getAttribute('role')).toBe('group');
+    expect(stacked.getAttribute('aria-label')).toBe(CAPTION);
+  });
+
+  test('has a section per tier labelled by a level-three heading', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const sections = container.querySelectorAll('.cinder-pricing-comparison__stacked > section');
+    expect(sections).toHaveLength(3);
+    for (const [index, section] of [...sections].entries()) {
+      const heading = required(section, 'h3');
+      expect(section.getAttribute('aria-labelledby')).toBe(heading.id);
+      expect(heading.textContent?.trim()).toBe(TIERS[index]!.name);
+    }
+  });
+
+  test('lists only the included features, with string values, and drops empty groups', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const [starter, team, business] = [
+      ...container.querySelectorAll('.cinder-pricing-comparison__stacked > section'),
+    ];
+    const items = (section: Element | undefined) =>
+      [...(section?.querySelectorAll('li') ?? [])].map((item) => item.textContent?.trim());
+    expect(items(starter)).toEqual(['Projects: 3']);
+    expect(starter?.querySelectorAll('[role="group"]')).toHaveLength(1);
+    expect(items(team)).toEqual(['Projects: Unlimited', 'Previews']);
+    expect(team?.querySelectorAll('[role="group"]')).toHaveLength(1);
+    expect(items(business)).toEqual(['Projects: Unlimited', 'Single sign-on']);
+    expect(business?.querySelectorAll('[role="group"]')).toHaveLength(2);
+  });
+
+  test('has the call to action and the featured badge in the featured section', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const team = container.querySelectorAll('.cinder-pricing-comparison__stacked > section')[1];
+    expect(team?.querySelector('a')?.getAttribute('href')).toBe('/trial');
+    expect(team?.textContent).toContain('Most popular');
+  });
+
+  test('honours headingLevel and falls back to three for an untyped value', () => {
+    const { container } = render(PricingComparison, { ...PROPS, headingLevel: 2 });
+    expect(container.querySelectorAll('.cinder-pricing-comparison__stacked h2')).toHaveLength(3);
+    cleanup();
+    const untyped = render(
+      PricingComparison,
+      JSON.parse(
+        `{"caption":"c","tiers":[{"id":"a","name":"A","price":"$1"}],"groups":[],"headingLevel":7}`,
+      ),
+    );
+    expect(untyped.container.querySelectorAll('h3')).toHaveLength(1);
+    expect(untyped.container.querySelector('h7')).toBeNull();
+  });
+});
+
+describe('PricingComparison untyped input', () => {
+  test('keeps the first of a repeated tier id and warns once', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { container } = render(
+      PricingComparison,
+      JSON.parse(
+        `{"caption":"c","tiers":[{"id":"a","name":"First","price":"$1"},{"id":"a","name":"Second","price":"$2"}],"groups":[]}`,
+      ),
+    );
+    expect(container.querySelectorAll('thead th')).toHaveLength(1);
+    expect(container.textContent).toContain('First');
+    expect(container.textContent).not.toContain('Second');
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  test('keeps the first of a repeated group id and of a repeated feature id', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { container } = render(
+      PricingComparison,
+      JSON.parse(
+        `{"caption":"c","tiers":[{"id":"a","name":"A","price":"$1"}],"groups":[
+          {"id":"g","label":"One","features":[{"id":"f","label":"Kept","values":{"a":true}},{"id":"f","label":"Dropped","values":{"a":true}}]},
+          {"id":"g","label":"Two","features":[{"id":"x","label":"Other","values":{}}]}]}`,
+      ),
+    );
+    expect(container.querySelectorAll('tbody')).toHaveLength(1);
+    expect(container.querySelector('tbody')?.textContent).toContain('Kept');
+    expect(container.querySelector('tbody')?.textContent).not.toContain('Dropped');
+    expect(container.textContent).not.toContain('Other');
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  test('keeps only the first featured tier', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { container } = render(
+      PricingComparison,
+      JSON.parse(
+        `{"caption":"c","tiers":[{"id":"a","name":"A","price":"$1","featured":true},{"id":"b","name":"B","price":"$2","featured":true}],"groups":[]}`,
+      ),
+    );
+    expect(container.querySelectorAll('thead th[data-cinder-featured]')).toHaveLength(1);
+    expect(
+      container.querySelectorAll(
+        '.cinder-pricing-comparison__stacked > section[data-cinder-featured]',
+      ),
+    ).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  test('draws nothing with no tiers, and drops a group with no features', () => {
+    const empty = render(PricingComparison, { caption: 'c', tiers: [], groups: GROUPS });
+    expect(empty.container.querySelector('.cinder-pricing-comparison')).toBeNull();
+    cleanup();
+    const { container } = render(PricingComparison, {
+      caption: 'c',
+      tiers: TIERS,
+      groups: [{ id: 'empty', label: 'Nothing here', features: [] }, ...GROUPS],
+    });
+    expect(container.textContent).not.toContain('Nothing here');
+    expect(container.querySelectorAll('tbody')).toHaveLength(2);
+  });
+
+  test('passes class and rest attributes to the root', () => {
+    render(PricingComparison, { ...PROPS, class: 'mine', 'data-testid': 'root' });
+    const root = screen.getByTestId('root');
+    expect(root.className).toContain('cinder-pricing-comparison');
+    expect(root.className).toContain('mine');
+  });
+});

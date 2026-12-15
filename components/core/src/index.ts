@@ -309,6 +309,14 @@ export type {
   ConnectionIndicatorStatus,
 } from './components/connection-indicator/index.ts';
 
+export { default as ContactMethods } from './components/contact-methods/index.ts';
+export type {
+  ContactMethodItem,
+  ContactMethodsHeadingLevel,
+  ContactMethodsLayout,
+  ContactMethodsProps,
+} from './components/contact-methods/index.ts';
+
 export { default as Container } from './components/container/index.ts';
 export type {
   ContainerElement,
@@ -938,6 +946,16 @@ export type {
 
 export { default as PricingCard } from './components/pricing-card/index.ts';
 export type { PricingCardProps } from './components/pricing-card/index.ts';
+
+export { default as PricingComparison } from './components/pricing-comparison/index.ts';
+export type {
+  PricingComparisonCallToAction,
+  PricingComparisonFeature,
+  PricingComparisonGroup,
+  PricingComparisonProps,
+  PricingComparisonTier,
+  PricingComparisonValue,
+} from './components/pricing-comparison/index.ts';
 
 export { default as PreviewPanel } from './components/preview-panel/index.ts';
 export type { PreviewPanelProps, PreviewPanelStatus } from './components/preview-panel/index.ts';

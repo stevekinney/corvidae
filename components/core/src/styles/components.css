@@ -69,6 +69,7 @@
 @import '../components/command-palette/command-palette.css';
 @import '../components/confirm-dialog/confirm-dialog.css';
 @import '../components/connection-indicator/connection-indicator.css';
+@import '../components/contact-methods/contact-methods.css';
 @import '../components/container/container.css';
 @import '../components/context-menu/context-menu.css';
 @import '../components/copy-button/copy-button.css';
@@ -168,6 +169,7 @@
 @import '../components/popover/popover.css';
 @import '../components/preview-panel/preview-panel.css';
 @import '../components/pricing-card/pricing-card.css';
+@import '../components/pricing-comparison/pricing-comparison.css';
 @import '../components/progress/progress.css';
 @import '../components/qr-code/qr-code.css';
 @import '../components/_radio/radio.css';

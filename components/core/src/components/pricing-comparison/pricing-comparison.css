@@ -1,0 +1,253 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '../badge/badge.css';
+@import '../button/button.css';
+@layer cinder.components {
+  /* A feature-by-plan comparison. It is its own container, so it chooses between a table and a
+     stacked block by its own width. The stacked block is the default, so a browser without
+     container queries shows it alone. Exactly one of the two is ever displayed, so exactly one is
+     in the accessibility tree. */
+  .cinder-pricing-comparison {
+    /* The featured column's tint, dropped under more contrast. */
+    /* @runtime-state */
+    --_cinder-pricing-comparison-tint: color-mix(
+      in oklch,
+      var(--cinder-accent-solid) 6%,
+      var(--cinder-surface-canvas)
+    );
+
+    container-type: inline-size;
+    container-name: cinder-pricing-comparison;
+    position: relative;
+    box-sizing: border-box;
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-sans);
+  }
+
+  .cinder-pricing-comparison__table {
+    display: none;
+  }
+
+  /* Narrow: one raised block per plan. */
+  .cinder-pricing-comparison__stacked {
+    display: grid;
+    gap: var(--cinder-space-6);
+  }
+
+  .cinder-pricing-comparison__tier {
+    display: grid;
+    gap: var(--cinder-space-6);
+    min-inline-size: 0;
+    padding: var(--cinder-space-6);
+    border: var(--cinder-border-width) solid var(--cinder-border);
+    border-radius: var(--cinder-radius-lg);
+    background: var(--cinder-surface-raised);
+  }
+
+  .cinder-pricing-comparison__tier[data-cinder-featured] {
+    border-color: var(--cinder-accent-solid);
+  }
+
+  .cinder-pricing-comparison__tier-header {
+    display: grid;
+    justify-items: start;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-pricing-comparison__tier-header > .cinder-pricing-comparison__name {
+    margin: 0;
+  }
+
+  .cinder-pricing-comparison__group {
+    display: grid;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-pricing-comparison__group-label {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-pricing-comparison__included {
+    display: grid;
+    gap: var(--cinder-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cinder-pricing-comparison__included > li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-pricing-comparison__value {
+    font-weight: var(--cinder-font-medium);
+  }
+
+  /* Shared pieces. */
+  .cinder-pricing-comparison__name {
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-lg);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+  }
+
+  .cinder-pricing-comparison__price {
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-3xl);
+    font-weight: var(--cinder-font-bold);
+    line-height: 1;
+  }
+
+  .cinder-pricing-comparison__period {
+    margin-inline-start: var(--cinder-space-1);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+  }
+
+  .cinder-pricing-comparison__tier-description {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+    line-height: var(--cinder-leading-normal);
+  }
+
+  .cinder-pricing-comparison__mark {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: var(--cinder-accent-text);
+  }
+
+  .cinder-pricing-comparison__mark[data-cinder-excluded] {
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-pricing-comparison__mark :where(svg) {
+    inline-size: var(--cinder-space-5);
+    block-size: var(--cinder-space-5);
+  }
+
+  /* Wide: a real table. It has no scroll container around it, so its header can stick to the page. */
+  @container cinder-pricing-comparison (width >= 48rem) {
+    .cinder-pricing-comparison__stacked {
+      display: none;
+    }
+
+    .cinder-pricing-comparison__table {
+      display: table;
+      inline-size: 100%;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+
+    .cinder-pricing-comparison__table :is(th, td) {
+      position: relative;
+      box-sizing: border-box;
+      padding: var(--cinder-space-3) var(--cinder-space-4);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    /* The first column takes a fixed share; the plans share the rest equally. */
+    .cinder-pricing-comparison__table thead > tr > :first-child {
+      inline-size: 28%;
+    }
+
+    /* A caption that is not drawn stays for assistive technology, clipped like VisuallyHidden. */
+    .cinder-pricing-comparison__caption {
+      caption-side: top;
+      padding-block-end: var(--cinder-space-3);
+      color: var(--cinder-text-muted);
+      font-size: var(--cinder-text-sm);
+      text-align: start;
+    }
+
+    .cinder-pricing-comparison__caption:not([data-cinder-visible]) {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    /* The plans' header row sticks to the top. Its cells are opaque, so body rows never show
+       through. The only focusable things in the table are the call-to-action links inside this
+       row, so no focusable content scrolls under it. A page with a sticky bar of its own sets the
+       offset to the bar's height. */
+    .cinder-pricing-comparison__table thead th {
+      position: sticky;
+      inset-block-start: var(--cinder-pricing-comparison-sticky-offset, 0);
+      z-index: 1;
+      background: var(--cinder-surface-canvas);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border);
+      vertical-align: top;
+    }
+
+    .cinder-pricing-comparison__header {
+      display: grid;
+      justify-items: center;
+      gap: var(--cinder-space-2);
+      padding-block: var(--cinder-space-2);
+    }
+
+    /* The empty corner sticks with the plan headers, opaque, so rows never show through beside them. */
+    .cinder-pricing-comparison__table thead .cinder-pricing-comparison__corner {
+      position: sticky;
+      inset-block-start: var(--cinder-pricing-comparison-sticky-offset, 0);
+      z-index: 1;
+      background: var(--cinder-surface-canvas);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border);
+    }
+
+    .cinder-pricing-comparison__group-row th {
+      background: var(--cinder-surface-inset);
+      color: var(--cinder-text-muted);
+      font-size: var(--cinder-text-sm);
+      font-weight: var(--cinder-font-semibold);
+      text-align: start;
+    }
+
+    .cinder-pricing-comparison__table tbody th[scope='row'] {
+      font-weight: var(--cinder-font-medium);
+      text-align: start;
+    }
+
+    .cinder-pricing-comparison__feature-description {
+      display: block;
+      color: var(--cinder-text-muted);
+      font-size: var(--cinder-text-sm);
+      font-weight: var(--cinder-font-normal);
+    }
+
+    .cinder-pricing-comparison__table :is(th[data-cinder-featured], td[data-cinder-featured]) {
+      background: var(--_cinder-pricing-comparison-tint);
+    }
+
+    .cinder-pricing-comparison__table .cinder-pricing-comparison__mark {
+      vertical-align: middle;
+    }
+  }
+
+  /* More contrast or forced colours: no tint. The featured badge's text is the cue that stays,
+     with a strong edge above the featured plan's header. */
+  @media (prefers-contrast: more), (forced-colors: active) {
+    .cinder-pricing-comparison {
+      /* @runtime-state */
+      --_cinder-pricing-comparison-tint: var(--cinder-surface-canvas);
+    }
+
+    .cinder-pricing-comparison__table thead th[data-cinder-featured] {
+      border-block-start: var(--cinder-border-width) solid var(--cinder-border-strong);
+    }
+  }
+}
