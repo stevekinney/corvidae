@@ -207,8 +207,9 @@ export const TASK_COPY = {
     description: 'The server did not answer. Check that the host is running, then try again.',
   },
   /**
-   * Nothing has run yet: the empty state that is the whole page (rows 52v and 52w). Start run is the
-   * one primary, and Chat with an agent, a secondary beside it, is the other way to make a run.
+   * Nothing has run yet: the empty state that is the whole page (rows 52v and 52w). The header's
+   * Start run is the one primary (owner, 2026-12-15), and the state's Chat with an agent, a
+   * secondary, is the other way to make a run.
    */
   empty: {
     title: 'No runs yet',

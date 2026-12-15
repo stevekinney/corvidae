@@ -97,30 +97,46 @@ async function expectListMeasure(page: Page, view: ViewName): Promise<void> {
 /**
  * An empty view's state fills the room under the page header and centres its stack there, a little
  * above the middle (owner, 2026-12-14), rather than hanging under the header. Read in one
- * evaluation: the state's box, the stack of its parts, and the outlet's visible bottom.
+ * evaluation: the state's box, the stack of its parts, and the outlet's visible bottom. Polled until
+ * the room is filled, because a tab's panel can draw its state before the page around it has its
+ * final height; a state that never fills the room still fails.
  */
 async function expectEmptyStateFillsTheRoom(page: Page, label: string): Promise<void> {
-  const room = await page.locator('main.weft-shell-outlet').evaluate((outlet) => {
-    const state = [...outlet.querySelectorAll('.cinder-empty-state')].find(
-      (element) => element.getBoundingClientRect().height > 0,
-    );
-    if (state === undefined) return null;
-    const box = state.getBoundingClientRect();
-    const parts = [...state.children]
-      .map((child) => child.getBoundingClientRect())
-      .filter((part) => part.height > 0);
-    const top = Math.min(...parts.map((part) => part.top));
-    const bottom = Math.max(...parts.map((part) => part.bottom));
-    // The state centres its stack in its padding box; the larger bottom padding is what lifts it
-    // a little above the middle of the room.
-    const style = getComputedStyle(state);
-    const inner =
-      (box.top + parseFloat(style.paddingTop) + box.bottom - parseFloat(style.paddingBottom)) / 2;
-    return {
-      gapBelow: outlet.getBoundingClientRect().bottom - box.bottom,
-      offCentre: (top + bottom) / 2 - inner,
-    };
-  });
+  const readRoom = () =>
+    page.locator('main.weft-shell-outlet').evaluate((outlet) => {
+      const state = [...outlet.querySelectorAll('.cinder-empty-state')].find(
+        (element) => element.getBoundingClientRect().height > 0,
+      );
+      if (state === undefined) return null;
+      const box = state.getBoundingClientRect();
+      const parts = [...state.children]
+        .map((child) => child.getBoundingClientRect())
+        .filter((part) => part.height > 0);
+      const top = Math.min(...parts.map((part) => part.top));
+      const bottom = Math.max(...parts.map((part) => part.bottom));
+      // The state centres its stack in its padding box; the larger bottom padding is what lifts it
+      // a little above the middle of the room.
+      const style = getComputedStyle(state);
+      const inner =
+        (box.top + parseFloat(style.paddingTop) + box.bottom - parseFloat(style.paddingBottom)) / 2;
+      return {
+        gapBelow: outlet.getBoundingClientRect().bottom - box.bottom,
+        offCentre: (top + bottom) / 2 - inner,
+      };
+    });
+  // The outlet keeps its closing spacer under the page (`foundation.css`), and nothing else.
+  await expect
+    .poll(
+      async () => {
+        const reading = await readRoom();
+        return reading?.gapBelow ?? Number.POSITIVE_INFINITY;
+      },
+      {
+        message: `${label}: room left under the empty state`,
+      },
+    )
+    .toBeLessThanOrEqual(48);
+  const room = await readRoom();
   expect(room, `${label}: an empty state`).not.toBeNull();
   // The outlet keeps its closing spacer under the page (`foundation.css`), and nothing else.
   expect(room!.gapBelow, `${label}: room left under the empty state`).toBeLessThanOrEqual(48);

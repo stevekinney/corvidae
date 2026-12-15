@@ -333,14 +333,11 @@
       {:else if nothing}
         <!-- The one list-page first use (owner report, 2026-11-19): the Agents icon, New agent and Add
            a plugin as buttons, and the folder behind a closed row, never in the sentence. -->
+        <!-- The header's "+" is the page's one way to make the first item, so the state has no button of its own (owner, 2026-12-15). -->
         <ListPageEmpty
           view="agents"
           title={AGENTS_COPY.empty.title}
           description={AGENTS_COPY.empty.description}
-          create={{
-            label: AGENT_EDITOR_COPY.newAction,
-            href: router.href('/agents/new'),
-          }}
           secondary={[
             {
               label: AGENTS_COPY.empty.addPlugin,

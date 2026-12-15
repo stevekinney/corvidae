@@ -566,7 +566,7 @@ describe('a host with no workflow of its own', () => {
     expect(connect.getAttribute('href')).toBe('/settings/models');
   });
 
-  test('is the page’s own first-use state under its header, with New workflow and Ask an agent to write one, and no filter row', async () => {
+  test('is the page’s own first-use state under its header’s New workflow, with Ask an agent to write one, and no filter row', async () => {
     const { container, findByRole, findAllByRole, findByText } = open({
       definitions: [],
       files: [],
@@ -580,17 +580,19 @@ describe('a host with no workflow of its own', () => {
     expect(state?.classList.contains('cinder-empty-state')).toBe(true);
     expect(state?.textContent).toContain(WORKFLOW_COPY.list.empty.description);
 
-    // The header's and the state's New workflow, both buttons with the same words.
+    // The header's New workflow is the page's one primary; the state repeats no create of its own
+    // (owner, 2026-12-15, replacing the owner report of 2026-11-19).
     const makers = await findAllByRole('link', { name: WORKFLOW_COPY.newAction });
-    expect(makers).toHaveLength(2);
-    for (const maker of makers) expect(maker.getAttribute('href')).toBe('/workflows/new');
+    expect(makers).toHaveLength(1);
+    expect(makers[0]?.classList.contains('cinder-page-header__create')).toBe(true);
+    expect(makers[0]?.getAttribute('href')).toBe('/workflows/new');
     const ask = await findByRole('link', { name: WORKFLOW_COPY.list.empty.askAction });
     await waitFor(() => expect(ask.getAttribute('href')).toBe('/chats/new?from=workflows'));
     expect(ask.classList.contains('button-variant-ghost')).toBe(true);
     expect(ask.querySelector('svg')).not.toBeNull();
     // With no type of its own, the header has no Internal workflows affordance.
     expect(testId(container, 'internal-workflows-action')).toBeNull();
-    expect(state?.querySelectorAll('.cinder-empty-state-action > a')).toHaveLength(2);
+    expect(state?.querySelectorAll('.cinder-empty-state-action > a')).toHaveLength(1);
     expect(testId(container, 'workflows-file-hint')?.textContent).toBe(
       WORKFLOW_COPY.list.empty.fileHint,
     );

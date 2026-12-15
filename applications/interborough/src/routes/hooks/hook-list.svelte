@@ -265,11 +265,11 @@
         </div>
       {:else if nothingYet}
         <!-- The one list-page first use (owner report, 2026-11-19). -->
+        <!-- The header's "+" is the page's one way to make the first item, so the state has no button of its own (owner, 2026-12-15). -->
         <ListPageEmpty
           view="hooks"
           title={copy.firstUse.title}
           description={copy.firstUse.description}
-          create={{ label: HOOKS_COPY.newAction, onclick: () => router.navigate(NEW_HOOK_PATH) }}
         />
       {:else}
         <div class="ib-hooks__controls">

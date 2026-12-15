@@ -334,19 +334,20 @@ test.describe('the list', () => {
         await expect(area(page)).toHaveAttribute('data-state', 'ready');
         const empty = area(page).getByTestId('workflows-empty');
         await expect(empty).toContainText(WORKFLOW_COPY.list.empty.title);
-        // The header carries the internal-workflows affordance; first use has the two semantic
-        // ListPageEmpty link actions, New workflow and the connected Ask action.
+        // The header carries New workflow, the page's one primary, and the internal-workflows
+        // affordance; the state's one action is the connected Ask action (owner, 2026-12-15).
+        await expect(page.getByRole('link', { name: WORKFLOW_COPY.newAction })).toHaveCount(1);
         await expect(
-          page.getByRole('link', { name: WORKFLOW_COPY.newAction }).first(),
+          page.locator('.cinder-page-header__create', { hasText: WORKFLOW_COPY.newAction }),
         ).toBeVisible();
-        await expect(empty.getByRole('link', { name: WORKFLOW_COPY.newAction })).toBeVisible();
+        await expect(empty.getByRole('link', { name: WORKFLOW_COPY.newAction })).toHaveCount(0);
         await expect(
           empty.getByRole('link', { name: WORKFLOW_COPY.list.empty.askAction }),
         ).toHaveAttribute('href', '/chats/new?from=workflows');
         await expect(area(page).getByTestId('internal-workflows-action')).toBeVisible();
         const directory = await workflowDirectory(request);
         await expect(empty).not.toContainText(directory);
-        await expect(empty.getByRole('link')).toHaveCount(2);
+        await expect(empty.getByRole('link')).toHaveCount(1);
         await expect(empty.getByTestId('workflows-file-hint')).toHaveText(
           WORKFLOW_COPY.list.empty.fileHint,
         );

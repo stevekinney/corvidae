@@ -14,8 +14,9 @@
    * same catalog, and it is not drawn while the list loads or when the engine holds none of them.
    *
    * With no workflow besides those the page is the one list-page empty state (`ListPageEmpty`): the
-   * header stays, there is no filter row, and the state has New workflow, Ask an agent (a new chat
-   * with an agent that can create workflows), and a small direct file-location hint. The header
+   * header stays, there is no filter row, and the state has Ask an agent (a new chat with an agent
+   * that can create workflows) and a small direct file-location hint; the header's New workflow is
+   * the one primary. The header
    * keeps the separate Internal workflows affordance. The frame leaves that state to this page
    * (`pageOwnsEmptyOn` in `application/views.ts`).
    */
@@ -363,14 +364,11 @@
         onCancel={stopLoading}
       />
     {:else if workflows.length === 0}
+      <!-- The header's "+" is the page's one way to make the first item, so the state has no button of its own (owner, 2026-12-15). -->
       <ListPageEmpty
         view="workflows"
         title={copy.empty.title}
         description={copy.empty.description}
-        create={{
-          label: WORKFLOW_COPY.newAction,
-          href: router.href(newPath),
-        }}
         secondary={[
           {
             label: copy.empty.askAction,

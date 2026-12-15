@@ -399,7 +399,7 @@ describe('the list of agents', () => {
     await waitFor(() => expect(container.querySelector('[data-agent="assistant"]')).not.toBeNull());
   });
 
-  test('says there are no agents, with New agent as the one primary button and Add a plugin beside it, when the Bureau lists none', async () => {
+  test('says there are no agents, with the header’s New agent as the one primary button and the state’s Add a plugin, when the Bureau lists none', async () => {
     restore = bureau({
       'bureau.agents.list': () => ({ agents: [] }),
       'bureau.contexts.list': () => ({ contexts: [], nextOffset: null }),
@@ -409,10 +409,10 @@ describe('the list of agents', () => {
 
     await findByRole('heading', { level: 2, name: 'No agents yet' });
     expect(container.querySelector('[data-cinder-kind="first-use"]')).not.toBeNull();
-    const action = container.querySelector<HTMLAnchorElement>(
-      '[data-cinder-kind="first-use"] a[href="/agents/new"]',
-    );
-    expect(action).not.toBeNull();
+    // The state repeats no New agent (owner, 2026-12-15, replacing the owner report of 2026-11-19).
+    expect(
+      container.querySelector('[data-cinder-kind="first-use"] a[href="/agents/new"]'),
+    ).toBeNull();
     expect(
       container.querySelector('[data-cinder-kind="first-use"] a[href="/settings/plugins"]')
         ?.textContent,

@@ -435,17 +435,11 @@
     {:else if nothingYet}
       <!-- The one list-page first use (owner report, 2026-11-19): unboxed, the Schedules icon, and
            New schedule, held with its reason for a caller who may not write schedules. -->
+      <!-- The header's "+" is the page's one way to make the first item, so the state has no button of its own (owner, 2026-12-15). -->
       <ListPageEmpty
         view="schedules"
         title={SCHEDULE_COPY.empty.title}
         description={SCHEDULE_COPY.empty.description}
-        create={{
-          label: SCHEDULE_COPY.newAction,
-          onclick: () => router.navigate(scheduleCreatePath()),
-          ...(writeGate.disabled && writeGate.title !== undefined
-            ? { inertReason: writeGate.title }
-            : {}),
-        }}
       />
     {:else}
       {@render listFilters()}

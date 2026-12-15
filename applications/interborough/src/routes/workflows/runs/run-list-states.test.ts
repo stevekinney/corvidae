@@ -106,7 +106,7 @@ const toolbar = (container: HTMLElement): Element | null =>
 const SEGMENT_WORDS = ['All', 'Waiting on you', 'Running', 'Done', 'Failed', 'Canceled'] as const;
 
 describe('nothing run yet (rows 52v and 52w)', () => {
-  test('is the whole page: the header, no filter bar, a primary Start run beside a secondary Chat with an agent', async () => {
+  test('is the whole page: the header and its primary Start run, no filter bar, and the state’s secondary Chat with an agent', async () => {
     const view = open('/runs');
     const state = await view.findByRole('heading', { level: 2, name: 'No runs yet' });
 
@@ -115,14 +115,11 @@ describe('nothing run yet (rows 52v and 52w)', () => {
     expect(toolbar(view.container)).toBeNull();
     expect(view.container.querySelectorAll('[data-run]')).toHaveLength(0);
 
-    // The header's Start run is a labelled primary (owner report, 2026-11-19), and the state repeats
-    // it as its one primary.
+    // The header's Start run is the page's one primary; the state repeats it not
+    // (owner, 2026-12-15, replacing the owner report of 2026-11-19), which replaces rows 52v and 52w's primary in the state.
     expect(headerCreate(view.container).classList.contains('button-variant-primary')).toBe(true);
     expect(headerCreate(view.container).textContent?.trim()).toBe(TASK_COPY.startRun);
-    const primaries = primaryButtons(view.container);
-    expect(primaries).toHaveLength(1);
-    expect(primaries[0]?.textContent?.trim()).toBe(TASK_COPY.startRun);
-    expect(primaries[0]?.querySelector('svg')).not.toBeNull();
+    expect(primaryButtons(view.container)).toHaveLength(0);
     const chat = view.getByRole('link', { name: TASK_COPY.empty.chatAction });
     expect(chat.classList.contains('button-variant-secondary')).toBe(true);
     expect(chat.getAttribute('href')).toBe(TASK_COPY.empty.chatPath);

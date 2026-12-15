@@ -259,11 +259,19 @@ describe('every list page’s empty state', () => {
       expect(navigation).toBeDefined();
       expect(iconName(state.querySelector('.cinder-empty-state-icon svg'))).toBe(navigation);
 
-      // Buttons, never text links; the first is the create action, in the header's words.
+      // Buttons, never text links. At most one primary on the page (owner, 2026-12-15): a header
+      // "+" stays when nothing is listed, so the state repeats no create of its own; a page with no
+      // header create (Checks, Chats) puts it in the state. Capabilities still draws two: its
+      // design rows (31z, 32a) make the header's Connect tools secondary, which PageHeader cannot
+      // draw yet.
       const actions = expectButtonsAndPlainWords(state);
-      if (page.create !== null && page.view !== 'checks') {
-        expect(actions[0]?.textContent?.trim()).toBe(page.create);
-        expect(actions[0]?.classList.contains('button-variant-primary')).toBe(true);
+      const headerCreate = frame?.querySelector('.cinder-page-header__create');
+      if (page.view !== 'capabilities') {
+        expect(frame?.querySelectorAll('.button-variant-primary').length).toBeLessThanOrEqual(1);
+        if (headerCreate) {
+          const words = actions.map((action) => action.textContent?.trim());
+          expect(words).not.toContain(headerCreate.textContent?.trim());
+        }
       }
 
       // No controls over nothing: no count, search, filter or segments.
