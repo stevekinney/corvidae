@@ -6,8 +6,9 @@
   // does and let the page react to `expandedIds`.
   let {
     expandedIds = $bindable([] as string[]),
+    class: className,
     children,
-  }: { expandedIds?: string[]; children?: Snippet } = $props();
+  }: { expandedIds?: string[]; class?: string; children?: Snippet } = $props();
 
   setContext('component-page-accordion-mock', {
     toggle(id: string): void {
@@ -18,7 +19,7 @@
   });
 </script>
 
-<div>
+<div class={className}>
   {#if children !== undefined}
     {@render children()}
   {/if}

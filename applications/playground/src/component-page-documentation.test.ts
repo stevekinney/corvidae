@@ -1025,6 +1025,26 @@ describe('component-page Overview pairs the live preview with its own example co
     await tick();
   });
 
+  test('puts every Show code disclosure in its stage card as the footer, not a card of its own', async () => {
+    const { unmount } = render(ComponentPage, { props: { examples, snapshotMode: false } });
+    await findHeroHeading('Button');
+
+    const titles = [...document.querySelectorAll<HTMLElement>('h3')].filter(
+      (heading) => heading.textContent?.trim() === 'Show code',
+    );
+    // The overview stage plus one per example card.
+    expect(titles.length).toBe(1 + examples.length);
+    for (const title of titles) {
+      const disclosure = title.closest<HTMLElement>('.dx-stage__source');
+      expect(disclosure).not.toBeNull();
+      expect(disclosure?.parentElement?.classList.contains('dx-stage')).toBe(true);
+      expect(disclosure?.parentElement?.lastElementChild).toBe(disclosure);
+    }
+
+    unmount();
+    await tick();
+  });
+
   test('renders no stage and no reference label in snapshot mode', async () => {
     const { unmount } = render(ComponentPage, { props: { examples, snapshotMode: true } });
     await tick();
