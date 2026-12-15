@@ -12,6 +12,7 @@
 <script lang="ts">
   import { classNames } from '../../utilities/class-names.ts';
   import { devWarn } from '../../utilities/dev-warn.ts';
+  import FeaturedIcon from '../featured-icon/featured-icon.svelte';
   import Link from '../link/link.svelte';
   import VisuallyHidden from '../visually-hidden/visually-hidden.svelte';
 
@@ -79,7 +80,9 @@
     {#each renderableItems as item (item.id)}
       <li class="cinder-feature-list__item">
         {#if item.icon && iconStyle !== 'inline'}
-          <span class="cinder-feature-list__icon" aria-hidden="true">{@render item.icon()}</span>
+          <FeaturedIcon class="cinder-feature-list__icon" size="md"
+            >{@render item.icon()}</FeaturedIcon
+          >
         {/if}
         <div class="cinder-feature-list__text">
           <svelte:element this={tag} class="cinder-feature-list__title">

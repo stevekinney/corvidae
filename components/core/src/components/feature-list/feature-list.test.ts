@@ -68,6 +68,19 @@ describe('FeatureList', () => {
     ).toBe('inline');
   });
 
+  test('draws the tile as a FeaturedIcon and the inline icon as a bare glyph', () => {
+    const items = [{ ...ITEMS[0]!, icon }];
+    const tile = render(FeatureList, { items });
+    const tileIcon = required(tile.container, '.cinder-feature-list__icon');
+    expect(tileIcon.classList.contains('cinder-featured-icon')).toBe(true);
+    expect(tileIcon.getAttribute('data-cinder-tone')).toBe('accent');
+    expect(tileIcon.getAttribute('data-cinder-size')).toBe('md');
+    cleanup();
+    const inline = render(FeatureList, { items, iconStyle: 'inline' });
+    const inlineIcon = required(inline.container, '.cinder-feature-list__icon');
+    expect(inlineIcon.classList.contains('cinder-featured-icon')).toBe(false);
+  });
+
   test('links to href with the label and the title in the accessible name', () => {
     const items = [{ ...ITEMS[0]!, href: '/deploy', linkLabel: 'See how' }, ITEMS[1]!];
     const { container } = render(FeatureList, { items });

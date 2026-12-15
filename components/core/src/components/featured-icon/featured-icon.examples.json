@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "featured-icon",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "feature-lead",
+      "title": "Leading a feature",
+      "description": "A large circle icon above a heading, a sentence and a link. Pass `label` to make the icon an image with a name; without it the icon is hidden from assistive technology.",
+      "code": "<script lang=\"ts\">\n  import ShieldCheck from '@lucide/svelte/icons/shield-check';\n  import { FeaturedIcon, Link, Stack } from '@lostgradient/cinder';\n</script>\n\n<Stack gap=\"var(--cinder-space-3)\" align=\"start\">\n  <FeaturedIcon icon={ShieldCheck} shape=\"circle\" size=\"lg\" tone=\"success\" />\n  <h3>Audit trail</h3>\n  <p>See who changed what and when, and export the record for your auditors.</p>\n  <Link href=\"#audit\">Learn more</Link>\n</Stack>\n"
+    },
+    {
+      "id": "sizes-and-shapes",
+      "title": "Sizes and shapes",
+      "description": "Four sizes, as a rounded square and as a circle.",
+      "code": "<script lang=\"ts\">\n  import Star from '@lucide/svelte/icons/star';\n  import { FeaturedIcon, Stack } from '@lostgradient/cinder';\n\n  const sizes = ['sm', 'md', 'lg', 'xl'] as const;\n  const shapes = ['square', 'circle'] as const;\n</script>\n\n<Stack gap=\"var(--cinder-space-6)\">\n  {#each shapes as shape (shape)}\n    <Stack direction=\"row\" align=\"center\" gap=\"var(--cinder-space-4)\">\n      {#each sizes as size (size)}\n        <FeaturedIcon icon={Star} {shape} {size} appearance=\"solid\" />\n      {/each}\n    </Stack>\n  {/each}\n</Stack>\n"
+    },
+    {
+      "id": "tone-matrix",
+      "title": "Tone and appearance",
+      "description": "Every tone in the soft, solid and outline appearances; the icons are decorative, so the captions carry the names.",
+      "code": "<script lang=\"ts\">\n  import Zap from '@lucide/svelte/icons/zap';\n  import { FeaturedIcon, Grid, Stack } from '@lostgradient/cinder';\n\n  const tones = ['accent', 'neutral', 'success', 'warning', 'danger'] as const;\n  const appearances = ['soft', 'solid', 'outline'] as const;\n</script>\n\n<Grid columns=\"auto repeat(3, auto)\" gap=\"var(--cinder-space-4) var(--cinder-space-8)\">\n  <span></span>\n  {#each appearances as appearance (appearance)}\n    <strong>{appearance}</strong>\n  {/each}\n  {#each tones as tone (tone)}\n    <strong>{tone}</strong>\n    {#each appearances as appearance (appearance)}\n      <Stack direction=\"row\" align=\"center\" gap=\"var(--cinder-space-2)\">\n        <FeaturedIcon icon={Zap} {tone} {appearance} />\n        <span>{tone} {appearance}</span>\n      </Stack>\n    {/each}\n  {/each}\n</Grid>\n"
+    }
+  ]
+}

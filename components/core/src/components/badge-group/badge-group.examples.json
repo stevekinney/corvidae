@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "badge-group",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "in-a-hero",
+      "title": "In a hero",
+      "description": "A BadgeGroup as the announcement above a hero title.",
+      "code": "<script lang=\"ts\">\n  import { BadgeGroup, Button, Hero } from '@lostgradient/cinder';\n</script>\n\n<Hero\n  headingLevel={2}\n  title=\"Every change, on the record\"\n  description=\"See who changed what and when, and export the trail for your auditors.\"\n>\n  {#snippet announcement()}\n    <BadgeGroup badge=\"New\" message=\"We just shipped audit logs\" href=\"#audit-logs\" />\n  {/snippet}\n  {#snippet actions()}\n    <Button variant=\"primary\">Start a project</Button>\n  {/snippet}\n</Hero>\n"
+    },
+    {
+      "id": "link-and-static",
+      "title": "Link and static",
+      "description": "A pill that is one link, with a trailing arrow, and a pill that is only a label.",
+      "code": "<script lang=\"ts\">\n  import { BadgeGroup, Stack } from '@lostgradient/cinder';\n</script>\n\n<Stack align=\"start\" gap=\"var(--cinder-space-4)\">\n  <BadgeGroup badge=\"New\" message=\"We just shipped audit logs\" href=\"#audit-logs\" />\n  <BadgeGroup badge=\"Beta\" message=\"Rollbacks are open to every team\" />\n</Stack>\n"
+    },
+    {
+      "id": "placements",
+      "title": "Badge placement",
+      "description": "The badge at the start of the pill and at the end; a screen reader reads the badge first either way.",
+      "code": "<script lang=\"ts\">\n  import { BadgeGroup, Stack } from '@lostgradient/cinder';\n</script>\n\n<Stack align=\"start\" gap=\"var(--cinder-space-4)\">\n  <BadgeGroup badge=\"New\" message=\"Roles and access are here\" href=\"#roles\" />\n  <BadgeGroup badge=\"New\" message=\"Roles and access are here\" href=\"#roles\" badgePlacement=\"end\" />\n  <BadgeGroup\n    badge=\"Update\"\n    message=\"Plans changed on the first of the month\"\n    badgePlacement=\"end\"\n  />\n</Stack>\n"
+    },
+    {
+      "id": "tones-and-sizes",
+      "title": "Tones and sizes",
+      "description": "Each tone in the medium and small sizes; only the badge is tinted, so the pill stays a light surface.",
+      "code": "<script lang=\"ts\">\n  import { BadgeGroup, Stack } from '@lostgradient/cinder';\n\n  const tones = ['accent', 'neutral', 'success', 'warning', 'danger'] as const;\n  const sizes = ['md', 'sm'] as const;\n</script>\n\n<Stack align=\"start\" gap=\"var(--cinder-space-3)\">\n  {#each sizes as size (size)}\n    {#each tones as tone (tone)}\n      <BadgeGroup badge={tone} message={`A ${tone} badge, ${size}`} {tone} {size} href=\"#tones\" />\n    {/each}\n  {/each}\n</Stack>\n"
+    }
+  ]
+}

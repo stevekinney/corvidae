@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { Button, Hero, Link } from '@lostgradient/cinder';
+  import { BadgeGroup, Button, Hero, Link } from '@lostgradient/cinder';
 </script>
 
 <Hero
@@ -15,7 +15,7 @@
   description="Every release ships behind a switch, so a bad one is one click from gone. No hotfix branch, no late night."
 >
   {#snippet announcement()}
-    Rollbacks now take under a second. <Link href="#changelog">Read the changelog</Link>
+    <BadgeGroup badge="New" message="Rollbacks now take under a second" href="#changelog" />
   {/snippet}
   {#snippet actions()}
     <Button variant="primary">Start a project</Button>

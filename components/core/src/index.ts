@@ -116,6 +116,14 @@ export type {
 export { default as Backdrop } from './components/backdrop/index.ts';
 export type { BackdropProps } from './components/backdrop/index.ts';
 
+export { default as BadgeGroup } from './components/badge-group/index.ts';
+export type {
+  BadgeGroupPlacement,
+  BadgeGroupProps,
+  BadgeGroupSize,
+  BadgeGroupTone,
+} from './components/badge-group/index.ts';
+
 export {
   BANNER_BACK_ONLINE_COPY,
   BANNER_MAX_ATTEMPTS,
@@ -469,6 +477,15 @@ export type {
   FeatureListPresentation,
   FeatureListProps,
 } from './components/feature-list/index.ts';
+
+export { default as FeaturedIcon } from './components/featured-icon/index.ts';
+export type {
+  FeaturedIconAppearance,
+  FeaturedIconProps,
+  FeaturedIconShape,
+  FeaturedIconSize,
+  FeaturedIconTone,
+} from './components/featured-icon/index.ts';
 
 export { default as FilterBar } from './components/filter-bar/index.ts';
 export type {
