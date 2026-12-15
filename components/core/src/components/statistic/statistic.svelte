@@ -8,6 +8,8 @@
 
 <script lang="ts">
   import Skeleton from '../skeleton/skeleton.svelte';
+  import { createAreaPath, createLinePath } from '../../_internal/chart/chart-paths.ts';
+  import { createLinearScale } from '../../_internal/chart/chart-scale.ts';
   import { resolveChartTheme } from '../../_internal/chart/chart-utilities.ts';
   import type { StatisticProps } from './statistic.types.ts';
   import { getLocaleContext } from '../../_internal/locale-context.ts';
@@ -27,6 +29,7 @@
     change,
     icon,
     caption,
+    trend,
     aligned = false,
     theme,
     valueFormatOptions,
@@ -43,6 +46,20 @@
   const valueId = $derived(`${stableId}-value`);
   const captionId = $derived(`${stableId}-caption`);
   const hasCaption = $derived(!loading && caption !== undefined && caption.trim() !== '');
+
+  // The trend is a 100 by 32 box stretched to its slot. The y range 28 to 4 keeps the stroke
+  // off the edges; a flat series centres itself because the scale widens an empty domain.
+  const trendPaths = $derived.by(() => {
+    if (loading) return undefined;
+    const usable = (trend ?? []).filter((point) => Number.isFinite(point));
+    if (usable.length < 2) return undefined;
+    const scale = createLinearScale([Math.min(...usable), Math.max(...usable)], [28, 4]);
+    const points = usable.map((point, index) => ({
+      x: (index / (usable.length - 1)) * 100,
+      y: scale(point),
+    }));
+    return { line: createLinePath(points), area: createAreaPath(points, 32) };
+  });
 
   const displayValue = $derived(
     typeof value === 'number'
@@ -113,6 +130,7 @@
   aria-busy={loading ? 'true' : undefined}
   aria-describedby={hasCaption ? captionId : undefined}
   data-cinder-has-icon={icon ? '' : undefined}
+  data-cinder-has-trend={trendPaths ? '' : undefined}
   data-cinder-attention={attention ? '' : undefined}
   data-cinder-aligned={aligned ? '' : undefined}
   style:--_cinder-chart-foreground={resolvedTheme.foreground}
@@ -132,6 +150,23 @@
     </span>
   {:else}
     <span id={valueId} class="cinder-statistic__value">{displayValue}</span>
+  {/if}
+  {#if trendPaths}
+    <span
+      class="cinder-statistic__trend"
+      aria-hidden="true"
+      data-cinder-direction={change?.direction}
+    >
+      <svg viewBox="0 0 100 32" preserveAspectRatio="none" focusable="false">
+        <path class="cinder-statistic__trend-area" d={trendPaths.area} />
+        <path
+          class="cinder-statistic__trend-line"
+          d={trendPaths.line}
+          fill="none"
+          vector-effect="non-scaling-stroke"
+        />
+      </svg>
+    </span>
   {/if}
   {#if hasCaption}
     <span id={captionId} class="cinder-statistic__caption">{caption}</span>

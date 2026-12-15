@@ -119,3 +119,126 @@
     color: var(--_cinder-chart-muted, currentColor);
   }
 }
+
+@layer cinder.components {
+  /* trend: a decorative sparkline in a second track at the inline end. A free statistic is a
+   * query container and a container query styles descendants only, so its grid is always two
+   * tracks (three with an icon) and the children move: narrow, the trend takes its own
+   * full-width row under the value; from 14rem it shares the value row, so the figure keeps its
+   * size. A subgrid item (an aligned statistic or a StatisticGroup cell) has fixed rows that a
+   * neighbour shares, so it is not a container and the trend always sits in the value row. */
+  .cinder-statistic[data-cinder-has-trend] {
+    --_cinder-statistic-trend-columns: minmax(0, 1fr) auto;
+    --_cinder-statistic-trend-start: 1;
+    grid-template-columns: var(--_cinder-statistic-trend-columns);
+  }
+
+  .cinder-statistic[data-cinder-has-trend][data-cinder-has-icon] {
+    --_cinder-statistic-trend-columns: auto minmax(0, 1fr) auto;
+    --_cinder-statistic-trend-start: 2;
+  }
+
+  .cinder-statistic[data-cinder-has-trend]:not(
+      [data-cinder-aligned],
+      .cinder-statistic-group__grid > *
+    ) {
+    container-type: inline-size;
+    container-name: cinder-statistic;
+    /* Inline-size containment drops the intrinsic width, so a shrink-to-fit statistic (a flex
+     * child or an auto column) would collapse to nothing. This floor is the narrow layout's
+     * least useful width; a definite width, as in a 1fr cell, is unaffected. */
+    min-inline-size: 8rem;
+  }
+
+  .cinder-statistic[data-cinder-has-trend]
+    > :is(
+      .cinder-statistic__label,
+      .cinder-statistic__caption,
+      .cinder-statistic__change,
+      .cinder-statistic__trend
+    ) {
+    grid-column: var(--_cinder-statistic-trend-start) / -1;
+  }
+
+  .cinder-statistic[data-cinder-has-trend] > .cinder-statistic__value {
+    grid-column: var(--_cinder-statistic-trend-start) / -1;
+    grid-row: 2;
+  }
+
+  .cinder-statistic__trend {
+    --_cinder-statistic-trend-color: var(--_cinder-chart-muted, currentColor);
+    display: block;
+    inline-size: 100%;
+    block-size: var(--cinder-statistic-trend-height, 2rem);
+  }
+
+  .cinder-statistic__trend[data-cinder-direction='up'] {
+    --_cinder-statistic-trend-color: var(--cinder-status-success-text);
+  }
+
+  .cinder-statistic__trend[data-cinder-direction='down'] {
+    --_cinder-statistic-trend-color: var(--cinder-status-danger-text);
+  }
+
+  .cinder-statistic__trend svg {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+  }
+
+  .cinder-statistic__trend-line {
+    stroke: var(--_cinder-statistic-trend-color);
+    stroke-width: 1.5px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .cinder-statistic__trend-area {
+    fill: var(--_cinder-statistic-trend-color);
+    opacity: 0.12;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-statistic__trend-line {
+      stroke: CanvasText;
+    }
+
+    .cinder-statistic__trend-area {
+      fill: none;
+    }
+  }
+
+  /* Beside the value: the value keeps the first track and the trend takes the last. */
+  @container cinder-statistic (min-width: 14rem) {
+    .cinder-statistic[data-cinder-has-trend] > .cinder-statistic__value {
+      grid-column: var(--_cinder-statistic-trend-start);
+    }
+
+    .cinder-statistic[data-cinder-has-trend] > .cinder-statistic__trend {
+      grid-column: -2;
+      grid-row: 2;
+      align-self: center;
+      inline-size: var(--cinder-statistic-trend-width, 5rem);
+    }
+  }
+
+  .cinder-statistic[data-cinder-has-trend]:is(
+      [data-cinder-aligned],
+      .cinder-statistic-group__grid > *
+    )
+    > .cinder-statistic__value {
+    grid-column: var(--_cinder-statistic-trend-start);
+  }
+
+  .cinder-statistic[data-cinder-has-trend]:is(
+      [data-cinder-aligned],
+      .cinder-statistic-group__grid > *
+    )
+    > .cinder-statistic__trend {
+    grid-column: -2;
+    grid-row: 2;
+    align-self: center;
+    inline-size: var(--cinder-statistic-trend-width, 5rem);
+  }
+}

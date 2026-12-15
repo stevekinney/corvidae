@@ -37,6 +37,8 @@ export type StatisticProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
   aligned?: boolean;
   /** Optional change indicator with direction and accessible wording. */
   change?: StatisticChange;
+  /** A short series drawn as a small decorative sparkline beside or under the value, coloured by the direction of `change`. It needs at least two finite points (other entries are dropped first) and draws nothing with fewer. It is hidden from assistive technology, so state the movement in `change` and `caption`. */
+  trend?: number[];
   /** Partial visual theme override. Omitted fields inherit the surrounding application. */
   theme?: ChartTheme;
   /** Optional leading icon snippet (decorative — wrapper is aria-hidden). */
@@ -69,6 +71,8 @@ export interface StatisticSchemaProps {
   aligned?: boolean;
   /** Optional change indicator with direction and accessible wording. */
   change?: StatisticChange;
+  /** A short series drawn as a small decorative sparkline beside or under the value, coloured by the direction of `change`. It needs at least two finite points (other entries are dropped first) and draws nothing with fewer. It is hidden from assistive technology, so state the movement in `change` and `caption`. */
+  trend?: number[];
   /** Partial visual theme override. Omitted fields inherit the surrounding application. */
   theme?: ChartThemeSchema;
   /** Optional leading icon snippet (decorative — wrapper is aria-hidden). */

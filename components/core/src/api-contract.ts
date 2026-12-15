@@ -909,6 +909,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       // `plain` (COR-2329): no frame, values a step smaller, for a stat under a Spotlight.
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
       edge: { optional: true, type_kind: 'TSTypeReference', default: L('border') },
+      size: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {

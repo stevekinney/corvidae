@@ -26,6 +26,12 @@
 
 - The icon wrapper carries **`aria-hidden="true"`**. The icon is decorative — its meaning is already conveyed by the `label` prop. If a consumer needs the icon to carry unique meaning, that meaning should be encoded in `label` instead.
 
+### Trend sparkline (`.cinder-statistic__trend`)
+
+- The sparkline wrapper carries **`aria-hidden="true"`** and the SVG is not focusable. It is decorative and adds nothing to the group's accessible name, which stays the label plus the value.
+- The movement it shows must be stated in `change` and `caption`, which are real text. Its colour follows the change direction, so it is a second channel and never the only one.
+- Under forced colors the line is drawn in `CanvasText` and the area is dropped.
+
 ## Non-Color Channel
 
 The visible change indicator combines an arrow glyph with a directional color. The color reinforces the direction but is not the sole signal — the glyph provides a non-color channel. The sr-only worded text provides the third channel for assistive technology users.

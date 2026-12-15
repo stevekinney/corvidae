@@ -1336,6 +1336,7 @@ export type {
   StatisticGroupColumns,
   StatisticGroupEdge,
   StatisticGroupProps,
+  StatisticGroupSize,
   StatisticGroupVariant,
 } from './components/statistic-group/index.ts';
 

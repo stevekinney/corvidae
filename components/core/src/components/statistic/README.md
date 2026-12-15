@@ -55,6 +55,28 @@ Set `loading` while the figure is still being read. The label stays real text, a
 <Statistic label="Running now" value={0} loading />
 ```
 
+## Trend
+
+Pass `trend` a short series, such as the last seven readings, to draw a small sparkline with a soft area under it. It takes its colour from the direction of `change` (success for up, danger for down, muted for neutral or no change), so the colour follows the direction and not whether the movement is good: a falling churn rate reads as danger. Entries that are not finite numbers are dropped first, and a series of fewer than two points draws nothing.
+
+A free statistic with a trend has a minimum inline size of 8rem, because it is a query container and containment would otherwise collapse a shrink-to-fit item. The sparkline sits beside the value when the statistic is at least 14rem wide and under it when narrower; inside a [`StatisticGroup`](../statistic-group/README.md) it always sits in the value row so the cells keep their four aligned rows. Size it with `--cinder-statistic-trend-width` and `--cinder-statistic-trend-height`.
+
+The sparkline is decorative and hidden from assistive technology. Say the movement in words in `change` and `caption`.
+
+```svelte
+<script lang="ts">
+  import { Statistic } from '@lostgradient/cinder';
+</script>
+
+<Statistic
+  label="Revenue"
+  value="$48,250"
+  trend={[31, 34, 33, 38, 41, 44, 48]}
+  change={{ value: '4.75%', direction: 'up', description: 'from last month' }}
+  caption="Rising for seven weeks"
+/>
+```
+
 ## Props
 
 <!-- generated:props:start -->
@@ -69,6 +91,7 @@ Set `loading` while the figure is still being read. The label stays real text, a
 | `loading` | `boolean` | no | — | Whether the figure is still being read. The label stays real text, a placeholder block stands where the value will be and the caption is left out, so a count never reads as zero while it waits for its data. The group is marked busy and says nothing of a value. |
 | `style` | `string` | no | — | Inline style string applied to the `.cinder-statistic` root. |
 | `theme` | { background?: `string`; foreground?: `string`; grid?: `string`; muted?: `string`; palette?: `string`[] } | no | — | Partial visual theme override. Omitted fields inherit the surrounding application. |
+| `trend` | `number`[] | no | — | A short series drawn as a small decorative sparkline beside or under the value, coloured by the direction of `change`. It needs at least two finite points (other entries are dropped first) and draws nothing with fewer. It is hidden from assistive technology, so state the movement in `change` and `caption`. |
 | `value` | `string` \| `number` | yes | — | The statistic. Strings rendered verbatim; numbers formatted via formatNumber. |
 | `valueLocale` | `string` | no | — | Locale forwarded to formatNumber. Defaults to the nearest LocaleProvider locale, then en-US. |
 | `change` | `(opaque)` | no | — | Optional change indicator with direction and accessible wording. Not expressible in JSON Schema; see the component types for the signature. |
@@ -86,6 +109,8 @@ Set `loading` while the figure is still being read. The label stays real text, a
 - `--cinder-statistic-column-gap`
 - `--cinder-statistic-label-font-size`
 - `--cinder-statistic-row-gap`
+- `--cinder-statistic-trend-height`
+- `--cinder-statistic-trend-width`
 - `--cinder-statistic-value-font-size`
 - `--cinder-statistic-value-font-weight`
 - `--cinder-statistic-value-line-height`
