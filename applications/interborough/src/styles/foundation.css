@@ -80,6 +80,27 @@
   );
 }
 
+/* A not-found page has no column of text to hold to the reading width, so its state centres on
+ * the outlet's own centre line, not the column's. */
+.weft-shell-outlet[data-width='reading']:has(> .weft-view > .ib-not-found) {
+  padding-inline-end: var(--weft-outlet-gutter);
+}
+
+/* A list page, the reviews inbox, Capabilities and the not-found page reach the bottom of the outlet, so an
+ * empty state in them (which takes the spare height of its flex column) centres in the room under
+ * the page header rather than hanging under it (owner, 2026-12-14). The chat page keeps its panes'
+ * own sizing, except for its first use, which is a plain page. */
+.weft-shell-outlet:is(:not([data-width='panes']), :has([data-chat-first-use])):has(
+    > .weft-view > :is(.ib-records, .ib-reviews, .ib-capabilities, .ib-not-found)
+  ) {
+  display: flex;
+  flex-direction: column;
+}
+
+.weft-shell-outlet > .weft-view > :is(.ib-records, .ib-reviews, .ib-capabilities, .ib-not-found) {
+  flex: 1 0 auto;
+}
+
 /* A Settings-wide restart strip is the first row of the outlet, directly under the top bar.
  * Keep the normal opening gutter when Settings has no strip or uses the phone layout. */
 @media (min-width: 40rem) {

@@ -4,38 +4,45 @@
  * EMPTY STATE
  * ======================================== */
 
-  /* Content states follow their list, table, tab, section or panel's leading edge. Page states
-   * opt in below when they occupy a whole route or dialog body. Both stay top-aligned, never
-   * float in a tall window, and hold prose to the same reading measure. */
+  /* Every empty state is one centred stack: disc, title, sentence, buttons, centred across the
+   * region and, wherever it can, in its height too (owner, 2026-12-14, superseding the
+   * top-aligned, leading-edge layout of 2026-11-19). In a flex column that has room to spare (a
+   * list page stretched to the bottom of the window, a fixed-height panel) the state takes the
+   * spare room and centres in it; anywhere else it is the height of its content. The deeper
+   * bottom padding lifts the stack a little above the true middle, where the eye reads centre. A
+   * page state also centres in a band about the height of the window, since it is all the route
+   * or dialog holds. */
   .cinder-empty-state {
     /* Prose, in the interface's own face, whatever it is placed inside: a state set in a
      * monospace well (a JSON or source viewer) would otherwise inherit that font. */
     font-family: var(--cinder-font-sans);
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
     inline-size: 100%;
     min-block-size: 0;
     box-sizing: border-box;
-    text-align: start;
-    padding-block: var(--cinder-space-12);
-    padding-inline: 0;
-    gap: var(--cinder-space-1);
+    text-align: center;
+    padding-block: var(--cinder-space-8) var(--cinder-space-20);
+    padding-inline: var(--cinder-space-4);
+    gap: var(--cinder-space-1-5);
   }
 
-  /* On a phone the state sits at the normal section spacing under its header, never floating
-   * mid-screen below a dead band. The spacing is on the state itself, which a container query
-   * cannot restyle, so the phone form is the `data-cinder-phone` mark the component sets from the
-   * shared `phoneViewport`. */
+  /* A phone has less height to spare, so the padding is shallower. The spacing is on the state
+   * itself, which a container query cannot restyle, so the phone form is the `data-cinder-phone`
+   * mark the component sets from the shared `phoneViewport`. */
   .cinder-empty-state[data-cinder-phone] {
-    padding-block: var(--cinder-space-5) var(--cinder-space-6);
+    padding-block: var(--cinder-space-6) var(--cinder-space-12);
   }
 
   /* The glyph sits in a 48px tinted disc. The disc is neutral by default (a filtered or
    * not-found state), accented for a first-use state that invites an action, success-tinted once
    * everything is done, and amber for a blocked state the person can recover from. A disabled state
-   * (a setting the person chose) keeps the neutral disc, because it is not a warning. */
+   * (a setting the person chose) keeps the neutral disc, because it is not a warning. A faint halo
+   * in the glyph's own colour rings the disc, so it reads as the state's emblem rather than a
+   * stray avatar, in either theme. */
   .cinder-empty-state-icon {
     display: flex;
     align-items: center;
@@ -43,10 +50,12 @@
     flex-shrink: 0;
     inline-size: var(--cinder-space-12);
     block-size: var(--cinder-space-12);
-    margin-block-end: var(--cinder-space-2-5);
+    margin-block-end: var(--cinder-space-4);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-surface-inset);
     color: var(--cinder-text-muted);
+    outline: var(--cinder-space-2) solid color-mix(in srgb, currentColor 7%, transparent);
+    outline-offset: 0;
   }
 
   .cinder-empty-state-icon > svg {
@@ -90,34 +99,38 @@
   /* The title is 16px semibold: it says what is missing or what happened. */
   /* A title or sentence that names a record carries its name, and a name can be one unbroken
    * identifier longer than the region is wide: it breaks inside rather than overflowing. */
+  /* Centred lines are balanced, so a two-line title or sentence never ends on a lone word. The
+   * sentence keeps a narrower measure than the page so the stack reads as one block. */
   .cinder-empty-state-title {
-    max-inline-size: 60ch;
+    max-inline-size: 40ch;
     font-size: var(--cinder-text-lg);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);
     margin: 0;
     overflow-wrap: anywhere;
+    text-wrap: balance;
   }
 
   .cinder-empty-state-description {
-    max-inline-size: 60ch;
+    max-inline-size: 52ch;
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
     margin: 0;
     overflow-wrap: anywhere;
+    text-wrap: balance;
   }
 
   .cinder-empty-state-action {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     inline-size: 100%;
-    max-inline-size: 60ch;
+    max-inline-size: 52ch;
     gap: var(--cinder-space-2);
-    margin-block-start: var(--cinder-space-3);
+    margin-block-start: var(--cinder-space-4);
   }
 
   @media (pointer: coarse) {
@@ -127,28 +140,27 @@
     }
   }
 
+  /* A page state is all its route or dialog body holds, so it centres in a band about the height
+   * of the window instead of hanging under the header. */
   .cinder-empty-state[data-cinder-placement='page'] {
-    align-items: center;
-    text-align: center;
-  }
-
-  .cinder-empty-state[data-cinder-placement='page'] .cinder-empty-state-action {
-    justify-content: center;
+    min-block-size: min(32rem, 62dvh);
   }
 
   /* Supporting content under the action, such as the steps of a manual set-up, at the words'
    * measure. The text inherits the centring, and the block draws no border or background. */
   .cinder-empty-state-details {
     inline-size: 100%;
-    max-inline-size: 60ch;
+    max-inline-size: 52ch;
     min-inline-size: 0;
-    margin-block-start: var(--cinder-space-4);
+    margin-block-start: var(--cinder-space-5);
     overflow-wrap: anywhere;
+    text-wrap: balance;
   }
 
   @media (forced-colors: active) {
     .cinder-empty-state-icon {
       border: 1px solid CanvasText;
+      outline: none;
     }
   }
 }

@@ -140,9 +140,11 @@
 /* ── The list's status-first rows and its empty state ───── */
 
 /* The region that holds the page under its header lays out as the page does. */
+/* The body takes the page's spare height, so an empty state in it centres under the header. */
 .ib-workflows__body {
   display: flex;
   flex-direction: column;
+  flex-grow: 1;
   gap: var(--cinder-space-3);
   min-width: 0;
 }

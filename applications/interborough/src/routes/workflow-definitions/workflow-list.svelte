@@ -235,6 +235,10 @@
 
   const newPath = workflowNewPath();
   const internalPath = internalWorkflowsPath();
+  /** The page shows its first-use empty state: the same test as the body's empty branch. */
+  const showsEmpty = $derived(
+    !failedFirstLoad && !loadStopped && !catalog.isPending && workflows.length === 0,
+  );
   const askPath = newChatFromWorkflowsPath();
   const providersPath = '/settings/models';
 
@@ -389,6 +393,11 @@
         <Text class="ib-workflows__hint" data-testid="workflows-file-hint">
           {copy.empty.fileHint}
         </Text>
+        <!-- The empty state takes the page's spare height, so on a phone the internal link joins
+             its details rather than sitting at the foot of the screen (owner, 2026-12-14). -->
+        {#if phone && engineRows.length > 0}
+          {@render internalLink()}
+        {/if}
       </ListPageEmpty>
     {:else}
       <div bind:this={filterBar}>
@@ -439,19 +448,19 @@
 
     <!-- On a phone the header has no room for a second action, so the types Interborough runs
          itself get a quiet link under the page, with a full-height touch target. -->
-    {#if phone && engineRows.length > 0}
-      <p class="ib-workflows__internal">
-        <Link
-          variant="more"
-          href={router.href(internalPath)}
-          data-testid="internal-workflows-action"
-        >
-          {copy.internalAction(engineRows.length)}
-        </Link>
-      </p>
+    {#if phone && engineRows.length > 0 && !showsEmpty}
+      {@render internalLink()}
     {/if}
   </StaleRegion>
 </section>
+
+{#snippet internalLink()}
+  <p class="ib-workflows__internal">
+    <Link variant="more" href={router.href(internalPath)} data-testid="internal-workflows-action">
+      {copy.internalAction(engineRows.length)}
+    </Link>
+  </p>
+{/snippet}
 
 {#snippet headerActions()}
   <!-- The types Interborough runs itself: a secondary control beside New workflow, in every state

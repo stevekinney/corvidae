@@ -2,8 +2,8 @@
  * Keep every empty state in Interborough on Cinder's `EmptyState` placements.
  *
  * Owner standing order (2026-11-19, "I keep telling you"): an empty state looks the same on every
- * screen. On 2026-11-25 the owner kept exactly two placements: content at its leading edge, and
- * a centred whole route or dialog body. There is no layout, size or alignment escape hatch.
+ * screen. On 2026-11-25 the owner kept exactly two placements, content and a whole route or
+ * dialog body, and on 2026-12-14 centred both. There is no layout, size or alignment escape hatch.
  *
  * The scan is textual, in each non-test Svelte file under `applications/interborough/src`. It
  * reports:

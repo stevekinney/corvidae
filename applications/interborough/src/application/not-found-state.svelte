@@ -55,11 +55,8 @@
     back === undefined ? viewParent(view) : { label: back.label, path: back.href },
   );
   const openSearch = getSearchOpener();
-  const recoveryVariant = $derived(
-    view === 'home' && back === undefined && create === undefined && !neutralError
-      ? 'ghost'
-      : 'secondary',
-  );
+  // Always outlined: alone on an otherwise empty page, a ghost button reads as a line of text.
+  const recoveryVariant = 'secondary';
 
   usePageLabel(() => ({ path: router.pathname, label: NOT_FOUND_COPY.breadcrumb }));
 </script>
@@ -84,6 +81,7 @@
   <ErrorState {title} {description} headingLevel={1} tone="neutral" secondaryAction={actions} />
 {:else}
   <EmptyState
+    class="ib-not-found"
     kind={create === undefined ? 'not-found' : 'first-use'}
     placement="page"
     {title}

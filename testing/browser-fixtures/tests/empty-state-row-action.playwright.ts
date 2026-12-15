@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
- * COR-2759: content EmptyStates follow their leading edge; whole-page EmptyStates centre their
- * message and action group, in wide and narrow columns.
+ * COR-2759, owner 2026-12-14: content and whole-page EmptyStates both centre their message and
+ * action group on the column, in wide and narrow columns.
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
@@ -16,7 +16,7 @@ for (const { width, hasTouch } of [
   test.describe(`at ${width}px${hasTouch ? ' with touch' : ''}`, () => {
     test.use({ hasTouch });
 
-    test('content follows the leading edge and page centres its action group', async ({ page }) => {
+    test('content and page placements both centre on the column', async ({ page }) => {
       await resizeAndSettle(page, { width, height: 900 });
       await page.goto(fixtureRoute('empty-state', { fixtureName: 'row-action' }), {
         waitUntil: 'load',
@@ -39,13 +39,21 @@ for (const { width, hasTouch } of [
               firstAction: rect('.cinder-empty-state-action > *'),
             };
           });
+          const centreOf = (box: DOMRect) => box.left + box.width / 2;
           for (const item of [
             contentGeometry.icon,
             contentGeometry.title,
             contentGeometry.description,
-            contentGeometry.firstAction,
           ]) {
-            expect(item.left).toBeCloseTo(contentGeometry.column.left, 0);
+            expect(Math.abs(centreOf(item) - centreOf(contentGeometry.column))).toBeLessThanOrEqual(
+              1,
+            );
+          }
+          // One action sits on the centre line; a pair is centred as a group.
+          if (actionCount === 'one') {
+            expect(
+              Math.abs(centreOf(contentGeometry.firstAction) - centreOf(contentGeometry.column)),
+            ).toBeLessThanOrEqual(1);
           }
 
           const pageGeometry = await pagePlacement.evaluate((element) => {

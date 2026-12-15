@@ -134,7 +134,7 @@
       }}
     />
   </StaleRegion>
-  <Tabs bind:value={activeTab} onValueChange={writeTab}>
+  <Tabs class="ib-capabilities__tabs" bind:value={activeTab} onValueChange={writeTab}>
     <Tabs.List label={copy.tabsLabel}>
       <Tabs.Trigger value="tools" label={copy.tabs.tools}
         >{@render tabName(copy.tabs.tools, 'tools', toolCount)}</Tabs.Trigger
@@ -149,7 +149,7 @@
     <Tabs.Panel value="tools" class="ib-capabilities__tab">
       <ToolsPanel onConnect={openConnect} {locked} />
     </Tabs.Panel>
-    <Tabs.Panel value="skills"><SkillsPanel /></Tabs.Panel>
+    <Tabs.Panel value="skills" class="ib-capabilities__tab"><SkillsPanel /></Tabs.Panel>
     <Tabs.Panel value="sources" class="ib-capabilities__tab">
       <SourcesPanel onConnect={openConnect} />
     </Tabs.Panel>
