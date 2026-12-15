@@ -88,6 +88,10 @@ describe('the preset controls', () => {
     expect(target.querySelector('[data-testid="presets-spacing-active"]')?.textContent).toContain(
       'Compact',
     );
+    // The active preset is marked on its own button, not only in the line above the buttons.
+    expect(button('Compact (0.75)').getAttribute('aria-label')).toBe('Compact (0.75), active');
+    expect(button('Compact (0.75)').querySelector('svg')).not.toBeNull();
+    expect(button('Standard (1)').getAttribute('aria-label')).toBe('Standard (1)');
     button('Compact (0.75)').click();
     await settle();
     button('Apply proposal').click();
@@ -137,7 +141,7 @@ describe('the preset controls', () => {
     field.value = '5';
     field.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
-    button('Preview multiplier').click();
+    button('Review values').click();
     await settle();
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(target.querySelector('[data-testid="proposal-spacing"]')).toBeNull();

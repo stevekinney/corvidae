@@ -9,18 +9,22 @@
    * out of date and can never read as a Pass.
    */
   import { Button, Select } from '@lostgradient/cinder';
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
+  import { groupAcrossMotion } from './theme-check-grouping.ts';
   import type { OutputGamut } from './theme-chroma-grid.ts';
   import {
     countReport,
     exportReadiness,
     isReportCurrent,
-    outstandingCount,
     reportFindings,
   } from './theme-check-engine.ts';
   import ThemeCheckFinding from './theme-check-finding.svelte';
-  import { aggregateAnnouncement, ThemeChecksSession } from './theme-check-session.svelte.ts';
+  import {
+    aggregateAnnouncement,
+    runChecks,
+    ThemeChecksSession,
+  } from './theme-check-session.svelte.ts';
   import { SEVERITIES, type ReportRecord, type Severity } from './theme-check-types.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import type { ThemeEvaluator } from './theme-draft-evaluation.ts';
@@ -41,13 +45,30 @@
     controller?: ThemeBuilderController;
     /** Supplies the evaluations; the real runtime unless a test passes another. */
     evaluator?: ThemeEvaluator;
+    /**
+     * A session the page already runs with `runChecks`, so the panel can mount and unmount (in
+     * the checks drawer) without restarting the checks. Without it the panel runs its own.
+     */
+    session?: ThemeChecksSession;
   };
-  let { workbench, controller, evaluator = defaultThemeEvaluator() }: Props = $props();
+  let {
+    workbench,
+    controller,
+    evaluator = defaultThemeEvaluator(),
+    session: sharedSession,
+  }: Props = $props();
 
   /** The evaluation target fixes are computed for; sRGB unless the author picks Display P3. */
   let gamut = $state<OutputGamut>('srgb');
 
-  const session = new ThemeChecksSession(untrack(() => evaluator));
+  const session = untrack(() => sharedSession) ?? new ThemeChecksSession(untrack(() => evaluator));
+  if (untrack(() => sharedSession) === undefined) {
+    runChecks(
+      session,
+      untrack(() => workbench),
+      () => controller?.draft ?? null,
+    );
+  }
 
   const SEVERITY_TITLES: Record<Severity, string> = {
     'invalid-source': 'Invalid source',
@@ -79,30 +100,24 @@
   const counts = $derived(report === null ? null : countReport(report));
   const findings = $derived(report === null ? [] : reportFindings(report));
   const readiness = $derived(exportReadiness(report, current, session.running));
+  // A finding that holds in every motion setting is one problem, listed once with its contexts.
   const grouped = $derived(
     SEVERITIES.map((severity) => ({
       severity,
-      items: findings.filter((finding) => finding.severity === severity),
+      items: groupAcrossMotion(findings.filter((finding) => finding.severity === severity)),
     })).filter((group) => group.items.length > 0),
   );
-
-  $effect(() => {
-    const value = draft;
-    if (value === null) return;
-    session.schedule(value.envelope, value.revision);
-  });
-
-  $effect(() => {
-    workbench.setChecks({
-      findings:
-        counts === null || !current
-          ? untrack(() => workbench.findingsCount)
-          : outstandingCount(counts),
-      readiness,
-    });
-  });
-
-  onDestroy(() => session.stop());
+  /** The summary counts what the list shows; source diagnostics are listed one by one. */
+  const shownCounts = $derived(
+    Object.fromEntries(
+      SEVERITIES.map((severity) => [
+        severity,
+        severity === 'invalid-source'
+          ? (counts?.['invalid-source'] ?? 0)
+          : (grouped.find((group) => group.severity === severity)?.items.length ?? 0),
+      ]),
+    ) as Record<Severity, number>,
+  );
 
   const STATUS_LINES: Record<typeof readiness, string> = {
     checking: 'Checking this revision in all six contexts.',
@@ -144,7 +159,7 @@
   const renderedIds = (): string[] =>
     grouped
       .filter((group) => opened[group.severity])
-      .flatMap((group) => group.items.map((item) => item.id));
+      .flatMap((group) => group.items.map((item) => item.record.id));
 
   const findingElement = (id: string): HTMLElement | null =>
     [...(root?.querySelectorAll<HTMLElement>('[data-finding-id]') ?? [])].find(
@@ -156,7 +171,7 @@
     opened[severity] = true;
     await tick();
     const first = grouped.find((group) => group.severity === severity)?.items[0];
-    if (first !== undefined) findingElement(first.id)?.focus();
+    if (first !== undefined) findingElement(first.record.id)?.focus();
     else root?.querySelector<HTMLElement>('#checks-invalid-heading')?.focus();
   }
 
@@ -270,21 +285,21 @@
       <ul class="counts" aria-label="Result counts">
         {#each SEVERITIES as severity (severity)}
           <li data-testid={`count-${severity}`}>
-            {#if counts[severity] > 0}
+            {#if shownCounts[severity] > 0}
               <Button
-                label={`${SEVERITY_TITLES[severity]}: ${counts[severity]}`}
+                label={`${SEVERITY_TITLES[severity]}: ${shownCounts[severity]}`}
                 variant="ghost"
                 size="sm"
-                aria-label={`Go to the first ${SEVERITY_TITLES[severity].toLowerCase()} finding, ${counts[severity]} in total`}
+                aria-label={`Go to the first ${SEVERITY_TITLES[severity].toLowerCase()} finding, ${shownCounts[severity]} in total`}
                 onclick={() => void goTo(severity)}
               />
             {:else}
-              {SEVERITY_TITLES[severity]}: {counts[severity]}
+              <span class="counts__plain">{SEVERITY_TITLES[severity]}: 0</span>
             {/if}
           </li>
         {/each}
-        <li>Passed: {counts.pass}</li>
-        <li>Exempt: {counts.exempt}</li>
+        <li><span class="counts__plain">Checks passed: {counts.pass}</span></li>
+        <li><span class="counts__plain">Not applicable: {counts.exempt}</span></li>
       </ul>
     {/if}
     {#if report.sourceValidity.status === 'invalid'}
@@ -321,8 +336,13 @@
         <p class="note">{SEVERITY_NOTES[group.severity]}</p>
         {#if opened[group.severity]}
           <ul class="list">
-            {#each group.items as record (record.id)}
-              <ThemeCheckFinding {record} onshow={show} actions={remediation} />
+            {#each group.items as item (item.record.id)}
+              <ThemeCheckFinding
+                record={item.record}
+                contexts={item.contexts}
+                onshow={show}
+                actions={remediation}
+              />
             {/each}
           </ul>
         {/if}
@@ -382,13 +402,21 @@
     font-size: var(--cinder-text-sm);
   }
   .counts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 2px 8px;
     margin: 0;
     padding: 0;
     list-style: none;
     font-size: var(--cinder-text-sm);
+  }
+  /* Plain counts line up with the ghost buttons beside them: same height and inset. */
+  .counts__plain {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--cinder-control-height-sm);
+    padding-inline: var(--cinder-space-2);
+    color: var(--cinder-text-muted);
   }
   summary {
     cursor: pointer;

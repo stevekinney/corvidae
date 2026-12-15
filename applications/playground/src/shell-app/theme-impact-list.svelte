@@ -34,6 +34,23 @@
       ? 'No value changes in any context.'
       : `${paths} ${paths === 1 ? 'token changes' : 'tokens change'} across ${contexts} ${contexts === 1 ? 'context' : 'contexts'}.`,
   );
+
+  /*
+   * The table can be wider or taller than the editor column. While it overflows, its scroll box
+   * is a named region in the tab order, so a keyboard can scroll it.
+   */
+  let scrollable = $state(false);
+  function trackOverflow(element: HTMLElement): () => void {
+    const measure = (): void => {
+      scrollable =
+        element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight;
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    if (element.firstElementChild !== null) observer.observe(element.firstElementChild);
+    measure();
+    return () => observer.disconnect();
+  }
 </script>
 
 <section class="impact" aria-labelledby={`${idBase}-title`} data-testid="impact-list">
@@ -53,7 +70,15 @@
     </p>
   {/if}
   {#if impact.changed.length > 0}
-    <div class="impact__scroll" data-scroll-region={`${idBase}-impact`}>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (The named scroll region needs keyboard focus while it overflows.) -->
+    <div
+      class="impact__scroll"
+      data-scroll-region={`${idBase}-impact`}
+      role={scrollable ? 'region' : undefined}
+      aria-label={scrollable ? 'Values that change if you apply this' : undefined}
+      tabindex={scrollable ? 0 : undefined}
+      {@attach trackOverflow}
+    >
       <table class="impact__table">
         <caption class="impact__caption">Values that change if you apply this</caption>
         <thead>
@@ -98,6 +123,7 @@
 
 <style>
   .impact {
+    container: impact / inline-size;
     display: grid;
     gap: 8px;
     min-width: 0;
@@ -121,6 +147,11 @@
   .impact__scroll {
     max-height: 20rem;
     overflow: auto;
+    border-radius: var(--cinder-radius-sm);
+  }
+  .impact__scroll:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
   }
   .impact__table {
     width: 100%;
@@ -143,6 +174,9 @@
     vertical-align: top;
     overflow-wrap: anywhere;
   }
+  thead th {
+    white-space: nowrap;
+  }
   code {
     font-family: var(--cinder-font-mono);
   }
@@ -155,13 +189,27 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  @media (max-width: 767.98px) {
+  /* Four columns need room: where the list is narrow (a phone, the checks drawer, the
+     inspector), each change stacks as a labelled block instead of breaking words. */
+  @container impact (max-width: 32rem) {
     .impact__table,
     .impact__table tbody,
     .impact__table tr,
+    .impact__table th {
+      display: block;
+    }
+    .impact__table td {
+      display: flex;
+      gap: 8px;
+    }
+    .impact__table tr {
+      padding-block: 4px;
+      border-bottom: 1px solid var(--cinder-border-muted);
+    }
     .impact__table th,
     .impact__table td {
-      display: block;
+      padding-block: 2px;
+      border-bottom: 0;
     }
     .impact__table thead {
       position: absolute;
@@ -172,10 +220,11 @@
     }
     .impact__table td::before {
       content: attr(data-label);
+      flex: 0 0 4.5rem;
       color: var(--cinder-text-muted);
     }
   }
-  @media (max-width: 479.98px) {
+  @container impact (max-width: 20rem) {
     .impact__actions {
       flex-direction: column;
     }

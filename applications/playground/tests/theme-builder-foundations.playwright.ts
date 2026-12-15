@@ -1,7 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { openBuilder, selectContext, trackConsoleProblems } from './support/theme-builder.ts';
+import {
+  chooseCategory,
+  openBuilder,
+  selectContext,
+  trackConsoleProblems,
+} from './support/theme-builder.ts';
 
 /**
  * The foundation editors in a real browser: dimension, font family, font weight, number,
@@ -14,10 +19,15 @@ test.beforeEach(async ({ page }) => {
   problems = trackConsoleProblems(page);
   await openBuilder(page, { width: 1440, height: 900 });
   await expect(page.getByTestId('save-state')).toHaveText('Saved locally');
+  // The builder opens on the accent color; every test here works in Foundations.
+  await chooseCategory(page, 'Foundations');
 });
 test.afterEach(() => {
   expect(problems, 'console errors and warnings are defects').toEqual([]);
 });
+
+/** The radius rows in the token list: the four steps, `radius.control` and `radius.surface`. */
+const RADIUS_STEP_COUNT = 6;
 
 const id = (path: string) => path.replaceAll('.', '-');
 const field = (page: Page, path: string, part = 'amount') =>
@@ -55,8 +65,9 @@ test.describe('dimension tokens', () => {
     await expect(page.getByTestId('draft-value')).toHaveText('12px');
     await expect.poll(() => frameVar(page, '--cinder-space-2')).toBe('12px');
     // The scale keeps its Cinder names.
-    await expect(page.getByTestId('foundations-spacing')).toContainText('Space one');
-    await expect(page.getByTestId('foundations-spacing')).not.toContainText('p-1');
+    const scale = page.getByTestId('scale-preview').last();
+    await expect(scale).toContainText('Space one');
+    await expect(scale).not.toContainText('p-1');
   });
 
   test('partial and invalid input stays visible and flagged, and the preview keeps the last valid value', async ({
@@ -176,12 +187,15 @@ test.describe('motion contexts', () => {
   });
 });
 
-test.describe('the Foundations view', () => {
-  test('draws the spacing and radius scales and the typography specimen', async ({ page }) => {
-    await expect(page.getByTestId('foundations-view')).toBeVisible();
-    await expect(page.locator('[data-testid="foundations-spacing"] li')).toHaveCount(19);
-    await expect(page.locator('[data-testid="foundations-radius"] li')).toHaveCount(4);
-    const specimen = page.getByTestId('typography-specimen');
+test.describe('the Foundations category', () => {
+  test('lists the spacing and radius scales and draws the typography specimen', async ({
+    page,
+  }) => {
+    await expect(page.locator('[data-token-path^="space."]')).toHaveCount(19);
+    await expect(page.locator('[data-token-path^="radius."]')).toHaveCount(RADIUS_STEP_COUNT);
+    // The specimen is a family tool of a type token.
+    await select(page, 'font.sans');
+    const specimen = page.getByTestId('family-tools').getByTestId('typography-specimen');
     await expect(specimen.getByTestId('stack-font.sans')).toContainText('sans-serif');
     await expect(specimen.getByTestId('stack-font.mono')).toContainText('monospace');
     await expect(
@@ -213,11 +227,12 @@ test.describe('scale presets', () => {
   test('Compact, Standard and Comfortable are reviewed, applied once, and undone as one step', async ({
     page,
   }) => {
+    await select(page, 'space.2');
     await spacing(page).getByRole('button', { name: 'Compact (0.75)' }).click();
     await expect(proposal(page)).toContainText('Shared (all modes)');
     await expect(proposal(page).locator('tbody tr')).toHaveCount(19);
     await expect(proposal(page)).toContainText('0.1875rem');
-    await expect(page.getByTestId('proposal-spacing-dependents')).toContainText('gap.stack');
+    await expect(page.getByTestId('proposal-spacing-dependents')).toContainText('gap.inline');
     // Nothing has changed before Apply.
     expect(await frameVar(page, '--cinder-space-4')).toBe('1rem');
     await spacing(page).getByRole('button', { name: 'Apply proposal' }).click();
@@ -246,11 +261,14 @@ test.describe('scale presets', () => {
   test('Standard writes base-equivalent values; Cancel changes nothing; radius has its own presets', async ({
     page,
   }) => {
+    await select(page, 'space.2');
     await spacing(page).getByRole('button', { name: 'Comfortable (1.25)' }).click();
     await spacing(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(proposal(page)).toHaveCount(0);
     await expect(undo(page)).toBeDisabled();
 
+    // The radius presets are a family tool of a radius token.
+    await select(page, 'radius.medium');
     const radius = page.getByTestId('presets-radius');
     await radius.getByRole('button', { name: 'Standard (1)' }).click();
     await radius.getByRole('button', { name: 'Apply proposal' }).click();
@@ -260,6 +278,53 @@ test.describe('scale presets', () => {
     await radius.getByRole('button', { name: 'Select all rows' }).click();
     await radius.getByRole('button', { name: 'Apply proposal' }).click();
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).toBe('0.625rem');
+  });
+
+  test('a radius token leads to the presets that change every radius step at once', async ({
+    page,
+  }) => {
+    // From 768px the columns scroll and the page never does: visually hidden text in a column
+    // once sat against the page, made it taller than the screen, and a scroll into view then
+    // carried the app bar off the top.
+    const pageOverflow = () =>
+      page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight);
+    expect(await pageOverflow()).toBe(0);
+    await select(page, 'radius.medium');
+    const radius = page.getByTestId('presets-radius');
+    await page.getByRole('button', { name: 'Change every radius step at once' }).click();
+    await expect(radius.getByRole('button', { name: 'Compact (0.75)' })).toBeFocused();
+    await expect(radius.getByRole('heading', { name: 'Radius presets' })).toBeInViewport();
+    expect(await pageOverflow()).toBe(0);
+    await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeInViewport();
+  });
+
+  test('a large radius multiplier keeps a checkbox square, not the circle of a radio', async ({
+    page,
+  }) => {
+    await select(page, 'radius.medium');
+    const radius = page.getByTestId('presets-radius');
+    await radius.getByLabel('Radius custom multiplier').fill('3');
+    await radius.getByRole('button', { name: 'Review values' }).click();
+    await radius.getByRole('button', { name: 'Apply proposal' }).click();
+    await expect.poll(() => frameVar(page, '--cinder-radius-sm')).toBe('1.125rem');
+    const checkbox = page.frameLocator('iframe').locator('input.cinder-checkbox').first();
+    const shape = await checkbox.evaluate((node) => ({
+      radius: Number.parseFloat(getComputedStyle(node).borderTopLeftRadius),
+      width: node.getBoundingClientRect().width,
+    }));
+    expect(shape.radius).toBeLessThanOrEqual(shape.width / 3 + 0.5);
+  });
+
+  test('a row scrolled to the top of the list is not hidden under its family heading', async ({
+    page,
+  }) => {
+    await select(page, 'space.0');
+    const row = page.locator('[data-token-path="space.0"]');
+    const heading = row.locator('xpath=ancestor::section[1]').getByRole('heading').first();
+    await row.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    const rowTop = await row.evaluate((node) => node.getBoundingClientRect().top);
+    const headingBottom = await heading.evaluate((node) => node.getBoundingClientRect().bottom);
+    expect(rowTop).toBeGreaterThanOrEqual(headingBottom - 1);
   });
 
   test('a locked token cannot be selected, an override needs its row selected, and a stale proposal cannot apply', async ({
@@ -280,6 +345,7 @@ test.describe('scale presets', () => {
   });
 
   test('the whole preset flow works from the keyboard', async ({ page }) => {
+    await select(page, 'space.2');
     const compact = spacing(page).getByRole('button', { name: 'Compact (0.75)' });
     await compact.focus();
     await page.keyboard.press('Enter');
@@ -327,7 +393,7 @@ test.describe('labels and layout', () => {
     }
   });
 
-  test('390px: the Foundations view and an editor fit without horizontal scrolling', async ({
+  test('390px: the token list and an editor sheet fit without horizontal scrolling', async ({
     page,
   }) => {
     await resizeAndSettle(page, { width: 390, height: 800 });

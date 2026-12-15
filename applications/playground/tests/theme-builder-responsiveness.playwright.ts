@@ -30,10 +30,11 @@ async function coldStart(page: Page, slowdown: number): Promise<number[]> {
   await page.goto('/theme-builder');
   await expect(page.getByTestId('theme-workbench')).toBeVisible();
   await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 90_000 });
-  await expect(page.getByTestId('preview-revision')).not.toContainText('updating', {
+  await expect(page.getByTestId('preview-pane')).toHaveAttribute('data-preview-applied', 'true', {
     timeout: 90_000,
   });
-  await expect(page.getByTestId('checks-panel')).toHaveAttribute('data-readiness', 'ready', {
+  // The checks run for the page with the drawer closed; the app bar carries their verdict.
+  await expect(page.getByTestId('export-readiness')).toHaveAttribute('data-readiness', 'ready', {
     timeout: 120_000,
   });
   return page.evaluate(() => (window as unknown as { __longTasks: number[] }).__longTasks);

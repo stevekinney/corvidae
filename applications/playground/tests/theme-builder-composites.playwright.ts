@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openBuilder, trackConsoleProblems } from './support/theme-builder.ts';
+import { openBuilder, selectToken, trackConsoleProblems } from './support/theme-builder.ts';
 
 /**
  * Composite, alias and recipe editing in a real browser (COR-488): a public shadow edited
@@ -22,16 +22,7 @@ test.afterEach(() => {
 const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true });
 
-async function select(
-  page: Page,
-  group: 'Foundations' | 'Semantic' | 'Components',
-  path: string,
-): Promise<void> {
-  await page.locator('nav[aria-label="Token categories"] button', { hasText: group }).click();
-  await page.locator('#theme-builder-token-filter').fill(path);
-  await page.locator(`[data-token-path="${path}"]`).click();
-  await expect(page.getByTestId('selected-token-path')).toHaveText(path);
-}
+const select = selectToken;
 
 const frameVar = (page: Page, name: string) =>
   page.evaluate(
@@ -129,7 +120,7 @@ test.describe('recipe override', () => {
   test('rejects url(…) and ; with a path-addressed message, then accepts a typed color', async ({
     page,
   }) => {
-    await select(page, 'Semantic', 'surface.hover');
+    await select(page, 'Colors', 'surface.hover');
     const panel = page.getByTestId('reference-panel');
     const field = panel.locator('input[id$="-override"]');
     for (const bad of ['url(https://example.com/x.png)', 'red; background: blue']) {

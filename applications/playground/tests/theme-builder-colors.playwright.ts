@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
+  chooseCategory,
   previewFrame,
   selectContext,
   trackConsoleProblems,
@@ -37,6 +38,16 @@ async function openColors(page: Page, path = 'accent.solid'): Promise<void> {
   await expect(page.getByTestId('color-token-editor')).toBeVisible();
 }
 
+/**
+ * Create palette belongs to the Colors category, which the "Colors only" filter replaces; turn
+ * the filter off and choose the category before opening the generator.
+ */
+async function showPaletteGenerator(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Colors only', exact: true }).click();
+  await chooseCategory(page, 'Colors');
+  await page.getByRole('button', { name: 'Create palette' }).click();
+}
+
 const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true });
 
@@ -52,7 +63,7 @@ test('the picker, the text field and the channel fields edit one authored value'
   page,
 }) => {
   await openColors(page);
-  await expect(authored(page)).toHaveText('oklch(0.5 0.22 270)');
+  await expect(authored(page)).toHaveText('oklch(0.52 0.24 272)');
 
   // Picker to fields: a keyboard step on the picker's hue slider moves every other control.
   const hue = page.getByTestId('color-picker-region').getByRole('slider', { name: 'Hue' });
@@ -60,7 +71,7 @@ test('the picker, the text field and the channel fields edit one authored value'
   await hue.press('Shift+ArrowRight');
   const afterPicker = await field(page, 'text').inputValue();
   expect(afterPicker).toMatch(/^oklch\(/);
-  expect(afterPicker).not.toBe('oklch(0.5 0.22 270)');
+  expect(afterPicker).not.toBe('oklch(0.52 0.24 272)');
   const hueText = afterPicker.replace(')', '').split(' ').at(-1)!;
   await expect(field(page, 'h-input')).toHaveValue(hueText);
 
@@ -78,6 +89,62 @@ test('the picker, the text field and the channel fields edit one authored value'
   await waitForPreviewApplied(page);
   const shown = await page.getByTestId('draft-value').textContent();
   expect(await frameVariable(page, '--cinder-accent-solid')).toBe(shown);
+});
+
+test('the preview follows a typed color before Apply, and Escape puts it back', async ({
+  page,
+}) => {
+  await openColors(page);
+  const before = await frameVariable(page, '--cinder-accent-solid');
+  await field(page, 'l-input').fill('0.8');
+  await expect(page.getByTestId('live-preview')).toBeVisible();
+  await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).not.toBe(before);
+  // Nothing is committed while it previews.
+  await expect(undo(page)).toBeDisabled();
+
+  await field(page, 'l-input').press('Escape');
+  await expect(page.getByTestId('live-preview')).toHaveCount(0);
+  await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).toBe(before);
+
+  await field(page, 'l-input').fill('0.8');
+  await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).not.toBe(before);
+  await apply(page).click();
+  await expect(page.getByTestId('live-preview')).toHaveCount(0);
+  await expect(undo(page)).toBeEnabled();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('a typed color keeps its note on one line above the editor sheet, and Apply in view', async ({
+    page,
+  }) => {
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+    await waitForPreviewApplied(page);
+    await page.locator(`[data-token-path="accent.solid"]`).click();
+    await expect(page.getByTestId('color-token-editor')).toBeVisible();
+    await field(page, 'text').fill('oklch(0.62 0.2 30)');
+    const note = page.getByTestId('live-preview');
+    await expect(note).toBeVisible();
+    // A second line of the note once went under the sheet, cut off mid-sentence.
+    const noteBox = (await note.boundingBox())!;
+    // One line is under two font sizes tall, whatever the line height is set to.
+    const fontSize = await note.evaluate((element) =>
+      parseFloat(getComputedStyle(element).fontSize),
+    );
+    expect(noteBox.height).toBeLessThan(fontSize * 2);
+    // The sheet's top edge is where its drag handle sits.
+    const sheetTop = (await page.locator('.cinder-drawer__drag-handle').first().boundingBox())!.y;
+    expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(sheetTop);
+    await expect(apply(page)).toBeInViewport();
+  });
+});
+
+test('a brand color leads to the palette that sets light and dark together', async ({ page }) => {
+  await openColors(page);
+  await page.getByRole('button', { name: 'Build a palette from this color' }).click();
+  await expect(page.getByRole('heading', { name: 'Build a palette from one color' })).toBeVisible();
 });
 
 test('light and dark are edited independently and compared side by side', async ({ page }) => {
@@ -160,7 +227,7 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   await openColors(page);
   const shipped = (await authored(page).textContent())!;
 
-  await page.getByRole('button', { name: 'Create palette' }).click();
+  await showPaletteGenerator(page);
   await expect(page.getByTestId('palette-panel')).toBeVisible();
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await expect(page.getByTestId('palette-roles-light')).toBeVisible();
@@ -168,19 +235,34 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   await expect(
     page.getByTestId('palette-roles-light').getByTestId('palette-proposed').first(),
   ).toHaveText(/^oklch\(/);
-  await expect(page.getByTestId('palette-panel')).toContainText('does not check or assert');
+  // The sky blue is too light for white labels in light mode: the fit moves the anchor's
+  // lightness, keeps its hue, and the role says so. Dark mode keeps the seed.
+  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
+  const lightAnchor = page.getByTestId('palette-roles-light').getByTestId('palette-role').first();
+  await expect(lightAnchor.getByTestId('palette-proposed')).toHaveText(
+    /^oklch\(0\.5\d* [\d.]+ 237\.322\)$/,
+  );
+  await expect(lightAnchor.getByTestId('palette-contrast-note')).toContainText(
+    'oklch(0.68469 0.14787 237.322)',
+  );
 
   // The preview shows the proposal before Apply; the draft is untouched.
   await page.getByRole('button', { name: 'Preview Application' }).click();
   await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
   await waitForPreviewApplied(page);
-  expect(await frameVariable(page, '--cinder-accent-solid')).toContain('68.469%');
+  expect(await frameVariable(page, '--cinder-accent-solid')).toMatch(/^oklch\(5\d/);
   await expect(undo(page)).toBeDisabled();
 
   await page.getByRole('button', { name: 'Apply palette' }).click();
   await expect(page.getByTestId('palette-panel')).toHaveCount(0);
-  await expect(authored(page)).toHaveText('oklch(0.68469 0.14787 237.322)');
+  await expect(authored(page)).toHaveText(/^oklch\(0\.5\d* [\d.]+ 237\.322\)$/);
   await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.68469 0.14787 237.322)');
+  // Applying a fitted palette leaves no accessibility error behind.
+  await expect(page.getByTestId('export-readiness')).toHaveAttribute(
+    'data-readiness',
+    /^(ready|needs-review)$/,
+    { timeout: 30_000 },
+  );
 
   // One undo reverts both modes' roles.
   await undo(page).click();
@@ -195,7 +277,7 @@ test('a locked role and an existing override are never silently replaced', async
   await apply(page).click();
   await expect(authored(page)).toHaveText('oklch(0.6 0.1 250)');
 
-  await page.getByRole('button', { name: 'Create palette' }).click();
+  await showPaletteGenerator(page);
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await expect(page.getByText('Existing overrides')).toBeVisible();
   await page.getByRole('button', { name: 'Apply palette' }).click();

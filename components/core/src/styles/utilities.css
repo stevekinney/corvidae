@@ -1,6 +1,12 @@
-/* Screen-reader only — visually hidden but announced by assistive technology. */
+/* Screen-reader only — visually hidden but announced by assistive technology.
+ * Anchored at its containing block's top rather than left at its place in the
+ * flow: inside a scrolling region with no containing block of its own, an
+ * in-flow position sat outside the region's clipping and made the whole
+ * document taller than the screen. Only the block axis is pinned. The
+ * focusable variant below sets its own position when revealed. */
 .cinder-sr-only {
   position: absolute;
+  inset-block-start: 0;
   width: 1px;
   height: 1px;
   padding: 0;

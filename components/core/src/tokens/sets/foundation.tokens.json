@@ -369,7 +369,7 @@
           "cssProperty": "--cinder-radius-full",
           "public": true,
           "category": "radius",
-          "scale": "radius",
+          "scale": false,
           "cssRecipe": null
         }
       }

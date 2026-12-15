@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openBuilder, previewFrame, trackConsoleProblems } from './support/theme-builder.ts';
+import {
+  chooseThemeMenuItem,
+  openBuilder,
+  previewFrame,
+  trackConsoleProblems,
+  waitForPreviewApplied,
+} from './support/theme-builder.ts';
 
 /**
  * Keyboard-only operation of the whole builder (COR-254): every stop on a forward and a
@@ -103,6 +109,11 @@ async function tabTo(page: Page, target: string, limit = 160): Promise<void> {
 test('every tab stop, forward and backward, has visible unobscured focus and no trap', async ({
   page,
 }) => {
+  // The default scene has a chart whose points draw their own ring; this pass is about the
+  // builder's chrome, so it walks the button scene.
+  await page.getByLabel('Preview category').selectOption('Components');
+  await page.getByLabel('Example').selectOption('components/button-variants');
+  await waitForPreviewApplied(page);
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await page.keyboard.press('Shift');
   expect(await pass(page, 'Tab', 60), 'forward').toEqual([]);
@@ -113,8 +124,9 @@ test('the toolbar, library and context controls are reachable by Tab', async ({ 
   const required = [
     'text=Export',
     'text=Import',
-    'text=New theme',
-    '#theme-builder-color-mode',
+    '[aria-label^="Theme: "]',
+    '[data-testid="open-checks"]',
+    '#theme-builder-color-mode [role="radio"]',
     '#theme-builder-token-filter',
   ];
   await page.locator('body').click({ position: { x: 1, y: 1 } });
@@ -128,7 +140,9 @@ test('a keyboard-only edit: filter, select, type, Apply, Undo', async ({ page })
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await tabTo(page, '#theme-builder-token-filter');
   await page.keyboard.type('radius.medium');
-  await tabTo(page, '[data-token-path="radius.medium"]');
+  // The builder opens on Colors; the empty search offers the category that has the match, and
+  // choosing it selects the match.
+  await tabTo(page, 'text=Show Foundations');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('selected-token-path')).toHaveText('radius.medium');
   await tabTo(page, '#theme-builder-foundation-radius-medium-amount');
@@ -147,15 +161,29 @@ test('a keyboard-only edit: filter, select, type, Apply, Undo', async ({ page })
   await expect(page.getByTestId('draft-value')).not.toHaveText('7rem');
 });
 
-/** Open a dialog from `trigger` with the keyboard and close it with `close`; focus must return. */
+const themeMenu = (page: Page) => page.getByRole('button', { name: /^Theme: / });
+
+/** Open the theme menu with the keyboard and activate one of its items. */
+async function chooseMenuItemByKeyboard(page: Page, name: string | RegExp): Promise<void> {
+  await themeMenu(page).focus();
+  await page.keyboard.press('Enter');
+  const item = page.getByRole('menuitem', { name });
+  await item.focus();
+  await page.keyboard.press('Enter');
+}
+
+/**
+ * Open a dialog with the keyboard and close it with `close`; focus must return to `returnTo`:
+ * the button that opened it, or the theme menu's trigger when a menu item opened it.
+ */
 async function roundTrip(
   page: Page,
-  trigger: ReturnType<Page['getByRole']>,
+  open: () => Promise<void>,
+  returnTo: ReturnType<Page['getByRole']>,
   dialogName: string | RegExp,
   close: 'Escape' | { button: string },
 ): Promise<void> {
-  await trigger.focus();
-  await page.keyboard.press('Enter');
+  await open();
   const dialog = page.getByRole('dialog', { name: dialogName });
   await expect(dialog).toBeVisible();
   expect(
@@ -165,7 +193,7 @@ async function roundTrip(
   if (close === 'Escape') await page.keyboard.press('Escape');
   else await dialog.getByRole('button', { name: close.button, exact: true }).press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+  await expect(returnTo).toBeFocused();
 }
 
 test('every dialog returns focus to its trigger, by Escape and by its own button', async ({
@@ -175,14 +203,33 @@ test('every dialog returns focus to its trigger, by Escape and by its own button
   await page.keyboard.press('Shift');
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
 
-  await roundTrip(page, button('New theme'), 'New theme', 'Escape');
-  await roundTrip(page, button('New theme'), 'New theme', { button: 'Cancel' });
-  await roundTrip(page, button('Rename'), 'Rename theme', 'Escape');
-  await roundTrip(page, button('Rename'), 'Rename theme', { button: 'Cancel' });
-  await roundTrip(page, button('Delete'), /Move .* to Trash\?/, 'Escape');
-  await roundTrip(page, button('Delete'), /Move .* to Trash\?/, { button: 'Cancel' });
-  await roundTrip(page, button('Import'), 'Import theme', 'Escape');
-  await roundTrip(page, button('Import'), 'Import theme', { button: 'Cancel' });
+  const fromMenu = (item: string) => () => chooseMenuItemByKeyboard(page, item);
+  const fromButton = (name: string) => async () => {
+    await button(name).focus();
+    await page.keyboard.press('Enter');
+  };
+  const menu = themeMenu(page);
+
+  // Naming a theme starts in the name field, so typing names it.
+  for (const item of ['New theme', 'Rename']) {
+    await fromMenu(item)();
+    await expect(page.locator('#theme-name-input')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+
+  await roundTrip(page, fromMenu('New theme'), menu, 'New theme', 'Escape');
+  await roundTrip(page, fromMenu('New theme'), menu, 'New theme', { button: 'Cancel' });
+  await roundTrip(page, fromMenu('Rename'), menu, 'Rename theme', 'Escape');
+  await roundTrip(page, fromMenu('Rename'), menu, 'Rename theme', { button: 'Cancel' });
+  await roundTrip(page, fromMenu('Move to Trash'), menu, /Move .* to Trash\?/, 'Escape');
+  await roundTrip(page, fromMenu('Move to Trash'), menu, /Move .* to Trash\?/, {
+    button: 'Cancel',
+  });
+  await roundTrip(page, fromButton('Import'), button('Import'), 'Import theme', 'Escape');
+  await roundTrip(page, fromButton('Import'), button('Import'), 'Import theme', {
+    button: 'Cancel',
+  });
 
   const exportButton = button('Export');
   await exportButton.focus();
@@ -206,17 +253,16 @@ test('every dialog returns focus to its trigger, by Escape and by its own button
 test('trash and permanent delete: nested dialogs return focus one level at a time', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'New theme' }).click();
+  await chooseThemeMenuItem(page, 'New theme');
   await page.getByLabel('Theme name').fill('Ocean');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByTestId('theme-name')).toHaveText('Ocean');
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await chooseThemeMenuItem(page, 'Move to Trash');
   await page.getByRole('dialog').getByRole('button', { name: 'Move to Trash' }).press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  const trash = page.getByRole('button', { name: /Trash \(1\)/ });
-  await trash.focus();
-  await page.keyboard.press('Enter');
+  const trash = themeMenu(page);
+  await chooseMenuItemByKeyboard(page, /Trash \(1\)/);
   await expect(page.getByRole('dialog', { name: 'Trash' })).toBeVisible();
   const permanent = page.getByRole('button', { name: 'Delete Ocean permanently' });
   await permanent.focus();

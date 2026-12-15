@@ -1,9 +1,9 @@
 /// <reference lib="dom" />
 /**
- * DOM-level tests for the theme workbench shell: landmarks, the status area, the
- * selection contract (a scene change never changes the selected token), and the
- * Edit/Preview/Checks tabs below 768px. Pixel geometry and page overflow at 1440, 768,
- * 390, and 320px belong to the Playwright specs, which run in a real browser.
+ * DOM-level tests for the theme workbench shell: the app bar, the token list, the inspector, the
+ * pinned preview, the selection contract (a scene change never changes the selected token), and
+ * the phone layout's editor sheet. Pixel geometry and page overflow at 1440, 768, 390, and 320px
+ * belong to the Playwright specs, which run in a real browser.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
@@ -11,7 +11,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
-import { firstFoundationPath, rowsInGroup } from './theme-builder-catalogue.ts';
+import { rowsInGroup } from './theme-builder-catalogue.ts';
 import { layoutForWidth } from './theme-workbench-layout.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 import ThemeWorkbench from './theme-workbench.svelte';
@@ -51,10 +51,25 @@ afterEach(() => {
 
 const byTestId = (id: string): HTMLElement | null => target.querySelector(`[data-testid="${id}"]`);
 
+/** The builder opens on the accent color, in the Colors category. */
+const START = 'accent.solid';
+/** A listed color other than the starting one. */
+const otherColor = () => rowsInGroup('semantic').find((row) => row.path !== START)!;
+
 function tokenButton(path: string): HTMLButtonElement {
   const button = target.querySelector<HTMLButtonElement>(`[data-token-path="${path}"]`);
-  if (button === null) throw new Error(`no catalogue row for ${path}`);
+  if (button === null) throw new Error(`no token row for ${path}`);
   return button;
+}
+
+/** One option of a segmented control, found by the control's id and the option's text. */
+function radio(controlId: string, name: string): HTMLElement {
+  const control = target.querySelector(`#${controlId}`);
+  if (control?.getAttribute('role') !== 'radiogroup') throw new Error(`no radiogroup ${controlId}`);
+  const options = [...control.querySelectorAll<HTMLElement>('[role="radio"]')];
+  const match = options.find((option) => option.textContent?.trim() === name);
+  if (match === undefined) throw new Error(`no ${name} option in ${controlId}`);
+  return match;
 }
 
 describe('layout breakpoints', () => {
@@ -72,27 +87,26 @@ describe('layout breakpoints', () => {
 });
 
 describe('the workbench shell', () => {
-  test('exposes the toolbar, category navigation, catalogue, editor, preview, and checks', async () => {
+  test('has one app bar with the heading, a way back, the checks button and Export', async () => {
     await render();
-    expect(target.querySelector('h1')?.textContent).toBe('Theme builder');
-    expect(target.querySelector('nav[aria-label="Token categories"]')).not.toBeNull();
-    expect(target.querySelector('[aria-label="Draft status"]')).not.toBeNull();
-    expect(target.querySelector('#catalogue-heading')?.textContent).toBe('Token catalogue');
-    expect(byTestId('editor-slot')).not.toBeNull();
-    expect(target.querySelector('iframe[title="Theme preview"]')).not.toBeNull();
-    expect(target.querySelector('#checks-heading')?.textContent).toBe('Checks');
-    expect(target.querySelector('button[disabled]')?.textContent).toContain('Export');
+    const bar = target.querySelector('header[aria-label="Theme builder toolbar"]');
+    expect(bar).not.toBeNull();
+    expect(bar?.querySelector('h1')?.textContent).toBe('Theme builder');
+    expect(byTestId('back-to-components')?.getAttribute('href')).toBe('/');
+    expect(byTestId('open-checks')?.textContent?.trim()).toBe('Checks');
+    const exportButton = [...bar!.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Export',
+    );
+    expect(exportButton?.hasAttribute('disabled')).toBe(true);
   });
 
-  test('keeps focus order: toolbar, categories, catalogue, editor, preview, checks', async () => {
+  test('keeps the reading order: app bar, token list, preview, inspector', async () => {
     await render();
     const order = [
       '#theme-builder-heading',
-      'nav[aria-label="Token categories"]',
       '#catalogue-heading',
-      '#editor-heading',
       '#preview-heading',
-      '#checks-heading',
+      '#editor-heading',
     ].map((selector) => {
       const node = target.querySelector(selector);
       if (node === null) throw new Error(`missing ${selector}`);
@@ -102,34 +116,49 @@ describe('the workbench shell', () => {
       const relation = order[index - 1]!.compareDocumentPosition(order[index]!);
       expect(relation & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
+    expect(byTestId('editor-slot')).not.toBeNull();
+    expect(target.querySelector('iframe[title="Theme preview"]')).not.toBeNull();
   });
 
-  test('shows the save state, findings count, and preview revision', async () => {
+  test('shows the save state, the issue count, and the preview revision', async () => {
     const workbench = await render();
-    expect(byTestId('save-state')?.textContent?.trim()).toBe('Saved locally');
-    expect(byTestId('findings-count')?.textContent?.trim()).toBe('0 findings');
-    expect(byTestId('preview-revision')?.textContent).toContain('Preview revision 0');
+    expect(byTestId('save-state')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Saved locally');
+    expect(byTestId('findings-count')).toBeNull();
+    expect(byTestId('preview-pane')?.dataset['previewRevision']).toBe('0');
     workbench.saveStatus = 'unsaved';
-    workbench.findingsCount = 1;
+    workbench.findingsCount = 2;
     workbench.setContext({ colorMode: 'dark', motion: 'default' });
     flushSync();
-    expect(byTestId('save-state')?.textContent?.trim()).toBe('Unsaved locally');
-    expect(byTestId('findings-count')?.textContent?.trim()).toBe('1 finding');
-    expect(byTestId('preview-revision')?.textContent).toContain('Preview revision 1');
+    expect(byTestId('save-state')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Not saved locally',
+    );
+    expect(byTestId('open-checks')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Checks 2 issues',
+    );
+    expect(byTestId('findings-count')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('2 issues');
+    expect(byTestId('preview-pane')?.dataset['previewRevision']).toBe('1');
+    expect(byTestId('preview-pane')?.dataset['previewApplied']).toBe('false');
   });
 
-  test('shows concrete color mode and motion selectors that drive the context', async () => {
+  test('the checks button toggles the checks drawer state', async () => {
     const workbench = await render();
-    const colorMode = target.querySelector<HTMLSelectElement>('#theme-builder-color-mode')!;
+    const button = byTestId('open-checks')!;
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    button.click();
+    flushSync();
+    expect(workbench.checksOpen).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  test('the preview has its own color mode and motion controls that drive the context', async () => {
+    const workbench = await render();
     const motion = target.querySelector<HTMLSelectElement>('#theme-builder-motion')!;
-    expect([...colorMode.options].map((option) => option.value)).toEqual(['light', 'dark']);
     expect([...motion.options].map((option) => option.value)).toEqual([
       'default',
       'reduced',
       'forced-reduced-motion',
     ]);
-    colorMode.value = 'dark';
-    colorMode.dispatchEvent(new Event('change', { bubbles: true }));
+    radio('theme-builder-color-mode', 'Dark').click();
     motion.value = 'reduced';
     motion.dispatchEvent(new Event('change', { bubbles: true }));
     flushSync();
@@ -138,18 +167,21 @@ describe('the workbench shell', () => {
 });
 
 describe('selection', () => {
-  test('starts on the first foundation token, in the registry source order', async () => {
+  test('starts on the accent color, listed in the Colors category', async () => {
     const workbench = await render();
-    expect(workbench.selectedTokenPath).toBe(firstFoundationPath());
-    expect(byTestId('selected-token-path')?.textContent).toBe(firstFoundationPath()!);
+    expect(workbench.selectedTokenPath).toBe(START);
+    expect(workbench.groupId).toBe('semantic');
+    expect(byTestId('selected-token-path')?.textContent).toBe(START);
+    expect(tokenButton(START).getAttribute('aria-current')).toBe('true');
   });
 
-  test('a catalogue row selects a token, and a scene change leaves it alone', async () => {
+  test('a token row selects a token, and a scene change leaves it alone', async () => {
     const workbench = await render();
-    const second = rowsInGroup('foundations')[1]!;
+    const second = otherColor();
     tokenButton(second.path).click();
     flushSync();
     expect(workbench.selectedTokenPath).toBe(second.path);
+    expect(byTestId('selected-token-name')?.textContent).toBe(second.name);
 
     const scene = target.querySelector<HTMLSelectElement>('#theme-builder-preview-scene')!;
     const category = target.querySelector<HTMLSelectElement>('#theme-builder-preview-category')!;
@@ -167,13 +199,14 @@ describe('selection', () => {
     expect(byTestId('selected-token-path')?.textContent).toBe(second.path);
   });
 
-  test('the store keeps token, context, scene, and pane independent', () => {
+  test('the store keeps token, context, scene, and drawers independent', () => {
     const workbench = new ThemeWorkbenchState();
     const token = workbench.selectedTokenPath;
     workbench.selectScene('overlay/popover-basic');
     workbench.setContext({ colorMode: 'dark', motion: 'forced-reduced-motion' });
-    workbench.setPane('checks');
-    workbench.selectGroup('components');
+    workbench.checksOpen = true;
+    workbench.showPreview();
+    workbench.selectGroup('semantic');
     expect(workbench.selectedTokenPath).toBe(token);
     expect(workbench.revision).toBe(2);
     const revision = workbench.revision;
@@ -184,6 +217,27 @@ describe('selection', () => {
     workbench.setProperties([{ name: '--cinder-space-0', value: '1px' }]);
     expect(workbench.revision).toBe(revision + 1);
     expect(workbench.selectedTokenPath).toBe(token);
+  });
+
+  test('a category switch keeps a selection the category lists, and otherwise selects its first token', () => {
+    const workbench = new ThemeWorkbenchState();
+    workbench.selectGroup('foundations');
+    expect(workbench.selectedTokenPath).toBe(rowsInGroup('foundations')[0]!.path);
+    const second = rowsInGroup('foundations')[1]!;
+    workbench.selectToken(second.path);
+    workbench.selectGroup('semantic');
+    workbench.selectGroup('foundations');
+    expect(workbench.selectedTokenPath).toBe(rowsInGroup('foundations')[0]!.path);
+    workbench.selectToken(second.path);
+    workbench.selectGroup('foundations');
+    expect(workbench.selectedTokenPath).toBe(second.path);
+  });
+
+  test('choosing a token closes the palette generator', () => {
+    const workbench = new ThemeWorkbenchState();
+    workbench.paletteOpen = true;
+    workbench.selectToken(rowsInGroup('foundations')[1]!.path);
+    expect(workbench.paletteOpen).toBe(false);
   });
 
   test('tracks preview acknowledgements and named rejections', () => {
@@ -202,109 +256,118 @@ describe('selection', () => {
   });
 });
 
-describe('the catalogue', () => {
-  test('switches groups from the rail and filters by text', async () => {
+describe('the token list', () => {
+  test('switches categories and filters by text', async () => {
     const workbench = await render();
+    radio('theme-builder-token-categories', 'Foundations').click();
+    flushSync();
     const radius = rowsInGroup('foundations').filter((row) => row.path.includes('radius'));
     const filter = target.querySelector<HTMLInputElement>('#theme-builder-token-filter')!;
     filter.value = 'radius';
     filter.dispatchEvent(new Event('input', { bubbles: true }));
     flushSync();
-    expect(byTestId('catalogue-count')?.textContent).toBe(`${radius.length} tokens in foundations`);
-    const rail = [...target.querySelectorAll<HTMLButtonElement>('nav button')];
-    rail.find((button) => button.textContent?.includes('Components'))!.click();
+    expect(byTestId('catalogue-count')?.textContent?.trim()).toBe(`${radius.length} tokens`);
+    filter.value = '';
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    radio('theme-builder-token-categories', 'Components').click();
     flushSync();
     expect(workbench.groupId).toBe('components');
-    expect(
-      rail
-        .find((button) => button.textContent?.includes('Components'))!
-        .getAttribute('aria-current'),
-    ).toBe('true');
+    expect(radio('theme-builder-token-categories', 'Components').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  test('groups rows under section headings with readable names', async () => {
+    await render();
+    radio('theme-builder-token-categories', 'Foundations').click();
+    flushSync();
+    const headings = [...target.querySelectorAll('.tokens h3')].map((node) =>
+      node.textContent?.trim(),
+    );
+    expect(headings[0]).toBe('Space');
+    const halfStep = target.querySelector('[data-token-path="space.0-5"]');
+    expect(halfStep?.textContent).toContain('0.5');
+  });
+
+  test('selecting a token while a search matches nothing does not throw', async () => {
+    const workbench = await render();
+    const filter = target.querySelector<HTMLInputElement>('#theme-builder-token-filter')!;
+    filter.value = 'no-token-is-called-this';
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    expect(target.querySelector('[data-token-row-button]')).toBeNull();
+    const second = rowsInGroup('foundations')[1]!;
+    expect(() => {
+      workbench.selectToken(second.path);
+      flushSync();
+    }).not.toThrow();
+    expect(byTestId('selected-token-path')?.textContent).toBe(second.path);
+  });
+
+  test('a search with no match here offers the category that has matches, and selects the first', async () => {
+    const workbench = await render();
+    const filter = target.querySelector<HTMLInputElement>('#theme-builder-token-filter')!;
+    filter.value = 'corner';
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    expect(target.querySelector('[data-token-row-button]')).toBeNull();
+    const show = [...target.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Show Foundations',
+    );
+    expect(show).toBeDefined();
+    show!.click();
+    flushSync();
+    expect(workbench.groupId).toBe('foundations');
+    expect(workbench.selectedTokenPath).toContain('radius');
+    expect(tokenButton(workbench.selectedTokenPath!).getAttribute('aria-current')).toBe('true');
   });
 
   test('marks the selected row for assistive technology, not by color alone', async () => {
     await render();
-    const selected = tokenButton(firstFoundationPath()!);
+    const selected = tokenButton(START);
     expect(selected.getAttribute('aria-current')).toBe('true');
-    expect(selected.textContent).toContain('Selected');
-  });
-
-  test('uses the desktop table at 1440px and stacked rows below 1200px', async () => {
-    await render();
-    expect(target.querySelector('table')).not.toBeNull();
-    expect(target.querySelectorAll('th[scope="col"]')).toHaveLength(6);
-    void unmount(mounted!);
-    mounted = null;
-    target.replaceChildren();
-    setViewport(768);
-    await render();
-    expect(target.querySelector('table')).toBeNull();
-    expect(target.querySelector('ul[aria-label^="Tokens in"]')).not.toBeNull();
+    expect(selected.getAttribute('aria-describedby')).not.toBeNull();
   });
 });
 
-describe('the Edit, Preview, and Checks tabs below 768px', () => {
+describe('the phone layout', () => {
   async function renderMobile(): Promise<ThemeWorkbenchState> {
     setViewport(390);
     return render();
   }
 
-  test('shows three directly visible tabs and one visible pane', async () => {
-    await renderMobile();
-    const tabs = [...target.querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Edit', 'Preview', 'Checks']);
-    const panels = [...target.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
-    expect(panels.map((panel) => panel.hidden)).toEqual([false, true, true]);
-    for (const tab of tabs) {
-      const controls = tab.getAttribute('aria-controls')!;
-      expect(target.querySelector(`#${controls}`)?.getAttribute('role')).toBe('tabpanel');
-    }
+  test('puts the inspector in a sheet that opens when a token is chosen', async () => {
+    const workbench = await renderMobile();
+    expect(byTestId('preview-pane')?.dataset['layout']).toBe('mobile');
+    expect(target.querySelector('.column--editor')).toBeNull();
+    const frame = target.querySelector('iframe');
+    const second = otherColor();
+    tokenButton(second.path).click();
+    flushSync();
+    await tick();
+    expect(workbench.selectedTokenPath).toBe(second.path);
+    expect(workbench.editorSheetOpen).toBe(true);
+    expect(target.ownerDocument.querySelector('[data-testid="editor-slot"]')).not.toBeNull();
+    expect(target.querySelector('iframe')).toBe(frame);
   });
 
-  test('keeps the preview mounted while another tab shows, and preserves selection and context', async () => {
+  test('expands and shrinks the preview strip without moving the iframe', async () => {
     const workbench = await renderMobile();
     const frame = target.querySelector('iframe');
-    tokenButton(rowsInGroup('foundations')[1]!.path).click();
-    workbench.setContext({ colorMode: 'dark', motion: 'reduced' });
+    const toggle = byTestId('toggle-preview-size')!;
+    toggle.click();
     flushSync();
-    const tab = (name: string) =>
-      [...target.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-        (candidate) => candidate.textContent?.trim() === name,
-      )!;
-    tab('Preview').click();
+    expect(workbench.previewExpanded).toBe(true);
+    expect(byTestId('preview-pane')?.dataset['expanded']).toBe('true');
+    toggle.click();
     flushSync();
-    expect(workbench.pane).toBe('preview');
-    expect(target.querySelector('#theme-builder-pane-edit')?.hasAttribute('hidden')).toBe(true);
-    expect(target.querySelector('#theme-builder-pane-preview')?.hasAttribute('hidden')).toBe(false);
-    expect(target.querySelector('iframe')).toBe(frame);
-    tab('Edit').click();
-    flushSync();
-    expect(workbench.selectedTokenPath).toBe(rowsInGroup('foundations')[1]!.path);
-    expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'reduced' });
+    expect(workbench.previewExpanded).toBe(false);
     expect(target.querySelector('iframe')).toBe(frame);
   });
 
-  test('restores the scroll position of the pane that was hidden', async () => {
-    const workbench = await renderMobile();
-    window.scrollTo(0, 240);
-    const tab = (name: string) =>
-      [...target.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-        (candidate) => candidate.textContent?.trim() === name,
-      )!;
-    tab('Checks').click();
-    flushSync();
-    expect(workbench.scrollByPane.edit).toBe(240);
-    window.scrollTo(0, 0);
-    tab('Edit').click();
-    flushSync();
-    // load-proof: the editors flush through Svelte and the in-memory evaluator, so the update settles inside the microtask queue
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(window.scrollY).toBe(240);
-  });
-
-  test('does not render tabs on the tablet and desktop layouts', async () => {
+  test('the wider layouts show the inspector beside the list and no size toggle', async () => {
     await render();
-    expect(target.querySelector('[role="tablist"]')).toBeNull();
-    expect(target.querySelectorAll('[role="tabpanel"]')).toHaveLength(0);
+    expect(target.querySelector('.column--editor [data-testid="editor-slot"]')).not.toBeNull();
+    expect(byTestId('toggle-preview-size')).toBeNull();
   });
 });

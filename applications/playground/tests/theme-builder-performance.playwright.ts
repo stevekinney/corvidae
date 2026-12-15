@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  chooseCategory,
   openBuilder,
   previewFrame,
   trackConsoleProblems,
@@ -52,24 +53,24 @@ test.afterEach(() => {
   expect(problems, 'console errors and warnings are defects').toEqual([]);
 });
 
-async function openCategory(page: Page, label: string, expected: string): Promise<number> {
-  return page.evaluate(
-    async ({ label: wanted, expected: group }) => {
-      const button = [
-        ...document.querySelectorAll('nav[aria-label="Token categories"] button'),
-      ].find((candidate) => candidate.textContent?.includes(wanted)) as
-        HTMLButtonElement | undefined;
-      if (button === undefined) throw new Error(`no category ${wanted}`);
-      const start = performance.now();
-      button.click();
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const elapsed = performance.now() - start;
-      const count = document.querySelector('[data-testid="catalogue-count"]')?.textContent ?? '';
-      if (!count.includes(group)) throw new Error(`catalogue still shows: ${count}`);
-      return elapsed;
-    },
-    { label, expected },
-  );
+async function openCategory(page: Page, label: string): Promise<number> {
+  return page.evaluate(async (wanted) => {
+    const option = [
+      ...document.querySelectorAll<HTMLElement>('#theme-builder-token-categories [role="radio"]'),
+    ].find((candidate) => candidate.textContent?.trim() === wanted);
+    if (option === undefined) throw new Error(`no category ${wanted}`);
+    const start = performance.now();
+    option.click();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const elapsed = performance.now() - start;
+    // The list must show the chosen category's rows, as many as its count says.
+    const count = document.querySelector('[data-testid="catalogue-count"]')?.textContent ?? '';
+    const rows = document.querySelectorAll('[data-token-row-button]').length;
+    if (option.getAttribute('aria-checked') !== 'true' || count !== `${rows} tokens`) {
+      throw new Error(`catalogue still shows: ${count} with ${rows} rows, not ${wanted}`);
+    }
+    return elapsed;
+  }, label);
 }
 
 async function setFilter(page: Page, value: string, measure: boolean): Promise<number> {
@@ -83,7 +84,7 @@ async function setFilter(page: Page, value: string, measure: boolean): Promise<n
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const elapsed = performance.now() - start;
       const count = document.querySelector('[data-testid="catalogue-count"]')?.textContent ?? '';
-      if (timed && !/\d+ tokens? in/.test(count)) throw new Error(`catalogue count: ${count}`);
+      if (timed && !/^\d+ tokens?$/.test(count)) throw new Error(`catalogue count: ${count}`);
       return elapsed;
     },
     { value, measure },
@@ -92,11 +93,13 @@ async function setFilter(page: Page, value: string, measure: boolean): Promise<n
 
 async function switchColorMode(page: Page, target: 'light' | 'dark'): Promise<number> {
   return page.evaluate(async (mode) => {
-    const select = document.querySelector('#theme-builder-color-mode') as HTMLSelectElement;
+    const option = [
+      ...document.querySelectorAll<HTMLElement>('#theme-builder-color-mode [role="radio"]'),
+    ].find((candidate) => candidate.textContent?.trim().toLowerCase() === mode);
+    if (option === undefined) throw new Error(`no color mode ${mode}`);
     const frameDocument = (document.querySelector('iframe') as HTMLIFrameElement).contentDocument!;
     const start = performance.now();
-    select.value = mode;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    option.click();
     const deadline = start + 5000;
     while (frameDocument.documentElement.dataset['theme'] !== mode) {
       if (performance.now() > deadline) throw new Error(`the frame never took ${mode}`);
@@ -109,20 +112,15 @@ async function switchColorMode(page: Page, target: 'light' | 'dark'): Promise<nu
 
 test.describe('input to render', () => {
   test('opening a category', async ({ page }) => {
-    const groups = [
-      ['Components', 'components'],
-      ['Foundations', 'foundations'],
-      ['Semantic', 'semantic'],
-    ] as const;
-    const samples = await collect((index) => {
-      const [label, group] = groups[index % groups.length]!;
-      return openCategory(page, label, group);
-    });
+    const categories = ['Components', 'Foundations', 'Colors'] as const;
+    const samples = await collect((index) =>
+      openCategory(page, categories[index % categories.length]!),
+    );
     expectWithinBudget('open category', samples);
   });
 
   test('filtering radius', async ({ page }) => {
-    await openCategory(page, 'Foundations', 'foundations');
+    await openCategory(page, 'Foundations');
     const samples = await collect(async () => {
       const elapsed = await setFilter(page, 'radius', true);
       await setFilter(page, '', false);
@@ -153,7 +151,7 @@ test.describe('input to render', () => {
   });
 
   test('committing an accent edit', async ({ page }) => {
-    await selectToken(page, 'Semantic', 'accent.solid');
+    await selectToken(page, 'Colors', 'accent.solid');
     const samples = await collect((index) =>
       commitEdit(page, {
         field: '#theme-builder-color-accent-solid-text',
@@ -166,8 +164,12 @@ test.describe('input to render', () => {
   });
 });
 
-async function selectToken(page: Page, group: string, path: string): Promise<void> {
-  await page.getByRole('navigation', { name: 'Token categories' }).getByText(group).click();
+async function selectToken(
+  page: Page,
+  group: 'Foundations' | 'Colors' | 'Components',
+  path: string,
+): Promise<void> {
+  await chooseCategory(page, group);
   await page.locator(`[data-token-path="${path}"]`).click();
   await expect(page.getByTestId('selected-token-path')).toHaveText(path);
 }

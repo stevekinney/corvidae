@@ -3,8 +3,9 @@
  * built only from the checked snapshot, and is blocked with a reason rather than hidden.
  *
  * Gates, per the spec: an invalid source or an accessibility error blocks the normal CSS and
- * portable exports; Needs review and advisory findings hold them until acknowledged (an
- * acknowledgement never turns a finding into a pass); the source envelope and the validation
+ * portable exports; Needs review findings hold them until acknowledged (an acknowledgement
+ * never turns a finding into a pass), while advisories are reported and never hold a file; the
+ * source envelope and the validation
  * report are always available, and the source is labeled unvalidated when it is. A base this
  * build does not ship cannot be evaluated, so only its source can leave.
  */
@@ -15,6 +16,8 @@ import {
   StylesheetError,
 } from '@lostgradient/cinder/tokens/runtime';
 
+import { reportFindings } from './theme-check-engine.ts';
+import { distinctAcknowledgeable, distinctOfSeverity } from './theme-check-grouping.ts';
 import { THEME_CONTEXT_IDS, type ThemeContextId } from './theme-draft-types.ts';
 import { envelopeDownload, themeFileSlug } from './theme-envelope.ts';
 import { planPortable, type PortablePlan } from './theme-export-portable.ts';
@@ -44,7 +47,7 @@ export type ExportArtifact = {
 export type ExportPlan = {
   artifacts: ExportArtifact[];
   portable: PortablePlan;
-  /** Needs-review plus advisory findings the user may acknowledge to release CSS and DTCG. */
+  /** Needs-review findings the user acknowledges to release CSS and DTCG; advisories never hold. */
   acknowledgeable: number;
 };
 
@@ -61,7 +64,8 @@ function normalBlock(
   if (!snapshot.sourceIsValid)
     return 'The theme source is invalid. Fix it, or download the unvalidated source.';
   if (snapshot.readiness === 'blocked-accessibility-errors') {
-    const n = snapshot.counts['accessibility-error'];
+    // Counted as the checks list and the app bar's badge show them, not once per motion setting.
+    const n = distinctOfSeverity(reportFindings(snapshot.report), 'accessibility-error');
     return `${n} accessibility ${n === 1 ? 'error blocks' : 'errors block'} this export. Fix ${n === 1 ? 'it' : 'them'} in Checks, or download the source.`;
   }
   if (acknowledgeable > 0 && !acknowledged) {
@@ -128,13 +132,21 @@ export function planTailwindExport(
   snapshot: ExportSnapshot,
   acknowledged: boolean,
 ): ExportArtifact {
-  const acknowledgeable = snapshot.counts['needs-review'] + snapshot.counts.advisory;
+  const acknowledgeable = acknowledgeableCount(snapshot);
   return tailwindArtifact(snapshot, normalBlock(snapshot, acknowledged, acknowledgeable));
+}
+
+/**
+ * The needs-review items the author acknowledges, counted as the checks list
+ * shows them: a finding that holds in every motion setting is one item, not three.
+ */
+function acknowledgeableCount(snapshot: ExportSnapshot): number {
+  return distinctAcknowledgeable(reportFindings(snapshot.report));
 }
 
 /** Build every artifact for a snapshot. Blocked artifacts carry no files. */
 export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): ExportPlan {
-  const acknowledgeable = snapshot.counts['needs-review'] + snapshot.counts.advisory;
+  const acknowledgeable = acknowledgeableCount(snapshot);
   const normal = normalBlock(snapshot, acknowledged, acknowledgeable);
   const portable: PortablePlan =
     snapshot.baseIsCurrent && snapshot.sourceIsValid
@@ -184,7 +196,7 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
       kind: 'css',
       title: 'Deployment CSS',
       description:
-        'A standalone stylesheet in the cinder-theme layer for all six contexts: root and descendant [data-theme], reduced motion and forced reduced motion. No reset or component rules. Font availability is environment-dependent.',
+        'To use it, load this file after Cinder: import it after @lostgradient/cinder in your application, or link it after Cinder’s stylesheet. It is a stylesheet in the cinder-theme layer for all six contexts: root and descendant [data-theme], reduced motion and forced reduced motion. No reset or component rules. Font availability is environment-dependent.',
       caveat: null,
       files: cssResult,
       available: cssBlock === null,
@@ -195,7 +207,7 @@ export function planExports(snapshot: ExportSnapshot, acknowledged: boolean): Ex
       kind: 'portable',
       title: 'Portable DTCG documents (complete, 6 files)',
       description:
-        'One DTCG 2025.10 token document per concrete context, named <theme>-<light|dark>-<default|reduced|forced-reduced-motion>.tokens.json. Blocked when any value has no faithful DTCG form.',
+        'For design tools and token pipelines that read the DTCG format. One DTCG 2025.10 token document per concrete context, named <theme>-<light|dark>-<default|reduced|forced-reduced-motion>.tokens.json. Blocked when any value has no faithful DTCG form.',
       caveat: null,
       files:
         complete === null

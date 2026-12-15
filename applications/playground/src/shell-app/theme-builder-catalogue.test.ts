@@ -8,15 +8,18 @@ import {
   catalogueRows,
   filterRows,
   filterRowsBy,
-  firstFoundationPath,
   NO_FILTERS,
   rowsInGroup,
+  sectionsOf,
+  startingSelection,
 } from './theme-builder-catalogue.ts';
 
 describe('the token catalogue', () => {
-  it('lists every public registry entry exactly once, in source order', () => {
+  it('lists every public registry entry exactly once', () => {
     const publicEntries = TOKEN_REGISTRY.entries.filter((entry) => entry.public);
-    expect(catalogueRows.map((row) => row.path)).toEqual(publicEntries.map((entry) => entry.path));
+    const paths = catalogueRows.map((row) => row.path);
+    expect(new Set(paths).size).toBe(paths.length);
+    expect(paths.toSorted()).toEqual(publicEntries.map((entry) => entry.path).toSorted());
   });
 
   it('partitions the rows across the rail groups', () => {
@@ -25,13 +28,6 @@ describe('the token catalogue', () => {
     expect(rowsInGroup('components').every((row) => row.cssProperty.startsWith('--cinder-'))).toBe(
       true,
     );
-  });
-
-  it('selects the first foundation token in source order', () => {
-    const first = firstFoundationPath();
-    expect(first).not.toBeNull();
-    expect(rowsInGroup('foundations')[0]?.path).toBe(first!);
-    expect(catalogueRowByPath(first)?.group).toBe('foundations');
   });
 
   it('filters radius tokens by name, path, property, or type', () => {
@@ -78,5 +74,50 @@ describe('the token catalogue', () => {
       ),
     ).toEqual([first]);
     expect(filterRowsBy(catalogueRows, NO_FILTERS, new Set())).toBe(catalogueRows);
+  });
+
+  it('lists the spacing scale in step order, the 1 step among its neighbours', () => {
+    const spacing = rowsInGroup('foundations')
+      .filter((row) => row.path.startsWith('space.'))
+      .map((row) => row.path);
+    expect(spacing.slice(0, 4)).toEqual(['space.0', 'space.0-5', 'space.one', 'space.1-5']);
+    expect(spacing.at(-1)).toBe('space.32');
+  });
+
+  it('names a half step with a decimal point, as the scale writes it', () => {
+    expect(catalogueRowByPath('space.0-5')?.name).toBe('Space 0.5');
+    expect(catalogueRowByPath('space.2-5')?.name).toBe('Space 2.5');
+  });
+
+  it('sections a group by its first path segment, with numeric steps in numeric order', () => {
+    const sections = sectionsOf(rowsInGroup('foundations'));
+    const space = sections.find((section) => section.id === 'space');
+    expect(space?.label).toBe('Space');
+    const labels = space!.rows.map((entry) => entry.label);
+    expect(labels.slice(0, 5)).toEqual(['0', '0.5', '1.5', '2', '2.5']);
+    expect(labels.at(-1)).toBe('one');
+    expect(sections.flatMap((section) => section.rows).length).toBe(
+      rowsInGroup('foundations').length,
+    );
+  });
+
+  it('sections component tokens by component', () => {
+    const button = sectionsOf(rowsInGroup('components')).find((section) => section.id === 'button');
+    expect(button?.label).toBe('Button');
+    expect(button?.rows[0]?.label).toBe('background');
+  });
+
+  it('finds the accent for "brand" and "primary", and the radius for "corner"', () => {
+    const colors = rowsInGroup('semantic');
+    for (const word of ['brand', 'Primary ']) {
+      expect(filterRows(colors, word).map((row) => row.path)).toContain('accent.solid');
+    }
+    const foundations = rowsInGroup('foundations');
+    expect(filterRows(foundations, 'corner').length).toBe(filterRows(foundations, 'radius').length);
+    expect(filterRows(colors, 'toString')).toEqual([]);
+  });
+
+  it('opens on the accent color', () => {
+    expect(startingSelection()).toEqual({ group: 'semantic', path: 'accent.solid' });
   });
 });

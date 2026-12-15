@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { awakeTurns, quietFor } from '@lostgradient/testing/wait-until';
+import { awakeTurns, quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
 import { bus, evaluator, tab } from './theme-builder-test-support.ts';
 import type { ThemeEvaluation, ThemeEvaluator } from './theme-draft-evaluation.ts';
@@ -165,6 +165,90 @@ describe('committing', () => {
     expect(controller.rejection?.path).toBe('radius.medium');
   });
 
+  test('a typed value previews without committing, and Apply or a clear ends the preview', async () => {
+    const { controller, workbench } = tab(memoryThemeStore());
+    await controller.start();
+    const revision = controller.draft!.revision;
+    const overrides = controller.draft!.envelope.overrides;
+    expect(await controller.previewEdit(setRadius(9).edit)).toBe(true);
+    expect(workbench.livePreview).toBe(true);
+    expect(workbench.properties).toEqual([{ name: '--cinder-radius-md', value: '9px' }]);
+    expect(controller.draft!.revision).toBe(revision);
+    expect(controller.draft!.envelope.overrides).toEqual(overrides);
+    expect(controller.history!.entries).toHaveLength(0);
+
+    await controller.previewEdit(null);
+    expect(workbench.livePreview).toBe(false);
+    expect(workbench.properties).toEqual([{ name: '--cinder-radius-md', value: '0.5rem' }]);
+
+    await controller.previewEdit(setRadius(9).edit);
+    await controller.commit(setRadius(9));
+    expect(workbench.livePreview).toBe(false);
+    expect(controller.history!.entries).toHaveLength(1);
+  });
+
+  test('Apply after a typed preview reuses its evaluation instead of queueing another', async () => {
+    const workbench = new ThemeWorkbenchState();
+    let evaluations = 0;
+    const counted: ThemeEvaluator = {
+      evaluate(source, revision, context) {
+        if (source.id !== 'shipped') evaluations += 1;
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: counted,
+      persistence: null,
+    });
+    await controller.start();
+    const previewing = controller.previewEdit(setRadius(9).edit);
+    const committing = controller.commit(setRadius(9));
+    await previewing;
+    expect(await committing).toEqual({ ok: true, changed: true });
+    await waitUntil(() => workbench.properties.some((property) => property.value === '9px'), {
+      message: 'the committed radius',
+    });
+    const afterCommit = evaluations;
+    // A different value is evaluated afresh.
+    await controller.previewEdit(setRadius(10).edit);
+    expect(evaluations).toBe(afterCommit + 1);
+    expect(afterCommit).toBe(2);
+  });
+
+  test('a value cleared while its preview is still being evaluated never paints', async () => {
+    const workbench = new ThemeWorkbenchState();
+    let hold: Promise<void> | null = null;
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const held: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        if (hold !== null) {
+          const waiting = hold;
+          hold = null;
+          began.resolve();
+          await waiting;
+        }
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: held,
+      persistence: null,
+    });
+    await controller.start();
+    const committed = workbench.properties;
+    hold = release.promise;
+    const previewing = controller.previewEdit(setRadius(9).edit);
+    await began.promise;
+    await controller.previewEdit(null);
+    release.resolve();
+    expect(await previewing).toBe(false);
+    expect(workbench.livePreview).toBe(false);
+    expect(workbench.properties).toEqual(committed);
+  });
+
   test('partial input stays in the buffer and marks the preview as the last valid revision', async () => {
     const { controller, workbench } = tab(memoryThemeStore());
     await controller.start();
@@ -257,6 +341,83 @@ describe('context changes made before the previous one has landed', () => {
     }
     expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'reduced' });
     expect(workbench.requestedContext).toEqual(workbench.context);
+  });
+
+  // A first-time user typed a color, pressed Enter and switched to Dark at once: the switch's
+  // evaluation superseded the edit's, and the edit was dropped with its text left unapplied.
+  test('a context switched while an edit is being checked keeps the edit and lands the context', async () => {
+    const workbench = new ThemeWorkbenchState();
+    let holding = false;
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const held: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        if (holding && context.startsWith('light')) {
+          holding = false;
+          began.resolve();
+          await release.promise;
+        }
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: held,
+      persistence: null,
+      newId: () => 'theme-held',
+      now: () => '2026-10-14T00:00:00.000Z',
+    });
+    await controller.start();
+
+    holding = true;
+    const committing = controller.commit(setRadius(6));
+    await began.promise;
+    workbench.setContext({ colorMode: 'dark', motion: 'default' });
+    release.resolve();
+
+    expect(await committing).toEqual({ ok: true, changed: true });
+    expect(controller.draft!.envelope.overrides.shared).toEqual({ radius: { medium: px(6) } });
+    for await (const _ of awakeTurns()) {
+      if (workbench.context.colorMode === 'dark') break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(workbench.context).toEqual({ colorMode: 'dark', motion: 'default' });
+    expect(workbench.requestedContext).toEqual(workbench.context);
+    expect(workbench.properties[0]?.value).toBe('6px');
+  });
+
+  // An edit made the moment the builder became ready superseded the first render, which was the
+  // only path that read the shipped values: the inspector said "Shipped: Not evaluated yet".
+  test('an edit that supersedes the first render still loads the shipped values', async () => {
+    const workbench = new ThemeWorkbenchState();
+    let holding = true;
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const held: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        if (holding && source.id !== 'shipped') {
+          holding = false;
+          began.resolve();
+          await release.promise;
+        }
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: held,
+      persistence: null,
+      newId: () => 'theme-early',
+      now: () => '2026-10-14T00:00:00.000Z',
+    });
+    const starting = controller.start();
+    await began.promise;
+    const committing = controller.commit(setRadius(6));
+    release.resolve();
+    await starting;
+    expect(await committing).toEqual({ ok: true, changed: true });
+    await waitUntil(() => controller.shippedValues.size > 0, { message: 'the shipped values' });
+    expect(controller.shippedValues.has('--cinder-radius-md')).toBe(true);
   });
 
   test('a change that cannot be evaluated gives the request back to the applied context', async () => {

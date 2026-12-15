@@ -8,7 +8,11 @@
 
 import { catalogueRowByPath } from './theme-builder-catalogue.ts';
 import type { ThemeBuilderPersistence } from './theme-builder-persistence.svelte.ts';
-import { EvaluationGate, type ThemeEvaluator } from './theme-draft-evaluation.ts';
+import {
+  EvaluationGate,
+  type ThemeEvaluation,
+  type ThemeEvaluator,
+} from './theme-draft-evaluation.ts';
 import {
   contextId,
   editableState,
@@ -68,12 +72,23 @@ export type ControllerDeps = {
 };
 
 const SAVE_DEBOUNCE_MS = 300;
+/** What an evaluation a newer request replaced reports; the newer request answers instead. */
+const SUPERSEDED = 'Superseded by a newer edit.';
+
+/** What an evaluation reads besides the base: two envelopes equal here evaluate the same. */
+const evaluatedState = (envelope: ThemeEnvelope): string =>
+  JSON.stringify([envelope.overrides, envelope.cssOverrides]);
 
 export class ThemeBuilderCore {
   library = $state.raw<ThemeLibrary>(emptyLibrary());
   ready = $state(false);
   /** The text for the builder's polite live region. */
   announcement = $state('');
+  /**
+   * The last undo, redo or reset, for the app bar to show for a moment: those change values the
+   * author may not be looking at. `serial` tells two identical messages apart.
+   */
+  historyNotice = $state.raw<{ text: string; serial: number } | null>(null);
   /** The last rejected commit's reason, shown at the field that caused it. */
   rejection = $state.raw<Rejection | null>(null);
   /** Active-context CSS values of the last-valid revision, by CSS property. */
@@ -91,12 +106,25 @@ export class ThemeBuilderCore {
   protected stopped = false;
   readonly #shipped = new WeakMap<object, ThemeEnvelope>();
   #commitQueue: Promise<unknown> = Promise.resolve();
+  #liveRequest = 0;
+  /** The last typed value's evaluation, for the commit that applies the same state to reuse. */
+  #previewed: {
+    base: ThemeEnvelope['base'];
+    context: ThemeContextId;
+    state: string;
+    evaluation: Promise<ThemeEvaluation>;
+  } | null = null;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(deps: ControllerDeps) {
     this.workbench = deps.workbench;
     this.evaluator = deps.evaluator;
     this.persistence = deps.persistence;
+  }
+
+  /** The evaluator this builder renders and checks with, for work that measures a candidate. */
+  get themeEvaluator(): ThemeEvaluator {
+    return this.evaluator;
   }
 
   get active(): ThemeEntry | null {
@@ -174,6 +202,32 @@ export class ThemeBuilderCore {
     return contextId(this.workbench.context);
   }
 
+  /**
+   * The evaluator for `envelope` in `context`: the typed value's preview when it evaluated the
+   * same state, otherwise the real one. Evaluation depends only on the base, the overrides and
+   * the context, so Apply right after typing takes the preview's answer, finished or still in
+   * flight, instead of queueing a second evaluation of the same state behind it.
+   */
+  #reusingPreview(envelope: ThemeEnvelope, context: ThemeContextId): ThemeEvaluator {
+    const previewed = this.#previewed;
+    if (
+      previewed === null ||
+      previewed.base !== envelope.base ||
+      previewed.context !== context ||
+      previewed.state !== evaluatedState(envelope)
+    ) {
+      return this.evaluator;
+    }
+    return {
+      evaluate: (_source, revision, requested) =>
+        previewed.evaluation.then((evaluation) => ({
+          ...evaluation,
+          revision,
+          context: requested,
+        })),
+    };
+  }
+
   async #valuesFor(
     envelope: ThemeEnvelope,
     revision: number,
@@ -183,8 +237,14 @@ export class ThemeBuilderCore {
     | { ok: false; message: string; path: string | null }
   > {
     const id = contextId(context);
-    const result = await this.gate.request(this.evaluator, envelope.id, envelope, revision, id);
-    if (result === null) return { ok: false, message: 'Superseded by a newer edit.', path: null };
+    const result = await this.gate.request(
+      this.#reusingPreview(envelope, id),
+      envelope.id,
+      envelope,
+      revision,
+      id,
+    );
+    if (result === null) return { ok: false, message: SUPERSEDED, path: null };
     if (!result.ok) {
       const first = result.diagnostics[0];
       return {
@@ -201,10 +261,13 @@ export class ThemeBuilderCore {
   protected async render(entry: ThemeEntry | null = this.active): Promise<void> {
     if (entry === null || this.stopped) return;
     const { envelope, revision } = entry.draft;
+    // The shipped values do not depend on this render's request, which a quick first edit can
+    // supersede; started here, the inspector's Shipped line never waits on it.
+    void this.#renderShipped(envelope);
     const values = await this.#valuesFor(envelope, revision, this.workbench.context);
     if (this.active !== entry && this.active?.draft.envelope.id !== envelope.id) return;
     if (!values.ok) {
-      if (values.path !== null || values.message !== 'Superseded by a newer edit.') {
+      if (values.path !== null || values.message !== SUPERSEDED) {
         this.evaluationError = values.message;
       }
       return;
@@ -213,8 +276,8 @@ export class ThemeBuilderCore {
     this.draftValues = values.map;
     this.workbench.setProperties(values.list);
     this.workbench.proposalPreview = false;
+    this.workbench.livePreview = false;
     this.syncStatus();
-    void this.#renderShipped(envelope);
   }
 
   async #renderShipped(envelope: ThemeEnvelope): Promise<void> {
@@ -244,13 +307,14 @@ export class ThemeBuilderCore {
     const values = await this.#valuesFor(entry.draft.envelope, entry.draft.revision, context);
     if (!values.ok) {
       // A superseded request is answered by the newer one; a real failure ends the request.
-      if (values.path !== null || values.message !== 'Superseded by a newer edit.') {
+      if (values.path !== null || values.message !== SUPERSEDED) {
         this.workbench.dropPendingContext(context);
       }
       return;
     }
     this.draftValues = values.map;
     this.workbench.proposalPreview = false;
+    this.workbench.livePreview = false;
     this.workbench.applyContext(context, values.list);
     this.announcement = `${context.colorMode} color mode, ${context.motion} motion`;
     void this.#renderShipped(entry.draft.envelope);
@@ -278,6 +342,43 @@ export class ThemeBuilderCore {
     if (!values.ok) return false;
     this.workbench.setProperties(values.list);
     this.workbench.proposalPreview = true;
+    this.workbench.livePreview = false;
+    return true;
+  }
+
+  /**
+   * Paint a typed value that is not applied yet (owner decision, 2026-12-15: the preview follows
+   * typing, Apply commits). The edit is evaluated against the draft and shown in the active
+   * context, together with every token drawn from it, without touching the draft, history or
+   * storage. `null` returns the preview to the committed revision. A commit, a context switch or
+   * a newer request supersedes it through the evaluation gate, so a late answer never paints
+   * over a newer state.
+   */
+  async previewEdit(edit: DraftEdit | null): Promise<boolean> {
+    // Numbers each call, so a typed value still being evaluated when the field is cleared never
+    // paints after the clear: a clear made before that answer lands sees no preview to undo.
+    const request = ++this.#liveRequest;
+    const entry = this.active;
+    if (entry === null) return false;
+    if (edit === null) {
+      if (!this.workbench.livePreview) return true;
+      await this.render(entry);
+      return true;
+    }
+    const candidate = applyEdit(entry.draft, edit);
+    if (!candidate.ok) return false;
+    const { envelope } = candidate.draft;
+    const context = contextId(this.workbench.context);
+    const evaluation = this.evaluator.evaluate(envelope, entry.draft.revision, context);
+    // A failure is reported by the request below; this copy only waits for a commit to reuse.
+    evaluation.catch(() => undefined);
+    this.#previewed = { base: envelope.base, context, state: evaluatedState(envelope), evaluation };
+    const values = await this.#valuesFor(envelope, entry.draft.revision, this.workbench.context);
+    // A save replaces the active entry object, so the theme is compared by id, as render does.
+    if (!values.ok || request !== this.#liveRequest) return false;
+    if (this.active?.draft.envelope.id !== entry.draft.envelope.id) return false;
+    this.workbench.setProperties(values.list);
+    this.workbench.livePreview = true;
     return true;
   }
 
@@ -339,7 +440,21 @@ export class ThemeBuilderCore {
     history: ThemeHistory,
     label: string,
   ): Promise<CommitOutcome> {
-    const values = await this.#valuesFor(draft.envelope, draft.revision, this.workbench.context);
+    // Check the edit in the context the preview is heading to. A context switch made while the
+    // check runs supersedes its request; the edit is still valid, so check it again in the
+    // context now requested rather than dropping it. A theme switch ends the commit.
+    let context = this.workbench.requestedContext;
+    let values = await this.#valuesFor(draft.envelope, draft.revision, context);
+    while (
+      !values.ok &&
+      values.path === null &&
+      values.message === SUPERSEDED &&
+      !this.stopped &&
+      this.active?.draft.envelope.id === entry.draft.envelope.id
+    ) {
+      context = this.workbench.requestedContext;
+      values = await this.#valuesFor(draft.envelope, draft.revision, context);
+    }
     if (!values.ok) {
       this.rejection = { message: values.message, path: values.path };
       return { ok: false, message: values.message, path: values.path };
@@ -348,8 +463,12 @@ export class ThemeBuilderCore {
     this.evaluationError = null;
     this.setEntry({ ...entry, draft, history });
     this.draftValues = values.map;
-    this.workbench.setProperties(values.list);
+    // Landing the context with the map completes a switch whose own request this one superseded.
+    const switched = contextId(context) !== contextId(this.workbench.context);
+    this.workbench.applyContext(context, values.list);
+    if (switched || this.shippedValues.size === 0) void this.#renderShipped(draft.envelope);
     this.workbench.proposalPreview = false;
+    this.workbench.livePreview = false;
     this.announcement = label;
     this.syncStatus();
     this.persistSoon(0);
@@ -404,8 +523,15 @@ export class ThemeBuilderCore {
       if (history.cursor === entry.history.cursor) return { ok: true, changed: false };
       const draft = restoreState(entry.draft, currentState(history));
       const verb = direction === 'undo' ? 'Undid' : 'Redid';
-      return this.#install(entry, draft, history, `${verb} ${before ?? 'edit'}`);
+      const text = `${verb} ${before ?? 'edit'}`;
+      const outcome = await this.#install(entry, draft, history, text);
+      if (outcome.ok) this.#noteHistory(text);
+      return outcome;
     });
+  }
+
+  #noteHistory(text: string): void {
+    this.historyNotice = { text, serial: (this.historyNotice?.serial ?? 0) + 1 };
   }
 
   undo(): Promise<CommitOutcome> {
@@ -425,6 +551,9 @@ export class ThemeBuilderCore {
       kind: 'reset',
       label,
       state: resetState(editableState(draft.envelope), scope),
+    }).then((outcome) => {
+      if (outcome.ok && outcome.changed) this.#noteHistory(`${label}. Undo brings it back.`);
+      return outcome;
     });
   }
 

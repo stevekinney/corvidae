@@ -26,19 +26,16 @@
     colorToJson,
     convertTo,
     parseColorText,
-    readDtcgColor,
     sameColor,
     spaceDefinition,
     type DtcgColor,
   } from './theme-color-model.ts';
   import { contextId, inputKey as bufferKey } from './theme-draft-types.ts';
-  import { createEnvelope } from './theme-envelope.ts';
   import GenericTokenEditor from './theme-token-editor-generic.svelte';
   import {
     buildEdit,
     defaultScope,
     editorMode,
-    literalValueOf,
     overrideScopeFor,
     overrideValue,
     scopeOptions,
@@ -46,6 +43,7 @@
     type EditScope,
   } from './theme-token-edit.ts';
   import type { TokenEditorProps } from './theme-token-editors.ts';
+  import { anchoredFamily } from './theme-palette-proposal.ts';
 
   let { controller, workbench, row }: TokenEditorProps = $props();
 
@@ -66,11 +64,6 @@
   );
   const shown = $derived(working ?? committed);
   const dirty = $derived(working !== null && !sameColor(working, committed));
-  const shipped = $derived.by(() => {
-    if (envelope === null) return null;
-    const base = createEnvelope('shipped', 'Cinder default', envelope.base);
-    return readDtcgColor(literalValueOf(base, context, row.path));
-  });
   const key = $derived(
     bufferKey(row.path, scopeChoice === 'shared' ? 'source' : contextId(context)),
   );
@@ -78,6 +71,13 @@
   const options = $derived(scopeOptions(context));
   const subject = $derived(`${row.path} (${context.colorMode})`);
   const linked = $derived(mode === 'alias' || mode === 'recipe');
+  /** A family's main color: changing it alone leaves the other color mode and its tiers behind. */
+  const family = $derived(anchoredFamily(row.path));
+
+  function buildPalette(): void {
+    if (family === undefined) return;
+    workbench.openPalette({ family, seed: textError === null ? text : '' });
+  }
   const aliasOf = $derived(
     envelope === null || scope === null
       ? []
@@ -106,6 +106,21 @@
       if (parsed.ok) working = parsed.color;
     }
   });
+
+  // The preview follows a valid typed value before it is applied, with every color drawn from it;
+  // Enter or Apply commits it as one undo step (owner decision, 2026-12-15). Invalid text keeps
+  // the preview at the last value that could be shown.
+  $effect(() => {
+    if (envelope === null || scope === null || textError !== null) return;
+    if (!dirty || working === null) {
+      void controller.previewEdit(null);
+      return;
+    }
+    const built = buildEdit(row, envelope, context, scope, JSON.stringify(colorToJson(working)));
+    if (built.ok) void controller.previewEdit(built.edit);
+  });
+  // Leaving the token or closing the editor puts the preview back on the committed theme.
+  $effect(() => () => void untrack(() => controller.previewEdit(null)));
 
   $effect(() => {
     if (!options.find((option) => option.value === scopeChoice)?.disabled) return;
@@ -183,6 +198,8 @@
   }
 
   function keydown(event: KeyboardEvent): void {
+    // An overlay holding this editor (the phone's editor sheet) already took Escape and closed.
+    if (event.key === 'Escape' && event.defaultPrevented) return;
     if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault();
       void apply();
@@ -199,6 +216,26 @@
   <GenericTokenEditor {controller} {workbench} {row} />
 {:else}
   <div class="color-editor" data-testid="color-token-editor">
+    <!-- A family's main color is a brand color. Setting it for one color mode left dark mode on
+         the shipped blue, so the palette, which sets light, dark and the colors drawn from it
+         together, leads (owner decision, 2026-12-15). Editing this one token comes after it. -->
+    {#if family !== undefined}
+      <section class="brand" aria-labelledby={`${idBase}-brand`} data-testid="palette-suggestion">
+        <h3 id={`${idBase}-brand`} class="brand__title">Set your {family} color</h3>
+        <p class="note">
+          A palette sets light and dark mode and the colors drawn from them in one step, with
+          readable contrast in both.
+        </p>
+        <Button
+          label="Build a palette from this color"
+          variant="primary"
+          size="sm"
+          onclick={buildPalette}
+        />
+        <p class="note">Or change only this token below.</p>
+      </section>
+    {/if}
+
     <dl class="values">
       <div>
         <dt>Shipped</dt>
@@ -218,14 +255,10 @@
       onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
     />
 
-    {#if envelope !== null}
-      <ThemeColorSummary
-        {row}
-        {envelope}
-        {context}
-        color={shown}
-        onFollow={(path) => workbench.followToken(path, row.path)}
-      />
+    {#if family !== undefined && scopeChoice === 'color-mode'}
+      <p class="note" data-testid="scope-note">
+        This changes the {family} color in {context.colorMode} mode only.
+      </p>
     {/if}
 
     {#if linked}
@@ -265,13 +298,7 @@
           onchange={(event) => changeSpace(event.currentTarget.value)}
         />
 
-        <ThemeColorChannels
-          color={shown}
-          {shipped}
-          {subject}
-          idPrefix={idBase}
-          onChange={setWorking}
-        />
+        <ThemeColorChannels color={shown} {subject} idPrefix={idBase} onChange={setWorking} />
 
         {#if binding !== null}
           <div class="picker" data-testid="color-picker-region">
@@ -305,7 +332,7 @@
     <div class="actions">
       <Button
         label="Apply"
-        variant="primary"
+        variant={family === undefined ? 'primary' : 'secondary'}
         disabled={!dirty || textError !== null}
         onclick={() => void apply()}
       />
@@ -316,6 +343,18 @@
         onclick={() => void resetField()}
       />
     </div>
+
+    <!-- What the color is and what it reaches comes after the controls that change it, so the
+         value field and Apply are in view when the editor opens. -->
+    {#if envelope !== null}
+      <ThemeColorSummary
+        {row}
+        {envelope}
+        {context}
+        color={shown}
+        onFollow={(path) => workbench.followToken(path, row.path)}
+      />
+    {/if}
   </div>
 {/if}
 
@@ -349,6 +388,19 @@
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
   }
+  .brand {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--cinder-border);
+    border-radius: var(--cinder-radius-md);
+  }
+  .brand__title {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+  }
   .note {
     margin: 0;
     font-size: var(--cinder-text-sm);
@@ -359,9 +411,25 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  @media (max-width: 479.98px) {
-    .actions {
-      flex-direction: column;
-    }
+  /*
+   * The color picker sits between the value fields and Apply, so a value typed above it left
+   * Apply off screen. In the inspector column the row pins to the bottom of the column while the
+   * editor is in view, beside whatever field is being edited. The phone's sheet is too short to
+   * give a pinned row the room.
+   */
+  /* Apply stays in view below the controls that change it, in the inspector column and in the
+     phone's editor sheet: one row of two buttons, so it never takes much of a short sheet. */
+  .actions {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    padding-block: 8px;
+    border-block-start: 1px solid var(--cinder-border-muted);
+    /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
+    background: var(--_theme-editor-surface, var(--cinder-surface-raised));
+  }
+  /* A field scrolled into view to be edited stops above the pinned row instead of under it. */
+  .color-editor :global(input) {
+    scroll-margin-block-end: 4.5rem;
   }
 </style>

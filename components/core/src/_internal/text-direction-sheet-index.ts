@@ -1,146 +1,164 @@
 /**
- * A cheap per-stylesheet index of "does this sheet declare `direction`
- * anywhere?", used to skip whole stylesheets before the expensive direction
- * walk in `text-direction-css.ts` ever looks at them.
+ * A per-stylesheet index of the rules that can declare `direction`, used so
+ * the expensive direction walk in `text-direction-css.ts` visits only the
+ * branches of a sheet that lead to a `direction` declaration.
  *
  * ## Why
  *
  * `matchesDirectionStyleRule` has exactly one way to return `true`: a
  * `CSSStyleRule` whose `style.direction` is truthy AND whose selector matches
- * the element (text-direction-css.ts:127-147). Every other branch is recursion
- * — into `@import`ed sheets, native nesting, `@scope`, and conditional
- * at-rules — that must eventually reach that same check. So a stylesheet that
- * declares `direction` nowhere in its rule tree can never contribute a match,
- * and skipping it is behavior-preserving by construction.
+ * the element. Every other branch is recursion — into `@import`ed sheets,
+ * native nesting, `@scope`, and conditional at-rules — that must eventually
+ * reach that same check. So a rule whose subtree declares `direction` nowhere
+ * can never contribute a match, and pruning it is behavior-preserving by
+ * construction.
  *
- * That matters because the walk it skips is not cheap. It resolves nested
- * selectors, evaluates `@scope` roots and limits, and runs container-query
- * conditions — per element, per ancestor, per call, with no memoization above
- * this layer (`resolveTextDirection` allocates a fresh `WeakMap` per call, and
- * `elementDirectionStyleOverride` passes none at all). Measured in a real
- * consuming app, one `Dropdown` mount walked a 179-sheet / 7651-rule document
- * about 42 times — 7518 `sheet.cssRules` reads plus 44184 nested reads, ~370ms
- * of blocking main-thread time — to answer a question whose answer was `false`
- * for every element, because that app's CSS contains no `direction`
- * declarations at all. See stevekinney/cinder#1262.
+ * That matters because the walk it prunes is not cheap. It resolves nested
+ * selectors, evaluates `@scope` roots and limits, and runs media and
+ * container-query conditions — per element, per ancestor, per call. Two
+ * measurements drove this module:
  *
- * The index makes that case cost one `cssRules.length` read per sheet.
+ * - A consuming app whose CSS declares no `direction` at all walked a
+ *   179-sheet / 7651-rule document about 42 times per `Dropdown` mount, ~370ms
+ *   (stevekinney/cinder#1262). Skipping whole direction-free sheets fixed that.
+ * - The Cinder playground's theme builder loads `components.css` through an
+ *   `@import`: 20,421 rules, 10 of which declare `direction`. A whole-sheet
+ *   skip cannot help a sheet that declares `direction` somewhere, so every
+ *   query walked all 20,421 rules, about 300ms per menu open. Keeping only the
+ *   branches that lead to those 10 rules makes each query visit a handful.
+ *
+ * ## The index
+ *
+ * {@link directionRules} returns a sheet's top-level rules pruned to the ones
+ * whose subtree declares `direction`, plus every `@import` rule (an imported
+ * sheet is indexed on its own, under its own key, because it loads
+ * asynchronously). {@link directionChildren} returns the same pruning for a
+ * rule's nested rules. The walk uses both in place of the live `cssRules`
+ * lists; a rule the index never saw (an unreadable branch) falls back to the
+ * live list.
  *
  * ## Cache validity
  *
- * Only NEGATIVE results ("declares no direction") are risky to cache — a
- * positive answer sends the caller down its normal walk, which re-reads the
- * CSSOM anyway. Negative entries are keyed by stylesheet object and validated
- * against the sheet's top-level rule count, which changes on any
- * `insertRule`/`deleteRule`. Three cases opt out of negative caching entirely
- * rather than risk a stale skip:
+ * Entries are keyed by stylesheet object and validated against the sheet's
+ * top-level rule count, which changes on any `insertRule`/`deleteRule`:
  *
- * - A **constructed** stylesheet (`new CSSStyleSheet()`, i.e. no `ownerNode`).
- *   `replace()`/`replaceSync()` throw on any sheet that is not constructed, so
- *   constructed sheets are exactly the ones whose whole contents can be swapped
- *   without the rule count moving. They are re-scanned on every query.
- * - A sheet containing `@import`, because an imported sheet loads
- *   asynchronously and can gain rules without changing its importer's count.
- * - A sheet whose CSSOM is unreadable (cross-origin), which is reported as
- *   "declares direction" so the caller falls through to its own guarded walk
- *   instead of being silently filtered out.
+ * - A **constructed** stylesheet (`new CSSStyleSheet()`: no `ownerNode` and no
+ *   `ownerRule`) is also validated by the identity of each top-level rule,
+ *   because `replace()`/`replaceSync()` can swap its whole contents without
+ *   moving the count.
+ * - An `@import`ed sheet has an `ownerRule` and no `ownerNode`. It is indexed
+ *   like a document sheet, so it gains its rules when it finishes loading.
+ * - A sheet whose CSSOM is unreadable (cross-origin) gets no entry:
+ *   {@link directionRules} returns `null` and the caller runs its own guarded
+ *   walk over the live sheet.
  *
- * That leaves two mutations a rule-count key cannot observe, both on a
+ * Three mutations a rule-count key cannot observe remain, all on a
  * non-constructed sheet: an in-place declaration edit
- * (`rule.style.direction = 'rtl'`), and a `deleteRule` + `insertRule` pair
- * between two queries that lands on the same count. Detecting either would mean
- * reading every rule's text on every query, which is the cost this module
- * exists to avoid. Both are covered by `invalidatePortalDirection()`, the
- * library's existing public hook for "a CSSOM edit that emits no DOM
- * mutation", which clears this index; {@link resetDirectionStyleSheetIndex} is
- * the internal entry point it calls.
+ * (`rule.style.direction = 'rtl'`), a `deleteRule` + `insertRule` pair between
+ * two queries that lands on the same count, and an `insertRule` into a nested
+ * grouping rule. Detecting them would mean re-reading every rule on every
+ * query, which is the cost this module exists to avoid. All three are covered
+ * by `invalidatePortalDirection()`, the library's public hook for "a CSSOM edit
+ * that emits no DOM mutation", which clears this index through
+ * {@link resetDirectionStyleSheetIndex}.
  */
 
 interface SheetIndexEntry {
   /** Top-level rule count the entry was computed from. */
   readonly ruleCount: number;
-  /** Whether any rule in the sheet's tree declares `direction`. */
-  readonly declaresDirection: boolean;
+  /** The top-level rules themselves, kept only for a constructed sheet. */
+  readonly topLevel: readonly CSSRule[] | null;
+  /** Top-level rules whose subtree declares `direction`, and every `@import`. */
+  readonly rules: readonly CSSRule[];
 }
 
 let sheetIndex = new WeakMap<CSSStyleSheet, SheetIndexEntry>();
+let childIndex = new WeakMap<CSSRule, readonly CSSRule[]>();
 
 /** Drops every cached entry. Exported for tests and for consumers that edit CSSOM declarations in place. */
 export function resetDirectionStyleSheetIndex(): void {
   // A WeakMap has no clear(); swapping in a fresh map is the equivalent.
   sheetIndex = new WeakMap<CSSStyleSheet, SheetIndexEntry>();
+  childIndex = new WeakMap<CSSRule, readonly CSSRule[]>();
 }
 
 /**
- * Whether `sheet` declares `direction` on any rule in its tree — including
- * inside nesting, `@scope`, conditional at-rules, and `@import`ed sheets.
- *
- * Permissive on purpose: this is a pre-filter, so anything it cannot read is
- * reported as `true` and left for the caller's full (already guarded) walk. It
- * also ignores whether a conditional rule is currently active, because the
- * caller evaluates that itself.
+ * The top-level rules of `sheet` the direction walk must visit: those whose
+ * subtree declares `direction`, and every `@import`. `null` when the sheet's
+ * CSSOM is unreadable, so the caller walks it with its own guards.
  */
-export function styleSheetDeclaresDirection(sheet: CSSStyleSheet): boolean {
+export function directionRules(sheet: CSSStyleSheet): readonly CSSRule[] | null {
   let rules: CSSRuleList;
   try {
     rules = sheet.cssRules;
   } catch {
-    return true;
+    return null;
   }
 
+  const isConstructed =
+    Reflect.get(sheet, 'ownerNode') == null && Reflect.get(sheet, 'ownerRule') == null;
   const cached = sheetIndex.get(sheet);
-  if (cached !== undefined && cached.ruleCount === rules.length) return cached.declaresDirection;
-
-  // `replace()`/`replaceSync()` throw on non-constructed sheets, so a
-  // constructed sheet is exactly the kind whose entire contents can be swapped
-  // without moving the rule count. Never cache a negative for one.
-  const isConstructed = Reflect.get(sheet, 'ownerNode') == null;
-
-  const scan: ScanState = { declaresDirection: false, cacheable: !isConstructed };
-  scanRuleList(rules, scan);
-
-  // A positive answer is always cacheable: it sends the caller down its normal
-  // walk, which re-reads the CSSOM itself. Only a negative can wrongly skip a
-  // sheet, so only a negative needs a key it can trust.
-  if (scan.cacheable || scan.declaresDirection) {
-    sheetIndex.set(sheet, { ruleCount: rules.length, declaresDirection: scan.declaresDirection });
-  } else {
-    sheetIndex.delete(sheet);
+  if (cached !== undefined && cached.ruleCount === rules.length) {
+    if (cached.topLevel === null || sameRules(cached.topLevel, rules)) return cached.rules;
   }
-  return scan.declaresDirection;
+
+  const topLevel = Array.from(rules);
+  const pruned = pruneRules(topLevel);
+  sheetIndex.set(sheet, {
+    ruleCount: topLevel.length,
+    topLevel: isConstructed ? topLevel : null,
+    rules: pruned,
+  });
+  return pruned;
 }
 
-interface ScanState {
-  declaresDirection: boolean;
-  cacheable: boolean;
+/**
+ * The nested rules of `rule` the direction walk must visit, or `undefined`
+ * when the index never read them (the caller then reads the live list).
+ */
+export function directionChildren(rule: CSSRule): readonly CSSRule[] | undefined {
+  return childIndex.get(rule);
 }
 
-function scanRuleList(rules: CSSRuleList | Iterable<CSSRule>, state: ScanState): void {
-  for (const rule of Array.from(rules)) {
-    if (state.declaresDirection) return;
+function sameRules(previous: readonly CSSRule[], current: CSSRuleList): boolean {
+  for (let index = 0; index < previous.length; index++) {
+    if (previous[index] !== current[index]) return false;
+  }
+  return true;
+}
 
+/** Keep the rules whose subtree declares `direction`, recording each kept rule's pruned children. */
+function pruneRules(rules: Iterable<CSSRule>): CSSRule[] {
+  const kept: CSSRule[] = [];
+  for (const rule of rules) {
+    // An imported sheet is indexed under its own key when the walk reaches it.
     if (rule.type === 3) {
-      scanImportedRule(rule, state);
+      kept.push(rule);
       continue;
     }
 
-    // Mirrors `isCssStyleRule` in text-direction-css.ts: a style rule is the
-    // only rule kind whose `direction` the walk can ever act on, and it is
-    // identified by having both a `style` object and a string `selectorText`.
-    if (ruleDeclaresDirection(rule)) {
-      state.declaresDirection = true;
-      return;
+    const declares = ruleDeclaresDirection(rule);
+    if (!('cssRules' in rule)) {
+      if (declares) kept.push(rule);
+      continue;
     }
 
-    if (!('cssRules' in rule)) continue;
+    let nested: unknown;
     try {
-      const nested: unknown = Reflect.get(rule, 'cssRules');
-      if (isRuleCollection(nested)) scanRuleList(nested, state);
+      nested = Reflect.get(rule, 'cssRules');
     } catch {
-      state.declaresDirection = true;
-      return;
+      // An unreadable branch might declare direction: keep it, unindexed, so
+      // the walk reads it live under its own guards.
+      kept.push(rule);
+      continue;
+    }
+    const children = isRuleCollection(nested) ? pruneRules(Array.from(nested)) : [];
+    if (declares || children.length > 0) {
+      childIndex.set(rule, children);
+      kept.push(rule);
     }
   }
+  return kept;
 }
 
 function isRuleCollection(value: unknown): value is CSSRuleList | Iterable<CSSRule> {
@@ -150,20 +168,9 @@ function isRuleCollection(value: unknown): value is CSSRuleList | Iterable<CSSRu
   return typeof Reflect.get(value, Symbol.iterator) === 'function';
 }
 
-function scanImportedRule(rule: CSSRule, state: ScanState): void {
-  // Imports can load without changing their parent's rule count.
-  state.cacheable = false;
-  const imported: unknown = Reflect.get(rule, 'styleSheet');
-  if (typeof imported !== 'object' || imported === null) return;
-  try {
-    const rules: unknown = Reflect.get(imported, 'cssRules');
-    if (isRuleCollection(rules)) scanRuleList(rules, state);
-  } catch {
-    // An inaccessible imported sheet might declare direction.
-    state.declaresDirection = true;
-  }
-}
-
+// Mirrors `isCssStyleRule` in text-direction-css-primitives.ts: a style rule is
+// the only rule kind whose `direction` the walk can ever act on, and it is
+// identified by having both a `style` object and a string `selectorText`.
 function ruleDeclaresDirection(rule: CSSRule): boolean {
   const style: unknown = Reflect.get(rule, 'style');
   return (

@@ -58,6 +58,9 @@
         {#if role.reducedFromChroma !== null && role.skipped === null}
           Chroma reduced from {Math.round(role.reducedFromChroma * 1000) / 1000} to fit the gamut.
         {/if}
+        {#if role.contrastNote !== null && role.skipped === null}
+          <span data-testid="palette-contrast-note">{role.contrastNote}</span>
+        {/if}
       </p>
       <div class="role__controls">
         {#if role.skipped !== 'alias' && role.skipped !== 'not-a-color'}

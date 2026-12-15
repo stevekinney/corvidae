@@ -38,8 +38,65 @@ export async function openBuilder(page: Page, size?: { width: number; height: nu
   await waitForPreviewApplied(page);
 }
 
+/** Wait until the preview frame acknowledged the builder's latest revision. */
 export async function waitForPreviewApplied(page: Page): Promise<void> {
-  await expect(page.getByTestId('preview-revision')).not.toContainText('updating');
+  await expect(page.getByTestId('preview-pane')).toHaveAttribute('data-preview-applied', 'true');
+}
+
+export type TokenCategory = 'Foundations' | 'Colors' | 'Components' | 'Source';
+
+/** Choose a token category in the token list's segmented control. */
+export async function chooseCategory(page: Page, category: TokenCategory): Promise<void> {
+  await page
+    .locator('#theme-builder-token-categories')
+    .getByRole('radio', { name: category, exact: true })
+    .click();
+}
+
+/** Choose a category, search for one token by path, and select its row. */
+export async function selectToken(
+  page: Page,
+  category: TokenCategory,
+  path: string,
+): Promise<void> {
+  // The search text outlives a selection, so clear the last search before switching category.
+  // (Switching category under a search that matches nothing trips a product defect, reported
+  // separately: revealSelected reads a list that has unmounted.)
+  await page.locator('#theme-builder-token-filter').fill('');
+  await chooseCategory(page, category);
+  await page.locator('#theme-builder-token-filter').fill(path);
+  await page.locator(`[data-token-path="${path}"]`).click();
+  await expect(page.getByTestId('selected-token-path')).toHaveText(path);
+}
+
+/** Open the theme menu in the app bar and choose one of its items. */
+export async function chooseThemeMenuItem(page: Page, name: string | RegExp): Promise<void> {
+  await page.getByRole('button', { name: /^Theme: / }).click();
+  await page.getByRole('menuitem', { name }).click();
+}
+
+/** Open the checks drawer and return the checks panel, which mounts only while it is open. */
+export async function openChecks(page: Page) {
+  const trigger = page.getByTestId('open-checks');
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  const panel = page.getByTestId('checks-panel');
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/**
+ * Close the checks drawer, which would otherwise cover part of the editor. It closes from its own
+ * close button because on a phone the drawer covers the app bar and its Checks button.
+ */
+export async function closeChecks(page: Page): Promise<void> {
+  const trigger = page.getByTestId('open-checks');
+  if ((await trigger.getAttribute('aria-expanded')) === 'true') {
+    await page
+      .getByRole('complementary', { name: 'Checks' })
+      .getByRole('button', { name: 'Close drawer' })
+      .click();
+  }
+  await expect(page.getByTestId('checks-panel')).toHaveCount(0);
 }
 
 /** Wait for the frame's document to render the scene (the `main` stage is mounted). */
@@ -48,9 +105,12 @@ export async function waitForScene(frame: Frame): Promise<void> {
 }
 
 export async function selectContext(page: Page, context: PreviewContext): Promise<void> {
-  // Exact: editor fields are labeled with token names, such as "Motion slow value".
-  await page.getByLabel('Color mode', { exact: true }).selectOption(context.colorMode);
-  await page.getByLabel('Motion', { exact: true }).selectOption(context.motion);
+  await page
+    .getByRole('radiogroup', { name: 'Color mode', exact: true })
+    .getByRole('radio', { name: context.colorMode === 'light' ? 'Light' : 'Dark', exact: true })
+    .click();
+  // By id: the Motion token section of the list and editor fields share the label.
+  await page.locator('#theme-builder-motion').selectOption(context.motion);
   // The runtime evaluates off the main thread, so the frame takes the new context a moment
   // after the selection. Wait for the frame itself, never assume the change is synchronous.
   const frame = await previewFrame(page);
@@ -108,7 +168,7 @@ export async function chromeSnapshot(page: Page): Promise<ChromeSnapshot> {
     const selectors: Record<string, string> = {
       heading: '#theme-builder-heading',
       toolbar: '[aria-label="Theme builder toolbar"]',
-      railItem: 'nav[aria-label="Token categories"] button',
+      category: '#theme-builder-token-categories [role="radio"]',
       filter: '#theme-builder-token-filter',
       colorMode: '#theme-builder-color-mode',
       previewHeading: '#preview-heading',

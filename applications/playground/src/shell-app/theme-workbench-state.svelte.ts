@@ -3,26 +3,29 @@
  * editors (COR-489, COR-263, COR-488) plug into.
  *
  * What the shell owns is deliberately small: which token is selected, which concrete
- * context is active, which preview scene is showing, the preview revision, and the
- * mobile pane. Everything else a later issue adds (draft values, history, findings)
- * reaches the shell through `setProperties` (the committed variable map the preview
- * renders) and the status fields. Selecting a scene, switching a pane, or changing the
- * context never touches `selectedTokenPath`; only `selectToken` does.
+ * context is active, which preview scene is showing, the preview revision, and which of
+ * the shell's surfaces are open (the checks drawer, the phone editor sheet, the expanded
+ * phone preview). Everything else (draft values, history, findings) reaches the shell
+ * through `setProperties` (the committed variable map the preview renders) and the status
+ * fields. Selecting a scene, opening a surface, or changing the context never touches
+ * `selectedTokenPath`. Only `selectToken` changes it, and `selectGroup` calls it when the
+ * selected token is not in the category being shown.
  */
 
+import type { PaletteFamily } from '@lostgradient/cinder/tokens/runtime';
 import {
   catalogueRowByPath,
-  firstFoundationPath,
   NO_FILTERS,
+  rowsInGroup,
+  startingSelection,
   type CatalogueFilters,
   type CatalogueGroupId,
 } from './theme-builder-catalogue.ts';
+
 import type { ExportReadiness } from './theme-check-types.ts';
 import type { ThemePreviewContext, ThemePreviewProperty } from './theme-preview-message.ts';
 import { DEFAULT_THEME_PREVIEW_SCENE_ID, themePreviewSceneById } from './theme-preview-scenes.ts';
 import type { SaveIndicator } from './theme-save-status.ts';
-
-export type WorkbenchPane = 'edit' | 'preview' | 'checks';
 
 type PreviewPhase = 'loading' | 'ready' | 'error';
 
@@ -38,7 +41,7 @@ export type SaveStatus = 'saved' | 'unsaved';
 
 export class ThemeWorkbenchState {
   themeName = $state('Cinder default');
-  selectedTokenPath = $state<string | null>(firstFoundationPath());
+  selectedTokenPath = $state<string | null>(startingSelection().path);
   /** The context the preview shows: the last one whose map has landed. */
   context = $state<ThemePreviewContext>({ colorMode: 'light', motion: 'default' });
   /**
@@ -52,8 +55,28 @@ export class ThemeWorkbenchState {
   revision = $state(0);
   /** The committed variable map the preview renders. */
   properties = $state.raw<readonly ThemePreviewProperty[]>([]);
-  pane = $state<WorkbenchPane>('edit');
-  groupId = $state<CatalogueGroupId>('foundations');
+  /** Whether the checks drawer is open. The checks keep running while it is closed. */
+  checksOpen = $state(false);
+  /** Whether the editor sheet is open; only the phone layout shows the editor in a sheet. */
+  editorSheetOpen = $state(false);
+  /**
+   * The height the phone's editor sheet rests at. It opens at half the screen so the preview
+   * strip above it stays in view, and folds to its title bar when the preview is brought forward.
+   */
+  editorSheetDetent = $state<'peek' | 'medium' | 'large'>('medium');
+  /** Whether the phone layout shows the preview at full height instead of as a strip. */
+  previewExpanded = $state(false);
+  /** Whether the editor shows the palette generator (COR-263) in place of the selected token. */
+  paletteOpen = $state(false);
+  /** The family and seed the palette generator starts from when a color editor opens it. */
+  paletteStart = $state.raw<{ family: PaletteFamily; seed: string } | null>(null);
+
+  /** Open the palette generator, optionally starting from a family and a seed color. */
+  openPalette(start: { family: PaletteFamily; seed: string } | null = null): void {
+    this.paletteStart = start;
+    this.paletteOpen = true;
+  }
+  groupId = $state<CatalogueGroupId>(startingSelection().group);
   filter = $state('');
   /** The changed, alias, and recipe filters; each active one must hold. */
   filters = $state.raw<CatalogueFilters>(NO_FILTERS);
@@ -61,6 +84,8 @@ export class ThemeWorkbenchState {
   previewIsLastValid = $state(false);
   /** True while the preview shows an uncommitted palette proposal (COR-263). */
   proposalPreview = $state(false);
+  /** True while the preview shows a typed value that is not applied yet. */
+  livePreview = $state(false);
   /**
    * Set by the draft controller: a context change is evaluated against the draft there and
    * lands through `applyContext`, so the preview never shows one context's map under another.
@@ -75,19 +100,16 @@ export class ThemeWorkbenchState {
   exportReadiness = $state<ExportReadiness>('checking');
   preview = $state.raw<PreviewStatus>({ phase: 'loading', appliedRevision: null, error: null });
 
-  /** Per-pane scroll offsets, kept so a pane that was hidden comes back where it was. */
-  readonly scrollByPane: Record<WorkbenchPane, number> = { edit: 0, preview: 0, checks: 0 };
-  /** Scroll offsets of the bounded scroll regions inside the panes, by `data-scroll-region`. */
-  readonly scrollByRegion: Record<string, number> = {};
-
   /** Whether the Source and dependencies disclosure is open; it stays open as the selection moves. */
   sourceDisclosureOpen = $state(false);
   /** The token a followed dependent or recipe input was reached from (COR-488), or `null`. */
   originTokenPath = $state<string | null>(null);
 
+  /** Choosing a token shows its editor, so it also closes the palette generator. */
   selectToken(path: string | null): void {
     this.selectedTokenPath = path;
     this.originTokenPath = null;
+    this.paletteOpen = false;
   }
 
   /**
@@ -176,12 +198,30 @@ export class ThemeWorkbenchState {
     this.exportReadiness = summary.readiness;
   }
 
-  setPane(pane: WorkbenchPane): void {
-    this.pane = pane;
+  /**
+   * Bring the preview forward: on a phone the strip grows to full height and an open editor
+   * sheet folds to its title bar, keeping what it holds (a palette in progress) for later.
+   */
+  showPreview(): void {
+    this.previewExpanded = true;
+    if (this.editorSheetOpen) this.editorSheetDetent = 'peek';
   }
 
+  /** Open the phone's editor sheet at half height, under the preview strip. */
+  openEditorSheet(): void {
+    this.editorSheetDetent = 'medium';
+    this.editorSheetOpen = true;
+  }
+
+  /**
+   * Show a category. The editor always shows a token from the list beside it, so when the
+   * selected token is in another category the category's first token is selected instead.
+   */
   selectGroup(groupId: CatalogueGroupId): void {
     this.groupId = groupId;
+    if (catalogueRowByPath(this.selectedTokenPath)?.group === groupId) return;
+    const first = rowsInGroup(groupId)[0];
+    if (first !== undefined) this.selectToken(first.path);
   }
 
   setFilter(filter: string): void {

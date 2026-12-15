@@ -1,30 +1,80 @@
 <script lang="ts">
   /*
-   * The editor slot. It identifies the selected token and renders whatever editor a later
-   * issue supplies through `editor` (COR-489 foundation editors, COR-263 palettes, COR-488
-   * composites). Until then it states what is selected and that editing arrives later.
+   * The editor: the workbench's end column (and the phone's editor sheet). It names the selected
+   * token once, with its path, CSS property (copyable) and type, then renders the token's value
+   * editor (COR-489 foundations, COR-263 colors, COR-488 composites). Under the editor sit the
+   * tools for the token's family: the scale presets for a spacing or radius step, the typography
+   * specimen for a type token, and a reset for the whole family. References and the source
+   * disclosure come last. When the palette generator is open, it takes the editor's place.
    */
-  import { Button } from '@lostgradient/cinder';
-  import type { Snippet } from 'svelte';
+  import { Button, CopyableValue } from '@lostgradient/cinder';
+  import { tick, type Snippet } from 'svelte';
 
-  import { catalogueRowByPath } from './theme-builder-catalogue.ts';
+  import { catalogueRowByPath, type CatalogueRow } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import { editableState } from './theme-draft-types.ts';
+  import { resetState } from './theme-draft.ts';
   import ThemePalettePanel from './theme-palette-panel.svelte';
   import ThemeReferencePanel from './theme-reference-panel.svelte';
+  import ThemeScalePresets from './theme-scale-presets.svelte';
   import ThemeSourceDisclosure from './theme-source-disclosure.svelte';
-  import { tick } from 'svelte';
   import { editorForToken } from './theme-token-editors.ts';
+  import ThemeTypographySpecimen from './theme-typography-specimen.svelte';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
   type Props = {
     workbench: ThemeWorkbenchState;
     editor?: Snippet<[ThemeWorkbenchState]> | undefined;
     controller?: ThemeBuilderController | undefined;
+    /** In the phone's sheet, whose title already names the token, the name heading is hidden. */
+    inSheet?: boolean;
   };
-  let { workbench, editor, controller }: Props = $props();
+  let { workbench, editor, controller, inSheet = false }: Props = $props();
 
   const row = $derived(catalogueRowByPath(workbench.selectedTokenPath));
-  let paletteOpen = $state(false);
+
+  /**
+   * The foundation families: each resets every override under its path prefixes as one
+   * transaction. A token outside them resets its first path segment.
+   */
+  const FAMILIES: readonly { label: string; prefixes: readonly string[]; scale?: string }[] = [
+    { label: 'spacing', prefixes: ['space'], scale: 'spacing' },
+    { label: 'radius', prefixes: ['radius'], scale: 'radius' },
+    { label: 'typography', prefixes: ['font', 'leading', 'tracking', 'type'] },
+    { label: 'motion', prefixes: ['motion', 'ease'] },
+  ];
+
+  function familyOf(current: CatalogueRow): {
+    label: string;
+    prefixes: readonly string[];
+    scale?: string;
+  } {
+    const head = current.path.split('.')[0]!;
+    const family =
+      current.component === null
+        ? FAMILIES.find((entry) => entry.prefixes.includes(head))
+        : undefined;
+    return family ?? { label: current.component ?? head, prefixes: [current.component ?? head] };
+  }
+
+  const family = $derived(row === undefined ? undefined : familyOf(row));
+
+  async function resetFamily(): Promise<void> {
+    const draft = controller?.draft;
+    if (controller === undefined || draft === null || draft === undefined || family === undefined) {
+      return;
+    }
+    let state = editableState(draft.envelope);
+    for (const prefix of family.prefixes) state = resetState(state, { kind: 'category', prefix });
+    await controller.commit({ kind: 'reset', label: `Reset ${family.label}`, state });
+  }
+
+  /** Bring the scale's presets to the top of the inspector and focus the first preset. */
+  function showPresets(scale: string): void {
+    const section = document.querySelector<HTMLElement>(`[data-testid="presets-${scale}"]`);
+    section?.scrollIntoView({ block: 'start' });
+    section?.querySelector<HTMLElement>('[role="group"] button')?.focus({ preventScroll: true });
+  }
 
   /** Back to originating token: reselect it, then return focus to its disclosure trigger. */
   async function backToOrigin(): Promise<void> {
@@ -39,105 +89,151 @@
   }
 </script>
 
-<section class="editor" aria-labelledby="editor-heading" data-testid="editor-slot">
-  <h2 id="editor-heading">Selected token</h2>
-  {#if controller !== undefined}
-    <div class="palette-entry">
-      <Button
-        label={paletteOpen ? 'Close Create palette' : 'Create palette'}
-        variant="secondary"
-        aria-expanded={paletteOpen}
-        onclick={() => (paletteOpen = !paletteOpen)}
-      />
-    </div>
-    {#if paletteOpen}
-      <ThemePalettePanel {controller} {workbench} onClose={() => (paletteOpen = false)} />
-    {/if}
-  {/if}
-  {#if workbench.originTokenPath !== null && workbench.originTokenPath !== workbench.selectedTokenPath}
-    <div>
-      <Button
-        label="Back to originating token"
-        aria-label={`Back to originating token ${workbench.originTokenPath}`}
-        variant="secondary"
-        onclick={() => void backToOrigin()}
-      />
-    </div>
-  {/if}
-  {#if row === undefined}
-    <p class="muted">Select a token in the catalogue to edit it.</p>
+<section
+  class="editor"
+  class:editor--sheet={inSheet}
+  aria-labelledby="editor-heading"
+  data-testid="editor-slot"
+>
+  {#if controller !== undefined && workbench.paletteOpen}
+    <h2 id="editor-heading" class="sr-only">Palette generator</h2>
+    <ThemePalettePanel {controller} {workbench} onClose={() => (workbench.paletteOpen = false)} />
+  {:else if row === undefined}
+    <h2 id="editor-heading" class="sr-only">Selected token</h2>
+    <p class="muted">Choose a token to edit it.</p>
   {:else}
-    <p class="name" data-testid="selected-token-name">{row.name}</p>
-    <dl>
-      <div>
-        <dt>Path</dt>
-        <dd><code data-testid="selected-token-path">{row.path}</code></dd>
-      </div>
-      <div>
-        <dt>CSS property</dt>
-        <dd><code>{row.cssProperty}</code></dd>
-      </div>
-      <div>
-        <dt>Type</dt>
-        <dd>{row.type}</dd>
-      </div>
-      <div>
-        <dt>Context</dt>
-        <dd>{row.context}</dd>
-      </div>
-    </dl>
-    {#if row.description !== ''}
-      <p class="muted">{row.description}</p>
+    <header class="editor__header">
+      <h2 id="editor-heading" class:sr-only={inSheet} data-testid="selected-token-name">
+        {row.name}
+      </h2>
+      <dl class="editor__facts">
+        <div>
+          <dt>Path</dt>
+          <dd><code data-testid="selected-token-path">{row.path}</code></dd>
+        </div>
+        <div>
+          <dt>CSS property</dt>
+          <dd><CopyableValue value={row.cssProperty} label={`Copy ${row.cssProperty}`} /></dd>
+        </div>
+        <div>
+          <dt>Type</dt>
+          <dd>
+            {row.type}, {row.themeAware ? 'set per color mode' : 'shared by both color modes'}
+          </dd>
+        </div>
+      </dl>
+      {#if row.description !== ''}
+        <p class="muted">{row.description}</p>
+      {/if}
+      {#if family?.scale !== undefined && controller !== undefined && editor === undefined}
+        <!-- The presets that change the whole scale sit below this token's own editor, where a
+             person looking to make every corner rounder did not find them. -->
+        <div>
+          <Button
+            label={`Change every ${family.label} step at once`}
+            variant="ghost"
+            size="sm"
+            flush
+            onclick={() => showPresets(family.scale!)}
+          />
+        </div>
+      {/if}
+      {#if workbench.originTokenPath !== null && workbench.originTokenPath !== workbench.selectedTokenPath}
+        <div>
+          <Button
+            label="Back to originating token"
+            aria-label={`Back to originating token ${workbench.originTokenPath}`}
+            variant="secondary"
+            size="sm"
+            onclick={() => void backToOrigin()}
+          />
+        </div>
+      {/if}
+    </header>
+
+    {#if editor !== undefined}
+      {@render editor(workbench)}
+    {:else if controller !== undefined}
+      {#key row.path}
+        {@const Editor = editorForToken(row)}
+        <Editor {controller} {workbench} {row} />
+      {/key}
+      {#if family !== undefined}
+        <div class="editor__family" data-testid="family-tools">
+          {#if family.scale !== undefined}
+            <ThemeScalePresets
+              {controller}
+              {workbench}
+              scale={family.scale}
+              label={family.label === 'spacing' ? 'Spacing' : 'Radius'}
+            />
+          {/if}
+          {#if family.label === 'typography'}
+            <ThemeTypographySpecimen {controller} />
+          {/if}
+          <div>
+            <Button
+              label={`Reset ${family.label}`}
+              variant="secondary"
+              size="sm"
+              onclick={() => void resetFamily()}
+            />
+          </div>
+        </div>
+      {/if}
+      {#key row.path}
+        <ThemeReferencePanel {controller} {workbench} {row} />
+        <ThemeSourceDisclosure {controller} {workbench} {row} />
+      {/key}
+    {:else}
+      <p class="muted">Value editors appear once the theme has loaded.</p>
     {/if}
-  {/if}
-  {#if editor !== undefined}
-    {@render editor(workbench)}
-  {:else if controller !== undefined && row !== undefined}
-    {#key row.path}
-      {@const Editor = editorForToken(row)}
-      <Editor {controller} {workbench} {row} />
-      <ThemeReferencePanel {controller} {workbench} {row} />
-      <ThemeSourceDisclosure {controller} {workbench} {row} />
-    {/key}
-  {:else}
-    <p class="muted">Value editors arrive with the token editors.</p>
   {/if}
 </section>
 
 <style>
   .editor {
     display: grid;
-    gap: 8px;
+    align-content: start;
+    gap: 16px;
     min-width: 0;
-    padding: 12px;
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
+    padding: 16px;
     overflow-wrap: anywhere;
+    /* The surface the editor sits on, for a pinned row inside it to cover what scrolls beneath:
+       the inspector column is raised, the phone's sheet (a non-modal drawer) is inset. */
+    --_theme-editor-surface: var(--cinder-surface-raised);
+  }
+  .editor--sheet {
+    --_theme-editor-surface: var(--cinder-surface-inset);
+  }
+  .editor__header {
+    display: grid;
+    gap: 8px;
   }
   h2 {
     margin: 0;
-    font-size: var(--cinder-text-md);
+    font-size: var(--cinder-text-lg);
     font-weight: var(--cinder-font-semibold);
   }
   p {
     margin: 0;
   }
-  .name {
-    font-weight: var(--cinder-font-semibold);
-  }
   .muted {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
   }
-  dl {
+  .editor__facts {
     display: grid;
     gap: 4px;
     margin: 0;
     font-size: var(--cinder-text-sm);
   }
-  dl > div {
+  .editor__facts > div {
     display: grid;
-    grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr);
+    grid-template-columns: 7rem minmax(0, 1fr);
+    /* Start, not baseline: a copyable value wraps beside its button, and a baseline taken from
+       the button lifted the value's first line above its label. */
+    align-items: start;
     gap: 8px;
   }
   dt {
@@ -145,15 +241,26 @@
   }
   dd {
     margin: 0;
+    min-width: 0;
   }
   code {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
   }
-  @media (max-width: 479.98px) {
-    dl > div {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0;
-    }
+  .editor__family {
+    display: grid;
+    gap: 12px;
+    padding-block-start: 16px;
+    border-block-start: 1px solid var(--cinder-border);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 </style>

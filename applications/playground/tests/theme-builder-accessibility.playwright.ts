@@ -6,10 +6,14 @@ import { WCAG_22_AA_TAGS } from '@lostgradient/testing';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { THEME_PREVIEW_SCENES } from '../src/shell-app/theme-preview-scenes.ts';
 import {
+  chooseThemeMenuItem,
+  closeChecks,
   hasNoHorizontalOverflow,
   openBuilder,
+  openChecks,
   previewFrame,
   selectContext,
+  selectToken,
   trackConsoleProblems,
   waitForPreviewApplied,
   waitForScene,
@@ -44,9 +48,6 @@ const DESKTOP = { width: 1440, height: 1000 };
 
 async function showScene(page: Page, sceneId: string): Promise<Frame> {
   const scene = THEME_PREVIEW_SCENES.find((candidate) => candidate.id === sceneId)!;
-  // Below 768px the preview is a tab panel; open it before reaching for its controls.
-  const previewTab = page.getByRole('tab', { name: 'Preview' });
-  if (await previewTab.isVisible()) await previewTab.click();
   await page.getByLabel('Preview category').selectOption(scene.category);
   await page.getByLabel('Example').selectOption(sceneId);
   await waitForPreviewApplied(page);
@@ -106,7 +107,7 @@ test.describe('axe on the builder chrome, one test per context', () => {
       await openBuilder(page, DESKTOP);
       await selectContext(page, context);
       await waitForPreviewApplied(page);
-      await expect(page.getByTestId('checks-panel')).toBeVisible();
+      await openChecks(page);
       await expect(page.getByTestId('checks-panel')).toHaveAttribute('data-readiness', 'ready', {
         timeout: 60_000,
       });
@@ -146,17 +147,13 @@ test.describe('axe on every builder surface and state', () => {
     expect(await axeViolations(page, 'builder'), name).toEqual([]);
   };
 
-  async function select(page: Page, group: string, path: string): Promise<void> {
-    await page.locator('nav[aria-label="Token categories"] button', { hasText: group }).click();
-    await page.locator('#theme-builder-token-filter').fill(path);
-    await page.locator(`[data-token-path="${path}"]`).click();
-    await expect(page.getByTestId('selected-token-path')).toHaveText(path);
-  }
+  const select = selectToken;
 
   async function makeFailingDraft(page: Page): Promise<void> {
-    await select(page, 'Semantic', 'text.default');
+    await select(page, 'Colors', 'text.default');
     await page.locator('[id="theme-builder-color-text-default-text"]').fill('oklch(0.93 0.01 245)');
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await openChecks(page);
     await expect(page.getByTestId('checks-panel')).toHaveAttribute(
       'data-readiness',
       'blocked-accessibility-errors',
@@ -170,13 +167,16 @@ test.describe('axe on every builder surface and state', () => {
   });
 
   test('library: new theme, rename and a name conflict', async ({ page }) => {
-    await page.getByRole('button', { name: 'New theme' }).click();
+    await page.getByRole('button', { name: /^Theme: / }).click();
+    await expect(page.getByRole('menuitem', { name: 'New theme' })).toBeVisible();
+    await clean(page, 'theme menu');
+    await page.getByRole('menuitem', { name: 'New theme' }).click();
     await expect(page.getByRole('dialog', { name: 'New theme' })).toBeVisible();
     await clean(page, 'new theme dialog');
     await page.getByLabel('Theme name').fill('Ocean');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByTestId('theme-name')).toHaveText('Ocean');
-    await page.getByRole('button', { name: 'Rename', exact: true }).click();
+    await chooseThemeMenuItem(page, 'Rename');
     await page.getByLabel('Theme name').fill('cinder default');
     await page.getByRole('button', { name: 'Rename', exact: true }).last().click();
     await expect(page.getByLabel('Theme name')).toHaveAttribute('aria-invalid', 'true');
@@ -184,14 +184,14 @@ test.describe('axe on every builder surface and state', () => {
   });
 
   test('library: delete, trash and permanent delete', async ({ page }) => {
-    await page.getByRole('button', { name: 'New theme' }).click();
+    await chooseThemeMenuItem(page, 'New theme');
     await page.getByLabel('Theme name').fill('Ocean');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await chooseThemeMenuItem(page, 'Move to Trash');
     await expect(page.getByRole('dialog')).toContainText('Ocean');
     await clean(page, 'delete dialog');
     await page.getByRole('dialog').getByRole('button', { name: 'Move to Trash' }).click();
-    await page.getByRole('button', { name: /Trash \(1\)/ }).click();
+    await chooseThemeMenuItem(page, /Trash \(1\)/);
     await expect(page.getByRole('dialog', { name: 'Trash' })).toBeVisible();
     await clean(page, 'trash dialog');
     await page.getByRole('button', { name: 'Delete Ocean permanently' }).click();
@@ -200,7 +200,7 @@ test.describe('axe on every builder surface and state', () => {
   });
 
   test('proposals: a palette', async ({ page }) => {
-    await select(page, 'Semantic', 'accent.solid');
+    await select(page, 'Colors', 'accent.solid');
     await page.getByRole('button', { name: 'Create palette' }).click();
     await page.locator('[id="palette-seed"]').fill('#0ea5e9');
     await expect(page.getByTestId('palette-roles-light')).toBeVisible();
@@ -211,9 +211,7 @@ test.describe('axe on every builder surface and state', () => {
   });
 
   test('proposals: a spacing preset and an alias replacement', async ({ page }) => {
-    await page
-      .locator('nav[aria-label="Token categories"] button', { hasText: 'Foundations' })
-      .click();
+    await select(page, 'Foundations', 'space.2');
     await page
       .getByTestId('presets-spacing')
       .getByRole('button', { name: 'Compact (0.75)' })
@@ -290,22 +288,36 @@ test.describe('axe on every builder surface and state', () => {
   });
 
   test('the checks panel, passing and failing', async ({ page }) => {
+    await openChecks(page);
     await expect(page.getByTestId('checks-panel')).toHaveAttribute('data-readiness', 'ready', {
       timeout: 60_000,
     });
     await clean(page, 'checks panel, passing');
+    // The drawer covers the editor; close it to edit, makeFailingDraft reopens it.
+    await closeChecks(page);
     await makeFailingDraft(page);
     await clean(page, 'checks panel, failing');
   });
 
-  for (const tab of ['Edit', 'Preview', 'Checks']) {
-    test(`the mobile ${tab} tab at 390px`, async ({ page }) => {
-      await resizeAndSettle(page, { width: 390, height: 800 });
-      await page.getByRole('tab', { name: tab }).click();
-      await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
-      await clean(page, `${tab} tab at 390px`);
-    });
-  }
+  test('the mobile editor sheet at 390px', async ({ page }) => {
+    await resizeAndSettle(page, { width: 390, height: 800 });
+    await page.locator('[data-token-row-button]').first().click();
+    await expect(page.getByTestId('editor-slot')).toBeVisible();
+    await clean(page, 'editor sheet at 390px');
+  });
+
+  test('the mobile expanded preview strip at 390px', async ({ page }) => {
+    await resizeAndSettle(page, { width: 390, height: 800 });
+    await page.getByTestId('toggle-preview-size').click();
+    await expect(page.getByTestId('preview-pane')).toHaveAttribute('data-expanded', 'true');
+    await clean(page, 'expanded preview at 390px');
+  });
+
+  test('the mobile checks drawer at 390px', async ({ page }) => {
+    await resizeAndSettle(page, { width: 390, height: 800 });
+    await openChecks(page);
+    await clean(page, 'checks drawer at 390px');
+  });
 });
 
 test.describe('rendered checks on the reference scene', () => {
@@ -353,19 +365,30 @@ test.describe('rendered checks on the reference scene', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow, 'preview scene').toBeLessThanOrEqual(1);
-    await page.getByRole('tab', { name: 'Checks' }).click();
-    expect(await hasNoHorizontalOverflow(page), 'checks tab').toBe(true);
+    await openChecks(page);
+    expect(await hasNoHorizontalOverflow(page), 'checks drawer').toBe(true);
   });
 
   test('1.4.12: text spacing overrides clip or hide nothing', async ({ page }) => {
     await openBuilder(page, DESKTOP);
     const frame = await showScene(page, REFERENCE_SCENE);
+    // Text that is visually hidden on purpose (a table caption kept only for assistive
+    // technology) sits in a zero-size box before any override. It is marked first and left out:
+    // the criterion is about visible text, and anything the overrides collapse still counts.
+    await frame.evaluate(() => {
+      for (const element of document.querySelectorAll<HTMLElement>('body *')) {
+        if (element.clientHeight === 0 || element.clientWidth === 0) {
+          element.dataset['visuallyHiddenBeforeSpacing'] = '';
+        }
+      }
+    });
     await frame.addStyleTag({
       content:
         '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-block-end: 2em !important; }',
     });
     const clipped = await frame.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('body *')]
+        .filter((element) => !('visuallyHiddenBeforeSpacing' in element.dataset))
         .filter((element) => {
           const style = getComputedStyle(element);
           const hides =

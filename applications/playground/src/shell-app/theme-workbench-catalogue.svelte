@@ -1,20 +1,31 @@
 <script lang="ts">
   /*
-   * The six-field token catalogue (friendly name, value, path, CSS property, type, context)
-   * with search and the Changed, Alias and Recipe filters. The value is the draft's value for
-   * the active context, with the shipped value beside a changed token. At 1200px and wider
-   * it is a table in a bounded scroll region; from 768px it is a list of stacked rows; below
-   * that each row is one token with its name and value first and the path, property, type
-   * and context behind a disclosure. The mobile layout never reuses the desktop table.
-   * Selecting a row is the only thing that changes the selected token.
+   * The token list: the workbench's start column. A category control (Foundations, Colors,
+   * Components, and Source when the runtime has source-only tokens), a search field, the
+   * Changed, Aliases and Recipes filters, then the tokens in sections by family (or by component),
+   * one row each with its name and its draft value in the active color mode. A color token shows
+   * a swatch; a changed token shows a dot and the shipped value in its accessible name. The path,
+   * CSS property and type live in the editor, not here. Choosing a row selects the token; on a
+   * phone it also opens the editor sheet.
    */
-  import { Chip, Input } from '@lostgradient/cinder';
-  import Check from '@lucide/svelte/icons/check';
+  import {
+    Button,
+    Chip,
+    EmptyState,
+    SearchField,
+    Segment,
+    SegmentedControl,
+  } from '@lostgradient/cinder';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
 
   import {
+    CATALOGUE_GROUPS,
     filterRows,
     filterRowsBy,
     rowsForView,
+    rowsInGroup,
+    sectionsOf,
+    type CatalogueGroupId,
     type CatalogueRow,
   } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -36,35 +47,85 @@
       changed,
     ),
   );
+  const sections = $derived(sectionsOf(rows));
+  const groups = CATALOGUE_GROUPS.filter((group) => rowsInGroup(group.id).length > 0);
   const FILTERS = [
     { id: 'changed', label: 'Changed' },
     { id: 'alias', label: 'Aliases' },
     { id: 'recipe', label: 'Recipes' },
-    { id: 'color', label: 'Colors' },
   ] as const;
+  const filtering = $derived(
+    workbench.filter.trim() !== '' ||
+      workbench.filters.changed ||
+      workbench.filters.alias ||
+      workbench.filters.recipe,
+  );
 
-  function draftOf(row: CatalogueRow): string {
-    return controller?.draftValues.get(row.cssProperty) ?? 'Not evaluated yet';
+  function draftOf(row: CatalogueRow): string | undefined {
+    return controller?.draftValues.get(row.cssProperty);
   }
 
   function shippedOf(row: CatalogueRow): string | undefined {
     return controller?.shippedValues.get(row.cssProperty);
   }
+
+  function isLiteralColor(value: string | undefined): value is string {
+    return value !== undefined && !value.includes('var(');
+  }
+
+  function isChanged(row: CatalogueRow): boolean {
+    return changed.has(row.path);
+  }
+
   const tabStopPath = $derived(
     rows.some((row) => row.path === workbench.selectedTokenPath)
       ? workbench.selectedTokenPath
       : (rows[0]?.path ?? null),
   );
+  const groupLabel = (id: CatalogueGroupId): string =>
+    (groups.find((group) => group.id === id)?.label ?? id).toLowerCase();
+
+  /** When a search finds nothing here, the first other category where it finds something. */
+  const elsewhere = $derived.by(() => {
+    if (rows.length > 0 || workbench.filter.trim() === '' || workbench.filters.color) return null;
+    for (const group of groups) {
+      if (group.id === workbench.groupId) continue;
+      const matches = filterRowsBy(
+        filterRows(rowsInGroup(group.id), workbench.filter),
+        workbench.filters,
+        changed,
+      );
+      const first = matches[0];
+      if (first !== undefined) {
+        return { id: group.id, label: group.label, count: matches.length, first: first.path };
+      }
+    }
+    return null;
+  });
+
+  /** Show the category with matches, selecting its first match so the editor shows a listed token. */
+  function showElsewhere(target: { id: CatalogueGroupId; first: string }): void {
+    workbench.selectToken(target.first);
+    workbench.selectGroup(target.id);
+  }
+
   const countText = $derived(
-    workbench.filters.color
-      ? `${rows.length} color ${rows.length === 1 ? 'token' : 'tokens'}`
-      : `${rows.length} ${rows.length === 1 ? 'token' : 'tokens'} in ${workbench.groupId}`,
+    `${rows.length} ${workbench.filters.color ? 'color ' : ''}${rows.length === 1 ? 'token' : 'tokens'}`,
   );
 
+  function choose(row: CatalogueRow): void {
+    workbench.selectToken(row.path);
+    if (layout === 'mobile') workbench.openEditorSheet();
+  }
+
+  function clearFilters(): void {
+    workbench.setFilter('');
+    workbench.setFilters({ ...workbench.filters, changed: false, alias: false, recipe: false });
+  }
+
   /*
-   * Roving focus: the rows' buttons are one tab stop, and the arrow keys, Home, and End move
-   * between them. Attached as a listener rather than an inline handler because the container
-   * is a plain scroll region; the interactive elements are the buttons inside it.
+   * Roving focus: the rows are one tab stop, and the arrow keys, Home, and End move between
+   * them across sections.
    */
   function rovingFocus(container: HTMLElement): () => void {
     const onKeydown = (event: KeyboardEvent): void => {
@@ -86,271 +147,358 @@
     return () => container.removeEventListener('keydown', onKeydown);
   }
 
-  function isSelected(row: CatalogueRow): boolean {
-    return row.path === workbench.selectedTokenPath;
+  /**
+   * Keep the selected row in view when the selection moves from elsewhere (a finding, a follow,
+   * a category switch). The first reveal waits a frame for the columns to settle and centres the
+   * row, so the token the builder opens on is in view; later ones scroll only as far as needed,
+   * so clicking a visible row never moves the list.
+   */
+  function revealSelected(container: HTMLElement, block: 'nearest' | 'center'): void {
+    const path = workbench.selectedTokenPath;
+    if (path === null) return;
+    const row = container.querySelector<HTMLElement>(`[data-token-path="${CSS.escape(path)}"]`);
+    if (row === null) return;
+    if (block === 'nearest') {
+      row.scrollIntoView({ block });
+      return;
+    }
+    // Centre within the list's own scroll box only. On a phone the list is not one, and
+    // scrolling the page there would carry the app bar out of view on arrival.
+    if (container.scrollHeight <= container.clientHeight) return;
+    const offset =
+      row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    container.scrollTop = offset - (container.clientHeight - row.offsetHeight) / 2;
   }
+
+  // `bind:this` resets this to null when the list unmounts (an empty search), not undefined.
+  let listElement: HTMLElement | null | undefined = $state();
+  // Undefined until the first reveal; afterwards the path last revealed, so a list that only
+  // re-renders (the draft loading, a filter) never scrolls anything.
+  let revealedPath: string | null | undefined;
+  $effect(() => {
+    const path = workbench.selectedTokenPath;
+    void rows;
+    const container = listElement;
+    if (!container) return;
+    if (revealedPath === undefined) {
+      revealedPath = path;
+      // Not cancelled when the effect re-runs: the first centring must still happen.
+      requestAnimationFrame(() => revealSelected(container, 'center'));
+      return;
+    }
+    if (path === revealedPath) return;
+    revealedPath = path;
+    revealSelected(container, 'nearest');
+  });
 </script>
 
-{#snippet valueText(row: CatalogueRow)}
-  <span class="sr-only">Draft value: </span><span data-testid="row-value">{draftOf(row)}</span>
-  {#if changed.has(row.path) && shippedOf(row) !== undefined && shippedOf(row) !== draftOf(row)}
-    <span class="muted"> (shipped <span class="sr-only">value: </span>{shippedOf(row)})</span>
-  {/if}
-{/snippet}
-
-{#snippet rowButton(row: CatalogueRow)}
-  <button
-    type="button"
-    class="row-button"
-    data-token-row-button
-    data-token-path={row.path}
-    tabindex={row.path === tabStopPath ? 0 : -1}
-    aria-current={isSelected(row) ? 'true' : undefined}
-    onclick={() => workbench.selectToken(row.path)}
-  >
-    {#if isSelected(row)}
-      <Check size={14} strokeWidth={2} aria-hidden="true" />
-      <span class="sr-only">Selected: </span>
+<section class="tokens" aria-labelledby="catalogue-heading" data-layout={layout}>
+  <h2 id="catalogue-heading" class="sr-only">Tokens</h2>
+  <div class="tokens__controls">
+    {#if !workbench.filters.color}
+      <SegmentedControl
+        id="theme-builder-token-categories"
+        label="Token categories"
+        labelVisible={false}
+        selectionMode="single"
+        fullWidth
+        size="sm"
+        value={workbench.groupId}
+        onValueChange={(next) => workbench.selectGroup(next as CatalogueGroupId)}
+      >
+        {#each groups as group (group.id)}
+          <Segment value={group.id}>{group.label}</Segment>
+        {/each}
+      </SegmentedControl>
     {/if}
-    {row.name}
-  </button>
-{/snippet}
-
-<section class="catalogue" aria-labelledby="catalogue-heading">
-  <h2 id="catalogue-heading">Token catalogue</h2>
-  <Input
-    id="theme-builder-token-filter"
-    type="search"
-    label="Search tokens"
-    placeholder="Filter by name, path, or property"
-    value={workbench.filter}
-    oninput={(event) => workbench.setFilter(event.currentTarget.value)}
-  />
-  <div class="filters" role="group" aria-label="Catalogue filters">
-    {#each FILTERS as filter (filter.id)}
-      <Chip
-        mode="toggle"
-        label={filter.label}
-        pressed={workbench.filters[filter.id]}
-        onPressedChange={(pressed) =>
-          workbench.setFilters({ ...workbench.filters, [filter.id]: pressed })}
-      />
-    {/each}
+    <SearchField
+      id="theme-builder-token-filter"
+      aria-label="Search tokens"
+      placeholder="Search by name or property"
+      size="sm"
+      value={workbench.filter}
+      onValueChange={(next) => workbench.setFilter(next)}
+    />
+    <div class="tokens__filters" role="group" aria-label="Filters">
+      {#if workbench.filters.color}
+        <Chip
+          mode="toggle"
+          label="Colors only"
+          pressed
+          onPressedChange={(pressed) =>
+            workbench.setFilters({ ...workbench.filters, color: pressed })}
+        />
+      {/if}
+      {#each FILTERS as filter (filter.id)}
+        <Chip
+          mode="toggle"
+          label={filter.label}
+          pressed={workbench.filters[filter.id]}
+          onPressedChange={(pressed) =>
+            workbench.setFilters({ ...workbench.filters, [filter.id]: pressed })}
+        />
+      {/each}
+      <span class="tokens__count" aria-live="polite" data-testid="catalogue-count">
+        {countText}
+      </span>
+    </div>
+    {#if controller !== undefined && workbench.groupId === 'semantic' && !workbench.filters.color}
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-expanded={workbench.paletteOpen}
+        onclick={() => {
+          if (workbench.paletteOpen) {
+            workbench.paletteOpen = false;
+            return;
+          }
+          workbench.openPalette();
+          if (layout === 'mobile') workbench.openEditorSheet();
+        }}
+      >
+        <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+        {workbench.paletteOpen ? 'Close palette generator' : 'Create palette'}
+      </Button>
+    {/if}
   </div>
-  <p class="count" aria-live="polite" data-testid="catalogue-count">{countText}</p>
 
   {#if rows.length === 0}
-    <p class="empty">
-      {workbench.groupId === 'source'
-        ? 'Source-only tokens appear here once the token runtime is available.'
-        : 'No tokens match this filter.'}
-    </p>
-  {:else if layout === 'desktop'}
-    <div
-      class="scroll"
-      role="region"
-      aria-label="Token catalogue table"
-      data-scroll-region="catalogue"
-      {@attach rovingFocus}
-    >
-      <table>
-        <caption class="sr-only">Tokens in {workbench.groupId}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Value</th>
-            <th scope="col">Path</th>
-            <th scope="col">CSS property</th>
-            <th scope="col">Type</th>
-            <th scope="col">Context</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each rows as row (row.path)}
-            <tr data-selected={isSelected(row) ? 'true' : undefined}>
-              <th scope="row">{@render rowButton(row)}</th>
-              <td>{@render valueText(row)}</td>
-              <td><code>{row.path}</code></td>
-              <td><code>{row.cssProperty}</code></td>
-              <td>{row.type}</td>
-              <td>{row.context}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+    <div class="tokens__empty">
+      {#if elsewhere !== null}
+        <EmptyState
+          kind="filtered"
+          title={`No ${groupLabel(workbench.groupId)} tokens match`}
+          description={`${elsewhere.count} ${elsewhere.count === 1 ? 'token matches' : 'tokens match'} in ${elsewhere.label}.`}
+          onClearFilters={clearFilters}
+        />
+        <Button variant="secondary" size="sm" onclick={() => showElsewhere(elsewhere)}>
+          Show {elsewhere.label}
+        </Button>
+      {:else if filtering}
+        <EmptyState
+          kind="filtered"
+          title="No tokens match"
+          description="Try another name, or clear the search and filters."
+          onClearFilters={clearFilters}
+        />
+      {:else}
+        <EmptyState
+          kind="not-found"
+          title="No tokens here yet"
+          description="Source-only tokens appear here once the token runtime is available."
+        />
+      {/if}
     </div>
   {:else}
-    <ul
-      class="stack scroll"
-      aria-label="Tokens in {workbench.groupId}"
+    <div
+      class="tokens__list"
       data-scroll-region="catalogue"
+      bind:this={listElement}
       {@attach rovingFocus}
     >
-      {#each rows as row (row.path)}
-        <li class="stack__row" data-selected={isSelected(row) ? 'true' : undefined}>
-          {@render rowButton(row)}
-          <p class="stack__value">{@render valueText(row)}</p>
-          {#snippet fields()}
-            <dl>
-              <div>
-                <dt>Path</dt>
-                <dd><code>{row.path}</code></dd>
-              </div>
-              <div>
-                <dt>CSS property</dt>
-                <dd><code>{row.cssProperty}</code></dd>
-              </div>
-              <div>
-                <dt>Type</dt>
-                <dd>{row.type}</dd>
-              </div>
-              <div>
-                <dt>Context</dt>
-                <dd>{row.context}</dd>
-              </div>
-            </dl>
-          {/snippet}
-          {#if layout === 'mobile'}
-            <details>
-              <summary>Details</summary>
-              {@render fields()}
-            </details>
-          {:else}
-            {@render fields()}
-          {/if}
-        </li>
+      {#each sections as section (section.id)}
+        <section class="family" aria-labelledby={`token-family-${section.id}`}>
+          <h3 id={`token-family-${section.id}`}>{section.label}</h3>
+          <ul>
+            {#each section.rows as entry (entry.row.path)}
+              {@const row = entry.row}
+              {@const value = draftOf(row)}
+              <li>
+                <button
+                  type="button"
+                  class="row"
+                  data-token-row-button
+                  data-token-path={row.path}
+                  tabindex={row.path === tabStopPath ? 0 : -1}
+                  aria-current={row.path === workbench.selectedTokenPath ? 'true' : undefined}
+                  aria-label={`${row.name}${isChanged(row) ? ', changed' : ''}`}
+                  aria-describedby={`token-value-${row.path.replaceAll('.', '-')}`}
+                  onclick={() => choose(row)}
+                >
+                  <span class="row__name">
+                    {entry.label}
+                    {#if isChanged(row)}
+                      <span class="row__changed" aria-hidden="true"></span>
+                    {/if}
+                  </span>
+                  <span class="row__value" id={`token-value-${row.path.replaceAll('.', '-')}`}>
+                    {#if row.type === 'color'}
+                      <!--
+                        Only a literal color is drawn: a value that reads another property would
+                        resolve against this page's own tokens, not the theme's.
+                      -->
+                      <span
+                        class="row__swatch"
+                        style:--swatch={isLiteralColor(value) ? value : undefined}
+                        data-empty={isLiteralColor(value) ? undefined : 'true'}
+                        aria-hidden="true"
+                      ></span>
+                    {/if}
+                    <span class="row__text" data-testid="row-value">{value ?? '…'}</span>
+                    {#if isChanged(row) && shippedOf(row) !== undefined && shippedOf(row) !== value}
+                      <span class="sr-only">, shipped value {shippedOf(row)}</span>
+                    {/if}
+                  </span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </section>
       {/each}
-    </ul>
+    </div>
   {/if}
 </section>
 
 <style>
-  .catalogue {
+  .tokens {
     display: grid;
-    gap: 12px;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+  }
+  .tokens__controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+    border-block-end: 1px solid var(--cinder-border);
+  }
+  .tokens__controls > :global(*) {
     min-width: 0;
   }
-  h2 {
-    margin: 0;
-    font-size: var(--cinder-text-md);
-    font-weight: var(--cinder-font-semibold);
-  }
-  .filters {
+  .tokens__filters {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    align-items: center;
+    gap: 6px;
   }
-  .stack__value {
-    margin: 0 0 0 6px;
-    font-size: var(--cinder-text-sm);
-    font-family: var(--cinder-font-mono);
-  }
-  .count,
-  .empty {
-    margin: 0;
+  .tokens__count {
+    margin-inline-start: auto;
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
+    font-size: var(--cinder-text-xs);
+    white-space: nowrap;
   }
-  .scroll {
-    max-height: 22rem;
+  .tokens__empty {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 16px 12px;
+  }
+  /*
+   * The list positions its visually hidden text. Without a containing block of its own, each
+   * hidden span sat against the page, made the document taller than the screen, and let a
+   * scroll into view move the whole page and carry the app bar off the top.
+   */
+  .tokens__list {
+    position: relative;
+    min-height: 0;
     overflow: auto;
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
+    padding-block-end: 12px;
   }
-  .scroll:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+  /* A phone scrolls the page, not a box inside it. */
+  .tokens[data-layout='mobile'] .tokens__list {
+    overflow: visible;
   }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--cinder-text-sm);
+  /* There the preview strip is the sticky element, so family headings scroll with the list. */
+  .tokens[data-layout='mobile'] .family h3 {
+    position: static;
   }
-  th,
-  td {
-    padding: 6px 10px;
-    border-block-end: 1px solid var(--cinder-border-muted);
-    text-align: start;
-    vertical-align: top;
-    font-weight: inherit;
-  }
-  thead th {
+  .family h3 {
     position: sticky;
     inset-block-start: 0;
-    background: var(--cinder-surface-inset);
+    z-index: 1;
+    margin: 0;
+    padding: 10px 12px 4px;
+    background: var(--cinder-surface-raised);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-semibold);
   }
-  /* A selected row carries a start border and a weight as well as a fill. */
-  tr[data-selected='true'] > *:first-child {
-    box-shadow: inset 3px 0 0 var(--cinder-accent-solid);
-  }
-  tr[data-selected='true'] {
-    background: var(--cinder-surface-inset);
-  }
-  code {
-    font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-xs);
-    overflow-wrap: anywhere;
-  }
-  .muted {
-    color: var(--cinder-text-muted);
-  }
-  .stack {
+  .family ul {
     margin: 0;
-    padding: 0;
+    padding: 0 6px;
     list-style: none;
   }
-  .stack__row {
-    padding: 8px 12px;
-    border-block-end: 1px solid var(--cinder-border-muted);
-    overflow-wrap: anywhere;
-  }
-  .stack__row[data-selected='true'] {
-    background: var(--cinder-surface-inset);
-    box-shadow: inset 3px 0 0 var(--cinder-accent-solid);
-  }
-  dl {
-    display: grid;
-    gap: 4px;
-    margin: 8px 0 0;
-    font-size: var(--cinder-text-sm);
-  }
-  dl > div {
-    display: grid;
-    grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr);
-    gap: 8px;
-  }
-  dt {
-    color: var(--cinder-text-muted);
-  }
-  dd {
-    margin: 0;
-  }
-  summary {
-    cursor: pointer;
-    min-height: 1.5rem;
-  }
-  .row-button {
-    display: inline-flex;
+  .row {
+    display: flex;
     align-items: center;
-    gap: 4px;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
     min-height: 2rem;
-    padding: 2px 6px;
+    /* Room for the sticky family heading, so a row scrolled to the top is not hidden under it. */
+    scroll-margin-block-start: 2.5rem;
+    padding: 4px 8px;
     border: 0;
-    border-radius: var(--cinder-radius-sm);
+    border-radius: var(--cinder-radius-md);
     background: transparent;
     color: var(--cinder-text-default);
     font: inherit;
-    font-weight: var(--cinder-font-medium);
+    font-size: var(--cinder-text-sm);
     text-align: start;
     cursor: pointer;
   }
-  .row-button[aria-current='true'] {
-    font-weight: var(--cinder-font-bold);
+  @media (hover: hover) {
+    .row:hover {
+      background: var(--cinder-surface-hover);
+    }
   }
-  .row-button:focus-visible {
+  /* The selected row carries a start bar and a weight as well as a fill, so it never relies on color. */
+  .row[aria-current='true'] {
+    background: var(--cinder-surface-inset);
+    box-shadow: inset 3px 0 0 var(--cinder-accent-solid);
+    font-weight: var(--cinder-font-semibold);
+  }
+  .row:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+  .row__name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .row__changed {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cinder-accent-solid);
+  }
+  .row__value {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 55%;
+    color: var(--cinder-text-muted);
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-normal);
+  }
+  .row__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row__swatch {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--cinder-border);
+    border-radius: var(--cinder-radius-sm);
+    background:
+      linear-gradient(var(--swatch), var(--swatch)),
+      repeating-conic-gradient(var(--cinder-checker-tile) 0 25%, var(--cinder-checker-base) 0 50%) 0
+        0 / 6px 6px;
+  }
+  /* A derived color keeps the column aligned but draws nothing it cannot resolve. */
+  .row__swatch[data-empty='true'] {
+    border-style: dashed;
+    background: none;
   }
   .sr-only {
     position: absolute;
@@ -362,20 +510,13 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  @media (max-width: 479.98px) {
-    dl > div {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0;
-    }
-  }
   @media (forced-colors: active) {
-    .scroll:focus-visible {
+    .row:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 3px;
+      outline-offset: -2px;
     }
-    .row-button:focus-visible {
-      outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 3px;
+    .row[aria-current='true'] {
+      outline: 2px solid Highlight;
     }
   }
 </style>

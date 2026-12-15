@@ -37,12 +37,6 @@ export const SCALE_PRESETS: readonly { id: ScalePresetId; label: string; factor:
 
 const MAX_MULTIPLIER = 4;
 
-/** The scales a preset can adjust, with the label of the control group. */
-export const PRESET_SCALES: readonly { scale: string; label: string }[] = [
-  { scale: 'spacing', label: 'Spacing' },
-  { scale: 'radius', label: 'Radius' },
-];
-
 export const scaleMembers = (scale: string): readonly string[] =>
   AUTHORING_CATALOGUE.scales[scale] ?? [];
 

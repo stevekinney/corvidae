@@ -68,9 +68,9 @@
         {#each rows as row (`${row.path}@${row.context}`)}
           <tr data-role={row.role}>
             <th scope="row"><code>{row.path}</code></th>
-            <td>{row.context}</td>
-            <td><code>{row.before}</code></td>
-            <td><code>{row.after}</code></td>
+            <td data-label="Context">{row.context}</td>
+            <td data-label="Before"><code>{row.before}</code></td>
+            <td data-label="After"><code>{row.after}</code></td>
           </tr>
         {/each}
       </tbody>
@@ -101,9 +101,11 @@
           {#each proposal.measurements as row (row.pairingId)}
             <tr>
               <th scope="row">{row.description}</th>
-              <td>{ratio(row.before)}</td>
-              <td>{ratio(row.after)}</td>
-              <td>{row.required === null ? 'no threshold' : `${row.required}:1`}</td>
+              <td data-label="Before">{ratio(row.before)}</td>
+              <td data-label="After">{ratio(row.after)}</td>
+              <td data-label="Required"
+                >{row.required === null ? 'no threshold' : `${row.required}:1`}</td
+              >
             </tr>
           {/each}
         </tbody>
@@ -126,6 +128,7 @@
 
 <style>
   .proposal {
+    container: proposal / inline-size;
     display: grid;
     gap: 8px;
     min-width: 0;
@@ -182,6 +185,45 @@
     text-align: start;
     overflow-wrap: anywhere;
     vertical-align: top;
+  }
+  .proposal__table thead th {
+    white-space: nowrap;
+  }
+  /* In the checks drawer and on a phone, each row stacks as a labelled block instead of
+     squeezing four columns until words break ("Befo re"). */
+  @container proposal (max-width: 32rem) {
+    .proposal__table,
+    .proposal__table caption,
+    .proposal__table tbody,
+    .proposal__table tr,
+    .proposal__table th {
+      display: block;
+    }
+    .proposal__table td {
+      display: flex;
+      gap: 8px;
+    }
+    .proposal__table tr {
+      padding-block: 4px;
+      border-block-start: 1px solid var(--cinder-border-muted);
+    }
+    .proposal__table th,
+    .proposal__table td {
+      padding-block: 2px;
+      border-block-start: 0;
+    }
+    .proposal__table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .proposal__table td::before {
+      content: attr(data-label);
+      flex: 0 0 4.5rem;
+      color: var(--cinder-text-muted);
+    }
   }
   .proposal__actions {
     display: flex;

@@ -4,6 +4,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 import { buildThemeSources, evaluateThemeProperties } from '@lostgradient/cinder/tokens/runtime';
 import { setupHappyDom } from '@lostgradient/testing';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 
 import { cinderThemeBase } from './theme-builder-base.ts';
 import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
@@ -11,6 +12,7 @@ import { evaluator } from './theme-builder-test-support.ts';
 import { createEnvelope } from './theme-envelope.ts';
 import ThemePalettePanel from './theme-palette-panel.svelte';
 import {
+  anchoredFamily,
   applyPaletteState,
   buildPaletteProposal,
   PALETTE_FAMILY_OPTIONS,
@@ -59,8 +61,9 @@ const settle = async () => {
   await tick();
 };
 
-async function open() {
+async function open(start: ThemeWorkbenchState['paletteStart'] = null) {
   const workbench = new ThemeWorkbenchState();
+  if (start !== null) workbench.openPalette(start);
   const controller = new ThemeBuilderController({ workbench, evaluator, persistence: null });
   await controller.start();
   let closed = 0;
@@ -77,6 +80,23 @@ async function type(id: string, value: string): Promise<void> {
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await settle();
+}
+
+/** Wait for the contrast fit, which previews and applies nothing until it is done. */
+async function fitted(): Promise<void> {
+  await waitUntil(
+    () =>
+      target.querySelector('[data-testid="palette-fit"]')?.textContent?.includes('Fitted to') ===
+      true,
+    { message: 'the palette to be fitted to the contrast checks' },
+  );
+  await settle();
+}
+
+/** Type a seed and wait for its fitted proposal. */
+async function seedWith(value: string): Promise<void> {
+  await type('palette-seed', value);
+  await fitted();
 }
 
 async function toggle(id: string): Promise<void> {
@@ -104,6 +124,19 @@ describe('every family applies cleanly', () => {
 });
 
 describe('the Create palette panel', () => {
+  test("opened from a family's main color, it starts from that family and the typed color", async () => {
+    await open({ family: 'success', seed: '#0ea5e9' });
+    expect(target.querySelector<HTMLInputElement>('[id="palette-seed"]')!.value).toBe('#0ea5e9');
+    expect(target.querySelector('[data-testid="palette-roles-light"]')).not.toBeNull();
+    expect(target.textContent).toContain('success.solid');
+  });
+
+  test('only a family main color anchors a family', () => {
+    expect(anchoredFamily('accent.solid')).toBe('accent');
+    expect(anchoredFamily('accent.text')).toBeUndefined();
+    expect(anchoredFamily('space.0')).toBeUndefined();
+  });
+
   test('shows nothing until a seed is given, then both modes separately, labeled OKLCH', async () => {
     await open();
     expect(target.querySelector('[data-testid="palette-roles-light"]')).toBeNull();
@@ -115,7 +148,11 @@ describe('the Create palette panel', () => {
     expect(proposed('dark')).toHaveLength(2);
     expect(target.textContent).toContain('Original (oklch)');
     expect(target.textContent).toContain('Proposed (OKLCH)');
-    expect(target.textContent).toContain('does not check or assert accessibility');
+    // Apply waits for the fit to the contrast checks; then the roles it moved say so.
+    expect(button('Apply palette')!.disabled).toBe(true);
+    await fitted();
+    expect(button('Apply palette')!.disabled).toBe(false);
+    expect(target.textContent).toContain('Fitted to the contrast checks');
   });
 
   test('an invalid seed is reported on the field and proposes nothing', async () => {
@@ -127,7 +164,7 @@ describe('the Create palette panel', () => {
 
   test('Apply commits the selected modes as one undoable transaction, and undo restores it', async () => {
     const { controller, closed } = await open();
-    await type('palette-seed', '#0ea5e9');
+    await seedWith('#0ea5e9');
     await toggle('palette-apply-dark');
     expect(
       target.querySelector('[data-testid="palette-count"]')!.textContent?.replaceAll(/\s+/g, ' '),
@@ -139,6 +176,8 @@ describe('the Create palette panel', () => {
     expect(controller.draft!.envelope.overrides.dark).toEqual({});
     expect(Object.keys(controller.draft!.envelope.overrides.light)).toEqual(['accent']);
     expect(controller.announcement).toContain('Accessibility checks have not been run');
+    // Counted before the commit: afterwards every applied role already holds its value.
+    expect(controller.announcement).toContain('to 2 roles in light mode');
     expect(closed()).toBe(1);
     await controller.undo();
     expect(controller.draft!.envelope.overrides).toEqual(before);
@@ -146,10 +185,10 @@ describe('the Create palette panel', () => {
 
   test('locked roles are preserved and not written', async () => {
     const { controller } = await open();
-    await type('palette-seed', '#0ea5e9');
+    await seedWith('#0ea5e9');
     await toggle('palette-lock-light:accent.solid');
     // The lock is a committed, undoable transaction; the proposal rebuilds from its revision.
-    await settle();
+    await fitted();
     expect(controller.lockedPaths.has('accent.solid')).toBe(true);
     await press('Apply palette');
     expect(controller.draft!.envelope.locked).toEqual(['accent.solid']);
@@ -171,7 +210,7 @@ describe('the Create palette panel', () => {
         node: { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 0, 0] } },
       },
     });
-    await type('palette-seed', '#0ea5e9');
+    await seedWith('#0ea5e9');
     expect(target.textContent).toContain('Existing overrides');
     expect(target.textContent).toContain('Replace the existing override of accent.text');
     await press('Apply palette');
@@ -183,7 +222,7 @@ describe('the Create palette panel', () => {
 
   test('Cancel discards the proposal without touching the draft', async () => {
     const { controller, closed } = await open();
-    await type('palette-seed', '#0ea5e9');
+    await seedWith('#0ea5e9');
     await press('Cancel');
     expect(closed()).toBe(1);
     expect(controller.history!.entries).toHaveLength(0);
@@ -192,7 +231,7 @@ describe('the Create palette panel', () => {
 
   test('previews the proposal in the preview frame before Apply, and ends the preview on Cancel', async () => {
     const { workbench } = await open();
-    await type('palette-seed', '#0ea5e9');
+    await seedWith('#0ea5e9');
     await settle();
     expect(workbench.proposalPreview).toBe(true);
     await press('Cancel');
@@ -202,7 +241,7 @@ describe('the Create palette panel', () => {
 
   test('offers Components and Application previews', async () => {
     const { workbench } = await open();
-    await type('palette-seed', '#0ea5e9');
+    await seedWith('#0ea5e9');
     await press('Preview Application');
     expect(workbench.sceneId.startsWith('application/')).toBe(true);
     await press('Preview Components');

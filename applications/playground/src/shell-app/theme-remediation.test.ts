@@ -9,9 +9,11 @@ import { describe, expect, test } from 'bun:test';
 
 import { CONTRAST_PAIRINGS, type ContrastPairing } from '@lostgradient/cinder/tokens/runtime';
 
+import { reportFindings } from './theme-check-engine.ts';
 import { inOutputGamut, targetChannels, type OutputGamut } from './theme-chroma-grid.ts';
 import { createDraft } from './theme-draft.ts';
 import { proposeForFinding } from './theme-remediation-apply.ts';
+import { envelopeWith, reportForEnvelope } from './theme-remediation-check.ts';
 import {
   dimmedText,
   findFinding,
@@ -104,7 +106,7 @@ describe('determinism and pinned Culori fixtures', () => {
     expect(first.gamut).toBe('srgb');
     expect(first.algorithmVersion).toBe(REMEDIATION_ALGORITHM_VERSION);
     expect(REMEDIATION_ALGORITHM_VERSION).toBe(
-      'foreground-oklch-remediation/1+oklch-chroma-grid-101/1',
+      'foreground-oklch-remediation/2+oklch-chroma-grid-101/1',
     );
     const canvas = first.results.find((result) => result.pairingId === 'text:default:canvas');
     // The neutral status background still determines the candidate. The white light canvas of
@@ -161,12 +163,25 @@ describe('the lightness grid and tie-breaking', () => {
       }
     }
     const key = (value: number) => Math.round(Math.abs(value - original.l) * 1e9);
+    // The color first: the largest chroma step, then the smallest |ΔL|, then the lower lightness.
     const best = passing.toSorted(
-      (a, b) => key(a.l) - key(b.l) || b.step - a.step || a.l - b.l,
+      (a, b) => b.step - a.step || key(a.l) - key(b.l) || a.l - b.l,
     )[0]!;
     expect(result.candidate.l).toBe(Math.round(best.l * 1e5) / 1e5);
     expect(result.candidate.c).toBe(best.c);
     expect(result.chromaStep).toBe(best.step);
+  });
+
+  test('a fix keeps the color and moves its lightness instead of turning it gray', () => {
+    // Green accent text a palette proposed, on the light inset surface. A near-gray at almost
+    // the same lightness also passes, and the search once preferred it: the text lost its color.
+    const input = synthetic('oklch(0.54372 0.16 150)', { a: 'oklch(0.955 0.004 250)' }, [
+      pairing('a'),
+    ]);
+    const result = searchForeground(input);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.candidate.c).toBeGreaterThan(0.12);
+    expect(result.candidate.l).toBeLessThan(0.54372);
   });
 
   test('hue and alpha are preserved and the output is an OKLCH literal', () => {
@@ -299,6 +314,24 @@ describe('what a finding offers', () => {
     expect(ratio?.after).toBeGreaterThanOrEqual(4.5);
     expect(proposal.measurements.every((row) => row.status === 'pass')).toBe(true);
     expect(proposal.resolved).toBeGreaterThan(0);
+  });
+
+  test('the resolved count counts findings as the checks list shows them', async () => {
+    if (!proposed.ok) throw new Error(proposed.message);
+    // A contrast failure holds identically in all three motion settings: one item, not three.
+    const idsOf = async (envelope: typeof dimmedText, revision: number) => {
+      const { report } = await reportForEnvelope(memoEvaluator, envelope, revision);
+      return new Set(
+        reportFindings(report)
+          .filter((record) => record.severity !== null)
+          .map((record) => `${record.id}|${record.severity}`),
+      );
+    };
+    const before = await idsOf(dimmedText, 1);
+    const after = await idsOf(envelopeWith(dimmedText, proposed.proposal.state), 2);
+    const rawResolved = [...before].filter((id) => !after.has(id)).length;
+    expect(rawResolved).toBeGreaterThan(0);
+    expect(proposed.proposal.resolved * 3).toBe(rawResolved);
   });
 
   test('only the foreground in the selected color mode changes', () => {
