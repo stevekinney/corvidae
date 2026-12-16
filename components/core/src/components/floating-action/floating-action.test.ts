@@ -401,12 +401,6 @@ describe('FloatingAction — edge and touch size', () => {
     );
   });
 
-  test('a disabled action keeps an edge so it stays findable on a raised panel', () => {
-    expect(css).toMatch(
-      /\.cinder-floating-action:disabled,[^{]*\{[^}]*border-color:\s*var\(--cinder-border\)/s,
-    );
-  });
-
   test('the small size grows to the touch minimum on a coarse pointer', () => {
     expect(css).toMatch(
       /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-floating-action\[data-cinder-size='sm'\]\s*\{\s*min-block-size:\s*var\(--cinder-touch-target-min\)/,

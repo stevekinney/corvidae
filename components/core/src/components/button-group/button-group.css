@@ -48,6 +48,14 @@
     flex: 1 1 auto;
   }
 
+  /* A split button's open menu shows on its chevron half: the secondary face takes its pressed
+   fill while `aria-expanded` is true. The Button's own variant rule would otherwise win over the
+   Dropdown trigger's open fill and leave the open half looking like the closed one. */
+  .cinder-button-group
+    .cinder-dropdown-trigger.button-variant-secondary[aria-expanded='true']:not(:disabled) {
+    background: var(--cinder-surface-raised-pressed);
+  }
+
   /* Elevate the highlighted participant so its focus ring paints over adjacent
    buttons' borders and is never clipped. Kept in sync with the seam-suppression
    selectors below — every state that suppresses a seam (:hover, :active,
@@ -68,7 +76,9 @@
     content: '';
     position: absolute;
     z-index: 1;
-    background: var(--cinder-border-strong);
+    /* The seam is the same line as the group's outer edge (the button's own control border), not a
+       lighter one, so the divider does not read weaker than the edge it divides. */
+    background: var(--cinder-border-control);
     pointer-events: none;
   }
 

@@ -64,8 +64,6 @@
     pointer-events: none;
     background: var(--cinder-surface-inset);
     color: var(--cinder-text-disabled);
-    /* An edge keeps a disabled button findable: inset on a raised panel is a few percent apart. */
-    border-color: var(--cinder-border);
     box-shadow: none;
   }
 

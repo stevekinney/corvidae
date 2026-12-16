@@ -35,6 +35,8 @@ describe('a long Button label is bounded by its container', () => {
     expect(label.has('overflow')).toBe(false);
     expect(label.has('text-overflow')).toBe(false);
     expect(label.has('white-space')).toBe(false);
+    // The label can shrink to the capped button, or `break-word` never gets to break a long token.
+    expect(label.get('min-inline-size')).toBe('0');
   });
 
   test('a loading button keeps its words on one line inside the pinned width', () => {

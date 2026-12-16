@@ -148,7 +148,7 @@
     font-size: var(--cinder-button-font-size-xs);
     padding: var(--cinder-button-padding-y-xs) var(--cinder-button-padding-x-xs);
     min-height: var(--cinder-button-height-xs);
-    border-radius: var(--cinder-button-radius-xs);
+    border-radius: min(var(--cinder-button-radius-xs), var(--cinder-space-5));
   }
 
   .cinder-button.button-size-small {
@@ -157,7 +157,7 @@
     font-size: var(--cinder-button-font-size-sm);
     padding: var(--cinder-button-padding-y-sm) var(--cinder-button-padding-x-sm);
     min-height: var(--cinder-button-height-sm);
-    border-radius: var(--cinder-button-radius-sm);
+    border-radius: min(var(--cinder-button-radius-sm), var(--cinder-space-5));
   }
 
   .cinder-button.button-size-medium {
@@ -165,7 +165,9 @@
     font-size: var(--cinder-button-font-size-md);
     padding: var(--cinder-button-padding-y-md) var(--cinder-button-padding-x-md);
     min-height: var(--cinder-button-height-md);
-    border-radius: var(--cinder-button-radius-md);
+    /* The pill radius is capped at 20px. A single line is at most 40px tall, so every size is still
+       a full pill, but a label that wraps to three lines stays a rounded rectangle and not a blob. */
+    border-radius: min(var(--cinder-button-radius-md), var(--cinder-space-5));
   }
 
   .cinder-button.button-size-large {
@@ -173,7 +175,7 @@
     font-size: var(--cinder-button-font-size-lg);
     padding: var(--cinder-button-padding-y-lg) var(--cinder-button-padding-x-lg);
     min-height: var(--cinder-button-height-lg);
-    border-radius: var(--cinder-button-radius-lg);
+    border-radius: min(var(--cinder-button-radius-lg), var(--cinder-space-5));
   }
 
   /* An icon's glyph sits inside its box (Lucide's strokes start 2 units into 24), so the padding
@@ -330,6 +332,10 @@
   .cinder-button__label {
     display: block;
     text-wrap: balance;
+    /* A flex item never shrinks below its longest unbroken word by default, so a 30-character
+       token kept the label (and its `break-word`) wider than the capped button and spilled out of
+       it. Letting the label shrink to the button's width is what lets `break-word` break it. */
+    min-inline-size: 0;
   }
 
   /* While loading, the button script pins the resting width and the spinner joins the row. The

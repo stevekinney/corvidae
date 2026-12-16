@@ -287,7 +287,9 @@ describe('Button is a filled pill by default (COR-2312)', () => {
           readButtonSource(),
           `.cinder-button.button-size-${CONTROL_SIZE_NAMES[size]}`,
         ),
-      ).toContain(`border-radius: var(--cinder-button-radius-${size});`);
+      ).toContain(
+        `border-radius: min(var(--cinder-button-radius-${size}), var(--cinder-space-5));`,
+      );
     }
   });
 });
