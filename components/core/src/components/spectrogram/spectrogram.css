@@ -1,7 +1,13 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '../_internal/chart-state.css';
+@import '../table/table.css';
 @layer cinder.components {
   .cinder-spectrogram {
     display: grid;
+    /* `1fr` alone lets a wide child (the frame table) stretch the column past the container, and
+       the whole page scrolls sideways. `minmax(0, 1fr)` makes the column the container's width. */
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
     gap: var(--cinder-space-3);
     color: var(--_cinder-chart-foreground, currentColor);
     background: var(--_cinder-chart-background, transparent);
@@ -15,6 +21,7 @@
 
   .cinder-spectrogram__viewport {
     position: relative;
+    min-inline-size: 0;
   }
 
   .cinder-spectrogram svg {
@@ -31,15 +38,5 @@
   .cinder-spectrogram__tick-label {
     fill: var(--_cinder-chart-muted, currentColor);
     font-size: var(--cinder-text-xs);
-  }
-
-  .cinder-spectrogram__state {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    color: var(--_cinder-chart-muted, currentColor);
-    background: var(--_cinder-chart-background, transparent);
-    z-index: 1;
   }
 }

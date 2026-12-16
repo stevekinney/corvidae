@@ -169,6 +169,9 @@
   }
 
   .cinder-sparkbar__axis {
+    /* The same inset as the plot, so each end label's edge lines up with the baseline's edge and
+       the last label does not hang past the end of the line. */
+    margin-inline: 0.25rem;
     display: flex;
     justify-content: space-between;
     gap: 0.75rem;

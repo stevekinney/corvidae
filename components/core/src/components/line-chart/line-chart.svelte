@@ -21,6 +21,7 @@
   } from '../../_internal/chart/chart-focus-ring.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
+  import ChartState from '../_internal/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '../../utilities/class-names.ts';
   import type { LineChartProps } from './line-chart.types.ts';
@@ -70,6 +71,16 @@
     if (!rootElement) return;
     return interaction.observeResize(rootElement);
   });
+
+  // With more than one series, each line after the first is drawn dashed in a distinct pattern,
+  // so two series differ by more than hue (colour-blind readers, greyscale prints). A single
+  // series stays solid.
+  const SERIES_DASH_PATTERNS = [undefined, '7 4', '2 4'] as const;
+  function lineDash(seriesId: string): string | undefined {
+    if (series.length < 2) return undefined;
+    const index = series.findIndex((candidate) => candidate.id === seriesId);
+    return SERIES_DASH_PATTERNS[index % SERIES_DASH_PATTERNS.length];
+  }
 
   const model = $derived(
     createCartesianModel({
@@ -179,6 +190,7 @@
   style:--_cinder-chart-background={model.theme.background}
   aria-label={label}
   aria-describedby={descriptionId}
+  aria-busy={loading || undefined}
 >
   {#if description}
     <p id={descriptionId} class="cinder-line-chart__description">{description}</p>
@@ -205,13 +217,9 @@
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-line-chart__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading chart…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading chart…" content={loadingContent} />
     {:else if model.empty}
-      <div class="cinder-line-chart__state">
-        {#if empty}{@render empty()}{:else}No chart data{/if}
-      </div>
+      <ChartState kind="empty" message="No chart data" content={empty} />
     {/if}
     <svg
       viewBox={`0 0 ${interaction.measuredWidth} ${height}`}
@@ -292,6 +300,7 @@
                   class="cinder-line-chart__line"
                   d={item.path}
                   stroke={item.color}
+                  stroke-dasharray={lineDash(item.id)}
                   aria-hidden="true"
                   data-cinder-series={item.id}
                 />

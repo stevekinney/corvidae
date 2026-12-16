@@ -21,6 +21,7 @@
   } from '../../_internal/chart/chart-utilities.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
+  import ChartState from '../_internal/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '../../utilities/class-names.ts';
   import { layoutRadar, niceMaximum, polygonPoints, vertexPoint } from './radar-chart-geometry.ts';
@@ -152,7 +153,9 @@
         fraction,
         points: polygonPoints(axes.map((_axis, axisIndex) => at(axisIndex, fraction))),
         label: formatNumericValue(outerValue * fraction, undefined, undefined, { index: level }),
-        labelPoint: at(0, fraction),
+        // On the ring's edge midway between the first two spokes: no spoke or axis label runs
+        // through it, so a tick never sits under the first axis label.
+        labelPoint: at(0.5, fraction * Math.cos(Math.PI / count)),
       };
     });
 
@@ -196,6 +199,13 @@
   const keyboardEnabled = $derived(tooltip !== false && model.targets.length > 0);
   const legendShown = $derived(legendVisible(legendPosition, series.length) && series.length > 1);
   const showPlot = $derived(!loading && !model.empty);
+  // The plot takes only the height it needs in a narrow container; loading and empty states keep
+  // the full requested height so they do not jump when data arrives.
+  const viewportHeight = $derived(showPlot ? model.layout.height : height);
+  // Overlapping translucent fills turn muddy, so each extra series draws a fainter fill.
+  const fillOpacity = $derived(
+    model.polygons.length > 2 ? 0.08 : model.polygons.length > 1 ? 0.12 : 0.18,
+  );
 
   $effect(() => {
     interaction.clearStaleTargets(loading, model.empty, model.targets);
@@ -241,20 +251,16 @@
 
   <div
     class="cinder-radar-chart__viewport"
-    style:height="{height}px"
+    style:height="{viewportHeight}px"
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-radar-chart__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading chart…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading chart…" content={loadingContent} />
     {:else if model.empty}
-      <div class="cinder-radar-chart__state">
-        {#if empty}{@render empty()}{:else}No chart data{/if}
-      </div>
+      <ChartState kind="empty" message="No chart data" content={empty} />
     {/if}
     <svg
-      viewBox={`0 0 ${interaction.measuredWidth} ${height}`}
+      viewBox={`0 0 ${interaction.measuredWidth} ${viewportHeight}`}
       role={showPlot ? 'img' : undefined}
       aria-label={showPlot ? label : undefined}
       aria-describedby={showPlot ? descriptionId : undefined}
@@ -312,7 +318,7 @@
             <polygon
               class="cinder-radar-chart__area"
               points={polygon.points}
-              fill-opacity="0.18"
+              fill-opacity={fillOpacity}
               style:fill={polygon.color}
             />
             <polygon

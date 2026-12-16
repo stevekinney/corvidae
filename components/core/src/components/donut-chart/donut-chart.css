@@ -66,7 +66,9 @@
     fill: currentColor;
   }
   .cinder-donut-chart__label {
-    font-size: var(--cinder-text-xs);
+    /* The ring's 200-unit drawing is shown at 12rem, so a size in the drawing renders about 4%
+       smaller: the caption starts at text-sm to stay above 12px on screen. */
+    font-size: var(--cinder-text-sm);
     fill: var(--cinder-text-muted);
   }
   .cinder-donut-chart__legend {

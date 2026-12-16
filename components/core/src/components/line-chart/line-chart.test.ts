@@ -420,17 +420,20 @@ describe('LineChart', () => {
   });
 
   test('visible table follows formatted visible series state', async () => {
-    const { getByRole, queryByText } = render(LineChart, {
+    const { container, getByRole } = render(LineChart, {
       label: 'Monthly revenue',
       dataTableVisibility: 'visible',
       yAxis: { format: (value: string | number | Date) => `$${String(value)}` },
       series,
     });
+    // The value axis can also print a round tick that equals a cell, so read the table alone.
+    const tableCells = () =>
+      [...container.querySelectorAll('td')].map((cell) => cell.textContent?.trim());
 
-    expect(queryByText('$120')).toBeTruthy();
+    expect(tableCells()).toContain('$120');
     await fireEvent.click(getByRole('button', { name: 'Revenue' }));
-    expect(queryByText('$120')).toBeNull();
-    expect(queryByText('$40')).toBeTruthy();
+    expect(tableCells()).not.toContain('$120');
+    expect(tableCells()).toContain('$40');
   });
 
   test('renders formatted axis tick labels', () => {

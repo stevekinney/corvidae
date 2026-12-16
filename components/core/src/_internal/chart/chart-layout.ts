@@ -156,6 +156,25 @@ export function createHorizontalCategoryLabelLayout(
   };
 }
 
+/** Estimated width of one glyph of an axis label, in pixels (the `xs` size at 0.6 em). */
+const ESTIMATED_AXIS_GLYPH_WIDTH = 7.2;
+/** Least clear space kept between two neighbouring axis labels, in pixels. */
+const MINIMUM_AXIS_LABEL_GAP = 12;
+
+/**
+ * The stride that keeps every shown axis label clear of its neighbours: `1` shows every label,
+ * `2` every second one, and so on. `count` evenly spaced labels share `availableWidth`, so a
+ * narrow chart or long labels thin the axis out instead of printing them edge to edge.
+ */
+export function axisLabelStride(labels: readonly string[], availableWidth: number): number {
+  if (labels.length <= 1) return 1;
+  let widest = 0;
+  for (const label of labels) widest = Math.max(widest, label.length);
+  const slotWidth = Math.max(1, availableWidth) / labels.length;
+  const needed = widest * ESTIMATED_AXIS_GLYPH_WIDTH + MINIMUM_AXIS_LABEL_GAP;
+  return Math.max(1, Math.ceil(needed / slotWidth));
+}
+
 export function observeChartFontLoading(onFontsChanged: () => void): () => void {
   if (typeof document === 'undefined' || !document.fonts) return () => {};
   let active = true;

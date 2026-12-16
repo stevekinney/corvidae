@@ -21,4 +21,10 @@
   ];
 </script>
 
-<LineChart label="Monthly recurring revenue" {series} tooltip dataTableVisibility="visible" />
+<LineChart
+  label="Monthly recurring revenue"
+  {series}
+  yAxis={{ label: 'Revenue (USD thousands)' }}
+  tooltip
+  dataTableVisibility="visible"
+/>

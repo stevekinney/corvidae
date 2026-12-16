@@ -22,6 +22,7 @@
   } from '../../_internal/chart/chart-focus-ring.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
+  import ChartState from '../_internal/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '../../utilities/class-names.ts';
   import type { AreaChartProps } from './area-chart.types.ts';
@@ -83,6 +84,9 @@
       xAxis,
       yAxis,
       stackedArea: mode === 'stacked',
+      // An area runs edge to edge: it spans the whole axis instead of starting and stopping
+      // half a step in, which would misstate the range it covers.
+      pointPadding: 0,
       theme,
       measureText,
       measurementElement: rootElement,
@@ -182,6 +186,7 @@
   style:--_cinder-chart-background={model.theme.background}
   aria-label={label}
   aria-describedby={descriptionId}
+  aria-busy={loading || undefined}
   data-cinder-mode={mode}
 >
   {#if description}<p id={descriptionId} class="cinder-area-chart__description">
@@ -206,13 +211,9 @@
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-area-chart__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading chart…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading chart…" content={loadingContent} />
     {:else if model.empty}
-      <div class="cinder-area-chart__state">
-        {#if empty}{@render empty()}{:else}No chart data{/if}
-      </div>
+      <ChartState kind="empty" message="No chart data" content={empty} />
     {/if}
     <svg
       viewBox={`0 0 ${interaction.measuredWidth} ${height}`}
@@ -253,7 +254,7 @@
               transform="rotate(-90)">{yAxis.label}</text
             >
           {/if}
-          {#each model.xTicks as tick (tick.label)}
+          {#each model.xTicks as tick, tickIndex (tick.label)}
             <text
               class="cinder-area-chart__tick-label"
               x={tick.x}
@@ -261,7 +262,11 @@
               transform={xAxis?.tickLabelRotation
                 ? `rotate(${xAxis.tickLabelRotation} ${tick.x} ${model.geometry.plotHeight + 20})`
                 : undefined}
-              text-anchor="middle">{tick.label}</text
+              text-anchor={tickIndex === 0 && model.xTicks.length > 1
+                ? 'start'
+                : tickIndex === model.xTicks.length - 1 && model.xTicks.length > 1
+                  ? 'end'
+                  : 'middle'}>{tick.label}</text
             >
           {/each}
           {#if xAxis?.label}

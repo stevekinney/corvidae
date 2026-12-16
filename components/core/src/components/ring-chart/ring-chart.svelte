@@ -190,7 +190,11 @@
                 ></span>
                 <span>{ring.item.label}</span>
               </span>
-              <span>{ring.valueText}</span>
+              <span class="cinder-ring-chart__legend-value"
+                >{ring.valueText}<span class="cinder-ring-chart__legend-of"
+                  >{` of ${ring.maxText}`}</span
+                ></span
+              >
             </li>
           {/each}
         </ul>

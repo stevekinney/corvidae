@@ -1,5 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../table/table.css';
+@import '../_internal/chart-data-table.css';
+@import '../_internal/chart-state.css';
 @layer cinder.components {
   .cinder-matrix-chart {
     display: grid;
@@ -26,8 +27,9 @@
 
   .cinder-matrix-chart__cell {
     rx: 2;
-    stroke: var(--_cinder-chart-grid, currentColor);
-    stroke-width: 1.5;
+    /* A faint gap between cells, not a solid ink outline that outweighs the fills. */
+    stroke: color-mix(in oklch, var(--_cinder-chart-grid, currentColor), transparent 70%);
+    stroke-width: 1;
   }
 
   /* A cell with no value is the page canvas inside a hairline, so it never reads as the lowest
@@ -53,15 +55,5 @@
   .cinder-matrix-chart__tick-label {
     fill: var(--_cinder-chart-muted, currentColor);
     font-size: var(--cinder-text-xs);
-  }
-
-  .cinder-matrix-chart__state {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    color: var(--_cinder-chart-muted, currentColor);
-    background: var(--_cinder-chart-background, transparent);
-    z-index: 1;
   }
 }

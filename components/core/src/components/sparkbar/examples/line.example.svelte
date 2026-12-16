@@ -8,7 +8,7 @@
   import { Sparkbar } from '@lostgradient/cinder';
 </script>
 
-<div style="max-width: 22rem;">
+<div style="max-width: 28rem;">
   <Sparkbar
     points={[1.4, 1.42, 1.45, 1.49, 1.53, 1.57, 1.6, 1.62]}
     label="Storage use over the last 24 hours, rising to 1.6 GB"

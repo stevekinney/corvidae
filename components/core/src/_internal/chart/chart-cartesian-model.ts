@@ -22,10 +22,10 @@ import {
 } from './chart-model-utilities.ts';
 import {
   createLinearScale,
+  createNiceTicks,
   createNumericDomain,
   createPaddedDomain,
   createPointScale,
-  createTicks,
   type BandlikeScale,
   type LinearScale,
 } from './chart-scale.ts';
@@ -45,6 +45,8 @@ export function createCartesianModel(options: {
   measureText?: boolean | undefined;
   measurementElement?: Element | undefined;
   measurementVersion?: number | undefined;
+  /** Padding before the first and after the last point, in steps. Area charts run edge to edge with 0. */
+  pointPadding?: number | undefined;
 }): CartesianChartModel {
   const {
     componentId,
@@ -59,6 +61,7 @@ export function createCartesianModel(options: {
     measureText = false,
     measurementElement,
     measurementVersion = 0,
+    pointPadding = 0.5,
   } = options;
   assertUniqueSeriesIds(componentId, series);
   assertValidChartNumber(componentId, 'invalid-height', height, 'height');
@@ -84,11 +87,14 @@ export function createCartesianModel(options: {
     hiddenSeriesIds,
     stackedArea,
   );
-  const [yMinimum, yMaximum] = createPaddedDomain(domainValues);
+  const { domain: niceYDomain, ticks: yTicks } = createNiceTicks(
+    createPaddedDomain(domainValues),
+    yAxis?.tickCount ?? 5,
+  );
+  const [yMinimum, yMaximum] = niceYDomain;
   const tickCount =
     xAxis?.tickCount ?? Math.min(sortedXValues.length, DEFAULT_MAXIMUM_X_TICK_COUNT);
   const preliminaryXTicks = buildXAxisTicks(sortedXValues, tickCount, xAxis, () => 0);
-  const yTicks = createTicks([yMinimum, yMaximum], yAxis?.tickCount ?? 5);
   geometry = createChartGeometry(width, height, {
     xTickLabels: preliminaryXTicks.map((tick) => tick.label),
     yTickLabels: yTicks.map((tick, index) => formatNumericValue(tick, yAxis, undefined, { index })),
@@ -99,7 +105,12 @@ export function createCartesianModel(options: {
     measurementVersion,
   });
 
-  const { scaleX, yScale } = createCartesianScales(sortedXValues, geometry, [yMinimum, yMaximum]);
+  const { scaleX, yScale } = createCartesianScales(
+    sortedXValues,
+    geometry,
+    [yMinimum, yMaximum],
+    pointPadding,
+  );
 
   // Build x-axis ticks placed at their true scaled positions so labels and
   // points line up for numeric and date domains.
@@ -229,13 +240,14 @@ function createCartesianScales(
   sortedXValues: NormalizedXValue[],
   geometry: ChartGeometry,
   yDomain: [number, number],
+  pointPadding: number,
 ) {
   const xStringScale: BandlikeScale | undefined =
     sortedXValues[0]?.kind === 'string'
       ? createPointScale(
           sortedXValues.map((value) => value.key),
           [0, geometry.plotWidth],
-          0.5,
+          pointPadding,
         )
       : undefined;
   const xNumericScale: LinearScale | undefined =

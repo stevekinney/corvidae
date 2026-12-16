@@ -39,25 +39,55 @@
     align-items: center;
     justify-content: center;
     gap: var(--cinder-space-1-5);
+    /* Above the anchor, so the pill's own border runs unbroken across the join and the tail reads
+       as coming out from under it. */
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
     min-block-size: 2rem;
     min-inline-size: 2rem;
+    /* A long name or a larger text size never pushes the pill past this; the label ellipsizes and
+       the button's accessible name still carries the whole text. */
+    max-inline-size: 16rem;
     padding-inline: var(--cinder-space-3);
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     background: var(--_cinder-map-marker-fill);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 
-  /* The anchor is a 10px square turned 45 degrees; its lower corner is the point on the map. */
+  .cinder-map-marker__label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The anchor is a 12px square turned 45 degrees, centred on the pill's lower edge, so half of it
+     sits behind the pill and its lower corner, about 8px below, is the point on the map. The same
+     border colour and fill as the pill, in every state, keep the two drawn as one shape. */
   .cinder-map-marker__anchor {
-    inline-size: 10px;
-    block-size: 10px;
+    flex: none;
+    inline-size: 12px;
+    block-size: 12px;
     margin-block-start: -6px;
-    border-block-end: 1px solid var(--cinder-border-control);
-    border-inline-end: 1px solid var(--cinder-border-control);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-control);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-control);
     background: var(--_cinder-map-marker-fill);
-    transform: translateY(-1px) rotate(45deg);
+    transform: rotate(45deg);
+  }
+
+  /* The marker answers the pointer: it lifts on hover and presses in while held. */
+  .cinder-map-marker:hover:not([data-state='selected']) {
+    transform: translateY(-1px);
+  }
+
+  .cinder-map-marker:hover > .cinder-map-marker__body {
+    box-shadow: var(--cinder-shadow-sm);
+  }
+
+  .cinder-map-marker:active:not([data-state='selected']) {
+    transform: scale(0.96);
   }
 
   .cinder-map-marker__icon {

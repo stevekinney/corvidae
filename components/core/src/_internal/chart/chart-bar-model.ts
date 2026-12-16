@@ -19,7 +19,11 @@ import {
   resolveChartTheme,
   type BarChartModel,
 } from './chart-model-utilities.ts';
-import { createPaddedDomain, createStackedBarDomainValues, createTicks } from './chart-scale.ts';
+import {
+  createNiceTicks,
+  createPaddedDomain,
+  createStackedBarDomainValues,
+} from './chart-scale.ts';
 
 type BarModelOptions = {
   data: BarChartDatum[];
@@ -162,12 +166,14 @@ function createBarAxes(options: BarAxisOptions, normalized: ReturnType<typeof no
         })
       : undefined;
   // Only visible series contribute to the value domain.
-  const valueDomain = createPaddedDomain(
-    mode === 'stacked'
-      ? createStackedBarDomainValues(datumByKey, categories, visibleSeries)
-      : visibleValues,
+  const { domain: valueDomain, ticks: valueTicks } = createNiceTicks(
+    createPaddedDomain(
+      mode === 'stacked'
+        ? createStackedBarDomainValues(datumByKey, categories, visibleSeries)
+        : visibleValues,
+    ),
+    valueAxis?.tickCount ?? 5,
   );
-  const valueTicks = createTicks(valueDomain, valueAxis?.tickCount ?? 5);
   const valueTickLabels = valueTicks.map((tick, index) =>
     formatNumericValue(tick, valueAxis, undefined, { index }),
   );

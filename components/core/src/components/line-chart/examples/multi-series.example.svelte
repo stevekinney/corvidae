@@ -28,4 +28,9 @@
   ];
 </script>
 
-<LineChart label="Activation funnel" {series} />
+<LineChart
+  label="Activation funnel"
+  {series}
+  xAxis={{ label: 'Week' }}
+  yAxis={{ label: 'People' }}
+/>

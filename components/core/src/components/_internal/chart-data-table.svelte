@@ -22,13 +22,27 @@
     visibilityClass?: string | undefined;
     describedBy?: string | undefined;
   } = $props();
+
+  // A visually hidden table has nothing to scroll to, so its scroll box must not be a
+  // zero-size keyboard tab stop. A visible one keeps its focusable scroll region.
+  const visuallyHidden = $derived(visibilityClass !== undefined);
+  // The last column is the measured value, so it reads right-aligned next to its figures.
+  const lastColumn = $derived(headers.length - 1);
 </script>
 
-<TableRoot {caption} class={classNames(visibilityClass)} aria-describedby={describedBy}>
+<TableRoot
+  {caption}
+  class={classNames(visibilityClass)}
+  aria-describedby={describedBy}
+  scrollable={!visuallyHidden}
+  scrollContainerProps={{ class: 'cinder-chart-data-table' }}
+>
   <TableHeader>
     <TableRow>
       {#each headers as header, index (index)}
-        <TableHeaderCell label={header}>{header}</TableHeaderCell>
+        <TableHeaderCell label={header} align={index === lastColumn ? 'right' : 'left'}
+          >{header}</TableHeaderCell
+        >
       {/each}
     </TableRow>
   </TableHeader>
@@ -37,7 +51,7 @@
       <TableRow>
         <TableCell as="th">{row.header}</TableCell>
         {#each row.cells as cell, index (index)}
-          <TableCell>{cell}</TableCell>
+          <TableCell align={index + 1 === lastColumn ? 'right' : 'left'}>{cell}</TableCell>
         {/each}
       </TableRow>
     {/each}

@@ -48,11 +48,24 @@ describe('MapMarker', () => {
     expect(container.querySelector('.cinder-sr-only')).toBeNull();
   });
 
-  test('stylesheet keeps a 44px target and a 10px anchor, and selected has a ring', () => {
+  test('stylesheet keeps a 44px target and a 12px anchor, and selected has a ring', () => {
     const css = readFileSync(new URL('./map-marker.css', import.meta.url), 'utf8');
     expect(css).toMatch(/min-block-size: 44px/);
     expect(css).toMatch(/min-inline-size: 44px/);
-    expect(css).toMatch(/\.cinder-map-marker__anchor \{[^}]*inline-size: 10px/);
+    expect(css).toMatch(/\.cinder-map-marker__anchor \{[^}]*inline-size: 12px/);
     expect(css).toMatch(/data-state='selected'\] > \.cinder-map-marker__body \{[^}]*ring-color/);
+  });
+
+  test('stylesheet draws the pill over the tail and caps a long label with an ellipsis', () => {
+    const css = readFileSync(new URL('./map-marker.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.cinder-map-marker__body \{[^}]*z-index: 1/);
+    expect(css).toMatch(/\.cinder-map-marker__body \{[^}]*max-inline-size: 16rem/);
+    expect(css).toMatch(/\.cinder-map-marker__label \{[^}]*text-overflow: ellipsis/);
+  });
+
+  test('stylesheet answers hover and press', () => {
+    const css = readFileSync(new URL('./map-marker.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.cinder-map-marker:hover/);
+    expect(css).toMatch(/\.cinder-map-marker:active/);
   });
 });
