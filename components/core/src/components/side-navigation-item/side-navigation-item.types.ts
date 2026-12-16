@@ -4,6 +4,7 @@ import type {
   NavigationItemElementExtra,
   NavigationItemSharedHtmlAttributes,
 } from '../navigation-item/navigation-item.types.ts';
+import type { StatusDotStatus } from '../status-dot/status-dot.types.ts';
 
 /**
  * Props for the SideNavigationItem component.

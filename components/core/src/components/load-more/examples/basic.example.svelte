@@ -36,4 +36,8 @@
   {/each}
 </ul>
 
-<LoadMore onLoadMore={fetchNext} bind:loading bind:hasMore maxRetries={autoLoad ? undefined : 0} />
+{#if autoLoad}
+  <LoadMore onLoadMore={fetchNext} bind:loading bind:hasMore />
+{:else}
+  <LoadMore onLoadMore={fetchNext} bind:loading bind:hasMore maxRetries={0} />
+{/if}
