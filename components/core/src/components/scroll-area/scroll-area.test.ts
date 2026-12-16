@@ -265,7 +265,6 @@ describe('ScrollArea scrollFadeVisible', () => {
   });
 });
 
-
 describe('ScrollArea attribute precedence', () => {
   test('consumer-supplied role via rest props does not override the component-derived role', () => {
     // `role` is Omitted from ScrollAreaProps, so we cast to `any` to simulate
