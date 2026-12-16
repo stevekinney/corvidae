@@ -147,7 +147,9 @@
     color: var(--cinder-text-muted);
   }
 
-  .cinder-job-listing__chevron:dir(rtl) {
+  .cinder-job-listing__chevron:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     transform: scaleX(-1);
   }
 }
