@@ -228,6 +228,13 @@
           {/each}
         </div>
       </div>
+      {#if rows.some((row) => row.field.required)}
+        <!-- The key to the dot. Each dot already says Required to a screen reader. -->
+        <p class="cinder-schema-view__legend" aria-hidden="true">
+          <span class="cinder-schema-view__legend-dot"></span>
+          Required
+        </p>
+      {/if}
       {#if caption}
         <p class="cinder-schema-view__caption">{caption}</p>
       {/if}

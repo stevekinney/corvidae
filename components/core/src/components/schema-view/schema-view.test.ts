@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
@@ -342,7 +343,7 @@ describe('SchemaView', () => {
     );
   });
 
-  test('a long label truncates to one line with the full label as its tooltip, dot after it', () => {
+  test('a long label wraps rather than truncating, keeps the full label as its tooltip, and the dot stays after it', () => {
     const { container } = render(SchemaView, { schema: longValuesSchema });
     const field = requiredInstance(
       container.querySelector('.cinder-schema-view__field'),
@@ -351,8 +352,24 @@ describe('SchemaView', () => {
     const label = requiredInstance(field.querySelector('.cinder-schema-view__label'), HTMLElement);
     expect(label.title).toBe(label.textContent);
     expect(label.textContent?.length).toBeGreaterThan(40);
-    // The dot is a sibling after the label, so truncating the label never removes it.
+    // The dot is a sibling after the label, so a long label never removes it.
     expect(label.nextElementSibling?.getAttribute('aria-label')).toBe('Required');
+    const css = readFileSync(new URL('./schema-view.css', import.meta.url), 'utf8');
+    const labelRule = /\.cinder-schema-view__label\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    expect(labelRule).toContain('overflow-wrap: anywhere');
+    expect(labelRule).not.toContain('text-overflow');
+  });
+
+  test('the table carries a key to the required dot, and a table with no required field has none', () => {
+    const { container } = render(SchemaView, { schema: longValuesSchema });
+    expect(container.querySelector('.cinder-schema-view__legend')?.textContent?.trim()).toBe(
+      'Required',
+    );
+    cleanup();
+    const optional = render(SchemaView, {
+      schema: { type: 'object', properties: { note: { type: 'string' } } },
+    });
+    expect(optional.container.querySelector('.cinder-schema-view__legend')).toBeNull();
   });
 
   test('a value with no spaces is the cell’s text, which the stylesheet lets break anywhere', async () => {
@@ -365,8 +382,10 @@ describe('SchemaView', () => {
     const cell = /\.cinder-schema-view__cell\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
     expect(cell).toContain('overflow-wrap: anywhere');
     const grid = /\.cinder-schema-view__grid\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
-    // Every track may shrink to nothing, so no cell can widen the grid past its frame.
-    expect(grid).not.toMatch(/minmax\((?!0,)/);
+    // Only the Field column has a floor (8rem, far below the 30rem the table restacks at); every
+    // other track may shrink to nothing, so no cell can widen the grid past its frame.
+    expect(grid).toContain('minmax(8rem, 1.2fr)');
+    expect(grid).not.toMatch(/minmax\((?!0,|8rem,)/);
   });
 
   test('restacks the columns on a narrow view by its own width, not the viewport', async () => {
