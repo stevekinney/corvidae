@@ -2,6 +2,9 @@
 @layer cinder.components {
   .cinder-permission-matrix {
     display: grid;
+    /* One track that may shrink below its content, so the wide table scrolls inside its own frame
+       and never stretches the figure (and the page) to the table's width. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-3);
     color: var(--cinder-text-default);
   }
@@ -19,6 +22,7 @@
 
   .cinder-permission-matrix__viewport {
     position: relative;
+    min-inline-size: 0;
     min-block-size: 8rem;
   }
 
@@ -48,7 +52,10 @@
       inset -1rem 0 1rem -1rem var(--cinder-scroll-shadow-color);
   }
 
+  /* The table fills its frame, so a wide frame has no empty band beside the last column, and it is
+     never narrower than its content, so a narrow one scrolls. */
   .cinder-permission-matrix__table {
+    inline-size: 100%;
     min-inline-size: max-content;
     border-collapse: separate;
     border-spacing: 0;
