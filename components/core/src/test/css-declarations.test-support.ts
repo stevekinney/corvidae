@@ -4,26 +4,46 @@
  * asserting the declaration in the CSS source.
  */
 import { readFileSync } from 'node:fs';
-import { parse } from 'postcss';
+import { parse, type Rule } from 'postcss';
 
-/** The declarations of every rule with exactly this selector, merged in source order. */
+/** Whether a rule sits inside a conditional at-rule (`@container`, `@media`, `@supports`). */
+function isConditional(rule: Rule): boolean {
+  for (let parent = rule.parent; parent; parent = parent.parent) {
+    if (
+      parent.type === 'atrule' &&
+      ['container', 'media', 'supports'].includes((parent as { name: string }).name)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function matches(rule: Rule, selector: string): boolean {
+  return rule.selectors.map((candidate) => candidate.trim()).includes(selector);
+}
+
+/**
+ * The declarations of every unconditional rule with exactly this selector, merged in source order.
+ * A rule inside `@container`, `@media` or `@supports` is not included: those apply only under a
+ * condition, so they do not describe the element's default.
+ */
 export function declarationsFor(stylesheetUrl: URL, selector: string): Map<string, string> {
   const declarations = new Map<string, string>();
   parse(readFileSync(stylesheetUrl, 'utf8')).walkRules((rule) => {
-    if (rule.selectors.map((candidate) => candidate.trim()).includes(selector)) {
-      rule.walkDecls((declaration) => {
-        declarations.set(declaration.prop, declaration.value);
-      });
-    }
+    if (isConditional(rule) || !matches(rule, selector)) return;
+    rule.walkDecls((declaration) => {
+      declarations.set(declaration.prop, declaration.value);
+    });
   });
   return declarations;
 }
 
-/** Whether the stylesheet has a rule with exactly this selector. */
+/** Whether the stylesheet has an unconditional rule with exactly this selector. */
 export function hasRule(stylesheetUrl: URL, selector: string): boolean {
   let found = false;
   parse(readFileSync(stylesheetUrl, 'utf8')).walkRules((rule) => {
-    if (rule.selectors.map((candidate) => candidate.trim()).includes(selector)) found = true;
+    if (!isConditional(rule) && matches(rule, selector)) found = true;
   });
   return found;
 }

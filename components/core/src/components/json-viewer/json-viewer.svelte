@@ -106,16 +106,16 @@
       <p>
         This value can't be serialized as JSON (it may contain a circular reference or a BigInt).
       </p>
-      <p>Pass a plain JSON-serializable value, or use the consumer's download or copy action.</p>
+      <p>Pass a plain JSON-serializable value.</p>
     </div>
   {:else if tooLarge}
+    <!-- The viewer offers no action of its own, so the message says only what is true. -->
     <div class="cinder-json-viewer__fallback" role="status">
       <p>
-        Payload too large to render (~{formatBytes(serialized.ok ? serialized.size : 0)}; cap is {formatBytes(
+        Payload too large to display (~{formatBytes(serialized.ok ? serialized.size : 0)}; cap is {formatBytes(
           maxBytes,
         )}).
       </p>
-      <p>Use the consumer's download or copy action to inspect the raw JSON.</p>
     </div>
   {:else}
     <div role="tree" aria-label="JSON tree" tabindex="-1" onkeydown={handleTreeKeydown}>
