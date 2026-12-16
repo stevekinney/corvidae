@@ -9,6 +9,7 @@
   let street = $state('');
   let city = $state('');
   let postalCode = $state('');
+  let country = $state('');
 </script>
 
 <FormSection
@@ -30,6 +31,14 @@
       placeholder="12345"
       inputmode="numeric"
       autocomplete="postal-code"
+    />
+  </FormField>
+  <FormField id="country" label="Country">
+    <Input
+      id="country"
+      bind:value={country}
+      placeholder="United States"
+      autocomplete="country-name"
     />
   </FormField>
 </FormSection>

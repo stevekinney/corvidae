@@ -20,7 +20,9 @@
   .cinder-form-section__heading,
   .cinder-form-section__legend {
     display: block;
-    font-size: var(--cinder-text-sm);
+    /* One step above the field labels beneath it (text-xs), so a section reads as a heading and
+       not as one more run of equal-weight text. */
+    font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);
