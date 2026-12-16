@@ -14,6 +14,12 @@
       "title": "Filled appearance",
       "description": "NumberInput passes the shared Input appearance to its grouped text field and steppers.",
       "code": "<script lang=\"ts\">\n  import { NumberInput } from '@lostgradient/cinder';\n</script>\n\n<NumberInput id=\"retention\" label=\"Keep for\" value={30} adornment=\"days\" appearance=\"filled\" />\n"
+    },
+    {
+      "id": "states",
+      "title": "Limits, disabled and invalid",
+      "description": "At its minimum the decrease stepper is disabled, a disabled field disables both steppers, and an error is stated under the field.",
+      "code": "<script lang=\"ts\">\n  import { NumberInput } from '@lostgradient/cinder';\n\n  let atMinimum = $state<number | null>(1);\n  let invalid = $state<number | null>(120);\n</script>\n\n<div style=\"display: grid; gap: 1.5rem; max-inline-size: 20rem;\">\n  <NumberInput\n    id=\"minimum\"\n    label=\"Seats (at the minimum)\"\n    description=\"At least 1 seat.\"\n    value={atMinimum}\n    min={1}\n    max={99}\n    onValueChange={(next) => (atMinimum = next)}\n  />\n  <NumberInput id=\"disabled\" label=\"Seats (disabled)\" value={5} min={1} max={99} disabled />\n  <NumberInput\n    id=\"invalid\"\n    label=\"Seats (invalid)\"\n    value={invalid}\n    min={1}\n    max={99}\n    error=\"Enter a number from 1 to 99.\"\n    onValueChange={(next) => (invalid = next)}\n  />\n</div>\n"
     }
   ]
 }

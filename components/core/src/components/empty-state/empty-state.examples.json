@@ -31,7 +31,7 @@
       "id": "full-page",
       "title": "A full-page recovery",
       "description": "A whole route or dialog body uses page placement to centre its message and quiet recovery actions.",
-      "code": "<EmptyState\n  placement=\"page\"\n  kind=\"not-found\"\n  title=\"This run doesn’t exist\"\n  description=\"It may have been deleted. The address might also be mistyped.\"\n  actions={[\n    { label: 'Back to runs', href: '/runs', variant: 'secondary' },\n    { label: 'Search everything', variant: 'secondary' },\n  ]}\n/>\n"
+      "code": "<script lang=\"ts\">\n  import { EmptyState } from '@lostgradient/cinder';\n</script>\n\n<EmptyState\n  placement=\"page\"\n  kind=\"not-found\"\n  title=\"This run doesn’t exist\"\n  description=\"It may have been deleted. The address might also be mistyped.\"\n  actions={[\n    { label: 'Back to runs', href: '/runs', variant: 'secondary' },\n    { label: 'Search everything', variant: 'secondary' },\n  ]}\n/>\n"
     },
     {
       "id": "details",

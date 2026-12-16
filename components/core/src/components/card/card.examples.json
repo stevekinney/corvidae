@@ -104,6 +104,18 @@
       "title": "An optional media slot",
       "description": "A media snippet fills a box at a set aspect ratio above the header. A card without media draws no placeholder and reserves no space.",
       "code": "<script lang=\"ts\">\n  import { Card } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: grid; gap: 1rem; max-inline-size: 28rem;\">\n  <Card title=\"The Rooftop\" description=\"Half-price wells until 8:00 pm\" mediaAspectRatio=\"3 / 2\">\n    {#snippet media()}\n      <svg\n        viewBox=\"0 0 600 400\"\n        role=\"img\"\n        aria-label=\"The rooftop terrace at dusk\"\n        preserveAspectRatio=\"xMidYMid slice\"\n      >\n        <rect width=\"600\" height=\"400\" fill=\"currentColor\" opacity=\"0.15\" />\n        <circle cx=\"440\" cy=\"130\" r=\"48\" fill=\"currentColor\" opacity=\"0.4\" />\n      </svg>\n    {/snippet}\n    Open until midnight.\n  </Card>\n  <Card title=\"The Pier\" description=\"No photo yet\">Cards without media draw no placeholder.</Card>\n</div>\n"
+    },
+    {
+      "id": "muted-header",
+      "title": "Card with a muted header",
+      "description": "headerTone=\"muted\" draws the header as an inset band over the rows beneath it.",
+      "code": "<script lang=\"ts\">\n  import { Card } from '@lostgradient/cinder';\n</script>\n\n<Card title=\"Needs attention\" headingLevel={2} headerTone=\"muted\" headerDivider padding=\"none\">\n  <p style=\"margin: 0; padding: var(--cinder-space-3) var(--cinder-space-4);\">\n    Storage is over its warning level\n  </p>\n</Card>\n"
+    },
+    {
+      "id": "plain",
+      "title": "Plain",
+      "description": "A plain card is a heading and its content on the page, with no box: no fill, no border and no shadow. Shown beside the default card.",
+      "code": "<script lang=\"ts\">\n  import { Card } from '@lostgradient/cinder';\n</script>\n\n<div class=\"example-preview-row\">\n  <Card title=\"Default card\">\n    <p style=\"margin: 0; color: var(--cinder-text-muted);\">\n      A raised surface with a hairline edge.\n    </p>\n  </Card>\n  <Card variant=\"plain\" title=\"Plain card\">\n    <p style=\"margin: 0; color: var(--cinder-text-muted);\">A heading on the page with no box.</p>\n  </Card>\n</div>\n"
     }
   ]
 }

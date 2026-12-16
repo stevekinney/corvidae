@@ -92,6 +92,78 @@
       "title": "Decision receipt",
       "description": "A decided approval stays in the transcript as the action with one status line saying what was decided and by whom, and the note, result and command behind Details.",
       "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  layout=\"decision\"\n  question=\"Refund order 4471 for $42.00?\"\n  tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n  operation={{ kind: 'command', command: 'refund --order 4471 --amount 42.00' }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"approval-decision-02\"\n  state=\"approved\"\n  decidedBy=\"Priya Raman\"\n  decidedIn=\"Reviews\"\n  decidedInHref=\"/reviews\"\n  decisionNote=\"Checked the order first.\"\n  result=\"Refunded $42.00 to the original card.\"\n/>\n"
+    },
+    {
+      "id": "card-answered-elsewhere",
+      "title": "Question answered somewhere else",
+      "description": "A question answered in Reviews while the page is open reads the same as an approval: \"Answered by you in Reviews\" with the time, then the question and what happened. Nothing is left to answer here.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  question=\"Which environment should the release go to?\"\n  source=\"Tool runner\"\n  tool={{ name: 'ask-user', label: 'Ask a question', risk: 'low' }}\n  operation={{ kind: 'other' }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"card-answered-elsewhere\"\n  state=\"approved\"\n  outcomeLabel=\"Answered\"\n  decidedBy=\"you\"\n  decidedIn=\"Reviews\"\n  decidedAt=\"2026-11-02T10:44:00.000Z\"\n  notice=\"The run is continuing, so this page changed. You don't need to do anything here.\"\n/>\n"
+    },
+    {
+      "id": "card-elsewhere",
+      "title": "Approval answered somewhere else",
+      "description": "When the approval is approved in Reviews while the page is open, the card is replaced by who decided, where and when, and the page says it changed. Approve and Deny are gone, so nobody approves twice.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  question=\"Refund order 4471 for $42.00?\"\n  source=\"Tool runner\"\n  tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n  operation={{\n    kind: 'other',\n    argsPreview: { orderId: 4471, amount: '$42.00', reason: 'Arrived damaged' },\n  }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"card-elsewhere\"\n  state=\"approved\"\n  decidedBy=\"you\"\n  decidedIn=\"Reviews\"\n  decidedAt=\"2026-11-02T10:44:00.000Z\"\n  notice=\"The run is continuing, so this page changed. You don't need to do anything here.\"\n/>\n"
+    },
+    {
+      "id": "card-failed",
+      "title": "Card, approving failed",
+      "description": "Deny failing reads the same way: a red-toned inline message below the effect line says what failed and what is still true. Nothing was decided, so the live Deny and Approve are the retry and there is no separate Try again.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  question=\"Refund order 4471 for $42.00?\"\n  source=\"Tool runner\"\n  requestedAt=\"2026-11-02T10:38:00.000Z\"\n  now={new Date('2026-11-02T10:42:00.000Z')}\n  consequence=\"Sends $42.00 back to the original card\"\n  tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n  operation={{\n    kind: 'other',\n    argsPreview: { orderId: 4471, amount: '$42.00', reason: 'Arrived damaged' },\n  }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"card-failed\"\n  state=\"pending\"\n  failure={{\n    summary: \"Couldn't deny.\",\n    detail: \"Interborough couldn't reach the agent. Nothing changed.\",\n  }}\n  onResolve={() => undefined}\n/>\n"
+    },
+    {
+      "id": "card-refund",
+      "title": "Refund approval card",
+      "description": "The card follows the approval-row rules on a neutral raised surface: who asked and when, the wrapping question, the tool with its identifier small and monospaced, muted \"Dangerous Can't be undone\", then the effect line. The arguments sit under \"Runs with\" and a note field is sent with both Approve and Deny.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  question=\"Refund order 4471 for $42.00?\"\n  source=\"Tool runner\"\n  requestedAt=\"2026-11-02T10:38:00.000Z\"\n  now={new Date('2026-11-02T10:42:00.000Z')}\n  consequence=\"Refunds $42.00 to the original payment method for order 4471, which arrived damaged.\"\n  inputLabel=\"Runs with\"\n  tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n  operation={{\n    kind: 'other',\n    argsPreview: { orderId: 4471, amount: '$42.00', reason: 'Arrived damaged' },\n  }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"card-refund\"\n  state=\"pending\"\n  onResolve={() => undefined}\n/>\n"
+    },
+    {
+      "id": "card-remember",
+      "title": "Card with Allow for the rest of this chat",
+      "description": "A tool set to On changes offers the checkbox on its own line, below the note and above Deny and Approve. The note travels with Approve, with Allow, and with Deny. A tool set to Always shows only the note, Deny and Approve.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  question=\"Triage refund request for order 4398?\"\n  source=\"Tool runner\"\n  requestedAt=\"2026-11-02T10:40:00.000Z\"\n  now={new Date('2026-11-02T10:42:00.000Z')}\n  rememberScope=\"the rest of this chat\"\n  tool={{ name: 'triage-refunds', label: 'Triage refunds', risk: 'medium' }}\n  operation={{\n    kind: 'other',\n    argsPreview: { orderId: 4398, amount: '$27.25', reason: 'Arrived damaged' },\n  }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"card-remember\"\n  state=\"pending\"\n  onResolve={() => undefined}\n/>\n"
+    },
+    {
+      "id": "card-shared-view",
+      "title": "One Fields and JSON switch for the whole page",
+      "description": "The card binds its view, so a page can hold one Fields and JSON choice and hand it to every payload: switching it on one card switches the other too.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n  import type { PayloadInspectorView } from '@lostgradient/cinder';\n\n  let view = $state<PayloadInspectorView>('fields');\n</script>\n\n<div style=\"display: grid; gap: 1rem;\">\n  <ApprovalCard\n    bind:view\n    question=\"Refund order 4471 for $42.00?\"\n    source=\"Tool runner\"\n    requestedAt=\"2026-11-02T10:38:00.000Z\"\n    now={new Date('2026-11-02T10:42:00.000Z')}\n    inputLabel=\"Runs with\"\n    tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n    operation={{\n      kind: 'other',\n      argsPreview: { orderId: 4471, amount: '$42.00', reason: 'Arrived damaged' },\n    }}\n    policyVersion=\"policy-2026-06\"\n    idempotencyKey=\"card-shared-view-1\"\n    state=\"pending\"\n    onResolve={() => undefined}\n  />\n  <ApprovalCard\n    bind:view\n    question=\"Refund order 4472 for $18.50?\"\n    source=\"Tool runner\"\n    requestedAt=\"2026-11-02T10:39:00.000Z\"\n    now={new Date('2026-11-02T10:42:00.000Z')}\n    inputLabel=\"Runs with\"\n    tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n    operation={{\n      kind: 'other',\n      argsPreview: { orderId: 4472, amount: '$18.50', reason: 'Wrong size' },\n    }}\n    policyVersion=\"policy-2026-06\"\n    idempotencyKey=\"card-shared-view-2\"\n    state=\"pending\"\n    onResolve={() => undefined}\n  />\n</div>\n"
+    },
+    {
+      "id": "detail-done",
+      "title": "Approval detail, approved",
+      "description": "A decided detail is read-only with no actions: the green outcome line leads with the decision, who made it and when, then where it was asked, the input and the result.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  layout=\"detail\"\n  question=\"Refund order 4472 for $18.50?\"\n  source=\"Tool runner\"\n  sourceIn=\"Please refund order 4471, it arrived damaged.\"\n  sourceInHref=\"#chat\"\n  tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n  operation={{\n    kind: 'other',\n    argsPreview: { orderId: 4472, amount: '$18.50', reason: 'Arrived damaged' },\n  }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"detail-done\"\n  state=\"approved\"\n  decidedBy=\"you\"\n  decidedAt=\"2026-11-02T10:33:00.000Z\"\n  now={new Date('2026-11-02T12:00:00.000Z')}\n  result=\"Refunded $18.50 to the original card.\"\n/>\n"
+    },
+    {
+      "id": "detail-expired",
+      "title": "Approval detail, expired",
+      "description": "An expired approval is read-only. Beside who asked it reads Expired with a neutral dot, the input stays, and a notice says when it expired and what that means.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  layout=\"detail\"\n  question=\"Refund order 4398 for $27.25?\"\n  source=\"Tool runner\"\n  sourceHref=\"#tool-runner\"\n  sourceIn=\"Please refund order 4398, it arrived damaged.\"\n  sourceInHref=\"#chat\"\n  tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n  operation={{\n    kind: 'other',\n    argsPreview: { orderId: 4398, amount: '$27.25', reason: 'Arrived damaged' },\n  }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"detail-expired\"\n  state=\"pending\"\n  expiresAt=\"2026-11-02T10:15:00.000Z\"\n  notice=\"This approval expired at 10:15 AM, the time its request set (expiresAt). Nothing was refunded. It moves to Done as Expired.\"\n/>\n"
+    },
+    {
+      "id": "detail-failed",
+      "title": "Approval detail, approving failed",
+      "description": "The failure shows in the detail as a red-toned inline message below the consequence line. Nothing was approved, so the row stays in Waiting; the decision bar stays live with Deny and a primary Approve, and Approve is the retry.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  layout=\"detail\"\n  question=\"Refund order 4471 for $42.00?\"\n  source=\"Tool runner\"\n  sourceHref=\"#tool-runner\"\n  sourceIn=\"Please refund order 4471, it arrived damaged.\"\n  sourceInHref=\"#chat\"\n  requestedAt=\"2026-11-02T10:38:00.000Z\"\n  now={new Date('2026-11-02T10:42:00.000Z')}\n  inputLabel=\"Input\"\n  consequence=\"Sends $42.00 back to the original card.\"\n  tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n  operation={{\n    kind: 'other',\n    argsPreview: { orderId: 4471, amount: '$42.00', reason: 'Arrived damaged' },\n  }}\n  policyVersion=\"policy-2026-06\"\n  footnote=\"The agent continues as soon as you answer.\"\n  idempotencyKey=\"detail-failed\"\n  state=\"pending\"\n  failure={{\n    summary: \"Couldn't approve.\",\n    detail: \"Interborough couldn't reach the agent. Nothing was refunded.\",\n  }}\n  onResolve={() => undefined}\n/>\n"
+    },
+    {
+      "id": "detail-remember",
+      "title": "Approval detail with Allow for this chat",
+      "description": "On the detail page the checkbox sits on its own line below the note and above Deny and Approve; the note travels with every decision.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  layout=\"detail\"\n  question=\"Triage refund request for order 4398?\"\n  source=\"Tool runner\"\n  sourceIn=\"a chat\"\n  requestedAt=\"2026-11-02T10:40:00.000Z\"\n  now={new Date('2026-11-02T10:42:00.000Z')}\n  rememberScope=\"the rest of this chat\"\n  tool={{ name: 'triage-refunds', label: 'Triage refunds', risk: 'medium' }}\n  operation={{\n    kind: 'other',\n    argsPreview: { orderId: 4398, amount: '$27.25', reason: 'Arrived damaged' },\n  }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"detail-remember\"\n  state=\"pending\"\n  onResolve={() => undefined}\n/>\n"
+    },
+    {
+      "id": "row-context",
+      "title": "Approval row with a context line",
+      "description": "A context slot writes a line above the question, such as a test chat whose tools run for real.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  layout=\"row\"\n  question=\"Refund order 4471 for $42.00?\"\n  tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n  source=\"Tool runner\"\n  requestedAt=\"2026-11-02T10:41:00.000Z\"\n  now={new Date('2026-11-02T10:42:00.000Z')}\n  consequence=\"Sends $42.00 back to the original card\"\n  operation={{\n    kind: 'other',\n    argsPreview: { orderId: 4471, amount: '$42.00', reason: 'Arrived damaged' },\n  }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"row-context\"\n  state=\"pending\"\n  onResolve={() => undefined}\n>\n  {#snippet context()}\n    Test chat, this runs for real: approving refunds order 4471.\n  {/snippet}\n</ApprovalCard>\n"
+    },
+    {
+      "id": "row-unreachable",
+      "title": "Approval row, agent unreachable",
+      "description": "When the approval cannot be answered right now, the reason sits above Add note, Deny and Approve, and both buttons are named by it. The question, the line, the consequence and Input stay visible.",
+      "code": "<script lang=\"ts\">\n  import { ApprovalCard } from '@lostgradient/cinder';\n</script>\n\n<ApprovalCard\n  layout=\"row\"\n  question=\"Refund order 4471 for $42.00?\"\n  tool={{ name: 'issue-refund', label: 'Issue refund', risk: 'high', irreversible: true }}\n  source=\"Tool runner\"\n  requestedAt=\"2026-11-02T10:38:00.000Z\"\n  now={new Date('2026-11-02T10:42:00.000Z')}\n  consequence=\"Sends $42.00 back to the original card\"\n  operation={{\n    kind: 'other',\n    argsPreview: { orderId: 4471, amount: '$42.00', reason: 'Arrived damaged' },\n  }}\n  policyVersion=\"policy-2026-06\"\n  idempotencyKey=\"row-unreachable\"\n  state=\"pending\"\n  disabledReason=\"Approving is off until Interborough is reachable\"\n  onResolve={() => undefined}\n/>\n"
     }
   ]
 }

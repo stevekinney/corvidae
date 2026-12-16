@@ -17,11 +17,11 @@
     <div style="display: grid; gap: 0.375rem;">
       <Label
         for={`${prefix}-${field.key}`}
-        required={field.required}
-        optional={field.optional}
-        disabled={field.disabled}>{field.text}</Label
+        required={field.required ?? false}
+        optional={field.optional ?? false}
+        disabled={field.disabled ?? false}>{field.text}</Label
       >
-      <Input id={`${prefix}-${field.key}`} disabled={field.disabled} />
+      <Input id={`${prefix}-${field.key}`} value="" disabled={field.disabled ?? false} />
     </div>
   {/each}
 </div>

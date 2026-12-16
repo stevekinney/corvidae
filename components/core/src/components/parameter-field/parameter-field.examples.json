@@ -8,6 +8,12 @@
       "title": "Parameter override",
       "description": "Show an inherited value with a local override.",
       "code": "<script lang=\"ts\">\n  import { ParameterField } from '@lostgradient/cinder';\n\n</script>\n\n<ParameterField id=\"timeout\" label=\"Timeout\" base={30} unit=\"seconds\" />\n"
+    },
+    {
+      "id": "editable",
+      "title": "Editable override",
+      "description": "With a numeric editor as its children, the field shows a boxed input. Changing the value makes it a local override: the rail turns accent and a reset returns to the inherited value.",
+      "code": "<script lang=\"ts\">\n  import { NumberInput, ParameterField } from '@lostgradient/cinder';\n\n  let timeoutOverride = $state<number | undefined>(120);\n</script>\n\n<div style=\"display: grid; gap: 1.5rem; max-inline-size: 24rem;\">\n  <ParameterField id=\"retries\" label=\"Retries\" base={3}>\n    {#snippet children({ labelledBy, value, setOverride })}\n      <NumberInput\n        id=\"retries-input\"\n        aria-labelledby={labelledBy}\n        {value}\n        min={0}\n        max={10}\n        onValueChange={(next) => next !== null && setOverride(next)}\n      />\n    {/snippet}\n  </ParameterField>\n\n  <ParameterField\n    id=\"timeout-override\"\n    label=\"Timeout\"\n    base={30}\n    unit=\"seconds\"\n    bind:override={timeoutOverride}\n  >\n    {#snippet children({ labelledBy, value, setOverride })}\n      <NumberInput\n        id=\"timeout-override-input\"\n        aria-labelledby={labelledBy}\n        {value}\n        min={1}\n        onValueChange={(next) => next !== null && setOverride(next)}\n      />\n    {/snippet}\n  </ParameterField>\n</div>\n"
     }
   ]
 }

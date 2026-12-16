@@ -8,6 +8,12 @@
       "title": "Basic conversation header",
       "description": "A header derived from the active compatible conversation snapshot.",
       "code": "<script lang=\"ts\">\n  import {\n    appendAssistantMessage,\n    ChatConversationHeader,\n    createConversation,\n  } from '@lostgradient/chat';\n\n  let conversation = createConversation({\n    id: 'launch-support',\n    title: 'Launch support',\n  });\n\n  conversation = {\n    ...appendAssistantMessage(conversation, 'I drafted the launch checklist.'),\n    metadata: { _participantNames: ['Ada', 'Grace', 'Lin'] },\n  };\n</script>\n\n<ChatConversationHeader {conversation} />\n"
+    },
+    {
+      "id": "long-title",
+      "title": "Long title, no participants, custom actions",
+      "description": "A title longer than the header ends in an ellipsis and carries its full text as a tooltip, a conversation with no participants draws no participant line, and the actions snippet adds a host button beside the built-in export menu.",
+      "code": "<script lang=\"ts\">\n  import {\n    appendAssistantMessage,\n    ChatConversationHeader,\n    createConversation,\n  } from '@lostgradient/chat';\n  import { Button } from '@lostgradient/cinder';\n\n  const conversation = appendAssistantMessage(\n    createConversation({\n      id: 'long-title',\n      title:\n        'Investigate why the nightly export of the billing ledger to the warehouse stopped after the schema change',\n    }),\n    'The export failed on the renamed column.',\n  );\n</script>\n\n<ChatConversationHeader {conversation}>\n  {#snippet actions()}\n    <Button type=\"button\" variant=\"secondary\" size=\"sm\" label=\"Archive\" />\n  {/snippet}\n</ChatConversationHeader>\n"
     }
   ]
 }
