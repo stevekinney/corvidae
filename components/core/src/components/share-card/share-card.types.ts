@@ -17,6 +17,12 @@ export type ShareCardAction = {
    * icons), never block or interactive elements.
    */
   labelSnippet?: Snippet;
+  /**
+   * Optional icon drawn in place of the default Copy glyph while the action is not in its copied
+   * state. Give every icon-only action its own so two copy actions never look identical; the
+   * `label` stays the accessible name and also appears as the button's tooltip.
+   */
+  icon?: Snippet;
   /** Text to copy when this action is triggered (used for copy-link/copy-text). */
   copyValue?: string;
   /** Called when this action button is clicked. */
