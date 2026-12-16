@@ -21,8 +21,14 @@ export type RestartStateProps = {
   /** Which of the three states to show. */
   phase: RestartStatePhase;
   /**
-   * Heading of the state. Defaults to the phase's own words: "Restarting Interborough", "Waiting
-   * for Interborough", "Interborough didn’t come back".
+   * What the restarting thing is called in the default heading and steps: "Interborough" gives
+   * "Restarting Interborough", "Waiting for Interborough" and "Interborough didn’t come back".
+   * @default "the server"
+   */
+  productName?: string | undefined;
+  /**
+   * Heading of the state. Defaults to the phase's own words, built from `productName`:
+   * "Restarting the server", "Waiting for the server", "The server didn’t come back".
    */
   title?: string | undefined;
   /**
@@ -34,7 +40,7 @@ export type RestartStateProps = {
   description?: string | undefined;
   /**
    * The labels of the steps, in order, for `restarting`.
-   * @default ["Saved your choice", "Stopped the server", "Starting Interborough", "Checking plugins"]
+   * @default ["Saved your choice", "Stopped the server", "Starting the server", "Checking that it answers"]
    */
   steps?: readonly string[];
   /**

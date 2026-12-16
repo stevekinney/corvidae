@@ -134,15 +134,44 @@
   .cinder-restart-state__details-summary {
     display: inline-flex;
     align-items: center;
+    gap: var(--cinder-space-1-5);
     min-block-size: 1.5rem;
     cursor: pointer;
     inline-size: fit-content;
     color: var(--cinder-accent-text);
   }
 
+  /* The disclosure shows what it will do and what state it is in: a chevron that turns when the
+     details are open, as every disclosure in Cinder does, so it does not read as a bare link. */
+  .cinder-restart-state__details-chevron {
+    flex: none;
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    transition: transform var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  .cinder-restart-state__details[open] > .cinder-restart-state__details-summary > svg {
+    transform: rotate(90deg);
+  }
+
+  .cinder-restart-state__details-summary:where([dir='rtl'], [dir='rtl'] *) > svg {
+    transform: scaleX(-1);
+  }
+
+  /* The error text is a small inset block at the card's small text size, not loose mono lines. */
   .cinder-restart-state__details-body {
     margin-block-start: var(--cinder-space-2);
+    padding: var(--cinder-space-2) var(--cinder-space-3);
+    border-radius: var(--cinder-radius-md);
+    background: var(--cinder-surface-inset);
+    font-size: var(--cinder-text-sm);
     overflow-wrap: anywhere;
+  }
+
+  /* The copy button's press area reaches past its one-em box; the row leaves room for it, so the
+     row never reports content wider than itself. */
+  .cinder-restart-state__command-row {
+    padding-inline-end: var(--cinder-space-1-5);
   }
 
   /* The label, then one flat row: the command in the code face, and the copy icon at the row's

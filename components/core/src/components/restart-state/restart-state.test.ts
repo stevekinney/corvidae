@@ -58,9 +58,9 @@ describe('RestartState restarting', () => {
         currentStep: 2,
       },
     });
-    expect(text(card(container).querySelector('h2'))).toBe('Restarting Interborough');
+    expect(text(card(container).querySelector('h2'))).toBe('Restarting the server');
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
-    expect(dialog.getAttribute('aria-label')).toBe('Restarting Interborough');
+    expect(dialog.getAttribute('aria-label')).toBe('Restarting the server');
     const describedBy = dialog.getAttribute('aria-describedby');
     expect(describedBy).not.toBeNull();
     expect(card(container).querySelector(`#${describedBy}`)?.className).toContain(
@@ -78,7 +78,25 @@ describe('RestartState restarting', () => {
       'upcoming',
     ]);
     expect(text(rows[0] ?? null)).toContain('Saved your choice');
-    expect(text(rows[3] ?? null)).toContain('Checking plugins');
+    expect(text(rows[3] ?? null)).toContain('Checking that it answers');
+  });
+
+  test('names no product by default, and takes the page’s name for the heading and steps', () => {
+    const plain = render(RestartState, { props: { open: true, phase: 'restarting' } });
+    expect(plain.container.textContent).not.toContain('Interborough');
+    cleanup();
+    const named = render(RestartState, {
+      props: { open: true, phase: 'restarting', productName: 'Interborough' },
+    });
+    expect(text(card(named.container).querySelector('h2'))).toBe('Restarting Interborough');
+    expect(text(card(named.container))).toContain('Starting Interborough');
+    cleanup();
+    const failedNamed = render(RestartState, {
+      props: { open: true, phase: 'failed', productName: 'Interborough' },
+    });
+    expect(text(card(failedNamed.container).querySelector('h2'))).toBe(
+      'Interborough didn’t come back',
+    );
   });
 
   test('takes its own step labels', () => {
@@ -111,7 +129,7 @@ describe('RestartState reconnecting', () => {
     const { container } = render(RestartState, {
       props: { open: true, phase: 'reconnecting', attempt: 3, retryInSeconds: 4 },
     });
-    expect(text(card(container).querySelector('h2'))).toBe('Waiting for Interborough');
+    expect(text(card(container).querySelector('h2'))).toBe('Waiting for the server');
     expect(text(card(container).querySelector('.cinder-restart-state__description'))).toBe(
       'The server stopped and hasn’t answered yet. Trying again in 4 s. Attempt 3 of 8.',
     );
@@ -178,7 +196,7 @@ describe('RestartState failed', () => {
 
   test('says it failed with the saved choice, what to check and the command', () => {
     const { container } = render(RestartState, { props: failed });
-    expect(text(card(container).querySelector('h2'))).toBe('Interborough didn’t come back');
+    expect(text(card(container).querySelector('h2'))).toBe('The server didn’t come back');
     expect(card(container).getAttribute('data-cinder-phase')).toBe('failed');
     expect(text(card(container).querySelector('.cinder-restart-state__check-title'))).toBe(
       'What to check',
@@ -223,6 +241,8 @@ describe('RestartState failed', () => {
     expect(details.open).toBe(false);
     expect(text(details.querySelector('summary'))).toBe('Show the error details');
     expect(details.textContent).toContain('ECONNREFUSED');
+    // The summary carries a chevron, so it reads as a disclosure and not as a bare link.
+    expect(details.querySelector('summary > svg')).not.toBeNull();
   });
 
   test('leaves out the check, the details and the command when it has none', () => {
