@@ -20,8 +20,10 @@
     border-radius: var(--cinder-radius-surface);
   }
 
-  /* A flush list is the page itself, so it keeps square corners. */
-  .cinder-list-detail[data-cinder-flush-list] {
+  /* A flush list is the page itself, so it keeps square corners; `squareFrame` asks for the corners
+     alone, without the flush list's padding. */
+  .cinder-list-detail[data-cinder-flush-list],
+  .cinder-list-detail[data-cinder-square-frame] {
     border-radius: 0;
   }
 

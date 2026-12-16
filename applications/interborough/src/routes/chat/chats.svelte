@@ -678,7 +678,7 @@
       collapseListLabel={CHAT_COPY.list.hideList}
       expandListLabel={CHAT_COPY.list.showList}
       flushDetail
-      flushList
+      squareFrame
       backVisible={!phone.current}
       {listBody}
     >
