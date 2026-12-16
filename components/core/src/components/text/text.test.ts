@@ -569,3 +569,11 @@ describe('Text Show more hit area', () => {
     );
   });
 });
+
+describe('Text toggle press feedback', () => {
+  test('the Show more toggle answers a press with a darker label', () => {
+    expect(textCss).toMatch(
+      /\.cinder-text__toggle:active \{\s*color: var\(--cinder-accent-text-hover\);/,
+    );
+  });
+});
