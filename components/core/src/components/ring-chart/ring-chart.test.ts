@@ -324,3 +324,12 @@ describe('RingChart', () => {
     expect(container.querySelectorAll('tbody tr')).toHaveLength(0);
   });
 });
+
+describe('RingChart legend', () => {
+  test('a legend value never wraps across lines and the label is the part that shrinks', () => {
+    const value = css.match(/\.cinder-ring-chart__legend-value \{[^}]*\}/)?.[0] ?? '';
+    expect(value).toContain('white-space: nowrap');
+    const label = css.match(/\.cinder-ring-chart__legend-label \{[^}]*\}/)?.[0] ?? '';
+    expect(label).toContain('min-inline-size: 0');
+  });
+});

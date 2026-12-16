@@ -22,9 +22,11 @@
     font-size: var(--cinder-text-sm);
   }
 
+  /* The plot is centred in its box, so the legend under it is centred too. */
   .cinder-radar-chart__legend {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: var(--cinder-space-2);
   }
 
@@ -115,11 +117,23 @@
   .cinder-radar-chart__ring-label {
     fill: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
+    /* A halo in the surface colour keeps a number readable where a series' edge or fill passes
+     * under it; the labels are drawn above the series for the same reason. */
+    paint-order: stroke;
+    stroke: var(--_cinder-chart-background, var(--cinder-surface-canvas));
+    stroke-width: 3px;
+    stroke-linejoin: round;
   }
 
+  /* The point targets answer the pointer: a hand cursor and a soft disc under it. */
   .cinder-radar-chart__focus-target {
     fill: transparent;
     outline: none;
+    cursor: pointer;
+  }
+
+  .cinder-radar-chart__focus-target:hover {
+    fill: color-mix(in oklch, currentColor 14%, transparent);
   }
 
   .cinder-radar-chart__focus-target:focus-visible {
@@ -138,6 +152,10 @@
     .cinder-radar-chart__axis-label,
     .cinder-radar-chart__ring-label {
       fill: CanvasText;
+    }
+
+    .cinder-radar-chart__ring-label {
+      stroke: Canvas;
     }
 
     .cinder-radar-chart__focus-target:focus-visible {
