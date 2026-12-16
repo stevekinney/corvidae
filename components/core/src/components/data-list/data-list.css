@@ -89,9 +89,21 @@
     content: '';
     position: absolute;
     inset-block-end: 0;
-    inset-inline: var(--cinder-space-4);
+    inset-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     pointer-events: none;
+  }
+
+  /* A plain row keeps its text on the same inline edge as a status-first row and a group header,
+   * so a list that mixes them (or a page with several lists) never steps in and out. */
+  :where(.cinder-data-list, .cinder-data-list-group__items)
+    > .cinder-stacked-list-item:not(
+      .cinder-stacked-list-item--lines,
+      .cinder-stacked-list-item--band,
+      .cinder-stacked-list-item--group,
+      [data-cinder-density='condensed']
+    ) {
+    padding-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
   }
 
   /* A status-first row pads its inline edges a half step less than a plain one. */

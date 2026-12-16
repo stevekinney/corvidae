@@ -45,3 +45,18 @@ describe('DataList inline inset', () => {
     expect(strip.get('padding')).toContain(INSET);
   });
 });
+
+describe('DataList plain rows', () => {
+  test('a plain row and its hairline sit on the same inset as a status-first row', () => {
+    const hairline = declarationsFor(
+      css,
+      `${ROW} > .cinder-stacked-list-item:not(.cinder-stacked-list-item--band)::after`,
+    );
+    expect(hairline.get('inset-inline')).toBe(INSET);
+    const plain = declarationsFor(
+      css,
+      `${ROW} > .cinder-stacked-list-item:not( .cinder-stacked-list-item--lines, .cinder-stacked-list-item--band, .cinder-stacked-list-item--group, [data-cinder-density='condensed'] )`,
+    );
+    expect(plain.get('padding-inline')).toBe(INSET);
+  });
+});

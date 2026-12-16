@@ -29,7 +29,9 @@ describe('DataList row separators', () => {
       'var(--cinder-border-width) solid var(--cinder-border-muted)',
     );
     expect(separator.get('inset-block-end')).toBe('0');
-    expect(separator.get('inset-inline')).toBe('var(--cinder-space-4)');
+    expect(separator.get('inset-inline')).toBe(
+      'var(--cinder-data-list-inline-inset, var(--cinder-space-3-5))',
+    );
     expect(separator.get('pointer-events')).toBe('none');
   });
 
