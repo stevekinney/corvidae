@@ -178,14 +178,18 @@
       box-shadow: none;
     }
 
+    /* The ring is an outline, which paints without taking room: a layer box reaching past the
+       trigger would make the Collapsible and every narrow column around it scroll sideways while
+       focused. The layer sits inside the trigger's block padding, and the outline's offset
+       carries the ring to the trigger's top and bottom edges and a step past its sides. */
     .cinder-collapsible[data-cinder-variant='flat']
       > .cinder-collapsible__trigger:focus-visible::after {
       content: '';
       position: absolute;
-      inset-block: 0;
-      inset-inline: calc(-1 * var(--cinder-space-2));
-      border-radius: var(--cinder-radius-sm);
-      box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+      inset-block: var(--cinder-space-2);
+      inset-inline: 0;
+      outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+      outline-offset: calc(var(--cinder-space-2) - var(--cinder-ring-width));
       pointer-events: none;
     }
 
@@ -196,8 +200,7 @@
 
       .cinder-collapsible[data-cinder-variant='flat']
         > .cinder-collapsible__trigger:focus-visible::after {
-        outline: var(--cinder-ring-width) solid ButtonText;
-        outline-offset: calc(var(--cinder-ring-width) * -1);
+        outline-color: ButtonText;
       }
     }
   }
