@@ -614,6 +614,126 @@ export async function scan(
   };
 }
 
+// ── Component sources (Chat and Editor) ───────────────────────────────────────
+
+/**
+ * Catches a bare native `<button>`, `<select>`, `<textarea>` or `<input>` in the Chat and Editor
+ * component sources, the defect found in DiffReview and DiffReviewComments (Loupe audit decisions,
+ * 2026-12-15). Review on 2027-03-15: it stays only if it has caught a new raw control by then.
+ *
+ * The sources already hold many native controls that predate the check, so each file has a ceiling
+ * (`SOURCE_CEILINGS`): the count it held when the check was added. A file over its ceiling, or a
+ * file with no ceiling that holds any, fails. A ceiling only shrinks; a file under its ceiling is
+ * reported so the number can be tightened.
+ */
+export type SourceScanResult = {
+  /** Raw control count per scanned file that holds any, keyed `<package>/<path under components>`. */
+  counts: Map<string, number>;
+  /** Files whose count is above their ceiling (or that have none). */
+  overCeiling: Array<{ file: string; count: number; ceiling: number }>;
+  /** Files whose count is under their ceiling, so the ceiling can come down. */
+  underCeiling: Array<{ file: string; count: number; ceiling: number }>;
+};
+
+/**
+ * Raw controls each Chat and Editor source file held when the check was added (hidden form inputs
+ * and a few primitives among them). Lower a number when a control is replaced; never raise one.
+ * Add no entry for a new file: use the Cinder component instead.
+ */
+const SOURCE_CEILINGS: Readonly<Record<string, number>> = {
+  'chat/chat-conversation-list/chat-conversation-list.svelte': 1,
+  'chat/chat-navigation-rail/chat-navigation-rail.svelte': 1,
+  'chat/chat/artifact/artifact-panel.svelte': 1,
+  'chat/chat/container/chat-history-trigger.svelte': 1,
+  'chat/chat/container/chat-jump-controls.svelte': 2,
+  'chat/chat/container/chat-search-bar.svelte': 4,
+  'chat/chat/container/chat.svelte': 1,
+  'chat/chat/input/chat-attachment-preview.svelte': 1,
+  'chat/chat/input/chat-input.svelte': 4,
+  'chat/chat/message/chat-message.svelte': 7,
+  'chat/chat/message/image-lightbox.svelte': 3,
+  'chat/chat/message/message-attachments.svelte': 1,
+  'chat/chat/message/parts/note-part.svelte': 1,
+  'chat/chat/message/parts/suggestion-part.svelte': 1,
+  'chat/chat/message/tool-call-timeline.svelte': 2,
+  'editor/diff-review/diff-review-file-list.svelte': 1,
+  'editor/diff-review/diff-review.svelte': 1,
+  'editor/diff-viewer/diff-line.svelte': 6,
+  'editor/diff-viewer/front-matter-header.svelte': 1,
+  'editor/markdown-editor/editor-toolbar/link-popover.svelte': 1,
+  'editor/markdown-editor/editor-toolbar/toolbar-button.svelte': 1,
+  'editor/review-editor/comment-composer.svelte': 1,
+  'editor/review-editor/comment-list.svelte': 3,
+  'editor/review-editor/comment-sidebar.svelte': 3,
+  'editor/review-editor/front-matter-fields.svelte': 1,
+  'editor/review-editor/review-editor-impl.svelte': 6,
+  'editor/review-editor/thread-popover.svelte': 1,
+};
+
+/** A source file that is a test fixture or a playground example, not shipped component markup. */
+function isSourceFixture(posixPath: string): boolean {
+  return /(?:^|\/)(?:examples|test)\/|fixture\.svelte$|-fixture\.svelte$|\.test-fixture\.svelte$/.test(
+    posixPath,
+  );
+}
+
+/**
+ * Blank every `<script>` block, `<style>` block and HTML comment, keeping line breaks, so only
+ * markup is scanned. A component source's scripts hold regular expressions and apostrophes that
+ * the string-aware stripper above misreads, and a script renders no native control.
+ */
+function blankNonMarkup(source: string): string {
+  const blank = (match: string): string => match.replaceAll(/[^\n]/g, ' ');
+  return source.replaceAll(
+    /<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/g,
+    blank,
+  );
+}
+
+/**
+ * Count raw native controls in every shipped `.svelte` file under each `{ name, root }`, and
+ * compare each file's count with its ceiling. Exported for unit tests.
+ */
+export async function scanSources(
+  roots: ReadonlyArray<{ name: string; root: string }>,
+  ceilings: Readonly<Record<string, number>> = SOURCE_CEILINGS,
+): Promise<SourceScanResult> {
+  const counts = new Map<string, number>();
+  const glob = new Glob('**/*.svelte');
+  for (const { name, root } of roots) {
+    for await (const relativePath of glob.scan({ cwd: root })) {
+      const posixPath = toPosixPath(relativePath);
+      if (isSourceFixture(posixPath)) continue;
+      const source = blankNonMarkup(await Bun.file(join(root, relativePath)).text());
+      const count = source
+        .split('\n')
+        .reduce((sum, line) => sum + detectAllRawControls(line).length, 0);
+      if (count > 0) counts.set(`${name}/${posixPath}`, count);
+    }
+  }
+  const overCeiling: SourceScanResult['overCeiling'] = [];
+  const underCeiling: SourceScanResult['underCeiling'] = [];
+  for (const [file, count] of counts) {
+    const ceiling = Object.hasOwn(ceilings, file) ? (ceilings[file] ?? 0) : 0;
+    if (count > ceiling) overCeiling.push({ file, count, ceiling });
+    else if (count < ceiling) underCeiling.push({ file, count, ceiling });
+  }
+  for (const [file, ceiling] of Object.entries(ceilings)) {
+    if (!counts.has(file)) underCeiling.push({ file, count: 0, ceiling });
+  }
+  return {
+    counts,
+    overCeiling: overCeiling.toSorted((a, b) => a.file.localeCompare(b.file)),
+    underCeiling: underCeiling.toSorted((a, b) => a.file.localeCompare(b.file)),
+  };
+}
+
+/** The Chat and Editor component source directories this check covers. */
+const sourceRoots = COMPONENT_SOURCES.filter((source) => source.id !== 'cinder').map((source) => ({
+  name: source.id,
+  root: join(source.packageRoot, 'src', 'lib', 'components'),
+}));
+
 // ── Rendering ─────────────────────────────────────────────────────────────────
 
 /**
@@ -683,6 +803,21 @@ async function main(): Promise<void> {
   if (result.staleAllowlistEntries.length > 0) {
     failures.push(
       `  ${result.staleAllowlistEntries.length} stale allowlist entr${result.staleAllowlistEntries.length === 1 ? 'y' : 'ies'} — remove from ALLOWLIST in scripts/check-raw-native-controls.ts.`,
+    );
+  }
+
+  const sourceResult = await scanSources(sourceRoots);
+  if (sourceResult.overCeiling.length > 0) {
+    failures.push(
+      `  Raw native controls over their ceiling in Chat or Editor sources (use the Cinder Button, Input, Select or Textarea):\n` +
+        sourceResult.overCeiling
+          .map((item) => `    ${item.file}: ${item.count} found, ${item.ceiling} allowed`)
+          .join('\n'),
+    );
+  }
+  for (const item of sourceResult.underCeiling) {
+    process.stdout.write(
+      `  Lower the SOURCE_CEILINGS entry for ${item.file}: ${item.count} found, ${item.ceiling} allowed.\n`,
     );
   }
 

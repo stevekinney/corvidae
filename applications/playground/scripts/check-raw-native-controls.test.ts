@@ -11,6 +11,7 @@ import {
   RAW_CONTROL_TAG_NAMES,
   renderReport,
   scan,
+  scanSources,
   stripCommentsAndStrings,
   toPosixPath,
   type AllowlistEntry,
@@ -534,5 +535,70 @@ describe('scan — partitioning against a fixture directory', () => {
     const result = await scanFixture(files, [wrongTag, wrongIndex]);
     expect(result.allowlisted).toEqual([]);
     expect(result.staleAllowlistEntries).toEqual([wrongTag, wrongIndex]);
+  });
+});
+
+// ── scanSources: Chat and Editor component sources ───────────────────────────
+
+describe('scanSources — raw controls in shipped component markup', () => {
+  async function withSources<T>(
+    files: Record<string, string>,
+    run: (root: string) => Promise<T>,
+  ): Promise<T> {
+    const directory = await mkdtemp(join(tmpdir(), 'raw-native-sources-'));
+    try {
+      for (const [relativePath, contents] of Object.entries(files)) {
+        await Bun.write(join(directory, relativePath), contents);
+      }
+      return await run(directory);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+
+  const files = {
+    'card/card.svelte': [
+      '<script lang="ts">',
+      "  const apostrophe = /'/; const markup = '<button>';",
+      '</script>',
+      '<!-- <select></select> -->',
+      '<button type="button">Raw</button>',
+      '<textarea></textarea>',
+    ].join('\n'),
+    'card/card.fixture.svelte': '<button>fixture</button>',
+    'card/examples/basic.example.svelte': '<button>example</button>',
+    'card/clean.svelte': '<Button>Cinder</Button>',
+  };
+
+  test('counts markup controls only, past script strings, comments, fixtures and examples', async () => {
+    const result = await withSources(files, (root) =>
+      scanSources([{ name: 'chat', root }], { 'chat/card/card.svelte': 2 }),
+    );
+    expect([...result.counts]).toEqual([['chat/card/card.svelte', 2]]);
+    expect(result.overCeiling).toEqual([]);
+    expect(result.underCeiling).toEqual([]);
+  });
+
+  test('a file over its ceiling, or a new file with none, fails', async () => {
+    const over = await withSources(files, (root) =>
+      scanSources([{ name: 'chat', root }], { 'chat/card/card.svelte': 1 }),
+    );
+    expect(over.overCeiling).toEqual([{ file: 'chat/card/card.svelte', count: 2, ceiling: 1 }]);
+    const unlisted = await withSources(files, (root) => scanSources([{ name: 'chat', root }], {}));
+    expect(unlisted.overCeiling).toEqual([{ file: 'chat/card/card.svelte', count: 2, ceiling: 0 }]);
+  });
+
+  test('a ceiling above the count, or for a file with none, is reported as lowerable', async () => {
+    const result = await withSources(files, (root) =>
+      scanSources([{ name: 'chat', root }], {
+        'chat/card/card.svelte': 5,
+        'chat/card/gone.svelte': 1,
+      }),
+    );
+    expect(result.overCeiling).toEqual([]);
+    expect(result.underCeiling).toEqual([
+      { file: 'chat/card/card.svelte', count: 2, ceiling: 5 },
+      { file: 'chat/card/gone.svelte', count: 0, ceiling: 1 },
+    ]);
   });
 });

@@ -6,6 +6,10 @@
  *
  * These pin the CSS shape, because the media query cannot be evaluated here. The sweep fails when
  * a rule that styles a text-entry element sets its text size without the property.
+ *
+ * Catches a new field that would make iOS zoom the page on focus (Loupe audit decisions,
+ * 2026-12-15). Nightly slow lane. Review on 2027-03-15: it stays only if it has caught a field by
+ * then.
  */
 import { Glob } from 'bun';
 import { join } from 'node:path';
