@@ -43,9 +43,13 @@
     vertical-align: middle;
   }
 
+  /* A flex box, not an inline one: an inline checkbox sits on the text baseline inside a line box
+   * the height of the strut, which lifts it about 4px above the header label it shares a row with.
+   * As a block the cell centres the checkbox itself, on the same line as the words beside it. */
   .cinder-data-table .cinder-table__cell--selection .cinder-checkbox-field,
   .cinder-data-table .cinder-table__header-cell--selection .cinder-checkbox-field {
-    display: inline-block;
+    display: flex;
+    justify-content: center;
   }
 
   .cinder-data-table .cinder-table__cell--selection .cinder-checkbox-row,
