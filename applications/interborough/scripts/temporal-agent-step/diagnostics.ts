@@ -10,9 +10,9 @@ const localShardInitialization =
 const lostShardDuringShutdown =
   /^time=\S+ level=ERROR msg="Queue reader unable to retrieve tasks" .* error="shard status unknown"$/m;
 
-// The development server logs this when a caller closes an RPC's stream as its handler returns: the
-// metrics interceptor finds the context still open, then cannot attach its trailer. The handler's
-// own result is unaffected. No SDK process writes this log format.
+// The development server logs this when an RPC's stream closes as its handler returns: the metrics
+// interceptor finds the context still open, then cannot attach its trailer. The handler's own
+// result is unaffected. No SDK process writes this log format.
 const abandonedMetricsTrailer =
   /^time=\S+ level=ERROR msg="unable to add metrics baggage to gRPC trailer" error="rpc error: code = Internal desc = transport: SendHeader called multiple times"$/gm;
 

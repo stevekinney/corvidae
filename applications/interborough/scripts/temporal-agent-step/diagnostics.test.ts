@@ -89,7 +89,7 @@ test('recognizes SDK bundler warnings from both the installed Worker and offline
   ).toEqual({ startup: '', worker: unexpected, teardown: '' });
 });
 
-test('recognizes the server losing a metrics trailer to a caller that left while Workers run', () => {
+test('recognizes the server losing a metrics trailer to a closed stream while Workers run', () => {
   const trailer =
     'time=2026-12-14T21:14:20.212 level=ERROR msg="unable to add metrics baggage to gRPC trailer" error="rpc error: code = Internal desc = transport: SendHeader called multiple times"';
   const otherCause = trailer.replace(
