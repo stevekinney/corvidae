@@ -244,6 +244,19 @@ describe('resizable-panels sizing', () => {
     expect(state.panels[1]!.sizePixels).toBeCloseTo(200, 3);
   });
 
+  test('keeps a pane with no minimum visible when the other minimums do not fit', () => {
+    const constrainedPanes: ResizablePanelDefinition[] = [
+      { id: 'navigation', label: 'Navigation', minSize: { value: 160, unit: 'px' } },
+      { id: 'editor', label: 'Editor' },
+      { id: 'inspector', label: 'Inspector', minSize: { value: 220, unit: 'px' } },
+    ];
+
+    const state = createInitialLayoutState(constrainedPanes, 300, 'horizontal');
+
+    expect(state.panels.reduce((sum, panel) => sum + panel.sizePixels, 0)).toBeCloseTo(300, 3);
+    expect(state.panels[1]!.sizePixels).toBeGreaterThan(40);
+  });
+
   test('scales sub-pixel minimum totals across the full available budget', () => {
     const constrainedPanes: ResizablePanelDefinition[] = [
       { id: 'left', label: 'Left', minSize: { value: 0.2, unit: 'px' } },

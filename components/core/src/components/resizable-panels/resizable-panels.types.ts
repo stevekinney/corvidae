@@ -67,7 +67,7 @@ export interface ResizablePanelsSchemaProps {
   orientation?: ResizablePanelsOrientation;
   keyboardStep?: ResizablePanelSize;
   snapThreshold?: ResizablePanelSize;
-  /** When true, double-clicking a separator collapses or expands the adjacent collapsible pane. Default `false`. */
+  /** When true, double-clicking a separator, or pressing Enter on it, collapses or expands the adjacent collapsible pane. Default `false`. */
   collapseOnDoubleClick?: boolean;
   /** Which pane to collapse when double-clicking a separator: `'leading'`, `'trailing'`, or `'nearest-collapsible'` (default). */
   collapseTarget?: ResizablePanelsCollapseTarget;

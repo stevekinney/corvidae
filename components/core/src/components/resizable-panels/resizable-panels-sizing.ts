@@ -232,6 +232,13 @@ function applyCollapsedConstraints(
   return nextConstraints;
 }
 
+/**
+ * The width a pane keeps, in proportion to its siblings, when the container is too narrow for the
+ * panes' declared minimums. Without it a pane with no minimum collapses to zero between panes that
+ * have one.
+ */
+const OVER_CONSTRAINED_PANE_FLOOR_PIXELS = 96;
+
 function normalizeToAvailable(
   desiredSizes: number[],
   constraints: PanelConstraints[],
@@ -252,11 +259,22 @@ function normalizeToAvailable(
     minimumTotal += constraint.minPixels;
   }
   if (minimumTotal > availablePanePixels) {
-    const minimumSizes: number[] = [];
+    // The minimums no longer fit, so every pane gives up some of its minimum. A pane that declares
+    // no minimum still counts as at least `OVER_CONSTRAINED_PANE_FLOOR_PIXELS` wide in the
+    // proportions, so it is never squeezed to nothing between two panes that do declare one. A
+    // collapsed pane keeps its zero size.
+    const weights: number[] = [];
     for (const constraint of effectiveConstraints) {
-      minimumSizes.push(constraint.minPixels);
+      weights.push(
+        constraint.maxPixels <= 0
+          ? 0
+          : Math.min(
+              Math.max(constraint.minPixels, OVER_CONSTRAINED_PANE_FLOOR_PIXELS),
+              Math.max(constraint.minPixels, constraint.maxPixels),
+            ),
+      );
     }
-    return scaleSizesToTotal(minimumSizes, availablePanePixels);
+    return scaleSizesToTotal(weights, availablePanePixels);
   }
 
   const finiteMaximums: number[] = [];

@@ -6,3 +6,4 @@
   - Horizontal layout: `ArrowLeft` and `ArrowRight`
   - Vertical layout: `ArrowUp` and `ArrowDown`
   - `Home` and `End` jump to the reachable pair minimum and maximum
+  - `Enter` collapses or restores the adjacent collapsible pane when `collapseOnDoubleClick` is set

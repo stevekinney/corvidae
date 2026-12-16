@@ -256,12 +256,17 @@
     pointerDragChanged = false;
   }
 
-  function handleDoubleClick(handleIndex: number): void {
-    if (!collapseOnDoubleClick || !layoutState) return;
+  function toggleCollapse(handleIndex: number, reason: ResizablePanelsResizeReason): boolean {
+    if (!collapseOnDoubleClick || !layoutState) return false;
     const result = toggleCollapseForHandle(layoutState, panes, handleIndex, collapseTarget);
-    if (!result.changed) return;
+    if (!result.changed) return false;
     layoutState = result.state;
-    emit('double-click', true);
+    emit(reason, true);
+    return true;
+  }
+
+  function handleDoubleClick(handleIndex: number): void {
+    toggleCollapse(handleIndex, 'double-click');
   }
 
   function handleKeyDown(event: KeyboardEvent, handleIndex: number): void {
@@ -280,6 +285,13 @@
         nextState = applyPairDelta(layoutState, panes, handleIndex, -step);
       if (event.key === 'ArrowDown')
         nextState = applyPairDelta(layoutState, panes, handleIndex, step);
+    }
+
+    // Enter is the keyboard route to what a double-click does, as in the ARIA window splitter
+    // pattern: without it a collapsible pane could only be collapsed with a pointer.
+    if (event.key === 'Enter' && collapseOnDoubleClick) {
+      if (toggleCollapse(handleIndex, 'keyboard')) event.preventDefault();
+      return;
     }
 
     if (event.key === 'Home') {

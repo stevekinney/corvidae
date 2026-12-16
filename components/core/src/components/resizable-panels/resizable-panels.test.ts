@@ -401,6 +401,41 @@ describe('ResizablePanels', () => {
     }
   });
 
+  test('Enter collapses and restores a collapsible pane when collapsing is enabled', async () => {
+    const { container } = render(ResizablePanels, {
+      panes,
+      children: textSnippet,
+      collapseOnDoubleClick: true,
+    });
+    mockMeasurements(container, { rootWidth: 812, handleThickness: 12 });
+    await tick();
+
+    const handle = container.querySelector<HTMLElement>('[role="separator"]')!;
+    const firstPane = container.querySelector<HTMLElement>('.cinder-resizable-panels__pane')!;
+    await fireEvent.keyDown(handle, { key: 'Enter' });
+
+    expect(firstPane.getAttribute('data-cinder-collapsed')).toBe('true');
+
+    await fireEvent.keyDown(handle, { key: 'Enter' });
+
+    expect(firstPane.getAttribute('data-cinder-collapsed')).toBeNull();
+  });
+
+  test('Enter does nothing unless collapsing is enabled', async () => {
+    const { container } = render(ResizablePanels, { panes, children: textSnippet });
+    mockMeasurements(container, { rootWidth: 812, handleThickness: 12 });
+    await tick();
+
+    const handle = container.querySelector<HTMLElement>('[role="separator"]')!;
+    await fireEvent.keyDown(handle, { key: 'Enter' });
+
+    expect(
+      container
+        .querySelector<HTMLElement>('.cinder-resizable-panels__pane')!
+        .getAttribute('data-cinder-collapsed'),
+    ).toBeNull();
+  });
+
   test('orientation changes remeasure on the new axis immediately', async () => {
     const rendered = render(ResizablePanels, {
       panes,
