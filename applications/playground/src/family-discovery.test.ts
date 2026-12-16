@@ -15,6 +15,7 @@ import {
   documentationComponentStylesheetUrl,
   exampleDirectory,
 } from './component-sources.ts';
+import { discoverComponentFilePaths } from './discover.ts';
 
 const directories: string[] = [];
 
@@ -79,9 +80,10 @@ describe('playground discovery from core manifest', () => {
   it('discovers a core component and a family component once each', async () => {
     const source = createCinderComponentSource(await repositoryWithFamily());
 
-    const filePaths = (
-      await Promise.all(source.componentRoots().map((root) => discoverComponentFilePaths(root)))
-    ).flat();
+    const filePathsByRoot = await Promise.all(
+      source.componentRoots().map((root) => discoverComponentFilePaths(root)),
+    );
+    const filePaths = filePathsByRoot.flat();
 
     expect(filePaths.map((path) => basename(path, '.svelte')).toSorted()).toEqual([
       'alpha',
