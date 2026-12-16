@@ -38,10 +38,12 @@
   }
 </script>
 
-<Autocomplete
-  id={fieldId}
-  label="Destination city"
-  placeholder="Type a city"
-  {suggestionSource}
-  bind:value
-/>
+<div style="max-inline-size: 24rem;">
+  <Autocomplete
+    id={fieldId}
+    label="Destination city"
+    placeholder="Type a city"
+    {suggestionSource}
+    bind:value
+  />
+</div>

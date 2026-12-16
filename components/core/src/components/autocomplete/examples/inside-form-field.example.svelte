@@ -16,17 +16,19 @@
   let value = $state('');
 </script>
 
-<FormField
-  id="autocomplete-form-field"
-  label="Primary language"
-  description="Start typing and either choose a suggestion or keep your own wording."
-  required
->
-  <Autocomplete
+<div style="max-inline-size: 24rem;">
+  <FormField
     id="autocomplete-form-field"
-    placeholder="Type a language"
-    suggestionSource={(query: string) =>
-      languages.filter((language) => language.value.toLowerCase().includes(query.toLowerCase()))}
-    bind:value
-  />
-</FormField>
+    label="Primary language"
+    description="Start typing and either choose a suggestion or keep your own wording."
+    required
+  >
+    <Autocomplete
+      id="autocomplete-form-field"
+      placeholder="Type a language"
+      suggestionSource={(query: string) =>
+        languages.filter((language) => language.value.toLowerCase().includes(query.toLowerCase()))}
+      bind:value
+    />
+  </FormField>
+</div>
