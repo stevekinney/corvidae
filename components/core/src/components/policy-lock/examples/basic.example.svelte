@@ -16,5 +16,5 @@
   label="Retention policy"
   reason="Managed by your organization"
   source="Security policy"
-  showReason
+  reasonVisible
 />

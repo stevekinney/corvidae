@@ -14,7 +14,7 @@
     source,
     scope,
     label = 'Policy details',
-    showReason = false,
+    reasonVisible = false,
     class: className,
     ...rest
   }: PolicyLockProps = $props();
@@ -38,7 +38,7 @@
   </Tooltip>
   <span
     id={`${id}-description`}
-    class={showReason ? 'cinder-policy-lock__reason' : 'cinder-sr-only'}>{description}</span
+    class={reasonVisible ? 'cinder-policy-lock__reason' : 'cinder-sr-only'}>{description}</span
   >
   {#if scope}<Badge variant="neutral" size="xs">{scope}</Badge>{/if}
 </span>

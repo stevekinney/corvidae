@@ -11,7 +11,7 @@ export interface PolicyLockSchemaProps {
   /** Accessible name of the lock button. Name what is locked ("Retention policy") when a form carries several locks, so they are not all announced alike. Defaults to "Policy details". */
   label?: string;
   /** Write the reason beside the lock instead of only in the tooltip, so touch users and anyone who never hovers can read why a setting is managed. */
-  showReason?: boolean;
+  reasonVisible?: boolean;
   /** Additional class merged with the component's root class. */
   class?: string;
 }
@@ -27,7 +27,7 @@ export type PolicyLockProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children' |
   /** Accessible name of the lock button. Name what is locked ("Retention policy") when a form carries several locks, so they are not all announced alike. Defaults to "Policy details". */
   label?: string;
   /** Write the reason beside the lock instead of only in the tooltip, so touch users and anyone who never hovers can read why a setting is managed. */
-  showReason?: boolean;
+  reasonVisible?: boolean;
   /** Additional class merged with the component's root class. */
   class?: string;
 };
