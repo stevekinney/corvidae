@@ -10,6 +10,7 @@
 
 <div style="display: grid; gap: 1rem; max-inline-size: 44rem;">
   <SettingRow
+    controlAlign="stretch"
     id="row-idle"
     label="Timeout"
     identifier="example.key"
@@ -20,6 +21,7 @@
     {/snippet}
   </SettingRow>
   <SettingRow
+    controlAlign="stretch"
     id="row-saving"
     label="Workflow claim renew interval"
     identifier="engine.workflowClaimRenewInterval"
@@ -31,6 +33,7 @@
     {/snippet}
   </SettingRow>
   <SettingRow
+    controlAlign="stretch"
     id="row-saved"
     label="Timeout"
     identifier="example.key"
@@ -42,6 +45,7 @@
     {/snippet}
   </SettingRow>
   <SettingRow
+    controlAlign="stretch"
     id="row-restart"
     label="Max concurrent runs"
     identifier="engine.maxConcurrentRuns"
@@ -51,6 +55,7 @@
     {#snippet control()}<Input id="row-restart" value="4" />{/snippet}
   </SettingRow>
   <SettingRow
+    controlAlign="stretch"
     id="row-saved-restart"
     label="Max concurrent runs"
     identifier="engine.maxConcurrentRuns"
@@ -60,6 +65,7 @@
     {#snippet control()}<Input id="row-saved-restart" value="4" />{/snippet}
   </SettingRow>
   <SettingRow
+    controlAlign="stretch"
     id="row-invalid"
     label="Delete after"
     identifier="retention.runs"
@@ -69,6 +75,7 @@
     {#snippet control()}<Input id="row-invalid" value="9999" />{/snippet}
   </SettingRow>
   <SettingRow
+    controlAlign="stretch"
     id="row-failed"
     label="Timeout"
     identifier="example.key"
@@ -79,6 +86,7 @@
     {#snippet control()}<Input id="row-failed" value="45" />{/snippet}
   </SettingRow>
   <SettingRow
+    controlAlign="stretch"
     id="row-locked"
     label="Storage backend"
     identifier="storage.backend"

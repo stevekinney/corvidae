@@ -11,11 +11,13 @@
   let displayNameId = $derived(`${mountIdPrefix ?? uid}-display-name`);
 </script>
 
-<SettingRow id={displayNameId} label="Display name" description="Shown to collaborators.">
+<SettingRow
+  id={displayNameId}
+  label="Display name"
+  description="Shown to collaborators."
+  controlAlign="stretch"
+>
   {#snippet control()}
-    <Input id={displayNameId} value="" placeholder="Ada Lovelace">
-      {#snippet leading()}{/snippet}
-      {#snippet trailing()}{/snippet}
-    </Input>
+    <Input id={displayNameId} value="" placeholder="Ada Lovelace" />
   {/snippet}
 </SettingRow>

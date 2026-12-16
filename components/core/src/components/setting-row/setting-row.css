@@ -201,6 +201,18 @@
     cursor: pointer;
   }
 
+  /* The action answers a pointer: the underline thickens on hover and thickens again while it is
+     pressed, so it never reads as plain text. */
+  @media (hover: hover) {
+    .cinder-setting-row__retry:hover {
+      text-decoration-thickness: 0.12em;
+    }
+  }
+
+  .cinder-setting-row__retry:active {
+    text-decoration-thickness: 0.2em;
+  }
+
   .cinder-setting-row__retry:focus-visible {
     outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
     outline-offset: 2px;

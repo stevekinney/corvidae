@@ -132,3 +132,15 @@ describe('SettingRow', () => {
     );
   });
 });
+
+describe('SettingRow retry action', () => {
+  test('answers a pointer with a thicker underline on hover and again while pressed', async () => {
+    const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.cinder-setting-row__retry:hover \{\s*text-decoration-thickness: 0\.12em;/,
+    );
+    expect(css).toMatch(
+      /\.cinder-setting-row__retry:active \{\s*text-decoration-thickness: 0\.2em;/,
+    );
+  });
+});
