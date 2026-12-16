@@ -55,7 +55,11 @@ type DataGridBaseColumnDef<TRow> = {
   minWidth?: number;
   /** Maximum pixel width used by sizing resolution. */
   maxWidth?: number;
-  /** Pin this column to the left or right edge of the horizontal scroller. */
+  /**
+   * Pin this column to the left or right edge of the horizontal scroller. Pinned columns may take
+   * half of the grid's width together; when they would take more (a phone), none pins and every
+   * column scrolls, so the unpinned columns stay reachable.
+   */
   pin?: DataGridColumnPin;
   /**
    * Render body cells in this column as row headers (`role="rowheader"`).

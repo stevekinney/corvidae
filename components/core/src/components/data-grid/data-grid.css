@@ -10,8 +10,11 @@
        identically to before this feature existed. */
     --_cinder-data-grid-zoom-scale: 1;
 
+    /* The frame is as wide as its columns and no wider than its container: a three-column grid
+     * never sits in a bordered box with a large empty area beside the data, and a grid with more
+     * columns than fit fills the container and scrolls. */
     display: block;
-    inline-size: 100%;
+    inline-size: fit-content;
     max-inline-size: 100%;
     overflow: auto;
     scrollbar-gutter: stable;
@@ -250,16 +253,29 @@
     cursor: pointer;
   }
 
+  /* A sortable header says it is a control: a fill on hover and a deeper one while pressed. */
+  @media (hover: hover) {
+    .cinder-data-grid__sort-button:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  .cinder-data-grid__sort-button:active {
+    background: var(--cinder-surface-pressed);
+  }
+
+  /* The ring is drawn inside the button: the header cell clips its overflow, so an outset ring
+     would be cut off on every side. */
   .cinder-data-grid__sort-button:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
-    outline-offset: 2px;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
   @media (forced-colors: active) {
     .cinder-data-grid__sort-button:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 2px;
+      outline-offset: calc(-1 * var(--cinder-ring-width));
       box-shadow: none;
     }
   }
@@ -293,6 +309,23 @@
     box-shadow:
       var(--_cinder-data-grid-pin-shadow),
       inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  /* The active cell is a position, not a selection: its ring shows only while the grid holds focus
+     (keyboard use, or editing), so a grid at rest never looks like it has a cell selected. */
+  .cinder-data-grid:not(:focus-within)
+    .cinder-data-grid__cell[data-cinder-active]:not(
+      [data-cinder-anchor],
+      .cinder-data-grid__cell--search-match-current
+    ) {
+    box-shadow: var(--_cinder-data-grid-pin-shadow);
+  }
+
+  .cinder-data-grid:not(:focus-within)
+    .cinder-data-grid__cell[data-cinder-anchor][data-cinder-active] {
+    box-shadow:
+      var(--_cinder-data-grid-pin-shadow),
+      inset 0 0 0 max(2px, var(--cinder-ring-width)) var(--cinder-accent-solid);
   }
 
   .cinder-data-grid__cell[data-cinder-selected] {

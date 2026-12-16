@@ -41,6 +41,7 @@
   import ToolbarGroup from '../toolbar/toolbar-group.svelte';
   import ToolbarSpacer from '../toolbar/toolbar-spacer.svelte';
   import {
+    DATA_GRID_PINNED_WIDTH_SHARE,
     DataGridColumnModel,
     getDataGridColumnValue,
     type ResolvedDataGridColumn,
@@ -153,6 +154,12 @@
     columnOrder: () => columnOrder,
     columnSizing: () => effectiveColumnSizing,
     columnPinning: () => columnPinning,
+    // Pinned columns may take half of the scrollport together; past that none pins, so a phone
+    // never ends up with frozen columns that cover every column that scrolls.
+    pinnedWidthBudget: () =>
+      measuredGridScrollportWidth === undefined
+        ? undefined
+        : (measuredGridScrollportWidth * DATA_GRID_PINNED_WIDTH_SHARE) / zoomScale,
   });
 
   const headerInteractionEnabled = $derived(
@@ -355,11 +362,15 @@
           columnModel.rightPinnedWidth * zoomScale
       : undefined,
   );
-  const shouldShowColumnOverflowShadow = $derived(
-    gridContentWidth !== undefined &&
-      measuredGridScrollportWidth !== undefined &&
-      gridContentWidth > measuredGridScrollportWidth,
-  );
+  // The edge shadow that says "more columns this way" shows on every grid whose columns are wider
+  // than its scrollport, virtualized or not, so a phone never shows a clipped column with no cue.
+  const shouldShowColumnOverflowShadow = $derived.by(() => {
+    if (measuredGridScrollportWidth === undefined) return false;
+    const contentWidth =
+      gridContentWidth ??
+      columnModel.renderColumns.reduce((total, column) => total + column.width, 0) * zoomScale;
+    return contentWidth > measuredGridScrollportWidth;
+  });
   const gridTemplateColumns = $derived.by(() => {
     if (!shouldVirtualizeColumns) {
       return columnModel.renderColumns.map((column) => `${column.width * zoomScale}px`).join(' ');
