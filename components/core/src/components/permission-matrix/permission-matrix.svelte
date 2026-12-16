@@ -71,6 +71,18 @@
   }
 </script>
 
+{#snippet stateToken(state: PermissionMatrixCellState)}
+  <span class="cinder-permission-matrix__cell-token" aria-hidden="true">
+    {#if state === 'granted'}
+      <Check size={16} strokeWidth={2.25} />
+    {:else if state === 'denied'}
+      <LockKeyhole size={16} strokeWidth={2.25} />
+    {:else}
+      <Minus size={16} strokeWidth={2.25} />
+    {/if}
+  </span>
+{/snippet}
+
 <figure
   {...rest}
   id={rootId}
@@ -128,15 +140,7 @@
                         data-cinder-state={state}
                         onclick={() => onCellClick(row, column, state)}
                       >
-                        <span class="cinder-permission-matrix__cell-token" aria-hidden="true">
-                          {#if state === 'granted'}
-                            <Check size={16} strokeWidth={2.25} />
-                          {:else if state === 'denied'}
-                            <LockKeyhole size={16} strokeWidth={2.25} />
-                          {:else}
-                            <Minus size={16} strokeWidth={2.25} />
-                          {/if}
-                        </span>
+                        {@render stateToken(state)}
                         <span class="cinder-permission-matrix__cell-label">{visibleLabel}</span>
                       </button>
                     {:else}
@@ -147,15 +151,7 @@
                         data-cinder-column={column.id}
                         data-cinder-state={state}
                       >
-                        <span class="cinder-permission-matrix__cell-token" aria-hidden="true">
-                          {#if state === 'granted'}
-                            <Check size={16} strokeWidth={2.25} />
-                          {:else if state === 'denied'}
-                            <LockKeyhole size={16} strokeWidth={2.25} />
-                          {:else}
-                            <Minus size={16} strokeWidth={2.25} />
-                          {/if}
-                        </span>
+                        {@render stateToken(state)}
                         <span class="cinder-permission-matrix__cell-label">{visibleLabel}</span>
                       </span>
                     {/if}
@@ -168,4 +164,17 @@
       </div>
     {/if}
   </div>
+  {#if !loading && !isEmpty}
+    <!-- A narrow matrix draws each cell as its icon alone; this key names the three icons in words,
+         so a dash is never mistaken for an empty cell. Every cell already carries its own name for
+         assistive technology, so the key is drawn only (CSS shows it below 36rem). -->
+    <ul class="cinder-permission-matrix__key" aria-hidden="true">
+      {#each ['granted', 'denied', 'not-applicable'] as const as state (state)}
+        <li class="cinder-permission-matrix__key-item" data-cinder-state={state}>
+          {@render stateToken(state)}
+          <span>{stateLabel(state)}</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </figure>
