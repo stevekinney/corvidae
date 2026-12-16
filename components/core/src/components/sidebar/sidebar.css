@@ -144,6 +144,10 @@
     min-inline-size: 0;
     overflow: clip;
     padding-inline: var(--cinder-space-2);
+    /* The clipped label is absolutely positioned. Without a positioned trigger it sat at its static
+       position in the (enlarged-text) line, so a 30-character label made the button's scroll width
+       exceed the rail and put the icon off the button's centre line at 200% text. */
+    position: relative;
   }
 
   .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__monogram {
