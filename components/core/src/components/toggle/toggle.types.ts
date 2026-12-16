@@ -105,6 +105,13 @@ export type ToggleProps = {
    */
   labelPosition?: 'start' | 'end';
   /**
+   * The height of the controls the switch shares a row with. `sm` pads the switch's box to the
+   * small control height (28px with a fine pointer), so it lines up with small buttons and fields
+   * beside it, and centres its label on that box. The track it draws keeps its size, and a coarse
+   * pointer keeps the 44px box. Leave it unset for a switch with its own 24px box.
+   */
+  controlHeight?: 'sm';
+  /**
    * Form field name. When set, a hidden checkbox mirrors `checked` so the toggle
    * participates in native form submission. Omit for purely client-side toggles
    * (no hidden input is rendered, so there is zero overhead).

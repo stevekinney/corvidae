@@ -31,6 +31,7 @@
     stateText,
     standalone = false,
     labelPosition = 'end',
+    controlHeight,
     name,
     value = 'on',
     form,
@@ -101,6 +102,7 @@
     data-cinder-checked={checked ? '' : undefined}
     data-cinder-readonly={readonly ? '' : undefined}
     data-cinder-pending={pending ? '' : undefined}
+    data-cinder-control-height={controlHeight}
   >
     <span aria-hidden="true" class="cinder-toggle__thumb"></span>
   </button>
@@ -158,7 +160,7 @@
 
 {#if context}
   {#if label && !context.labelId}
-    <span class="cinder-toggle-field">
+    <span class="cinder-toggle-field" data-cinder-control-height={controlHeight}>
       {@render control()}
       {@render stateWord()}
       <span
@@ -177,7 +179,11 @@
     {@render descriptionText()}
   {/if}
 {:else if descriptionPlacement === 'below' && description}
-  <span class="cinder-toggle-field" data-cinder-description="below">
+  <span
+    class="cinder-toggle-field"
+    data-cinder-control-height={controlHeight}
+    data-cinder-description="below"
+  >
     {@render control()}
     {@render stateWord()}
     <span class="cinder-toggle-field__text">
@@ -195,7 +201,11 @@
     </span>
   </span>
 {:else}
-  <span class="cinder-toggle-field" data-label-position={labelPosition}>
+  <span
+    class="cinder-toggle-field"
+    data-cinder-control-height={controlHeight}
+    data-label-position={labelPosition}
+  >
     {#if labelPosition === 'start'}
       {@render fieldLabel()}
       {@render stateWord()}
