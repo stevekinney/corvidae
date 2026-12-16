@@ -304,6 +304,61 @@ test("C06: generated output cannot create a watcher feedback loop", async () => 
   ).toThrow("outside the watched routes directory");
 });
 
+test("C06: a removal that outlasts the scan's retry is rescanned, not reported", async () => {
+  const parent = join(import.meta.dir, "../../.velveteen/routing");
+  await mkdir(parent, { recursive: true });
+  const directory = await mkdtemp(join(parent, "synchronize-removal-"));
+  const routesDirectory = join(directory, "routes");
+  await mkdir(routesDirectory);
+  await Bun.write(join(routesDirectory, "+page.svelte"), "<h1>Home</h1>");
+  const publications: string[][] = [];
+  const errors: unknown[] = [];
+  const synchronization = await synchronizeRoutes({
+    routesDirectory,
+    typesDirectory: join(directory, "types"),
+    publish: ({ manifest }) =>
+      publications.push(manifest.routes.map(({ id }) => id).toSorted()),
+    onError: (error) => errors.push(error),
+    // Only the poll reports changes, so every rescan below comes from it.
+    watch: () => ({
+      close() {},
+      on() {
+        return this as never;
+      },
+    }),
+  });
+  const scan = spyOn(Bun.Glob.prototype, "scan");
+  const vanished = () =>
+    Object.assign(new Error("directory disappeared during scan"), {
+      code: "ENOENT",
+      path: "broken",
+    });
+  try {
+    // A nested removal still in progress fails both the scan and its one retry.
+    scan
+      .mockImplementationOnce(() => {
+        throw vanished();
+      })
+      .mockImplementationOnce(() => {
+        throw vanished();
+      });
+    await mkdir(join(routesDirectory, "epsilon"));
+    await Bun.write(
+      join(routesDirectory, "epsilon/+page.svelte"),
+      "<h1>E</h1>",
+    );
+    await waitUntil(
+      () => publications.some((ids) => ids.includes("/epsilon")),
+      { message: "the route to publish once the tree settles" },
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    scan.mockRestore();
+    await synchronization.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("C06: a vanished route directory rescans, while a missing root still fails", async () => {
   const parent = join(import.meta.dir, "../../.velveteen/routing");
   await mkdir(parent, { recursive: true });

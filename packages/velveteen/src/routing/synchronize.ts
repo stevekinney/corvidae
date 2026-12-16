@@ -41,30 +41,33 @@ export async function synchronizeRoutes(options: {
   let current: RoutePublication | undefined;
   let closed = false;
   let pending = Promise.resolve();
+  /** Whether `cause` names a path under the routes directory that vanished during a scan. */
+  const vanishedDuringScan = (cause: unknown) => {
+    if (
+      !(cause instanceof Error) ||
+      !("code" in cause) ||
+      cause.code !== "ENOENT" ||
+      !("path" in cause) ||
+      typeof cause.path !== "string"
+    )
+      return false;
+    const missing = relative(
+      routesDirectory,
+      resolve(routesDirectory, cause.path),
+    );
+    return (
+      missing !== "" &&
+      !isAbsolute(missing) &&
+      missing !== ".." &&
+      !missing.startsWith("../")
+    );
+  };
   const scan = async () => {
     try {
       return await buildRouteManifest(routesDirectory);
     } catch (cause) {
       // A recursive scan can observe a child directory just before a rename or removal.
-      if (
-        cause instanceof Error &&
-        "code" in cause &&
-        cause.code === "ENOENT" &&
-        "path" in cause &&
-        typeof cause.path === "string"
-      ) {
-        const missing = relative(
-          routesDirectory,
-          resolve(routesDirectory, cause.path),
-        );
-        if (
-          missing &&
-          !isAbsolute(missing) &&
-          missing !== ".." &&
-          !missing.startsWith("../")
-        )
-          return buildRouteManifest(routesDirectory);
-      }
+      if (vanishedDuringScan(cause)) return buildRouteManifest(routesDirectory);
       throw cause;
     }
   };
@@ -79,8 +82,28 @@ export async function synchronizeRoutes(options: {
     options.publish(publication);
     current = publication;
   };
+  // A removal still in progress (`rm -r` of a nested tree) can outlast the scan's one retry. Once
+  // started, the synchronizer treats that as a tree still changing: the next poll rescans it, and
+  // only a vanishing that persists that many polls in a row is reported.
+  const deferralLimit = 3;
+  let deferrals = 0;
+  let rescan = false;
+  const reconcile = async () => {
+    try {
+      await update();
+      deferrals = 0;
+    } catch (error) {
+      if (vanishedDuringScan(error) && deferrals < deferralLimit) {
+        deferrals += 1;
+        rescan = true;
+      } else {
+        deferrals = 0;
+        options.onError(error);
+      }
+    }
+  };
   const schedule = () => {
-    pending = pending.then(update).catch(options.onError);
+    pending = pending.then(reconcile);
   };
   // Bun's recursive `fs.watch` can drop events, so snapshots of the directory are polled as well.
   // A change either one sees goes through the same serial chain, so publications stay in order.
@@ -100,7 +123,8 @@ export async function synchronizeRoutes(options: {
     if (closed) return;
     const next = await takeSnapshot(routesDirectory, []);
     if (closed) return;
-    if (changedPaths(applied, next).length) {
+    if (rescan || changedPaths(applied, next).length) {
+      rescan = false;
       applied = next;
       schedule();
     }
