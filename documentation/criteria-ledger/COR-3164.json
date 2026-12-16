@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3164",
+  "branch": "cor-3164",
+  "checkedAt": "7eda5c36084691388706a471cefcb9f6516b06b1",
+  "briefVersion": "9c253380a238",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3164 AC1",
+      "status": "met-on-main",
+      "evidence": "946b6ad862 dropped the export; contract test passed in nightly 49781024107"
+    },
+    {
+      "id": "COR-3164 AC3",
+      "status": "met-on-branch",
+      "evidence": "literal-replacement-tokens.slow.test.ts now reads foundationSource('styles','foundation.css'); 12 pass locally"
+    },
+    {
+      "id": "COR-3164 AC4",
+      "status": "not-met",
+      "evidence": "needs-ci. Cause: all-css.svelte fixture (added by 9c520e9bc9) statically imports all.css into the one shared fixture bundle, reordering the cinder.components layer: popover.css moves before combobox.css (base: after). Fixture removed; built css order matches the 946b6ad862 build for floating-surface, combobox, popover. Browser specs not run here"
+    },
+    {
+      "id": "COR-3164 AC5",
+      "status": "not-met",
+      "evidence": "needs-ci. Merge failed in verify-run: run.json records aggregate exit code 1 from the shards; same fixture cause assumed, unproven"
+    },
+    {
+      "id": "COR-3164 AC6",
+      "status": "not-met",
+      "evidence": "needs-ci. Needs a dispatched main.yml nightly on the pushed head"
+    }
+  ]
+}
