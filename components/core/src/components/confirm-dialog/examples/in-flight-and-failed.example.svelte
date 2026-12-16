@@ -35,7 +35,7 @@
 <div style="display: flex; flex-direction: column; gap: 1rem; align-items: flex-start;">
   <Button
     label="Delete Order checker"
-    variant="secondary"
+    variant="danger"
     onclick={(event) => {
       triggerRef = event.currentTarget as HTMLElement;
       presses = 0;

@@ -31,8 +31,8 @@
 
 <div style="display: flex; flex-direction: column; gap: 1rem; align-items: flex-start;">
   <Button
-    label="Purge finished workflows…"
-    variant="secondary"
+    label="Purge with a stale count…"
+    variant="danger"
     onclick={(event) => {
       triggerRef = event.currentTarget as HTMLElement;
       count = 47;
