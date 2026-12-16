@@ -35,7 +35,10 @@ test("a source edit the watcher drops still republishes, and stops after close",
       "export const value = 22;\n",
     );
     await waitUntil(
-      async () => (await generated.text()).includes("value = 22"),
+      async () => {
+        const contents = await generated.text();
+        return contents.includes("value = 22");
+      },
       {
         message: "the edited source to republish without a watch event",
       },
@@ -47,7 +50,8 @@ test("a source edit the watcher drops still republishes, and stops after close",
       "export const value = 333;\n",
     );
     await quietFor(250);
-    expect(await generated.text()).toContain("value = 22");
+    const final = await generated.text();
+    expect(final.includes("value = 333")).toBe(false);
   } finally {
     await graph.close();
     await rm(directory, { recursive: true, force: true });

@@ -215,7 +215,7 @@ test("C06: a watcher that drops every change still publishes them, in order, unt
   });
   const routeIds = () =>
     publications.map(({ manifest }) =>
-      manifest.routes.map((route) => route.id).sort(),
+      manifest.routes.map((route) => route.id).toSorted(),
     );
   try {
     await mkdir(join(routesDirectory, "gamma"));
