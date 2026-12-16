@@ -219,14 +219,19 @@
   }
   /* The button's tight line box is shorter than the letters at large text sizes; the padding
      gives them room inside the clip, and the margin keeps the button's height. */
+  /*
+   * A long theme name wraps inside the menu button, breaking inside a word that has no space,
+   * rather than hiding its end behind an ellipsis: the name is how a reader tells themes apart.
+   */
   .library__name {
     display: inline-block;
+    min-width: 0;
     max-width: 16rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+    line-height: 1.25;
     margin-block: -0.125em;
-    padding-block: 0.125em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     vertical-align: bottom;
   }
   .library__error {

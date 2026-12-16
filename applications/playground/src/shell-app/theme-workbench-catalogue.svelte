@@ -294,9 +294,11 @@
           workbench.openPalette();
           if (layout === 'mobile') workbench.openEditorSheet();
         }}
+        label={workbench.paletteOpen ? 'Close palette' : 'Create palette'}
       >
-        <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
-        {workbench.paletteOpen ? 'Close palette' : 'Create palette'}
+        {#snippet leadingIcon()}
+          <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+        {/snippet}
       </Button>
     {/if}
   </div>

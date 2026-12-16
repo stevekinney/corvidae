@@ -175,22 +175,31 @@
     justify-content: flex-end;
   }
   .app-bar__history {
+    flex-shrink: 0;
     gap: 2px;
   }
+  /*
+   * The title and the save state may shrink and wrap, breaking inside a long word, so a long
+   * title or a translated status stays inside the bar instead of pushing the controls off it.
+   */
   h1 {
+    min-width: 0;
     margin: 0;
     font-size: var(--cinder-text-md);
     font-weight: var(--cinder-font-semibold);
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   h1:focus {
     outline: none;
   }
+  /* Whole at its own width, and never wider than the bar: a long status breaks inside itself. */
   .app-bar__theme,
   .app-bar__save {
+    flex-shrink: 0;
+    max-width: 100%;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .app-bar__notice {
     overflow: hidden;
@@ -232,9 +241,11 @@
     .app-bar {
       padding: 8px 12px;
     }
+    /* The actions keep their size; at the narrowest widths they take another row instead of
+       squeezing Undo and Redo below their targets. */
     .app-bar__end {
       flex: 1 1 100%;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       gap: 4px;
       justify-content: space-between;
     }

@@ -115,6 +115,57 @@ test.describe('enlarged text', () => {
     expect(scroll).toBeLessThanOrEqual(client + 1);
   });
 
+  for (const width of [375, 1280]) {
+    test(`${width}px at 200% text: every button keeps its words inside it, a long label too`, async ({
+      page,
+    }) => {
+      await openBuilder(page, { width, height: 900 });
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const spilled = await page.evaluate(() => {
+        const found: string[] = [];
+        const spills = (button: HTMLElement) => {
+          if (button.scrollWidth > button.clientWidth + 1) return true;
+          const box = button.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(button);
+          const words = range.getBoundingClientRect();
+          return (
+            words.width > 0 &&
+            (words.left < box.left - 1 ||
+              words.right > box.right + 1 ||
+              words.top < box.top - 1 ||
+              words.bottom > box.bottom + 1)
+          );
+        };
+        // CopyButton's icon face keeps a 24px mouse target outside its one-em box, which is
+        // accepted in ui.rules.md (UI-002); it holds no words.
+        const buttons = [...document.querySelectorAll<HTMLElement>('button')].filter(
+          (button) =>
+            button.getBoundingClientRect().width > 0 && !button.matches('.cinder-copy-button'),
+        );
+        for (const button of buttons) {
+          const name = button.textContent.trim().slice(0, 30);
+          if (spills(button)) found.push(`as rendered: ${name}`);
+          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          let words: Text | null = null;
+          for (
+            let node = walker.nextNode();
+            node !== null && words === null;
+            node = walker.nextNode()
+          )
+            if (node.textContent?.trim()) words = node as Text;
+          if (words === null) continue;
+          const original = words.data;
+          words.data = 'Save all your changes and exit';
+          if (spills(button)) found.push(`long label: ${name}`);
+          words.data = original;
+        }
+        return found;
+      });
+      expect(spilled).toEqual([]);
+    });
+  }
+
   test('1280px at 200% text: every token row holds its own name and value', async ({ page }) => {
     await openBuilder(page, { width: 1280, height: 900 });
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
@@ -138,6 +189,40 @@ test.describe('enlarged text', () => {
 });
 
 test.describe('responsive layout', () => {
+  for (const width of [320, 1280]) {
+    test(`${width}px: a long unbroken title and status stay inside the app bar, and Undo keeps its size`, async ({
+      page,
+    }) => {
+      await openBuilder(page, { width, height: 800 });
+      const result = await page.locator('.app-bar').evaluate((bar) => {
+        const spill: string[] = [];
+        const rows = [...bar.querySelectorAll('.app-bar__start, .app-bar__end')];
+        for (const selector of ['#theme-builder-heading', '[data-testid="save-state"]']) {
+          const host = bar.querySelector(selector)!;
+          const node = [...host.childNodes].find(
+            (candidate): candidate is Text =>
+              candidate instanceof Text && candidate.data.trim().length >= 3,
+          )!;
+          const original = node.data;
+          node.data = 'customer'.padEnd(120, '-export');
+          for (const row of rows) {
+            const edge = row.getBoundingClientRect().right;
+            if (row.scrollWidth > row.clientWidth + 1) spill.push(`${selector}: row scrolls`);
+            for (const child of row.children)
+              if (child.getBoundingClientRect().right > edge + 1)
+                spill.push(`${selector}: ${child.className}`);
+          }
+          node.data = original;
+        }
+        const undo = bar.querySelector('button[aria-label="Undo"]')!.getBoundingClientRect();
+        return { spill, undo: undo.width };
+      });
+      expect(result.spill).toEqual([]);
+      // The history buttons once gave up their width to make room on a phone.
+      expect(result.undo).toBeGreaterThanOrEqual(28);
+    });
+  }
+
   test('320px: the hidden Preview heading lies under none of the preview controls', async ({
     page,
   }) => {
