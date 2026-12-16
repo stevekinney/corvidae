@@ -56,9 +56,6 @@
     color: var(--cinder-text-muted);
     block-size: 100%;
     inline-size: 2.25rem;
-    /* The trigger sits flush inside the control's rounded end. */
-    border-start-end-radius: calc(var(--cinder-control-radius) - 1px);
-    border-end-end-radius: calc(var(--cinder-control-radius) - 1px);
     cursor: pointer;
   }
 

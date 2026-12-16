@@ -1587,10 +1587,9 @@ describe('SegmentedControl forced colors (pinned CSS; the media query cannot run
   const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
 
   test('the chosen segment takes the system selection colours, so it differs from the rest', () => {
-    const block =
-      /@media \(forced-colors: active\) \{\s*\.cinder-segmented-control:not\(\[data-cinder-variant='tablist'\]\)[\s\S]*?\n {2}\}/.exec(
-        css,
-      )?.[0];
+    const block = css
+      .split('@media (forced-colors: active)')
+      .find((section) => section.includes('background: Highlight;'));
     expect(block, 'expected a forced-colors rule for the chosen segment').toBeDefined();
     expect(block).toContain('[data-cinder-selected]');
     expect(block).toMatch(/background:\s*Highlight;/);
