@@ -639,6 +639,7 @@
               <Collapsible
                 idBase={runStepDetailIdBase(row, detail)}
                 trigger={detail.label}
+                variant="flat"
                 open={detail.open ?? false}
                 {...detail.onToggle ? { onToggle: detail.onToggle } : {}}
               >

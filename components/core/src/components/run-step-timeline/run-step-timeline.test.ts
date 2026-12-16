@@ -508,7 +508,7 @@ describe('behavior', () => {
     const defs = Array.from(
       container.querySelectorAll('.cinder-run-step-timeline__meta-definition'),
     );
-    expect(defs.map((d) => d.textContent?.trim())).toContain('1m 30s');
+    expect(defs.map((d) => d.textContent?.trim())).toContain('1 min 30 s');
   });
 
   test('renders attempt count badge when attemptCount > 1', () => {
@@ -2422,5 +2422,22 @@ describe('RunStepTimeline narrative variant', () => {
     expect(
       container.querySelector('.cinder-run-step-timeline__progress-value')?.textContent?.trim(),
     ).toBe('40%');
+  });
+});
+
+describe('RunStepTimeline details are flat rows', () => {
+  test('a step detail disclosure has no card around it', () => {
+    const { container } = render(RunStepTimeline, {
+      steps: [
+        {
+          id: 'a',
+          label: 'A',
+          status: 'failed',
+          details: [{ type: 'text', id: 'err', label: 'Error output', content: 'boom' }],
+        },
+      ],
+    });
+    const collapsible = container.querySelector('.cinder-run-step-timeline__details .cinder-collapsible');
+    expect(collapsible?.getAttribute('data-cinder-variant')).toBe('flat');
   });
 });

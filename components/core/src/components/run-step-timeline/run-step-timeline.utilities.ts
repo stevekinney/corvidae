@@ -258,13 +258,48 @@ export function progressPercent(step: RunStep): number {
   return Math.min(100, Math.max(0, Math.round(((step.progress ?? 0) / max) * 100)));
 }
 
+const DURATION_UNITS: Readonly<Record<string, string>> = Object.assign(Object.create(null), {
+  ms: 'ms',
+  s: 's',
+  m: 'min',
+  min: 'min',
+  h: 'h',
+  d: 'd',
+});
+
+/**
+ * One spaced form for a duration, whatever form the caller wrote it in: `4s` reads "4 s", `5m`
+ * reads "5 min" and `1m 30s` reads "1 min 30 s", so a list never mixes "4s" with "1 min 30 s".
+ * Text that is not made of number-and-unit pieces ("about a minute") is returned as it came.
+ */
+export function formatDuration(duration: string): string {
+  const pieces = duration.trim().split(/\s+/);
+  const parts: string[] = [];
+  for (let index = 0; index < pieces.length; index += 1) {
+    const piece = pieces[index] ?? '';
+    const joined = /^(\d+(?:\.\d+)?)(ms|min|s|m|h|d)$/.exec(piece);
+    if (joined !== null) {
+      parts.push(`${joined[1]} ${DURATION_UNITS[joined[2] ?? ''] ?? joined[2]}`);
+      continue;
+    }
+    const next = pieces[index + 1];
+    if (/^\d+(?:\.\d+)?$/.test(piece) && next !== undefined && next in DURATION_UNITS) {
+      parts.push(`${piece} ${DURATION_UNITS[next]}`);
+      index += 1;
+      continue;
+    }
+    return duration;
+  }
+  return parts.join(' ');
+}
+
 /** Metadata items for a step, as term/definition pairs. */
 export function metadataItems(step: RunStep): { term: string; definition: string; iso?: string }[] {
   const items: { term: string; definition: string; iso?: string }[] = [];
   if (step.startTime !== undefined) items.push(timeItem('Started', step.startTime));
   if (step.endTime !== undefined) items.push(timeItem('Ended', step.endTime));
   if (step.duration !== undefined) {
-    items.push({ term: 'Duration', definition: step.duration });
+    items.push({ term: 'Duration', definition: formatDuration(step.duration) });
   }
   if (step.attemptCount !== undefined && step.attemptCount > 1) {
     items.push({ term: 'Attempts', definition: String(step.attemptCount) });
