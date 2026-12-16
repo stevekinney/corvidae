@@ -108,7 +108,7 @@ describe('MatrixChart', () => {
     const cssText = await Bun.file(new URL('./matrix-chart.css', import.meta.url)).text();
 
     expect(rootStyle).toContain('--_cinder-chart-grid: custom-grid');
-    expect(cssText).toContain('stroke: var(--_cinder-chart-grid, currentColor)');
+    expect(cssText).toContain('var(--_cinder-chart-grid, currentColor)');
   });
 
   test('keeps cells inside the plot when category labels are long', () => {

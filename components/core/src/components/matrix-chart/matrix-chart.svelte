@@ -11,6 +11,7 @@
     resolveChartTheme,
   } from '../../_internal/chart/chart-utilities.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
+  import ChartState from '../_internal/chart-state.svelte';
   import {
     heatmapCellFill,
     heatmapDomain,
@@ -59,6 +60,8 @@
   });
 
   let measuredWidth = $state(400);
+  const MAXIMUM_CELL_ASPECT = 2;
+  const MAXIMUM_CELL_LABEL_SIZE = 16;
 
   const observeResize = useResizeObserver((entries) => {
     const entry = entries[0];
@@ -113,8 +116,20 @@
   const isEmpty = $derived(xLabels.length === 0 || yLabels.length === 0);
 
   // Cell pixel dimensions
-  const cellWidth = $derived(xLabels.length > 0 ? plotWidth / xLabels.length : 0);
   const cellHeight = $derived(yLabels.length > 0 ? plotHeight / yLabels.length : 0);
+  // A cell is never wider than twice its height (and at least 4rem), so a grid of few columns in
+  // a wide container is a compact block of squarish cells and not a few slabs 400px across.
+  const cellWidth = $derived(
+    xLabels.length > 0
+      ? Math.min(plotWidth / xLabels.length, Math.max(cellHeight * MAXIMUM_CELL_ASPECT, 64))
+      : 0,
+  );
+  // The number in a cell grows with the cell, between the axis-label size and a readable 16px.
+  const cellLabelSize = $derived(
+    Math.round(
+      Math.min(MAXIMUM_CELL_LABEL_SIZE, Math.max(11, Math.min(cellWidth, cellHeight) * 0.3)),
+    ),
+  );
 
   // Build value lookup and find min/max for color scaling
   type CellData = {
@@ -248,13 +263,9 @@
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-matrix-chart__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading chart…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading chart…" content={loadingContent} />
     {:else if isEmpty}
-      <div class="cinder-matrix-chart__state">
-        {#if empty}{@render empty()}{:else}No chart data{/if}
-      </div>
+      <ChartState kind="empty" message="No chart data" content={empty} />
     {/if}
     <svg
       role="img"
@@ -328,6 +339,7 @@
                   text-anchor="middle"
                   dominant-baseline="middle"
                   style:fill={cellLabelFill(cell.value)}
+                  style:font-size="{cellLabelSize}px"
                   aria-hidden="true">{formatValue(cell.value)}</text
                 >
               {/if}
