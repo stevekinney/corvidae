@@ -105,8 +105,22 @@
     <Button label="Search" size="sm" aria-expanded={view.searchOpen} onclick={toggleSearch} />
     <Button label="Export" size="sm" onclick={openExport} />
     <Button label="Clear screen" size="sm" onclick={() => inspection.clear('visible')} />
-    <Button label="Clear history" size="sm" onclick={() => inspection.clear('retained')} />
-    <Button label="Reset terminal" size="sm" onclick={() => inspection.clear('reset')} />
+    <!-- The two actions that throw output away for good sit apart, at the end, in the danger
+         tone, so they are not the same pill as Search and Export. -->
+    <div class="cinder-terminal__inspection-destructive">
+      <Button
+        label="Clear history"
+        size="sm"
+        variant="soft-danger"
+        onclick={() => inspection.clear('retained')}
+      />
+      <Button
+        label="Reset terminal"
+        size="sm"
+        variant="soft-danger"
+        onclick={() => inspection.clear('reset')}
+      />
+    </div>
   </div>
   {#if view.searchOpen}
     <div class="cinder-terminal__search">

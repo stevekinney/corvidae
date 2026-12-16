@@ -40,6 +40,15 @@
     return element.scrollHeight - element.scrollTop - element.clientHeight < 2;
   }
 
+  // The log takes a tab stop only while it scrolls, so a keyboard can reach and scroll it. Output
+  // that fits has nothing to scroll: a stop there is a focus ring around a static block. It starts
+  // focusable, so the first paint, or a browser with no ResizeObserver, never loses the stop.
+  let scrollable = $state(true);
+
+  function measureScrollable(element: HTMLElement) {
+    scrollable = element.scrollHeight - element.clientHeight > 1;
+  }
+
   function scrollToLatest() {
     if (!viewport || isAtBottom(viewport)) return;
     programmaticScroll = true;
@@ -64,8 +73,10 @@
     const scrollViewport = viewport;
     if (!output || !scrollViewport || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
+      measureScrollable(scrollViewport);
       if (followLatest) scrollToLatest();
     });
+    measureScrollable(scrollViewport);
     observer.observe(output);
     observer.observe(scrollViewport);
     return () => observer.disconnect();
@@ -86,7 +97,7 @@
   role="log"
   aria-label={ariaLabel}
   aria-live="polite"
-  tabindex="0"
+  tabindex={scrollable ? 0 : undefined}
   onscroll={handleScroll}
   bind:this={viewport}
 >

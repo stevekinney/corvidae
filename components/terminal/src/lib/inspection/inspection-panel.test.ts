@@ -140,6 +140,21 @@ describe('the toolbar', () => {
     ).toBe('Terminal output tools');
   });
 
+  test('sets the two tools that discard output for good apart, in the danger tone', async () => {
+    const harness = mountHarness(Terminal, { title: 'Shell', state: 'read-only' });
+    await waitFor(
+      () => harness.target.querySelector('.cinder-terminal__inspection') !== null,
+      'the toolbar',
+    );
+    const group = required(harness.target, '.cinder-terminal__inspection-destructive');
+    expect(
+      [...group.querySelectorAll('button')].map((candidate) => candidate.textContent?.trim()),
+    ).toEqual(['Clear history', 'Reset terminal']);
+    expect(button('Clear history', harness.target).className).toContain('soft-danger');
+    expect(button('Reset terminal', harness.target).className).toContain('soft-danger');
+    expect(button('Search', harness.target).className).not.toContain('soft-danger');
+  });
+
   test('is not offered where there is no engine', () => {
     for (const state of ['empty', 'denied', 'engine-load-failed'] as const) {
       const harness = mountHarness(Terminal, { title: 'Shell', state });
