@@ -59,6 +59,25 @@ describe('icons/index', () => {
     }
   });
 
+  it('exports the sort glyphs, ArrowDownWideNarrow and ArrowUpDown, from the package root and the icon set', async () => {
+    const { ArrowDownWideNarrow, ArrowUpDown } = await import('@lostgradient/cinder');
+    const expected = [
+      [ArrowDownWideNarrow, icons.ArrowDownWideNarrow, 'lucide-arrow-down-wide-narrow'],
+      [ArrowUpDown, icons.ArrowUpDown, 'lucide-arrow-up-down'],
+    ] as const;
+    for (const [fromRoot, icon, glyph] of expected) {
+      expect(fromRoot).toBe(icon);
+      const result = render(fromRoot, { 'aria-label': 'Sort' });
+      try {
+        const svg = result.container.querySelector('svg');
+        expect(svg?.getAttribute('class')).toContain(glyph);
+        expect(svg?.getAttribute('aria-label')).toBe('Sort');
+      } finally {
+        cleanup();
+      }
+    }
+  });
+
   it('types every exported icon as an IconComponent that takes size and stroke props alone', () => {
     // A type-level regression as much as a runtime one: `@lucide/svelte`'s own
     // `IconProps` requires icon data and its icons are Svelte 5 function

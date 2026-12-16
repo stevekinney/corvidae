@@ -97,3 +97,17 @@ export function describeContexts(contexts: readonly ThemeContextId[]): string {
       : motions.map((entry) => MOTION_LABELS[entry] ?? entry).join(', ');
   return `${modes.join(' and ')} mode, ${motion}`;
 }
+
+/**
+ * Any set of contexts in words, one color mode at a time: "light mode, every motion setting; dark
+ * mode, reduced motion". `describeContexts` names a set as modes times motions, which is exact
+ * only when every mode has the same motions; one mode at a time it always is.
+ */
+export function describeContextsByMode(contexts: readonly ThemeContextId[]): string {
+  const byMode = new Map<string, ThemeContextId[]>();
+  for (const context of contexts) {
+    const mode = colorModeOf(context);
+    byMode.set(mode, [...(byMode.get(mode) ?? []), context]);
+  }
+  return [...byMode.values()].map((group) => describeContexts(group)).join('; ');
+}

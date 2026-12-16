@@ -179,6 +179,7 @@
   }
   code {
     font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-code);
   }
   .impact__tag {
     margin-inline-start: 4px;

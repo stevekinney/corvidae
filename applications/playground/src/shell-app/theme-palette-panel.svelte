@@ -12,7 +12,7 @@
   import { onDestroy, untrack } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
-  import { CHROMA_GRID_VERSION, type OutputGamut } from './theme-chroma-grid.ts';
+  import type { OutputGamut } from './theme-chroma-grid.ts';
   import ThemePaletteRoles from './theme-palette-roles.svelte';
   import {
     applyPaletteState,
@@ -24,6 +24,7 @@
     type PaletteColorMode,
     type PaletteProposal,
   } from './theme-palette-proposal.ts';
+  import { latestEntry } from './theme-history.ts';
   import { fitPaletteToContrast, PaletteFitCancelled } from './theme-palette-contrast.ts';
   import { themePreviewScenesInCategory } from './theme-preview-scenes.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
@@ -33,8 +34,10 @@
     controller: ThemeBuilderController;
     workbench: ThemeWorkbenchState;
     onClose: () => void;
+    /** In the phone's sheet, whose title already names the panel: no box and no second title. */
+    inSheet?: boolean;
   };
-  let { controller, workbench, onClose }: Props = $props();
+  let { controller, workbench, onClose, inSheet = false }: Props = $props();
 
   // A color editor can open the panel on its own family with its typed color as the seed.
   const start = untrack(() => workbench.paletteStart);
@@ -163,7 +166,36 @@
       message = outcome.message;
       return;
     }
-    controller.announcement = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode. Accessibility checks have not been run on it yet.`;
+    const summary = `Applied the ${familyLabel} palette to ${changedRoles} ${changedRoles === 1 ? 'role' : 'roles'} in ${modes.join(' and ')} mode.`;
+    controller.announcement = `${summary} It is fitted to the contrast checks; the full checks run again now.`;
+    // The panel closes, so say what happened where the person is looking, with a way back.
+    // The toast is its own live region, so it is the only announcement while it shows.
+    if (workbench.toaster !== null) {
+      controller.announcement = '';
+      // The toast's Undo belongs to this palette's transaction, not to whatever Undo would do
+      // later: once the theme changes or another transaction lands, it is withdrawn.
+      const theme = controller.draft?.envelope.id;
+      const applied = latestEntry(controller.history);
+      const isCurrent = (): boolean =>
+        outcome.changed &&
+        controller.draft?.envelope.id === theme &&
+        latestEntry(controller.history) === applied;
+      // Cinder's Undo toast stays until it is pressed or withdrawn, so withdrawing it matters.
+      const toast = workbench.toaster.show(summary, {
+        variant: 'success',
+        ...(outcome.changed
+          ? {
+              undo: () => {
+                if (isCurrent()) void controller.undo();
+              },
+              onClose: () => {
+                if (workbench.undoOffer?.toast === toast) workbench.undoOffer = null;
+              },
+            }
+          : {}),
+      });
+      if (outcome.changed) workbench.undoOffer = { toast, isCurrent };
+    }
     onClose();
     // Land on the family's main color with the preview in front, not on whatever was selected.
     // On a phone that means closing the sheet the palette was in, which would cover the preview.
@@ -184,45 +216,56 @@
   }
 </script>
 
-<section class="palette" aria-labelledby="palette-heading" data-testid="palette-panel">
-  <h3 id="palette-heading">Build a palette from one color</h3>
+<section
+  class="palette"
+  aria-labelledby="palette-heading"
+  data-testid="palette-panel"
+  data-in-sheet={inSheet || undefined}
+>
+  <h3 id="palette-heading" class:sr-only={inSheet}>Create a palette from one color</h3>
   <p class="note">
     Generate a family from one seed color. The proposal is built from the shipped baseline, so your
     current overrides never move an offset or an anchor. Nothing changes until you apply.
   </p>
 
-  <div class="inputs">
-    <Input
-      id="palette-seed"
-      label="Seed color"
-      description="Any literal color, for example #3366ff or oklch(0.6 0.2 260)."
-      value={seed}
-      {...seedError === undefined ? {} : { error: seedError }}
-      onValueChange={(next) => (seed = next)}
-    />
-    <Select
-      id="palette-family"
-      label="Family"
-      options={PALETTE_FAMILY_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
-      value={family}
-      onchange={(event) => (family = event.currentTarget.value as PaletteFamily)}
-    />
-    <Select
-      id="palette-gamut"
-      label="Output gamut"
-      options={[
-        { value: 'srgb', label: 'sRGB' },
-        { value: 'display-p3', label: 'Display P3' },
-      ]}
-      value={gamut}
-      onchange={(event) => (gamut = event.currentTarget.value as OutputGamut)}
-    />
+  <div class="inputs-frame">
+    <div class="inputs">
+      <Input
+        id="palette-seed"
+        label="Seed color"
+        description="Any literal color, for example #3366ff or oklch(0.6 0.2 260)."
+        value={seed}
+        {...seedError === undefined ? {} : { error: seedError }}
+        onValueChange={(next) => (seed = next)}
+      />
+      <Select
+        id="palette-family"
+        label="Family"
+        options={PALETTE_FAMILY_OPTIONS.map((option) => ({
+          value: option.id,
+          label: option.label,
+        }))}
+        value={family}
+        onchange={(event) => (family = event.currentTarget.value as PaletteFamily)}
+      />
+      <Select
+        id="palette-gamut"
+        label="Output gamut"
+        options={[
+          { value: 'srgb', label: 'sRGB' },
+          { value: 'display-p3', label: 'Display P3' },
+        ]}
+        value={gamut}
+        onchange={(event) => (gamut = event.currentTarget.value as OutputGamut)}
+      />
+    </div>
   </div>
 
   <p class="note" data-testid="palette-algorithm">
-    Proposals are OKLCH values. Chroma is reduced into {gamut === 'srgb' ? 'sRGB' : 'Display P3'} on a
-    descending 101-step grid ({CHROMA_GRID_VERSION}); no channel is clipped. Each role keeps its
-    existing alpha.
+    Each color is an OKLCH value. Where a color would fall outside {gamut === 'srgb'
+      ? 'sRGB'
+      : 'Display P3'}, its chroma is lowered until it fits, so no channel is clipped. Each role
+    keeps its alpha.
   </p>
 
   {#if proposal !== null}
@@ -310,6 +353,21 @@
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
+  .palette[data-in-sheet] {
+    padding: 0;
+    border: 0;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
   h3,
   h4 {
     margin: 0;
@@ -330,10 +388,23 @@
     color: var(--cinder-status-danger-text);
     font-size: var(--cinder-text-sm);
   }
+  /* The seed, with its long description, takes a row; the two choices share the next one, so
+     three fields never leave one alone on a row. */
+  .inputs-frame {
+    container: palette-inputs / inline-size;
+  }
   .inputs {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+  }
+  @container palette-inputs (min-width: 25rem) {
+    .inputs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .inputs > :global(:first-child) {
+      grid-column: 1 / -1;
+    }
   }
   .mode__header,
   .actions,

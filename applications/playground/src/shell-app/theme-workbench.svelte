@@ -13,7 +13,7 @@
    * is mounted once and never moves, so it keeps its state across every layout change. Theme
    * values never style this chrome: they reach only the preview iframe.
    */
-  import { Drawer } from '@lostgradient/cinder';
+  import { Drawer, ToastRegion } from '@lostgradient/cinder';
   import { onMount, untrack, type Snippet } from 'svelte';
 
   import { catalogueRowByPath } from './theme-builder-catalogue.ts';
@@ -25,6 +25,7 @@
   import { observeLayout, type WorkbenchLayout } from './theme-workbench-layout.ts';
   import ThemeWorkbenchPreview from './theme-workbench-preview.svelte';
   import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
+  import ThemeToastBridge from './theme-toast-bridge.svelte';
   import ThemeWorkbenchToolbar from './theme-workbench-toolbar.svelte';
 
   type Props = {
@@ -100,7 +101,7 @@
         (next) => (workbench.editorSheetDetent = next ?? 'medium')
       }
       detents={['peek', 'medium', 'large']}
-      title={workbench.paletteOpen ? 'Palette' : (selected?.name ?? 'Edit token')}
+      title={workbench.paletteOpen ? 'Create palette' : (selected?.name ?? 'Edit token')}
       placement="bottom"
       modal={false}
     >
@@ -111,6 +112,12 @@
   {#if controller !== undefined}
     <ThemeChecksDrawer {workbench} {controller} />
   {/if}
+
+  <ToastRegion position="bottom-center">
+    {#snippet children()}
+      <ThemeToastBridge {workbench} />
+    {/snippet}
+  </ToastRegion>
 </div>
 
 <style>
@@ -205,12 +212,20 @@
     .column--preview {
       order: 0;
       position: static;
+      /* With enlarged text the frame's minimum and the bars outgrow the column; it scrolls then,
+         as the other columns do, rather than losing the frame's bottom to the clipped page. */
+      overflow: auto;
     }
     .stack {
       display: grid;
       grid-template-rows: minmax(18rem, 48%) minmax(0, 1fr);
     }
     .column--editor {
+      /*
+       * A containing block for the editor's visually hidden captions and table heads: without
+       * one they are placed against the page, below the screen, and the whole page scrolls.
+       */
+      position: relative;
       overflow: auto;
       border-block-start: 1px solid var(--cinder-border);
     }

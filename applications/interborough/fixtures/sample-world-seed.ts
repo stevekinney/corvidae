@@ -247,6 +247,13 @@ export interface SampleWorldOptions {
    * stuck on, and the e2e server prints each one as a startup phase (COR-2632).
    */
   readonly onStep?: (step: string) => void;
+  /**
+   * The real clock the story's offset clock runs forward on (`OffsetRuntime`): `Date.now` unless a
+   * caller supplies one. A design-review capture supplies one that stands still, so a record's time
+   * is the instant the story set and never that instant plus the milliseconds the seed took, which
+   * made the Storage keys of two boots of one revision differ (COR-3148).
+   */
+  readonly realNow?: () => number;
 }
 
 /** What the seed made, by name, with the host it left running at Nov 2. */
@@ -425,6 +432,29 @@ interface Story {
   readonly onStep: (step: string) => void;
   readonly acquireLock: (root: string) => RootLock;
   readonly validateHome: () => Promise<void>;
+  /**
+   * Whether the story's real clock stands still ({@link SampleWorldOptions.realNow}). A host then
+   * reads one instant for everything it stamps while it starts, so {@link startedFirst} orders them.
+   */
+  readonly clockStandsStill: boolean;
+}
+
+/**
+ * `runtime` with its wall clock one millisecond ahead from the second read on. A host stamps its
+ * `host.started` record with the first read of its start (`startBeganAt`) and what the start finds,
+ * such as the schedule occurrences it missed, with later ones; on a clock that stands still all of
+ * them read one instant, and Recent activity listed the start after what it found (COR-3148). On a
+ * running clock the real time between the reads said which came first.
+ */
+function startedFirst(runtime: OffsetRuntime): OffsetRuntime {
+  let read = false;
+  const now = (): number => {
+    const instant = runtime.clock.now();
+    if (read) return instant + 1;
+    read = true;
+    return instant;
+  };
+  return { ...runtime, clock: { now, nowISO: () => new Date(now()).toISOString() } };
 }
 
 /**
@@ -438,7 +468,7 @@ async function startAt(story: Story, at: number, options?: SampleWorldHostOption
   return startHost({
     ...(options ?? { port: 0 }),
     environment: { ...options?.environment, INTERBOROUGH_HOME: home },
-    runtime,
+    runtime: story.clockStandsStill ? startedFirst(runtime) : runtime,
     generateWorkflowId: story.generateWorkflowId,
     openHome: async (openOptions) => {
       await story.validateHome();
@@ -848,8 +878,10 @@ async function seedOwnedSampleWorld(
   let currentStep = 'seed';
   const sampleIdentifiers = createSampleWorldIdentifiers(() => currentStep);
   const story: Story = {
+    clockStandsStill: options.realNow !== undefined,
     home,
     runtime: createOffsetRuntime(SAMPLE_WORLD_TIMES.toolRunnerVersion1, {
+      ...(options.realNow === undefined ? {} : { realNow: options.realNow }),
       identifiers: sampleIdentifiers.identifiers,
     }),
     generateWorkflowId: sampleIdentifiers.generateWorkflowId,

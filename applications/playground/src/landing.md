@@ -2,7 +2,7 @@
 
 Components for product interfaces.
 
-The core package is `@lostgradient/cinder`: accessible primitives, domain-suite components, design-system tokens, per-component CSS, generated prop schemas, and examples that can be read by people or tooling. The Chat domain suite is published separately as `@lostgradient/chat`, with Cinder and Svelte supplied by the consuming application as peer dependencies. Chat's own conversation-model dependency (`conversationalist`) ships with it — the consuming application never installs that directly.
+The core package is `@lostgradient/cinder`: accessible primitives, domain-suite components, design-system tokens, per-component CSS, generated prop schemas, and examples that can be read by people or tooling. The Chat domain suite is published separately as `@lostgradient/chat`, with Cinder and Svelte supplied by the consuming application as peer dependencies. Chat’s own conversation-model dependency (`conversationalist`) ships with it — the consuming application never installs that directly.
 
 Use Cinder when you want UI building blocks without adopting a framework-level router, form-state manager, data fetching layer, global state provider, or theme provider. The package is SSR-safe.
 
@@ -22,7 +22,7 @@ Install the Chat domain suite separately when you need it, alongside the Cinder 
 bun add @lostgradient/chat @lostgradient/markdown
 ```
 
-`@lostgradient/markdown` is a required peer of Chat — the Cinder `Markdown` component it renders message bodies with dynamically imports `@lostgradient/markdown/rendering`, so it must be installed alongside Chat itself, not treated as optional. Chat's `conversationalist` conversation model (and its `zod` dependency) ships as a regular dependency of `@lostgradient/chat` — it installs automatically and you never add it yourself.
+`@lostgradient/markdown` is a required peer of Chat — the Cinder `Markdown` component it renders message bodies with dynamically imports `@lostgradient/markdown/rendering`, so it must be installed alongside Chat itself, not treated as optional. Chat’s `conversationalist` conversation model (and its `zod` dependency) ships as a regular dependency of `@lostgradient/chat` — it installs automatically and you never add it yourself.
 
 Install the Editor domain suite separately for `MarkdownEditor`, `ReviewEditor`, and `DiffViewer`:
 
@@ -30,9 +30,9 @@ Install the Editor domain suite separately for `MarkdownEditor`, `ReviewEditor`,
 bun add @lostgradient/editor
 ```
 
-See [`@lostgradient/editor`'s README](./packages/editor/README.md) for its own peer install list (Milkdown/ProseMirror and `@lostgradient/markdown`).
+See [`@lostgradient/editor`’s README](./packages/editor/README.md) for its own peer install list (Milkdown/ProseMirror and `@lostgradient/markdown`).
 
-Cinder no longer exposes any `./markdown/*`, `./editor/*`, or `./commentary/*` subpath — that surface moved to the two published sibling packages above during the [package-boundaries extraction](./docs/decisions/package-boundaries.md). If your app imports one of those removed subpaths, install `@lostgradient/markdown` directly (`bun add @lostgradient/markdown`) and update the import specifier — see [`@lostgradient/cinder`'s README](./packages/components/README.md) for the full removed-subpath migration table. Syntax-highlighting (`CodeBlock` automatic highlighting via `shiki`) needs no separate install — `shiki`, `@shikijs/engine-oniguruma`, and `@shikijs/types` are regular `dependencies` of Cinder and install automatically.
+Cinder no longer exposes any `./markdown/*`, `./editor/*`, or `./commentary/*` subpath — that surface moved to the two published sibling packages above during the [package-boundaries extraction](./docs/decisions/package-boundaries.md). If your app imports one of those removed subpaths, install `@lostgradient/markdown` directly (`bun add @lostgradient/markdown`) and update the import specifier — see [`@lostgradient/cinder`’s README](./packages/components/README.md) for the full removed-subpath migration table. Syntax-highlighting (`CodeBlock` automatic highlighting via `shiki`) needs no separate install — `shiki`, `@shikijs/engine-oniguruma`, and `@shikijs/types` are regular `dependencies` of Cinder and install automatically.
 
 ## Quickstart
 
@@ -106,7 +106,7 @@ import buttonExamples from '@lostgradient/cinder/button/examples' with { type: '
 - `constraints`: cross-prop rules that JSON Schema cannot express cleanly.
 - `examples`: canonical runnable usage snippets.
 
-Not every component has `constraints` or `examples`; check the manifest's `hasConstraints` and `hasExamples` flags before importing those subpaths.
+Not every component has `constraints` or `examples`; check the manifest’s `hasConstraints` and `hasExamples` flags before importing those subpaths.
 
 ## Styling and Theming
 
@@ -130,7 +130,7 @@ html[data-theme='dark'] {
 }
 ```
 
-Use `[data-theme='dark']` or `[data-theme='light']` on a subtree for scoped theme islands. Cinder pins the core semantic surface, text, border, overlay, interaction, status, and control tokens inside those scopes so components inherit local values without app-level token overrides. If your app replaces Cinder's public tokens for custom branding, set those brand overrides in the same scoped theme selector.
+Use `[data-theme='dark']` or `[data-theme='light']` on a subtree for scoped theme islands. Cinder pins the core semantic surface, text, border, overlay, interaction, status, and control tokens inside those scopes so components inherit local values without app-level token overrides. If your app replaces Cinder’s public tokens for custom branding, set those brand overrides in the same scoped theme selector.
 
 Public tokens use the `--cinder-` prefix. Internal implementation variables use `--_cinder-`; do not redefine those.
 
@@ -151,7 +151,7 @@ Cinder is a presentation library, not an application framework.
 - No application-wide toast singleton; use `ToastRegion` for scoped toast UI.
 - No data fetching layer.
 - No global state provider.
-- No icon library beyond Cinder's common vocabulary. Product-specific glyphs stay in the application that owns them.
+- No icon library beyond Cinder’s common vocabulary. Product-specific glyphs stay in the application that owns them.
 
 Wire those pieces with your application stack and pass the resulting state, callbacks, links, icons, and data into Cinder components.
 
@@ -208,7 +208,7 @@ For the Chat family, update `components/chat/src/lib/components/<component-id>/`
 
 ## Release
 
-`@lostgradient/cinder` and `@lostgradient/chat` publish to npm. The `@cinder/*` workspaces remain private implementation packages that are packed into Cinder's published artifact when needed.
+`@lostgradient/cinder` and `@lostgradient/chat` publish to npm. The `@cinder/*` workspaces remain private implementation packages that are packed into Cinder’s published artifact when needed.
 
 Each public package owns its packed artifact. Consumer validation, release dry runs, and the Changesets publish path build and inspect both tarballs before publishing Cinder first and Chat second.
 

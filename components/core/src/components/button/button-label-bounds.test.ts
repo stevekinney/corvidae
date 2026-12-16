@@ -1,9 +1,9 @@
 /**
- * COR-2339: a long label never widens a Button past its container. The button caps at the
- * container's inline size, the label truncates with an ellipsis, and the full words stay the
- * accessible name. happy-dom has no layout engine, so the "no horizontal overflow" half pins the
- * CSS that produces it (the cap, the shrinkable label box and the ellipsis) and the narrow
- * container half checks the rendered structure and name.
+ * A long label never widens a Button past its container. The button caps at the container's
+ * inline size and the label wraps between its words onto more lines, so every word stays on
+ * screen, at 200% text too. happy-dom has no layout engine, so this file pins the CSS that
+ * produces it (the cap, the shrinkable label box and the wrapping) and the rendered structure;
+ * the `button-label-wrap` browser fixture spec measures the layout.
  */
 import { setupHappyDom } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
@@ -23,7 +23,7 @@ const css = readFileSync(new URL('./button.css', import.meta.url), 'utf8');
 const LONG_LABEL = 'Schedule the weekly review for every Friday afternoon at four';
 
 describe('a long Button label is bounded by its container', () => {
-  test('the button caps at its container and its label truncates with an ellipsis', () => {
+  test('the button caps at its container and its label wraps between words', () => {
     expect(declarationsFor(css, '.cinder-button').get('white-space')).toBe('nowrap');
     // A button holding a label caps at its container and may shrink below its words inside a
     // flex or grid row.
@@ -33,9 +33,11 @@ describe('a long Button label is bounded by its container', () => {
 
     const label = declarationsFor(css, '.cinder-button__label');
     expect(label.get('min-inline-size')).toBe('0');
-    expect(label.get('overflow')).toBe('hidden');
-    expect(label.get('text-overflow')).toBe('ellipsis');
-    expect(label.get('white-space')).toBe('nowrap');
+    expect(label.get('white-space')).toBe('normal');
+    expect(label.get('overflow-wrap')).toBe('break-word');
+    // Nothing clips the words: no ellipsis hides the end of the action.
+    expect(label.has('overflow')).toBe(false);
+    expect(label.has('text-overflow')).toBe(false);
   });
 
   test('the icons and the shortcut hint keep their room while the label gives it up', () => {
@@ -45,7 +47,7 @@ describe('a long Button label is bounded by its container', () => {
 
   test('a loading label keeps its words and lets the spinner overflow into the padding', () => {
     // The script pins the resting width while loading and the spinner joins the row, so a label
-    // that could shrink would take the whole shortfall as an ellipsis ("Save" drawn as "S…").
+    // that could shrink would take the whole shortfall by rewrapping and the button would grow.
     expect(declarationsFor(css, '.cinder-button[data-cinder-loading]::after').get('flex')).toBe(
       'none',
     );
@@ -54,7 +56,7 @@ describe('a long Button label is bounded by its container', () => {
       '.cinder-button[data-cinder-loading] > .cinder-button__label',
     );
     expect(loadingLabel.get('flex-shrink')).toBe('0');
-    // A label already truncated at rest stays inside the button rather than growing to its words.
+    // A label already wrapped at rest stays inside the button rather than growing to its words.
     expect(loadingLabel.get('max-inline-size')).toBe('100%');
   });
 

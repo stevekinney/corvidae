@@ -39,6 +39,7 @@
   placement="right"
   size="md"
   modal={false}
+  focusOnOpen
   triggerRef={trigger()}
 >
   <ThemeChecksPanel {workbench} {controller} {evaluator} {session} />

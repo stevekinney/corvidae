@@ -10,9 +10,9 @@
 # COR-2411). A nightly run is the schedule below or a manual dispatch on `main`; both are named
 # `Nightly`. No push triggers this workflow (owner decision, 2026-11-29: a run per merge cost more
 # Actions time than its signal was worth). Any other dispatch, a Chef candidate or delivery run on a
-# branch included, skips `tests-slow` and `browser` and records them as not applicable, unless it sets
-# `heavy_suites` (owner decision, 2026-12-01: landing evidence no longer waits on the nightly suites;
-# a one-way door opts in). The `evidence` job summarizes a red nightly for the coordinator,
+# branch included, runs only the `root` shard of `tests-slow`, skips `browser` and records it as not
+# applicable, unless it sets `heavy_suites` (owner decision, 2026-12-01: landing evidence no longer
+# waits on the nightly suites; a one-way door opts in). The `evidence` job summarizes a red nightly for the coordinator,
 # who files or updates a COR Backlog issue the same day, and the release workflows refuse to publish
 # while the newest nightly is red (`scripts/chef/nightly.ts gate`).
 name: Main
@@ -292,11 +292,22 @@ jobs:
       - uses: ./.github/actions/turbo-cache/save
         if: ${{ !cancelled() }}
 
+  # The isolated lanes, one shard to a runner. The `root` shard is the root workspace's own slow and
+  # integration tests (`test:self:slow`): the structural checks on `turbo.json`, the workspace
+  # contracts and Chef's delivery rules, which any change can break. It runs on every dispatch, a
+  # delivery run on a branch included (owner decision, 2026-12-16, after five such tests broke on
+  # `main` in two days behind changes that never ran them). The other shards are the workspaces'
+  # `test:slow` lanes and stay nightly-only unless the dispatch sets `heavy_suites`. `rest` excludes
+  # every workspace another shard names; `scripts/sprite-lane.test.ts` holds the shards to that.
   tests-slow:
-    name: Slow and integration tests
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.heavy_suites || (github.ref == 'refs/heads/main' && inputs.chef_candidate == '')))) }}
+    name: Slow and integration tests (${{ matrix.name }})
+    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.heavy_suites || (github.ref == 'refs/heads/main' && inputs.chef_candidate == '')))) && '[{"name":"root","tasks":"test:self:slow"},{"name":"interborough","tasks":"test:slow --concurrency=1 --filter=@lostgradient/interborough"},{"name":"bureau","tasks":"test:slow --concurrency=1 --filter=@lostgradient/bureau"},{"name":"rest","tasks":"test:slow --concurrency=1 --continue --filter=!@lostgradient/interborough --filter=!@lostgradient/bureau --filter=!@lostgradient/ventriloquist","separate":true}]' || '[{"name":"root","tasks":"test:self:slow"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -309,16 +320,17 @@ jobs:
       - run: bun install --frozen-lockfile
       - uses: ./.github/actions/turbo-cache/restore
         with:
-          name: main-tests-slow
+          name: main-tests-slow-${{ matrix.name }}
       - run: printf '%s\n' /usr/lib/postgresql/*/bin | tail -n 1 >> "$GITHUB_PATH"
       # Integration tests that measure real layout launch Chromium (the chat stress measurement and
       # the design-review geometry probe), as the isolated lane in `pull-request.yml` does.
       - run: bunx playwright install --with-deps chromium
       # Bureau's event-history-run-ownership-recovery-lmdb integration test fails on `main` itself
       # (COR-2379); it is not marked advisory here.
-      - run: bun run test:slow --continue --filter=!@lostgradient/ventriloquist
+      - run: bunx turbo run ${{ matrix.tasks }}
+      # Ventriloquist runs alone, after the lane, as it does on a Sprite (`scripts/sprite-lane.ts`).
       - run: bunx turbo run test:slow --concurrency=1 --filter=@lostgradient/ventriloquist
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.separate }}
       - uses: ./.github/actions/turbo-cache/save
         if: ${{ !cancelled() }}
 
@@ -427,7 +439,7 @@ jobs:
           VERIFICATION_PLAN: ${{ inputs.verification_plan }}
           VERIFICATION_BASE: ${{ inputs.verification_base }}
           CI_EVIDENCE_NEEDS: ${{ toJSON(needs) }}
-          CI_EVIDENCE_NOT_APPLICABLE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.chef_candidate == '')) && '[]' || (inputs.heavy_suites || (github.ref == 'refs/heads/main' && inputs.chef_candidate == '')) && '["visual-fixture-nightly"]' || '["visual-fixture-nightly","tests-slow","browser"]' }}
+          CI_EVIDENCE_NOT_APPLICABLE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.chef_candidate == '')) && '[]' || (inputs.heavy_suites || (github.ref == 'refs/heads/main' && inputs.chef_candidate == '')) && '["visual-fixture-nightly"]' || '["visual-fixture-nightly","browser"]' }}
           CI_EVIDENCE_EXPECTED_JOBS: '["root","root-browser-fixtures","workspaces","tests","tests-slow","browser","test-durations","visual-fixture-nightly"]'
           CI_EVIDENCE_ARTIFACT_DIRECTORY: ci-evidence-artifacts
         run: bun scripts/chef/ci-evidence-workflow.ts ci-evidence-receipt.json

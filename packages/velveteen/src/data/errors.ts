@@ -57,6 +57,13 @@ export class LoadFailure extends Error {
     this.partial = partial;
   }
 }
+/** The routes directory's own +error.svelte, which renders a URL no route matches; null when it has none. */
+export function rootErrorNode(routing: ClientRouteManifest): number | null {
+  const index = routing.nodes.findIndex(
+    (node) => node.parentId === null && node.error !== undefined,
+  );
+  return index === -1 ? null : index;
+}
 /** Select an error outside a failed layout, preserving only the successful ancestor branch. */
 export function createErrorPayload(
   payload: PagePayload,

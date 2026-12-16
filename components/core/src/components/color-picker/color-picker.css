@@ -128,6 +128,23 @@
       -4px 0;
   }
 
+  /* The rails are dragged and clicked, so they say so: a pointer, and an edge on hover. A
+     disabled picker keeps its not-allowed cursor and gets no edge. */
+  .cinder-color-picker__hue,
+  .cinder-color-picker__alpha {
+    cursor: pointer;
+  }
+
+  .cinder-color-picker[data-cinder-disabled] .cinder-color-picker__hue,
+  .cinder-color-picker[data-cinder-disabled] .cinder-color-picker__alpha {
+    cursor: not-allowed;
+  }
+
+  .cinder-color-picker:not([data-cinder-disabled]) .cinder-color-picker__hue:hover,
+  .cinder-color-picker:not([data-cinder-disabled]) .cinder-color-picker__alpha:hover {
+    box-shadow: 0 0 0 1px var(--cinder-border-strong);
+  }
+
   .cinder-color-picker__hue:focus-visible,
   .cinder-color-picker__alpha:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
@@ -219,10 +236,12 @@
     cursor: pointer;
   }
 
+  /* A format is the value it copies, so it is never cut short: with enlarged text or a narrow
+     picker it wraps at its own spaces, and its line keeps room for descenders. */
   .cinder-color-picker .cinder-color-picker__format span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    line-height: 1.25;
+    white-space: normal;
   }
 
   .cinder-color-picker .cinder-color-picker__format:hover:not(:disabled),
