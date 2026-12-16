@@ -430,6 +430,8 @@ describe('JsonSchemaToolbar — validation messages', () => {
     expect(css).toMatch(
       /__inline-actions > :last-child \{\s*margin-inline-start: var\(--cinder-space-2\);/,
     );
-    expect(css).toMatch(/\.cinder-jse-property-list \.cinder-table-scroll \{\s*padding: var\(--cinder-ring-width\);/);
+    expect(css).toMatch(
+      /\.cinder-jse-property-list \.cinder-table-scroll \{\s*padding: var\(--cinder-ring-width\);/,
+    );
   });
 });
