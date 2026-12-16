@@ -199,20 +199,12 @@
   <!-- The controls are a bar of their own above the stage, never laid over the content: the stage
        clips the zoomed content, so a panned or zoomed diagram cannot slide under a button. -->
   <div class="cinder-zoom-pan-viewer__controls" aria-label="Zoom controls">
-    <Button size="sm" variant="secondary" iconOnly aria-label="Zoom in" onclick={() => zoomAt(1.2)}
+    <Button variant="secondary" iconOnly aria-label="Zoom in" onclick={() => zoomAt(1.2)}
       ><Plus /></Button
-    ><Button
-      size="sm"
-      variant="secondary"
-      iconOnly
-      aria-label="Reset zoom"
-      onclick={() => update(1, 0, 0)}><RotateCcw /></Button
-    ><Button
-      size="sm"
-      variant="secondary"
-      iconOnly
-      aria-label="Zoom out"
-      onclick={() => zoomAt(1 / 1.2)}><Minus /></Button
+    ><Button variant="secondary" iconOnly aria-label="Reset zoom" onclick={() => update(1, 0, 0)}
+      ><RotateCcw /></Button
+    ><Button variant="secondary" iconOnly aria-label="Zoom out" onclick={() => zoomAt(1 / 1.2)}
+      ><Minus /></Button
     >
   </div>
   <div class="cinder-zoom-pan-viewer__stage">
