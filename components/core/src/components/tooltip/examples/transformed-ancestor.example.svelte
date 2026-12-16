@@ -17,11 +17,11 @@
 
   <div
     data-testid="transformed-shell"
-    style="transform: translate3d(32px, 0, 0) scale(0.98); transform-origin: top left; padding: 1rem; border-radius: 1rem; background: var(--cinder-surface-raised); border: 1px solid var(--cinder-border);"
+    style="transform: scale(0.98); transform-origin: top left; padding: 1rem; border-radius: 1rem; background: var(--cinder-surface-raised); border: var(--cinder-border-width) solid var(--cinder-border);"
   >
     <div
       data-testid="transformed-scroll-container"
-      style="overflow: auto; width: 28rem; height: 18rem; padding: 1.5rem; border-radius: 0.75rem; background: var(--cinder-surface);"
+      style="overflow: auto; inline-size: min(28rem, 100%); block-size: 18rem; padding: 1.5rem; border-radius: 0.75rem; background: var(--cinder-surface-inset); border: var(--cinder-border-width) solid var(--cinder-border);"
     >
       <div style="width: 48rem; height: 30rem; padding-top: 10rem; padding-left: 12rem;">
         <Tooltip text="Transformed ancestor tooltip anchor" placement="bottom">
