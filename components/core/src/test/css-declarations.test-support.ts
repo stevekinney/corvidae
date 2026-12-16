@@ -20,7 +20,10 @@ function isConditional(rule: Rule): boolean {
 }
 
 function matches(rule: Rule, selector: string): boolean {
-  return rule.selectors.map((candidate) => candidate.trim()).includes(selector);
+  // A formatter may wrap a long selector, so compare with runs of whitespace collapsed.
+  const collapse = (text: string): string =>
+    text.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
+  return rule.selectors.map(collapse).includes(collapse(selector));
 }
 
 /**

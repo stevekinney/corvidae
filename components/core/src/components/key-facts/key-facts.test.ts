@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
@@ -40,6 +40,36 @@ describe('KeyFacts', () => {
     });
     expect(container.querySelector('ul')?.getAttribute('aria-label')).toBe('Details');
     expect(container.querySelector('.cinder-sr-only')?.textContent).toBe('Neighborhood: ');
+  });
+
+  test('showLabels draws each fact’s kind before its value instead of hiding it', () => {
+    const { container } = render(KeyFacts, {
+      showLabels: true,
+      items: [{ value: 'LoDo', label: 'Neighborhood' }],
+    });
+    expect(container.querySelector('.cinder-key-facts__label')?.textContent).toBe('Neighborhood');
+    expect(container.querySelector('.cinder-sr-only')).toBeNull();
+  });
+
+  test('a linked fact keeps its underline in a row of muted text', () => {
+    const { container } = render(KeyFacts, {
+      items: [{ value: 'LoDo', href: '/lodo', label: 'Neighborhood' }],
+    });
+    expect(container.querySelector('a')?.getAttribute('data-underline')).toBe('always');
+  });
+
+  test('warns in development when a fact has neither an icon nor a visible label', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      render(KeyFacts, { items: [{ value: 'LoDo', label: 'Neighborhood' }] });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toContain('neither an icon nor a visible label');
+      warn.mockClear();
+      render(KeyFacts, { showLabels: true, items: [{ value: 'LoDo', label: 'Neighborhood' }] });
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test('merges a custom class', () => {
