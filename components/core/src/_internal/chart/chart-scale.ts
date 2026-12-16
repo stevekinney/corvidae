@@ -132,6 +132,46 @@ export function createTicks(domain: [number, number], count: number): number[] {
   return Array.from({ length: safeCount }, (_, index) => domain[0] + step * index);
 }
 
+/** Snaps a raw step to the nearest 1, 2, 5 or 10 times a power of ten (the d3 thresholds). */
+function niceStep(rawStep: number): number {
+  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+  const fraction = rawStep / magnitude;
+  let niceFraction = 1;
+  if (fraction >= Math.sqrt(50)) niceFraction = 10;
+  else if (fraction >= Math.sqrt(10)) niceFraction = 5;
+  else if (fraction >= Math.sqrt(2)) niceFraction = 2;
+  return niceFraction * magnitude;
+}
+
+/** Strips floating-point noise (0.30000000000000004) from a computed tick. */
+function cleanTick(value: number): number {
+  return Number.parseFloat(value.toPrecision(12));
+}
+
+/**
+ * Extends a value domain outwards to round tick values and returns the ticks. The step is the
+ * 1, 2, 5 or 10 times a power of ten nearest the requested tick count, so a data
+ * maximum of 41 reads 0, 10, 20, 30, 40, 50 rather than 0, 10.25, 20.5, 30.75, 41. The tick
+ * count is a target, not a guarantee: the nearest round step wins.
+ */
+export function createNiceTicks(
+  domain: [number, number],
+  count: number,
+): { domain: [number, number]; ticks: number[] } {
+  const [minimum, maximum] = domain;
+  const intervals = Math.max(1, Math.floor(count) - 1);
+  if (!(maximum > minimum) || !Number.isFinite(minimum) || !Number.isFinite(maximum)) {
+    return { domain, ticks: createTicks(domain, count) };
+  }
+  const step = niceStep((maximum - minimum) / intervals);
+  const niceMinimum = cleanTick(Math.floor(minimum / step) * step);
+  const niceMaximum = cleanTick(Math.ceil(maximum / step) * step);
+  const ticks: number[] = [];
+  const total = Math.round((niceMaximum - niceMinimum) / step);
+  for (let index = 0; index <= total; index++) ticks.push(cleanTick(niceMinimum + step * index));
+  return { domain: [niceMinimum, niceMaximum], ticks };
+}
+
 export function createStackedBarDomainValues(
   datumByKey: Map<string, BarChartDatum>,
   categories: NormalizedXValue[],

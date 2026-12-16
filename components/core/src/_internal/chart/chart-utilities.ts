@@ -6,6 +6,7 @@ export {
   decimationIndices,
 } from './chart-decimation.ts';
 export {
+  axisLabelStride,
   createChartGeometry,
   createHorizontalCategoryLabelLayout,
   observeChartFontLoading,
@@ -16,6 +17,7 @@ export { createAreaPath, createLinePath } from './chart-paths.ts';
 export {
   createBandScale,
   createLinearScale,
+  createNiceTicks,
   createNumericDomain,
   createPaddedDomain,
   createPointScale,
