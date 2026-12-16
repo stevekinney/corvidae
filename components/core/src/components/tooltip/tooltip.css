@@ -10,6 +10,11 @@
     /* In a flex row the wrapper may shrink, so a trigger that truncates (a long link or value) can
      * end with its ellipsis instead of pushing its row wider. */
     min-inline-size: 0;
+    /* The wrapper is as wide as its trigger and no wider: a block or grid parent stretches an
+     * `inline-flex` item to the cell, and a stretched wrapper makes a small trigger look like a
+     * bar. The cap keeps a long trigger inside its container (Loupe audit round two, 2026-12-16). */
+    inline-size: fit-content;
+    max-inline-size: 100%;
   }
 
   /* ----------------------------------------
