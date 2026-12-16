@@ -1,8 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
-  /* A list of open positions. It lays out by its own width through a container query: the
-     department badge sits at the inline end of a wide row and wraps beneath the title in a narrow
-     one. Its height comes from its content. */
+  /* A list of open positions. Its height comes from its content. */
   .cinder-job-listing {
     container-type: inline-size;
     box-sizing: border-box;
@@ -126,6 +124,8 @@
   .cinder-job-listing__department {
     margin: 0;
     margin-block-end: var(--cinder-space-2);
+    /* The heading starts where the rows' titles do, not at the list's hairlines. */
+    padding-inline: var(--cinder-space-4);
     font-size: var(--cinder-text-xl);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
@@ -138,10 +138,16 @@
     text-align: center;
   }
 
-  /* Wide enough, the department badge moves to the inline end of the title row. */
-  @container (min-inline-size: 40rem) {
-    .cinder-job-listing__header > :last-child:not(.cinder-job-listing__title) {
-      margin-inline-start: auto;
-    }
+  /* Every row ends in a chevron at the inline end: the cue that the row opens. The department
+   * badge stays beside its title at every width, never stranded at the far edge of a wide row. */
+  .cinder-job-listing__chevron {
+    flex: none;
+    align-self: center;
+    margin-inline-start: auto;
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-job-listing__chevron:dir(rtl) {
+    transform: scaleX(-1);
   }
 }

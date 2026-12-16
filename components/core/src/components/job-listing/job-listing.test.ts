@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -187,5 +188,19 @@ describe('JobListing', () => {
     const root = required(container, '[data-testid="jobs"]');
     expect(root.classList.contains('cinder-job-listing')).toBe(true);
     expect(root.classList.contains('custom')).toBe(true);
+  });
+
+  test('every row ends in a decorative chevron and the group heading shares the rows inset', () => {
+    const { container } = render(JobListing, { items: ITEMS, groupBy: 'department' });
+    const rows = [...container.querySelectorAll('.cinder-job-listing__item')];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.querySelector('.cinder-job-listing__chevron')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+    }
+    const css = readFileSync(new URL('./job-listing.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.cinder-job-listing__department \{[^}]*padding-inline: var\(--cinder-space-4\)/);
+    expect(css).not.toContain('@container');
   });
 });
