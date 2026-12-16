@@ -13,7 +13,7 @@
       "id": "links",
       "title": "A fact that links",
       "description": "Pass href to make a value a link. The fact still wraps as a whole.",
-      "code": "<script lang=\"ts\">\n  import { KeyFacts } from '@lostgradient/cinder';\n</script>\n\n<div style=\"max-width: 14rem;\">\n  <KeyFacts\n    items={[\n      { label: 'Kind', value: 'Cocktail bar' },\n      { label: 'Neighborhood', value: 'Lower Downtown', href: '/neighborhoods/lodo' },\n      { label: 'Price', value: '$$' },\n    ]}\n  />\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { KeyFacts } from '@lostgradient/cinder';\n</script>\n\n<div style=\"max-width: 20rem;\">\n  <KeyFacts\n    label=\"Details\"\n    labelsVisible\n    items={[\n      { label: 'Kind', value: 'Cocktail bar' },\n      { label: 'Neighborhood', value: 'Lower Downtown', href: '/neighborhoods/lodo' },\n      { label: 'Price', value: '$$' },\n    ]}\n  />\n</div>\n"
     }
   ]
 }

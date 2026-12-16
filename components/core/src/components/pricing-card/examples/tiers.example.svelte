@@ -27,7 +27,7 @@
   <PricingCard
     name="Pro"
     price="$9"
-    period="/mo"
+    period="/month"
     features={['Unlimited projects', '10 GB storage', 'Priority support', 'Custom domains']}
     callToActionLabel={selectedPlan === 'pro' ? 'Current plan' : 'Choose Pro'}
     selected={selectedPlan === 'pro'}
@@ -39,7 +39,7 @@
   <PricingCard
     name="Enterprise"
     price="$49"
-    period="/mo"
+    period="/month"
     features={[
       'Unlimited projects',
       '500 GB storage',

@@ -92,7 +92,7 @@ describe('status mapping', () => {
     const map = Object.fromEntries(ALL_STATUSES.map((s) => [s, statusDotStatus(s)]));
     expect(map).toEqual({
       pending: 'pending',
-      running: 'online',
+      running: 'info',
       succeeded: 'success',
       failed: 'danger',
       'timed-out': 'danger',

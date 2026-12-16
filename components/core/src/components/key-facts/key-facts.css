@@ -33,6 +33,17 @@
     align-items: center;
   }
 
+  /* A drawn label stays muted and the value it names reads in the default ink, so the pair is
+   * tellable apart without a separator glyph. A link keeps its own colour. */
+  .cinder-key-facts__label {
+    flex: none;
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-key-facts[data-cinder-labels-visible] span.cinder-key-facts__value {
+    color: var(--cinder-text-default);
+  }
+
   /* A value longer than its row is cut with an ellipsis instead of breaking inside the fact. */
   .cinder-key-facts__value {
     min-inline-size: 0;

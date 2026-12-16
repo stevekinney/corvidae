@@ -1858,6 +1858,15 @@ describe('rewound steps', () => {
     expect(getByText('Rewound')).not.toBeNull();
   });
 
+  test('a rewound step’s status badge is neutral, never the success green of a kept result', () => {
+    const { container } = render(RunStepTimeline, {
+      steps: [rewoundStep] as RunStepTimelineEntry[],
+    });
+    const statusBadge = container.querySelector('.cinder-run-step-timeline__status');
+    expect(statusBadge?.getAttribute('data-cinder-variant')).toBe('neutral');
+    expect(statusBadge?.textContent?.trim()).toBe('Succeeded');
+  });
+
   test('keeps a rewound step inspectable (details still render)', () => {
     const { container } = render(RunStepTimeline, {
       steps: [rewoundStep] as RunStepTimelineEntry[],

@@ -358,6 +358,22 @@ describe('PricingCard CSS contract', () => {
     );
   });
 
+  test('a selected card’s action is secondary, even when the card is also featured', () => {
+    const selected = render(PricingCard, { props: { ...BASE_PROPS, selected: true } });
+    expect(
+      selected.container.querySelector('.cinder-pricing-card__footer button')?.className,
+    ).toContain('secondary');
+    cleanup();
+    const both = render(PricingCard, {
+      props: { ...BASE_PROPS, selected: true, featured: true },
+    });
+    const className = both.container.querySelector(
+      '.cinder-pricing-card__footer button',
+    )?.className;
+    expect(className).toContain('secondary');
+    expect(className).not.toContain('primary');
+  });
+
   test('featuredLabel replaces the badge text', () => {
     const { container } = render(PricingCard, {
       props: { ...BASE_PROPS, featured: true, featuredLabel: 'Best value' },

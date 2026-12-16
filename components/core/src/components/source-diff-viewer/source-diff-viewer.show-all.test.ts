@@ -57,7 +57,7 @@ describe('SourceDiffViewer: Show all', () => {
       HTMLElement,
     );
     expect(footer.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-      'Showing 3 of 7 changed lines',
+      'Showing 3 of 7 lines',
     );
     const showAll = getByRole('button', { name: 'Show all' });
     expect(showAll.textContent?.trim()).toBe('Show all');

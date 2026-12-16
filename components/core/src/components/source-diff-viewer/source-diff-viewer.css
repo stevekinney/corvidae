@@ -66,6 +66,13 @@
     }
   }
 
+  /* A press answers like a hover does, so a touch or a click shows the action took the input. */
+  .cinder-source-diff-viewer__show-all.cinder-button:active {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    background: var(--cinder-surface-pressed);
+  }
+
   .cinder-source-diff-viewer__show-all:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
@@ -142,8 +149,11 @@
   .cinder-source-diff-viewer__annotation-control {
     align-self: center;
     box-sizing: border-box;
-    inline-size: 1.5rem;
-    block-size: 1.5rem;
+    /* A 24px floor that grows with the glyph at a larger text size, so the plus never leaves its
+       button; a fixed width would clip it and shrink below 24px in a narrow grid column. */
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    flex: none;
     /* A 24px target on a line about 21px tall: the margin takes the overshoot back, so the control
        never makes its row taller. */
     margin-block: calc(-1 * var(--cinder-space-1));
@@ -208,9 +218,11 @@
     background: var(--cinder-status-danger-background);
   }
 
+  /* Every unchanged row is one surface, the page's own, so the grey of the hunk header band marks
+     the header alone and the last context row of a hunk never reads as part of it. */
   .cinder-source-diff-viewer__line[data-cinder-line-kind='context'],
   .cinder-source-diff-viewer__line[data-cinder-line-kind='metadata'] {
-    background: var(--cinder-surface-inset);
+    background: var(--cinder-surface);
   }
 
   .cinder-source-diff-viewer__line-number {

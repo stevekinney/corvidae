@@ -8,7 +8,7 @@ A row is read-only unless it has a `kind` or an `editor`. An editable row draws 
 
 - `kind="text"`, `kind="date"` and `kind="select"` open an inline editor in place of the value. Enter commits, Escape cancels, and leaving a field commits.
 - `kind="toggle"` has no editor: activating the row commits the opposite of `current`.
-- An `editor` snippet opens a popover anchored to the value. It receives `commit` and `cancel`, and Escape or an outside press cancels.
+- An `editor` snippet opens a popover anchored to the value. It receives `commit`, `cancel` and the row's `current` value (so the chosen option can be marked), and Escape or an outside press cancels.
 
 The row never holds the value itself: it calls `onCommit` with the new value and the page decides whether to keep it, so `value` and `current` are whatever the page holds.
 

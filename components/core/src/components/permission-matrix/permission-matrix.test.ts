@@ -291,6 +291,33 @@ describe('PermissionMatrix stylesheet', () => {
     );
   });
 
+  test('a focused cell draws its ring inside the cell, so the scroller cannot clip it', () => {
+    const focus = /button\.cinder-permission-matrix__cell-control:focus-visible \{([^}]*)\}/.exec(
+      css,
+    )?.[1];
+    expect(focus).toContain('box-shadow: inset 0 0 0 var(--cinder-ring-width)');
+    expect(focus).not.toContain('--_cinder-focus-ring-shadow');
+  });
+
+  test('the scroller keeps the row header clear of a cell it scrolls into view', () => {
+    expect(css).toMatch(
+      /__scroll \{[^}]*scroll-padding-inline-start: var\(--_cinder-permission-matrix-row-header-size\)/,
+    );
+  });
+
+  test('the column header is not sticky, because its scroller has no bounded height', () => {
+    const header = /\.cinder-permission-matrix__column-header \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(header).not.toContain('sticky');
+  });
+
+  test('a narrow matrix draws icons alone and narrows the row header', () => {
+    const narrow =
+      /@container cinder-permission-matrix \(width < 36rem\) \{([\s\S]*?)\n {2}\}/.exec(css)?.[1];
+    expect(narrow).toContain('__cell-label');
+    expect(narrow).toContain('clip-path: inset(50%)');
+    expect(narrow).toContain('--_cinder-permission-matrix-row-header-size: 7rem');
+  });
+
   test('the table fills a wide frame and never shrinks below its content', () => {
     expect(css).toMatch(
       /\.cinder-permission-matrix__table \{[^}]*inline-size: 100%;[^}]*min-inline-size: max-content/,

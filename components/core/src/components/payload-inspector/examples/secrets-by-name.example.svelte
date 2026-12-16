@@ -7,10 +7,10 @@
 <script lang="ts">
   import { PayloadInspector } from '@lostgradient/cinder';
   const request = {
-    orderId: 4471,
-    authorization: 'Bearer abc123',
-    apiKey: 'sk_live_9f2',
+    email: 'ada@example.com',
+    password: 'correct-horse-battery',
+    sessionToken: 'tok_8f3a91',
   };
 </script>
 
-<PayloadInspector value={request} label="Input" />
+<PayloadInspector value={request} label="Sign-in request" />

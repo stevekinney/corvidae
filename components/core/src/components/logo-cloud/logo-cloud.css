@@ -128,6 +128,30 @@
     color: inherit;
   }
 
+  /* In a tiled layout a linked logo's link is the whole tile, so the hit target, the hover tint and
+     the focus ring all match the surface that looks like the control, not the wordmark inside it.
+     The tile's padding moves onto the link. */
+  .cinder-logo-cloud:is([data-cinder-layout='grid'], [data-cinder-layout='split'])
+    .cinder-logo-cloud__item:has(> .cinder-logo-cloud__link) {
+    padding: 0;
+  }
+
+  .cinder-logo-cloud:is([data-cinder-layout='grid'], [data-cinder-layout='split'])
+    .cinder-logo-cloud__link {
+    flex: 1 1 auto;
+    align-self: stretch;
+    align-items: center;
+    justify-content: center;
+    padding: var(--cinder-space-8) var(--cinder-space-4);
+    border-radius: var(--cinder-radius-lg);
+  }
+
+  @media (hover: hover) {
+    .cinder-logo-cloud__link:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
   .cinder-logo-cloud__link:focus-visible {
     /* cinder-focus-ring-owner: parent */
     outline: none;

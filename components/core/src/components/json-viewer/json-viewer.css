@@ -15,6 +15,9 @@
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);
     overflow: auto;
+    /* The tree answers to the viewer's own width: a timestamp stays on one line only where the
+     * viewer is wide enough to hold it (see the unbreakable rule), never past its edge. */
+    container-type: inline-size;
   }
 
   .cinder-json-viewer__fallback {
@@ -28,13 +31,15 @@
     margin: 0 0 var(--cinder-space-1) 0;
   }
 
+  /* A block, so the focus ring of a leaf is one box and not a ring per wrapped line. */
   .cinder-json-viewer__node {
-    display: inline;
+    display: block;
   }
 
   .cinder-json-viewer__key {
     color: var(--cinder-text-muted);
     margin-inline-end: var(--cinder-space-1);
+    overflow-wrap: anywhere;
   }
 
   .cinder-json-viewer__toggle {
@@ -48,9 +53,12 @@
     display: inline-flex;
     min-block-size: 1.5rem;
     min-inline-size: 1.5rem;
+    /* A long key and its summary wrap inside the toggle instead of running past the viewer. */
+    max-inline-size: 100%;
     align-items: center;
     gap: var(--cinder-space-1);
     border-radius: var(--cinder-radius-sm);
+    text-align: start;
   }
 
   /* Tree disclosures can sit directly beside siblings or nested disclosures. Their real coarse
@@ -74,9 +82,22 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  .cinder-json-viewer__node[role='treeitem']:focus-visible {
+  /* A value is a block, so its ring is one box. An object or array rings its header line (the
+   * toggle) and not the whole subtree beneath it, so the ring never splits into two fragments
+   * around the opening and closing braces. */
+  .cinder-json-viewer__node[role='treeitem']:not([aria-expanded]):focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     border-radius: var(--cinder-radius-sm);
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  .cinder-json-viewer__node[role='treeitem'][aria-expanded]:focus-visible {
+    outline: none;
+  }
+
+  .cinder-json-viewer__node[role='treeitem'][aria-expanded]:focus-visible
+    > .cinder-json-viewer__toggle {
+    outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
@@ -86,7 +107,9 @@
       outline-offset: 3px;
     }
 
-    .cinder-json-viewer__node[role='treeitem']:focus-visible {
+    .cinder-json-viewer__node[role='treeitem']:not([aria-expanded]):focus-visible,
+    .cinder-json-viewer__node[role='treeitem'][aria-expanded]:focus-visible
+      > .cinder-json-viewer__toggle {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: 3px;
     }
@@ -118,7 +141,8 @@
   .cinder-json-viewer__summary {
     color: var(--cinder-text-muted);
     font-style: italic;
-    white-space: nowrap;
+    /* The summary wraps rather than running past the viewer and losing its closing brace. */
+    overflow-wrap: anywhere;
   }
 
   .cinder-json-viewer__children {
@@ -144,10 +168,13 @@
     overflow-wrap: anywhere;
   }
 
-  /* A timestamp or an id never breaks inside itself at a hyphen; the viewer scrolls sideways
-   * instead. Longer strings still wrap. */
-  .cinder-json-viewer__value[data-cinder-unbreakable] {
-    white-space: nowrap;
+  /* In a viewer wide enough to hold it (a 40-character token at this size needs about 21rem), a
+   * timestamp or an id stays on one line and never breaks at a hyphen. In a narrower viewer it
+   * wraps like any value: a token cut at a hyphen is better than a value cut off at the edge. */
+  @container (width >= 28rem) {
+    .cinder-json-viewer__value[data-cinder-unbreakable] {
+      white-space: nowrap;
+    }
   }
 
   .cinder-json-viewer__value[data-cinder-type='null'] {

@@ -16,6 +16,6 @@
   copiedLabel="API key copied"
 >
   {#snippet warning()}
-    Copy this key now — it will not be shown again.
+    Copy this key now; it will not be shown again.
   {/snippet}
 </SecretValueField>

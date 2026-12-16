@@ -48,17 +48,20 @@
 </script>
 
 <div style="display: grid; gap: var(--cinder-space-6); justify-items: start;">
-  <SegmentedControl
-    id={controlId}
-    selectionMode="single"
-    bind:value={department}
-    label="Department"
-  >
-    <Segment value="all">All</Segment>
-    {#each departments as name (name)}
-      <Segment value={name}>{name}</Segment>
-    {/each}
-  </SegmentedControl>
+  <!-- Inset to the rows' own padding, so the control's label starts where the titles do. -->
+  <div style="padding-inline: var(--cinder-space-4);">
+    <SegmentedControl
+      id={controlId}
+      selectionMode="single"
+      bind:value={department}
+      label="Department"
+    >
+      <Segment value="all">All</Segment>
+      {#each departments as name (name)}
+        <Segment value={name}>{name}</Segment>
+      {/each}
+    </SegmentedControl>
+  </div>
   <div style="inline-size: 100%;">
     <JobListing
       items={visible}

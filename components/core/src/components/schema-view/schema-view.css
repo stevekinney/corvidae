@@ -28,6 +28,9 @@
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
+    /* The table restacks by the width of its own frame, not the view's: beside the raw document the
+       frame is half the view, and it is the frame's width that decides whether three columns fit. */
+    container-type: inline-size;
   }
 
   /* Rows share the grid's three columns through subgrid, so every row's columns line up. The
@@ -35,8 +38,10 @@
    * inside its cell instead of widening the grid past its frame. */
   .cinder-schema-view__grid {
     display: grid;
-    /* The Field column keeps room for a readable name; the other two share what is left. */
-    grid-template-columns: minmax(8rem, 1.2fr) minmax(0, 1fr) minmax(0, 3fr);
+    /* The Field column keeps room for a readable name once its indent, fold slot and dot are paid
+       for; the other two share what is left. Below the width that fits all three the table restacks
+       (see the container query at the end), so this floor is never squeezed. */
+    grid-template-columns: minmax(14rem, 1.2fr) minmax(0, 1fr) minmax(0, 3fr);
   }
 
   .cinder-schema-view__group {
@@ -82,12 +87,12 @@
    * a row is a vertical line that a tall row could leave short. Every row keeps a fold-sized slot
    * at its start, so names line up whether or not a row can fold. */
   .cinder-schema-view__field {
-    --_cinder-schema-view-fold: 1.25rem;
+    --_cinder-schema-view-fold: 1.5rem;
     display: flex;
     align-items: baseline;
     gap: var(--cinder-space-1-5);
     padding-inline-start: calc(
-      var(--cinder-space-3) + var(--_cinder-schema-view-depth, 0) * 1.25rem
+      var(--cinder-space-3) + var(--_cinder-schema-view-depth, 0) * 1.5rem
     );
   }
 
@@ -153,8 +158,9 @@
   /* The field's label, in sentence case: the name a person reads first in the row. */
   .cinder-schema-view__label {
     min-inline-size: 0;
-    /* A long name wraps, so it is always read whole; it is never cut to an ellipsis. */
-    overflow-wrap: anywhere;
+    /* A long name wraps, so it is always read whole; it is never cut to an ellipsis. It breaks only
+       where it would not otherwise fit, so an ordinary word stays whole beside a long one. */
+    overflow-wrap: break-word;
     font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
   }
@@ -236,9 +242,18 @@
     font-size: var(--cinder-text-xs);
   }
 
+  /* A fact is a flex item: it may shrink below its longest unbroken value, which then breaks inside
+     it instead of pushing the row past its box. */
+  .cinder-schema-view__fact {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .cinder-schema-view__value {
     font-family: var(--cinder-font-mono);
     color: var(--cinder-text-default);
+    overflow-wrap: anywhere;
   }
 
   /* More and Less read as a link inside the description's own line. */
@@ -415,7 +430,11 @@
   /* Phone width, by the view's own width: the columns restack. The label with its dot and the type
    * share the first line with the type at the end, and the description sits below. The type column
    * takes its content up to half the row, then wraps, so a long type never squeezes the label. */
-  @container (max-inline-size: 30rem) {
+  @container (max-inline-size: 44rem) {
+    .cinder-schema-view__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     .cinder-schema-view__row--header {
       display: none;
     }
@@ -445,7 +464,7 @@
       padding-block-start: var(--cinder-space-1);
       /* Under the field name: past the indent, the fold slot and the gap after it. */
       padding-inline-start: calc(
-        var(--cinder-space-3) + var(--_cinder-schema-view-depth, 0) * 1.25rem + 1.25rem +
+        var(--cinder-space-3) + var(--_cinder-schema-view-depth, 0) * 1.5rem + 1.5rem +
           var(--cinder-space-1-5)
       );
     }

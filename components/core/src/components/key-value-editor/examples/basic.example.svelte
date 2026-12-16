@@ -11,4 +11,4 @@
   ]);
 </script>
 
-<KeyValueEditor bind:entries />
+<KeyValueEditor bind:entries label="Server settings" />

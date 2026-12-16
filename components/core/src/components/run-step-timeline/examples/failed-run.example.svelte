@@ -38,7 +38,7 @@
       status: 'failed',
       startTime: '2026-06-01T10:05:53Z',
       endTime: '2026-06-01T10:10:11Z',
-      duration: '4m 18s',
+      duration: '4 min 18 s',
       attemptCount: 2,
       // The reason is said in one line under the step; the full trace stays behind the disclosure.
       note: {

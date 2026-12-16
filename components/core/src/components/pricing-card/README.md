@@ -12,9 +12,9 @@ Presents a single pricing plan with its name, price, feature list, an optional c
 <div style="max-inline-size: 22rem;">
   <PricingCard
     name="Growth"
-    price="$29/mo"
+    price="$29/month"
     features={['Unlimited projects', '50 GB storage', 'Email & chat support', 'Advanced analytics']}
-    caveat="Billed annually. Monthly billing available at $35/mo."
+    caveat="Billed annually. Monthly billing available at $35/month."
     callToActionLabel="Start free trial"
     onPlanSelect={() => {}}
   />
@@ -26,7 +26,7 @@ Pass `href` (plus optional `target`/`rel`) to render the CTA as a link instead o
 ```svelte
 <PricingCard
   name="Pro"
-  price="$29/mo"
+  price="$29/month"
   features={['Unlimited projects', '50 GB storage', 'Priority support']}
   callToActionLabel="Continue to checkout"
   href="/checkout?plan=pro"
@@ -40,7 +40,7 @@ Pass `href` (plus optional `target`/`rel`) to render the CTA as a link instead o
 
 Add `description` for one line under the plan name and `period` (such as `"/month"`) for the billing period beside the price in smaller, muted text. `price` stays verbatim, so a price that already carries its period, such as `"$9/mo"`, renders as it always did.
 
-Set `featured` on the tier the page recommends. It draws an accent border and ring, makes the call to action a primary button, and shows a badge in the header whose text comes from `featuredLabel` (default "Most popular"). `featured` and `selected` are different statements: `selected` says "this is your current plan" and sets `aria-current` and a "Selected" flag; `featured` says "we recommend this one" and sets neither, so a card can be both. For a full section, put three cards in a `Grid` under a display `Section`, as the pricing-section example does.
+Set `featured` on the tier the page recommends. It draws an accent border and ring, makes the call to action a primary button (a card that is also `selected` keeps a secondary one, since "Current plan" has nothing left to push), and shows a badge in the header whose text comes from `featuredLabel` (default "Most popular"). `featured` and `selected` are different statements: `selected` says "this is your current plan" and sets `aria-current` and a "Selected" flag; `featured` says "we recommend this one" and sets neither, so a card can be both. For a full section, put three cards in a `Grid` under a display `Section`, as the pricing-section example does.
 
 ## Guidance
 

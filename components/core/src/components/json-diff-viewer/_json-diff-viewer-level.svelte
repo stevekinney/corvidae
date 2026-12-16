@@ -23,6 +23,9 @@
 
   let { level }: JsonDiffViewerLevelProps = $props();
 
+  /** A key longer than this wraps in its column, so its value stacks beneath it. */
+  const LONG_KEY_LENGTH = 32;
+
   // How many pages the reader has asked for beyond what the first render showed. A level never
   // shows more than its first render until asked.
   let morePages = $state(0);
@@ -83,13 +86,14 @@
   }
 
   /**
-   * The visible words of the changes paging control, in the row's own words ("Show 200 changes",
-   * the render-budget control's "Show 150 changes"): the step only, so the total is not a second
-   * visible count.
+   * The visible words of the changes paging control: "Show 200 more changes", the step only, so the
+   * total is not a second visible count. The word "more" is what tells it apart from the
+   * render-budget control's "Show 150 changes", and says the rows already on screen are not
+   * repeated.
    */
   function changesLabel(hidden: number): string {
     const count = step(hidden);
-    return `Show ${formatNumber(count)} ${count === 1 ? 'change' : 'changes'}`;
+    return `Show ${formatNumber(count)} more ${count === 1 ? 'change' : 'changes'}`;
   }
 
   /** The visible words of the unchanged-entries paging control. */
@@ -165,7 +169,11 @@
 </ul>
 
 {#snippet row(entry: JsonDiffEntry)}
-  <li class="cinder-json-diff-viewer__row" data-cinder-diff-kind={entry.kind}>
+  <li
+    class="cinder-json-diff-viewer__row"
+    data-cinder-diff-kind={entry.kind}
+    data-cinder-long-key={entry.key.length > LONG_KEY_LENGTH ? '' : undefined}
+  >
     <span class="cinder-json-diff-viewer__marker" role="img" aria-label={KIND_LABELS[entry.kind]}
       >{MARKERS[entry.kind]}</span
     >

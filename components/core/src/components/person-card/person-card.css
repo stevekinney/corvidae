@@ -54,7 +54,7 @@
   .cinder-person-card__portrait {
     inline-size: 100%;
     /* One member never fills a whole phone screen: a stacked portrait stops at a card's width. */
-    max-inline-size: 20rem;
+    max-inline-size: 24rem;
     aspect-ratio: 4 / 5;
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
@@ -64,9 +64,11 @@
     inline-size: 100%;
     block-size: 100%;
     border-radius: 0;
-    /* Initials scale with the portrait, so a member without a photo is not a grey slab with a
-       speck of text. */
-    font-size: clamp(var(--cinder-text-2xl), 20cqi, 4rem);
+    /* A photo has no frame, so the fallback has none either: it is the same weight as a photo. */
+    border: 0;
+    /* Initials scale with the portrait up to a cap, so a member without a photo is not a grey slab
+       with a speck of text, nor a slab with enormous letters. */
+    font-size: clamp(var(--cinder-text-2xl), 14cqi, 3rem);
   }
 
   .cinder-person-card__portrait .cinder-image__img {

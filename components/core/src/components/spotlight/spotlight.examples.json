@@ -18,7 +18,7 @@
     {
       "id": "badge-value",
       "title": "A headline with an inline status",
-      "code": "<script lang=\"ts\">\n  import { Badge, Spotlight } from '@lostgradient/cinder';\n</script>\n\n<Spotlight>\n  {#snippet value()}Its last 2 runs <Badge size=\"sm\" variant=\"danger\">Failed</Badge>{/snippet}\n</Spotlight>\n",
+      "code": "<script lang=\"ts\">\n  import { Badge, Spotlight } from '@lostgradient/cinder';\n</script>\n\n<Spotlight caveatTone=\"neutral\">\n  {#snippet value()}Its last 2 runs <Badge size=\"sm\" variant=\"danger\">Failed</Badge>{/snippet}\n  {#snippet caveat()}Pipeline status, checked 3 min ago{/snippet}\n</Spotlight>\n",
       "description": "The headline includes an inline badge inside the value."
     }
   ]

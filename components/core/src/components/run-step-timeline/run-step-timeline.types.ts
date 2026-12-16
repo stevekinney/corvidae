@@ -150,7 +150,7 @@ export type RunStep = {
    */
   endTime?: string | undefined;
   /**
-   * Human-readable duration string, e.g. "1m 23s".
+   * Human-readable duration string, e.g. "1 min 23 s".
    * Absent for pending steps.
    */
   duration?: string | undefined;
@@ -302,7 +302,7 @@ export type RunStepTimelineSchemaStep = {
    */
   endTime?: string | undefined;
   /**
-   * Human-readable duration string, e.g. "1m 23s".
+   * Human-readable duration string, e.g. "1 min 23 s".
    * Absent for pending steps.
    */
   duration?: string | undefined;
@@ -366,7 +366,7 @@ export type RunStepTimelineSchemaChildStep = {
   startTime?: string | undefined;
   /** ISO datetime string for when this step ended, shown in the viewer's own format with the ISO string as its tooltip. */
   endTime?: string | undefined;
-  /** Human-readable duration string, e.g. "1m 23s". */
+  /** Human-readable duration string, e.g. "1 min 23 s". */
   duration?: string | undefined;
   /** Number of attempts made so far, including any retries. */
   attemptCount?: number | undefined;
@@ -413,7 +413,7 @@ export type RunStepTimelineSchemaGrandchildStep = {
   startTime?: string | undefined;
   /** ISO datetime string for when this step ended, shown in the viewer's own format with the ISO string as its tooltip. */
   endTime?: string | undefined;
-  /** Human-readable duration string, e.g. "1m 23s". */
+  /** Human-readable duration string, e.g. "1 min 23 s". */
   duration?: string | undefined;
   /** Number of attempts made so far, including any retries. */
   attemptCount?: number | undefined;
@@ -460,7 +460,7 @@ export type RunStepTimelineSchemaGreatGrandchildStep = {
   startTime?: string | undefined;
   /** ISO datetime string for when this step ended, shown in the viewer's own format with the ISO string as its tooltip. */
   endTime?: string | undefined;
-  /** Human-readable duration string, e.g. "1m 23s". */
+  /** Human-readable duration string, e.g. "1 min 23 s". */
   duration?: string | undefined;
   /** Number of attempts made so far, including any retries. */
   attemptCount?: number | undefined;
@@ -509,7 +509,7 @@ export type RunStepTimelineSchemaLaneStep = {
   startTime?: string | undefined;
   /** ISO datetime string for when this step ended, shown in the viewer's own format with the ISO string as its tooltip. */
   endTime?: string | undefined;
-  /** Human-readable duration string, e.g. "1m 23s". */
+  /** Human-readable duration string, e.g. "1 min 23 s". */
   duration?: string | undefined;
   /** Number of attempts made so far, including any retries. */
   attemptCount?: number | undefined;

@@ -7,7 +7,7 @@
       "id": "basic",
       "title": "RelativeTime",
       "description": "Reads a moment on the shared date format in the viewer's zone: \"4 min ago\", \"1 h ago\", then \"Yesterday, 4:12 PM\". The tooltip carries the full dated reading.",
-      "code": "<script lang=\"ts\">\n  import { RelativeTime } from '@lostgradient/cinder';\n  import { onMount } from 'svelte';\n\n  // Read the clock in the browser, so the label is relative to the reader's now and the\n  // server-rendered page never records the time it was built.\n  let yesterday = $state<Date>();\n  onMount(() => {\n    yesterday = new Date(Date.now() - 86_400_000);\n  });\n</script>\n\n<p>\n  Last deployed\n  {#if yesterday !== undefined}\n    <RelativeTime date={yesterday} tick={false} />\n  {/if}\n</p>\n"
+      "code": "<script lang=\"ts\">\n  import { RelativeTime } from '@lostgradient/cinder';\n  import { onMount } from 'svelte';\n\n  // Read the clock in the browser, so the label is relative to the reader's now and the\n  // server-rendered page never records the time it was built.\n  let yesterday = $state<Date>();\n  onMount(() => {\n    yesterday = new Date(Date.now() - 86_400_000);\n  });\n</script>\n\n<p>\n  Last deployed\n  {#if yesterday !== undefined}\n    <RelativeTime date={yesterday} tick={false} inSentence />\n  {/if}\n</p>\n"
     },
     {
       "id": "absolute",

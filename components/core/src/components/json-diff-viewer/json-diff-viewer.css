@@ -18,9 +18,18 @@
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);
     overflow: auto;
+    /* A comparison of hundreds of changes scrolls inside the viewer instead of making the page
+     * thousands of pixels tall. The viewer is focusable (see the component), so the keyboard
+     * reaches the scroll. */
+    max-block-size: 40rem;
     /* The rows answer to the viewer's own width, so a long key stacks its value beneath it in a
      * narrow viewer instead of wrapping into a column a few characters wide. */
     container-type: inline-size;
+  }
+
+  .cinder-json-diff-viewer:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
   /* The identical-values state sits in a small box of its own, so it is centred in it: the shared
@@ -55,8 +64,15 @@
     padding-inline: var(--cinder-space-1);
   }
 
+  /* A row that holds a nested list has no inline padding of its own, so every tinted row, at any
+   * depth, ends at the same inline edge. */
+  .cinder-json-diff-viewer__row:has(> .cinder-json-diff-viewer__list) {
+    padding-inline: 0;
+  }
+
   /* In a narrow viewer the key takes the whole row beside the marker and the value drops beneath
-   * it, so no key is squeezed into a sliver. */
+   * it, so no key is squeezed into a sliver. A long key (the component marks it) stacks its value
+   * the same way at every width, so the value never floats beside the key's first line. */
   @container (width < 30rem) {
     .cinder-json-diff-viewer__row {
       grid-template-columns: auto minmax(0, 1fr);
@@ -66,6 +82,15 @@
       > :is(.cinder-json-diff-viewer__value, .cinder-json-diff-viewer__button) {
       grid-column: 2;
     }
+  }
+
+  .cinder-json-diff-viewer__row[data-cinder-long-key] {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .cinder-json-diff-viewer__row[data-cinder-long-key]
+    > :is(.cinder-json-diff-viewer__value, .cinder-json-diff-viewer__button) {
+    grid-column: 2;
   }
 
   .cinder-json-diff-viewer__marker {
@@ -124,11 +149,16 @@
     text-align: start;
   }
 
-  .cinder-json-diff-viewer__button {
+  /* Button's link variant sets `min-height: 0` with two classes, which a one-class rule loses to
+   * (a measured 22px control), so this names Button's own class as well. The label wraps at a
+   * narrow width or a large text size instead of overflowing its box. */
+  .cinder-json-diff-viewer .cinder-json-diff-viewer__button.cinder-button {
     /* A control is never shorter than the 24px target floor, whatever the button size. */
     min-block-size: 1.5rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     justify-self: start;
-    white-space: nowrap;
+    white-space: normal;
     text-align: start;
   }
 

@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Oversized payload fallback';
   export const description =
-    'When the serialized payload exceeds maxBytes, JsonViewer renders a fallback instead of attempting the tree. Here maxBytes={256} triggers the cap on a ~500-byte object. Use the copy or download action in the host surface to inspect the raw JSON.';
+    'When the serialized payload exceeds maxBytes, JsonViewer renders a fallback instead of attempting the tree. Here maxBytes={256} triggers the cap on a ~500-byte object. The viewer offers no download or copy action of its own, so a host that wants one places it beside the viewer.';
 </script>
 
 <script lang="ts">

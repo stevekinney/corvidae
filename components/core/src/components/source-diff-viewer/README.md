@@ -30,7 +30,7 @@ Use SourceDiffViewer for source-code patches, agent workspace patches, Git outpu
 
 ## Show all
 
-A patch longer than `maxLines` renders its first rows and ends in a footer: a muted "Showing 6 of 64 changed lines" beside a _Show all_ action that renders every row in place. `expanded` is bindable, so a host can open or close the diff from outside, and `showAllLabel` renames the action. The footer replaces the notice that used to sit above the rows.
+A patch longer than `maxLines` renders its first rows and ends in a footer: a muted "Showing 6 of 64 lines" beside a _Show all_ action that renders every row in place. `expanded` is bindable, so a host can open or close the diff from outside, and `showAllLabel` renames the action. The footer replaces the notice that used to sit above the rows.
 
 ```svelte
 <script lang="ts">

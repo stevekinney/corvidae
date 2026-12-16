@@ -519,7 +519,7 @@
           {#if !narrative}
             <Badge
               class="cinder-run-step-timeline__status"
-              variant={badgeVariant(step.status)}
+              variant={step.rewound ? 'neutral' : badgeVariant(step.status)}
               size="xs"
               aria-label={`Status: ${statusLabel(step.status)}`}
             >
@@ -594,7 +594,7 @@
             {#each note.lines as line, index (index)}
               <p class="cinder-run-step-timeline__note-line">
                 {#if index === 0 && note.label !== undefined && note.label !== ''}<span
-                    class="cinder-run-step-timeline__note-label">{note.label}{', '}</span
+                    class="cinder-run-step-timeline__note-label">{note.label}{': '}</span
                   >{/if}{line}{#if note.streaming && index === note.lines.length - 1}<span
                     class="cinder-run-step-timeline__cursor"
                     aria-hidden="true"

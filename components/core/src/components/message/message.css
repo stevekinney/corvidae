@@ -13,7 +13,10 @@
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface);
     border: var(--cinder-border-width) solid var(--cinder-border);
-    max-width: 48rem;
+    /* Every role takes the same width rule: as wide as its text, up to a readable maximum. A user
+       message only differs by sitting at the inline end. */
+    inline-size: fit-content;
+    max-inline-size: min(48rem, 100%);
   }
 
   .cinder-message[data-cinder-role='user'] {

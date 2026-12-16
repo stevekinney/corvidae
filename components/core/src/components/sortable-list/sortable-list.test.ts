@@ -415,6 +415,29 @@ describe('SortableList', () => {
     expect(handle.getAttribute('aria-pressed')).toBe('true');
   });
 
+  test('a keyboard move leaves focus on the handle, even when moving the row dropped it', async () => {
+    const { container } = renderList();
+    const handle = requiredInstance(
+      requiredValue(container.querySelectorAll('.cinder-sortable-handle')[0]),
+      HTMLElement,
+    );
+    handle.focus();
+    await fireEvent.keyDown(handle, { key: ' ' });
+    // A browser blurs an element whose node is moved in the document; model that as the move starts.
+    handle.addEventListener('keydown', () => handle.blur());
+    await fireEvent.keyDown(handle, { key: 'ArrowDown' });
+    await tick();
+    expect(document.activeElement).toBe(handle);
+  });
+
+  test('a lifted row is raised by surface and hairline, never scaled', () => {
+    const css = readFileSync(new URL('./sortable-list.css', import.meta.url), 'utf8');
+    const lifted = /\.cinder-sortable-item--lifted\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    expect(lifted).not.toContain('transform');
+    expect(lifted).toContain('background: var(--cinder-surface-raised)');
+    expect(lifted).toContain('var(--cinder-border-contrast)');
+  });
+
   test('Arrow Down at last position clamps — item stays at last slot', async () => {
     const { container } = renderList();
     const handles = container.querySelectorAll('.cinder-sortable-handle');

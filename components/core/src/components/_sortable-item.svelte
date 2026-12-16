@@ -129,6 +129,16 @@
     if (pendingMoveFocus !== null) void tick().then(restoreMoveFocus);
   });
 
+  // A keyboard move re-renders the keyed rows, and moving the lifted row's node in the document can
+  // drop focus from its handle: the person is then mid-move with no visible focus ring. Put focus
+  // back on the handle once the new order has rendered.
+  async function keepHandleFocused(): Promise<void> {
+    await tick();
+    if (handleEl && handleEl.isConnected && document.activeElement !== handleEl) {
+      handleEl.focus({ preventScroll: true });
+    }
+  }
+
   const itemContext: SortableItemContext = {
     get isLifted() {
       return isLifted;
@@ -506,21 +516,25 @@
       case 'ArrowDown':
         event.preventDefault();
         context.move(context.controller.liftedTo + 1, itemLabel, total);
+        void keepHandleFocused();
         break;
 
       case 'ArrowUp':
         event.preventDefault();
         context.move(context.controller.liftedTo - 1, itemLabel, total);
+        void keepHandleFocused();
         break;
 
       case 'Home':
         event.preventDefault();
         context.move(0, itemLabel, total);
+        void keepHandleFocused();
         break;
 
       case 'End':
         event.preventDefault();
         context.move(total - 1, itemLabel, total);
+        void keepHandleFocused();
         break;
 
       case 'Escape':

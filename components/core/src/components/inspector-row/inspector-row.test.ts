@@ -233,6 +233,39 @@ describe('InspectorRow select, date and toggle', () => {
     expect(commits).toEqual([false]);
     expect(container.querySelector('input')).toBeNull();
   });
+
+  test('a switch is named by its label alone, so the state is announced once by aria-checked', () => {
+    const { container } = render(InspectorRow, {
+      props: { label: 'Notify', value: text('On'), kind: 'toggle', current: true },
+    });
+    const button = container.querySelector('button') as HTMLButtonElement;
+    const label = container.querySelector('dt') as HTMLElement;
+    expect(button.getAttribute('aria-labelledby')).toBe(label.id);
+  });
+
+  test('a non-toggle trigger is named by its label and its value', () => {
+    const { container } = render(InspectorRow, {
+      props: { label: 'Name', value: text('Ada'), kind: 'text', current: 'Ada' },
+    });
+    const button = container.querySelector('button') as HTMLButtonElement;
+    expect(button.getAttribute('aria-labelledby')?.split(' ')).toHaveLength(2);
+  });
+
+  test('an inline select draws the shared field chevron in place of the browser arrow', async () => {
+    const { container } = render(InspectorRow, {
+      props: {
+        label: 'Status',
+        value: text('Open'),
+        kind: 'select',
+        current: 'open',
+        options: [{ value: 'open', label: 'Open' }],
+      },
+    });
+    await fireEvent.click(container.querySelector('button') as HTMLButtonElement);
+    const wrapper = container.querySelector('.cinder-inspector-row__select') as HTMLElement;
+    expect(wrapper.querySelector('select.cinder-inspector-row__field--select')).not.toBeNull();
+    expect(wrapper.querySelector('.cinder-_field-chevron')).not.toBeNull();
+  });
 });
 
 describe('InspectorRow popover editor', () => {

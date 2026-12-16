@@ -4,6 +4,8 @@
   .cinder-job-listing {
     container-type: inline-size;
     box-sizing: border-box;
+    /* A readable measure: past it the chevron would sit a full screen from its row's title. */
+    max-inline-size: 48rem;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-sans);
   }
@@ -61,6 +63,8 @@
     content: '';
     position: absolute;
     inset: 0;
+    /* The ring takes the radius of the other controls, not a square corner. */
+    border-radius: var(--cinder-radius-md);
   }
 
   .cinder-job-listing__link:focus-visible {
