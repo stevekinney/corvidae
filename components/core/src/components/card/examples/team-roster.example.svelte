@@ -46,7 +46,7 @@
       </div>
 
       <ul
-        style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--cinder-space-4);"
+        style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--cinder-space-4);"
       >
         {#each members as member (member.name)}
           <li>

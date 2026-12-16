@@ -11,7 +11,7 @@
 <div class="example-preview-row">
   <Card title="Default card">
     <p style="margin: 0; color: var(--cinder-text-muted);">
-      A raised surface with a hairline edge.
+      A raised surface that parts from the page.
     </p>
   </Card>
   <Card variant="plain" title="Plain card">

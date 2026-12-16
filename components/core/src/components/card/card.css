@@ -323,6 +323,16 @@
     background: var(--cinder-surface-inset);
   }
 
+  /* A header and the body under it share one fill, so the header's own bottom padding is the gap
+   * between them. The body's top padding is not added on top of it, which doubled the space (30 to
+   * 45px) between a title and its content. A divider, a muted header or an inset body draws an
+   * edge between them, and then the body keeps its padding. */
+  .cinder-card:not([data-cinder-variant='well'])
+    > .cinder-card__header:not([data-cinder-divider], [data-cinder-tone='muted'])
+    + .cinder-card__body:not([data-cinder-tone='muted'], [data-cinder-padding='none']) {
+    padding-block-start: 0;
+  }
+
   .cinder-card__body[data-cinder-padding='none'] {
     padding: 0;
   }
