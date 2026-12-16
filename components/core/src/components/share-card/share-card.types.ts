@@ -19,8 +19,8 @@ export type ShareCardAction = {
   labelSnippet?: Snippet;
   /**
    * Optional icon drawn in place of the default Copy glyph while the action is not in its copied
-   * state. Give every icon-only action its own so two copy actions never look identical; the
-   * `label` stays the accessible name and also appears as the button's tooltip.
+   * state. The `label` text always sits beside it, so the icon decorates and never has to carry
+   * the meaning on its own.
    */
   icon?: Snippet;
   /** Text to copy when this action is triggered (used for copy-link/copy-text). */
@@ -34,13 +34,9 @@ export type ShareCardAction = {
 /** Props for the ShareCard component. */
 export type ShareCardProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> & {
   /**
-   * The URL or text to share/copy. Expected to be single-line — the value
-   * field renders as a single-line control, so a value containing `\n`/`\r`
-   * displays with line breaks collapsed (native single-line `<input>`
-   * behavior). This affects DISPLAY only: every copy/share action, and a
-   * manual select-and-copy on the field itself, always sends the exact,
-   * unmodified string you pass here. In dev, a multi-line `value` logs a
-   * console warning.
+   * The URL or text to share/copy. The value field is a read-only textarea that wraps, so a long
+   * link breaks onto further lines instead of being cut off with an ellipsis. Every copy/share
+   * action, and a manual select-and-copy on the field, sends the exact string you pass here.
    */
   value: string;
   /** Human-readable title for the share card. */
@@ -68,8 +64,7 @@ export type ShareCardProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'chi
  */
 export interface ShareCardSchemaProps {
   /**
-   * The URL or text to share/copy. Expected to be single-line; see
-   * `ShareCardProps.value` for the full multi-line-input contract.
+   * The URL or text to share/copy; see `ShareCardProps.value`.
    */
   value: string;
   /** Human-readable title for the share card. */
