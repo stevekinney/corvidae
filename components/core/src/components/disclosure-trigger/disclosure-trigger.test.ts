@@ -13,3 +13,17 @@ test('keeps disclosure controls reachable without moving the chevron from its fi
     /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-disclosure-trigger\s*\{[^}]*--_cinder-disclosure-hit-target:\s*var\(--cinder-touch-target-min\)/s,
   );
 });
+
+test('the trigger shows a hover and a pressed state, not only a focus ring', async () => {
+  const css = await Bun.file(new URL('./disclosure-trigger.css', import.meta.url)).text();
+
+  expect(css).toMatch(
+    /@media \(hover: hover\)\s*\{\s*\.cinder-disclosure-trigger:hover \.cinder-disclosure-trigger__label\s*\{[^}]*text-decoration:\s*underline/s,
+  );
+  expect(css).toMatch(
+    /\.cinder-disclosure-trigger:hover \.cinder-disclosure-trigger__chevron\s*\{[^}]*color:\s*var\(--cinder-text-default\)/s,
+  );
+  expect(css).toMatch(
+    /\.cinder-disclosure-trigger:active\s*\{[^}]*color:\s*var\(--cinder-text-muted\)/s,
+  );
+});
