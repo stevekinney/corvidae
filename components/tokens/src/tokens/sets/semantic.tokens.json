@@ -583,13 +583,13 @@
         "colorSpace": "oklch",
         "components": [0.52, 0.01, 245]
       },
-      "$description": "Disabled text color. Clears the 3:1 UI floor in both themes even though disabled controls are exempt from WCAG text contrast; a disabled control still has to be visible as a control.",
+      "$description": "Disabled text color. Clears the 3:1 UI floor in both themes even though disabled controls are exempt from WCAG text contrast; a disabled control still has to be visible as a control. The dark arm is 62% (it was 72%, lighter than `text.subtle` at 68%, so a disabled label read as brighter than a quiet one); it still holds 4.5:1 on every dark surface. The light arm is held at 52% by that same 4.5:1 floor, so it sits 8 points from `text.muted`, and disabled controls part from enabled ones by weight, fill and edge rather than by colour alone.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-text-disabled",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(oklch(52% 0.01 245), oklch(72% 0.02 265))",
+          "cssRecipe": "light-dark(oklch(52% 0.01 245), oklch(62% 0.02 265))",
           "palette": {
             "family": "neutral",
             "role": "text-disabled"
@@ -660,13 +660,13 @@
         "colorSpace": "oklch",
         "components": [0.82, 0.006, 255]
       },
-      "$description": "The unfilled channel of a bar the eye reads as a share of a whole: Progress, Meter, a ring chart's track, an AttemptsIndicator's empty segments and an audio seek. It sits about 1.75:1 from the white page in light and about 1.9:1 from the dark surface (38% lightness; 1.7 to 2.0:1 against every dark surface), so the remaining range is visible at 0% instead of reading as a surface (`surface.inset` was 1.14:1 in light and 1.05:1 in dark). A bar's fill carries the value, so its channel needs to be seen, not to reach 3:1. A control whose rail is itself the boundary (a Slider) uses `border.control`, which clears 3:1.",
+      "$description": "The unfilled channel of a bar the eye reads as a share of a whole: Progress, Meter, a ring chart's track, an AttemptsIndicator's empty segments and an audio seek. It sits about 1.75:1 from the white page in light and about 2.5:1 from the dark surface (46% lightness in dark, raised from 38% by the Loupe audit round two of 2026-12-16 because a meter, quota and progress track sat 1.7:1 from the raised surface and vanished; 2.2 to 2.7:1 against every dark surface), so the remaining range is visible at 0% instead of reading as a surface (`surface.inset` was 1.14:1 in light and 1.05:1 in dark). A bar's fill carries the value, so its channel needs to be seen, not to reach 3:1. A control whose rail is itself the boundary (a Slider) uses `border.control`, which clears 3:1.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-fill-track",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(oklch(82% 0.006 255), oklch(38% 0.03 265))",
+          "cssRecipe": "light-dark(oklch(82% 0.006 255), oklch(46% 0.03 265))",
           "palette": {
             "family": "neutral",
             "role": "fill-track"

@@ -291,9 +291,11 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
 
   // Dark disabled controls were grey on grey: text 64% (4.0:1 on the fill) and a 12% edge (1.1 to
   // 2.3:1). Text is 72% (5.5:1 on the fill) and the edge a 36% step of the ink (3.1:1 or more on
-  // every surface). Light keeps its values.
+  // every surface). Light keeps its values. Loupe audit round two, 2026-12-16: 72% was lighter than
+  // `text.subtle` (68%), so a disabled label read brighter than a quiet one; it is 62% (5.4:1 on the
+  // disabled fill, 4.6:1 on the raised surface), still above the 4.5:1 floor.
   test('the disabled text and edge are lifted in dark and unchanged in light', () => {
-    expectColor('dark', ['--cinder-text-disabled', [0.72, 0.02, 265]]);
+    expectColor('dark', ['--cinder-text-disabled', [0.62, 0.02, 265]]);
     expectColor('dark', ['--cinder-control-border-disabled', [1, 0, 0], 0.36]);
     expectColor('light', ['--cinder-text-disabled', [0.52, 0.01, 245]]);
     expectColor('light', ['--cinder-control-border-disabled', [0.2, 0.02, 255], 0.16]);

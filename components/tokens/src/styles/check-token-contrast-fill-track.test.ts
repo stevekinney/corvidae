@@ -13,8 +13,11 @@ import { cinderSource } from './cinder-source.test-support.ts';
 
 const fillTrack = values.readOklchToken('--cinder-fill-track');
 
-// The lowest ratio the track measures on any surface in either theme is 1.66:1 (dark, on raised).
-const TRACK_FLOOR = 1.6;
+// The lowest ratio the track measures on any surface in light is 1.75:1 (on white).
+const TRACK_FLOOR = 1.7;
+// Loupe audit round two, 2026-12-16: at 38% the dark track measured 1.66:1 on the raised surface and
+// meter, quota and progress channels vanished. At 46% the lowest ratio is 2.2:1.
+const DARK_TRACK_FLOOR = 2.0;
 
 describe('the bar track', () => {
   const surfaces = {
@@ -27,7 +30,7 @@ describe('the bar track', () => {
     for (const [name, ground] of Object.entries(surfaces)) {
       it(`${arm}: fill.track is clearly visible on ${name}`, () => {
         const ratio = contrastRatio(wcagLuminance(fillTrack[arm]), wcagLuminance(ground[arm]));
-        expect(ratio).toBeGreaterThanOrEqual(TRACK_FLOOR);
+        expect(ratio).toBeGreaterThanOrEqual(arm === 'dark' ? DARK_TRACK_FLOOR : TRACK_FLOOR);
       });
     }
 

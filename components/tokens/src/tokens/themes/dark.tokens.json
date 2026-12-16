@@ -244,7 +244,7 @@
     "disabled": {
       "$value": {
         "colorSpace": "oklch",
-        "components": [0.72, 0.02, 265]
+        "components": [0.62, 0.02, 265]
       }
     },
     "inverse": {
@@ -269,7 +269,7 @@
     "track": {
       "$value": {
         "colorSpace": "oklch",
-        "components": [0.38, 0.03, 265]
+        "components": [0.46, 0.03, 265]
       }
     }
   },
