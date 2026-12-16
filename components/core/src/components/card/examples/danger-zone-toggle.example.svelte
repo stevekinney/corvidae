@@ -30,11 +30,11 @@
     <Toggle
       id={toggleId}
       bind:checked={paused}
-      label="Reviews paused"
+      label="Pause reviews"
       onValueChangeRequest={requestPause}
     />
-    <p style="margin: 0; color: var(--cinder-text-subtle); font-size: var(--cinder-text-sm);">
-      Current state: <strong>{paused ? 'Paused' : 'Dispatching reviews'}</strong>
+    <p style="margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">
+      {paused ? 'New reviews are paused.' : 'Reviews are being dispatched.'}
     </p>
   </div>
 
