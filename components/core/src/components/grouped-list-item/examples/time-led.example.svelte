@@ -25,7 +25,7 @@
     timeCaption="starts in 1 h"
     urgency="soon"
   >
-    {#snippet title()}Lantern Room, which has a much longer name that wraps onto a second line{/snippet}
+    {#snippet title()}Lantern Room, the bar above the old cinema{/snippet}
     {#snippet subtitle()}Two-dollar drafts{/snippet}
     {#snippet trailing()}1.2 mi{/snippet}
   </GroupedListItem>

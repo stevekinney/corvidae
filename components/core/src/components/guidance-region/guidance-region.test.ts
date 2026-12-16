@@ -97,6 +97,20 @@ describe('GuidanceRegion', () => {
     expect(source).not.toContain('wireTriggerAria={false}');
   });
 
+  test('the popover lays out its text and its action, with a default-size action at the end', () => {
+    const source = readFileSync(new URL('./guidance-region.svelte', import.meta.url), 'utf8');
+    expect(source).toMatch(/<Stack gap="var\(--cinder-space-3\)">[\s\S]*justify="end"/);
+    expect(source).not.toContain('<Button size="sm"');
+  });
+
+  test('the canonical example anchors on the button box, so the panel clears the button', () => {
+    const example = readFileSync(
+      new URL('./examples/basic.example.svelte', import.meta.url),
+      'utf8',
+    );
+    expect(example).toContain('style="display: inline-flex;"');
+  });
+
   test('resetAll restores focus to the active connected anchor before cleanup', async () => {
     let api: import('../../_internal/guidance-context.ts').GuidanceApi | undefined;
     const { container } = render(GuidanceAnchorHost, {
