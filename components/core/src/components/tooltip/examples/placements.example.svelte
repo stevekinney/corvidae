@@ -11,16 +11,18 @@
 <div
   style="display: grid; grid-template-columns: repeat(2, max-content); justify-content: center; gap: 4rem 10rem; padding: 3rem 1rem;"
 >
-  <Tooltip text="Appears above" placement="top">
-    <Button variant="secondary">Top</Button>
-  </Tooltip>
-  <Tooltip text="Appears to the right" placement="right">
+  <!-- The side placements sit in the outer columns' facing edges, so their tooltips land in the gap
+       between the columns and have room on a phone. A placement flips when there is no room. -->
+  <Tooltip text="Placement: right" placement="right">
     <Button variant="secondary">Right</Button>
   </Tooltip>
-  <Tooltip text="Appears below" placement="bottom">
-    <Button variant="secondary">Bottom</Button>
-  </Tooltip>
-  <Tooltip text="Appears to the left" placement="left">
+  <Tooltip text="Placement: left" placement="left">
     <Button variant="secondary">Left</Button>
+  </Tooltip>
+  <Tooltip text="Placement: top" placement="top">
+    <Button variant="secondary">Top</Button>
+  </Tooltip>
+  <Tooltip text="Placement: bottom" placement="bottom">
+    <Button variant="secondary">Bottom</Button>
   </Tooltip>
 </div>

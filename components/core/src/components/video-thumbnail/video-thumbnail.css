@@ -46,6 +46,27 @@
     translate: 8% 0;
   }
 
+  /* The mark answers a pointer: it grows a little when the thumbnail, or the card whose link
+     covers it, is hovered, so the picture itself shows it can be pressed (a card's hover otherwise
+     changes only its shadow). Wrapped so a touch tap does not leave it stuck on. */
+  .cinder-video-thumbnail__play {
+    transition: scale var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  @media (hover: hover) {
+    .cinder-video-thumbnail:hover .cinder-video-thumbnail__play,
+    .cinder-grid-list__item:has(.cinder-grid-list__link:hover) .cinder-video-thumbnail__play {
+      scale: 1.12;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
+      .cinder-video-thumbnail__play {
+      transition: none;
+    }
+  }
+
   /* A preview that is playing shows the picture, not the mark. */
   .cinder-video-thumbnail__play[data-cinder-playing] {
     display: none;

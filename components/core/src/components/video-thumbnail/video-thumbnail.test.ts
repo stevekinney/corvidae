@@ -733,6 +733,13 @@ describe('VideoThumbnail reads as a video with a stable frame', () => {
     );
   });
 
+  test('the play mark grows on hover of the thumbnail or of the card link over it', async () => {
+    const css = await Bun.file(new URL('./video-thumbnail.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.cinder-video-thumbnail:hover \.cinder-video-thumbnail__play,\s*\.cinder-grid-list__item:has\(\.cinder-grid-list__link:hover\) \.cinder-video-thumbnail__play \{\s*scale: 1\.12;/,
+    );
+  });
+
   test('the frame is rounded by default, overridable by a card, and square where a card bleeds it to its edge', async () => {
     const css = await Bun.file(new URL('./video-thumbnail.css', import.meta.url)).text();
     expect(css).toMatch(
