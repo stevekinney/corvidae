@@ -56,6 +56,27 @@
     margin-inline-start: auto;
   }
 
+  /* The way out of a destructive prompt must not be missed: the quiet X is a 16px glyph in the
+   * strip's own tone, not a faint 8px mark in the default text colour. The wider selector outranks
+   * the Button's size-based glyph rule. */
+  .cinder-inline-confirm
+    .cinder-inline-confirm__actions
+    .cinder-button[data-cinder-inline-cancel]
+    > svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  .cinder-inline-confirm .cinder-inline-confirm__actions .cinder-button[data-cinder-inline-cancel] {
+    color: var(--cinder-status-neutral-text);
+  }
+
+  .cinder-inline-confirm[data-cinder-destructive]
+    .cinder-inline-confirm__actions
+    .cinder-button[data-cinder-inline-cancel] {
+    color: var(--cinder-status-danger-text);
+  }
+
   /* Confirmation words must remain readable inside a narrow in-flow strip. Button's default
    * label contract is single-line elsewhere; this local pair may reflow so a long destructive
    * command never truncates or overlaps the dismissing X. */
@@ -138,6 +159,9 @@
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-tight);
     text-align: center;
+    /* A space between the armed button's ring and its caption, so the only cue that the button
+       reverts is not crammed against it. */
+    margin-block-start: var(--cinder-space-1);
   }
 
   @media (any-pointer: coarse) {

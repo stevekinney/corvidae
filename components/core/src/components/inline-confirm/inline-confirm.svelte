@@ -264,7 +264,7 @@
            button and keeps the trailing edge. `cancelLabel` is its accessible name. -->
       <Button
         variant="ghost"
-        size="xs"
+        size="sm"
         iconOnly
         quiet
         data-cinder-inline-cancel
@@ -275,7 +275,7 @@
       </Button>
       <Button
         variant={destructive ? 'danger' : 'primary'}
-        size="xs"
+        size="sm"
         onclick={confirm}
         label={confirmLabel}
       ></Button>
