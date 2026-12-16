@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
+import { resolveSafePath } from './traversal-guard.ts';
 
 /**
  * Resolve a workspace package's root directory from its package name. Each
@@ -95,6 +96,12 @@ export type ComponentSource = {
   componentRoots(): readonly string[];
   /** The absolute directory of one component, wherever its package keeps it. */
   componentDirectory(componentName: string): string;
+  /**
+   * The file `relative` (`<component>/<file>`) names under the root that holds it, for the route
+   * that serves a package's component stylesheets. A file no root holds resolves to the first
+   * root, so the caller's existence check reports it missing; an unsafe path is `null`.
+   */
+  componentFile(relative: string): string | null;
   /** The component's directory relative to the repository root, which a source link names. */
   sourceDirectory(componentName: string): string;
   componentNames: readonly string[] | null;
@@ -105,13 +112,24 @@ export type ComponentSource = {
 const cinderPackageRoot = workspacePackageRoot('@lostgradient/cinder');
 const chatPackageRoot = workspacePackageRoot('@lostgradient/chat');
 const editorPackageRoot = workspacePackageRoot('@lostgradient/editor');
+/** `relative` under whichever of `roots` holds it; see `ComponentSource.componentFile`. */
+function fileInRoots(roots: readonly string[], relativePath: string): string | null {
+  const candidates = roots.map((root) => resolveSafePath(root, relativePath));
+  if (candidates.includes(null)) return null;
+  return candidates.find((path) => path !== null && existsSync(path)) ?? candidates[0] ?? null;
+}
+
 /** The directory of a component of a package that keeps every component in its own root. */
 function ownRootLocations(
   packageRoot: string,
   componentsRoot: string,
-): Pick<ComponentSource, 'componentRoots' | 'componentDirectory' | 'sourceDirectory'> {
+): Pick<
+  ComponentSource,
+  'componentRoots' | 'componentDirectory' | 'componentFile' | 'sourceDirectory'
+> {
   return {
     componentRoots: () => [componentsRoot],
+    componentFile: (relativePath) => fileInRoots([componentsRoot], relativePath),
     componentDirectory: (componentName) => join(componentsRoot, componentName),
     sourceDirectory: (componentName) =>
       relative(dirname(dirname(packageRoot)), join(componentsRoot, componentName))
@@ -127,13 +145,14 @@ function ownRootLocations(
  * list is looked for in core's own components root, where its page and examples fail to resolve
  * the way an unknown component's do.
  */
-export function createCinderComponentSource(
+function createCinderComponentSource(
   packageRoot: string,
   manifestPath: string = join(packageRoot, '.metadata', 'components.json'),
-): ComponentSource {
+): CinderComponentSource {
   const componentsRoot = join(packageRoot, 'src', 'components');
   const repositoryRoot = dirname(dirname(packageRoot));
-  const source: ComponentSource = {
+  const source: CinderComponentSource = {
+    overPackage: (otherPackageRoot) => createCinderComponentSource(otherPackageRoot),
     id: 'cinder',
     packageName: '@lostgradient/cinder',
     packageRoot,
@@ -146,6 +165,7 @@ export function createCinderComponentSource(
       }
       return [...roots];
     },
+    componentFile: (relativePath) => fileInRoots(source.componentRoots(), relativePath),
     componentDirectory(componentName) {
       const sourceDirectory = manifestSourceDirectories(source).get(componentName);
       return sourceDirectory === undefined
@@ -169,7 +189,16 @@ export function createCinderComponentSource(
   return source;
 }
 
-export const CINDER_COMPONENT_SOURCE: ComponentSource =
+/** Cinder's source, which can also be built over another core checkout. */
+type CinderComponentSource = ComponentSource & {
+  /**
+   * The same source over the core package at `packageRoot`, reading that package's own manifest
+   * and its family dependencies. A test builds one over a temporary repository.
+   */
+  overPackage(packageRoot: string): CinderComponentSource;
+};
+
+export const CINDER_COMPONENT_SOURCE: CinderComponentSource =
   createCinderComponentSource(cinderPackageRoot);
 
 const DOCUMENTATION_CINDER_COMPONENT_SET = new Set<string>(DOCUMENTATION_CINDER_COMPONENTS);

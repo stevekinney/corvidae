@@ -150,7 +150,7 @@ export async function handlePackageComponentStyleRoute(
   const componentSource = componentSourceById(sourceId);
   if (componentSource === undefined) return notFound();
 
-  const cssPath = resolveSafePath(componentSource.componentsRoot, relative);
+  const cssPath = componentSource.componentFile(relative);
   if (cssPath === null) return notFound();
   const cssFile = Bun.file(cssPath);
   if (!(await cssFile.exists())) return notFound(`${relative} not found`);

@@ -162,6 +162,14 @@ async function main(): Promise<number> {
   if (cinderSource === undefined) throw new Error('no Cinder manifest');
   // Cinder's components and the editor's, in that order; each keeps its own folder and module.
   const { manifest } = mergeManifests(manifestSources);
+  const unlocated = manifest.components.filter(
+    (component) => typeof component.sourceDirectory !== 'string',
+  );
+  if (unlocated.length > 0) {
+    throw new Error(
+      `Manifest entries without a sourceDirectory (${unlocated.map((component) => component.id).join(', ')}): the generated .metadata/components.json is stale. Regenerate it with \`bunx turbo run metadata\` and run the build again.`,
+    );
+  }
   // A component's folder comes from its manifest entry, so a family's components resolve where
   // they live instead of under their source's own components directory.
   const componentFolder = (component: { sourceDirectory: string }): string =>

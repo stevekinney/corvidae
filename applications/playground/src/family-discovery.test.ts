@@ -11,11 +11,12 @@ import { basename, dirname, join } from 'node:path';
 import { renderManifest } from '@lostgradient/component-tooling/scripts/generate-manifest.ts';
 
 import {
-  createCinderComponentSource,
+  CINDER_COMPONENT_SOURCE,
   documentationComponentStylesheetUrl,
   exampleDirectory,
 } from './component-sources.ts';
 import { discoverComponentFilePaths } from './discover.ts';
+import { allowedSourceRoots } from './traversal-guard.ts';
 
 const directories: string[] = [];
 
@@ -78,7 +79,7 @@ async function repositoryWithFamily(): Promise<string> {
 
 describe('playground discovery from core manifest', () => {
   it('discovers a core component and a family component once each', async () => {
-    const source = createCinderComponentSource(await repositoryWithFamily());
+    const source = CINDER_COMPONENT_SOURCE.overPackage(await repositoryWithFamily());
 
     const filePathsByRoot = await Promise.all(
       source.componentRoots().map((root) => discoverComponentFilePaths(root)),
@@ -92,7 +93,7 @@ describe('playground discovery from core manifest', () => {
   });
 
   it('links each component to the directory it lives in', async () => {
-    const source = createCinderComponentSource(await repositoryWithFamily());
+    const source = CINDER_COMPONENT_SOURCE.overPackage(await repositoryWithFamily());
 
     expect(source.sourceDirectory('alpha')).toBe('components/core/src/components/alpha');
     expect(source.sourceDirectory('family-thing')).toBe(
@@ -100,8 +101,23 @@ describe('playground discovery from core manifest', () => {
     );
   });
 
+  it('serves the stylesheet route of a family component from the family package', async () => {
+    const coreRoot = await repositoryWithFamily();
+    const source = CINDER_COMPONENT_SOURCE.overPackage(coreRoot);
+
+    expect(source.componentFile('family-thing/family-thing.css')).toBe(
+      join(dirname(coreRoot), 'family', 'src', 'components', 'family-thing', 'family-thing.css'),
+    );
+    expect(source.componentFile('alpha/alpha.css')).toBe(
+      join(coreRoot, 'src', 'components', 'alpha', 'alpha.css'),
+    );
+    expect(source.componentFile('../alpha/alpha.css')).toBeNull();
+    // The shared `/components/<id>/<id>.css` route searches the roots `allowedSourceRoots` names.
+    expect(allowedSourceRoots(coreRoot)).toContain(join(dirname(coreRoot), 'family', 'src'));
+  });
+
   it('finds the examples and the stylesheet of a family component', async () => {
-    const source = createCinderComponentSource(await repositoryWithFamily());
+    const source = CINDER_COMPONENT_SOURCE.overPackage(await repositoryWithFamily());
 
     expect(exampleDirectory(source, 'family-thing')).toBe(
       join(source.componentDirectory('family-thing'), 'examples'),

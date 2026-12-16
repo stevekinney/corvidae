@@ -44,9 +44,10 @@ export const FINGERPRINT_SOURCE_FILES = [
 ] as const;
 
 /**
- * The `src` directory of each family dependency of core, relative to `repoRoot`. Core's manifest
- * lists their components, so an edit to one must invalidate the fingerprint like an edit inside
- * core. A repository with no core package lists none.
+ * The `src` directory of each family package of core, relative to `repoRoot`: a workspace
+ * dependency of core that owns components, which core's manifest lists, so an edit to one must
+ * invalidate the fingerprint like an edit inside core. Foundation and tokens own no component and
+ * are not inputs here, as before. A repository with no core package lists none.
  */
 function familySourceDirectories(repoRoot: string): string[] {
   const coreRoot = join(repoRoot, 'components', 'core');
