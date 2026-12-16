@@ -5,7 +5,10 @@
 
 import { join, relative, resolve, sep } from 'node:path';
 
-import { familyPackageRoots } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
+import {
+  cinderExampleRoots,
+  familyPackageRoots,
+} from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 
 /** The repository root. */
 export const repositoryRoot = resolve(import.meta.dir, '../../../..');
@@ -33,6 +36,12 @@ const cinderComponentRoots = [
   ),
 ];
 
+/**
+ * The absolute directories holding Cinder's `<component>/examples/` folders: the examples
+ * workspace's `src/components`.
+ */
+export const cinderExampleDirectories = cinderExampleRoots(cinderRoot);
+
 /** The repository-relative source paths `tokens.json` records in its `meta`. */
 export const sourcePaths = {
   tokens: [
@@ -42,7 +51,10 @@ export const sourcePaths = {
   styles: ['components/core/src/styles/all.css'],
   // Each package's manifest is built from the authored `<name>.meta.json` under these.
   components: [...cinderComponentRoots, 'components/editor/src/lib/components'],
-  // Each component's `*.example.svelte` files sit in an `examples/` folder beside it, under the
-  // same roots.
-  examples: [...cinderComponentRoots, 'components/editor/src/lib/components'],
+  // Each component's `*.example.svelte` files sit in an `examples/` folder: Cinder's in the
+  // examples workspace, the editor's beside its components.
+  examples: [
+    ...cinderExampleDirectories.map((root) => relative(repositoryRoot, root).split(sep).join('/')),
+    'components/editor/src/lib/components',
+  ],
 };

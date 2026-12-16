@@ -303,11 +303,16 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
     // A component's examples sit in that tree (`<component>/examples/`), so an edit to one
     // classifies as the precise `examples` scope instead (see `classifyPackageSourceChange`).
     // A source's components sit in its own package's `src` and, for Cinder, in the `src` of each
-    // family dependency core's manifest lists a component from: watch each of those trees.
+    // family dependency core's manifest lists a component from: watch each of those trees. Its
+    // examples sit beside the components or, for Cinder, in the examples workspace's `src`.
     for (const componentSource of COMPONENT_SOURCES) {
       const ownSource = join(componentSource.packageRoot, 'src');
       const watched = new Map<string, string>();
-      for (const root of componentSource.componentRoots()) {
+      const roots = new Set([
+        ...componentSource.componentRoots(),
+        ...componentSource.exampleRoots(),
+      ]);
+      for (const root of roots) {
         const insideOwn = !relative(ownSource, root).startsWith('..');
         const srcPath = insideOwn ? ownSource : dirname(root);
         watched.set(srcPath, insideOwn ? relative(ownSource, root) : basename(root));

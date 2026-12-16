@@ -8,8 +8,8 @@ components/core/src/components/banner/banner-fixtures.ts
 components/core/src/components/banner/banner-layout.test.ts
 components/core/src/components/banner/banner.css
 components/core/src/components/card/README.md
-components/core/src/components/card/card-fixtures.ts
-components/core/src/components/card/card-suggested.fixture.svelte
+components/examples/src/components/card/card-fixtures.ts
+components/examples/src/components/card/card-suggested.fixture.svelte
 components/core/src/components/card/card.css
 components/core/src/components/card/card.schema.json
 components/core/src/components/card/card.schema.ts

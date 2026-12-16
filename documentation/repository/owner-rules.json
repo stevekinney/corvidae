@@ -13,6 +13,7 @@
       "scans": [
         "components/core",
         "components/foundation",
+        "components/examples",
         "components/chat",
         "components/editor/src/lib/components/*/examples",
         "applications/playground",
@@ -92,6 +93,7 @@
       "scans": [
         "components/core/src",
         "components/foundation/src",
+        "components/examples/src",
         "components/chat/src",
         "applications/interborough/src"
       ]
@@ -121,7 +123,7 @@
       "scans": [
         "applications/interborough/src",
         "components/chat/src",
-        "components/core/src/components/*/examples",
+        "components/examples/src/components/*/examples",
         "components/editor/src/lib/components/*/examples",
         "applications/playground/src"
       ]
@@ -139,7 +141,7 @@
       "scans": [
         "applications/interborough/src",
         "components/chat/src",
-        "components/core/src/components/*/examples",
+        "components/examples/src/components/*/examples",
         "components/editor/src/lib/components/*/examples",
         "applications/playground/src"
       ]

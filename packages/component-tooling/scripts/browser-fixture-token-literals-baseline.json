@@ -1,11 +1,13 @@
 {
   "components/core/src/components/accordion/accordion.fixture.svelte": ["max-inline-size: 42rem"],
   "components/core/src/components/banner/banner-actions.fixture.svelte": ["inline-size: 24rem"],
-  "components/core/src/components/capability-gate/capability-gate-actions.fixture.svelte": [
+  "components/examples/src/components/capability-gate/capability-gate-actions.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
-  "components/core/src/components/card/card-footer.fixture.svelte": ["max-inline-size: 32rem"],
-  "components/core/src/components/card/card-suggested.fixture.svelte": ["max-inline-size: 28rem"],
+  "components/examples/src/components/card/card-footer.fixture.svelte": ["max-inline-size: 32rem"],
+  "components/examples/src/components/card/card-suggested.fixture.svelte": [
+    "max-inline-size: 28rem"
+  ],
   "components/core/src/components/checkbox/checkbox.fixture.svelte": ["inline-size: 16rem"],
   "components/core/src/components/code-block/code-block-bar.fixture.svelte": [
     "inline-size: 6rem",

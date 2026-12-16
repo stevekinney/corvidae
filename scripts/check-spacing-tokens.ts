@@ -6,7 +6,7 @@
  * was built. Cinder's defaults were the largest source of the owner's defects, so Cinder is in scope.
  *
  * The scan is textual, in each `.css` file and each `<style>` block of a `.svelte` file under
- * `components/core/src`, `components/foundation/src`, `components/chat/src` and
+ * `components/core/src`, `components/foundation/src`, `components/examples/src`, `components/chat/src` and
  * `applications/interborough/src`. It reports a `margin`, `margin-*`, `padding`, `padding-*`, `gap`, `row-gap`, `column-gap`, `inset` or `inset-*`
  * declaration whose value holds a px, rem or em length (negative included) other than `0` and
  * `1px`, even one equal to a scale step (so a change to the scale reaches it) and even inside a
@@ -26,6 +26,7 @@ import { lineOf, repositoryRoot, runCountGuard, shorten } from './owner-rule-gua
 export const SCANNED_DIRECTORIES = [
   'components/core/src',
   'components/foundation/src',
+  'components/examples/src',
   'components/chat/src',
   'applications/interborough/src',
 ];

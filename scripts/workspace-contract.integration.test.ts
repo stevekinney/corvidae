@@ -22,7 +22,7 @@ const componentLibraries = ['core', 'chat', 'editor', 'terminal'];
  * `tokens` and `foundation` live in `components/` but are source workspaces rather than component
  * libraries, so they keep the plain library export contract.
  */
-const componentDirectoryLibraries = [...componentLibraries, 'tokens', 'foundation'];
+const componentDirectoryLibraries = [...componentLibraries, 'tokens', 'foundation', 'examples'];
 const verificationLibraries = ['testing', 'evaluation', 'workerd'];
 /**
  * The private host of the root browser fixtures. It has no README or `scripts` field of its own:
@@ -72,6 +72,7 @@ const libraries = [
   'core',
   'tokens',
   'foundation',
+  'examples',
   'chat',
   'editor',
   'markdown',
@@ -111,6 +112,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/cinder-mcp',
   '@lostgradient/tokens',
   '@lostgradient/foundation',
+  '@lostgradient/examples',
   '@lostgradient/chat',
   '@lostgradient/editor',
   '@lostgradient/markdown',
@@ -678,7 +680,7 @@ describe('internal workspace architecture', () => {
           {
             declarations: isComponentLibrary,
             assets: ['tokens', 'core', 'foundation'].includes(library),
-            patterns: library === 'foundation',
+            patterns: ['foundation', 'core'].includes(library),
           },
         ),
         `${library} exports`,
@@ -689,6 +691,9 @@ describe('internal workspace architecture', () => {
           if (isMetadataExport(subpath, target)) continue;
           // A stylesheet a component library republishes is an asset, not a typed source module.
           if (subpath.endsWith('.css')) continue;
+          // A source directory pattern (`./components/*`), checked above, lets the examples
+          // workspace import one file by subpath; it names source, not a declared entry.
+          if (library === 'core' && typeof target === 'string' && subpath.includes('*')) continue;
           expect(typeof target, `${library} ${subpath}`).toBe('object');
         }
         expect(manifest.scripts?.['types'], library).toMatch(/emit-declarations\.ts$/);

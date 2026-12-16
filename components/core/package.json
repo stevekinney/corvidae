@@ -25,7 +25,9 @@
     "./manifest": "./.metadata/components.json",
     "./*/schema": "./.metadata/*/schema.json",
     "./*/variables": "./.metadata/*/variables.json",
-    "./*/examples": "./.metadata/*/examples.json"
+    "./*/examples": "./.metadata/*/examples.json",
+    "./components/*": "./src/components/*",
+    "./test/*": "./src/test/*"
   },
   "scripts": {
     "types": "bun ../../packages/component-tooling/scripts/emit-declarations.ts",

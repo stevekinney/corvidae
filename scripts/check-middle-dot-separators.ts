@@ -34,6 +34,7 @@ const root = join(import.meta.dir, '..');
 export const SCANNED_DIRECTORIES = [
   'components/core',
   'components/foundation',
+  'components/examples',
   'components/chat',
   // The examples beside each Editor component, without the components themselves.
   'components/editor/src/lib/components/*/examples',

@@ -40,6 +40,7 @@
     "tokens:audit": "bun scripts/check-component-css-token-usage.ts",
     "families:generate": "bun scripts/derive-families.ts",
     "families:check": "bun scripts/derive-families.ts --check",
+    "families:extract": "bun scripts/extract-families.ts",
     "create-package": "bun scripts/create-package.ts",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json scripts src"
   },

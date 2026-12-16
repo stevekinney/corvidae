@@ -311,6 +311,26 @@
         "typescript": "catalog:",
       },
     },
+    "components/examples": {
+      "name": "@lostgradient/examples",
+      "dependencies": {
+        "@lostgradient/cinder": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "components/foundation": {
       "name": "@lostgradient/foundation",
       "dependencies": {
@@ -2148,6 +2168,8 @@
     "@lostgradient/environmentalist": ["@lostgradient/environmentalist@0.2.0", "", { "dependencies": { "change-case": "^5.4.4", "dotenv": "^17.2.0", "jiti": "^2.4.2", "toml": "^5.0.0", "yaml": "^2.8.0" }, "optionalDependencies": { "ts-morph": "^28.0.0" }, "peerDependencies": { "react": ">=18", "svelte": ">=5", "zod": "^4" }, "optionalPeers": ["react", "svelte"], "bin": { "environmentalist": "dist/cli.js" } }, "sha512-sDkw0oO3i/fhtr8ddM8pAIdcl33rns1Cr/vuVxRQxyDXTYXpwuZQP8afQo2Y9Kr4yPcwB5TovnQbhjEmwtb7TQ=="],
 
     "@lostgradient/evaluation": ["@lostgradient/evaluation@workspace:testing/evaluation"],
+
+    "@lostgradient/examples": ["@lostgradient/examples@workspace:components/examples"],
 
     "@lostgradient/foundation": ["@lostgradient/foundation@workspace:components/foundation"],
 

@@ -54,6 +54,27 @@ export function familyPackageRoots(coreRoot: string): string[] {
   return roots;
 }
 
+/**
+ * The examples workspace (`components/examples`, `@lostgradient/examples`) beside the core at
+ * `coreRoot`: it holds every Cinder component's `examples/` directory, under the same
+ * `src/components/<component>/examples/` path the component had in core, and the tests and fixtures
+ * that mount components of more than one family. It depends on core and the families; nothing
+ * depends on it. Undefined when the tree has no such workspace.
+ */
+export function examplesPackageRoot(coreRoot: string): string | undefined {
+  const root = join(dirname(realpathSync(coreRoot)), 'examples');
+  return existsSync(join(root, 'package.json')) ? root : undefined;
+}
+
+/**
+ * The directories holding Cinder's `<component>/examples/` folders: the examples workspace's
+ * `src/components` when it exists, else core's own components root.
+ */
+export function cinderExampleRoots(coreRoot: string): string[] {
+  const examples = examplesPackageRoot(coreRoot);
+  return [join(examples ?? realpathSync(coreRoot), 'src', 'components')];
+}
+
 function posixRelative(from: string, to: string): string {
   return relative(from, to).split('\\').join('/');
 }

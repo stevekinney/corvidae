@@ -184,7 +184,14 @@ function workspaceOf(path: string): string | undefined {
   return path.slice(WORKSPACE_PREFIX.length).split('/')[0];
 }
 
-/** The workspace packages a file imports by specifier: `@scope/name` or any subpath of it. */
+/** Core's package name: a file that imports it by specifier depends on core. */
+export const CORE_PACKAGE = '@lostgradient/cinder';
+
+/**
+ * The workspace packages a file imports by specifier: `@scope/name` or any subpath of it. An import
+ * of core's own package (`@lostgradient/cinder`, as an example or a test that mounts the root
+ * does) is an edge into `core`, so a family file that imports it shows as the cycle it would be.
+ */
 function workspaceImportsOf(content: string, workspaces: readonly WorkspaceRule[]): string[] {
   const names = new Set<string>();
   for (const specifier of importSpecifiers(content)) {
@@ -194,7 +201,20 @@ function workspaceImportsOf(content: string, workspaces: readonly WorkspaceRule[
       }
     }
   }
+  // Documentation comments and messages show `import '@lostgradient/cinder/…'` as usage; only an
+  // import statement, an `export … from` or a dynamic import counts.
+  if (CORE_IMPORT.test(withoutComments(content))) names.add('core');
   return [...names];
+}
+
+const CORE_IMPORT = new RegExp(
+  String.raw`(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)(['"])${CORE_PACKAGE}(?:/[^'"\n]*)?\1`,
+  'm',
+);
+
+/** `content` with its block comments and whole-line `//` comments removed. */
+function withoutComments(content: string): string {
+  return content.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/^\s*\/\/.*$/gm, '');
 }
 
 interface Context {
@@ -445,6 +465,8 @@ function packagesNeeded(
   const queue = [start];
   while (queue.length > 0) {
     const file = queue.shift() as string;
+    // A test that imports core's package by specifier needs core.
+    if (context.workspaceImports.get(file)?.includes('core') === true) need('core', file);
     for (const target of context.imports.get(file) ?? []) {
       if (seen.has(target)) continue;
       seen.add(target);

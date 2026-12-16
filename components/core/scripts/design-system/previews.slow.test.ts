@@ -50,6 +50,25 @@ describe('planPreview', () => {
     });
     expect(planPreview('diff-viewer', components)).toBeUndefined();
   });
+
+  test('finds the examples in an example root apart from the component, as Cinder keeps them', () => {
+    directory = createTemporaryDirectory('cinder-design-system-previews');
+    const components = join(directory, 'core/src/components');
+    const exampleRoot = join(directory, 'examples/src/components');
+    const examples = join(exampleRoot, 'button/examples');
+    mkdirSync(examples, { recursive: true });
+    mkdirSync(join(components, 'button'), { recursive: true });
+    writeFileSync(join(examples, 'basic.example.svelte'), '');
+    writeFileSync(
+      join(components, 'button/button.examples.json'),
+      JSON.stringify({ examples: [{ id: 'basic', title: 'Basic button' }] }),
+    );
+    expect(planPreview('button', components, [exampleRoot])).toEqual({
+      id: 'button',
+      examplesDirectory: examples,
+      examples: [{ id: 'basic', title: 'Basic button' }],
+    });
+  });
 });
 
 describe('orderExamples', () => {
