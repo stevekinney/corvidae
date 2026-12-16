@@ -126,8 +126,8 @@
   /* A disabled action dims its whole row, the label chip with the circle, so the row never reads as
      available beside its own greyed button. */
   .cinder-speed-dial-action[data-cinder-disabled] .cinder-speed-dial-action__label {
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-disabled);
+    /* The chip keeps its raised face and dims only its text, so the row stays discoverable. */
+    color: var(--cinder-text-muted);
     box-shadow: none;
     cursor: not-allowed;
   }

@@ -23,7 +23,12 @@
 
 <SpeedDial bind:open {direction} {hidden} aria-label={ariaLabel}>
   {#snippet trigger()}
-    <span aria-hidden="true">+</span>
+    <!-- The glyph swaps on open, as a consumer's plus-to-close trigger does. -->
+    {#if open}
+      <span aria-hidden="true">x</span>
+    {:else}
+      <span aria-hidden="true">+</span>
+    {/if}
   {/snippet}
 
   <SpeedDial.Action label="Create" onclick={() => onAction?.('create')}>

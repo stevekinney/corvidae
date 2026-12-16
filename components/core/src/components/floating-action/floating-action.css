@@ -64,6 +64,8 @@
     pointer-events: none;
     background: var(--cinder-surface-inset);
     color: var(--cinder-text-disabled);
+    /* An edge keeps a disabled button findable: inset on a raised panel is a few percent apart. */
+    border-color: var(--cinder-border);
     box-shadow: none;
   }
 
@@ -87,6 +89,16 @@
 
   .cinder-floating-action[data-cinder-size='sm'][data-cinder-shape='extended'] {
     padding-inline: var(--cinder-space-4);
+  }
+
+  /* An extended action carries a text label, so it wraps rather than clipping at large text or in
+     a narrow column: the block size is a minimum, and the pill grows with its lines. */
+  .cinder-floating-action[data-cinder-shape='extended'] {
+    white-space: normal;
+    text-align: center;
+    line-height: var(--cinder-leading-tight);
+    padding-block: var(--cinder-space-2);
+    overflow-wrap: anywhere;
   }
 
   .cinder-floating-action[data-cinder-size='md'] {

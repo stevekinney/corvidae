@@ -364,6 +364,10 @@
 
   function handleDocumentClick(event: MouseEvent): void {
     if (!open) return;
+    // This runs in the capture phase (see the `<svelte:document>` below), before any handler
+    // re-renders. A trigger whose glyph swaps on open (plus to close) is re-rendered between its
+    // own click handler and a bubbling document listener, so by then the clicked node is detached
+    // and `contains` would read the click as outside and close the dial it just opened.
     if (rootElement?.contains(event.target as Node)) return;
     if (actionsElement?.contains(event.target as Node)) return;
     close({
@@ -456,7 +460,7 @@
   });
 </script>
 
-<svelte:document onclick={handleDocumentClick} />
+<svelte:document onclickcapture={handleDocumentClick} />
 
 <div
   {...rest}
