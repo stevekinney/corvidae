@@ -805,4 +805,35 @@
     background: var(--cinder-fill-disabled);
     box-shadow: inset 0 0 0 1px var(--cinder-control-border-disabled);
   }
+
+  /* Forced colors drop the raised pill's fill and shadow, which would leave the chosen segment
+     looking like the rest. It takes the system selection colours instead. The tablist and
+     navigation variants mark their choice with an underline, which keeps its own forced-colors
+     treatment. A disabled chosen segment keeps a plain outline, since it cannot take the fill. */
+  @media (forced-colors: active) {
+    .cinder-segmented-control:not([data-cinder-variant='tablist']):not(
+        [data-cinder-variant='navigation']
+      )
+      .cinder-segmented-control-option:is(
+        [data-cinder-selected],
+        [data-cinder-current],
+        [data-cinder-pressed]
+      ):not(:disabled):not([aria-disabled='true']) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .cinder-segmented-control:not([data-cinder-variant='tablist']):not(
+        [data-cinder-variant='navigation']
+      )
+      .cinder-segmented-control-option:is(
+        [data-cinder-selected],
+        [data-cinder-current],
+        [data-cinder-pressed]
+      ):is(:disabled, [aria-disabled='true']):not(:focus-visible) {
+      outline: var(--cinder-ring-width) solid GrayText;
+      outline-offset: -2px;
+    }
+  }
 }
