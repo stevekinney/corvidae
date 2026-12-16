@@ -7,6 +7,7 @@ import {
   createSveltePlugin,
   diagnoseComponent,
 } from "./index";
+import { stableHotUpdate } from "./hot-update";
 
 const component = `<script lang="ts">import { createCounter } from './counter.svelte.ts'; const counter = createCounter(); let { label = 'Original' }: { label?: string } = $props();</script><button onclick={() => counter.increment()}>{label}: {counter.value}</button><style>button { color: rgb(1, 2, 3); }</style>`;
 
@@ -286,5 +287,27 @@ test("style policy rejects authored blocks but permits style directives", async 
     expect(blockedMessage).toContain(join(directory, "src/App.svelte"));
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("hot-update rewrite parses for the footers Svelte 5.57 and 5.60.1+ emit", () => {
+  const body = `import * as $ from "svelte/internal/client";\nfunction C() {}\n`;
+  const footers = {
+    // Svelte 5.57.1 to 5.60.0.
+    "without a module guard": `if (import.meta.hot) {\n\tC = $.hmr(C);\n\n\timport.meta.hot.accept((module) => {\n\t\t$.cleanup_styles('svelte-1lj1c2j');\n\t\tC[$.HMR].update(module.default);\n\t});\n}`,
+    // Svelte 5.60.1 and later open the callback with a guard (COR-3162).
+    "with a module guard": `if (import.meta.hot) {\n\tC = $.hmr(C);\n\n\timport.meta.hot.accept((module) => {\n\t\tif (!module) return;\n\n\t\t$.cleanup_styles('svelte-1lj1c2j');\n\t\tC[$.HMR].update(module.default);\n\t});\n}`,
+  };
+  const transpiler = new Bun.Transpiler({ loader: "js" });
+  for (const [shape, footer] of Object.entries(footers)) {
+    const rewritten = stableHotUpdate(
+      `${body}${footer}\n\nexport default C;\n`,
+      "<p>x</p>",
+      `${shape}.svelte`,
+    );
+    expect(() => transpiler.transformSync(rewritten)).not.toThrow();
+    expect(rewritten).not.toContain("return");
+    expect(rewritten).toContain("$.cleanup_styles('svelte-1lj1c2j');");
+    expect(rewritten).toContain("import.meta.hot.accept();");
   }
 });
