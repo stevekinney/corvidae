@@ -160,7 +160,8 @@ async function readEditorFrame(page: Page): Promise<{ offsets: string; aligned: 
  */
 async function settleEditorScroll(page: Page): Promise<void> {
   const stableFrames = 5;
-  let previous = (await readEditorFrame(page)).offsets;
+  const first = await readEditorFrame(page);
+  let previous = first.offsets;
   let unchanged = 0;
   await waitUntil(
     async () => {
