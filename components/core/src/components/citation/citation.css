@@ -241,7 +241,7 @@
     inline-size: 0.875rem;
     block-size: 0.875rem;
     /* Centred on the title's first line: half of what that line has beyond the glyph. */
-    margin-block-start: calc((1lh - 0.875rem) / 2);
+    margin-block-start: calc((1lh - var(--cinder-space-3-5)) / 2);
     color: var(--cinder-text-muted);
   }
   @media (any-pointer: coarse) {

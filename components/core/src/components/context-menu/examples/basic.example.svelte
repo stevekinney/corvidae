@@ -10,6 +10,7 @@
 
 <ContextMenu>
   <ContextMenu.Trigger>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -- the region must take focus so the Menu key can open the menu. -->
     <div
       role="group"
       tabindex="0"

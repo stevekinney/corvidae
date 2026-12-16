@@ -70,7 +70,9 @@
   .cinder-newsletter-signup__success-icon {
     flex-shrink: 0;
     /* Centre the icon on the first line of the message. */
-    margin-block-start: calc((var(--cinder-text-base) * var(--cinder-leading-normal) - 1rem) / 2);
+    margin-block-start: calc(
+      (var(--cinder-text-base) * var(--cinder-leading-normal) - var(--cinder-space-4)) / 2
+    );
   }
 
   /* The live region draws nothing until the form succeeds. */

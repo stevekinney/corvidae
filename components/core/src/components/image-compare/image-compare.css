@@ -89,14 +89,17 @@
      whole instead of half clipped by the frame; the divider line still reaches the edge. */
   .cinder-image-compare__handle {
     position: absolute;
-    inset-inline-start: clamp(
-      0.9375rem,
+    /* Physical: screenshots are physical pixels, so the wipe runs left to right in every direction. */
+    left: clamp(
+      var(--_cinder-image-compare-handle-half),
       var(--_cinder-image-compare-position, 50%),
-      calc(100% - 0.9375rem)
+      calc(100% - var(--_cinder-image-compare-handle-half))
     );
     inset-block-start: 50%;
-    inline-size: 1.875rem;
-    block-size: 1.875rem;
+    --_cinder-image-compare-handle-size: calc(var(--cinder-space-8) - var(--cinder-space-0-5));
+    --_cinder-image-compare-handle-half: calc(var(--_cinder-image-compare-handle-size) / 2);
+    inline-size: var(--_cinder-image-compare-handle-size);
+    block-size: var(--_cinder-image-compare-handle-size);
     translate: -50% -50%;
     background: var(--cinder-accent-solid);
     border: 0.125rem solid var(--cinder-surface-raised);

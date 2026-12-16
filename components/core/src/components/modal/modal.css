@@ -238,7 +238,11 @@
        sheet adds the grabber's height (its margins plus its bar), which pushes the title down. */
     inset-block-start: calc(
       var(--_cinder-modal-grabber-height, 0px) + var(--cinder-space-3) +
-        (var(--cinder-text-lg) * var(--cinder-leading-snug) - 2.25rem) / 2
+        (
+          var(--cinder-text-lg) * var(--cinder-leading-snug) - var(--cinder-space-8) -
+            var(--cinder-space-1)
+        ) /
+        2
     );
     inset-inline: 0;
     margin-inline: auto var(--cinder-space-2);

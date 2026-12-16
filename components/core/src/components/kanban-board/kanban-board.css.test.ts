@@ -30,6 +30,6 @@ describe('KanbanBoard built-in card layout', () => {
       stylesheet,
       ".cinder-kanban-board__card-content[data-cinder-layout='built-in'] > .cinder-kanban-board__card-title",
     );
-    expect(title.get('padding-inline-end')).toContain('1.5rem');
+    expect(title.get('padding-inline-end')).toContain('--cinder-space-6');
   });
 });

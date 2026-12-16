@@ -326,7 +326,9 @@ describe('Slider (single)', () => {
       /\.cinder-slider:not\(\.cinder-slider--range\) \.cinder-slider__range\s*\{\s*margin-inline:\s*0\s/,
     );
     expect(styles).toMatch(/\.cinder-slider__value\s*\{[^}]*margin-inline-start:\s*auto;/);
-    expect(styles).toMatch(/\.cinder-slider__thumb::before\s*\{[^}]*inset:\s*-0\.375rem;/);
+    expect(styles).toMatch(
+      /\.cinder-slider__thumb::before\s*\{[^}]*inset:\s*calc\(-1 \* var\(--cinder-space-1-5\)\);/,
+    );
   });
 
   test('renders a hidden input with name for form submission', () => {
