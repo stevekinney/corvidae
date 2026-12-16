@@ -35,7 +35,8 @@
   id={`${id}-popover`}
   {open}
   triggerRef={anchorElement}
-  placement="right"
+  placement="top"
+  sheetBelow={false}
   arrowVisible
   role="group"
   focusManagement="preserve"

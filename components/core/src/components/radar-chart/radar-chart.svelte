@@ -386,6 +386,7 @@
       headers={['Axis', ...series.map((item) => item.label)]}
       rows={model.tableRows}
       visibilityClass={dataTableClass(dataTableVisibility)}
+      figureColumns="all"
     />
   {/if}
 

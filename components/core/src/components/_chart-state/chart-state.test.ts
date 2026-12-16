@@ -54,3 +54,28 @@ describe('ChartState', () => {
     expect(rule).toContain('border-radius: var(--cinder-radius-surface)');
   });
 });
+
+describe('ChartState frame and content', () => {
+  test('the dashed frame uses the control border and never clips its text', () => {
+    const rule = css.match(/\.cinder-chart-state \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('dashed var(--cinder-border-control)');
+    expect(rule).not.toContain('border-muted');
+    expect(rule).toContain('overflow: auto');
+  });
+
+  test('a loading state keeps its spinner when the consumer supplies the message', () => {
+    const content = createRawSnippet(() => ({ render: () => '<span>Analyzing…</span>' }));
+    const { container, getByText } = render(ChartState, {
+      kind: 'loading',
+      message: 'Loading…',
+      content,
+    });
+    expect(getByText('Analyzing…')).toBeTruthy();
+    expect(container.querySelector('.cinder-spinner')).not.toBeNull();
+  });
+
+  test('an empty state draws a glyph so it is never bare text in a box', () => {
+    const { container } = render(ChartState, { kind: 'empty', message: 'No chart data' });
+    expect(container.querySelector('.cinder-chart-state__glyph')).not.toBeNull();
+  });
+});

@@ -5,7 +5,6 @@
   import TableHeader from '../../components/table-header/table-header.svelte';
   import TableRow from '../../components/table-row/table-row.svelte';
   import TableRoot from '../../components/table/table.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
 
   type ChartDataTableRow = { id: string; header: string; cells: string[] };
 
@@ -15,12 +14,18 @@
     rows,
     visibilityClass,
     describedBy,
+    figureColumns = 'last',
   }: {
     caption: string;
     headers: string[];
     rows: ChartDataTableRow[];
     visibilityClass?: string | undefined;
     describedBy?: string | undefined;
+    /**
+     * Which columns hold figures and so read end-aligned: only the last (`'last'`, the default),
+     * or every column after the row header (`'all'`, for a grid of values such as a matrix).
+     */
+    figureColumns?: 'last' | 'all';
   } = $props();
 
   // A visually hidden table has nothing to scroll to, so its scroll box must not be a
@@ -28,32 +33,46 @@
   const visuallyHidden = $derived(visibilityClass !== undefined);
   // The last column is the measured value, so it reads right-aligned next to its figures.
   const lastColumn = $derived(headers.length - 1);
+  // Column `index` counts the row-header column as 0, so a figure column is index 1 or later.
+  const columnAlign = (index: number): 'left' | 'right' =>
+    index === lastColumn || (figureColumns === 'all' && index > 0) ? 'right' : 'left';
 </script>
 
-<TableRoot
-  {caption}
-  class={classNames(visibilityClass)}
-  aria-describedby={describedBy}
-  scrollable={!visuallyHidden}
-  scrollContainerProps={{ class: 'cinder-chart-data-table' }}
->
-  <TableHeader>
-    <TableRow>
-      {#each headers as header, index (index)}
-        <TableHeaderCell label={header} align={index === lastColumn ? 'right' : 'left'}
-          >{header}</TableHeaderCell
-        >
-      {/each}
-    </TableRow>
-  </TableHeader>
-  <TableBody>
-    {#each rows as row (row.id)}
+{#snippet dataTable()}
+  <TableRoot
+    {caption}
+    aria-describedby={describedBy}
+    scrollable={!visuallyHidden}
+    scrollContainerProps={{ class: 'cinder-chart-data-table' }}
+  >
+    <TableHeader>
       <TableRow>
-        <TableCell as="th">{row.header}</TableCell>
-        {#each row.cells as cell, index (index)}
-          <TableCell align={index + 1 === lastColumn ? 'right' : 'left'}>{cell}</TableCell>
+        {#each headers as header, index (index)}
+          <TableHeaderCell label={header} align={columnAlign(index)}>{header}</TableHeaderCell>
         {/each}
       </TableRow>
-    {/each}
-  </TableBody>
-</TableRoot>
+    </TableHeader>
+    <TableBody>
+      {#each rows as row (row.id)}
+        <TableRow>
+          <TableCell as="th">{row.header}</TableCell>
+          {#each row.cells as cell, index (index)}
+            <TableCell align={columnAlign(index + 1)}>{cell}</TableCell>
+          {/each}
+        </TableRow>
+      {/each}
+    </TableBody>
+  </TableRoot>
+{/snippet}
+
+<!-- A visually hidden table sits inside its own clipping wrapper. The sr-only class on the table
+     itself does not clip it: a table is a `display: table` box that never shrinks below its
+     content, so it widened the whole page (493px in a 375px viewport). The wrapper's overflow clip
+     contains it. -->
+{#if visuallyHidden}
+  <div class={visibilityClass}>
+    {@render dataTable()}
+  </div>
+{:else}
+  {@render dataTable()}
+{/if}

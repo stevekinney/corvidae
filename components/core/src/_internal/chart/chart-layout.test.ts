@@ -16,6 +16,23 @@ describe('createChartGeometry', () => {
     expect(geometry.marginTop).toBeGreaterThan(geometry.marginBottom);
   });
 
+  test('charts with short and slightly longer last labels end their plots at the same edge', () => {
+    const short = createChartGeometry(640, 280, { xTickLabels: ['Jan', 'Mar'] });
+    const longer = createChartGeometry(640, 280, { xTickLabels: ['Month 1', 'Month 3'] });
+    expect(longer.marginRight).toBe(short.marginRight);
+    expect(short.marginRight).toBeGreaterThanOrEqual(40);
+  });
+
+  test('an x-axis title does not add outer padding under itself', () => {
+    const labels = { xTickLabels: ['Jan', 'Mar'] };
+    const plain = createChartGeometry(640, 280, labels);
+    const titled = createChartGeometry(640, 280, { ...labels, xAxis: { label: 'Week' } });
+    // The title's own height and gap are added, but not the 16px outer padding as well.
+    const growth = titled.marginBottom - plain.marginBottom;
+    expect(growth).toBeLessThan(26 + 12);
+    expect(growth).toBeGreaterThan(0);
+  });
+
   test('rejects non-finite tick rotations', () => {
     expect(() =>
       createChartGeometry(640, 280, {

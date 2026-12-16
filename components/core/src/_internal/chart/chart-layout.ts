@@ -6,6 +6,14 @@ import type { ChartGeometry } from './chart-model-utilities.ts';
 const CHART_OUTER_PADDING = 16;
 const CHART_GUIDE_GAP = 8;
 const CHART_AXIS_TITLE_GAP = 12;
+/**
+ * The least inline-end room a chart keeps beyond its plot. Two charts stacked in one column end
+ * their plots at the same edge unless a longer last tick label ("Month 3" against "Mar") pushes one
+ * in, so the floor is sized for a typical short label and only a genuinely wider one grows it.
+ */
+export const CHART_END_GUTTER = 40;
+/** Space left under an x-axis title: the title already sits clear of the ticks above it. */
+const CHART_AXIS_TITLE_BOTTOM_PADDING = 4;
 export const HORIZONTAL_CATEGORY_LABEL_GAP = 8;
 const HORIZONTAL_CATEGORY_LABEL_OUTER_PADDING = 8;
 const MAXIMUM_HORIZONTAL_CATEGORY_LABEL_FRACTION = 0.4;
@@ -77,7 +85,7 @@ export function createChartGeometry(
     Math.ceil(firstXTickWidth / 2) + CHART_GUIDE_GAP,
   );
   const endpointRightMargin = Math.max(
-    CHART_OUTER_PADDING,
+    CHART_END_GUTTER,
     Math.ceil(lastXTickWidth / 2) + CHART_GUIDE_GAP,
   );
   const marginLeft = Math.min(
@@ -97,7 +105,10 @@ export function createChartGeometry(
       ? CHART_OUTER_PADDING
       : Math.min(
           Math.max(CHART_OUTER_PADDING, Math.floor(height * 0.45)),
-          CHART_OUTER_PADDING + xTickHeight + CHART_GUIDE_GAP + xAxisTitleHeight,
+          (xAxisTitleHeight > 0 ? CHART_AXIS_TITLE_BOTTOM_PADDING : CHART_OUTER_PADDING) +
+            xTickHeight +
+            CHART_GUIDE_GAP +
+            xAxisTitleHeight,
         );
   return {
     plotWidth: Math.max(1, width - marginLeft - marginRight),

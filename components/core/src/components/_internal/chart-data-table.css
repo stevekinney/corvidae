@@ -1,10 +1,11 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   /*
-   * A visible chart table is a companion to the chart, not a page-wide grid: capped so the
-   * label column sits next to its values instead of a full row's width away.
+   * A visible chart table spans the chart's own width, like every other Cinder table, so the two
+   * blocks share one inline edge instead of a narrow table hanging off the left under a full-width
+   * plot. Its figures are end-aligned (see `chart-data-table.svelte`), so a wide row stays readable.
    */
   .cinder-chart-data-table {
-    max-inline-size: 36rem;
+    inline-size: 100%;
   }
 }
