@@ -132,3 +132,21 @@ describe('Toggle read-only lock', () => {
     expect(disabled.container.querySelector('.cinder-toggle__thumb svg')).toBeNull();
   });
 });
+
+describe('Toggle disabled and inert track', () => {
+  // A disabled or inert switch used to keep the full accent track under a grey filter, so it read as
+  // live. The track takes the disabled tokens, on or off, and a pending switch keeps its colour.
+  test('repaints the track with the disabled tokens, on and off, never for a pending switch', async () => {
+    const css = await Bun.file(new URL('./toggle.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-control-background-disabled\);/,
+    );
+    expect(css).toMatch(
+      /\.cinder-toggle\[data-cinder-checked\]:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-fill-disabled\);/,
+    );
+    const { container } = render(Toggle, {
+      props: { id: 'locked', label: 'Active', disabled: true },
+    });
+    expect(switchOf(container).disabled).toBe(true);
+  });
+});
