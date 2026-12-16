@@ -192,7 +192,12 @@ describe('RingChart', () => {
     const items = [...container.querySelectorAll('.cinder-ring-chart__legend li')].map((item) =>
       item.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(items).toEqual(['Subscribed 82 pts', 'Active 64 pts', 'Engaged 41 pts']);
+    // Each value reads against its maximum, so a bare "82" is never left without its scale.
+    expect(items).toEqual([
+      'Subscribed 82 pts of 100 pts',
+      'Active 64 pts of 100 pts',
+      'Engaged 41 pts of 100 pts',
+    ]);
     expect(container.querySelector('table')!.textContent).toContain('82 pts');
     cleanup();
     expect(

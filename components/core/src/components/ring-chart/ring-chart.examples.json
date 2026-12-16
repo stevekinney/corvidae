@@ -19,7 +19,7 @@
       "id": "three-rings",
       "title": "Three rings with a centre value",
       "description": "Three measures as concentric rings with a headline value in the centre and the legend beside the rings.",
-      "code": "<script lang=\"ts\">\n  import { RingChart } from '@lostgradient/cinder';\n\n  const series = [\n    { id: 'subscribed', label: 'Subscribed', value: 82 },\n    { id: 'active', label: 'Active', value: 64 },\n    { id: 'engaged', label: 'Engaged', value: 41 },\n  ];\n</script>\n\n<RingChart\n  label=\"Audience engagement\"\n  {series}\n  centerLabel=\"Active users\"\n  centerValue=\"1,000\"\n  legendPosition=\"end\"\n/>\n"
+      "code": "<script lang=\"ts\">\n  import { RingChart } from '@lostgradient/cinder';\n\n  const series = [\n    { id: 'subscribed', label: 'Subscribed', value: 82 },\n    { id: 'active', label: 'Active', value: 64 },\n    { id: 'engaged', label: 'Engaged', value: 41 },\n  ];\n</script>\n\n<RingChart\n  label=\"Audience engagement\"\n  {series}\n  description=\"Each ring is a percentage of the 1,000 people in the audience.\"\n  centerLabel=\"People\"\n  centerValue=\"1,000\"\n  legendPosition=\"end\"\n/>\n"
     }
   ]
 }

@@ -17,7 +17,8 @@
 <RingChart
   label="Audience engagement"
   {series}
-  centerLabel="Active users"
+  description="Each ring is a percentage of the 1,000 people in the audience."
+  centerLabel="People"
   centerValue="1,000"
   legendPosition="end"
 />
