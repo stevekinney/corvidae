@@ -9,3 +9,11 @@ describe('LoadMore summary', () => {
     );
   });
 });
+
+describe('LoadMore failure line', () => {
+  test('takes the warning tone in the default variant too, not only in the footer', () => {
+    expect(css).toMatch(
+      /\n {2}\.cinder-load-more__summary\[data-cinder-error\]\s*\{[^}]*color:\s*var\(--cinder-status-warning-text\);/,
+    );
+  });
+});
