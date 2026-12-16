@@ -31,6 +31,11 @@
     color: var(--cinder-status-warning-text);
   }
 
+  /* A plain note, such as how fresh the value is, is not a warning and is not drawn as one. */
+  .cinder-spotlight__caveat[data-cinder-tone='neutral'] {
+    color: var(--cinder-text-muted);
+  }
+
   /* With an action ("Open Reviews ›") the value is the title of what follows it: the action sits at
    * the end of the value's first line, centred on that line as a section's action is on its
    * heading, and drops to the next line only when the two do not fit side by side. The status
