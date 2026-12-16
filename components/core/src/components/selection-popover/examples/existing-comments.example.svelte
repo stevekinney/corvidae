@@ -57,8 +57,8 @@
 
   function getAnchorStyle(active: boolean): string {
     const background = active
-      ? 'background: color-mix(in oklch, var(--cinder-accent-solid), transparent 72%); outline: var(--cinder-border-width) solid color-mix(in oklch, var(--cinder-accent-solid), transparent 32%);'
-      : 'background: color-mix(in oklch, var(--cinder-accent-solid), transparent 84%); outline: var(--cinder-border-width) solid color-mix(in oklch, var(--cinder-accent-solid), transparent 72%);';
+      ? 'background: color-mix(in oklch, var(--cinder-accent-solid), transparent 72%); box-shadow: 0 0 0 var(--cinder-border-width) color-mix(in oklch, var(--cinder-accent-solid), transparent 32%);'
+      : 'background: color-mix(in oklch, var(--cinder-accent-solid), transparent 84%); box-shadow: 0 0 0 var(--cinder-border-width) color-mix(in oklch, var(--cinder-accent-solid), transparent 72%);';
     return `${anchorBaseStyle} ${background}`;
   }
 
