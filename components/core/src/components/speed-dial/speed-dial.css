@@ -39,6 +39,14 @@
     overflow-y: hidden;
   }
 
+  /* A closed dial takes no layout at all. The surface is absolutely positioned and its actions
+     are laid out even while invisible, so a dial near an edge widened the page and every phone
+     scrolled sideways. It stays displayed while it is open and while its actions play their exit
+     (`data-cinder-closing`), so the position can be measured and the exit transition can run. */
+  .cinder-speed-dial__actions:not([data-cinder-open]):not([data-cinder-closing]) {
+    display: none;
+  }
+
   .cinder-speed-dial__actions[data-cinder-direction='up'] {
     flex-direction: column-reverse;
   }
@@ -109,7 +117,8 @@
     box-shadow: var(--cinder-shadow-sm);
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-tight);
-    white-space: nowrap;
+    /* A long or unbroken label wraps inside its cap instead of running out of the surface. */
+    overflow-wrap: anywhere;
   }
 
   .cinder-speed-dial__actions:not([data-cinder-open]) .cinder-speed-dial-action {

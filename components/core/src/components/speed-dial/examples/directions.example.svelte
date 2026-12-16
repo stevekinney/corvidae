@@ -8,7 +8,7 @@
 </script>
 
 <div
-  style="min-height: 14rem; display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(16rem, 1fr); align-items: center; gap: clamp(3rem, 10vw, 8rem);"
+  style="min-height: 14rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: var(--cinder-space-8);"
 >
   <div style="display: flex; justify-content: center;">
     <SpeedDial aria-label="Open upward actions" direction="up">
@@ -22,9 +22,7 @@
     </SpeedDial>
   </div>
 
-  <div
-    style="display: flex; justify-content: flex-end; padding-inline-end: clamp(2rem, 8vw, 6rem);"
-  >
+  <div style="display: flex; justify-content: center; padding-inline-start: 8rem;">
     <SpeedDial aria-label="Open left actions" direction="left">
       {#snippet trigger()}<span aria-hidden="true">L</span>{/snippet}
       <SpeedDial.Action label="Create"
