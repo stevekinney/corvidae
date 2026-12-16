@@ -348,6 +348,8 @@ export type {
 export { default as DescriptionList } from './components/description-list/index.ts';
 export type {
   DescriptionListDefinition,
+  DescriptionListEditable,
+  DescriptionListEditorContext,
   DescriptionListFormattedValue,
   DescriptionListIdentifier,
   DescriptionListItem,
