@@ -553,9 +553,12 @@
   .row:has(.row__swatch) .row__name {
     max-width: none;
   }
+  /* A token name has no spaces, so at large text it breaks at any character rather than run out. */
   .row:has(.row__swatch) .row__text {
+    min-width: 0;
     overflow: visible;
     white-space: normal;
+    overflow-wrap: anywhere;
   }
   .row__swatch {
     flex: none;

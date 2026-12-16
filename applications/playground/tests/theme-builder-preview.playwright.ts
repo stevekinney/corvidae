@@ -114,6 +114,27 @@ test.describe('enlarged text', () => {
     }));
     expect(scroll).toBeLessThanOrEqual(client + 1);
   });
+
+  test('1280px at 200% text: every token row holds its own name and value', async ({ page }) => {
+    await openBuilder(page, { width: 1280, height: 900 });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    // A dotted token name has no spaces; it ran past the row's edge instead of breaking.
+    const spilled = await page
+      .getByRole('region', { name: 'Tokens' })
+      .locator('button.row')
+      .evaluateAll((rows) =>
+        rows.flatMap((row) => {
+          const box = row.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(row);
+          const text = range.getBoundingClientRect();
+          return text.right > box.right + 1 || text.bottom > box.bottom + 1
+            ? [row.textContent.trim().slice(0, 40)]
+            : [];
+        }),
+      );
+    expect(spilled).toEqual([]);
+  });
 });
 
 test.describe('responsive layout', () => {
