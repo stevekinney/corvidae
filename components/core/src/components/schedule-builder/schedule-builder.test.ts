@@ -95,9 +95,9 @@ describe('ScheduleBuilder', () => {
       const { container, getByLabelText } = render(ScheduleBuilder, {});
 
       expect(requiredInstance(getByLabelText('Repeats'), HTMLSelectElement).value).toBe('daily');
-      expect(requiredInstance(getByLabelText('At'), HTMLInputElement).value).toBe('9:00 AM');
+      expect(requiredInstance(getByLabelText('At'), HTMLInputElement).value).toBe('9:00\u00a0AM');
       // The package's test script runs under TZ=UTC.
-      expect(readBack(container)).toBe('Every day at 9:00 AM UTC.');
+      expect(readBack(container)).toBe('Every day at 9:00\u00a0AM UTC.');
     });
 
     test('Repeats offers the settled choices in order', () => {
@@ -140,19 +140,27 @@ describe('ScheduleBuilder', () => {
   describe('repeats', () => {
     test('each choice emits its cron and reads back as a sentence', async () => {
       const cases: { repeats: string; cron: string; readBack: string }[] = [
-        { repeats: 'weekdays', cron: '0 9 * * 1-5', readBack: 'Weekdays at 9:00 AM Pacific time.' },
-        { repeats: 'weekends', cron: '0 9 * * 0,6', readBack: 'Weekends at 9:00 AM Pacific time.' },
+        {
+          repeats: 'weekdays',
+          cron: '0 9 * * 1-5',
+          readBack: 'Weekdays at 9:00\u00a0AM Pacific time.',
+        },
+        {
+          repeats: 'weekends',
+          cron: '0 9 * * 0,6',
+          readBack: 'Weekends at 9:00\u00a0AM Pacific time.',
+        },
         {
           repeats: 'custom-days',
           cron: '0 9 * * 0,1,2,3,4,5,6',
-          readBack: 'Every day at 9:00 AM Pacific time.',
+          readBack: 'Every day at 9:00\u00a0AM Pacific time.',
         },
         {
           repeats: 'monthly',
           cron: '0 9 1 * *',
-          readBack: 'Monthly on the 1st at 9:00 AM Pacific time.',
+          readBack: 'Monthly on the 1st at 9:00\u00a0AM Pacific time.',
         },
-        { repeats: 'cron', cron: '0 9 * * *', readBack: 'Every day at 9:00 AM Pacific time.' },
+        { repeats: 'cron', cron: '0 9 * * *', readBack: 'Every day at 9:00\u00a0AM Pacific time.' },
       ];
       for (const expected of cases) {
         const onValueChange = mock();
@@ -220,7 +228,7 @@ describe('ScheduleBuilder', () => {
         cron: '30 14 * * 1-5',
         timeZone: 'UTC',
       });
-      expect(readBack(container)).toBe('Weekdays at 2:30 PM UTC.');
+      expect(readBack(container)).toBe('Weekdays at 2:30\u00a0PM UTC.');
     });
 
     test('clearing At keeps the prior time instead of silently becoming midnight', async () => {
@@ -235,15 +243,15 @@ describe('ScheduleBuilder', () => {
       await fireEvent.change(timeInput, { target: { value: '' } });
 
       expect(onValueChange).not.toHaveBeenCalled();
-      expect(readBack(container)).toBe('Every day at 9:15 AM UTC.');
-      expect(timeInput.value).toBe('9:15 AM');
+      expect(readBack(container)).toBe('Every day at 9:15\u00a0AM UTC.');
+      expect(timeInput.value).toBe('9:15\u00a0AM');
     });
 
     test('At is a text field that reads 9:00 AM, with no browser time control or clock glyph (rows 74d 74s)', () => {
       const { getByLabelText } = render(ScheduleBuilder, {});
       const at = requiredInstance(getByLabelText('At'), HTMLInputElement);
       expect(at.type).toBe('text');
-      expect(at.value).toBe('9:00 AM');
+      expect(at.value).toBe('9:00\u00a0AM');
     });
 
     test('At leaves a time it cannot read as it was, and says nothing was changed', async () => {
@@ -253,8 +261,8 @@ describe('ScheduleBuilder', () => {
       await fireEvent.input(at, { target: { value: 'noonish' } });
       await fireEvent.change(at, { target: { value: 'noonish' } });
       expect(onValueChange).not.toHaveBeenCalled();
-      expect(at.value).toBe('9:00 AM');
-      expect(readBack(container)).toBe('Every day at 9:00 AM UTC.');
+      expect(at.value).toBe('9:00\u00a0AM');
+      expect(readBack(container)).toBe('Every day at 9:00\u00a0AM UTC.');
     });
 
     test('Custom days starts from the previous days and toggles one segmented day group', async () => {
@@ -277,7 +285,7 @@ describe('ScheduleBuilder', () => {
         cron: '0 9 * * 1,3,5',
         timeZone: 'UTC',
       });
-      expect(readBack(container)).toBe('Monday, Wednesday and Friday at 9:00 AM UTC.');
+      expect(readBack(container)).toBe('Monday, Wednesday and Friday at 9:00\u00a0AM UTC.');
     });
 
     test('Custom days cannot clear its last day', async () => {
@@ -310,7 +318,7 @@ describe('ScheduleBuilder', () => {
         cron: '0 9 22 * *',
         timeZone: 'UTC',
       });
-      expect(readBack(container)).toBe('Monthly on the 22nd at 9:00 AM UTC.');
+      expect(readBack(container)).toBe('Monthly on the 22nd at 9:00\u00a0AM UTC.');
     });
 
     test('a custom cron that matches a choice reopens as that choice', () => {
@@ -453,7 +461,7 @@ describe('ScheduleBuilder', () => {
         cron: '0 9 * * 1-5',
         timeZone: 'America/Los_Angeles',
       });
-      expect(readBack(container)).toBe('Weekdays at 9:00 AM Pacific time.');
+      expect(readBack(container)).toBe('Weekdays at 9:00\u00a0AM Pacific time.');
     });
 
     test('a name finds every zone that carries it', async () => {
@@ -556,7 +564,7 @@ describe('ScheduleBuilder', () => {
 
       expect(
         panel.querySelector('.cinder-schedule-builder__summary-text')?.textContent?.trim(),
-      ).toBe('Every day at 9:00 AM Central time.');
+      ).toBe('Every day at 9:00\u00a0AM Central time.');
       expect(panel.querySelector('.cinder-schedule-builder__preview-list')).not.toBeNull();
       expect(panel.textContent).toContain('Runs');
       expect(panel.textContent).toContain('Next runs');
@@ -567,14 +575,16 @@ describe('ScheduleBuilder', () => {
       const { container } = render(ScheduleBuilder, {
         value: { cron: '0 9 * * 5,1,3', timeZone: 'America/Chicago' },
       });
-      expect(readBack(container)).toBe('Monday, Wednesday and Friday at 9:00 AM Central time.');
+      expect(readBack(container)).toBe(
+        'Monday, Wednesday and Friday at 9:00\u00a0AM Central time.',
+      );
     });
 
     test('Monthly names the day and the zone', () => {
       const { container } = render(ScheduleBuilder, {
         value: { cron: '0 9 1 * *', timeZone: 'America/Los_Angeles' },
       });
-      expect(readBack(container)).toBe('Monthly on the 1st at 9:00 AM Pacific time.');
+      expect(readBack(container)).toBe('Monthly on the 1st at 9:00\u00a0AM Pacific time.');
     });
 
     test('Custom days sits in one joined group beside At', async () => {
@@ -806,7 +816,7 @@ describe('ScheduleBuilder', () => {
       expect(requiredInstance(getByLabelText('Repeats'), HTMLSelectElement).value).toBe(
         'custom-days',
       );
-      expect(readBack(container)).toBe('Mondays at 9:00 AM UTC.');
+      expect(readBack(container)).toBe('Mondays at 9:00\u00a0AM UTC.');
     });
 
     test('re-passing the emitted value (a controlled echo) does not reset a mid-edit cron field', async () => {
@@ -861,7 +871,7 @@ describe('ScheduleBuilder', () => {
       await rerender({ value: undefined });
 
       expect(requiredInstance(getByLabelText('Repeats'), HTMLSelectElement).value).toBe('daily');
-      expect(readBack(container)).toBe('Every day at 9:00 AM UTC.');
+      expect(readBack(container)).toBe('Every day at 9:00\u00a0AM UTC.');
     });
   });
 

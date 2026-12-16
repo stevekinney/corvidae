@@ -278,6 +278,7 @@
     RefreshCw,
     RotateCcw,
     Tooltip,
+    keepMeridiemAttached,
   } from '@lostgradient/cinder';
   import ChatMessagePartsRenderer from './chat-message-parts-renderer.svelte';
   import RetryButton from './retry-button.svelte';
@@ -646,7 +647,9 @@
     const timestamp = new Date(value);
     if (Number.isNaN(timestamp.getTime())) return undefined;
     const today = timestamp.toDateString() === new Date().toDateString();
-    return (today ? messageTimeFormatter : messageDateTimeFormatter).format(timestamp);
+    return keepMeridiemAttached(
+      (today ? messageTimeFormatter : messageDateTimeFormatter).format(timestamp),
+    );
   }
 
   // Derived values for content processing. `textContent` drives message chrome

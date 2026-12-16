@@ -9,6 +9,7 @@ import { afterEach, describe, expect, mock, setSystemTime, test } from 'bun:test
 import { readFileSync } from 'node:fs';
 import { createRawSnippet } from 'svelte';
 
+import { keepMeridiemAttached } from '@lostgradient/cinder';
 import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -111,21 +112,27 @@ describe('transcript presentation', () => {
     try {
       const today = mount({ message: message({ createdAt: SENT_AT }) });
       const todayText = today.container.querySelector('time')?.textContent ?? '';
+      // One no-break space keeps the time and its AM or PM on one line.
       expect(todayText).toBe(
-        new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(
-          new Date(SENT_AT),
+        keepMeridiemAttached(
+          new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(
+            new Date(SENT_AT),
+          ),
         ),
       );
+      expect(todayText).toMatch(/\d\u00a0[AP]M$/);
       cleanup();
       const earlier = '2026-10-29T16:04:00.000Z';
       const older = mount({ message: message({ createdAt: earlier }) });
       expect(older.container.querySelector('time')?.textContent).toBe(
-        new Intl.DateTimeFormat(undefined, {
-          month: 'short',
-          day: 'numeric',
-          hour: 'numeric',
-          minute: '2-digit',
-        }).format(new Date(earlier)),
+        keepMeridiemAttached(
+          new Intl.DateTimeFormat(undefined, {
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+          }).format(new Date(earlier)),
+        ),
       );
       expect(older.container.querySelector('time')?.getAttribute('datetime')).toBe(earlier);
     } finally {

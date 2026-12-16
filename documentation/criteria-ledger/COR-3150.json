@@ -8,7 +8,7 @@
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "scripts/chef/interborough-reach.ts decides reach; landing-comparison.ts reviewWitnessProblem accepts a witnesses map that omits an unreached component path when fixtureWitnesses names it and refuses when neither names it; landing-fixture-comparison.ts binds that witness to fixtureReportDigest. Tests: landing-evidence.integration.test.ts 'witnesses a component Interborough never renders by the fixture review', landing-comparison.test.ts reviewWitnessProblem, interborough-reach.test.ts. On the real tree data-grid is unreached."
+      "evidence": "Superseded by COR-3158, which removed the Interborough reach read: any changed component path may now be witnessed by the fixture review. As delivered, a reach read decided reach; landing-comparison.ts reviewWitnessProblem accepts a witnesses map that omits an unreached component path when fixtureWitnesses names it and refuses when neither names it; landing-fixture-comparison.ts binds that witness to fixtureReportDigest. Tests: landing-evidence.integration.test.ts 'witnesses a component Interborough never renders by the fixture review', landing-comparison.test.ts reviewWitnessProblem, and the reach read's own test. On the real tree data-grid is unreached."
     },
     {
       "id": "AC2",

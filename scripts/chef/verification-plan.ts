@@ -12,9 +12,11 @@ const INTERFACE_PATH =
   /^(?:applications\/interborough\/src\/(?:application|routes|styles)\/|components\/[^/]+\/src\/)/;
 // A documentation example (`<component>/examples/<name>.example.svelte`) is rendered by the
 // playground alone: no Interborough capture or component fixture can witness it, and it carried no
-// design gate while it lived in the playground (owner decision, 2026-12-12, COR-2081).
+// design gate while it lived in the playground (owner decision, 2026-12-12, COR-2081). A unit-test
+// harness (`*.test.svelte`) and anything under a package's `src/test/` directory is rendered by
+// unit tests alone, so no fixture or route can witness it (owner decision, 2026-12-16, COR-3159).
 const NOT_INTERFACE =
-  /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$|\/examples\/[^/]+\.example\.svelte$/;
+  /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.test\.svelte$|\.md$|\/examples\/[^/]+\.example\.svelte$|^components\/[^/]+\/src\/test\//;
 
 /** Whether the path owns user interface behavior that requires review. */
 export function isInterfacePath(path: string): boolean {

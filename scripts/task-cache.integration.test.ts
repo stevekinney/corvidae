@@ -1086,6 +1086,8 @@ test('a workspace override of a task keeps every input the generic task declares
   // and a new drop cannot be added without review.
   const knownDrops: Record<string, string[]> = {
     '@lostgradient/cinder#typecheck': ['$TURBO_ROOT$/scripts/typecheck-contracts.ts'],
+    // The tokens typecheck runs only `tsc`, so like Cinder's it never reads typecheck-contracts.ts.
+    '@lostgradient/tokens#typecheck': ['$TURBO_ROOT$/scripts/typecheck-contracts.ts'],
     ...Object.fromEntries(
       [
         'weft',

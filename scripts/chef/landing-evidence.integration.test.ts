@@ -10,7 +10,6 @@ import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { comparisonDigest, designVerdictPath, run as recordVerdict } from './design-verdict.ts';
 import { createExecutionStateStore } from './execution-state.ts';
-import { isReachCommand, treeRunner } from './interborough-reach.test-support.ts';
 import { recordCarry } from './landing-comparison.ts';
 import {
   ACCORDION_FIXTURE,
@@ -27,7 +26,6 @@ import {
   jobsAnswer,
   landingIdentity,
   mockCaptureInventory,
-  reachFiles,
   runsAnswer,
   unchangedReport,
   VALID_FIXTURE,
@@ -118,7 +116,6 @@ async function evidence(
   actualIntegrationTree?: string,
   actualBase?: string,
   overrides?: Record<string, RunnerResult>,
-  reach: Record<string, string> = reachFiles(),
 ): Promise<string | undefined> {
   const loaded = loadedVerification();
   const { request } = loaded;
@@ -178,17 +175,12 @@ async function evidence(
             duplicate.conclusion === 'failure' ? 'failure' : 'success',
           )),
   };
-  // The reads that decide which components Interborough renders come from a tree, not one by one.
-  const tree = treeRunner(reach);
   const runner: Runner = (command, options) =>
-    answers[command.slice(1).join(' ') + (options?.input ?? '')] ??
-    (isReachCommand(command)
-      ? tree.runner(command, options)
-      : {
-          code: 1,
-          stdout: '',
-          stderr: 'unexpected command',
-        });
+    answers[command.slice(1).join(' ') + (options?.input ?? '')] ?? {
+      code: 1,
+      stdout: '',
+      stderr: 'unexpected command',
+    };
   return validateLandingEvidence(
     loaded,
     {
@@ -392,13 +384,8 @@ function withComparisonArtifacts(evidenceHead?: string) {
     staging,
     output,
     writeJson,
-    check: (
-      paths = [UI_PATH],
-      overrides?: Record<string, RunnerResult>,
-      incomingBase?: string,
-      reach?: Record<string, string>,
-    ) =>
-      evidence(paths, undefined, undefined, undefined, undefined, incomingBase, overrides, reach),
+    check: (paths = [UI_PATH], overrides?: Record<string, RunnerResult>, incomingBase?: string) =>
+      evidence(paths, undefined, undefined, undefined, undefined, incomingBase, overrides),
     cleanup: () =>
       rmSync(join(state.stateDirectory, 'design-verdicts'), { recursive: true, force: true }),
   };
@@ -1318,6 +1305,15 @@ test.each(['baseline', 'candidate'] as const)(
       }
       comparison.writeJson(file, { ...receipt, witnesses: { [path]: [] } });
       expect(await comparison.check([path], overrides)).toContain('does not match the candidate');
+      // An Interborough application path needs a capture witness; a fixture witness never stands in.
+      comparison.writeJson(file, {
+        ...receipt,
+        witnesses: {},
+        fixtureWitnesses: { [path]: ['button'] },
+      });
+      expect(await comparison.check([path], overrides)).toContain(
+        'every unresolved interface path',
+      );
       comparison.writeJson(file, { ...receipt, witnesses: { [path]: [behaviorOnly] } });
       expect(await comparison.check([path], overrides)).toContain('outside the capture selection');
       comparison.record({ selected: captureScope(baseline, head, [path], behaviorOnly) });
@@ -1750,10 +1746,10 @@ test.each([
   },
 );
 
-// A component no Interborough source renders cannot have a capture witness, so the fixture review
-// witnesses it instead (owner decision, 2026-12-15, COR-3150).
+// A changed component path is witnessed by the fixture review, by a capture, or by both (owner
+// decision, 2026-12-16, COR-3158), and a fixture witness is bound to the verified fixture report.
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
-test('witnesses a component Interborough never renders by the fixture review, and one it renders by a capture', async () => {
+test('witnesses a changed component by the fixture review, a capture, or both, and binds a fixture witness to the report', async () => {
   const comparison = withComparisonArtifacts();
   try {
     const { baseline, head } = comparison;
@@ -1795,10 +1791,7 @@ test('witnesses a component Interborough never renders by the fixture review, an
       ...fixtureBatch(baseline, { [DATA_GRID_FIXTURE]: VALID_FIXTURE }),
       ...fixtureBatch(head, { [DATA_GRID_FIXTURE]: VALID_FIXTURE }),
     };
-    const unrendered = reachFiles([slug]);
-    const rendered = reachFiles();
-    const check = (reach: Record<string, string>, overrides = base) =>
-      comparison.check(paths, overrides, undefined, reach);
+    const check = (overrides = base) => comparison.check(paths, overrides);
     comparison.record({ selected, fixture: true, fixtureData: report });
     const review = (fields: object) =>
       comparison.writeJson(comparison.output('comparison-review.json'), {
@@ -1812,45 +1805,40 @@ test('witnesses a component Interborough never renders by the fixture review, an
       });
     const fixtureWitnesses = { [path]: [slug] };
 
-    // No Interborough source names the component: the fixture witness stands for the capture.
+    const capture = { witnesses: { [path]: [COMPARISON_SPEC] } };
+
+    // The fixture witness alone, the capture witness alone, and both, each witness the path.
     review({ fixtureWitnesses });
-    expect(await check(unrendered)).toBeUndefined();
+    expect(await check()).toBeUndefined();
+    review(capture);
+    expect(await check()).toBeUndefined();
+    review({ ...capture, fixtureWitnesses });
+    expect(await check()).toBeUndefined();
     // Neither review names it.
     review({});
-    expect(await check(unrendered)).toContain('fixture witness for');
+    expect(await check()).toContain('must name witnesses for every unresolved interface path');
     review({ fixtureWitnesses: {} });
-    expect(await check(unrendered)).toContain('fixture witness for');
-    // The witness is bound to the verified fixture report and its head.
+    expect(await check()).toContain('must name witnesses for every unresolved interface path');
+    // The fixture witness is bound to the verified fixture report and its head.
     review({ fixtureWitnesses, fixtureReportDigest: 'f'.repeat(64) });
-    expect(await check(unrendered)).toContain('does not match the head and report');
+    expect(await check()).toContain('does not match the head and report');
     review({ fixtureWitnesses, head: 'f'.repeat(40) });
-    expect(await check(unrendered)).toContain('comparison review');
-    // It names a selected fixture only, and no path that no fixture owns.
+    expect(await check()).toContain('comparison review');
+    // Even beside a capture witness, a fixture witness is held to the report.
+    review({ ...capture, fixtureWitnesses, fixtureReportDigest: 'f'.repeat(64) });
+    expect(await check()).toContain('does not match the head and report');
+    // A malformed fixture field is refused, never skipped, so a named witness is always bound.
+    for (const malformed of [{ fixtureDrift: {} }, { fixtureReportDigest: 5 }]) {
+      review({ fixtureWitnesses, ...malformed });
+      expect(await check()).toContain('does not match the head and report');
+    }
+    // It names a selected fixture only, and no path the Git diff does not change.
     review({ fixtureWitnesses: { [path]: ['accordion'] } });
-    expect(await check(unrendered)).toContain('does not match the evidence plan');
+    expect(await check()).toContain('does not match the evidence plan');
     review({
       fixtureWitnesses: { ...fixtureWitnesses, 'components/core/src/tokens/x.ts': [slug] },
     });
-    expect(await check(unrendered)).toContain('every shared component path');
-    // A reach that cannot be read is never read as unreached.
-    review({ fixtureWitnesses });
-    expect(
-      await check(unrendered, {
-        ...base,
-        [`show ${head}:components/core/src/index.ts`]: { code: 128, stdout: '', stderr: 'fatal' },
-      }),
-    ).toContain('could not be read');
-
-    // A component Interborough renders still needs a capture witness; a fixture witness alone fails.
-    expect(await check(rendered)).toContain(
-      'must name witnesses for every unresolved interface path',
-    );
-    review({ fixtureWitnesses, witnesses: { [path]: [COMPARISON_SPEC] } });
-    expect(await check(rendered)).toBeUndefined();
-    // And a capture witness cannot stand in for the fixture witness of a path no capture can show.
-    expect(await check(unrendered)).toContain(
-      'must name witnesses for every unresolved interface path',
-    );
+    expect(await check()).toContain('not a changed component interface path');
   } finally {
     comparison.cleanup();
   }

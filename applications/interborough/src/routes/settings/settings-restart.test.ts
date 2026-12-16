@@ -173,7 +173,7 @@ describe('Restart now on Settings', () => {
       view.container
         .querySelector(`[data-setting="${KEY}"] .cinder-setting-row__status`)
         ?.textContent?.trim() ?? '';
-    await waitFor(() => expect(status()).toMatch(/^In effect since \d{1,2}:\d{2} (AM|PM)$/));
+    await waitFor(() => expect(status()).toMatch(/^In effect since \d{1,2}:\d{2}\u00a0(AM|PM)$/));
 
     await fireEvent.click(within(back).getByRole('button', { name: RESTART_COPY.back.dismiss }));
     await waitFor(() =>

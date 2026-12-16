@@ -151,6 +151,23 @@ describe('ListDetail', () => {
     ).toBe(false);
   });
 
+  test('squareFrame marks the root without changing the default or the flush list', () => {
+    const square = render(ListDetailFixture, {
+      props: { selectionLocation: memoryLocation(), squareFrame: true },
+    });
+    const root = square.container.querySelector('.cinder-list-detail');
+    expect(root?.hasAttribute('data-cinder-square-frame')).toBe(true);
+    expect(root?.hasAttribute('data-cinder-flush-list')).toBe(false);
+    square.unmount();
+
+    const plain = render(ListDetailFixture, { props: { selectionLocation: memoryLocation() } });
+    expect(
+      plain.container
+        .querySelector('.cinder-list-detail')
+        ?.hasAttribute('data-cinder-square-frame'),
+    ).toBe(false);
+  });
+
   test('flushList marks the root without changing the default', () => {
     const flush = render(ListDetailFixture, {
       props: { selectionLocation: memoryLocation(), flushList: true },

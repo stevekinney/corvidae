@@ -250,9 +250,9 @@ test.describe('Settings › Data and retention', () => {
     const cleanUp = row(page, 'clean-up');
     await expect(page.locator('main h2').last()).toHaveText('Clean-up');
     await expect(cleanUp).toContainText('Remove expired records');
-    await expect(cleanUp).toContainText(/Interborough does this every night at 3:00 AM .+ time\./);
+    await expect(cleanUp).toContainText(/Interborough does this every night at 3:00\sAM .+ time\./);
     // The host last cleaned up at 3:00 AM on Sunday, and was off for Monday's.
-    await expect(cleanUp).toContainText(/Last cleaned up .*Nov 1, 3:00 AM\./);
+    await expect(cleanUp).toContainText(/Last cleaned up .*Nov 1, 3:00\sAM\./);
     await expect(cleanUp).toContainText(/Skipped .* while Interborough was off\./);
     // The button belongs to the row, and no button of that name is anywhere else on the page.
     await expect(cleanUp.getByRole('button', { name: 'Clean up now' })).toBeVisible();
@@ -291,7 +291,7 @@ test.describe('Settings › Data and retention', () => {
     await cleanUp.getByRole('button', { name: 'Clean up now' }).click();
 
     await expect(cleanUp).toContainText('Cleaned up just now. Removed 31 records.');
-    await expect(cleanUp).toContainText(/Interborough does this every night at 3:00 AM .+ time\./);
+    await expect(cleanUp).toContainText(/Interborough does this every night at 3:00\sAM .+ time\./);
     await expect(cleanUp.getByRole('button', { name: 'Clean up now' })).toBeEnabled();
     expect(cleanUps).toEqual(['POST']);
     await captureAtEveryWidth(page, 'clean-up-result');

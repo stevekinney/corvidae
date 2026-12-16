@@ -123,13 +123,13 @@ describe('Workflow activity (AC7)', () => {
       'danger',
     );
     expect(failed?.querySelector('a')?.getAttribute('href')).toBe('/runs/wf-1');
-    expect(failed?.querySelector('time')?.textContent).toBe('10:42 AM');
+    expect(failed?.querySelector('time')?.textContent).toBe('10:42\u00a0AM');
     expect(started?.querySelector('.cinder-badge')).toBeNull();
     expect(started?.querySelector('.cinder-grouped-list-item__subtitle')?.textContent?.trim()).toBe(
       'Release notes digest',
     );
-    expect(started?.querySelector('time')?.textContent).toBe('Yesterday, 4:12 PM');
-    expect(worker?.querySelector('time')?.textContent).toBe('Thu, Oct 29, 4:12 PM');
+    expect(started?.querySelector('time')?.textContent).toBe('Yesterday, 4:12\u00a0PM');
+    expect(worker?.querySelector('time')?.textContent).toBe('Thu, Oct 29, 4:12\u00a0PM');
     expect(worker?.querySelector('a')).toBeNull();
     expect(
       within(workflow(container)).getByRole('list', { name: 'Recent workflow activity' }),
