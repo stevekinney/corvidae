@@ -174,7 +174,7 @@
     margin-inline: 0.25rem;
     display: flex;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--cinder-space-3);
     color: var(--_cinder-chart-muted, currentColor);
     font-size: var(--cinder-text-xs);
     font-variant-numeric: tabular-nums;

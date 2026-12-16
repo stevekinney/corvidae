@@ -110,7 +110,7 @@
   /* Each link is a 36px target around a 20px icon, so the row is pulled back by the difference:
      the first icon lines up with the name and the bio above it, not 8px inside them. */
   .cinder-person-card[data-cinder-align='start'] .cinder-person-card__links {
-    margin-inline-start: calc((1.25rem - 2.25rem) / 2);
+    margin-inline-start: calc(-1 * var(--cinder-space-2));
   }
 
   .cinder-person-card__link {

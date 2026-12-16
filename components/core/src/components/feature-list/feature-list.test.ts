@@ -147,7 +147,7 @@ describe('FeatureList run-in list alignment', () => {
   test('the text of a tiled row drops by half the tile-versus-line difference', async () => {
     const css = await Bun.file(new URL('./feature-list.css', import.meta.url)).text();
     const rule = css.slice(css.indexOf('.cinder-feature-list__text {\n    padding-block-start'));
-    expect(rule.slice(0, rule.indexOf('}'))).toContain('calc((2.5rem - 1lh) / 2)');
+    expect(rule.slice(0, rule.indexOf('}'))).toContain('calc((var(--cinder-space-10) - 1lh) / 2)');
     expect(css).toContain(":not([data-cinder-icon-style='inline'])");
   });
 });

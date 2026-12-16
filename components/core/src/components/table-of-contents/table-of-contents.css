@@ -31,7 +31,9 @@
   .cinder-table-of-contents__list--nested
     .cinder-table-of-contents__list--nested
     .cinder-table-of-contents__link {
-    padding-inline-start: calc(0.75rem + 2 * var(--cinder-table-of-contents-link-indent-step));
+    padding-inline-start: calc(
+      var(--cinder-space-3) + 2 * var(--cinder-table-of-contents-link-indent-step)
+    );
   }
 
   .cinder-table-of-contents__item {
@@ -44,7 +46,7 @@
     display: block;
     text-decoration: none;
     color: var(--cinder-table-of-contents-link-color);
-    padding: 0.125rem 0.75rem;
+    padding: var(--cinder-space-0-5) var(--cinder-space-3);
     transition:
       color var(--cinder-duration-fast) var(--cinder-ease-standard),
       border-color var(--cinder-duration-fast) var(--cinder-ease-standard);

@@ -85,7 +85,6 @@
   "components/core/src/components/json-editor/json-editor.css": 1,
   "components/core/src/components/json-schema-editor/json-schema-editor.css": 1,
   "components/core/src/components/kbd/kbd.css": 1,
-  "components/core/src/components/key-facts/key-facts.css": 1,
   "components/core/src/components/map-marker/map-marker.css": 1,
   "components/core/src/components/marquee/marquee.css": 2,
   "components/core/src/components/modal/modal.css": 1,

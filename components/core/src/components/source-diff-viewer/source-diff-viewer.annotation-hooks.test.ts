@@ -507,7 +507,9 @@ describe('SourceDiffViewer: annotation control styling', () => {
 
   test('the control joins its line in the same row instead of starting a row of its own', () => {
     expect(css).toMatch(/__line \{[^}]*grid-auto-flow: column/s);
-    expect(css).toMatch(/__annotation-control \{[^}]*margin-block: -0\.25rem/s);
+    expect(css).toMatch(
+      /__annotation-control \{[^}]*margin-block: calc\(-1 \* var\(--cinder-space-1\)\)/s,
+    );
   });
 
   test('the control is a 24px target with hover, pressed and an inside focus ring', () => {

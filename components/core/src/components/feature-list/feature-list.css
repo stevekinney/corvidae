@@ -92,7 +92,7 @@
      difference: the first line is centred on the tile instead of riding above it. */
   .cinder-feature-list[data-cinder-presentation='list']:not([data-cinder-icon-style='inline'])
     .cinder-feature-list__text {
-    padding-block-start: max(0rem, calc((2.5rem - 1lh) / 2));
+    padding-block-start: max(var(--cinder-space-0), calc((var(--cinder-space-10) - 1lh) / 2));
   }
 
   .cinder-feature-list[data-cinder-presentation='list'] .cinder-feature-list__title {

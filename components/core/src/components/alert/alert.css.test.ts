@@ -293,6 +293,6 @@ describe('Alert dismiss target', () => {
     });
     expect(declarations.get('min-inline-size')).toBe('1.5rem');
     expect(declarations.get('min-block-size')).toBe('1.5rem');
-    expect(declarations.get('margin-block')).toBe('-0.125rem');
+    expect(declarations.get('margin-block')).toBe('calc(-1 * var(--cinder-space-0-5))');
   });
 });

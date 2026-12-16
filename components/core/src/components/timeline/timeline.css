@@ -199,7 +199,7 @@
     position: relative;
     inline-size: 0.125rem;
     block-size: 0.375rem;
-    margin-block-end: 0.125rem;
+    margin-block-end: var(--cinder-space-0-5);
     border-radius: var(--cinder-radius-full);
     background: currentColor;
   }
@@ -208,7 +208,7 @@
     content: '';
     position: absolute;
     inset-inline: 0;
-    inset-block-start: calc(100% + 0.0625rem);
+    inset-block-start: calc(100% + var(--cinder-border-width));
     block-size: 0.125rem;
     border-radius: var(--cinder-radius-full);
     background: currentColor;
