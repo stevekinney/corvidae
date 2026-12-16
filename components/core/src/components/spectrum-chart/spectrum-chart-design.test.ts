@@ -54,7 +54,21 @@ describe('SpectrumChart design defaults', () => {
     expect(shown.length).toBeLessThan(manyBins.length);
   });
 
-  test('the visible data table is a styled, capped Cinder table', () => {
+  test('the default height follows the width and never drops below 200px', () => {
+    const { container } = render(SpectrumChart, { label: 'Spectrum', bins: manyBins });
+    const viewport = container.querySelector<HTMLElement>('.cinder-spectrum-chart__viewport');
+    // The test width is 400px, a third of which is under the 200px floor.
+    expect(viewport?.style.height).toBe('200px');
+  });
+
+  test('an explicit height is respected as given', () => {
+    const { container } = render(SpectrumChart, { label: 'Spectrum', bins: manyBins, height: 120 });
+    expect(
+      container.querySelector<HTMLElement>('.cinder-spectrum-chart__viewport')?.style.height,
+    ).toBe('120px');
+  });
+
+  test('the visible data table is a styled Cinder table that spans the chart', () => {
     const { container } = render(SpectrumChart, {
       label: 'Spectrum',
       bins: manyBins,

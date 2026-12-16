@@ -37,7 +37,8 @@
     description,
     frames,
     frequencyLabels,
-    height = 200,
+    height,
+    legend = true,
     loading = false,
     dataTableVisibility = 'screen-reader-only',
     theme,
@@ -67,6 +68,11 @@
   let measuredWidth = $state(400);
   // The plot loses about this much to the frequency labels and padding, before they are measured.
   const ESTIMATED_AXIS_MARGIN = 56;
+  // Without a `height` the heatmap keeps about a third of its width, between 200 and 360px, so a
+  // wide one is not a thin strip.
+  const resolvedHeight = $derived(
+    height ?? Math.min(360, Math.max(200, Math.round(measuredWidth / 3))),
+  );
 
   const observeResize = useResizeObserver((entries) => {
     const entry = entries[0];
@@ -161,9 +167,11 @@
   );
 
   const geometry = $derived(
-    createChartGeometry(measuredWidth, height, {
+    createChartGeometry(measuredWidth, resolvedHeight, {
       xTickLabels: renderedXLabels,
       yTickLabels: renderedYLabels,
+      // Time labels are centred on cells inside the plot, so the heatmap runs to the edge.
+      endMargin: 16,
       measureText,
       measurementElement: rootElement,
       measurementVersion,
@@ -216,8 +224,15 @@
   // Table rows: each frame is a column; rows are frequency bins.
   // For accessibility, sample every-Nth frame and bin so the full range is represented
   // rather than silently truncating to first-N.
-  const maxTableFrames = 10;
   const maxTableBins = 10;
+  // A visible table keeps only as many frame columns as fit its box (about 64px each beside the
+  // frequency column), so no column is ever cut off mid-glyph behind a scroll; the caption says
+  // how many were sampled. A screen-reader table has no width, so it keeps ten.
+  const maxTableFrames = $derived(
+    dataTableVisibility === 'screen-reader-only'
+      ? 10
+      : Math.min(10, Math.max(3, Math.floor((measuredWidth - 128) / 64))),
+  );
   const tableFrameStep = $derived(Math.max(1, Math.ceil(frames.length / maxTableFrames)));
   const tableBinStep = $derived(Math.max(1, Math.ceil(binCount / maxTableBins)));
   const tableFrames = $derived(
@@ -236,7 +251,7 @@
       .slice(0, maxTableBins)
       .reverse(),
   );
-  const isTruncated = $derived(frames.length > maxTableFrames || binCount > maxTableBins);
+  const isTruncated = $derived(frames.length > tableFrames.length || binCount > maxTableBins);
   const tableCaption = $derived(
     isTruncated
       ? `${dataTableCaption ?? label} (showing ${tableFrames.length} of ${frames.length} frames, ${tableBinIndices.length} of ${binCount} bins)`
@@ -267,7 +282,7 @@
   {/if}
   <div
     class="cinder-spectrogram__viewport"
-    style:height="{height}px"
+    style:height="{resolvedHeight}px"
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
@@ -277,7 +292,7 @@
     {/if}
     <svg
       role="img"
-      viewBox={`0 0 ${measuredWidth} ${height}`}
+      viewBox={`0 0 ${measuredWidth} ${resolvedHeight}`}
       aria-hidden={loading || isEmpty ? 'true' : undefined}
       aria-labelledby={!loading && !isEmpty ? `${rootId}-svg-title` : undefined}
     >
@@ -335,36 +350,57 @@
       {/if}
     </svg>
   </div>
+  {#if legend && !loading && !isEmpty && !domain.isEmpty}
+    <!-- The colour key: the ramp the cells use, with the values at each end, so a dark cell is
+         never an unlabelled shade. The numbers are also in the data table. -->
+    <div class="cinder-spectrogram__legend" aria-hidden="true">
+      <span class="cinder-spectrogram__legend-value">{formatValue(domain.min)}</span>
+      <span
+        class="cinder-spectrogram__legend-ramp"
+        style:background="linear-gradient(to right in oklch, {ramp.low}, {ramp.high})"
+      ></span>
+      <span class="cinder-spectrogram__legend-value">{formatValue(domain.max)}</span>
+    </div>
+  {/if}
   {#if hasDataTable}
-    <!-- Up to ten frame columns do not fit a phone, so the table scrolls inside its own box rather
-         than widening the page. A visually hidden table has no scroll box to tab to. -->
-    <TableRoot
-      caption={tableCaption}
-      class={classNames(dataTableClass(dataTableVisibility))}
-      scrollable={dataTableVisibility !== 'screen-reader-only'}
-    >
-      <TableHeader>
+    {#if dataTableVisibility === 'screen-reader-only'}
+      <!-- A table is a `display: table` box that never shrinks below its content, so the sr-only
+           class on the table itself widened the page; this wrapper's overflow clip contains it. -->
+      <div class={dataTableClass(dataTableVisibility)}>
+        {@render dataTable(false)}
+      </div>
+    {:else}
+      {@render dataTable(true)}
+    {/if}
+  {/if}
+</figure>
+
+{#snippet dataTable(scrollable: boolean)}
+  <!-- A visible table keeps only the frame columns that fit its box (see `maxTableFrames`), and
+       still scrolls inside its own box rather than widening the page. A visually hidden table has
+       no scroll box to tab to. -->
+  <TableRoot caption={tableCaption} {scrollable}>
+    <TableHeader>
+      <TableRow>
+        <TableHeaderCell label="Frequency bin">Frequency bin</TableHeaderCell>
+        {#each tableFrames as entry (entry.frameIndex)}
+          <TableHeaderCell label={entry.frame.label} align="right"
+            >{entry.frame.label}</TableHeaderCell
+          >
+        {/each}
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      {#each tableBinIndices as binIndex (binIndex)}
         <TableRow>
-          <TableHeaderCell label="Frequency bin">Frequency bin</TableHeaderCell>
+          <TableCell as="th">{yLabels[binIndex] ?? binIndex}</TableCell>
           {#each tableFrames as entry (entry.frameIndex)}
-            <TableHeaderCell label={entry.frame.label} align="right"
-              >{entry.frame.label}</TableHeaderCell
+            <TableCell align="right"
+              >{formatValue(binValueAt(entry.frameIndex, binIndex))}</TableCell
             >
           {/each}
         </TableRow>
-      </TableHeader>
-      <TableBody>
-        {#each tableBinIndices as binIndex (binIndex)}
-          <TableRow>
-            <TableCell as="th">{yLabels[binIndex] ?? binIndex}</TableCell>
-            {#each tableFrames as entry (entry.frameIndex)}
-              <TableCell align="right"
-                >{formatValue(binValueAt(entry.frameIndex, binIndex))}</TableCell
-              >
-            {/each}
-          </TableRow>
-        {/each}
-      </TableBody>
-    </TableRoot>
-  {/if}
-</figure>
+      {/each}
+    </TableBody>
+  </TableRoot>
+{/snippet}

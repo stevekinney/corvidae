@@ -54,7 +54,34 @@ describe('Spectrogram design defaults', () => {
 
   test('a hidden frame table leaves no scroll region in the tab order', () => {
     const { container } = render(Spectrogram, { label: 'Spectrogram', frames });
-    expect(container.querySelector('table.cinder-sr-only')).not.toBeNull();
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
     expect(container.querySelector('[tabindex="0"]')).toBeNull();
+  });
+
+  test('a colour key shows the ramp with its lowest and highest value, and can be turned off', () => {
+    const shown = render(Spectrogram, { label: 'Spectrogram', frames });
+    const values = [...shown.container.querySelectorAll('.cinder-spectrogram__legend-value')].map(
+      (node) => node.textContent,
+    );
+    expect(values).toHaveLength(2);
+    expect(shown.container.querySelector('.cinder-spectrogram__legend-ramp')).not.toBeNull();
+    shown.unmount();
+    const hidden = render(Spectrogram, { label: 'Spectrogram', frames, legend: false });
+    expect(hidden.container.querySelector('.cinder-spectrogram__legend')).toBeNull();
+  });
+
+  test('the visible table keeps only the frame columns that fit, and the caption says so', () => {
+    const wide = Array.from({ length: 12 }, (_, index) => ({
+      label: `${index * 20} ms`,
+      bins: [index, index + 1],
+    }));
+    const { container } = render(Spectrogram, {
+      label: 'Spectrogram',
+      frames: wide,
+      dataTableVisibility: 'visible',
+    });
+    // The test width is 400px: (400 - 128) / 64 is 4 columns, fewer than the ten a hidden table keeps.
+    expect(container.querySelectorAll('thead th')).toHaveLength(1 + 4);
+    expect(container.querySelector('caption')?.textContent).toContain('frames');
   });
 });

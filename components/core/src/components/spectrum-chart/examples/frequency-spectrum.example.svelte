@@ -28,6 +28,5 @@
   label="Frequency spectrum — A4 note (440 Hz)"
   description="Magnitude spectrum of a 440 Hz sine wave showing the fundamental and harmonics."
   {bins}
-  height={180}
   dataTableVisibility="visible"
 />

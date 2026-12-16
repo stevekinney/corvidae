@@ -32,6 +32,12 @@ export type ChartGeometryOptions = {
   /** Invalidates cached measurements after web-font loading changes. */
   measurementVersion?: number | undefined;
   xTickPosition?: 'top' | 'bottom';
+  /**
+   * A fixed inline-end margin in place of the end gutter and the last tick label's overhang. For a
+   * cell chart (a heatmap) whose labels are centred on cells inside the plot, so the plot can run
+   * to the edge of its container.
+   */
+  endMargin?: number | undefined;
 };
 
 export function createChartGeometry(
@@ -99,7 +105,7 @@ export function createChartGeometry(
           CHART_OUTER_PADDING + xTickHeight + CHART_GUIDE_GAP + xAxisTitleHeight,
         )
       : CHART_OUTER_PADDING;
-  const marginRight = endpointRightMargin;
+  const marginRight = options.endMargin ?? endpointRightMargin;
   const marginBottom =
     options.xTickPosition === 'top'
       ? CHART_OUTER_PADDING

@@ -23,6 +23,14 @@ describe('createChartGeometry', () => {
     expect(short.marginRight).toBeGreaterThanOrEqual(40);
   });
 
+  test('a cell chart can fix its end margin so the plot runs to the container edge', () => {
+    const labels = { xTickLabels: ['0 ms', '160 ms'] };
+    const plain = createChartGeometry(640, 280, labels);
+    const fixed = createChartGeometry(640, 280, { ...labels, endMargin: 16 });
+    expect(fixed.marginRight).toBe(16);
+    expect(fixed.plotWidth).toBeGreaterThan(plain.plotWidth);
+  });
+
   test('an x-axis title does not add outer padding under itself', () => {
     const labels = { xTickLabels: ['Jan', 'Mar'] };
     const plain = createChartGeometry(640, 280, labels);
