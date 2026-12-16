@@ -13,7 +13,7 @@
 </script>
 
 <div style="display: grid; gap: 1rem; max-inline-size: 20rem;">
-  {#each [{ key: 'plain', text: 'Full name' }, { key: 'required', text: 'Email address', required: true }, { key: 'optional', text: 'Nickname', optional: true }, { key: 'disabled', text: 'Account ID', disabled: true }] as field (field.key)}
+  {#each [{ key: 'plain', text: 'Full name' }, { key: 'required', text: 'Email address', required: true, type: 'email' as const }, { key: 'optional', text: 'Nickname', optional: true }, { key: 'disabled', text: 'Account ID', disabled: true }] as field (field.key)}
     <div style="display: grid; gap: 0.375rem;">
       <Label
         for={`${prefix}-${field.key}`}
@@ -21,7 +21,12 @@
         optional={field.optional ?? false}
         disabled={field.disabled ?? false}>{field.text}</Label
       >
-      <Input id={`${prefix}-${field.key}`} value="" disabled={field.disabled ?? false} />
+      <Input
+        id={`${prefix}-${field.key}`}
+        type={field.type ?? 'text'}
+        value=""
+        disabled={field.disabled ?? false}
+      />
     </div>
   {/each}
 </div>
