@@ -25,6 +25,16 @@
     text-wrap: balance;
   }
 
+  /* A badge inside the headline is a label on its words, not a 12px speck beside 32px type: it is
+     read at the small body size, and its height follows its text (a line height, not a fixed
+     height) so it holds its label at a large text size. */
+  .cinder-spotlight__value .cinder-badge {
+    font-size: var(--cinder-text-sm);
+    line-height: 1.25;
+    vertical-align: middle;
+    padding-block: var(--cinder-space-0-5);
+  }
+
   .cinder-spotlight__caveat {
     margin: 0;
     font-size: var(--cinder-text-base);

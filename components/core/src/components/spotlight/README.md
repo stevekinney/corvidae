@@ -8,6 +8,8 @@ Show liveness with `status` and `statusLabel`, which draw a status dot and word 
 
 When the value is the title of what follows it ("2 need you" over the reviews that need you), give it an `action`, such as a `Link` in its `more` form to the page that holds the rest. It sits at the end of the value's first line, centred on it, as a section's action sits beside its heading, and drops to the next line only when the two do not fit side by side.
 
+A value on its own is a fragment: "Its last 2 runs Failed" does not say what it measures. Pair it with a `status` and `statusLabel` that name the subject, or with a `caveat` that says what it is ("Checked 3 min ago"), so a reader never has to guess which number they are looking at. A badge inside the value reads at the small body size, not as a speck beside the display type.
+
 ## Usage
 
 ```svelte
