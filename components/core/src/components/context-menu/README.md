@@ -12,7 +12,7 @@ Right-click and long-press menu positioned at the user's pointer while reusing d
 <ContextMenu>
   <ContextMenu.Trigger>
     <!-- The trigger wraps a visible, focusable region; it draws nothing of its own. -->
-    <div role="group" tabindex="0" aria-label="Quarterly report, right-click for actions">
+    <div role="button" tabindex="0" aria-label="Quarterly report, right-click for actions">
       <strong>Quarterly report.pdf</strong>
     </div>
   </ContextMenu.Trigger>

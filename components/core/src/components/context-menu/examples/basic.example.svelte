@@ -11,7 +11,7 @@
 <ContextMenu>
   <ContextMenu.Trigger>
     <div
-      role="group"
+      role="button"
       tabindex="0"
       aria-label="Quarterly report, right-click for actions"
       style="display: flex; flex-direction: column; gap: var(--cinder-space-1); min-block-size: 6rem; padding: var(--cinder-space-4); border: var(--cinder-border-width) dashed var(--cinder-border); border-radius: var(--cinder-radius-lg); background: var(--cinder-surface);"

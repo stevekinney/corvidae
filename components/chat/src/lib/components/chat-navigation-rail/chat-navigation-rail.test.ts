@@ -1,4 +1,5 @@
 import { setupHappyDom } from '@lostgradient/testing';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import type { Message } from '../chat/conversation-model.ts';
@@ -239,8 +240,9 @@ describe('chat navigation rail current row', () => {
         for (const record of records) changes.push(String(record.attributeName));
       }).observe(container, { attributes: true, attributeFilter: ['aria-current'], subtree: true });
 
-      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await waitUntil(() => container.querySelectorAll('[aria-current="true"]').length === 1, {
+        message: 'one current row',
+      });
 
       expect(created.length).toBe(1);
       expect(container.querySelectorAll('[aria-current="true"]').length).toBe(1);
