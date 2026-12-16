@@ -14,8 +14,8 @@
   description="Join the teams that deploy on a Friday afternoon and still log off on time."
 >
   {#snippet actions()}
-    <Button variant="primary">Get started</Button>
-    <Button variant="secondary">Book a demo</Button>
+    <Button variant="primary" size="lg">Get started</Button>
+    <Button variant="secondary" size="lg">Book a demo</Button>
   {/snippet}
   Free for teams of up to five.
 </CallToAction>

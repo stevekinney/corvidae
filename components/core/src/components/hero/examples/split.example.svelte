@@ -18,7 +18,7 @@
   description="One screen for what shipped, where it went, and who can undo it."
 >
   {#snippet actions()}
-    <Button variant="primary">Start a project</Button>
+    <Button variant="primary" size="lg">Start a project</Button>
     <Link href="#tour">Take the tour</Link>
   {/snippet}
   {#snippet media()}

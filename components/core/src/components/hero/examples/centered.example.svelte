@@ -18,7 +18,7 @@
     <BadgeGroup badge="New" message="Rollbacks now take under a second" href="#changelog" />
   {/snippet}
   {#snippet actions()}
-    <Button variant="primary">Start a project</Button>
+    <Button variant="primary" size="lg">Start a project</Button>
     <Link href="#guide">Read the guide</Link>
   {/snippet}
 </Hero>

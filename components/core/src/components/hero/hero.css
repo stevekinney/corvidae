@@ -106,6 +106,15 @@
     align-items: center;
     gap: var(--cinder-space-3) var(--cinder-space-4);
     margin-block-start: var(--cinder-space-2);
+    /* The row never claims more than its box: a wrapping flex row sized to its widest child ran one
+       or two pixels past a 320px column. */
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .cinder-hero__actions > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .cinder-hero:is([data-cinder-layout='centered'], [data-cinder-layout='backdrop'])

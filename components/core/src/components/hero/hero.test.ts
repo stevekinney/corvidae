@@ -134,6 +134,16 @@ describe('Hero', () => {
     );
   });
 
+  test('the actions row and its children never claim more than the hero box', async () => {
+    const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-hero__actions \{[^}]*min-inline-size: 0;[^}]*max-inline-size: 100%;/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-hero__actions > \* \{[^}]*min-inline-size: 0;[^}]*max-inline-size: 100%;/s,
+    );
+  });
+
   test('a badge inside the announcement pill is fully rounded like the pill', async () => {
     const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
     expect(css).toMatch(

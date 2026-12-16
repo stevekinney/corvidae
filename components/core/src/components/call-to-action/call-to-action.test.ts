@@ -112,4 +112,14 @@ describe('CallToAction', () => {
     expect(section.classList.contains('my-custom-class')).toBe(true);
     expect(section.id).toBe('closing');
   });
+
+  test('the actions row and its children never claim more than the section box', async () => {
+    const css = await Bun.file(new URL('./call-to-action.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-call-to-action__actions \{[^}]*min-inline-size: 0;[^}]*max-inline-size: 100%;/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-call-to-action__actions > \* \{[^}]*min-inline-size: 0;[^}]*max-inline-size: 100%;/s,
+    );
+  });
 });
