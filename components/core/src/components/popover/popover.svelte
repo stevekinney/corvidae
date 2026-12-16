@@ -199,7 +199,11 @@
   let capturedFocus: HTMLElement | null = null;
   let resolvedAnchorAtOpen: HTMLElement | null = null;
   let pendingInitialFocus = $state(false);
-  let openSessionFocusManagement = $state<'panel' | 'preserve'>('panel');
+  // Not `$state`: the open effect writes it and reads it back in its own teardown and in the
+  // initial-focus effect, which `pendingInitialFocus` already re-runs. Under Svelte 5.61 the
+  // teardown read the default `'panel'` instead of the `'preserve'` the effect had just written to
+  // this `$state`, and pulled focus back to the anchor after a `'preserve'` session (the Combobox).
+  let openSessionFocusManagement: 'panel' | 'preserve' = 'panel';
 
   let isDestroyed = false;
   onDestroy(() => {
