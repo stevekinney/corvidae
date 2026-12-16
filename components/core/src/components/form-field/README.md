@@ -36,6 +36,7 @@ An `error` leads with a warning glyph (a triangle) and sits under the control in
 | `errorGlyph` | `"warning"` \| `"error"` | no | `"warning"` | The glyph drawn before the error message: `warning` (a triangle, the default) for a value the person can fix, or `error` (a circle) for a conflict such as a URL that is already connected. |
 | `id` | `string` | yes | — | Required stable id — used for `<label for>`, description, error, and the child control's id via context. |
 | `label` | `string` | no | — | Visible label text. Omit only when the child control supplies its own accessible name, such as via aria-label or aria-labelledby. |
+| `labelAsCaption` | `boolean` | no | — | Draw the label as a caption tied to the control by `aria-labelledby` instead of a `<label for>`. Leave it unset: FormField looks up the element carrying `id` once mounted and switches to a caption when that element is missing or not labelable (a Slider's `role="slider"` div), so the label never points at nothing. Set `true` or `false` only to force one rendering. |
 | `labelVisible` | `boolean` | no | `true` | Whether the label is visibly rendered. Set `false` to visually hide it while keeping it associated with the control. |
 | `managed` | { by?: `string`; message?: `string`; reason?: `string` } | no | — | Policy ownership metadata displayed without disabling the control. |
 | `note` | `string` | no | — | Neutral explanation drawn under the helper text and wired into `aria-describedby`, such as why a field is cleared. Not an error and not a warning. |
