@@ -18,12 +18,26 @@
 
   .cinder-event-calendar__toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: var(--cinder-space-2);
+    min-inline-size: 0;
+  }
+
+  /* Previous, next and Today stay together; the toolbar wraps them under the heading when the
+     month name and the controls no longer fit one row. */
+  .cinder-event-calendar__navigation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cinder-space-1);
   }
 
   .cinder-event-calendar__heading {
-    flex: 1;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     margin: 0;
     font-size: var(--cinder-text-lg);
     font-weight: var(--cinder-font-semibold);
@@ -178,6 +192,9 @@
     content: '‹' / '';
     align-self: center;
     padding-inline-start: var(--cinder-space-1);
+    font-size: var(--cinder-text-lg);
+    font-weight: var(--cinder-font-semibold);
+    line-height: 1;
     color: var(--_event-tone);
   }
 
@@ -185,6 +202,9 @@
     content: '›' / '';
     align-self: center;
     padding-inline-end: var(--cinder-space-1);
+    font-size: var(--cinder-text-lg);
+    font-weight: var(--cinder-font-semibold);
+    line-height: 1;
     color: var(--_event-tone);
   }
 
@@ -253,11 +273,16 @@
     color: var(--cinder-text-muted);
   }
 
+  /* A chip title wraps to two lines before it is clipped, and its title attribute carries the
+     full text, so a narrow cell never reduces an event to a few letters and an ellipsis. */
   .cinder-event-calendar__title {
     min-inline-size: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .cinder-event-calendar__more {
