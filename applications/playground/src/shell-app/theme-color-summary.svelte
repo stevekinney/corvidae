@@ -128,7 +128,7 @@
 
   {#if color.colorSpace !== 'srgb'}
     <p class="note" data-testid="color-preview-note">
-      The swatch is drawn from the authored {spaceLabel} value. A display narrower than the value's gamut
+      The swatch is drawn from the authored {spaceLabel} value. A display narrower than the value’s gamut
       maps it for display only; the source value is not changed.
     </p>
   {/if}
