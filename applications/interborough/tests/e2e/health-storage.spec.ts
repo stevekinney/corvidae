@@ -32,8 +32,8 @@ const SOURCE = 'health-storage.spec.ts';
 // The pane's line: the day is a word for today and yesterday, and the date for any other. The
 // browser's clock is the sample world's in a capture and the real one otherwise.
 const UPDATED_SUMMARY =
-  /^Chat sessions, [\d.]+ (B|KB), updated (today, \d{1,2}:\d{2} (AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM))$/;
-const WHEN = /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2} (AM|PM)$/;
+  /^Chat sessions, [\d.]+ (B|KB), updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s(AM|PM))$/;
+const WHEN = /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\s(AM|PM)$/;
 
 /** The first rows of the table, as the key, the group, the size and the time each one says. */
 async function firstRows(page: Page, count: number): Promise<string[][]> {
@@ -87,7 +87,7 @@ async function expectCompletePhoneRow(row: Locator, width: number): Promise<void
     '2026-11-01T22:12:31Z',
     'Audit log',
     '210 B',
-    'Sun Nov 1, 4:12 PM',
+    'Sun Nov 1, 4:12\u00a0PM',
   ]);
   expect(measured.width).toBeGreaterThan(0);
   expect(measured.left).toBeGreaterThanOrEqual(0);
@@ -877,7 +877,7 @@ const BANNER = 'app:welcome-banner';
 // 96 bytes, which the board's pane header says (row 80w): the text is padded with spaces, which JSON ignores.
 const BANNER_VALUE = '{"dismissed":true,"dismissedOn":"2026-11-01T22:12:00Z"}'.padEnd(96, ' ');
 const BANNER_SUMMARY =
-  /^App data and memory, \d+ B, updated (today, \d{1,2}:\d{2} (AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM))$/;
+  /^App data and memory, \d+ B, updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s(AM|PM))$/;
 
 /** The address of one key's value, which the pane reads when a row is opened. */
 const valueAddress = (key: string): string => `/v1/storage/${encodeURIComponent(key)}`;
@@ -1087,7 +1087,7 @@ test.describe('Health › Storage writes and states', () => {
     // 80x: a warning-tone alert with a bold lead and when the app wrote, over the editor.
     const alert = pane.getByTestId('storage-rewritten');
     await expect(alert).toHaveText(
-      /^This key changed while you were editing\. The app wrote a new value at \d{1,2}:\d{2} (AM|PM)\.$/,
+      /^This key changed while you were editing\. The app wrote a new value at \d{1,2}:\d{2}\s(AM|PM)\.$/,
     );
     await expect(alert.locator('strong')).toHaveText('This key changed while you were editing.');
     const banner = page.locator('main .cinder-alert[data-cinder-variant="warning"]');
@@ -1415,16 +1415,16 @@ test.describe('Health › Storage with the design’s own keys', () => {
     // 80g: the ten rows, each with its group, its size and its time in Central time. The Key
     // column leaves out the prefix the Group column gives (owner, 2026-11-19).
     expect(await firstRows(page, 10)).toEqual([
-      ['summary-index', 'Chat sessions', '1.2 KB', 'Today, 10:44 AM'],
-      ['415b1fd8…:messages', 'Chat sessions', '310 B', 'Today, 10:42 AM'],
-      ['preferences', 'App data and memory', '64 B', 'Today, 9:40 AM'],
-      ['goals', 'App data and memory', '410 B', 'Today, 9:00 AM'],
-      ['2026-11-02T16:33:08Z', 'Audit log', '220 B', 'Today, 10:33 AM'],
-      ['seeded-goal', 'Goals', '880 B', 'Today, 9:00 AM'],
-      ['run-1-12b71b8b…', 'Tasks', '540 B', 'Today, 9:00 AM'],
-      ['run-1-12b71b8b…', 'Runs', '2.4 KB', 'Today, 9:00 AM'],
-      ['415b1fd8…:0001', 'Chat steering', '180 B', 'Today, 10:42 AM'],
-      ['daily-summary', 'Schedules', '360 B', 'Today, 10:40 AM'],
+      ['summary-index', 'Chat sessions', '1.2 KB', 'Today, 10:44\u00a0AM'],
+      ['415b1fd8…:messages', 'Chat sessions', '310 B', 'Today, 10:42\u00a0AM'],
+      ['preferences', 'App data and memory', '64 B', 'Today, 9:40\u00a0AM'],
+      ['goals', 'App data and memory', '410 B', 'Today, 9:00\u00a0AM'],
+      ['2026-11-02T16:33:08Z', 'Audit log', '220 B', 'Today, 10:33\u00a0AM'],
+      ['seeded-goal', 'Goals', '880 B', 'Today, 9:00\u00a0AM'],
+      ['run-1-12b71b8b…', 'Tasks', '540 B', 'Today, 9:00\u00a0AM'],
+      ['run-1-12b71b8b…', 'Runs', '2.4 KB', 'Today, 9:00\u00a0AM'],
+      ['415b1fd8…:0001', 'Chat steering', '180 B', 'Today, 10:42\u00a0AM'],
+      ['daily-summary', 'Schedules', '360 B', 'Today, 10:40\u00a0AM'],
     ]);
 
     // The first row is open and tinted, and the pane says what the board's does.
@@ -1439,7 +1439,7 @@ test.describe('Health › Storage with the design’s own keys', () => {
     const value = pane.getByRole('group', { name: 'Value' });
     await expect(value.getByRole('radio', { name: 'Fields' })).toBeChecked();
     await expect(value).toContainText(
-      /Format version\s*3\s*Chat\s*Refund order 4471\s*Agent\s*Tool runner\s*Messages\s*14\s*Summarized\s*Today, 10:44 AM/,
+      /Format version\s*3\s*Chat\s*Refund order 4471\s*Agent\s*Tool runner\s*Messages\s*14\s*Summarized\s*Today, 10:44\sAM/,
     );
     await captureForDesignReview(page, {
       route: '/health/storage',
@@ -1473,9 +1473,9 @@ test.describe('Health › Storage with the design’s own keys', () => {
     // 80q: the keys, their sizes, and their times in Central time.
     // The Key column leaves out the prefix its Group column gives (owner, 2026-11-19).
     expect(await firstRows(page, 3)).toEqual([
-      ['2026-11-01T22:12:31Z', 'Audit log', '210 B', 'Sun Nov 1, 4:12 PM'],
-      ['2026-11-02T15:00:02Z', 'Audit log', '224 B', 'Today, 9:00 AM'],
-      ['2026-11-02T16:33:08Z', 'Audit log', '220 B', 'Today, 10:33 AM'],
+      ['2026-11-01T22:12:31Z', 'Audit log', '210 B', 'Sun Nov 1, 4:12\u00a0PM'],
+      ['2026-11-02T15:00:02Z', 'Audit log', '224 B', 'Today, 9:00\u00a0AM'],
+      ['2026-11-02T16:33:08Z', 'Audit log', '220 B', 'Today, 10:33\u00a0AM'],
     ]);
     await main.locator('tbody tr[data-cinder-row-id]').nth(1).click();
     await expect(main.locator('tbody tr[aria-current="true"]')).toHaveCount(1);

@@ -130,7 +130,7 @@ test.describe('an open chat on the sample world', () => {
     await expect(details).not.toContainText(SAMPLE_WORLD_THREADS.refund);
     expect(await details.textContent()).not.toContain(String.fromCodePoint(0xb7));
     // The 4471 refund is a chat of its own, started when it was asked at 10:42 AM.
-    await expect(details).toContainText(/Started\s*Today, 10:42 AM/);
+    await expect(details).toContainText(/Started\s*Today, 10:42\sAM/);
     // Last activity rounds to the same displayed minute as the start.
     await expect(details).not.toContainText('Last active');
 
@@ -1402,7 +1402,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     const details = conversationArea(page)
       .getByRole('group', { name: 'Message details' })
       .filter({
-        hasText: /^\s*10:40 AM\s*Copy\s*Claude Sonnet 5\.5[\s\S]*Quote message\s*Regenerate/,
+        hasText: /^\s*10:40\sAM\s*Copy\s*Claude Sonnet 5\.5[\s\S]*Quote message\s*Regenerate/,
       });
     await expect(details).toHaveCount(1);
     await expect(details.getByRole('button', { name: 'Copy' })).toBeVisible();

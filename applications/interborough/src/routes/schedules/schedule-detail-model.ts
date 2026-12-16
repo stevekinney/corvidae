@@ -172,7 +172,7 @@ export function whenRows(schedule: ScheduleSummary): readonly ScheduleFieldSumma
  * schedule's own in parentheses only when the two differ.
  */
 export function viewerClockNote(schedule: ScheduleSummary, now: number): string | null {
-  const own = / at (\d{1,2}:\d{2} [AP]M) \(/.exec(cadenceText(schedule, now).full)?.[1];
+  const own = / at (\d{1,2}:\d{2}\s[AP]M) \(/.exec(cadenceText(schedule, now).full)?.[1];
   if (own === undefined) return null;
   return SCHEDULE_COPY.detail.card.viewerClock(own, formatTimeZoneLabel(now, { style: 'long' }));
 }
