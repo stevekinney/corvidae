@@ -5,13 +5,15 @@
  * so with enlarged text they wrap rather than being cut short, and no descender is clipped.
  */
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
+
 import { fixtureRoute } from './layout-fixture.ts';
 
 test('the hue and alpha rails show a pointer and a hover edge, and not when disabled', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(fixtureRoute('color-picker'), { waitUntil: 'load' });
   const hue = page.getByRole('slider', { name: 'Hue' }).first();
   await expect(hue).toHaveCSS('cursor', 'pointer');
@@ -29,7 +31,7 @@ test('the hue and alpha rails show a pointer and a hover edge, and not when disa
 
 for (const size of ['100%', '200%']) {
   test(`at ${size} text every copyable format shows its whole value`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(fixtureRoute('color-picker'), { waitUntil: 'load' });
     await page.addStyleTag({ content: `html { font-size: ${size} !important; }` });
     const formats = page.getByRole('group', { name: 'Copy color formats' }).first();

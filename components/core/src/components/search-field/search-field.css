@@ -79,8 +79,8 @@
        44px across. Nothing passes the button's end edge, so neither the button nor the field
        reads as wider than its box. */
     inset-inline: 0;
-    margin-inline-start: calc(1.25rem - 44px);
-    block-size: 44px;
+    margin-inline-start: calc(var(--cinder-space-5) - var(--cinder-touch-target-min));
+    block-size: var(--cinder-touch-target-min);
     transform: translateY(-50%);
   }
 

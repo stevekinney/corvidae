@@ -245,6 +245,10 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     { declaration: 'var(--cinder-border) 45%,', category: 'area', audit: 'color-field' },
     { declaration: 'var(--cinder-border) 55%,', category: 'area', audit: 'color-field' },
   ],
+  // The hue and alpha rails' hover edge: a 1px ring outside the rail, drawn where a border would be.
+  'components/core/src/components/color-picker/color-picker.css': [
+    { declaration: 'box-shadow: 0 0 0 1px var(--cinder-border-strong);', category: 'hairline' },
+  ],
   'components/core/src/components/data-grid/data-grid.css': [
     {
       declaration:
