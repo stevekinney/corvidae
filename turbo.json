@@ -73,7 +73,7 @@
     "@lostgradient/tokens#typecheck": {
       "outputs": [],
       "dependsOn": ["transit", "^types", "metadata"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/typecheck-contracts.ts"]
+      "inputs": ["$TURBO_DEFAULT$"]
     },
     "@lostgradient/cinder#types": {
       "outputs": [".types/**"],
