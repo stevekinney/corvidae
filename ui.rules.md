@@ -5,6 +5,7 @@ Overrides to Loupe's interface rules for this repository, as its `ui-rules` skil
 ## Values
 
 - UI-024, type hierarchy: at most 11 distinct font-size and font-weight pairs on a page, not 6. Cinder's type scale (its text sizes in regular, medium and semibold, plus heading sizes) is the design system's scale, and the card says to tune the budget to it. 11 is the most measured on any page: the playground's home and the theme builder.
+- UI-022, line height: Cinder's leading scale, not the card's 1.4 to 1.6 band. Running text uses `--cinder-leading-relaxed` (1.625, 0.025 over the band's top) and a large lede of 18px or more uses `--cinder-leading-snug` (1.3), since display sizes need less leading than body text. Text under 18px set below 1.4, or any text above 1.7, is a real finding.
 
 ## Accepted debt
 
@@ -13,6 +14,8 @@ Overrides to Loupe's interface rules for this repository, as its `ui-rules` skil
 - The not-found page's HTTP 404 status and the console line Chromium logs for it (owner decision, 2026-12-16): a missing page answers 404 on purpose, in development and production. Any other console message on that page is a real finding. Reviewed if the not-found page stops answering 404.
 
 ## Probe false positives
+
+- UI-061 on the playground's home page, from the README's list of what Cinder leaves out ("No router.", "No form-state manager.", "No data fetching layer.") only: the probe's empty-state pattern matches a sentence that starts with "No". The list is content, not an empty collection. An empty list or table with no next action is a real finding. Reviewed when Loupe tells content from an empty state.
 
 Not debt: findings where the probe measures something that isn't content. Each is scoped to one selector, so any other hit on the same rule still fails.
 
