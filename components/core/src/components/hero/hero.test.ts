@@ -126,4 +126,11 @@ describe('Hero', () => {
     expect(section.classList.contains('landing-hero')).toBe(true);
     expect(section.id).toBe('top');
   });
+
+  test('a badge inside the announcement pill is fully rounded like the pill', async () => {
+    const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-hero__announcement \.cinder-badge-group > \.cinder-badge \{[^}]*border-radius: var\(--cinder-radius-full\)/,
+    );
+  });
 });
