@@ -37,7 +37,7 @@ describe('the notes of a task', () => {
     expect(note).toEqual({
       state: 'stalled',
       title: 'This run has stopped making progress',
-      line: 'It was seen stalled at 9:05 AM, so it last made progress before then. It keeps running until you stop it.',
+      line: 'It was seen stalled at 9:05\u00a0AM, so it last made progress before then. It keeps running until you stop it.',
     });
   });
 
@@ -51,7 +51,7 @@ describe('the notes of a task', () => {
       NOW,
       ZONE,
     );
-    expect(note?.line).toContain('It was seen stalled yesterday at 4:12 PM,');
+    expect(note?.line).toContain('It was seen stalled yesterday at 4:12\u00a0PM,');
     const [older] = runAttentionNotes(
       taskFixture({
         status: 'working',
@@ -61,7 +61,7 @@ describe('the notes of a task', () => {
       NOW,
       ZONE,
     );
-    expect(older?.line).toContain('It was seen stalled on Thu, Oct 29, 4:12 PM,');
+    expect(older?.line).toContain('It was seen stalled on Thu, Oct 29, 4:12\u00a0PM,');
   });
 
   test('of a stalled run with no recorded instant still say it stalled, and make no claim about when', () => {

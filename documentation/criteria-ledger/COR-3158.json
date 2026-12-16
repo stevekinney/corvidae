@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3158",
+  "branch": "cor-3158",
+  "checkedAt": "645750fe196cacdcb4154118c93a50393cd0e073",
+  "briefVersion": "42892e261645",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "landing-comparison.ts reviewWitnessProblem accepts a fixture witness alone, a capture witness alone or both for a changed components/ interface path and refuses neither. Tests: landing-comparison.test.ts describe reviewWitnessProblem; landing-evidence.integration.test.ts 'witnesses a changed component by the fixture review, a capture, or both'."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "landing-fixture-comparison.ts binds every fixtureWitnesses key (changed components/ interface path only) to the verified report digest, head and slug selection, and refuses a malformed receipt instead of skipping it. Integration test refuses a wrong digest, wrong head, unselected slug, malformed fixtureDrift or digest, and a path the diff does not change, also beside a capture witness."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "An applications/interborough path still needs a capture witness: unit test 'still requires a capture witness for an Interborough application path' and an integration assertion in the Health comparison test that a fixture witness alone is refused."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "interborough-reach.ts, its test and test-support deleted; reachFiles removed from landing-evidence.test-support.ts; git grep -n interborough-reach returns nothing (the COR-3150 criteria ledger text was reworded to say it is superseded)."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "The COR-3150 sentences in delivery-requests.md, design-review SKILL.md and test-lanes-and-checks.md replaced by the new rule citing the 2026-12-16 decision (COR-3158); references/capture.md also updated."
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "Not verified: the main.yml run on the pushed head belongs to the coordinator; none was dispatched."
+    }
+  ]
+}

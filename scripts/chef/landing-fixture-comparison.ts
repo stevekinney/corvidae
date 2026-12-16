@@ -19,9 +19,11 @@ const reportSchema = diffReport.extend({
   screens: z.array(diffReport.shape.screens.element.extend({ component: componentSlug })).min(1),
 });
 
+// A receipt written only for capture witnesses carries no `fixtureReportDigest`; one that names a
+// fixture witness or a fixture drift must, and the check below holds it to the report.
 const fixtureReview = z.object({
   head: z.string(),
-  fixtureReportDigest: z.string(),
+  fixtureReportDigest: z.string().optional(),
   fixtureWitnesses: z.record(z.string(), z.array(componentSlug).min(1)).optional(),
   fixtureDrift: z
     .object({
@@ -43,8 +45,6 @@ type FixtureContext = {
   identicalMoves: ReadonlySet<string>;
   runner: Runner;
   read: (path: string) => Uint8Array | undefined;
-  /** The changed component paths no Interborough source renders (`interborough-reach.ts`). */
-  unreachedPaths: ReadonlySet<string>;
 };
 
 /** Requires exact Git-proven fixture coverage of the concrete plan and independently named witnesses. */
@@ -141,21 +141,27 @@ export function fixtureComparisonProblem(
     return 'fixture repeat evidence does not match the rendered images';
 
   const required = new Set(concreteFixtureSlugs(allChanged, knownSlugs));
-  // A shared path (no single fixture owns it) and a component path Interborough never renders both
-  // need the review to name their fixture witnesses. The latter has no capture witness to name
-  // (owner decision, 2026-12-15, COR-3150), so this binds it to the verified fixture report.
-  const shared = new Set<string>();
-  for (const path of allChanged) {
-    if (!path.startsWith('components/') || !context.isInterfacePath(path)) continue;
-    if (concreteFixtureSlugs([path], knownSlugs).length === 0 || context.unreachedPaths.has(path))
-      shared.add(path);
-  }
-  if (shared.size > 0 || affected.length > 0) {
-    const receipt = read(`${pathPrefix}.comparison-review.json`);
-    if (receipt === undefined) return 'missing independent fixture comparison review';
-    const parsedReview = fixtureReview.safeParse(JSON.parse(Buffer.from(receipt).toString('utf8')));
+  // A shared path (no single fixture owns it) needs the review to name its fixture witnesses. Any
+  // other changed component interface path may be named too, in place of a capture witness (owner
+  // decision, 2026-12-16, COR-3158): every named path is bound to this verified fixture report.
+  const componentPaths = new Set(
+    allChanged.filter((path) => path.startsWith('components/') && context.isInterfacePath(path)),
+  );
+  const shared = new Set(
+    [...componentPaths].filter((path) => concreteFixtureSlugs([path], knownSlugs).length === 0),
+  );
+  const receipt = read(`${pathPrefix}.comparison-review.json`);
+  const parsedReview =
+    receipt === undefined
+      ? undefined
+      : fixtureReview.safeParse(JSON.parse(Buffer.from(receipt).toString('utf8')));
+  // A receipt that does not parse here is refused, so no fixture witness it holds is ever skipped.
+  if (parsedReview !== undefined && !parsedReview.success)
+    return 'independent fixture comparison review does not match the head and report';
+  const named = Object.keys(parsedReview?.data.fixtureWitnesses ?? {});
+  if (shared.size > 0 || affected.length > 0 || named.length > 0) {
+    if (parsedReview === undefined) return 'missing independent fixture comparison review';
     if (
-      !parsedReview.success ||
       parsedReview.data.head !== head ||
       parsedReview.data.fixtureReportDigest !== comparisonDigest(bytes)
     )
@@ -168,15 +174,12 @@ export function fixtureComparisonProblem(
       if (!approvedKeys || !sameList(approvedKeys, affectedKeys))
         return 'independent fixture comparison review must approve fixture drift for every affected arm and image';
     }
-    if (shared.size > 0) {
-      if (
-        !fixtureWitnesses ||
-        !sameList(Object.keys(fixtureWitnesses).toSorted(), [...shared].toSorted())
-      )
-        return 'independent fixture comparison review must name witnesses for every shared component path or component path Interborough does not render';
-      for (const witnesses of Object.values(fixtureWitnesses))
-        for (const slug of witnesses) required.add(slug);
-    }
+    if (named.some((path) => !componentPaths.has(path)))
+      return 'independent fixture comparison review names a fixture witness for a path that is not a changed component interface path';
+    if ([...shared].some((path) => !named.includes(path)))
+      return 'independent fixture comparison review must name witnesses for every shared component path';
+    for (const witnesses of Object.values(fixtureWitnesses ?? {}))
+      for (const slug of witnesses) required.add(slug);
   }
   if (!sameList(slugs, [...required].toSorted()))
     return 'fixture selection does not match the evidence plan and reviewed witnesses';

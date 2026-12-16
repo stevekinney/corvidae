@@ -84,7 +84,7 @@ function zoneAbbreviation(zone: string, now: number): string {
 /** An hour and a minute on a twelve-hour clock: "9:00 AM". */
 function clockOf(hour: number, minute: number): string {
   const twelve = hour % 12 === 0 ? 12 : hour % 12;
-  return `${String(twelve)}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  return `${String(twelve)}:${String(minute).padStart(2, '0')}\u00a0${hour < 12 ? 'AM' : 'PM'}`;
 }
 
 /**

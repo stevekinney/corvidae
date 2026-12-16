@@ -2696,9 +2696,9 @@ describe('ApprovalCard detail layout', () => {
     expect(squash(container.querySelector('.cinder-approval-card__detail-ask')?.textContent)).toBe(
       'Asked by Tool runner in Please refund order 4471, it arrived damaged. Expired',
     );
-    expect(container.querySelector('.cinder-approval-card__readonly-summary')?.textContent).toMatch(
-      EXPIRED_NOTICE,
-    );
+    expect(
+      squash(container.querySelector('.cinder-approval-card__readonly-summary')?.textContent),
+    ).toMatch(EXPIRED_NOTICE);
   });
 });
 
@@ -3032,7 +3032,7 @@ describe('ApprovalCard answered elsewhere', () => {
       }),
     });
 
-    const article = getByRole('article', { name: 'Approved by you in Reviews at 10:44 AM' });
+    const article = getByRole('article', { name: 'Approved by you in Reviews at 10:44\u00a0AM' });
     expect(article.classList.contains('cinder-approval-card--elsewhere')).toBe(true);
     expect(article.querySelector('svg')).not.toBeNull();
     expect(
@@ -3061,7 +3061,7 @@ describe('ApprovalCard answered elsewhere', () => {
       }),
     });
 
-    const article = getByRole('article', { name: 'Answered by you in Reviews at 10:44 AM' });
+    const article = getByRole('article', { name: 'Answered by you in Reviews at 10:44\u00a0AM' });
     expect(article.classList.contains('cinder-approval-card--elsewhere')).toBe(true);
     expect(
       squash(container.querySelector('.cinder-approval-card__elsewhere-body')?.textContent),

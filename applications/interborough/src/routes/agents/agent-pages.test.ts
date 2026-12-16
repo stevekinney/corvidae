@@ -54,7 +54,7 @@ describe('the list of agents', () => {
     origin: 'chat' as 'chat' | 'goal' | 'schedule',
   });
   // The clock of today, "Yesterday" or a day: the words a row says when an agent was last used.
-  const WHEN = /^(\d{1,2}:\d{2} [AP]M|Yesterday|[A-Z][a-z]{2} \d{1,2})$/;
+  const WHEN = /^(\d{1,2}:\d{2}\u00a0[AP]M|Yesterday|[A-Z][a-z]{2} \d{1,2})$/;
 
   /** A model agent (its listing names a media profile) and the one provider the host reports. */
   function serveWithProvider(provider: { hasKey: boolean; connected: boolean }) {

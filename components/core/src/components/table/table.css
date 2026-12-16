@@ -2696,7 +2696,7 @@
         )
       )
       .cinder-data-table__group-cell {
-      padding-inline: 0;
+      padding-inline: var(--_cinder-table-row-inset-start, 0px) 0;
     }
     .cinder-table__stack-sort:is(
         :has(
@@ -4659,7 +4659,7 @@
         )
       )
       .cinder-data-table__group-cell {
-      padding-inline: 0;
+      padding-inline: var(--_cinder-table-row-inset-start, 0px) 0;
     }
     .cinder-table__stack-sort:is(
         :has(

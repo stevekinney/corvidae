@@ -27,7 +27,7 @@ describe('ScheduleBuilder "Default schedule" example', () => {
     expect((getByLabelText('Repeats') as HTMLSelectElement).value).toBe('daily');
     expect(
       container.querySelector('.cinder-schedule-builder__summary-text')?.textContent,
-    ).toContain('Every day at 9:00 AM');
+    ).toContain('Every day at 9:00\u00a0AM');
   });
 
   test('the published example source does not seed a value', () => {

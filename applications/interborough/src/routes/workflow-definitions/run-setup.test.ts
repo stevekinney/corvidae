@@ -272,7 +272,7 @@ describe('starting now', () => {
     await fireEvent.click(getByRole('radio', { name: new RegExp(COPY.schedule) }));
     await waitFor(() =>
       expect(summary()).toMatch(
-        /^Creates a schedule that runs order-processing, every day at 9:00 AM /,
+        /^Creates a schedule that runs order-processing, every day at 9:00\u00a0AM /,
       ),
     );
     expect(primary(root).textContent?.trim()).toBe(COPY.scheduleAction);
@@ -1258,7 +1258,7 @@ describe('On a schedule, for a file', () => {
     const view = await schedule();
     await waitFor(() =>
       expect(summaryText(view.root)).toMatch(
-        /^Creates a schedule that runs Release notes on main, from the last release, every day at 9:00 AM /,
+        /^Creates a schedule that runs Release notes on main, from the last release, every day at 9:00\u00a0AM /,
       ),
     );
   });

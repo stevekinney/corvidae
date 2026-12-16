@@ -108,7 +108,7 @@ describe('when a worker was last heard from', () => {
   test('adds the clock once it has been a minute', () => {
     const at = Date.UTC(2026, 10, 2, 15, 41);
     expect(lastHeardPhrase(at, at + 3_000)).toBe('just now');
-    expect(lastHeardPhrase(at, at + 3_600_000)).toMatch(/^an hour ago, at \d{1,2}:41 [AP]M$/u);
+    expect(lastHeardPhrase(at, at + 3_600_000)).toMatch(/^an hour ago, at \d{1,2}:41\u00a0[AP]M$/u);
   });
 
   test('the status line says what a draining or stopped worker is doing instead', () => {
