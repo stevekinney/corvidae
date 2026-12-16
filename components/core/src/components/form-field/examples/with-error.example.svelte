@@ -9,12 +9,14 @@
   let email = $state('not-an-email');
 </script>
 
-<FormField
-  id="email"
-  label="Email address"
-  description="We'll never share your email."
-  error="Enter a valid email address."
-  required
->
-  <Input id="email" bind:value={email} type="email" placeholder="you@example.com" />
-</FormField>
+<div style="max-inline-size: 30rem;">
+  <FormField
+    id="email"
+    label="Email address"
+    description="We'll never share your email."
+    error="Enter a valid email address."
+    required
+  >
+    <Input id="email" bind:value={email} type="email" placeholder="you@example.com" />
+  </FormField>
+</div>

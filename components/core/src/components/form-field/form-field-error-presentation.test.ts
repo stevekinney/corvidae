@@ -95,6 +95,16 @@ describe('FormField error presentation (rows 42l, 34d, 34m, 34t)', () => {
     expect(warning.id).toBe('server-url-warning');
   });
 
+  test('a trailing action keeps one line and its width, and takes the control height', async () => {
+    const css = await Bun.file(new URL('./form-field.css', import.meta.url)).text();
+    const trailing =
+      /\.cinder-form-field__control--row > :not\(:first-child\) \{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    // Without nowrap a Try again button wrapped to two lines and grew taller than its field.
+    expect(trailing).toContain('white-space: nowrap');
+    expect(trailing).toContain('flex: none');
+    expect(trailing).toContain('align-self: stretch');
+  });
+
   test('the error action is an accent link and the glyph shares a block with the words (rows 34d, 47k)', async () => {
     const css = await Bun.file(new URL('./form-field.css', import.meta.url)).text();
     const action =
