@@ -405,7 +405,7 @@
       <Button
         type="button"
         variant="ghost-accent"
-        size="xs"
+        size="sm"
         label="Format"
         disabled={!canFormat}
         onclick={formatDraft}
