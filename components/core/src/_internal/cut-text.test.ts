@@ -3,6 +3,8 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
+import { stubCutLayout } from './cut-layout-stub.ts';
+
 setupHappyDom();
 
 const { createCutText } = await import('./cut-text.svelte.ts');
@@ -62,5 +64,55 @@ describe('createCutText', () => {
     expect(log).toEqual([]);
     expect(instance.cut).toBe(false);
     expect(instance.element).toBeNull();
+  });
+});
+
+describe('exposeCutTitle', () => {
+  test('puts the full words on every cut element in one shared batch', async () => {
+    const { exposeCutTitle } = await import('./cut-text.svelte.ts');
+    const log: string[] = [];
+    recordLayoutReads(log);
+    const nodes = Array.from({ length: 3 }, (_, index) => {
+      const node = document.createElement('span');
+      node.textContent = ` words ${index} `;
+      document.body.append(node);
+      return node;
+    });
+    const cleanups = nodes.map((node) => exposeCutTitle(node));
+    expect(log).toEqual([]);
+    await Promise.resolve();
+    expect(log).toEqual(['read', 'read', 'read']);
+    expect(nodes.map((node) => node.title)).toEqual(['words 0', 'words 1', 'words 2']);
+    for (const cleanup of cleanups) if (typeof cleanup === 'function') cleanup();
+  });
+
+  test('writes no title when the text fits', async () => {
+    const { exposeCutTitle } = await import('./cut-text.svelte.ts');
+    const restore = stubCutLayout(false);
+    const node = document.createElement('span');
+    node.textContent = 'short';
+    node.title = 'stale';
+    document.body.append(node);
+    const cleanup = exposeCutTitle(node);
+    await Promise.resolve();
+    expect(node.hasAttribute('title')).toBe(false);
+    if (typeof cleanup === 'function') cleanup();
+    restore();
+  });
+
+  test('counts a line clamp as cut', async () => {
+    const { exposeCutTitle } = await import('./cut-text.svelte.ts');
+    const restore = stubCutLayout(true);
+    const height = Object.getOwnPropertyDescriptor(prototype, 'scrollWidth');
+    Object.defineProperty(prototype, 'scrollWidth', { configurable: true, get: () => 100 });
+    const node = document.createElement('span');
+    node.textContent = 'many lines';
+    document.body.append(node);
+    const cleanup = exposeCutTitle(node);
+    await Promise.resolve();
+    expect(node.title).toBe('many lines');
+    if (typeof cleanup === 'function') cleanup();
+    if (height !== undefined) Object.defineProperty(prototype, 'scrollWidth', height);
+    restore();
   });
 });

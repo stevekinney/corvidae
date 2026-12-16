@@ -27,7 +27,7 @@
   import { classNames } from '../../utilities/class-names.ts';
   import { useResizeObserver } from '../../utilities/use-resize-observer.svelte.ts';
   import Button from '../button/button.svelte';
-  import { exposeTruncatedLabel } from '../button/button-label-title.ts';
+  import { exposeCutTitle } from '../../_internal/cut-text.svelte.ts';
   import { Dropdown } from '../dropdown/index.ts';
 
   let {
@@ -245,7 +245,7 @@
     class="cinder-stacked-list-item__title"
     data-cinder-title-lines={titleLines}
     title={lineTooltip}
-    {@attach lineTooltip === undefined ? exposeTruncatedLabel : undefined}
+    {@attach lineTooltip === undefined ? exposeCutTitle : undefined}
   >
     {#if linkHref !== undefined}
       <a
@@ -418,7 +418,7 @@
               {#if description}
                 <div
                   class="cinder-stacked-list-item__description"
-                  {@attach lineMetaTooltip === undefined ? exposeTruncatedLabel : undefined}
+                  {@attach lineMetaTooltip === undefined ? exposeCutTitle : undefined}
                 >
                   {@render description()}
                 </div>
@@ -428,7 +428,7 @@
                   class="cinder-stacked-list-item__meta"
                   data-cinder-meta-compact={lineMeta === metaCompact ? '' : undefined}
                   data-cinder-meta-lines={metaLines === 2 ? '2' : undefined}
-                  {@attach lineMetaTooltip === undefined ? exposeTruncatedLabel : undefined}
+                  {@attach lineMetaTooltip === undefined ? exposeCutTitle : undefined}
                 >
                   {@render lineMeta()}
                 </div>
@@ -447,7 +447,7 @@
             <div
               class="cinder-stacked-list-item__description"
               title={lineMetaTooltip}
-              {@attach lineMetaTooltip === undefined ? exposeTruncatedLabel : undefined}
+              {@attach lineMetaTooltip === undefined ? exposeCutTitle : undefined}
             >
               {@render description()}
             </div>
@@ -456,7 +456,7 @@
             <div
               class="cinder-stacked-list-item__meta"
               title={lineMetaTooltip}
-              {@attach lineMetaTooltip === undefined ? exposeTruncatedLabel : undefined}
+              {@attach lineMetaTooltip === undefined ? exposeCutTitle : undefined}
             >
               {@render lineMeta()}
             </div>
