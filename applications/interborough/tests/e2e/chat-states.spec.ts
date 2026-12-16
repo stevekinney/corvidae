@@ -309,7 +309,7 @@ if (CAPTURING) {
       // (COR-2281) and its Reply details, then Quote and Regenerate (16k).
       await expect(
         conversation.getByRole('group', { name: 'Message details' }).filter({
-          hasText: /^\s*10:42 AM\s*Copy\s*Claude Sonnet 5\.5[\s\S]*Quote message\s*Regenerate/,
+          hasText: /^\s*10:42\sAM\s*Copy\s*Claude Sonnet 5\.5[\s\S]*Quote message\s*Regenerate/,
         }),
       ).toBeVisible();
       // The composer is the one blocked row, not a banner.

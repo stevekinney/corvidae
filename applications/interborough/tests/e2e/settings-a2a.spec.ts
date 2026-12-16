@@ -293,7 +293,7 @@ test.describe('Settings › A2A', () => {
     // Newest first: today's call, then the older one on a named day.
     // It reads "Today" unless the clock passed midnight between the call and the page.
     await expect(calls.nth(0)).toContainText(
-      /^(Today|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2} [AP]M/,
+      /^(Today|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\s[AP]M/,
     );
     await expect(calls.nth(0)).toContainText('Remote agent “planner”');
     await expect(calls.nth(0)).toContainText('answered by Tool runner');

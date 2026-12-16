@@ -70,7 +70,7 @@ test.describe('the list of agents', () => {
     );
     // A chat had just now is today's, said as the clock.
     await expect(row(page, TEXT_ECHO_AGENT_NAME).getByTestId('agent-last-chat')).toHaveText(
-      /^\d{1,2}:\d{2} [AP]M$/,
+      /^\d{1,2}:\d{2}\s[AP]M$/,
     );
     // An agent nobody has chatted with says so, and has no activity to date.
     await expect(chatCount(page, 'demo:internal')).toHaveText('No chats yet');
