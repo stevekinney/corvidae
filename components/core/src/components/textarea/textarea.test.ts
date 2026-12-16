@@ -148,7 +148,7 @@ describe('Textarea', () => {
     const css = await Bun.file(new URL('./textarea.css', import.meta.url)).text();
 
     expect(css).toMatch(
-      /\.cinder-textarea\[data-cinder-variant='code'\]\s*\{[^}]*font-family:\s*var\(--cinder-font-mono\);[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*line-height:\s*var\(--cinder-leading-normal\);[^}]*tab-size:\s*var\(--cinder-type-tab-size\);/,
+      /\.cinder-textarea\[data-cinder-variant='code'\]\s*\{[^}]*font-family:\s*var\(--cinder-font-mono\);[^}]*font-size:\s*max\(var\(--cinder-text-sm\), var\(--_cinder-field-text-floor\)\);[^}]*line-height:\s*var\(--cinder-leading-normal\);[^}]*tab-size:\s*var\(--cinder-type-tab-size\);/,
     );
   });
 
@@ -177,7 +177,7 @@ describe('Textarea', () => {
     const css = await Bun.file(new URL('./textarea.css', import.meta.url)).text();
 
     expect(css).toMatch(
-      /\.cinder-textarea-field\[data-cinder-variant='code'\]\s*:where\(code\)\s*\{\s*all:\s*unset;[^}]*font-family:\s*var\(--cinder-font-mono\);[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*line-height:\s*var\(--cinder-leading-normal\);[^}]*tab-size:\s*var\(--cinder-type-tab-size\);\s*\}/,
+      /\.cinder-textarea-field\[data-cinder-variant='code'\]\s*:where\(code\)\s*\{\s*all:\s*unset;[^}]*font-family:\s*var\(--cinder-font-mono\);[^}]*font-size:\s*max\(var\(--cinder-text-sm\), var\(--_cinder-field-text-floor\)\);[^}]*line-height:\s*var\(--cinder-leading-normal\);[^}]*tab-size:\s*var\(--cinder-type-tab-size\);\s*\}/,
     );
   });
 

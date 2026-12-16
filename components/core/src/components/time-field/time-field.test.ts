@@ -60,7 +60,9 @@ describe('TimeField', () => {
     expect(rule).toContain('padding-block: var(--cinder-space-1-5);');
     expect(rule).toContain('min-height: var(--cinder-control-height-md);');
     expect(rule).toContain('border-radius: var(--cinder-control-radius);');
-    expect(rule).toContain('font-size: var(--cinder-text-sm);');
+    expect(rule).toContain(
+      'font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));',
+    );
     expect(rule).toContain('line-height: var(--cinder-leading-normal);');
   });
 

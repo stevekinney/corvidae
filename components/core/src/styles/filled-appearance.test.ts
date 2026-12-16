@@ -373,7 +373,7 @@ describe('Select chevron and inline variant', () => {
     ).toBe(true);
 
     const body = ruleBody(selectCss, '.cinder-select.select-variant-inline');
-    expect(body).toContain('font-size: inherit;');
+    expect(body).toContain('font-size: max(1em, var(--_cinder-field-text-floor));');
     expect(body).toContain('font-weight: inherit;');
     expect(body).toContain('font-family: inherit;');
     expect(body).toContain('min-height: var(--_cinder-painted-height-sm);');

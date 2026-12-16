@@ -157,7 +157,7 @@
   .cinder-textarea-field[data-cinder-variant='code'] :where(code) {
     all: unset;
     font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     line-height: var(--cinder-leading-normal);
     tab-size: var(--cinder-type-tab-size);
   }
