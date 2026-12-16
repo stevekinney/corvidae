@@ -18,6 +18,17 @@ Run a Node Worker in the same namespace and task queue. Resolve `@lostgradient/b
 | Scheduling | Admit one UTC occurrence using `schedule`. Use `scheduleOccurrence` to resolve the reference for the original Run chosen by Temporal. |
 | Goal attempt | With `authorizeGoalAttempt` and a Worker `resolveValidator`, admit the initial attempt of an authorized goal. Use `goalAttemptVerdict` to read the pinned validator's verdict. Full goal orchestration reports `unverified`. |
 
+`bureau.execution.capabilities` reports seventeen keys, each `supported`, `unsupported` or `unverified`. An operation key describes a driver call. A feature key describes what a session on that engine can use, not whether this Bureau configured it.
+
+| Keys | Meaning | Temporal driver |
+| --- | --- | --- |
+| `start`, `input`, `wait`, `cancel`, `result`, `review`, `schedule` | Operation keys: the driver call is served. | `supported` |
+| `goalAttempt` | Operation key: the initial attempt of an authorized goal. | `supported` with `authorizeGoalAttempt`, otherwise `unsupported` |
+| `goal` | Operation key: full goal orchestration. | `unverified` |
+| `memory`, `guardrails`, `toolApproval`, `expiringWait`, `recurringSchedule`, `childAgents`, `tasks`, `existingContext` | Feature keys: the engine provides memory, guardrails, tool approval, an expiring human wait, a repeating schedule, child agents, tasks, and an existing context for a session. | `unsupported` |
+
+A Bureau built with the Temporal driver still exposes `reviews`, `schedules`, `contexts` and `tasks`. Read an `unsupported` feature key as the statement that these services do not apply to a Temporal session; they belong to the configured Weft application services. The Weft driver reports every feature key `supported` when its `start` key is `supported`. Compare the keys before starting sessions on another engine.
+
 Existing Weft sessions stay on their original host. Continue using the configured Weft application services for fleet management, the standard review catalog, recurring schedules, and goal control. Start fresh Temporal sessions through `bureau.execution`.
 
 ## Recover and upgrade
@@ -38,3 +49,7 @@ bun ../../scripts/bun-test.ts src/temporal/session.integration.test.ts
 ```
 
 The test resolves the installed Bureau exports, starts an ordinary local Temporal server and a native Node Worker, and exercises the supported journey with deterministic providers. It verifies ownership, mailbox and review receipts, committed results, exact Run cancellation, a native scheduled occurrence, an initial goal verdict, and Workflow history replay.
+
+## Keep recorded histories replaying
+
+The [history recorded by Bureau Temporal 0.1.0](../src/temporal/fixtures/bureau-temporal-0.1.0-session-history.json) (tag `bureau-temporal-v0.1.0`, commit `c21a500f10be2fa4b9bf9aec144dc90438aecaa6`) is checked in beside the driver's tests. The smoke test replays it against the current Workflow code, and a nondeterminism error fails the test. A change to the Workflow must keep that history replaying, so put changed Workflow behavior behind Temporal patching (`patched` and `deprecatePatch`) instead of editing the order of its commands. Never regenerate the recorded history from current code: it is the evidence that a Run started on 0.1.0 still resumes.
