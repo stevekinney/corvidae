@@ -55,7 +55,7 @@
       "id": "plain-variant",
       "title": "Plain variant under a spotlight",
       "description": "The `plain` variant draws no surface, border, padding or divider and sets its values a step smaller, so one stat can sit in the page flow under a Spotlight without competing with it.",
-      "code": "<script lang=\"ts\">\n  import { Spotlight, StatisticGroup } from '@lostgradient/cinder';\n</script>\n\n<div class=\"home-counts\">\n  <Spotlight value=\"2 need you\" />\n  <StatisticGroup label=\"Home counts\" columns={2} variant=\"plain\">\n    <StatisticGroup.Statistic label=\"Failed in 24 hours\" value={3} attention />\n    <StatisticGroup.Statistic label=\"Running now\" value={0} />\n  </StatisticGroup>\n</div>\n\n<style>\n  .home-counts {\n    display: grid;\n    gap: var(--cinder-space-4);\n  }\n</style>\n"
+      "code": "<script lang=\"ts\">\n  import { Spotlight, StatisticGroup } from '@lostgradient/cinder';\n</script>\n\n<div class=\"home-counts\">\n  <Spotlight value=\"3 need you\" />\n  <StatisticGroup label=\"Home counts\" columns={2} variant=\"plain\">\n    <StatisticGroup.Statistic label=\"Failed in 24 hours\" value={3} attention />\n    <StatisticGroup.Statistic label=\"Running now\" value={0} />\n  </StatisticGroup>\n</div>\n\n<style>\n  .home-counts {\n    display: grid;\n    gap: var(--cinder-space-4);\n    /* Two plain counts fill their columns, so an unbounded stack spreads them a screen apart. */\n    max-inline-size: 28rem;\n  }\n</style>\n"
     },
     {
       "id": "shared-borders-variant",

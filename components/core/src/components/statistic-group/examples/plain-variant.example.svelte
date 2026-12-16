@@ -9,7 +9,7 @@
 </script>
 
 <div class="home-counts">
-  <Spotlight value="2 need you" />
+  <Spotlight value="3 need you" />
   <StatisticGroup label="Home counts" columns={2} variant="plain">
     <StatisticGroup.Statistic label="Failed in 24 hours" value={3} attention />
     <StatisticGroup.Statistic label="Running now" value={0} />
@@ -20,5 +20,7 @@
   .home-counts {
     display: grid;
     gap: var(--cinder-space-4);
+    /* Two plain counts fill their columns, so an unbounded stack spreads them a screen apart. */
+    max-inline-size: 28rem;
   }
 </style>
