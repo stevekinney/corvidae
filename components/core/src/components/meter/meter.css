@@ -95,6 +95,7 @@
      uneven ones (62, 36, 20) left the second and third tones two near-identical pale blues. */
   .cinder-meter__share[data-cinder-tier='1'],
   .cinder-meter__swatch[data-cinder-tier='1'] {
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
     background: light-dark(
       color-mix(in oklch, var(--cinder-accent-solid) 62%, var(--_cinder-meter-tint-ground)),
       color-mix(in oklch, var(--cinder-accent-solid) 76%, var(--_cinder-meter-tint-ground))
@@ -103,6 +104,7 @@
 
   .cinder-meter__share[data-cinder-tier='2'],
   .cinder-meter__swatch[data-cinder-tier='2'] {
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
     background: light-dark(
       color-mix(in oklch, var(--cinder-accent-solid) 36%, var(--_cinder-meter-tint-ground)),
       color-mix(in oklch, var(--cinder-accent-solid) 52%, var(--_cinder-meter-tint-ground))
@@ -111,6 +113,7 @@
 
   .cinder-meter__share[data-cinder-tier='3'],
   .cinder-meter__swatch[data-cinder-tier='3'] {
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
     background: light-dark(
       color-mix(in oklch, var(--cinder-accent-solid) 20%, var(--_cinder-meter-tint-ground)),
       color-mix(in oklch, var(--cinder-accent-solid) 28%, var(--_cinder-meter-tint-ground))
