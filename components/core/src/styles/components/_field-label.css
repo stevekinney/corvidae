@@ -22,6 +22,15 @@
     flex-shrink: 0;
   }
 
+  /* A bare asterisk at label size reads as a dot, so a required field looked unmarked. The glyph is
+     set larger and heavier than the label, still in the label's own color (Loupe audit round two,
+     2026-12-16). Its line height is zero-extra so the larger glyph never grows the label's line. */
+  .cinder-_required-marker__glyph {
+    font-size: 1.25em;
+    font-weight: var(--cinder-font-semibold);
+    line-height: 0;
+  }
+
   /* Optional is real label text so it joins the control's accessible name. It
      inherits its label's font size, but stays visually secondary. */
   .cinder-_optional-marker {

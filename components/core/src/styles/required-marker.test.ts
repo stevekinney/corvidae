@@ -17,4 +17,17 @@ describe('required marker', () => {
     expect(css).not.toContain('status-danger');
     expect(css).not.toContain('border-radius');
   });
+
+  // Loupe audit round two, 2026-12-16: a label-sized asterisk read as a dot. The glyph is larger and
+  // heavier than the label but adds nothing to its line, and keeps the label's color.
+  test('the asterisk is larger and heavier than the label and adds no line height', async () => {
+    const css = await Bun.file(new URL('./components/_field-label.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-_required-marker__glyph {');
+    expect(start).toBeGreaterThan(-1);
+    const body = css.slice(start, css.indexOf('}', start));
+    expect(body).toContain('font-size: 1.25em;');
+    expect(body).toContain('font-weight: var(--cinder-font-semibold);');
+    expect(body).toContain('line-height: 0;');
+    expect(body).not.toContain('color:');
+  });
 });
