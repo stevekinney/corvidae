@@ -37,7 +37,7 @@
   import type { DiffHunk, LineDiff } from '@lostgradient/markdown';
 
   import { classNames } from '../../utilities/class-names.ts';
-  import { Button, RotateCcw, Surface } from '@lostgradient/cinder';
+  import { Button, RotateCcw, scrollEdgeFade, Surface } from '@lostgradient/cinder';
   import {
     composeDisplayedDocument,
     formatComputedUnifiedDiff,
@@ -113,6 +113,27 @@
   }
 
   const instanceId = $props.id();
+
+  // Whether the diff pane has lines past its edge. Only then is it a labelled, focusable region,
+  // so a bounded pane can be scrolled from the keyboard and a pane that fits adds no tab stop.
+  let contentScrollable = $state(false);
+  function trackScrollable(node: HTMLElement): (() => void) | undefined {
+    const measure = (): void => {
+      contentScrollable =
+        node.scrollHeight - node.clientHeight > 1 || node.scrollWidth - node.clientWidth > 1;
+    };
+    measure();
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    resizeObserver?.observe(node);
+    const mutationObserver =
+      typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(measure);
+    mutationObserver?.observe(node, { childList: true, subtree: true, characterData: true });
+    return () => {
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+    };
+  }
 
   let {
     original,
@@ -763,7 +784,15 @@
   {/if}
 
   <!-- Content -->
-  <div class="diff-content">
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (A pane that scrolls must be reachable by keyboard.) -->
+  <div
+    class="diff-content"
+    role={contentScrollable ? 'region' : undefined}
+    aria-label={contentScrollable ? 'Diff' : undefined}
+    tabindex={contentScrollable ? 0 : undefined}
+    {@attach trackScrollable}
+    {@attach scrollEdgeFade('block')}
+  >
     <!-- Front Matter Section (DEP-61) -->
     {#if hasFrontMatter}
       <DiffFrontMatter
@@ -830,6 +859,12 @@
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
     line-height: 1.5;
+  }
+
+  /* The pane clips its children, so its focus ring is drawn inside it. */
+  .diff-content:focus-visible {
+    outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+    outline-offset: calc(var(--cinder-ring-width) * -1);
   }
 
   /* ─────────────────────────────────────────────────────────────────────────────

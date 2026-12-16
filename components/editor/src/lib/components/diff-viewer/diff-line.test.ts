@@ -20,6 +20,24 @@ describe('DiffLine CSS contract', () => {
     }
   });
 
+  test('a modified line drawn as a removed row and an added row keeps the red and green tints', async () => {
+    const source = await Bun.file(new URL('./diff-line.svelte', import.meta.url)).text();
+    // Both rows also carry the modified class, whose blue tint is declared first: without these
+    // rules after it, removed and added rows were the same colour.
+    expect(source).toContain('.diff-line-modified.diff-line-removed .diff-text {');
+    expect(source).toContain('.diff-line-modified.diff-line-added .diff-text {');
+    expect(source.indexOf('.diff-line-modified.diff-line-removed .diff-text')).toBeGreaterThan(
+      source.indexOf('.diff-line-modified .diff-text {'),
+    );
+  });
+
+  test('the active change is an edge bar and a tint, not an outline that stops short', async () => {
+    const source = await Bun.file(new URL('./diff-line.svelte', import.meta.url)).text();
+    const rule = /\.diff-line\[data-selected='true'\] \{[^}]*\}/.exec(source)?.[0] ?? '';
+    expect(rule).not.toContain('outline');
+    expect(source).toContain(".diff-line[data-selected='true']::before");
+  });
+
   test('modified unified lines render paired removed and added rows', () => {
     const { container, getByRole } = render(DiffLine, {
       diff: {
