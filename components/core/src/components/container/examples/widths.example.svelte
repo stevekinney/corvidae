@@ -18,7 +18,7 @@
   {#each widths as { width, limit } (width)}
     <Container maxWidth={width}>
       <div
-        style="padding: var(--cinder-space-4); border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md); background: var(--cinder-surface-inset); color: var(--cinder-text-default); font: var(--cinder-font-label-md);"
+        style="padding: var(--cinder-space-4); border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md); background: var(--cinder-surface-inset); color: var(--cinder-text-default); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
       >
         maxWidth="{width}" ({limit})
       </div>

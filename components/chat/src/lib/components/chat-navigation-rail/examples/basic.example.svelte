@@ -67,7 +67,7 @@
     {#each messages as message (message.id)}
       <article
         data-message-id={message.id}
-        style="min-height: 8rem; padding: 1rem; border: 1px solid var(--cinder-border-default); border-radius: var(--cinder-radius-md);"
+        style="min-height: 8rem; padding: 1rem; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md);"
       >
         <strong>{message.role === 'user' ? 'You' : 'Assistant'}</strong>
         <p>{message.content}</p>

@@ -1,10 +1,3 @@
-/**
- * How a shortcut key written as a name token is drawn and spoken. `mod` is the platform's main
- * modifier (Command on Apple platforms, Control elsewhere) and the four arrow names draw the arrow
- * glyph. Any other string is a literal key, drawn and spoken exactly as written.
- */
-type ShortcutKeyToken = 'mod' | 'left' | 'right' | 'up' | 'down';
-
 /** The glyph drawn in the key chip and the words a screen reader speaks for one key. */
 export type ResolvedShortcutKey = {
   /** What the chip shows. */

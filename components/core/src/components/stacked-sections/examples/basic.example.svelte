@@ -13,28 +13,28 @@
       title: 'Plan',
       body: 'Pick the work for the week.',
       detail: 'Start with what blocks someone else, then what ships soonest.',
-      color: 1,
+      color: 'var(--cinder-chart-series-1)',
     },
     {
       step: '02',
       title: 'Build',
       body: 'Ship one change at a time.',
       detail: 'Small changes are easier to review and easier to undo.',
-      color: 2,
+      color: 'var(--cinder-chart-series-2)',
     },
     {
       step: '03',
       title: 'Review',
       body: 'Read every change before it lands.',
       detail: 'Run it, not just read it: the screen is the specification.',
-      color: 3,
+      color: 'var(--cinder-chart-series-3)',
     },
     {
       step: '04',
       title: 'Release',
       body: 'Publish, then watch it in use.',
       detail: 'The first hour after a release tells you the most.',
-      color: 4,
+      color: 'var(--cinder-chart-series-4)',
     },
   ];
 </script>
@@ -55,7 +55,7 @@
     {#snippet section(chapter)}
       <!-- A stronger mix on the dark surface keeps each colour bright in both themes. -->
       <Card
-        style="--cinder-surface: light-dark(color-mix(in oklab, var(--cinder-chart-series-{chapter.color}) 24%, var(--cinder-surface-raised)), color-mix(in oklab, var(--cinder-chart-series-{chapter.color}) 48%, var(--cinder-surface-raised)));"
+        style="--cinder-surface: light-dark(color-mix(in oklab, {chapter.color} 24%, var(--cinder-surface-raised)), color-mix(in oklab, {chapter.color} 48%, var(--cinder-surface-raised)));"
       >
         <!-- The gap keeps the body below the visible strip, so a covered section shows only its name. -->
         <div style="display: flex; flex-direction: column; gap: 1.5rem;">

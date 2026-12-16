@@ -5,8 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { Segment } from '@lostgradient/cinder';
-  import { SegmentedControl } from '@lostgradient/cinder';
+  import { Segment, SegmentedControl } from '@lostgradient/cinder';
 
   let value = $state('queued');
 </script>

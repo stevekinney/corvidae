@@ -39,7 +39,7 @@
       >
         {#each releases as release (release.name)}
           <div
-            style="display: flex; align-items: center; gap: var(--cinder-space-2); padding: var(--cinder-space-2); border-radius: var(--cinder-radius-sm); background: var(--cinder-surface-inset); color: var(--cinder-text-muted); font: var(--cinder-font-label-md);"
+            style="display: flex; align-items: center; gap: var(--cinder-space-2); padding: var(--cinder-space-2); border-radius: var(--cinder-radius-sm); background: var(--cinder-surface-inset); color: var(--cinder-text-muted); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
           >
             <span
               style="inline-size: var(--cinder-space-2); block-size: var(--cinder-space-2); border-radius: 999px; background: {release.color};"
