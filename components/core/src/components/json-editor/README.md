@@ -1,6 +1,6 @@
 # JsonEditor
 
-Controlled free-form JSON editing on a lazily loaded CodeMirror 6 editor, drawn as one frame with no header band. The validity status and a Format button float quietly in the frame's top inline-end corner, over the code; the frame holds line numbers, code folding, bracket matching, schema completion, marked problem lines, and a height that fits the content. A native textarea stays behind the editor for form posting and as a fallback.
+Controlled free-form JSON editing on a lazily loaded CodeMirror 6 editor, drawn as one frame. The validity status and a Format button sit in a slim toolbar row at the top of the frame, above the code and never over it; the frame holds line numbers, code folding, bracket matching, schema completion, marked problem lines, and a height that fits the content. A native textarea stays behind the editor for form posting and as a fallback.
 
 The editor runtime is a separate chunk. It loads through a dynamic `import()` when the first `JsonEditor` mounts, so a page without one never downloads it. Until it arrives, on the server, and if it fails to load, the textarea is the editor. The `value`, `onValueChange`, `id`, `label`, and form posting contract is the same in both modes, and the textarea carries any `name` or `form` attribute you pass, so the field posts whichever editor is showing.
 
@@ -18,7 +18,7 @@ The editor runtime is a separate chunk. It loads through a dynamic `import()` wh
 
 ## The frame and its status
 
-The border, the corner radius, and the quiet focus ring belong to the frame, so the line-number gutter is clipped to the radius. The status and Format sit in the top inline-end corner with no band, border, or fill of their own: the editor's surface fades in behind them, so a long first line slides under them, and a status too long for the corner is cut with an ellipsis while the live region still holds the whole text. They come before the text in tab order. The status is a live region and reads one of:
+The border, the corner radius, and the quiet focus ring belong to the frame, so the line-number gutter is clipped to the radius. The status and Format sit in a toolbar row above the code, aligned to the inline end, so a placeholder or a long first line never shares pixels with them; a status too long for the row is cut with an ellipsis while the live region still holds the whole text. They come before the text in tab order. The status is a live region and reads one of:
 
 - **Empty**: an optional field with no source. Format is off, the body has no line numbers, and the muted example (`example`, shown after "e.g.") fills the body, which is still three rows tall so it reads as an editor.
 - **Valid JSON**, with a check, in the success tone. `statusLabel` replaces the words while the source parses, such as "Valid JSON, not a valid workflow". `validFeedbackVisible={false}` leaves the status out.

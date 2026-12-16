@@ -1024,6 +1024,15 @@ describe('InvocationRuleBuilder', () => {
       expect(valueInput.checked).toBe(true);
     });
 
+    test('a boolean value states what a ticked box means, with a visible "True" label', () => {
+      const rule = makeRule({ conditions: [makeCondition({ field: 'enabled', value: 'true' })] });
+      const { container } = renderConditionsOnlyBuilder([rule]);
+      const wrapper = container.querySelector(
+        '.cinder-invocation-rule-builder__condition-value-boolean',
+      );
+      expect(wrapper?.textContent?.trim()).toBe('True');
+    });
+
     test('a boolean row says its operator as plain text instead of offering a select (COR-2535)', () => {
       const rule = makeRule({
         conditions: [
@@ -1762,6 +1771,34 @@ describe('InvocationRuleBuilder', () => {
   });
 
   describe('CSS snapshot', () => {
+    test('icon button glyphs follow the button colour, so they stay visible in dark', () => {
+      expect(stylesheet).toMatch(/__icon-btn svg \{\s*fill: currentcolor;/);
+    });
+
+    test('icon buttons and fields share one control height; fields grow with the text', () => {
+      expect(stylesheet).toMatch(
+        /__icon-btn \{[^}]*inline-size: var\(--cinder-control-height-sm[^}]*block-size: var\(--cinder-control-height-sm/,
+      );
+      expect(stylesheet).not.toMatch(
+        /\n\s+block-size: var\(--cinder-control-height-sm, 1\.75rem\);\n\s+padding-inline/,
+      );
+      expect(stylesheet).not.toMatch(/block-size: 2rem/);
+    });
+
+    test('the rule remove button sits apart from the reorder pair', () => {
+      expect(stylesheet).toMatch(
+        /\[data-irb-rule-remove\] \{\s*margin-inline-start: var\(--cinder-space-3\)/,
+      );
+    });
+
+    test('a narrow condition row keeps DOM order and gives the operator the full width', () => {
+      const narrow = stylesheet.slice(
+        stylesheet.indexOf('@container cinder-invocation-rule-builder-rule'),
+      );
+      expect(narrow).toContain('grid-template-columns: minmax(0, 1fr) auto;');
+      expect(narrow).not.toMatch(/grid-row:/);
+    });
+
     test('CSS file exists and is non-empty', async () => {
       const { readFileSync } = await import('node:fs');
       const css = readFileSync(new URL('./invocation-rule-builder.css', import.meta.url), 'utf8');

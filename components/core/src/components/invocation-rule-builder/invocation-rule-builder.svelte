@@ -697,7 +697,9 @@
                   />
                 {:else if conditionsOnly && fieldValueType(condition.field) === 'boolean'}
                   <span class="cinder-invocation-rule-builder__condition-value-boolean">
+                    <!-- "True" states what a ticked box means, so the row reads "Flaky is True". -->
                     <Checkbox
+                      label="True"
                       aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
                       checked={condition.value === 'true'}
                       onValueChange={(next) =>

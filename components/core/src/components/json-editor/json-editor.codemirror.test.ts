@@ -57,8 +57,8 @@ describe('JsonEditor — CodeMirror runtime', () => {
     expect(editor.state.doc.toString()).toBe('{"a":1}');
     expect(view.container.querySelector('.cm-lineNumbers')).not.toBeNull();
     expect(view.container.querySelector('.cm-foldGutter')).not.toBeNull();
-    // The editor sits inside the frame, which owns border, radius and ring. There is no header
-    // band: the status and Format float in the frame's corner, ahead of the text in tab order.
+    // The editor sits inside the frame, which owns border, radius and ring. The status and
+    // Format sit in a toolbar row above the code, ahead of the text in tab order.
     const frame = requiredInstance(
       view.container.querySelector('.cinder-json-editor__input'),
       HTMLElement,

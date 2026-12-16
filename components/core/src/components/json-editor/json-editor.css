@@ -53,8 +53,8 @@
     font-size: var(--cinder-text-sm);
   }
 
-  /* The frame: one bordered, rounded box around the editor, with the status and Format floating in
-     its top inline-end corner. It clips its children, so the line-number gutter takes the frame's
+  /* The frame: one bordered, rounded box around the editor, with the status and Format in a row
+     above the code. It clips its children, so the line-number gutter takes the frame's
      radius, and it carries the focus ring. */
   .cinder-json-editor__input {
     --_cinder-json-editor-surface: var(--cinder-control-background);
@@ -91,62 +91,19 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  /* The status and Format float over the editor's top inline-end corner, with no band, border or
-     fill of their own: the editor's surface fades in behind them, so a long first line slides
-     under them instead of colliding. They clear the vertical scrollbar, never cover the gutter,
-     and let a click anywhere else in the corner through to the code. */
-  /* CodeMirror's scroller is its own stacking context at z-index 0, so 1 lifts the actions over the
-     code and the gutter while a completion list (z-index 500) still opens over them. */
+  /* The status and Format sit in a toolbar row above the code, inside the frame, never over it.
+     Code, a placeholder and a long first line therefore cannot share pixels with them at any
+     width. The row comes first in the DOM, so the tab order is the status action, Format, then the
+     text. */
   .cinder-json-editor__actions {
-    position: absolute;
-    z-index: 1;
-    /* Close to the top edge, so the corner ends before the first line does and never covers the
-       second. */
-    inset-block-start: var(--cinder-space-0-5);
     display: flex;
+    flex: none;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--cinder-space-1);
-    max-inline-size: calc(100% - var(--cinder-scrollbar-size) - 4rem);
-    padding-inline-start: var(--cinder-space-4);
-    background: linear-gradient(
-      to right,
-      transparent,
-      var(--_cinder-json-editor-actions-surface, var(--_cinder-json-editor-surface))
-        var(--cinder-space-4)
-    );
-    pointer-events: none;
-  }
-  .cinder-json-editor__actions:where(
-    :not([dir='rtl'], [dir='rtl'] *),
-    [dir='rtl'] [dir='ltr'],
-    [dir='rtl'] [dir='ltr'] *
-  ) {
-    right: calc(var(--cinder-scrollbar-size) + var(--cinder-space-1));
-  }
-  .cinder-json-editor__actions:where(
-    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-  ) {
-    left: calc(var(--cinder-scrollbar-size) + var(--cinder-space-1));
-  }
-
-  .cinder-json-editor__actions:is([dir='rtl'], [dir='rtl'] *):where(
-      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-    ) {
-    background: linear-gradient(
-      to left,
-      transparent,
-      var(--_cinder-json-editor-actions-surface, var(--_cinder-json-editor-surface))
-        var(--cinder-space-4)
-    );
-  }
-
-  /* Over a marked first line the corner takes the mark's tint, so it never reads as a patch. */
-  .cinder-json-editor__input:has(.cm-content > .cinder-json-editor__line--problem:first-child) {
-    --_cinder-json-editor-actions-surface: var(--cinder-status-danger-background);
-  }
-
-  .cinder-json-editor__actions > * {
-    pointer-events: auto;
+    min-inline-size: 0;
+    padding-block: var(--cinder-space-0-5);
+    padding-inline: var(--cinder-space-2);
   }
 
   .cinder-json-editor__actions > :last-child {

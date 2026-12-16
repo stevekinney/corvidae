@@ -360,8 +360,7 @@
 {/snippet}
 
 {#snippet actions()}
-  <!-- The status and Format float over the editor's top inline-end corner, with no band of their
-       own. They come first in the DOM, so the tab order is the status action, Format, then the
+  <!-- The status and Format sit in a toolbar row above the code, never over it. They come first in the DOM, so the tab order is the status action, Format, then the
        text. The live region is always mounted, so a status that appears or changes is announced. -->
   <div class="cinder-json-editor__actions">
     <div
@@ -415,7 +414,7 @@
   {/if}
 {/snippet}
 
-<!-- Validity lives in the frame's status, over the editor's top corner. Only the caller's `error` prop is rendered below the
+<!-- Validity lives in the frame's status, in the frame's toolbar row. Only the caller's `error` prop is rendered below the
      field, through `message` rather than `error` because it carries a glyph FormFieldFrame's
      plain error slot has no room for. `message` is passed unconditionally (the snippet guards
      its own content with `{#if externalError}`) rather than `externalError ? feedback :
