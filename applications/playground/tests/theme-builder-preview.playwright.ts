@@ -217,8 +217,11 @@ test.describe('enlarged text', () => {
             .evaluateAll((values) =>
               values
                 .filter((value) => value.scrollWidth > value.clientWidth + 1)
-                .map((value) =>
-                  value.closest('[data-token-path]')?.getAttribute('data-token-path'),
+                .map(
+                  (value) =>
+                    value.closest('[data-token-path]')?.getAttribute('data-token-path') ??
+                    value.textContent ??
+                    '',
                 ),
             )),
         );
