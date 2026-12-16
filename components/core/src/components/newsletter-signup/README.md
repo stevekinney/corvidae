@@ -38,7 +38,8 @@ The field's accessible name is `label` (default "Email address"), visually hidde
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Custom class merged with `.cinder-newsletter-signup`. |
 | `errorMessage` | `string` | no | `"Something went wrong. Try again."` | The message announced when `onSubmit` rejects. The typed address stays so it can be sent again. |
-| `label` | `string` | no | `"Email address"` | The email field's accessible name. It is visually hidden but present, because the placeholder and the button beside the field say what it is for. |
+| `label` | `string` | no | `"Email address"` | The email field's name. |
+| `labelVisible` | `boolean` | no | `true` | Whether the label is drawn above the field. Visible by default, because a placeholder that vanishes on typing is not a name; pass `false` only where the surrounding copy and the button already say what the field is, and the label stays as the field's accessible name. |
 | `layout` | `"inline"` \| `"stacked"` | no | `"inline"` | How the field and button are laid out: `inline` or `stacked`. |
 | `placeholder` | `string` | no | — | Example text shown in the empty field, such as `you@example.com`. |
 | `submitLabel` | `string` | no | `"Subscribe"` | The submit button's text. |
