@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Named width scale';
   export const description =
-    'narrow, wide, and full bracket the default content width for different layouts.';
+    'narrow, wide, and full bracket the default content width for different layouts. wide and full look the same in a viewport narrower than 90rem, where both fill it.';
 </script>
 
 <script lang="ts">
