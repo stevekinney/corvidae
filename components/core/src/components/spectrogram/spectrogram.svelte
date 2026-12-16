@@ -9,6 +9,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
+    axisLabelStride,
     createChartGeometry,
     dataTableClass,
     observeChartFontLoading,
@@ -20,6 +21,13 @@
     heatmapRamp,
     toFiniteOrNull,
   } from '../../_internal/chart/heatmap-utilities.ts';
+  import ChartState from '../_internal/chart-state.svelte';
+  import TableBody from '../table-body/table-body.svelte';
+  import TableCell from '../table-cell/table-cell.svelte';
+  import TableHeaderCell from '../table-header-cell/table-header-cell.svelte';
+  import TableHeader from '../table-header/table-header.svelte';
+  import TableRow from '../table-row/table-row.svelte';
+  import TableRoot from '../table/table.svelte';
   import { classNames } from '../../utilities/class-names.ts';
   import { useResizeObserver } from '../../utilities/use-resize-observer.svelte.ts';
   import type { SpectrogramProps } from './spectrogram.types.ts';
@@ -57,6 +65,8 @@
   });
 
   let measuredWidth = $state(400);
+  // The plot loses about this much to the frequency labels and padding, before they are measured.
+  const ESTIMATED_AXIS_MARGIN = 56;
 
   const observeResize = useResizeObserver((entries) => {
     const entry = entries[0];
@@ -134,7 +144,18 @@
   const yLabelStep = $derived(Math.max(1, Math.ceil(binCount / maxYLabels)));
   const renderedYLabels = $derived(yLabels.filter((_, index) => index % yLabelStep === 0));
   const maxXLabels = 10;
-  const xLabelStep = $derived(Math.max(1, Math.ceil(frames.length / maxXLabels)));
+  // The stride also follows the measured width and the longest label, so '0 ms20 ms40 ms' never
+  // prints edge to edge on a phone: the labels thin out until each has clear space.
+  const xLabelStep = $derived(
+    Math.max(
+      1,
+      Math.ceil(frames.length / maxXLabels),
+      axisLabelStride(
+        frames.map((frame) => frame.label),
+        measuredWidth - ESTIMATED_AXIS_MARGIN,
+      ),
+    ),
+  );
   const renderedXLabels = $derived(
     frames.filter((_, index) => index % xLabelStep === 0).map((frame) => frame.label),
   );
@@ -250,13 +271,9 @@
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
-      <div class="cinder-spectrogram__state">
-        {#if loadingContent}{@render loadingContent()}{:else}Loading…{/if}
-      </div>
+      <ChartState kind="loading" message="Loading…" content={loadingContent} />
     {:else if isEmpty}
-      <div class="cinder-spectrogram__state">
-        {#if empty}{@render empty()}{:else}No spectrogram data{/if}
-      </div>
+      <ChartState kind="empty" message="No spectrogram data" content={empty} />
     {/if}
     <svg
       role="img"
@@ -319,26 +336,35 @@
     </svg>
   </div>
   {#if hasDataTable}
-    <table class={dataTableClass(dataTableVisibility)}>
-      <caption>{tableCaption}</caption>
-      <thead>
-        <tr>
-          <th scope="col">Frequency bin</th>
+    <!-- Up to ten frame columns do not fit a phone, so the table scrolls inside its own box rather
+         than widening the page. A visually hidden table has no scroll box to tab to. -->
+    <TableRoot
+      caption={tableCaption}
+      class={classNames(dataTableClass(dataTableVisibility))}
+      scrollable={dataTableVisibility !== 'screen-reader-only'}
+    >
+      <TableHeader>
+        <TableRow>
+          <TableHeaderCell label="Frequency bin">Frequency bin</TableHeaderCell>
           {#each tableFrames as entry (entry.frameIndex)}
-            <th scope="col">{entry.frame.label}</th>
+            <TableHeaderCell label={entry.frame.label} align="right"
+              >{entry.frame.label}</TableHeaderCell
+            >
           {/each}
-        </tr>
-      </thead>
-      <tbody>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {#each tableBinIndices as binIndex (binIndex)}
-          <tr>
-            <th scope="row">{yLabels[binIndex] ?? binIndex}</th>
+          <TableRow>
+            <TableCell as="th">{yLabels[binIndex] ?? binIndex}</TableCell>
             {#each tableFrames as entry (entry.frameIndex)}
-              <td>{formatValue(binValueAt(entry.frameIndex, binIndex))}</td>
+              <TableCell align="right"
+                >{formatValue(binValueAt(entry.frameIndex, binIndex))}</TableCell
+              >
             {/each}
-          </tr>
+          </TableRow>
         {/each}
-      </tbody>
-    </table>
+      </TableBody>
+    </TableRoot>
   {/if}
 </figure>

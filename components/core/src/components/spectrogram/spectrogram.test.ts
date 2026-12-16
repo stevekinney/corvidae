@@ -259,7 +259,7 @@ describe('Spectrogram', () => {
       label: 'No bins',
       frames: [{ label: '0 ms', bins: [] }],
     });
-    expect(container.querySelector('.cinder-spectrogram__state')?.textContent).toContain(
+    expect(container.querySelector('.cinder-chart-state')?.textContent).toContain(
       'No spectrogram data',
     );
     expect(container.querySelectorAll('.cinder-spectrogram__cell').length).toBe(0);
