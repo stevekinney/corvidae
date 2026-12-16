@@ -176,16 +176,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* A long tag wraps onto a second line, and only what runs past two lines is cut. The whole tag
-     is in the chip's `title`: a touch screen has no hover, so a single-line ellipsis alone left the
-     rest unreadable. */
+  /* A long tag wraps onto as many lines as it needs and is never cut: a touch screen has no hover
+     for the `title`, and a tag that cannot be read in full cannot be checked before it is saved. */
   .cinder-tag-input__chip-label {
     min-inline-size: 0;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
     overflow-wrap: anywhere;
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);

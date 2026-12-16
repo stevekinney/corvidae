@@ -1190,7 +1190,7 @@ describe('TagInput remove target, empty list and read-only treatment', () => {
     expect(open.container.querySelector('.cinder-tag-input__count')).toBeNull();
   });
 
-  test('a long chip wraps to two lines and keeps the whole tag in its title', async () => {
+  test('a long chip wraps in full, never clamped, and keeps the whole tag in its title', async () => {
     const long = 'x'.repeat(120);
     const { container } = render(TagInput, { value: [long] });
     expect(container.querySelector('.cinder-tag-input__chip-label')?.getAttribute('title')).toBe(
@@ -1198,7 +1198,8 @@ describe('TagInput remove target, empty list and read-only treatment', () => {
     );
     const css = await Bun.file(new URL('./tag-input.css', import.meta.url)).text();
     const label = declarationsFor(css, '.cinder-tag-input__chip-label');
-    expect(label.get('-webkit-line-clamp')).toBe('2');
+    expect(label.get('-webkit-line-clamp')).toBeUndefined();
+    expect(label.get('overflow')).toBeUndefined();
     expect(label.get('overflow-wrap')).toBe('anywhere');
     expect(label.get('white-space')).toBeUndefined();
   });
