@@ -25,7 +25,7 @@ import {
 
 import type { ExportReadiness } from './theme-check-types.ts';
 import type { ThemePreviewContext, ThemePreviewProperty } from './theme-preview-message.ts';
-import { DEFAULT_THEME_PREVIEW_SCENE_ID, themePreviewSceneById } from './theme-preview-scenes.ts';
+import { EVERYTHING_PREVIEW_ID, resolvePreviewSelection } from './theme-preview-selection.ts';
 import type { SaveIndicator } from './theme-save-status.ts';
 
 type PreviewPhase = 'loading' | 'ready' | 'error';
@@ -59,7 +59,15 @@ export class ThemeWorkbenchState {
    * requested context so a second change builds on the first instead of undoing it.
    */
   pendingContext = $state.raw<ThemePreviewContext | null>(null);
-  sceneId = $state(DEFAULT_THEME_PREVIEW_SCENE_ID);
+  /** What the preview shows: Everything, a scene or one component (`theme-preview-selection.ts`). */
+  sceneId = $state(EVERYTHING_PREVIEW_ID);
+  /** How many places in the preview the latest edit changed, as the frame measured it. */
+  changeReport = $state.raw<{ revision: number; places: number } | null>(null);
+  /**
+   * The revision the builder opened on, once the stored draft has rendered. Loading is not an
+   * edit, so only revisions after it are reported as changes.
+   */
+  openedRevision = $state<number | null>(null);
   /** The latest revision requested of the preview; it only ever grows. */
   revision = $state(0);
   /** The committed variable map the preview renders. */
@@ -145,9 +153,12 @@ export class ThemeWorkbenchState {
     return origin;
   }
 
-  /** A scene change asks the preview for a new revision and leaves the selected token alone. */
+  /**
+   * A preview change (Everything, a scene, a component) asks the preview for a new revision and
+   * leaves the selected token alone.
+   */
   selectScene(sceneId: string): void {
-    if (themePreviewSceneById(sceneId) === undefined || sceneId === this.sceneId) return;
+    if (resolvePreviewSelection(sceneId) === undefined || sceneId === this.sceneId) return;
     this.sceneId = sceneId;
     this.revision += 1;
   }
@@ -245,8 +256,11 @@ export class ThemeWorkbenchState {
     this.preview = { phase: 'loading', appliedRevision: null, error: null };
   }
 
-  noteApplied(revision: number): void {
+  noteApplied(revision: number, changedPlaces: number | null = null): void {
     this.preview = { phase: 'ready', appliedRevision: revision, error: null };
+    // A measured edit replaces the last report; an unmeasured revision (a new view, a light and
+    // dark switch) clears it, since the count it gave was for another view.
+    this.changeReport = changedPlaces === null ? null : { revision, places: changedPlaces };
   }
 
   /** A rejection keeps the last-valid preview and names the error. */

@@ -10,7 +10,14 @@
    * revision and nothing else; it never touches the selected token. The section carries the
    * latest revision and whether the frame has applied it, for anything that waits on the frame.
    */
-  import { Button, Callout, Segment, SegmentedControl, Select } from '@lostgradient/cinder';
+  import {
+    Button,
+    Callout,
+    Combobox,
+    Segment,
+    SegmentedControl,
+    Select,
+  } from '@lostgradient/cinder';
   import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import Minimize2 from '@lucide/svelte/icons/minimize-2';
   import { onMount, untrack } from 'svelte';
@@ -21,12 +28,7 @@
     type ThemePreviewColorMode,
     type ThemePreviewMotion,
   } from './theme-preview-message.ts';
-  import {
-    THEME_PREVIEW_CATEGORIES,
-    themePreviewSceneById,
-    themePreviewScenesInCategory,
-    type ThemePreviewCategory,
-  } from './theme-preview-scenes.ts';
+  import { EVERYTHING_PREVIEW_ID, previewOptions } from './theme-preview-selection.ts';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
@@ -59,11 +61,19 @@
     label: MOTION_LABELS[value],
   }));
 
-  const scene = $derived(themePreviewSceneById(workbench.sceneId));
-  const category = $derived(scene?.category ?? 'Components');
-  const scenes = $derived(themePreviewScenesInCategory(category));
-  const categoryOptions = THEME_PREVIEW_CATEGORIES.map((value) => ({ value, label: value }));
-  const sceneOptions = $derived(scenes.map((entry) => ({ value: entry.id, label: entry.title })));
+  // Everything, then the scenes the checks use, then every component that has examples.
+  const showOptions = previewOptions();
+
+  /** What the latest edit changed in the view, once the frame has drawn that very revision. */
+  const report = $derived(
+    workbench.changeReport !== null &&
+      workbench.changeReport.revision === workbench.revision &&
+      workbench.openedRevision !== null &&
+      workbench.changeReport.revision > workbench.openedRevision
+      ? workbench.changeReport
+      : null,
+  );
+  const placesText = (count: number): string => `${count} ${count === 1 ? 'place' : 'places'}`;
   // The initial scene is part of the frame URL; later changes arrive as messages, so the
   // frame is never reloaded by a scene change.
   const initialSrc = untrack(
@@ -78,7 +88,7 @@
       workbench.noteFrameLoading();
       sendCurrentState();
     },
-    onApplied: (message) => workbench.noteApplied(message.revision),
+    onApplied: (message) => workbench.noteApplied(message.revision, message.changedPlaces),
     onRejected: (message) =>
       workbench.noteRejected({ code: message.code, message: message.detail }),
   });
@@ -105,11 +115,6 @@
     untrack(sendCurrentState);
   });
 
-  function selectCategory(next: ThemePreviewCategory): void {
-    const first = themePreviewScenesInCategory(next)[0];
-    if (first !== undefined) workbench.selectScene(first.id);
-  }
-
   function setColorMode(colorMode: ThemePreviewColorMode): void {
     workbench.setContext({ colorMode, motion: workbench.requestedContext.motion });
   }
@@ -128,6 +133,20 @@
     <p class="preview__stale" data-testid="stale-preview" role="status">
       {short ? 'Not applied yet' : 'Not applied yet. Press Enter or Apply to see your value here.'}
     </p>
+  {:else if report !== null}
+    <p class="preview__stale" data-testid="change-report" data-places={report.places} role="status">
+      {#if report.places > 0}
+        {short
+          ? `Changed ${placesText(report.places)}`
+          : `Changed ${placesText(report.places)} in the preview, outlined for a moment.`}
+      {:else}
+        {short
+          ? 'Not shown in this view'
+          : workbench.sceneId === EVERYTHING_PREVIEW_ID
+            ? 'This change does not show in Everything. Choose a component under Show to see it.'
+            : 'This change does not show here. Choose Everything or another component under Show.'}
+      {/if}
+    </p>
   {/if}
 {/snippet}
 
@@ -142,24 +161,20 @@
 >
   <div class="preview__bar">
     <h2 id="preview-heading" class="sr-only">Preview</h2>
-    <div class="preview__field">
-      <Select
-        id="theme-builder-preview-category"
-        label="Preview category"
-        size="sm"
-        options={categoryOptions}
-        value={category}
-        onchange={(event) => selectCategory(event.currentTarget.value as ThemePreviewCategory)}
-      />
-    </div>
     <div class="preview__field preview__field--wide">
-      <Select
-        id="theme-builder-preview-scene"
-        label="Example"
+      <Combobox
+        id="theme-builder-preview-show"
+        label="Show"
+        presentation="picker"
         size="sm"
-        options={sceneOptions}
+        placeholder="Everything"
+        searchPlaceholder="Search components"
+        options={showOptions}
+        maxVisibleOptions={showOptions.length}
+        groupCountVisible={false}
+        noMatchLabel={(query) => `No component matches “${query}”.`}
         value={workbench.sceneId}
-        onchange={(event) => workbench.selectScene(event.currentTarget.value)}
+        onValueChange={(next) => workbench.selectScene(next)}
       />
     </div>
     <div class="preview__context" role="group" aria-label="Preview context">

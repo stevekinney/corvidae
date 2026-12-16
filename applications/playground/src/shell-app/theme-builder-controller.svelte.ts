@@ -95,6 +95,7 @@ export class ThemeBuilderController extends ThemeBuilderCore {
     this.syncStatus();
     this.ready = true;
     await this.render();
+    this.workbench.openedRevision = this.workbench.revision;
     if (!this.stopped) this.announcement = 'Theme builder';
   }
 

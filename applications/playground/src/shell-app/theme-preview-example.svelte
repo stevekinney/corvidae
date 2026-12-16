@@ -1,0 +1,57 @@
+<script lang="ts">
+  /*
+   * One Cinder example in the preview frame, loaded on first show through the examples module.
+   * An example that fails to load or throws while rendering is replaced by one line naming it,
+   * so one broken example never blanks the rest of the preview.
+   */
+  import { loadPreviewExample } from './theme-preview-examples.ts';
+
+  type Props = {
+    /** `<component>/<scenario>`. */
+    id: string;
+    /** Prefix for the ids the example mounts, unique on the page. */
+    prefix: string;
+    /** Show the example's own title above it, as a component's list of examples does. */
+    titled?: boolean;
+  };
+  let { id, prefix, titled = false }: Props = $props();
+
+  const loading = $derived(loadPreviewExample(id));
+</script>
+
+<div class="example" data-example={id}>
+  {#await loading then loaded}
+    {@const Example = loaded.component}
+    {#if titled}
+      <h2 class="example__title">{loaded.title ?? id}</h2>
+    {/if}
+    <svelte:boundary>
+      <Example mountIdPrefix={prefix} />
+      {#snippet failed()}
+        <p class="example__problem" role="alert">The {id} example could not be shown.</p>
+      {/snippet}
+    </svelte:boundary>
+  {:catch}
+    <p class="example__problem" role="alert">The {id} example could not be loaded.</p>
+  {/await}
+</div>
+
+<style>
+  .example {
+    display: grid;
+    gap: var(--cinder-space-2);
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .example__title {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-text-muted);
+  }
+  .example__problem {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-status-danger-text);
+  }
+</style>

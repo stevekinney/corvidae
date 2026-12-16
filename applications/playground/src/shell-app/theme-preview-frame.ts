@@ -9,10 +9,12 @@
  */
 
 import { ThemePreviewApplier } from './theme-preview-applier.ts';
+import { ChangeMarks, measureChange } from './theme-preview-change-marks.ts';
 import {
   createAppliedMessage,
   createReadyMessage,
   createRejectedMessage,
+  sameThemePreviewContext,
   THEME_PREVIEW_MESSAGE_TYPES,
   validateParentMessage,
   type ThemePreviewContext,
@@ -45,8 +47,10 @@ function revisionOf(data: unknown): number | null {
 export function startThemePreviewFrame(options: ThemePreviewFrameOptions): ThemePreviewFrame {
   const { window: frameWindow } = options;
   const applier = new ThemePreviewApplier(frameWindow.document);
+  const marks = new ChangeMarks(frameWindow.document);
   let lastRevision = -1;
   let context: ThemePreviewContext | null = null;
+  let lastSceneId: string | null = null;
   const parent = frameWindow.parent === frameWindow ? null : frameWindow.parent;
   const origin = frameWindow.location.origin;
 
@@ -73,13 +77,34 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
       return;
     }
     const message = result.message;
-    if (message.type === THEME_PREVIEW_MESSAGE_TYPES.apply) {
-      applier.apply(message.context, message.properties);
+    const apply = (): void => {
+      if (message.type === THEME_PREVIEW_MESSAGE_TYPES.apply) {
+        applier.apply(message.context, message.properties);
+      } else {
+        applier.reset(message.context);
+      }
+    };
+    // Only an edit is measured: the same view in the same context, with new values. A first
+    // message, a new view or a light and dark switch changes everything, and says nothing about
+    // what one token does.
+    const stage = frameWindow.document.querySelector('main.stage');
+    const measurable =
+      stage !== null &&
+      context !== null &&
+      lastSceneId === message.sceneId &&
+      sameThemePreviewContext(context, message.context);
+    let changedPlaces: number | null = null;
+    if (measurable) {
+      const changed = measureChange(stage, apply);
+      changedPlaces = changed.length;
+      marks.show(changed, message.context.motion !== 'default');
     } else {
-      applier.reset(message.context);
+      marks.clear();
+      apply();
     }
     lastRevision = message.revision;
     context = message.context;
+    lastSceneId = message.sceneId;
     options.onScene(message.sceneId);
     post(
       createAppliedMessage({
@@ -87,6 +112,7 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
         context: message.context,
         sceneId: message.sceneId,
         propertyCount: applier.appliedNames().length,
+        changedPlaces,
       }),
     );
   };
@@ -98,6 +124,9 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     applier,
     lastRevision: () => lastRevision,
     context: () => context,
-    dispose: () => frameWindow.removeEventListener('message', onMessage),
+    dispose: () => {
+      frameWindow.removeEventListener('message', onMessage);
+      marks.clear();
+    },
   };
 }
