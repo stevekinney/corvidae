@@ -39,7 +39,9 @@
   ];
 </script>
 
-<div style="display: flex; flex-direction: column; gap: 1rem; max-width: 32rem;">
+<div
+  style="display: flex; flex-direction: column; gap: 1rem; align-items: flex-start; max-width: 32rem;"
+>
   <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
     <Select id={placementId} bind:value={placement} options={placementOptions} label="Placement" />
     <Select id={sizeId} bind:value={size} options={sizeOptions} label="Size" />
