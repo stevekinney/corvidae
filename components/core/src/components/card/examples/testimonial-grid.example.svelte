@@ -34,7 +34,7 @@
     <div style="display: grid; gap: var(--cinder-space-6);">
       <header style="display: grid; gap: var(--cinder-space-2); max-inline-size: 60ch;">
         <h2 style="margin: 0; font-size: var(--cinder-text-3xl);">Loved by product teams</h2>
-        <p style="margin: 0; color: var(--cinder-text-muted);">
+        <p style="margin: 0; color: var(--cinder-text-muted); text-wrap: balance;">
           From startups to large orgs, teams use Cinder to deliver consistent interfaces quickly.
         </p>
       </header>
