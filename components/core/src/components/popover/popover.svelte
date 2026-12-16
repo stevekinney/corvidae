@@ -149,7 +149,7 @@
   // that same render, one tick before `exitState` ever gets a chance to
   // start closing. Falling back whenever `anchorElement` is null (open,
   // closing, or otherwise) is what actually closes that race.
-  let lastAnchorElement: HTMLElement | null = null;
+  let lastAnchorElement = $state<HTMLElement | null>(null);
   $effect(() => {
     // Read `open` explicitly so this effect re-runs on every new open
     // session, not only when `anchorElement`'s VALUE actually changes.
@@ -214,7 +214,7 @@
   // now-absent) anchor to find that boundary — without this snapshot the
   // portal scope would fall through to `document.body`, and the enclosing
   // top-layer surface would then paint above the still-exiting Popover.
-  let lastResolvedPortalTarget: HTMLElement | null = null;
+  let lastResolvedPortalTarget = $state<HTMLElement | null>(null);
   $effect(() => {
     // Same re-arming reason as `lastAnchorElement`'s effect above: read
     // `open` explicitly so a reopen with the SAME anchor (whose value
@@ -398,7 +398,7 @@
   // covers this: a genuine fresh recompute (open, resize, anchor change)
   // overwrites it again within the same reactive flush, so there's no
   // meaningful staleness window outside this transient invalidation gap.
-  let lastPositionStyle = '';
+  let lastPositionStyle = $state('');
   $effect(() => {
     if (anchoredOverlay.positionStyle) {
       lastPositionStyle = anchoredOverlay.positionStyle;

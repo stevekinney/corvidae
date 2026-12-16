@@ -1,12 +1,10 @@
 import { plugin } from 'bun';
-import { beforeAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 import * as svelteCompiler from 'svelte/compiler';
 
-import {
-  compileSvelteComponentForBun,
-  compileSvelteRuneModuleForBun,
-  sveltePlugin,
-} from './svelte-plugin.ts';
+import { throwingRejectionOf } from './helpers/promise-outcome.ts';
+import { sveltePlugin, type SvelteCompilerPluginOptions } from './svelte-plugin.ts';
+import { createTemporaryDirectory, removeTemporaryPath } from './temporary-path.ts';
 
 // A pass-through spy on the compiler's `parse`, so a test can count how many times the
 // plugin parses a component beyond the parse `compile` performs internally. The real
@@ -23,52 +21,129 @@ mock.module('svelte/compiler', () => ({
   },
 }));
 
+const fixtureDirectory = `${import.meta.dir}/fixtures`;
+const temporaryDirectory = createTemporaryDirectory('svelte-plugin-test');
+
+type LoadHandler = (input: { path: string }) => Promise<{ contents: string; loader: string }>;
+
+/** Registers the plugin on a stub builder and returns the loader for `path`. */
+function loaderFor(options: SvelteCompilerPluginOptions, path: string): LoadHandler {
+  const handlers: { filter: RegExp; handler: LoadHandler }[] = [];
+  sveltePlugin(options).setup({
+    config: { target: 'bun' },
+    onLoad(constraints: { filter: RegExp }, handler: LoadHandler) {
+      handlers.push({ filter: constraints.filter, handler });
+    },
+    onResolve() {},
+  } as unknown as Parameters<ReturnType<typeof sveltePlugin>['setup']>[0]);
+  const match = handlers.find(({ filter }) => filter.test(path));
+  if (match === undefined) throw new Error(`no loader registered for ${path}`);
+  return match.handler;
+}
+
+async function writeSource(name: string, source: string): Promise<string> {
+  const path = `${temporaryDirectory}/${name}`;
+  await Bun.write(path, source);
+  return path;
+}
+
 beforeAll(async () => {
   await plugin(sveltePlugin({ generate: 'client' }));
 });
 
+afterAll(() => {
+  removeTemporaryPath(temporaryDirectory);
+});
+
 describe('sveltePlugin', () => {
-  test('does not parse a component a second time when no style-block policy is configured', () => {
-    const source = '<p>Library component</p><style>p { color: red; }</style>';
-    const options = { generate: 'server', injectCss: false } as const;
+  test('does not parse a component a second time when no style-block policy is configured', async () => {
+    const path = await writeSource(
+      'library.svelte',
+      '<p>Library component</p><style>p { color: red; }</style>',
+    );
 
     parseCallCount = 0;
-    compileSvelteComponentForBun(source, 'library.svelte', options, {});
+    await loaderFor({ generate: 'server' }, path)({ path });
 
     expect(parseCallCount).toBe(0);
   });
 
-  test('still parses to enforce the style-block policy when one is configured', () => {
-    const source = '<p>Fixture</p><style>p { color: red; }</style>';
-    const options = { generate: 'server', injectCss: false } as const;
+  test('still parses to enforce the style-block policy when one is configured', async () => {
+    const path = await writeSource(
+      'fixture.svelte',
+      '<p>Fixture</p><style>p { color: red; }</style>',
+    );
 
     parseCallCount = 0;
-    expect(() =>
-      compileSvelteComponentForBun(source, 'fixture.svelte', options, {
-        allowStyleBlock: () => false,
-      }),
-    ).toThrow('<style> block in fixture.svelte is not allowed');
+    expect(
+      await throwingRejectionOf(
+        loaderFor({ generate: 'server', allowStyleBlock: () => false }, path)({ path }),
+      ),
+    ).toThrow('<style> block in');
     expect(parseCallCount).toBe(1);
   });
 
-  test('explicit build mode controls component diagnostics independently of the host process', () => {
-    const source = '<p>Browser fixture</p>';
-    const options = { generate: 'client', injectCss: true } as const;
-    const development = compileSvelteComponentForBun(source, 'fixture.svelte', options, {}, true);
-    const production = compileSvelteComponentForBun(source, 'fixture.svelte', options, {}, false);
+  test('does not parse a component that cannot hold a style block, even with a policy', async () => {
+    const path = await writeSource('plain.svelte', '<p>No styles</p>');
+
+    parseCallCount = 0;
+    await loaderFor({ generate: 'server', allowStyleBlock: () => false }, path)({ path });
+
+    expect(parseCallCount).toBe(0);
+  });
+
+  test('explicit build mode controls component diagnostics independently of the host process', async () => {
+    const path = `${fixtureDirectory}/svelte-plugin-component.svelte`;
+    const development = await loaderFor({ generate: 'client', development: true }, path)({ path });
+    const production = await loaderFor({ generate: 'client', development: false }, path)({ path });
 
     expect(development.contents).toContain('check_target');
     expect(production.contents).not.toContain('check_target');
     expect(production.contents).not.toContain('mark_module_start');
   });
 
-  test('explicit build mode also controls rune-module diagnostics', () => {
-    const source = 'export class Counter { count = $state(0); }';
-    const development = compileSvelteRuneModuleForBun(source, 'counter.svelte.ts', 'client', true);
-    const production = compileSvelteRuneModuleForBun(source, 'counter.svelte.ts', 'client', false);
+  test('explicit build mode also controls rune-module diagnostics', async () => {
+    const path = await writeSource(
+      'counter.svelte.ts',
+      'export class Counter { count = $state(0); }',
+    );
+    const development = await loaderFor({ generate: 'client', development: true }, path)({ path });
+    const production = await loaderFor({ generate: 'client', development: false }, path)({ path });
 
     expect(development.contents).toContain('$.tag');
     expect(production.contents).not.toContain('$.tag');
+  });
+
+  test('injects styles into the script only when asked to', async () => {
+    const path = await writeSource(
+      'styled.svelte',
+      '<p>Styled</p><style>p { color: tomato; }</style>',
+    );
+    const injected = await loaderFor({ generate: 'client', injectCss: true }, path)({ path });
+    const omitted = await loaderFor({ generate: 'client' }, path)({ path });
+
+    expect(injected.contents).toContain('tomato');
+    expect(omitted.contents).not.toContain('tomato');
+  });
+
+  test('passes the compiled filename the caller chose', async () => {
+    const path = await writeSource('renamed.svelte', '<p>Renamed</p>');
+    const result = await loaderFor(
+      { generate: 'client', development: true, filename: () => '/published/renamed.svelte' },
+      path,
+    )({ path });
+
+    expect(result.contents).toContain('/published/renamed.svelte');
+  });
+
+  test('transforms server component output and leaves client output alone', async () => {
+    const path = await writeSource('transformed.svelte', '<p>Transformed</p>');
+    const transformServerOutput = ({ code }: { code: string }) => `${code}\n/* server-marker */`;
+    const server = await loaderFor({ generate: 'server', transformServerOutput }, path)({ path });
+    const client = await loaderFor({ generate: 'client', transformServerOutput }, path)({ path });
+
+    expect(server.contents).toContain('server-marker');
+    expect(client.contents).not.toContain('server-marker');
   });
 
   test('executes a real Svelte component through Bun dynamic import', async () => {
@@ -86,13 +161,8 @@ describe('sveltePlugin', () => {
   });
 
   test('compiles a real Svelte component for server output', async () => {
-    const fixturePath = `${import.meta.dir}/fixtures/svelte-plugin-component.svelte`;
-    const result = compileSvelteComponentForBun(
-      await Bun.file(fixturePath).text(),
-      fixturePath,
-      { generate: 'server', injectCss: false },
-      {},
-    );
+    const path = `${fixtureDirectory}/svelte-plugin-component.svelte`;
+    const result = await loaderFor({ generate: 'server' }, path)({ path });
 
     expect(result.loader).toBe('js');
     expect(result.contents).toContain('export default');

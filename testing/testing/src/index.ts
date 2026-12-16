@@ -1,3 +1,4 @@
+export * from './authored-style-block.ts';
 export { buildBrowser } from './build-browser.ts';
 export * from './design-review-geometry-probe.ts';
 export * from './design-review-geometry.ts';
