@@ -5,7 +5,14 @@
 </script>
 
 <script lang="ts">
-  import { ApprovalCard, Banner, Button, PageHeader, StaleRegion } from '@lostgradient/cinder';
+  import {
+    ApprovalCard,
+    Banner,
+    Button,
+    PageHeader,
+    StaleRegion,
+    StatusDot,
+  } from '@lostgradient/cinder';
 
   const loadedAt = new Date(Date.now() - 120_000);
   const card = {
@@ -34,7 +41,7 @@
     consequence="Start run is off until you’re back."
   />
   <StaleRegion reason="Off until you’re back.">
-    <div style="inline-size: 100%">
+    <div style="inline-size: 100%; display: grid; gap: var(--cinder-space-4)">
       <PageHeader
         headingLevel={2}
         title="Runs"
@@ -49,9 +56,15 @@
       <ul
         style="margin: 0; padding: 0; list-style: none; display: grid; gap: var(--cinder-space-2)"
       >
-        <li>Waiting on you, Refund order 4471, 10:42 AM</li>
-        <li>Done, Refund order 4472, 10:30 AM</li>
-        <li>Waiting on you, Ship the release notes fix, 9:46 AM</li>
+        <li style="display: flex; align-items: baseline; gap: var(--cinder-space-3)">
+          <StatusDot word="Waiting on you" /><span>Refund order 4471, 10:42 AM</span>
+        </li>
+        <li style="display: flex; align-items: baseline; gap: var(--cinder-space-3)">
+          <StatusDot word="Done" /><span>Refund order 4472, 10:30 AM</span>
+        </li>
+        <li style="display: flex; align-items: baseline; gap: var(--cinder-space-3)">
+          <StatusDot word="Waiting on you" /><span>Ship the release notes fix, 9:46 AM</span>
+        </li>
       </ul>
       <ApprovalCard {...card} onResolve={() => {}} />
     </div>
