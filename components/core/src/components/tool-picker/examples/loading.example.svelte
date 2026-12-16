@@ -10,6 +10,6 @@
   let open = $state(false);
 </script>
 
-<Button variant="secondary" onclick={() => (open = true)}>Add tools and skills</Button>
+<Button variant="secondary" onclick={() => (open = true)}>Add tools while loading</Button>
 
 <ToolPicker bind:open items={[]} loading />
