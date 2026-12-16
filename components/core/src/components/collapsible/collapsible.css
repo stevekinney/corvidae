@@ -40,7 +40,8 @@
       position: relative;
     }
 
-    .cinder-collapsible > .cinder-collapsible__trigger::after {
+    /* `::before` carries the touch area; `::after` is kept for the flat trigger's focus ring. */
+    .cinder-collapsible > .cinder-collapsible__trigger::before {
       content: '';
       position: absolute;
       inset-inline: 0;
@@ -160,18 +161,44 @@
     border-radius: 0;
   }
 
-  /* Below 640px of its own width the focus ring is drawn around the trigger, so the label has room inside it: the
-   * trigger is padded in and pulled back out, and its words stay on the surrounding text edge. */
+  /* Below 640px of its own width the focus ring is drawn a step outside the trigger, so the label
+   * has room inside it while its words stay on the surrounding text edge. The ring is a layer
+   * drawn only while focused: the trigger's own box stays inside the Collapsible, so at rest
+   * nothing reaches past its container (a padded box pulled out by negative margins did). */
   .cinder-collapsible[data-cinder-variant='flat'] {
     container-type: inline-size;
   }
 
   @container (width < 640px) {
     .cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger {
-      margin-inline: calc(-1 * var(--cinder-space-2));
-      padding-inline: var(--cinder-space-2);
-      inline-size: calc(100% + 2 * var(--cinder-space-2));
+      position: relative;
+    }
+
+    .cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger:focus-visible {
+      box-shadow: none;
+    }
+
+    .cinder-collapsible[data-cinder-variant='flat']
+      > .cinder-collapsible__trigger:focus-visible::after {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline: calc(-1 * var(--cinder-space-2));
       border-radius: var(--cinder-radius-sm);
+      box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+      pointer-events: none;
+    }
+
+    @media (forced-colors: active) {
+      .cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger:focus-visible {
+        outline-color: transparent;
+      }
+
+      .cinder-collapsible[data-cinder-variant='flat']
+        > .cinder-collapsible__trigger:focus-visible::after {
+        outline: var(--cinder-ring-width) solid ButtonText;
+        outline-offset: calc(var(--cinder-ring-width) * -1);
+      }
     }
   }
 
