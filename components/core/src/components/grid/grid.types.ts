@@ -12,7 +12,10 @@ export type GridProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
    * Numeric values render as `repeat(<columns>, minmax(0, 1fr))`.
    */
   columns?: GridColumns | undefined;
-  /** Uniform row and column gap. */
+  /**
+   * Row and column gap. One value sets both; two values, as in the CSS `gap` shorthand, set the
+   * row gap and then the column gap, such as `"var(--cinder-space-4) var(--cinder-space-8)"`.
+   */
   gap?: string | undefined;
   /** Row gap override. Wins over `gap` for rows. */
   rowGap?: string | undefined;
