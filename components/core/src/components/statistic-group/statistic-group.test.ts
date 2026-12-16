@@ -79,6 +79,13 @@ describe('StatisticGroup', () => {
     expect(css).toContain("@import '../statistic/statistic.css';");
   });
 
+  test('the attention dot follows the label words so every label shares one left edge', async () => {
+    const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
+    const block =
+      css.match(/\.cinder-statistic-group \.cinder-statistic__attention\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(block).toContain('order: 1');
+  });
+
   test('cards use a full-strength outer border', async () => {
     const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
     const cardsBlock =

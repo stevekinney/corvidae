@@ -154,3 +154,22 @@ describe('DiffStatistics', () => {
     }
   });
 });
+
+describe('DiffStatistics compact variant', () => {
+  test('a compact figure carries what it counts as a title, since it draws no word', () => {
+    const { container } = render(DiffStatistics, {
+      props: { added: 12, removed: 1, modified: 0, variant: 'compact' },
+    });
+    const titles = [...container.querySelectorAll('.cinder-diff-statistics__stat')].map((stat) =>
+      stat.getAttribute('title'),
+    );
+    expect(titles).toEqual(['12 lines added', '1 line removed', '0 lines modified']);
+  });
+
+  test('the default variant spells the word, so it adds no title', () => {
+    const { container } = render(DiffStatistics, {
+      props: { added: 12, removed: 1, modified: 0 },
+    });
+    expect(container.querySelector('.cinder-diff-statistics__stat[title]')).toBeNull();
+  });
+});
