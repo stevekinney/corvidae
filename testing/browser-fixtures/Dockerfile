@@ -32,29 +32,6 @@ RUN test -n "${BUN_VERSION}" \
     && ln -sf /root/.bun/bin/bun /usr/local/bin/bun \
     && ln -sf /root/.bun/bin/bun /usr/local/bin/bunx
 
-# The image resolves `system-ui` and `sans-serif` to WenQuanYi Zen Hei, a CJK face with no
-# bold, so every semibold or bold element rendered regular weight (COR-3172). Prefer Liberation
-# Sans, already installed with its Bold face, and keep WenQuanYi as the later fallback so CJK
-# glyphs still render.
-RUN printf '%s\n' \
-    '<?xml version="1.0"?>' \
-    '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">' \
-    '<fontconfig>' \
-    '  <match target="pattern">' \
-    '    <test name="family" qual="any"><string>system-ui</string></test>' \
-    '    <edit name="family" mode="prepend" binding="same"><string>Liberation Sans</string></edit>' \
-    '  </match>' \
-    '  <match target="pattern">' \
-    '    <test name="family" qual="any"><string>sans-serif</string></test>' \
-    '    <edit name="family" mode="prepend" binding="same"><string>Liberation Sans</string></edit>' \
-    '  </match>' \
-    '</fontconfig>' > /etc/fonts/local.conf \
-    && fc-cache -f \
-    && for pattern in system-ui 'system-ui:weight=600' sans-serif 'sans-serif:bold'; do \
-         fc-match "$pattern" | grep -q '^LiberationSans-' \
-         || { echo "fc-match $pattern does not resolve to Liberation Sans" >&2; exit 1; }; \
-       done
-
 WORKDIR /work
 
 ENTRYPOINT ["/bin/bash", "-lc"]
