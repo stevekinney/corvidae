@@ -18,8 +18,10 @@
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-1);
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-medium);
+    /* The question, so it is never smaller or lighter than its answers: the same sm semibold a
+       RadioGroup's legend draws. */
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
     padding: 0;
     margin: 0 0 var(--cinder-space-1) 0;
