@@ -1613,7 +1613,16 @@
     /* The card hugs its text up to the message cap. A fixed cap-wide card sat wider than the prose
      * measure inside it, which left a dead strip along its inline end. */
     inline-size: fit-content;
-    max-inline-size: min(100%, var(--cinder-chat-message-max-width, 48rem));
+    /* The prose measure caps the card itself, not only the paragraph inside it, so the card never
+     * runs wider than the text it holds: its box is the measure plus its own padding and border. */
+    max-inline-size: min(
+      100%,
+      var(--cinder-chat-message-max-width, 48rem),
+      calc(
+        var(--cinder-content-width-prose, 65ch) + var(--cinder-space-3) * 2 +
+          var(--cinder-border-width, 1px) * 2
+      )
+    );
     align-self: flex-start;
     background: var(--cinder-surface);
     border: 1px solid var(--cinder-border);

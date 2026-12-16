@@ -1,8 +1,11 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   .cinder-command-menu.chat-composer-popover {
-    min-inline-size: min(24rem, calc(100vw - var(--cinder-space-4)));
-    max-inline-size: min(36rem, calc(100vw - var(--cinder-space-4)));
+    /* The list never runs wider than the composer it opens from: at a phone's width the composer
+     * sits a page gutter inside each edge, so the list keeps 3rem clear of the viewport instead of
+     * 1rem, which let it overhang the composer by 24px. */
+    min-inline-size: min(20rem, calc(100vw - var(--cinder-space-12)));
+    max-inline-size: min(36rem, calc(100vw - var(--cinder-space-12)));
   }
 
   .chat-composer-popover__group-label {

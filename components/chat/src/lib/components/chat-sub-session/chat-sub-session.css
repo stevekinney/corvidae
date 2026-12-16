@@ -19,8 +19,18 @@
     --_cinder-chat-text-lg: clamp(1rem, calc(var(--cinder-chat-font-size) + 0.125rem), 1.25rem);
     position: relative;
     font-size: var(--_cinder-chat-text-base, 0.8125rem);
-    border-inline-start: 2px solid var(--cinder-border-muted);
+    /* The control edge, not the muted one: the muted hairline vanished on dark surfaces, and the
+     * rule is the only thing that says this transcript is nested. */
+    border-inline-start: 2px solid var(--cinder-border-control);
     background: var(--cinder-surface-inset);
+  }
+
+  .chat-sub-session-heading {
+    margin: 0;
+    padding: var(--cinder-space-2) var(--cinder-space-3) 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--_cinder-chat-text-xs, var(--cinder-text-xs));
+    font-weight: var(--cinder-font-semibold);
   }
 
   /* The scroller is the focusable viewport itself and the section clips nothing, so the viewport's

@@ -90,7 +90,7 @@
   >
   {#if conversation.unreadCount > 0}
     <span class="cinder-chat-conversation-list__badge" aria-hidden="true">
-      {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
+      {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount} new
     </span>
     <span class="cinder-sr-only">, {unreadMessageLabel(conversation.unreadCount)}</span>
   {/if}

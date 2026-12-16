@@ -74,14 +74,13 @@ describe('ChatInput layout CSS', () => {
     expect(chatInputSource).not.toContain('ProseMirror');
   });
 
-  test('keeps the attachment strip one content-sized row that scrolls sideways', async () => {
+  test('keeps the attachment strip a content-sized row that wraps and never clips a chip', async () => {
     const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
     expect(chatInputSource).not.toContain('data-expanded');
     const base = cssBlocks(chatInputSource, '.chat-input-attachments {')[0] ?? '';
-    expectDeclaration(base, 'flex-flow', 'row nowrap');
-    expectDeclaration(base, 'overflow-x', 'auto');
+    expectDeclaration(base, 'flex-flow', 'row wrap');
     expect(base).not.toContain('max-block-size');
-    expect(base).not.toContain('overflow-y');
+    expect(base).not.toContain('overflow');
   });
 
   test('moves the notice bar actions to a row of their own instead of clipping its words under them', async () => {

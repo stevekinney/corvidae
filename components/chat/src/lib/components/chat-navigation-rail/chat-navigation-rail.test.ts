@@ -162,7 +162,9 @@ describe('chat navigation rail mechanics', () => {
     expect(stylesheet).toContain(':has(+ .chat-navigation-rail-row[data-scrub-target])');
     expect(stylesheet).toContain(':has(~ .chat-navigation-rail-row[data-scrub-target])');
     expect(stylesheet).toContain('prefers-reduced-motion');
-    expect(stylesheet).toContain('font-size: var(--cinder-text-2xs)');
+    // The numeral reads at body size, never the 11px caption size (round three).
+    expect(stylesheet).toContain('font-size: var(--cinder-text-sm)');
+    expect(stylesheet).not.toContain('--cinder-text-2xs');
     expect(stylesheet).not.toContain('--cinder-text-3xs');
     expect(source).toContain('setPointerCapture');
     expect(source).toContain(

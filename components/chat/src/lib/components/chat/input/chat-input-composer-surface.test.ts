@@ -277,24 +277,19 @@ describe('the controls snippet is told when the composer is narrow', () => {
     expect(source).not.toMatch(/\.chat-input-footer :global\(\.cinder-button\)\s*\{/);
   });
 
-  test('the attachment strip is one row that scrolls sideways, with no scrollbar, count or second row (C#4)', async () => {
+  test('the attachment strip wraps its chips instead of scrolling or clipping them (round three)', async () => {
     const source = await Bun.file(new URL('./chat-input.svelte', import.meta.url)).text();
     const strip = source.match(/\.chat-input-attachments\s*\{[^}]*\}/)?.[0];
-    expect(strip).toMatch(/flex-flow: row nowrap;/);
-    expect(strip).toMatch(/overflow-x: auto;/);
-    expect(strip).toMatch(/scrollbar-width: none;/);
+    expect(strip).toMatch(/flex-flow: row wrap;/);
+    expect(strip).not.toMatch(/overflow/);
+    expect(strip).not.toMatch(/scrollbar-width/);
     expect(source).not.toContain('mask-image');
-    // Nothing counts, caps or reveals the files: a chip cut by the edge is the only sign of more.
+    // Nothing counts, caps or reveals the files: every chip is on screen.
     expect(source).not.toContain('chat-input-attachment-summary');
     expect(source).not.toContain('chat-input-attachment-more');
     expect(source).not.toContain('chat-input-attachment-scroll-cue');
     expect(source).not.toContain('data-expanded');
     expect(source).not.toContain('wholeAttachmentRows');
-    // A scroller clips its hit-area overhang, so a coarse pointer pads the strip by it and takes the
-    // room above back with a negative margin: it costs no layout there, and none lies over the editor.
-    expect(source).toMatch(
-      /@media \(any-pointer: coarse\)\s*\{\s*\.chat-input-attachments\s*\{[^}]*padding-block: var\(--cinder-space-2\);[^}]*margin-block-start: calc\(var\(--cinder-space-2\) \* -1\);/,
-    );
   });
 
   test('Attach and Send keep a compact face with the 44px hit area from Cinder, and the one-row form is the default', async () => {

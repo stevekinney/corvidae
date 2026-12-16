@@ -249,7 +249,6 @@
     Paperclip,
     ListOrdered,
     RotateCcw,
-    scrollEdgeFade,
     SendHorizontal,
     Square,
     Callout,
@@ -1971,15 +1970,15 @@
         </div>
       {/if}
 
-      <!-- Attachments: one strip of chips that scrolls sideways when they do not fit, and, only
-           while a failure blocks Send, one line under it that says what happened. -->
+      <!-- Attachments: a strip of chips that wraps onto further rows when they do not fit, so no
+           chip is ever cut off, and, only while a failure blocks Send, one line under it that says
+           what happened. -->
       {#if attachments.length > 0}
         <div class="chat-input-attachment-strip">
           <ul
             id={attachmentListId}
             class="chat-input-attachments"
             aria-label={labels.attachedFiles}
-            {@attach scrollEdgeFade('inline')}
           >
             {#each attachments as attachment (attachment.id)}
               <li
@@ -2420,15 +2419,14 @@
       0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
-  /* A ready draft (C2): an accent border and a ring one step wider than the focus ring, with Send
-   * filled with the accent. Offline and a running Stop never mark the box ready. */
+  /* A ready draft (C2): an accent border, with Send filled with the accent. Unfocused it draws no
+   * ring, so a ring on a composer always means it holds focus and two ringed composers on a page
+   * never read as two focused ones (round three). Focused, a wider tint surrounds the focus ring
+   * below. Offline and a running Stop never mark the box ready. */
   .chat-input[data-ready] {
     --_chat-input-ready-ring: calc(var(--cinder-ring-width) * 1.5);
     --_chat-input-ready-tint: color-mix(in oklch, var(--cinder-accent-solid), transparent 70%);
     border-color: var(--cinder-accent-solid);
-    box-shadow:
-      var(--cinder-shadow-md),
-      0 0 0 var(--_chat-input-ready-ring) var(--_chat-input-ready-tint);
   }
 
   /* Focused, the solid focus ring stays innermost and the ready ring surrounds it, so the two are
@@ -2525,9 +2523,10 @@
     pointer-events: none;
   }
 
-  /* Attachments: one strip of chips above the text field. It scrolls sideways when they do not fit,
-   * and a chip cut by the trailing edge is the only sign that there are more, so it has no
-   * scrollbar. A failure that blocks Send says what happened in one line under it. */
+  /* Attachments: a strip of chips above the text field. The chips wrap onto further rows when they
+   * do not fit, so none is ever cut off and a failed file's name, remove and retry controls are
+   * always on screen (round three: a scrolling row with an edge fade hid the failed chip at 375
+   * through three rounds). A failure that blocks Send says what happened in one line under it. */
   .chat-input-attachment-strip {
     display: flex;
     flex-direction: column;
@@ -2539,42 +2538,15 @@
 
   .chat-input-attachments {
     display: flex;
-    flex-flow: row nowrap;
+    flex-flow: row wrap;
     align-items: center;
     gap: var(--cinder-space-2);
     margin: 0;
     padding: 0;
     list-style: none;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scrollbar-width: none;
-    /* Where chips are hidden past an edge that edge fades (Cinder's `scrollEdgeFade`), and a chip
-     * scrolled to an edge stops clear of the fade, so its remove control is neither clipped nor
-     * dimmed. */
   }
 
-  .chat-input-attachments::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* A scroller clips on both axes, and a coarse pointer's remove control and chip reach 44px by a
-   * hit area that overhangs their 28px chip. The strip pads by that overhang so the hit area is not
-   * clipped. The room above is taken back with a negative margin, so it costs no layout; the room
-   * below stays, so no hit area lies over the editor's own 44px row. The padding answers no tap
-   * itself, only a chip does. */
   @media (any-pointer: coarse) {
-    .chat-input-attachments {
-      box-sizing: border-box;
-      padding-block: var(--cinder-space-2);
-      margin-block-start: calc(var(--cinder-space-2) * -1);
-      padding-inline-end: var(--cinder-space-2);
-      pointer-events: none;
-    }
-
-    .chat-input-attachment-wrapper {
-      pointer-events: auto;
-    }
-
     /* The line's action reaches 44px by a hit area that overhangs it, over the chips above, so the
      * line paints above them and the action keeps every tap on it. The line's words answer no tap,
      * so the hit areas of the chips above reach under them. */
@@ -2593,9 +2565,8 @@
     display: flex;
     flex: none;
     min-inline-size: 0;
-    /* A chip is never wider than 14rem or 70% of the strip, whichever is less (owner, 2026-11-13):
-     * a long name ellipsizes sooner, and at least a third of the next chip shows at the edge to
-     * say there are more. */
+    /* A chip is never wider than 14rem or 70% of the strip, whichever is less: a long name
+     * ellipsizes sooner, and two short chips can share a row. */
     max-inline-size: min(70%, 14rem);
   }
 
@@ -2636,6 +2607,15 @@
 
     /* iOS zooms the page when a focused field's text is under 16px, so on a touch screen the
      * editor and the overlay that mirrors it never go below that, whatever the chat's base size. */
+    .chat-input-editor-container .chat-input-editor,
+    .chat-input-editor-container .chat-input-markdown {
+      font-size: max(1rem, var(--cinder-text-base));
+    }
+  }
+
+  /* A phone-width composer never types below 16px either, touch or not: a narrow window is where
+   * iOS zooms the page on focus, and a pointer media query cannot tell. */
+  @container (max-width: 30rem) {
     .chat-input-editor-container .chat-input-editor,
     .chat-input-editor-container .chat-input-markdown {
       font-size: max(1rem, var(--cinder-text-base));

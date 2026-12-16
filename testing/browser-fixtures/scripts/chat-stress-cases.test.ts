@@ -213,7 +213,7 @@ describe('the committed Chat stress cases', () => {
     const failures = findStressCase(cases, 62);
     expect(stripOf(failures?.steps)).toMatchObject({
       failed: 2,
-      line: "1 file can't be attached. 1 file didn't upload.",
+      line: '1 file can’t be attached. 1 file didn’t upload.',
       lineAction: 'Remove failed + Retry 1',
     });
     const lines = Object.fromEntries(
@@ -223,15 +223,15 @@ describe('the committed Chat stress cases', () => {
       }),
     );
     expect(lines).toEqual({
-      network: ["network-fail-1.pdf didn't upload. Check your connection.", 'Retry'],
+      network: ['network-fail-1.pdf didn’t upload. Check your connection.', 'Retry'],
       'too-large': ['too-large-fail-1.pdf is over the 25 MB limit.', 'Remove'],
       'unsupported-type': [
-        "unsupported-1.exe can't be attached. Attach an image, an audio file, a video or one of 5 other kinds.",
+        'unsupported-1.exe can’t be attached. Attach an image, an audio file, a video or one of 5 other kinds.',
         'Remove',
       ],
-      unknown: ["upload-fail-1.pdf didn't upload.", 'Retry'],
+      unknown: ['upload-fail-1.pdf didn’t upload.', 'Retry'],
       'none-can-retry': [
-        "1 file is over the 25 MB limit. 1 file can't be attached.",
+        '1 file is over the 25 MB limit. 1 file can’t be attached.',
         'Remove all failed',
       ],
     });

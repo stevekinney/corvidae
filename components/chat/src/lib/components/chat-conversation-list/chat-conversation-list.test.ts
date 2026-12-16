@@ -63,7 +63,7 @@ describe('ChatConversationList', () => {
     expect(nav?.getAttribute('aria-label')).toBe('Conversations');
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('li > button')];
     expect(buttons.map((button) => normalizedText(button))).toEqual([
-      'Newer Newer preview 2 , 2 unread messages',
+      'Newer Newer preview 2 new , 2 unread messages',
       'Older Older preview',
     ]);
     expect(buttons[0]?.getAttribute('aria-current')).toBe('page');
@@ -156,7 +156,7 @@ describe('ChatConversationList', () => {
     });
 
     const button = container.querySelector<HTMLButtonElement>('button')!;
-    expect(normalizedText(button)).toContain('1 , 1 unread message');
+    expect(normalizedText(button)).toContain('1 new , 1 unread message');
     expect(normalizedText(button)).not.toContain('1 unread messages');
 
     cleanup();
@@ -169,7 +169,7 @@ describe('ChatConversationList', () => {
     const staticItem = staticRender.container.querySelector<HTMLElement>(
       '[data-cinder-conversation-item]',
     )!;
-    expect(normalizedText(staticItem)).toContain('1 , 1 unread message');
+    expect(normalizedText(staticItem)).toContain('1 new , 1 unread message');
     expect(normalizedText(staticItem)).not.toContain('1 unread messages');
   });
 
@@ -194,7 +194,7 @@ describe('ChatConversationList', () => {
 
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('li > button')];
     expect(normalizedText(buttons[0]!)).toContain('1 message');
-    expect(normalizedText(buttons[1]!)).toContain('99+ , 120 unread messages');
+    expect(normalizedText(buttons[1]!)).toContain('99+ new , 120 unread messages');
     expect(normalizedText(buttons[1]!)).toContain(`${longPreview.slice(0, 93)}...`);
     expect(normalizedText(buttons[2]!)).toContain('4 messages');
   });

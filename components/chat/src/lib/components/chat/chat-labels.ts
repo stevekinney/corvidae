@@ -306,23 +306,23 @@ export const DEFAULT_CHAT_LABELS: ChatLabels = {
   newMessagesBelow: 'New messages below',
   newMessagesLabel: 'New',
   attachedFiles: 'Attached files',
-  attachmentFailureNetwork: (name) => `${name} didn't upload. Check your connection.`,
+  attachmentFailureNetwork: (name) => `${name} didn’t upload. Check your connection.`,
   attachmentFailureTooLarge: (name, limit) =>
     limit === undefined ? `${name} is over the limit.` : `${name} is over the ${limit} limit.`,
   attachmentFailureUnsupported: (name, accepted) =>
     accepted === ''
-      ? `${name} can't be attached.`
-      : `${name} can't be attached. Attach ${accepted}.`,
-  attachmentFailureUnknown: (name) => `${name} didn't upload.`,
+      ? `${name} can’t be attached.`
+      : `${name} can’t be attached. Attach ${accepted}.`,
+  attachmentFailureUnknown: (name) => `${name} didn’t upload.`,
   attachmentOmittedAfterSend: (names) => `Sent without ${names}.`,
   attachmentFailureNetworkMany: (count) =>
-    `${count} ${count === 1 ? 'file' : 'files'} didn't upload. Check your connection.`,
+    `${count} ${count === 1 ? 'file' : 'files'} didn’t upload. Check your connection.`,
   attachmentFailureTooLargeMany: (count, limit) =>
     `${count} ${count === 1 ? 'file is' : 'files are'} over the ${limit === undefined ? '' : `${limit} `}limit.`,
   attachmentFailureUnsupportedMany: (count) =>
-    `${count} ${count === 1 ? 'file' : 'files'} can't be attached.`,
+    `${count} ${count === 1 ? 'file' : 'files'} can’t be attached.`,
   attachmentFailureUnknownMany: (count) =>
-    `${count} ${count === 1 ? 'file' : 'files'} didn't upload.`,
+    `${count} ${count === 1 ? 'file' : 'files'} didn’t upload.`,
   retryAllAttachments: 'Retry all',
   retryAttachments: (count) => `Retry ${count}`,
   retryAttachmentsAccessible: (count) => `Retry ${count} failed ${count === 1 ? 'file' : 'files'}`,

@@ -20,7 +20,7 @@
   );
 </script>
 
-<div style="block-size: 22rem; max-inline-size: 26rem;">
+<div style="block-size: 32rem; max-inline-size: 26rem;">
   <Chat
     id="composer-compact-failed"
     {conversation}

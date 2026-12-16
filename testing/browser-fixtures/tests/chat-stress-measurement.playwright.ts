@@ -2343,7 +2343,7 @@ test.describe('chat stress visual measurement', () => {
           .chat-input-attachment-reason button { width: 60px; height: 24px; padding: 0 }
         </style>
         <ul class="chat-input-attachments">${heights.map(chip).join('')}</ul>
-        <div class="cinder-callout chat-input-attachment-reason" role="note"><div class="cinder-callout__body"><div class="cinder-callout__message"><span>report-0.pdf didn't upload.</span></div><div class="cinder-callout__action"><button>Retry</button></div></div></div>`;
+        <div class="cinder-callout chat-input-attachment-reason" role="note"><div class="cinder-callout__body"><div class="cinder-callout__message"><span>report-0.pdf didn’t upload.</span></div><div class="cinder-callout__action"><button>Retry</button></div></div></div>`;
     };
 
     const problemsFor = async (markup: string, coarse = false): Promise<string[]> => {

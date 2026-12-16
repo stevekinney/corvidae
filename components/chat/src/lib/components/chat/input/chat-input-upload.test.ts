@@ -133,7 +133,7 @@ describe('an attachment with an upload hook', () => {
       'photo.png. Could not upload that.',
     );
     expect(target.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      "photo.png didn't upload.",
+      'photo.png didn’t upload.',
     );
     unmount(instance);
   });
@@ -158,7 +158,7 @@ describe('an attachment with an upload hook', () => {
     expect(preview.querySelector('.chat-attachment-preview-error')).toBeNull();
     const line = target.querySelector<HTMLElement>('.chat-input-attachment-reason')!;
     expect(line.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      "photo.png didn't upload.",
+      'photo.png didn’t upload.',
     );
     // One file: the action is a glyph named for the file, with no words of its own.
     const retry = line.querySelector<HTMLButtonElement>('button')!;
@@ -349,7 +349,7 @@ describe('a file the composer refuses', () => {
       acceptedTypes: ['application/pdf'],
     });
     expect(target.querySelector('.chat-input-attachment-reason-text')?.textContent).toBe(
-      "photo.png can't be attached. Attach a PDF.",
+      'photo.png can’t be attached. Attach a PDF.',
     );
     const action = target.querySelector('.chat-input-attachment-reason button');
     expect(action?.getAttribute('aria-label')).toBe('Remove photo.png');
@@ -411,14 +411,14 @@ describe('the failure line under the strip', () => {
     expect(
       target.querySelector('.chat-attachment-preview')?.getAttribute('data-failure-kind'),
     ).toBe('unknown');
-    expect(lineText(target)).toBe("file-1.png didn't upload.");
+    expect(lineText(target)).toBe('file-1.png didn’t upload.');
     expectGlyphAction(target, 'Retry file-1.png');
     unmount(instance);
   });
 
   test('a TypeError, which is what fetch rejects with, says to check the connection and offers Retry', async () => {
     const { target, instance } = await settleFailures([new TypeError('Failed to fetch')]);
-    expect(lineText(target)).toBe("file-1.png didn't upload. Check your connection.");
+    expect(lineText(target)).toBe('file-1.png didn’t upload. Check your connection.');
     expectGlyphAction(target, 'Retry file-1.png');
     // A retry glyph stands where the file's glyph was.
     expect(
@@ -452,7 +452,7 @@ describe('the failure line under the strip', () => {
     ]);
     // The next step the old line had: what the composer takes, here its default list, kept short.
     expect(lineText(target)).toBe(
-      "file-1.png can't be attached. Attach an image, a text file, a JSON file or one of 8 other kinds.",
+      'file-1.png can’t be attached. Attach an image, a text file, a JSON file or one of 8 other kinds.',
     );
     expectGlyphAction(target, 'Remove file-1.png');
     unmount(instance);
@@ -464,7 +464,7 @@ describe('the failure line under the strip', () => {
       undefined,
       { acceptedTypes: ['image/*', 'application/pdf'] },
     );
-    expect(lineText(target)).toBe("file-1.png can't be attached. Attach an image or a PDF.");
+    expect(lineText(target)).toBe('file-1.png can’t be attached. Attach an image or a PDF.');
     unmount(instance);
   });
 
@@ -481,7 +481,7 @@ describe('the failure line under the strip', () => {
       new TypeError('offline'),
       new TypeError('offline'),
     ]);
-    expect(lineText(target)).toBe("2 files didn't upload. Check your connection.");
+    expect(lineText(target)).toBe('2 files didn’t upload. Check your connection.');
     expect(lineActions(target)).toEqual([{ text: 'Retry all', name: 'Retry all' }]);
     await fireEvent.click(lineAction(target)!);
     await tick();
@@ -519,7 +519,7 @@ describe('the failure line under the strip', () => {
       new TypeError('offline'),
     ]);
     expect(lineText(target)).toBe(
-      "2 files didn't upload. Check your connection. 1 file is over the 1 KB limit.",
+      '2 files didn’t upload. Check your connection. 1 file is over the 1 KB limit.',
     );
     unmount(instance);
   });
@@ -542,7 +542,7 @@ describe('the failure line under the strip', () => {
     await tick();
     // The two that cannot work are gone; the one that can is still failed.
     expect(stateOf(target)).toEqual(['error']);
-    expect(lineText(target)).toBe("file-1.png didn't upload. Check your connection.");
+    expect(lineText(target)).toBe('file-1.png didn’t upload. Check your connection.');
     expect(calls).toHaveLength(3);
     unmount(instance);
   });
@@ -570,7 +570,7 @@ describe('the failure line under the strip', () => {
       new Error('boom'),
     ]);
     const several =
-      "1 file didn't upload. Check your connection. 1 file is over the 1 KB limit. 1 file didn't upload.";
+      '1 file didn’t upload. Check your connection. 1 file is over the 1 KB limit. 1 file didn’t upload.';
     expect(lineText(target)).toBe(several);
     expect(lineActions(target).map((action) => action.text)).toEqual(['Remove failed', 'Retry 2']);
     // Activating a failed chip makes the line speak of that file alone, and again goes back.
@@ -605,7 +605,7 @@ describe('the failure line under the strip', () => {
       new ChatAttachmentUploadError('too-large'),
     ]);
     // Several files: one short sentence for each reason; only a single file is told what to attach.
-    expect(lineText(target)).toBe("1 file is over the limit. 1 file can't be attached.");
+    expect(lineText(target)).toBe('1 file is over the limit. 1 file can’t be attached.');
     expect(lineActions(target)).toEqual([{ text: 'Remove all failed', name: 'Remove all failed' }]);
     await fireEvent.click(lineAction(target)!);
     await tick();
@@ -619,7 +619,7 @@ describe('the failure line under the strip', () => {
       [...document.querySelectorAll('[aria-live]')]
         .map((node) => node.textContent)
         .join(' ')
-        .match(/file-1\.png didn't upload\. Check your connection\./g);
+        .match(/file-1\.png didn’t upload\. Check your connection\./g);
     await waitUntil(() => told() !== null);
     expect(told()).toHaveLength(1);
     expect(target.querySelector('.chat-input-attachment-reason')?.hasAttribute('aria-live')).toBe(
