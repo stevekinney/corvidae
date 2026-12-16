@@ -2301,11 +2301,12 @@
     font-weight: var(--cinder-font-medium);
   }
 
-  /* Focus-ring policy: transparent outline + the shared ring shadow, so forced-
-     colors mode can still paint a real outline. See docs/focus-ring-policy.md. */
+  /* Focus-ring policy: transparent outline + a ring shadow, so forced-colors mode can still
+     paint a real outline. See docs/focus-ring-policy.md. A link spans the scrolling sidebar
+     edge to edge, which clips an outset ring's sides, so the ring is drawn inside the link. */
   .dx-nav__link:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
   @media (forced-colors: active) {
@@ -2406,6 +2407,18 @@
       margin-inline-start: 0;
       padding-block-end: calc(
         max(4rem, var(--dx-nav-bar-height, 0px)) + env(safe-area-inset-bottom)
+      );
+    }
+
+    /* Focus scrolls a control into view above the bar, not under it. The root scroller cannot
+       read the bar's measured height, so each control keeps the margin itself. */
+    .dx--with-sidebar
+      :global(
+        :is(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1']))
+      ) {
+      scroll-margin-block-end: calc(
+        max(4rem, var(--dx-nav-bar-height, 0px)) + env(safe-area-inset-bottom) +
+          var(--cinder-space-2)
       );
     }
   }

@@ -29,6 +29,39 @@ test('the component navigation stays within reach at the bottom edge', async ({ 
   expect(overlap).toBeLessThanOrEqual(0);
 });
 
+test('tabbing down the page never leaves the focused control under the bottom bar', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const navigation = page.locator('.dx-nav');
+  await expect(navigation).toBeInViewport({ ratio: 1 });
+  await page
+    .locator('.dx__inner')
+    .first()
+    .evaluate((inner) => {
+      inner.setAttribute('tabindex', '-1');
+      inner.focus();
+    });
+  const covered: string[] = [];
+  for (let stop = 0; stop < 30; stop += 1) {
+    await page.keyboard.press('Tab');
+    const result = await page.evaluate(() => {
+      const focused = document.activeElement as HTMLElement | null;
+      const bar = document.querySelector('.dx-nav')!;
+      if (!focused || bar.contains(focused)) return null;
+      const box = focused.getBoundingClientRect();
+      const barTop = bar.getBoundingClientRect().top;
+      return box.height < barTop && box.bottom > barTop
+        ? `${focused.tagName} ${focused.textContent?.trim().slice(0, 30)} (${Math.round(box.bottom - barTop)}px under)`
+        : '';
+    });
+    if (result === null) break;
+    if (result !== '') covered.push(result);
+  }
+  expect(covered).toEqual([]);
+});
+
 test('at twice the text size the bar wraps instead of squeezing the search label, and the page clears it', async ({
   page,
 }) => {
