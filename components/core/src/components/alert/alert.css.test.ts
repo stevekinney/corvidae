@@ -289,7 +289,9 @@ describe('Alert dismiss target', () => {
   test('the dismiss button is at least 24px square and does not make the alert taller', () => {
     const declarations = new Map<string, string>();
     root.walkRules('.cinder-alert__dismiss', (rule) => {
-      rule.walkDecls((declaration) => declarations.set(declaration.prop, declaration.value));
+      rule.walkDecls((declaration) => {
+        declarations.set(declaration.prop, declaration.value);
+      });
     });
     expect(declarations.get('min-inline-size')).toBe('1.5rem');
     expect(declarations.get('min-block-size')).toBe('1.5rem');

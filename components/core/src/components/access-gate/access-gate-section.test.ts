@@ -135,7 +135,8 @@ describe('AccessGate section content', () => {
   });
 
   test('renders no actions row without an actions snippet', () => {
-    const { container } = render(AccessGate, { ...forbidden, actions: undefined });
+    const { actions: _actions, ...withoutActions } = forbidden;
+    const { container } = render(AccessGate, withoutActions);
     expect(container.querySelector('.cinder-access-gate__actions')).toBeNull();
   });
 

@@ -270,7 +270,7 @@ describe('DropZone disabled', () => {
 describe('DropZone drop', () => {
   test('hands over only the files the accept filter allows', () => {
     const onFiles = mock((_files: File[]) => {});
-    render(DropZone, { props: { onFiles, accept: 'image/*' } });
+    render(DropZone, { props: { onFiles, onReject: () => {}, accept: 'image/*' } });
     const accepted = png();
     const rejected = pdf();
 
@@ -292,7 +292,7 @@ describe('DropZone drop', () => {
 
   test('calls nothing when no dropped file is allowed', () => {
     const onFiles = mock((_files: File[]) => {});
-    render(DropZone, { props: { onFiles, accept: 'image/*' } });
+    render(DropZone, { props: { onFiles, onReject: () => {}, accept: 'image/*' } });
 
     const drop = dragEvent('drop', [pdf()]);
     send(drop);
@@ -341,7 +341,7 @@ describe('DropZone drop', () => {
 describe('DropZone paste', () => {
   test('with paste set, pasted files reach onFiles through the accept filter', () => {
     const onFiles = mock((_files: File[]) => {});
-    render(DropZone, { props: { onFiles, paste: true, accept: 'image/*' } });
+    render(DropZone, { props: { onFiles, onReject: () => {}, paste: true, accept: 'image/*' } });
     const accepted = png();
 
     send(pasteEvent([accepted, pdf()]));
