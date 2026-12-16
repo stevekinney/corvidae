@@ -94,7 +94,7 @@ describe('summarizeInput', () => {
 describe('describeExpiry', () => {
   test('says when the approval expired, with the time zone, in one sentence', () => {
     expect(describeExpiry(Date.parse('2026-11-02T10:15:00.000Z'))).toMatch(
-      /^This approval expired at 10:15 AM \w+, the time its request set\.$/,
+      /^This approval expired at 10:15\u00a0AM \w+, the time its request set\.$/,
     );
   });
 });
@@ -103,18 +103,20 @@ describe('describeDecisionTime', () => {
   const now = new Date('2026-11-02T12:00:00.000Z');
 
   test('says today for a decision made on the same day', () => {
-    expect(describeDecisionTime(new Date('2026-11-02T10:33:00.000Z'), now)).toBe('10:33 AM today');
+    expect(describeDecisionTime(new Date('2026-11-02T10:33:00.000Z'), now)).toBe(
+      '10:33\u00a0AM today',
+    );
   });
 
   test('says yesterday for the day before', () => {
     expect(describeDecisionTime(new Date('2026-11-01T16:12:00.000Z'), now)).toBe(
-      '4:12 PM yesterday',
+      '4:12\u00a0PM yesterday',
     );
   });
 
   test('names the day for anything older', () => {
     expect(describeDecisionTime(new Date('2026-10-28T09:05:00.000Z'), now)).toBe(
-      '9:05 AM on Wed Oct 28',
+      '9:05\u00a0AM on Wed Oct 28',
     );
   });
 });
@@ -139,10 +141,10 @@ describe('the approval countdown', () => {
 
   test('names the deadline when it is more than a day out', () => {
     expect(describeCountdown(Date.parse('2026-11-12T18:30:00.000Z'), now)).toBe(
-      'Expires tomorrow, 6:30 PM',
+      'Expires tomorrow, 6:30\u00a0PM',
     );
     expect(describeCountdown(Date.parse('2026-11-20T09:30:00.000Z'), now)).toMatch(
-      /^Expires \w{3} Nov 20, 9:30 AM$/,
+      /^Expires \w{3} Nov 20, 9:30\u00a0AM$/,
     );
     const far = describeCountdown(now + 8_521_807 * HOUR, now);
     expect(far).not.toContain(' h');

@@ -909,6 +909,18 @@ test('a documentation example needs no witness, and any other file beside it sti
   expect(interfacePaths([example, chatExample, helper, component])).toEqual([helper, component]);
 });
 
+test('unit-test-only Svelte files are not interface paths, and component sources still are', () => {
+  const probe = 'components/core/src/test/fixtures/toast-probe.svelte';
+  const helper = 'components/core/src/test/support/render-harness.ts';
+  const harness = 'components/core/src/_internal/header-actions-harness.test.svelte';
+  const component = 'components/core/src/components/button/button.svelte';
+  const context = 'components/core/src/_internal/tree-context.ts';
+  expect(interfacePaths([probe, helper, harness, component, context])).toEqual([
+    component,
+    context,
+  ]);
+});
+
 test.each([
   'applications/interborough/src/application/list-page-empty.svelte',
   'applications/interborough/src/application/copy/view-pages.ts',

@@ -212,7 +212,7 @@ test('spaces the stack with the container gap and logical margins only', async (
 
 test('every gap between its children, container gap plus margin, is a step of the spacing scale (COR-3141)', async () => {
   const tokens = (await Bun.file(
-    new URL('../../tokens/sets/foundation.tokens.json', import.meta.url),
+    Bun.resolveSync('@lostgradient/tokens/sets/foundation', import.meta.dir),
   ).json()) as {
     space: Record<
       string,

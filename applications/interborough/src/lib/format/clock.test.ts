@@ -59,8 +59,12 @@ describe('dateLine and timesShowIn', () => {
 
 describe('dayStamp', () => {
   test('says the weekday, the day and the clock, for today and for any other day', () => {
-    expect(dayStamp(Date.parse('2026-11-02T10:30:00-06:00'), ZONE)).toBe('Mon, Nov 2, 10:30 AM');
-    expect(dayStamp(Date.parse('2026-10-30T10:07:00-05:00'), ZONE)).toBe('Fri, Oct 30, 10:07 AM');
+    expect(dayStamp(Date.parse('2026-11-02T10:30:00-06:00'), ZONE)).toBe(
+      'Mon, Nov 2, 10:30\u00a0AM',
+    );
+    expect(dayStamp(Date.parse('2026-10-30T10:07:00-05:00'), ZONE)).toBe(
+      'Fri, Oct 30, 10:07\u00a0AM',
+    );
   });
 });
 
@@ -75,52 +79,66 @@ describe('shortDate', () => {
   });
 });
 
+// A plain space let a narrow row with enlarged text wrap "5:28" and "PM" onto separate lines.
+describe('the clock helpers', () => {
+  test('is what the clock helpers write', () => {
+    expect(clockTime(Date.parse('2026-11-02T17:28:00-06:00'), ZONE)).toBe('5:28\u00a0PM');
+    expect(clockTimeWithSeconds(Date.parse('2026-11-02T17:28:09-06:00'), ZONE)).toBe(
+      '5:28:09\u00a0PM',
+    );
+  });
+});
+
 describe('clockTime and rowTime', () => {
   test('say the clock for a time today', () => {
-    expect(clockTime(Date.parse('2026-11-02T10:42:00-06:00'), ZONE)).toBe('10:42 AM');
-    expect(rowTime(Date.parse('2026-11-02T09:46:00-06:00'), NOW, ZONE)).toBe('9:46 AM');
+    expect(clockTime(Date.parse('2026-11-02T10:42:00-06:00'), ZONE)).toBe('10:42\u00a0AM');
+    expect(rowTime(Date.parse('2026-11-02T09:46:00-06:00'), NOW, ZONE)).toBe('9:46\u00a0AM');
   });
 
   test('say Yesterday for the day before, by the zone’s calendar', () => {
-    expect(rowTime(Date.parse('2026-11-01T16:12:00-06:00'), NOW, ZONE)).toBe('Yesterday, 4:12 PM');
+    expect(rowTime(Date.parse('2026-11-01T16:12:00-06:00'), NOW, ZONE)).toBe(
+      'Yesterday, 4:12\u00a0PM',
+    );
     // Just past midnight is a new day, though it is a few minutes ago.
     const justAfterMidnight = Date.parse('2026-11-02T00:10:00-06:00');
     expect(rowTime(Date.parse('2026-11-01T23:50:00-06:00'), justAfterMidnight, ZONE)).toBe(
-      'Yesterday, 11:50 PM',
+      'Yesterday, 11:50\u00a0PM',
     );
   });
 
   test('say the day for anything older, and treat a future time as today', () => {
     expect(rowTime(Date.parse('2026-10-29T16:12:00-05:00'), NOW, ZONE)).toBe(
-      'Thu, Oct 29, 4:12 PM',
+      'Thu, Oct 29, 4:12\u00a0PM',
     );
-    expect(rowTime(NOW + 60_000, NOW, ZONE)).toBe('10:47 AM');
+    expect(rowTime(NOW + 60_000, NOW, ZONE)).toBe('10:47\u00a0AM');
   });
 });
 
 describe('dayAndTime', () => {
   test('names today as well as the clock, and otherwise reads as a row does', () => {
-    expect(dayAndTime(Date.parse('2026-11-02T10:30:00-06:00'), NOW, ZONE)).toBe('Today, 10:30 AM');
+    expect(dayAndTime(Date.parse('2026-11-02T10:30:00-06:00'), NOW, ZONE)).toBe(
+      'Today, 10:30\u00a0AM',
+    );
     expect(dayAndTime(Date.parse('2026-11-01T16:12:00-06:00'), NOW, ZONE)).toBe(
-      'Yesterday, 4:12 PM',
+      'Yesterday, 4:12\u00a0PM',
     );
     expect(dayAndTime(Date.parse('2026-10-29T11:05:00-05:00'), NOW, ZONE)).toBe(
-      'Thu, Oct 29, 11:05 AM',
+      'Thu, Oct 29, 11:05\u00a0AM',
     );
-    expect(dayAndTime(NOW + 60_000, NOW, ZONE)).toBe('Today, 10:47 AM');
+    expect(dayAndTime(NOW + 60_000, NOW, ZONE)).toBe('Today, 10:47\u00a0AM');
   });
 });
 
 describe('sentenceTime', () => {
   test('says the day and the clock as a phrase for the middle of a sentence', () => {
     expect(sentenceTime(Date.parse('2026-11-02T10:30:00-06:00'), NOW, ZONE)).toBe(
-      'today at 10:30 AM',
+      'today at 10:30\u00a0AM',
     );
     expect(sentenceTime(Date.parse('2026-11-01T16:12:00-06:00'), NOW, ZONE)).toBe(
-      'yesterday at 4:12 PM',
+      'yesterday at 4:12\u00a0PM',
     );
     expect(sentenceTime(Date.parse('2026-10-29T11:05:00-05:00'), NOW, ZONE)).toBe(
-      'Thu, Oct 29 at 11:05 AM',
+      'Thu, Oct 29 at 11:05\u00a0AM',
     );
   });
 });
@@ -141,7 +159,7 @@ describe('waitedFor', () => {
 
   test('says the day and clock once it has been a day or more', () => {
     expect(waitedFor(Date.parse('2026-10-31T16:12:00-05:00'), NOW, ZONE)).toBe(
-      'Sat Oct 31, 4:12 PM',
+      'Sat Oct 31, 4:12\u00a0PM',
     );
   });
 });
@@ -183,11 +201,15 @@ describe('zoneLabel and calendarDay', () => {
 
 describe('clockTimeWithSeconds', () => {
   test('says the second a run started on a twelve-hour clock (55s)', () => {
-    expect(clockTimeWithSeconds(Date.parse('2026-11-02T10:42:11-06:00'), ZONE)).toBe('10:42:11 AM');
-    expect(clockTimeWithSeconds(Date.parse('2026-11-02T16:05:09-06:00'), ZONE)).toBe('4:05:09 PM');
+    expect(clockTimeWithSeconds(Date.parse('2026-11-02T10:42:11-06:00'), ZONE)).toBe(
+      '10:42:11\u00a0AM',
+    );
+    expect(clockTimeWithSeconds(Date.parse('2026-11-02T16:05:09-06:00'), ZONE)).toBe(
+      '4:05:09\u00a0PM',
+    );
   });
 
   test('reads the zone it is given, not the one the instant is in at UTC', () => {
-    expect(clockTimeWithSeconds(Date.parse('2026-11-02T16:42:11Z'), ZONE)).toBe('10:42:11 AM');
+    expect(clockTimeWithSeconds(Date.parse('2026-11-02T16:42:11Z'), ZONE)).toBe('10:42:11\u00a0AM');
   });
 });

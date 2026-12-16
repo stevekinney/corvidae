@@ -56,8 +56,8 @@ describe('memoryTimes', () => {
 
   test('says the clock for today, and "Yesterday" for the day before', () => {
     expect(at('2026-11-02T08:15:00.000Z')).toEqual({
-      row: '8:15 AM',
-      remembered: 'today at 8:15 AM',
+      row: '8:15\u00a0AM',
+      remembered: 'today at 8:15\u00a0AM',
     });
     expect(at('2026-11-01T16:12:00.000Z')).toEqual({
       row: 'Yesterday',
@@ -100,7 +100,7 @@ describe('what a memory is, and who wrote it', () => {
       ZONE,
     );
 
-    expect(line).toBe('Fact, From Tool runner, 8:15 AM');
+    expect(line).toBe('Fact, From Tool runner, 8:15\u00a0AM');
     expect(line).not.toContain(String.fromCodePoint(0xb7));
     expect(
       rowLine(

@@ -37,17 +37,17 @@ const run = (overrides: Partial<HostCleanUpRun> = {}): HostCleanUpRun => ({
 
 describe('nightlyTime', () => {
   test('reads the hour and minute on a 12-hour clock', () => {
-    expect(nightlyTime(3, 0)).toBe('3:00 AM');
-    expect(nightlyTime(0, 5)).toBe('12:05 AM');
-    expect(nightlyTime(12, 30)).toBe('12:30 PM');
-    expect(nightlyTime(23, 59)).toBe('11:59 PM');
+    expect(nightlyTime(3, 0)).toBe('3:00\u00a0AM');
+    expect(nightlyTime(0, 5)).toBe('12:05\u00a0AM');
+    expect(nightlyTime(12, 30)).toBe('12:30\u00a0PM');
+    expect(nightlyTime(23, 59)).toBe('11:59\u00a0PM');
   });
 });
 
 describe('scheduleWords', () => {
   test('names the hour and the host’s zone', () => {
     expect(scheduleWords(standing())).toBe(
-      'Interborough does this every night at 3:00 AM Central time.',
+      'Interborough does this every night at 3:00\u00a0AM Central time.',
     );
   });
 });
@@ -55,7 +55,7 @@ describe('scheduleWords', () => {
 describe('descriptionWords', () => {
   test('is the schedule alone before the first clean-up', () => {
     expect(descriptionWords(standing(), NOW)).toBe(
-      'Interborough does this every night at 3:00 AM Central time.',
+      'Interborough does this every night at 3:00\u00a0AM Central time.',
     );
   });
 
@@ -68,7 +68,7 @@ describe('descriptionWords', () => {
       NOW,
     );
     expect(words).toBe(
-      'Interborough does this every night at 3:00 AM Central time. Last cleaned up Sun Nov 1, 3:00 AM. Skipped today while Interborough was off.',
+      'Interborough does this every night at 3:00\u00a0AM Central time. Last cleaned up Sun Nov 1, 3:00\u00a0AM. Skipped today while Interborough was off.',
     );
   });
 
@@ -80,8 +80,8 @@ describe('descriptionWords', () => {
       }),
       NOW,
     );
-    expect(words).toContain('Last cleaned up today, 8:30 AM.');
-    expect(words).toContain('Skipped Sun Nov 1, 3:00 AM while Interborough was off.');
+    expect(words).toContain('Last cleaned up today, 8:30\u00a0AM.');
+    expect(words).toContain('Skipped Sun Nov 1, 3:00\u00a0AM while Interborough was off.');
   });
 });
 
