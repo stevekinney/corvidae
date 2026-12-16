@@ -350,3 +350,15 @@ describe('describeDuration', () => {
     expect(describeDuration(milliseconds)).toBe(words);
   });
 });
+
+describe('DurationField unit alignment (layout cannot run here)', () => {
+  test('the unit aligns to the top of the number input, not the foot of its hint or error', async () => {
+    const css = await Bun.file(new URL('./duration-field.css', import.meta.url)).text();
+    const row = /\.cinder-duration-field \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(row).toContain('align-items: flex-start');
+    expect(row).not.toContain('align-items: flex-end');
+    expect(css).toMatch(
+      /:has\(\s*> \.cinder-number-input-field \.cinder-form-field__label:not\(\.cinder-sr-only\)\s*\)[^{]*\{[^}]*margin-block-start/,
+    );
+  });
+});
