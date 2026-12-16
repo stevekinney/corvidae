@@ -81,7 +81,7 @@ export type ChatComposerPopoverProps<TItem extends ChatComposerPopoverItem> = {
   label?: string;
   /** Caret-relative placement. Default `'top-start'`, which keeps the menu above a bottom composer. */
   placement?: PopoverPlacement;
-  /** Distance in px between the caret and popover. Default `6`. */
+  /** Distance in px between the caret and popover. Default `12`, which clears the composer's focus ring. */
   offset?: number;
   /** Render the ChatInput or compatible composer with the provided overlay props. */
   composer: Snippet<[ChatComposerPopoverComposerProps]>;
