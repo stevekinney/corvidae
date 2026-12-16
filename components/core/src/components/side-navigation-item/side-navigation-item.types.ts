@@ -118,7 +118,12 @@ export type SideNavigationItemProps = NavigationItemSharedHtmlAttributes &
  */
 type SideNavigationItemDot =
   | {
-      /** No dot: the row's trailing mark is its count or badge. */
+      /**
+       * A status dot shown beside the label (or on the icon when collapsed) in place of the numeric
+       * count, for a row whose state is a signal and not a figure. It is hidden from assistive
+       * technology, so a row that sets it must also set `countLabel` or `emptyLabel` (the type
+       * requires one), which carry the meaning in the accessible name and tooltip.
+       */
       dot?: undefined;
     }
   | {
