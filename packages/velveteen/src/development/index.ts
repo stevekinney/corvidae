@@ -148,6 +148,15 @@ export async function prepareGeneratedGraph(options: {
       });
     }
   };
+  // Snapshot before the first publication, so an edit made during it still shows up as a change.
+  const sources = new Set(
+    options.files.map((name) => resolve(options.sourceDirectory, name)),
+  );
+  const snapshot = async () => {
+    const taken = await takeSnapshot(options.sourceDirectory, []);
+    return new Map([...taken].filter(([path]) => sources.has(path)));
+  };
+  let applied = await snapshot();
   await publish(true);
   let pending = Promise.resolve();
   let closed = false;
@@ -163,14 +172,6 @@ export async function prepareGeneratedGraph(options: {
   );
   // Bun's recursive `fs.watch` drops events for files saved in place, so snapshots of the source
   // files are polled as well, and a change either one sees republishes through the same chain.
-  const sources = new Set(
-    options.files.map((name) => resolve(options.sourceDirectory, name)),
-  );
-  const snapshot = async () => {
-    const taken = await takeSnapshot(options.sourceDirectory, []);
-    return new Map([...taken].filter(([path]) => sources.has(path)));
-  };
-  let applied = await snapshot();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const poll = async () => {
     const next = await snapshot();

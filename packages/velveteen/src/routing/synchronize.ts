@@ -82,6 +82,11 @@ export async function synchronizeRoutes(options: {
   const schedule = () => {
     pending = pending.then(update).catch(options.onError);
   };
+  // Bun's recursive `fs.watch` can drop events, so snapshots of the directory are polled as well.
+  // A change either one sees goes through the same serial chain, so publications stay in order.
+  // The snapshot precedes the subscription: nothing is awaited between subscribing and starting the
+  // initial update, so an event cannot chain onto a placeholder that the initial update replaces.
+  let applied = await takeSnapshot(routesDirectory, []);
   // Subscribe before the initial scan so changes during discovery cannot be lost.
   const watcher = (options.watch ?? watch)(
     routesDirectory,
@@ -89,9 +94,6 @@ export async function synchronizeRoutes(options: {
     schedule,
   );
   watcher.on("error", options.onError);
-  // Bun's recursive `fs.watch` can drop events, so snapshots of the directory are polled as well.
-  // A change either one sees goes through the same serial chain, so publications stay in order.
-  let applied = await takeSnapshot(routesDirectory, []);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const poll = async () => {
     timer = undefined;

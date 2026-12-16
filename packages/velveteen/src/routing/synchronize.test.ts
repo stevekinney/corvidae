@@ -247,6 +247,50 @@ test("C06: a watcher that drops every change still publishes them, in order, unt
   }
 });
 
+test("C06: a watch event during startup publishes in order and the last publication is current", async () => {
+  const parent = join(import.meta.dir, "../../.velveteen/routing");
+  await mkdir(parent, { recursive: true });
+  const directory = await mkdtemp(join(parent, "synchronize-startup-"));
+  const routesDirectory = join(directory, "routes");
+  await mkdir(routesDirectory);
+  await Bun.write(join(routesDirectory, "+page.svelte"), "<h1>Home</h1>");
+  const publications: string[][] = [];
+  const synchronization = await synchronizeRoutes({
+    routesDirectory,
+    typesDirectory: join(directory, "types"),
+    publish: ({ manifest }) =>
+      publications.push(manifest.routes.map((route) => route.id).toSorted()),
+    onError: (error) => {
+      throw error;
+    },
+    // Reports one change as soon as the event loop turns, while startup is still in progress.
+    watch: (_path, _options, listener) => {
+      setImmediate(listener);
+      return {
+        close() {},
+        on() {
+          return this as never;
+        },
+      };
+    },
+  });
+  try {
+    await mkdir(join(routesDirectory, "gamma"));
+    await Bun.write(join(routesDirectory, "gamma/+page.svelte"), "<h1>G</h1>");
+    await waitUntil(() => publications.at(-1)?.includes("/gamma") === true, {
+      message: "the added route to be the last publication",
+    });
+    await quietFor(250);
+    expect(publications.at(-1)).toEqual(["/", "/gamma"]);
+    expect(
+      synchronization.current.manifest.routes.map((route) => route.id),
+    ).toContain("/gamma");
+  } finally {
+    await synchronization.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("C06: generated output cannot create a watcher feedback loop", async () => {
   expect(
     await throwingRejectionOf(
