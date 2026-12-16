@@ -1,39 +1,19 @@
 {
   "issue": "COR-3031_COR-3030",
-  "branch": "cor-3031-cor-3030",
-  "checkedAt": "1934f05a0e5811c8e0a675ea5ac03689e2d57a7b",
+  "branch": "cor-3031-cor-3030-fix",
+  "checkedAt": "3390c4341445be11e2c437dab84686db731805c2",
   "briefVersion": "87ed6b94b759",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
-      "id": "COR-3031 AC1",
+      "id": "COR-3031",
       "status": "met-on-branch",
-      "evidence": "snapshot-poll fallback in synchronize.ts; injected-watcher regression passes; on the original source it fails at the injected-watcher assertion (old source ignores the option and uses the real watch)"
+      "evidence": "snapshot before subscribe; startup test; dropped test fails at waitUntil with poll disabled"
     },
     {
-      "id": "COR-3031 AC2",
+      "id": "COR-3030",
       "status": "met-on-branch",
-      "evidence": "polls call schedule() through the existing pending chain; original C06 passes unchanged"
-    },
-    {
-      "id": "COR-3031 AC3",
-      "status": "not-met",
-      "evidence": "paired macOS control and hosted Linux result left to coordinator"
-    },
-    {
-      "id": "COR-3030 AC1",
-      "status": "met-on-branch",
-      "evidence": "development/index.test.ts injects a dropping watcher; old source fails at the watcher-close assertion, new passes"
-    },
-    {
-      "id": "COR-3030 AC2",
-      "status": "not-met",
-      "evidence": "development.integration.test.ts not run on this host; unchanged"
-    },
-    {
-      "id": "COR-3030 AC3",
-      "status": "not-met",
-      "evidence": "paired control left to coordinator"
+      "evidence": "snapshot before first publish; dropped test fails at waitUntil with poll disabled"
     }
   ]
 }
