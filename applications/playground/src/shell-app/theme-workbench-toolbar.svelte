@@ -201,13 +201,12 @@
     font-size: var(--cinder-text-sm);
     overflow-wrap: anywhere;
   }
+  /* The notice wraps rather than cutting the name of what was undone (WCAG 1.4.4). */
   .app-bar__notice {
-    overflow: hidden;
-    max-width: 22rem;
+    max-width: min(22rem, 100%);
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .app-bar__blocked {
     color: var(--cinder-status-danger-text, var(--cinder-text-default));
@@ -254,8 +253,9 @@
     .app-bar__back-text {
       display: none;
     }
+    /* Beside the save state when it fits, otherwise on a row of its own, never a sliver. */
     .app-bar__notice {
-      flex: 1 1 0;
+      flex: 1 1 8rem;
       min-width: 0;
     }
   }

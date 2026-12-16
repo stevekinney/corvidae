@@ -116,6 +116,29 @@ test.describe('enlarged text', () => {
   });
 
   for (const width of [375, 1280]) {
+    test(`${width}px at 200% text: the undo notice in the app bar shows all of its words`, async ({
+      page,
+    }) => {
+      await openBuilder(page, { width, height: 900 });
+      await page.goto('/theme-builder?filter=color');
+      await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+      await page.locator('[data-token-path="accent.text"]').click();
+      await page.locator('#theme-builder-color-accent-text-text').fill('oklch(0.92 0.05 150)');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+      const undo = page.getByRole('button', { name: 'Undo', exact: true });
+      await expect(undo).toBeEnabled();
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      await undo.click();
+      const notice = page.getByTestId('history-notice');
+      await expect(notice).toContainText('Undid');
+      const { scroll, client } = await notice.evaluate((node) => ({
+        scroll: node.scrollWidth,
+        client: node.clientWidth,
+      }));
+      expect(scroll).toBeLessThanOrEqual(client + 1);
+    });
+
     test(`${width}px at 200% text: no token row cuts its value short`, async ({ page }) => {
       await openBuilder(page, { width, height: 900 });
       await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
