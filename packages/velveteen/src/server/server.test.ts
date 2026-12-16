@@ -94,6 +94,66 @@ beforeAll(() => {
 afterAll(() => logged.mockRestore());
 
 describe("server application", () => {
+  test("renders the root +error.svelte for a URL no route matches", async () => {
+    const routing = generation().manifest.routing;
+    const withRootError = {
+      ...routing,
+      nodes: routing.nodes.map((node) =>
+        node.parentId === null ? { ...node, error: "+error.svelte" } : node,
+      ),
+    };
+    const base = generation();
+    const rendered: unknown[] = [];
+    const app = await createApplication({
+      generation: {
+        ...base,
+        manifest: { ...base.manifest, routing: withRootError },
+      },
+      registry: {
+        ...registry([]),
+        manifest: withRootError,
+        nodes: [
+          {
+            ...registry([]).nodes[0],
+            error: async () => ({ default: { name: "RootError" } }),
+          },
+        ],
+        render: (_component: unknown, input: { props: unknown }) => {
+          rendered.push(input.props);
+          return { body: "", head: "" };
+        },
+      } as never,
+    });
+    try {
+      const response = await app.fetch(
+        new Request("https://example.test/no-such-page", {
+          headers: { accept: "text/html" },
+        }),
+      );
+      expect(response.status).toBe(404);
+      const props = rendered[0] as {
+        state: {
+          page: {
+            branch: {
+              node: number | null;
+              role: string;
+              component?: unknown;
+            }[];
+          };
+        };
+      };
+      expect(
+        props.state.page.branch.map(({ node, role, component }) => ({
+          node,
+          role,
+          component,
+        })),
+      ).toEqual([{ node: 0, role: "error", component: { name: "RootError" } }]);
+    } finally {
+      await app.dispose();
+    }
+  });
+
   test("preserves the rendered body when transforming the document head", async () => {
     const rendered = new (class {
       get body() {
