@@ -28,7 +28,7 @@
 </script>
 
 <div
-  style="display: flex; flex-direction: column; gap: var(--cinder-space-2); padding: var(--cinder-space-2) var(--cinder-pad-control); border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-lg); inline-size: 34rem; max-inline-size: 100%"
+  style="display: flex; flex-direction: column; gap: var(--cinder-space-2); padding: var(--cinder-space-2) calc(var(--cinder-pad-control) + var(--cinder-space-2) + 1px); border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-lg); inline-size: 34rem; max-inline-size: 100%"
 >
   <div style="padding-block: var(--cinder-space-2); color: var(--cinder-text-muted)">
     Message the agent…
@@ -36,7 +36,7 @@
   <!-- The row is pulled back by a control's inline padding and its 1px border, so every trigger,
        on the first line or on a wrapped one, starts its text on the composer's text edge. -->
   <div
-    style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--cinder-space-1); margin-inline-start: calc(-1 * (var(--cinder-pad-control) + 1px))"
+    style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--cinder-space-2) var(--cinder-space-1); margin-inline-start: calc(-1 * (var(--cinder-pad-control) + 1px))"
   >
     <Select
       id="ghost-model"
