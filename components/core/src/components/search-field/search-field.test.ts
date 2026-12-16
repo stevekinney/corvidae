@@ -581,3 +581,12 @@ describe('SearchField as the top bar trigger', () => {
     );
   });
 });
+
+describe('SearchField clear hit area', () => {
+  test('reaches only 6px past the button on each side so it cannot widen the page', () => {
+    const css = readFileSync(new URL('./search-field.css', import.meta.url), 'utf8');
+    const hit = /\.cinder-search-field__clear::after \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(hit).toContain('inline-size: 2rem');
+    expect(hit).not.toContain('inline-size: 44px');
+  });
+});
