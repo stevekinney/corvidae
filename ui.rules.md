@@ -9,4 +9,9 @@ Overrides to Loupe's interface rules for this repository, as its `ui-rules` skil
 ## Accepted debt
 
 - UI-125, form field text under 16px, for fine pointers only: Cinder's fields keep their 13px desktop density, and a coarse pointer gets a 16px floor (`--_cinder-field-text-floor` in Cinder's foundation styles), which is where iOS zooms a focused field. Loupe measures in a browser with no touch emulation, so it reports the desktop size. Reviewed when Loupe can measure under a coarse pointer, or if the floor is removed.
-- UI-002, scroll width at 200% text, for Cinder's icon-only CopyButton only: its paint box is one em so the glyph sits in the line of the value it copies, and a mouse still gets a 24px target through a box that reaches past it without taking layout space. Chromium counts that reach in the button's scroll width, so the probe reads overflow, but the button holds no words and nothing visible runs out. Reviewed if CopyButton's icon face changes size or Loupe stops counting hit areas as content.
+
+## Probe false positives
+
+Not debt: findings where the probe measures something that isn't content. Each is scoped to one selector, so any other hit on the same rule still fails.
+
+- UI-002, scroll width at 200% text, from `.cinder-copy-button[data-cinder-icon-only]::before` only (the coordinator's call for the theme builder polish, not an owner decision). That pseudo-element is the icon-only CopyButton's invisible pointer target: it reaches past the button's one-em paint box to make a 24px target for a mouse and a 44px one for touch, without taking layout space. Chromium counts a pseudo-element's reach in the button's scroll width, so the probe reads overflow, but the target holds no words and nothing visible is lost at 200%. Any other UI-002 hit on CopyButton (its label face, its value, or the icon-only face without this pseudo-element) is a real finding. Reviewed when Loupe stops counting a pseudo-element's scroll width as content, or if this selector changes.
