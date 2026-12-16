@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Long names and unbroken values';
   export const description =
-    'A long field name truncates on one line and its full name is its tooltip, with the required dot after it. A value with no spaces breaks inside its cell and never widens the grid.';
+    'A long field name wraps in its cell, so it is always read whole, with the required dot after it. A value with no spaces breaks inside its cell and never widens the grid. In a narrow container the table restacks to the label and type on one line with the description below.';
 </script>
 
 <script lang="ts">

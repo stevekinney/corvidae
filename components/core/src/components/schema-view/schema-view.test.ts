@@ -356,7 +356,7 @@ describe('SchemaView', () => {
     expect(label.nextElementSibling?.getAttribute('aria-label')).toBe('Required');
     const css = readFileSync(new URL('./schema-view.css', import.meta.url), 'utf8');
     const labelRule = /\.cinder-schema-view__label\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
-    expect(labelRule).toContain('overflow-wrap: anywhere');
+    expect(labelRule).toContain('overflow-wrap: break-word');
     expect(labelRule).not.toContain('text-overflow');
   });
 
@@ -382,17 +382,20 @@ describe('SchemaView', () => {
     const cell = /\.cinder-schema-view__cell\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
     expect(cell).toContain('overflow-wrap: anywhere');
     const grid = /\.cinder-schema-view__grid\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
-    // Only the Field column has a floor (8rem, far below the 30rem the table restacks at); every
+    // Only the Field column has a floor, a name's worth past its indent, fold slot and dot; every
     // other track may shrink to nothing, so no cell can widen the grid past its frame.
-    expect(grid).toContain('minmax(8rem, 1.2fr)');
-    expect(grid).not.toMatch(/minmax\((?!0,|8rem,)/);
+    expect(grid).toContain('minmax(14rem, 1.2fr)');
+    expect(grid).not.toMatch(/minmax\((?!0,|14rem,)/);
   });
 
   test('restacks the columns on a narrow view by its own width, not the viewport', async () => {
     const css = await Bun.file(new URL('./schema-view.css', import.meta.url)).text();
     const root = /\.cinder-schema-view\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
     expect(root).toContain('container-type: inline-size');
-    expect(css).toMatch(/@container \(max-inline-size: 30rem\)/);
+    // The table restacks before its 14rem Field floor could be squeezed, by its own frame's width.
+    expect(css).toMatch(/@container \(max-inline-size: 44rem\)/);
+    const frame = /\.cinder-schema-view__frame\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    expect(frame).toContain('container-type: inline-size');
     expect(css).not.toMatch(/@media \([^)]*(?:max|min)-width/);
     const narrow = css.slice(css.indexOf('@container'));
     expect(narrow).toContain("'field kind'");

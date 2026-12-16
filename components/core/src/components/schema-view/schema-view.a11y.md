@@ -31,7 +31,7 @@ The type mark is a word in text, for example `text`, `yes or no`, `list` or `cho
 - Render SchemaView with required and optional fields and confirm a screen reader announces "Required" after each required label.
 - Tab to _More_ beside a description, open it with Enter and Space, and confirm the extra text reads in place and the button turns into _Less_.
 - Tab to _JSON schema_, open it with Enter and Space, and confirm the document appears.
-- Narrow the view below 30rem and confirm the label and type stay on one line with the description below.
+- Narrow the table below 44rem and confirm the label and type stay on one line with the description below.
 - Check the contrast of the description, type and label in light and dark themes, and that the dot is visible in forced-colors mode.
 
 Related components: `json-schema-editor`, `payload-inspector`, `json-viewer`, `description-list`.
