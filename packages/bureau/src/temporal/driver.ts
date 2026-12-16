@@ -160,6 +160,14 @@ export function createTemporalBureauExecution({
       goal: 'unverified',
       goalAttempt: authorizeGoalAttempt === undefined ? 'unsupported' : 'supported',
       schedule: 'supported',
+      memory: 'unsupported',
+      guardrails: 'unsupported',
+      toolApproval: 'unsupported',
+      expiringWait: 'unsupported',
+      recurringSchedule: 'unsupported',
+      childAgents: 'unsupported',
+      tasks: 'unsupported',
+      existingContext: 'unsupported',
     } as const);
 
     async function describe(handle: WorkflowHandle) {

@@ -311,6 +311,7 @@ describe('the token list', () => {
     filter.dispatchEvent(new Event('input', { bubbles: true }));
     flushSync();
     expect(target.querySelector('[data-token-row-button]')).toBeNull();
+    expect(target.textContent).toContain('Nothing in Colors matches');
     const show = [...target.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Show Foundations',
     );

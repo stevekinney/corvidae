@@ -39,7 +39,7 @@
     border: 0;
     background: transparent;
     color: var(--cinder-text-default);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
     padding: var(--cinder-space-1-5) var(--cinder-space-2);
   }
 

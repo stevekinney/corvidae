@@ -1134,9 +1134,11 @@ describe('TagInput CSS contract', () => {
       new URL('../../../../core/src/components/input/input.css', import.meta.url),
     ).text();
     const typed = declarationsFor(css, '.cinder-tag-input__input');
-    // `.cinder-input` types at `--cinder-text-sm`; inheriting took the page's larger body size.
-    expect(inputCss).toMatch(/\.cinder-input \{[^}]*font-size: var\(--cinder-text-sm\);/);
-    expect(typed.get('font-size')).toBe('var(--cinder-text-sm)');
+    // `.cinder-input` types at `--cinder-text-sm`, raised to the touch floor on a coarse pointer;
+    // inheriting took the page's larger body size.
+    const inputSize = /\.cinder-input \{[^}]*font-size: ([^;]+);/.exec(inputCss)?.[1];
+    expect(inputSize).toContain('var(--cinder-text-sm)');
+    expect(typed.get('font-size')).toBe(inputSize);
     expect(typed.has('font')).toBe(false);
   });
 });

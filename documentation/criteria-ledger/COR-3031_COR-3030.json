@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3031_COR-3030",
+  "branch": "cor-3031-cor-3030-fix",
+  "checkedAt": "3390c4341445be11e2c437dab84686db731805c2",
+  "briefVersion": "87ed6b94b759",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3031",
+      "status": "met-on-branch",
+      "evidence": "snapshot before subscribe; startup test; dropped test fails at waitUntil with poll disabled"
+    },
+    {
+      "id": "COR-3030",
+      "status": "met-on-branch",
+      "evidence": "snapshot before first publish; dropped test fails at waitUntil with poll disabled"
+    }
+  ]
+}

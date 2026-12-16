@@ -4,7 +4,6 @@
   "entries": [
     ". :: scripts/environment-configuration-policy.test.ts ::  :: the executable repository has no unregistered environment reads",
     "applications/playground :: src/analyze.test.ts :: analyzeAll :: returns at least 21 entries",
-    "applications/playground :: src/discover.test.ts :: discoverComponentFilePaths :: matches the component set the analyzer resolves across packages",
     "applications/playground :: src/manifest-reference.test.ts :: isComponentManifest — every real manifest survives the round trip :: accepts every analyzed component after JSON serialization"
   ]
 }

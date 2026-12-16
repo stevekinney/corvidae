@@ -250,6 +250,10 @@ export function containerCommand(
   // revisions have an independently committed inventory in their baseline directory.
   const expectedImages = `if test -f ${captureInventory}; then ${inventoryCommand} > ${inventoryOutput}${archivedSelection}; else (cd ${HISTORICAL_BASELINE_DIRECTORY} && find . -type f -name '*.png' > ${inventoryOutput}); fi`;
   const setupCaptureConfiguration = `test ! -e ${CAPTURE_PLAYWRIGHT_CONFIG} && printf '%s' ${shellQuote(CAPTURE_PLAYWRIGHT_CONFIGURATION)} > ${CAPTURE_PLAYWRIGHT_CONFIG} && printf '%s' ${FIXTURE_RASTERIZATION_FLAG} > /out/${FIXTURE_RASTERIZATION_RECEIPT}`;
+  // The bold-capable font (COR-3172) is not set here: `FONTCONFIG_FILE` exported for this command would
+  // reach every behavioral spec in an unscoped run, whose geometry is measured against the stock font
+  // (COR-3198). The screenshot tests ask for it themselves, under `CINDER_VISUAL_DIFF=capture`, with
+  // `captureFontOptions()`.
   const runSuite = `bun -e ${checkAuthenticity}${installCaptureHelper} && ${setupCaptureConfiguration} && ${expectedImages}${intersection} && mkdir -p ${captureDirectory} && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=${captureDirectory} bun run test:browser${forwarded}`;
   return [
     `mkdir -p /work && cd /work && tar -x && ${checkNativeBuildTools}bun install --frozen-lockfile && ${prepareFixtures} && ${runSuite}`,

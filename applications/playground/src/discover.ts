@@ -9,7 +9,7 @@
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-import { COMPONENT_SOURCES, exampleDirectory, type ComponentSource } from './component-sources.ts';
+import { componentSources, exampleDirectory, type ComponentSource } from './component-sources.ts';
 /**
  * Compose-only leaf components (`composeOnly: true` in their `<name>.meta.json`) and the compound
  * families. Compose-only leaves are public components with no meaningful standalone usage: they
@@ -135,7 +135,7 @@ async function discoverSourceDefinitions(source: ComponentSource): Promise<Disco
 }
 
 async function scanComponentDefinitions(): Promise<DiscoveredComponent[]> {
-  const definitionsBySource = await Promise.all(COMPONENT_SOURCES.map(discoverSourceDefinitions));
+  const definitionsBySource = await Promise.all(componentSources().map(discoverSourceDefinitions));
   const definitions = definitionsBySource.flat();
 
   assertUniqueComponentSlugs(definitions);

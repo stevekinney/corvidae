@@ -45,38 +45,56 @@
 </script>
 
 {#if definition !== undefined}
-  <div class="channels" role="group" aria-label={`Channels of ${subject}`}>
-    {#each definition.channels as channel, position (channel.key)}
-      {@const index = position as 0 | 1 | 2}
+  <div class="channels-frame">
+    <div class="channels" role="group" aria-label={`Channels of ${subject}`}>
+      {#each definition.channels as channel, position (channel.key)}
+        {@const index = position as 0 | 1 | 2}
+        <Input
+          id={`${idPrefix}-${channel.key}-input`}
+          label={channel.label}
+          aria-label={`${channel.label} of ${subject}`}
+          inputmode="decimal"
+          autocomplete="off"
+          value={shownText(channel.key, color.components[index])}
+          onValueChange={(text) =>
+            edit(channel.key, text, (value) => onChange(withChannel(color, index, value)))}
+        />
+      {/each}
       <Input
-        id={`${idPrefix}-${channel.key}-input`}
-        label={channel.label}
-        aria-label={`${channel.label} of ${subject}`}
+        id={`${idPrefix}-alpha-input`}
+        label="Alpha"
+        aria-label={`Alpha of ${subject}`}
         inputmode="decimal"
         autocomplete="off"
-        value={shownText(channel.key, color.components[index])}
+        value={shownText('alpha', colorAlpha(color))}
         onValueChange={(text) =>
-          edit(channel.key, text, (value) => onChange(withChannel(color, index, value)))}
+          edit('alpha', text, (value) =>
+            onChange(withAlpha(color, Math.min(1, Math.max(0, value)))),
+          )}
       />
-    {/each}
-    <Input
-      id={`${idPrefix}-alpha-input`}
-      label="Alpha"
-      aria-label={`Alpha of ${subject}`}
-      inputmode="decimal"
-      autocomplete="off"
-      value={shownText('alpha', colorAlpha(color))}
-      onValueChange={(text) =>
-        edit('alpha', text, (value) => onChange(withAlpha(color, Math.min(1, Math.max(0, value)))))}
-    />
+    </div>
   </div>
 {/if}
 
 <style>
+  /* Four fields go four, two or one to a row, never three and a lone one. */
+  .channels-frame {
+    container: channels / inline-size;
+  }
   .channels {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 12px;
+  }
+  @container channels (min-width: 19rem) {
+    .channels {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container channels (min-width: 38rem) {
+    .channels {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
 </style>

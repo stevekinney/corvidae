@@ -593,6 +593,11 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   const main = page.locator('main');
   const rows = attentionRows(page);
   await expect(rows).toHaveCount(3);
+  // Recent activity names each run by its chat's title, read after the audit trail. A read still in
+  // flight when the host stops fails and names the run by its agent, so the capture would show
+  // "Run started, tool-runner". Wait for the lines, which render only once the titles are in.
+  await expect(main.locator('[data-activity]').first()).toBeVisible();
+  await expect(main.getByRole('status', { name: /^Loading recent activity/ })).toHaveCount(0);
 
   await stopHost(page);
   await refocus(page);

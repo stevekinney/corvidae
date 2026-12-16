@@ -1,5 +1,6 @@
 import type { PagePayload, RuntimeRegistry } from "./contract.ts";
 import { isRouteParameterValue } from "../routing/match.ts";
+import { rootErrorNode } from "./errors.ts";
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const strings = (value: unknown): value is string[] =>
@@ -113,7 +114,8 @@ export function assertRegistryPayload(
     (candidate) => candidate.id === payload.routeId,
   );
   const layouts = new Set(route?.layouts ?? []);
-  const errors = new Set(route?.errors ?? []);
+  // A URL no route matches may render only the routes directory's own error component.
+  const errors = new Set(route?.errors ?? [rootErrorNode(registry.manifest)]);
   for (const node of payload.nodes) {
     if (
       !registry.nodes[node.node] ||

@@ -14,7 +14,7 @@ import type {
 } from './component-documentation-types.ts';
 import {
   CINDER_COMPONENT_SOURCE,
-  COMPONENT_SOURCES,
+  componentSources,
   type ComponentSource,
 } from './component-sources.ts';
 import { discoverComponents } from './discover.ts';
@@ -332,7 +332,7 @@ function linkedComponentReadmeSlug(
   componentIds: ReadonlySet<string>,
 ): string | undefined {
   const target = resolve(componentSource.componentDirectory(componentName), path);
-  for (const source of COMPONENT_SOURCES) {
+  for (const source of componentSources()) {
     for (const root of source.componentRoots()) {
       const withinRoot = relative(root, target).replaceAll(sep, '/');
       const match = withinRoot.match(/^([a-z0-9][a-z0-9-]*)\/README\.md$/);

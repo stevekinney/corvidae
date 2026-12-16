@@ -1,18 +1,20 @@
 /**
  * Unit tests for `discover.ts`.
  *
- * The globs resolve against each component package's source tree, where every
- * component keeps its own `examples/` directory, so the tests do not depend on
- * the working directory.
+ * Discovery runs over the three synthetic component sources of
+ * `synthetic-component-sources.test-support.ts` (COR-2086): a core with a family dependency, a
+ * Chat-shaped package and an Editor-shaped package. The globs resolve against each source's own
+ * tree, so the tests do not depend on the working directory or on the real packages' inventory,
+ * which `discover-real-sources.slow.test.ts` covers.
  */
 
-import { describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { analyzeComponent } from './analyze.ts';
-import { CHAT_COMPONENT_SOURCE, CINDER_COMPONENT_SOURCE } from './component-sources.ts';
+import { examplePath } from './component-sources.ts';
 import {
-  COMPOSE_ONLY_COMPONENTS,
   assertUniqueComponentSlugs,
   discoverAll,
   discoverComponentDefinitions,
@@ -22,214 +24,131 @@ import {
   discoverSidebarComponents,
   invalidateDiscoveryCache,
 } from './discover.ts';
-import { listExampleFiles } from './example-files.test-support.ts';
+import {
+  SYNTHETIC_COMPONENT_NAMES,
+  SYNTHETIC_COMPONENTS,
+  useSyntheticSources,
+  type SyntheticSources,
+} from './synthetic-component-sources.test-support.ts';
 
-// The Cinder components root — the same root discoverComponents() scans.
-const COMPONENTS_DIR = CINDER_COMPONENT_SOURCE.componentsRoot;
+let synthetic: SyntheticSources;
+let restoreSources: () => void;
+
+beforeAll(async () => {
+  const used = await useSyntheticSources();
+  synthetic = used.synthetic;
+  restoreSources = used.restore;
+});
+
+afterAll(() => restoreSources());
 
 describe('discoverComponents', () => {
-  it('returns an array of component kebab names', async () => {
-    const components = await discoverComponents();
-    expect(Array.isArray(components)).toBe(true);
-    expect(components.length).toBeGreaterThan(0);
+  it('returns every component of every source, as sorted kebab names', async () => {
+    expect(await discoverComponents()).toEqual(SYNTHETIC_COMPONENT_NAMES);
   });
 
-  it('includes button, alert, and modal', async () => {
-    const components = await discoverComponents();
-    expect(components).toContain('button');
-    expect(components).toContain('alert');
-    expect(components).toContain('modal');
-  });
-
-  it('does not include anything from _internal/', async () => {
+  it('does not include anything from _internal/ or icons/', async () => {
     const components = await discoverComponents();
     // All names should be plain kebab identifiers with no path separator
     for (const name of components) {
       expect(name).not.toContain('/');
       expect(name).not.toContain('_internal');
+      expect(name).not.toBe('icons');
     }
   });
 
   it('returns names without a .svelte extension', async () => {
-    const components = await discoverComponents();
-    for (const name of components) {
+    for (const name of await discoverComponents()) {
       expect(name).not.toMatch(/\.svelte$/);
     }
   });
 
-  it('returns a sorted list', async () => {
-    const components = await discoverComponents();
-    const sorted = [...components].toSorted();
-    expect(components).toEqual(sorted);
+  it('finds a family component once, in the package that holds it', async () => {
+    const definitions = await discoverComponentDefinitions();
+    const matching = definitions.filter((entry) => entry.name === 'family-thing');
+    expect(matching).toHaveLength(1);
+    expect(matching[0]?.filePath).toContain(join('components', 'family'));
+    expect(matching[0]?.source.id).toBe('cinder');
   });
 
-  it('returns at least 21 components', async () => {
-    const components = await discoverComponents();
-    expect(components.length).toBeGreaterThanOrEqual(21);
-  });
-
-  it('includes date-picker', async () => {
-    const components = await discoverComponents();
-    expect(components).toContain('date-picker');
-  });
-
-  it('includes the extracted Chat package under the existing route slugs', async () => {
+  it('lists the Chat-shaped package under the route slugs of its manifest', async () => {
     const definitions = await discoverComponentDefinitions();
     const chatDefinitions = definitions.filter((entry) => entry.source.id === 'chat');
-    expect(chatDefinitions.map((entry) => entry.name)).toEqual([
-      'chat',
-      'chat-composer-popover',
-      'chat-conversation-header',
-      'chat-conversation-list',
-      'chat-navigation-rail',
-      'chat-sub-session',
-    ]);
-    // Every Chat component imports from the package root, the one entry point
-    // its `exports` map declares.
-    expect(chatDefinitions.map((entry) => entry.importPath)).toEqual([
-      '@lostgradient/chat',
-      '@lostgradient/chat',
-      '@lostgradient/chat',
-      '@lostgradient/chat',
-      '@lostgradient/chat',
-      '@lostgradient/chat',
-    ]);
+    expect(chatDefinitions.map((entry) => entry.name)).toEqual([...SYNTHETIC_COMPONENTS.chat]);
+    // Every component imports from the package root, the one entry point its `exports` map
+    // declares.
+    expect(chatDefinitions.map((entry) => entry.importPath)).toEqual(
+      SYNTHETIC_COMPONENTS.chat.map(() => synthetic.chat.packageName),
+    );
   });
 });
 
 describe('discoverExamples', () => {
-  it('returns at least one example for the button component', async () => {
-    const examples = await discoverExamples('button');
-    expect(examples.length).toBeGreaterThanOrEqual(1);
-    expect(examples).toContain('primary');
+  it('returns every example of a component, sorted', async () => {
+    expect(await discoverExamples('alpha')).toEqual(['basic', 'second']);
   });
 
   it('returns an empty array for a nonexistent component without throwing', async () => {
-    const examples = await discoverExamples('nonexistent');
-    expect(examples).toEqual([]);
+    expect(await discoverExamples('nonexistent')).toEqual([]);
   });
 
-  it('returns no standalone examples for navigation-item', async () => {
-    const examples = await discoverExamples('navigation-item');
-    expect(examples).toEqual([]);
+  it('returns no standalone examples for a component with none', async () => {
+    expect(await discoverExamples('gamma-panel')).toEqual([]);
   });
 
-  it('returns no standalone examples for label', async () => {
-    const examples = await discoverExamples('label');
-    expect(examples).toEqual([]);
-  });
-
-  it('returns standalone examples for date-picker', async () => {
-    const examples = await discoverExamples('date-picker');
-    expect(examples).toEqual(['basic', 'date-time']);
+  it('finds the examples of a component beside it in each package', async () => {
+    expect(await discoverExamples('family-thing')).toEqual(['basic']);
+    expect(await discoverExamples('gamma')).toEqual(['basic']);
+    expect(await discoverExamples('delta')).toEqual(['basic']);
   });
 
   it('returns names without the .example.svelte extension', async () => {
-    const examples = await discoverExamples('button');
-    for (const example of examples) {
+    for (const example of await discoverExamples('alpha')) {
       expect(example).not.toMatch(/\.example\.svelte$/);
     }
-  });
-
-  it('returns a sorted list', async () => {
-    const examples = await discoverExamples('button');
-    const sorted = [...examples].toSorted();
-    expect(examples).toEqual(sorted);
   });
 });
 
 describe('discoverAll', () => {
-  // The move of the examples beside their components dropped nothing: discovery counts every
-  // `*.example.svelte` file the packages hold, so a file left outside a component's `examples/`
-  // directory, or beside a component discovery skips, fails here.
+  // Discovery counts every `*.example.svelte` file the packages hold, so a file left outside a
+  // component's `examples/` directory, or beside a component discovery skips, fails here.
   it('counts every example file the component packages hold', async () => {
     const results = await discoverAll();
     const counted = results.reduce((total, entry) => total + entry.exampleCount, 0);
-    const files = await listExampleFiles();
-    expect(files.length).toBeGreaterThan(0);
-    expect(counted).toBe(files.length);
+    let files = 0;
+    for (const { name, source } of await discoverComponentDefinitions()) {
+      const directory = join(source.componentDirectory(name), 'examples');
+      if (!existsSync(directory)) continue;
+      files += [...new Bun.Glob('*.example.svelte').scanSync({ cwd: directory })].length;
+    }
+    expect(files).toBeGreaterThan(0);
+    expect(counted).toBe(files);
   });
 
-  it('returns an array of { name, exampleCount } objects', async () => {
+  it('returns { name, exampleCount } for every component', async () => {
     const results = await discoverAll();
-    expect(Array.isArray(results)).toBe(true);
+    expect(results.map((entry) => entry.name)).toEqual(SYNTHETIC_COMPONENT_NAMES);
     for (const entry of results) {
-      expect(typeof entry.name).toBe('string');
       expect(typeof entry.exampleCount).toBe('number');
       expect(entry.exampleCount).toBeGreaterThanOrEqual(0);
     }
   });
 
-  it('reports exampleCount >= 1 for button', async () => {
+  it('reports the example count of each component', async () => {
     const results = await discoverAll();
-    const buttonEntry = results.find((entry) => entry.name === 'button');
-    expect(buttonEntry).toBeDefined();
-    expect(buttonEntry!.exampleCount).toBeGreaterThanOrEqual(1);
-  });
-
-  it('covers at least 21 components', async () => {
-    const results = await discoverAll();
-    expect(results.length).toBeGreaterThanOrEqual(21);
-  });
-
-  it('includes entries for button, alert, and modal', async () => {
-    const results = await discoverAll();
-    const names = results.map((entry) => entry.name);
-    expect(names).toContain('button');
-    expect(names).toContain('alert');
-    expect(names).toContain('modal');
-  });
-
-  it('includes date-picker component metadata', async () => {
-    const results = await discoverAll();
-    const datePickerEntry = results.find((entry) => entry.name === 'date-picker');
-    expect(datePickerEntry?.exampleCount).toBe(2);
+    expect(results.find((entry) => entry.name === 'alpha')?.exampleCount).toBe(2);
+    expect(results.find((entry) => entry.name === 'beta')?.exampleCount).toBe(1);
+    expect(results.find((entry) => entry.name === 'gamma-panel')?.exampleCount).toBe(0);
   });
 });
 
 describe('discoverSidebarComponents', () => {
-  it('lists every standalone component with an authored example in alphabetical order', async () => {
-    const exampleFolders = new Set<string>();
-    for (const { component } of await listExampleFiles()) {
-      if (!COMPOSE_ONLY_COMPONENTS.has(component)) exampleFolders.add(component);
-    }
-    expect(await discoverSidebarComponents()).toEqual(
-      [...exampleFolders].toSorted((left, right) => left.localeCompare(right)),
-    );
-  });
-
-  it('includes button (which has examples)', async () => {
+  it('lists every component with an authored example in alphabetical order', async () => {
     const sidebar = await discoverSidebarComponents();
-    expect(sidebar).toContain('button');
+    expect(sidebar).toEqual(SYNTHETIC_COMPONENT_NAMES.filter((name) => name !== 'gamma-panel'));
   });
 
-  it('excludes navigation-item because navigation-bar examples cover it', async () => {
-    const sidebar = await discoverSidebarComponents();
-    expect(sidebar).not.toContain('navigation-item');
-  });
-
-  it('excludes label because input and textarea examples cover it', async () => {
-    const sidebar = await discoverSidebarComponents();
-    expect(sidebar).not.toContain('label');
-  });
-
-  it('includes date-picker because it has standalone examples', async () => {
-    const sidebar = await discoverSidebarComponents();
-    expect(sidebar).toContain('date-picker');
-  });
-
-  it('returns an array of strings, no duplicates', async () => {
-    const sidebar = await discoverSidebarComponents();
-    expect(Array.isArray(sidebar)).toBe(true);
-    expect(new Set(sidebar).size).toBe(sidebar.length);
-    for (const name of sidebar) {
-      expect(typeof name).toBe('string');
-    }
-  });
-
-  it('excludes compose-only subcomponents that have no example folder', async () => {
-    // accordion-item / radio / tab are explicitly compose-only — they should
-    // never appear in the sidebar regardless of being present on disk.
+  it('excludes a component with no example folder', async () => {
     const sidebar = await discoverSidebarComponents();
     const all = await discoverAll();
     for (const { name, exampleCount } of all) {
@@ -239,41 +158,18 @@ describe('discoverSidebarComponents', () => {
     }
   });
 
-  it('excludes every compose-only leaf in the COMPOSE_ONLY_COMPONENTS set', async () => {
+  it('returns an array of strings, no duplicates', async () => {
     const sidebar = await discoverSidebarComponents();
-    for (const leaf of COMPOSE_ONLY_COMPONENTS) {
-      expect(sidebar).not.toContain(leaf);
+    expect(new Set(sidebar).size).toBe(sidebar.length);
+    for (const name of sidebar) {
+      expect(typeof name).toBe('string');
     }
   });
 
-  it('keeps the sidebar strictly smaller than the full component list', async () => {
+  it('keeps the sidebar strictly smaller than the full component list when one has no example', async () => {
     const sidebar = await discoverSidebarComponents();
     const all = await discoverComponents();
     expect(sidebar.length).toBeLessThan(all.length);
-  });
-
-  it('includes every parent compound family covered by namespace exports', async () => {
-    const sidebar = await discoverSidebarComponents();
-    for (const parent of [
-      'accordion',
-      'tabs',
-      'table',
-      'dropdown',
-      'tree',
-      'feed',
-      'grid-list',
-      'statistic-group',
-      'side-navigation',
-    ]) {
-      expect(sidebar).toContain(parent);
-    }
-  });
-
-  it('keeps every compose-only leaf discoverable via discoverComponents()', async () => {
-    const all = await discoverComponents();
-    for (const leaf of COMPOSE_ONLY_COMPONENTS) {
-      expect(all).toContain(leaf);
-    }
   });
 });
 
@@ -287,7 +183,7 @@ describe('discoverSidebarComponents', () => {
 
 describe('discoverComponentFilePaths', () => {
   it('returns absolute .svelte file paths', async () => {
-    const filePaths = await discoverComponentFilePaths(COMPONENTS_DIR);
+    const filePaths = await discoverComponentFilePaths(synthetic.cinder.componentsRoot);
     expect(filePaths.length).toBeGreaterThan(0);
     for (const filePath of filePaths) {
       expect(filePath.startsWith('/')).toBe(true);
@@ -295,32 +191,41 @@ describe('discoverComponentFilePaths', () => {
     }
   });
 
-  it('yields the exact same Cinder name set as package-aware discovery', async () => {
-    // Over every root that holds Cinder components: core's and each family workspace's.
-    const filePathsByRoot = await Promise.all(
-      CINDER_COMPONENT_SOURCE.componentRoots().map((root) => discoverComponentFilePaths(root)),
-    );
-    const filePaths = filePathsByRoot.flat();
+  it('yields the exact same name set as package-aware discovery', async () => {
+    const filePaths = await discoverComponentFilePaths(synthetic.cinder.componentsRoot);
     const namesFromPaths = [...new Set(filePaths.map((p) => basename(p, '.svelte')))].toSorted();
     const definitions = await discoverComponentDefinitions();
-    const components = definitions
-      .filter((component) => component.source.id === 'cinder')
+    const ownComponents = definitions
+      .filter(
+        (component) =>
+          component.source.id === 'cinder' && component.filePath.startsWith(synthetic.coreRoot),
+      )
       .map((component) => component.name);
-    expect(namesFromPaths).toEqual(components);
+    expect(namesFromPaths).toEqual(ownComponents);
   });
 
   it('excludes underscore-prefixed and icons entries', async () => {
-    const filePaths = await discoverComponentFilePaths(COMPONENTS_DIR);
+    const componentsRoot = synthetic.cinder.componentsRoot;
+    for (const name of ['_internal', 'icons']) {
+      mkdirSync(join(componentsRoot, name), { recursive: true });
+      writeFileSync(join(componentsRoot, name, `${name}.svelte`), '<div></div>\n');
+    }
+    const filePaths = await discoverComponentFilePaths(componentsRoot);
+    expect(filePaths.length).toBeGreaterThan(0);
     for (const filePath of filePaths) {
       expect(basename(filePath).startsWith('_')).toBe(false);
       expect(filePath).not.toContain('/icons/');
     }
   });
 
-  // The cold analysis of all 211 components across the three packages takes
-  // about 8 seconds on an idle machine (a ts-morph program per package, shared by
-  // that package's components), which exceeds the default 5s per-test budget. The
-  // explicit timeout below is this test's own budget.
+  it('excludes a directory with no .svelte file of its own name', async () => {
+    const componentsRoot = synthetic.cinder.componentsRoot;
+    mkdirSync(join(componentsRoot, 'stray'), { recursive: true });
+    writeFileSync(join(componentsRoot, 'stray', 'other.svelte'), '<div></div>\n');
+    const filePaths = await discoverComponentFilePaths(componentsRoot);
+    expect(filePaths.map((path) => basename(path, '.svelte'))).not.toContain('stray');
+  });
+
   it('matches the component set the analyzer resolves across packages', async () => {
     const definitions = await discoverComponentDefinitions();
     const manifests = await Promise.all(
@@ -339,19 +244,28 @@ describe('discoverComponentFilePaths', () => {
         {
           name: 'conversation-surface',
           filePath: '/tmp/cinder/conversation-surface.svelte',
-          importPath: '@lostgradient/cinder',
-          source: CINDER_COMPONENT_SOURCE,
+          importPath: synthetic.cinder.packageName,
+          source: synthetic.cinder,
         },
         {
           name: 'conversation-surface',
           filePath: '/tmp/chat/conversation-surface.svelte',
-          importPath: '@lostgradient/chat',
-          source: CHAT_COMPONENT_SOURCE,
+          importPath: synthetic.chat.packageName,
+          source: synthetic.chat,
         },
       ]),
     ).toThrow(
-      /duplicate component slug "conversation-surface".*@lostgradient\/cinder.*@lostgradient\/chat/,
+      new RegExp(
+        `duplicate component slug "conversation-surface".*${synthetic.cinder.packageName.replace('/', '\\/')}.*${synthetic.chat.packageName.replace('/', '\\/')}`,
+      ),
     );
+  });
+
+  it('locates an example by the package that owns its component', () => {
+    expect(examplePath(synthetic.cinder, 'family-thing', 'basic')).toContain(
+      join('components', 'family'),
+    );
+    expect(examplePath(synthetic.chat, 'gamma', 'basic')).toStartWith(synthetic.chat.packageRoot);
   });
 });
 
@@ -476,36 +390,6 @@ describe('discovery cache', () => {
       expect(scanCallCount).toBe(settled);
     } finally {
       restoreSpy();
-    }
-  });
-});
-
-describe('COMPOSE_ONLY_COMPONENTS — drift guard', () => {
-  // The browser-test scope job (changed-components.ts → computeScope) relies on
-  // this set to keep its emitted slugs inside the Playwright runner's manifest
-  // vocabulary: a compose-only leaf must never be emitted as a test slug. If a
-  // new compose-only component is added but missing here, the scope job re-emits
-  // the leaf and the runner throws `unknown component slugs`. These tests fail
-  // loudly the moment the set drifts from the filesystem reality.
-
-  it('every entry is a real component directory with a <slug>.svelte file', async () => {
-    for (const slug of COMPOSE_ONLY_COMPONENTS) {
-      const svelte = join(CINDER_COMPONENT_SOURCE.componentDirectory(slug), `${slug}.svelte`);
-      const exists = await Bun.file(svelte).exists();
-      expect(
-        exists,
-        `COMPOSE_ONLY_COMPONENTS lists "${slug}" but ${slug}/${slug}.svelte is missing`,
-      ).toBe(true);
-    }
-  });
-
-  it('no entry has standalone playground examples (it is genuinely compose-only)', async () => {
-    for (const slug of COMPOSE_ONLY_COMPONENTS) {
-      const examples = await discoverExamples(slug);
-      expect(
-        examples,
-        `COMPOSE_ONLY_COMPONENTS lists "${slug}" but it has standalone examples — it is NOT compose-only`,
-      ).toEqual([]);
     }
   });
 });

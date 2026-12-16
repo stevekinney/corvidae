@@ -6,8 +6,6 @@
     gap: var(--cinder-space-2);
     min-inline-size: 0;
     flex-wrap: nowrap;
-    container-type: inline-size;
-    container-name: cinder-toolbar;
   }
 
   .cinder-toolbar[data-cinder-orientation='horizontal'] {
@@ -25,6 +23,12 @@
     gap: var(--cinder-space-2);
     min-inline-size: 0;
     flex-wrap: nowrap;
+  }
+
+  /* A horizontal group wraps its own controls when the toolbar is narrower than they are. The
+   * toolbar is no size container, so it keeps its content's width as a flex item. */
+  .cinder-toolbar[data-cinder-orientation='horizontal'] .cinder-toolbar__group {
+    flex-wrap: wrap;
   }
 
   .cinder-toolbar[data-cinder-orientation='vertical'] .cinder-toolbar__group,
@@ -51,15 +55,5 @@
     > .cinder-toolbar__spacer
     + .cinder-toolbar__group {
     margin-inline-start: auto;
-  }
-
-  @container cinder-toolbar (max-width: 30rem) {
-    .cinder-toolbar[data-cinder-orientation='horizontal'] {
-      align-items: stretch;
-    }
-
-    .cinder-toolbar[data-cinder-orientation='horizontal'] .cinder-toolbar__group {
-      flex-wrap: wrap;
-    }
   }
 }

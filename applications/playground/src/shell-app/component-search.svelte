@@ -11,7 +11,7 @@
    */
   import { Button } from '@lostgradient/cinder';
   import Search from '@lucide/svelte/icons/search';
-  import { tick, type Component } from 'svelte';
+  import { tick, untrack, type Component } from 'svelte';
 
   import {
     COMPONENT_SEARCH_LABEL,
@@ -25,6 +25,7 @@
     open: boolean;
     components: readonly string[];
     returnFocusTo: HTMLElement | null;
+    initialQuery?: string | undefined;
   };
   type PaletteModule = { default: Component<PaletteProps, Record<string, never>, 'open'> };
 
@@ -119,6 +120,21 @@
     }
     return () => trigger.removeAttribute(COMPONENT_SEARCH_LISTENING_ATTRIBUTE);
   });
+
+  /*
+   * A search sent from another page (the not-found page's form submits `?search=` here) opens
+   * the palette once, with its words already typed.
+   */
+  let initialQuery = $state<string | undefined>(undefined);
+  $effect(() => {
+    // Once, on mount: closing the palette must not open it again.
+    untrack(() => {
+      const words = new URL(window.location.href).searchParams.get('search')?.trim();
+      if (!words) return;
+      initialQuery = words;
+      void openPalette(triggerButton());
+    });
+  });
 </script>
 
 <div class="dx-nav__search" bind:this={container}>
@@ -140,7 +156,7 @@
 </div>
 
 {#if Palette !== null}
-  <Palette bind:open={isOpen} {components} {returnFocusTo} />
+  <Palette bind:open={isOpen} {components} {returnFocusTo} {initialQuery} />
 {/if}
 
 <style>

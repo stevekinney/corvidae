@@ -11,7 +11,8 @@
   import { Button, Select } from '@lostgradient/cinder';
   import { tick, untrack } from 'svelte';
 
-  import { groupAcrossMotion } from './theme-check-grouping.ts';
+  import { describeContexts, groupAcrossMotion } from './theme-check-grouping.ts';
+  import { themePreviewSceneById } from './theme-preview-scenes.ts';
   import type { OutputGamut } from './theme-chroma-grid.ts';
   import {
     countReport,
@@ -71,17 +72,21 @@
   }
 
   const SEVERITY_TITLES: Record<Severity, string> = {
-    'invalid-source': 'Invalid source',
-    'accessibility-error': 'Accessibility errors',
+    'invalid-source': 'Invalid values',
+    'accessibility-error': 'Too faint to read',
     'needs-review': 'Needs review',
-    advisory: 'Advisory',
+    advisory: 'Suggestions',
   };
+  // Plain words for a first-time reader (owner decision, 2026-12-15); the rule names and exact
+  // measurements stay in each finding's details.
   const SEVERITY_NOTES: Record<Severity, string> = {
-    'invalid-source': 'This revision cannot be applied or checked until the source is valid.',
-    'accessibility-error': 'A normative threshold was not met. These block the normal export.',
-    'needs-review': 'Something could not be measured. These block a passing report.',
-    advisory:
-      'Cinder guardrails, APCA and gamut notes. They stay visible, can be acknowledged, and never change the result.',
+    'invalid-source':
+      'Some values are not valid, so the theme cannot be checked until they are fixed.',
+    'accessibility-error':
+      'Text or controls too faint to read or see. Fix these before you export the CSS.',
+    'needs-review':
+      'The checks could not measure these, usually because a color is see-through. Look at each one before you export the CSS.',
+    advisory: 'Suggestions from Cinder’s own guidelines. They never hold an export.',
   };
 
   /** Only an open group renders its findings, so a long advisory list costs nothing until read. */
@@ -122,13 +127,13 @@
   const STATUS_LINES: Record<typeof readiness, string> = {
     checking: 'Checking this revision in all six contexts.',
     stale: 'These results are for an earlier revision and are out of date.',
-    'blocked-invalid-source': 'The theme source is invalid. Export is blocked.',
+    'blocked-invalid-source': 'Some values are not valid. Fix them before you export.',
     'blocked-accessibility-errors':
-      'Accessibility errors were found. The normal CSS and portable export is blocked.',
+      'Some colors are too faint to read. Fix them before you export the CSS; the source file always exports.',
     'needs-review':
-      'Some pairings could not be measured. This is not a passing report until they are reviewed.',
+      'Some colors could not be measured. Look at each one before you export the CSS.',
     ready:
-      'No accessibility errors or items to review in the checked contexts and scenes. This is a scoped check, not a certification.',
+      'Every checked color reads clearly in light and dark mode. The checks cover the example scenes, not every page you might build.',
   };
 
   function show(record: ReportRecord): void {
@@ -147,7 +152,10 @@
     const scene = record.scenes[0];
     if (scene !== undefined) workbench.selectScene(scene.sceneId);
     // The button keeps focus; the selection is reported once, politely.
-    session.announcement = `Showing ${record.tokenPaths[0] ?? 'the affected tokens'} in the editor, ${record.context}${scene === undefined ? '' : `, scene ${scene.sceneId}`}.`;
+    // Said in words, as the list names them: never a raw context or scene id.
+    const sceneTitle =
+      scene === undefined ? undefined : themePreviewSceneById(scene.sceneId)?.title;
+    session.announcement = `Showing ${record.tokenPaths[0] ?? 'the affected tokens'} in the editor, ${describeContexts([record.context])}${sceneTitle === undefined ? '' : `, previewing ${sceneTitle}`}.`;
   }
 
   // --- navigation and focus ---------------------------------------------------------------
@@ -257,10 +265,10 @@
   <div class="tools">
     <Select
       id="checks-fix-gamut"
-      label="Evaluation target for fixes"
+      label="Colors a fix may use"
       options={[
-        { value: 'srgb', label: 'sRGB (default)' },
-        { value: 'display-p3', label: 'Display P3' },
+        { value: 'srgb', label: 'sRGB, for every screen (default)' },
+        { value: 'display-p3', label: 'Display P3, for wide-color screens' },
       ]}
       value={gamut}
       onchange={(event) => (gamut = event.currentTarget.value as OutputGamut)}
@@ -278,8 +286,8 @@
 
   {#if report !== null}
     <p class="scope" data-testid="checks-scope">
-      Revision {report.stamp.sourceRevision}, {report.stamp.contexts.length} contexts, checked against
-      the shared contrast table and the listed reference scenes.
+      Checked revision {report.stamp.sourceRevision} in light and dark mode with every motion setting
+      ({report.stamp.contexts.length} combinations), against the example scenes.
     </p>
     {#if counts !== null}
       <ul class="counts" aria-label="Result counts">
@@ -290,7 +298,8 @@
                 label={`${SEVERITY_TITLES[severity]}: ${shownCounts[severity]}`}
                 variant="ghost"
                 size="sm"
-                aria-label={`Go to the first ${SEVERITY_TITLES[severity].toLowerCase()} finding, ${shownCounts[severity]} in total`}
+                flush
+                aria-label={`Go to the first finding in ${SEVERITY_TITLES[severity]}, ${shownCounts[severity]} in total`}
                 onclick={() => void goTo(severity)}
               />
             {:else}
@@ -403,19 +412,22 @@
   }
   .counts {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
     gap: 2px 8px;
     margin: 0;
     padding: 0;
     list-style: none;
     font-size: var(--cinder-text-sm);
   }
-  /* Plain counts line up with the ghost buttons beside them: same height and inset. */
+  .counts li {
+    display: flex;
+    align-items: center;
+  }
+  /* Plain counts line up with the flush ghost buttons beside them: same height, same text edge. */
   .counts__plain {
     display: inline-flex;
     align-items: center;
     min-height: var(--cinder-control-height-sm);
-    padding-inline: var(--cinder-space-2);
     color: var(--cinder-text-muted);
   }
   summary {

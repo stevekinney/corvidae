@@ -3,7 +3,7 @@ import { basename, dirname, join, posix, relative } from 'node:path';
 
 import { resetProject } from './analyze.ts';
 import { fixtureBuildPromiseByKey } from './build-artifacts-shared.ts';
-import { COMPONENT_SOURCES, resetComponentExportNames } from './component-sources.ts';
+import { componentSources, resetComponentExportNames } from './component-sources.ts';
 import { invalidateDiscoveryCache } from './discover.ts';
 import { resetPlaygroundStylesheetBuilds } from './documentation-styles.ts';
 import { clearFixtureBundleCaches } from './fixture-bundle.ts';
@@ -305,7 +305,7 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
     // A source's components sit in its own package's `src` and, for Cinder, in the `src` of each
     // family dependency core's manifest lists a component from: watch each of those trees. Its
     // examples sit beside the components or, for Cinder, in the examples workspace's `src`.
-    for (const componentSource of COMPONENT_SOURCES) {
+    for (const componentSource of componentSources()) {
       const ownSource = join(componentSource.packageRoot, 'src');
       const watched = new Map<string, string>();
       const roots = new Set([
@@ -348,7 +348,7 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
     created.push(
       ...watchMetadataFiles(
         watchPath,
-        COMPONENT_SOURCES.flatMap((componentSource) => [
+        componentSources().flatMap((componentSource) => [
           join(componentSource.packageRoot, 'package.json'),
           componentSource.manifestPath,
         ]),

@@ -155,7 +155,7 @@ describe('Textarea', () => {
     ).text();
 
     expect(css).toMatch(
-      /\.cinder-textarea\[data-cinder-variant='code'\]\s*\{[^}]*font-family:\s*var\(--cinder-font-mono\);[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*line-height:\s*var\(--cinder-leading-normal\);[^}]*tab-size:\s*var\(--cinder-type-tab-size\);/,
+      /\.cinder-textarea\[data-cinder-variant='code'\]\s*\{[^}]*font-family:\s*var\(--cinder-font-mono\);[^}]*font-size:\s*max\(var\(--_cinder-field-text-floor, 0px\), var\(--cinder-text-sm\)\);[^}]*line-height:\s*var\(--cinder-leading-normal\);[^}]*tab-size:\s*var\(--cinder-type-tab-size\);/,
     );
   });
 
@@ -188,7 +188,7 @@ describe('Textarea', () => {
     ).text();
 
     expect(css).toMatch(
-      /\.cinder-textarea-field\[data-cinder-variant='code'\]\s*:where\(code\)\s*\{\s*all:\s*unset;[^}]*font-family:\s*var\(--cinder-font-mono\);[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*line-height:\s*var\(--cinder-leading-normal\);[^}]*tab-size:\s*var\(--cinder-type-tab-size\);\s*\}/,
+      /\.cinder-textarea-field\[data-cinder-variant='code'\]\s*:where\(code\)\s*\{\s*all:\s*unset;[^}]*font-family:\s*var\(--cinder-font-mono\);[^}]*font-size:\s*max\(var\(--_cinder-field-text-floor, 0px\), var\(--cinder-text-sm\)\);[^}]*line-height:\s*var\(--cinder-leading-normal\);[^}]*tab-size:\s*var\(--cinder-type-tab-size\);\s*\}/,
     );
   });
 
