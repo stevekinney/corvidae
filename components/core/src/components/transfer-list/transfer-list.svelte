@@ -48,7 +48,9 @@
   const selectedCount = $derived(knownValue.length);
   // `rightLabel` names the chosen set, so a custom one is a noun phrase and the count reads "1 item
   // in Granted permissions", not a verb glued after the number. The default word stays "selected".
-  const displayedRightLabel = $derived(rightLabel === 'Selected' ? 'selected' : `in ${rightLabel}`);
+  const displayedRightLabel = $derived(
+    rightLabel.toLowerCase() === 'selected' ? 'selected' : `in ${rightLabel}`,
+  );
   const activeOptionId = $derived.by(() => {
     if (!activeId) return undefined;
     const index = uniqueItems.findIndex((item) => item.id === activeId);
