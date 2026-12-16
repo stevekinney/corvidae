@@ -15,6 +15,7 @@ import {
   laneOutcomeBadgeVariant,
   laneOutcomeLabel,
   metadataItems,
+  progressPercent,
   railConnections,
   safeStepLinkHref,
   statusDotStatus,
@@ -374,5 +375,28 @@ describe('describeSegments', () => {
       { text: ' and ', code: false },
       { text: 'b', code: true },
     ]);
+  });
+});
+
+describe('time metadata and progress figure', () => {
+  test('an ISO start and end read in the viewer format and keep the ISO string', () => {
+    const items = metadataItems({
+      id: 'a',
+      label: 'A',
+      status: 'succeeded',
+      startTime: '2026-06-01T11:00:00Z',
+      endTime: 'last Tuesday',
+    });
+    expect(items[0]?.iso).toBe('2026-06-01T11:00:00Z');
+    expect(items[0]?.definition).not.toContain('2026-06-01T');
+    expect(items[1]).toEqual({ term: 'Ended', definition: 'last Tuesday' });
+  });
+
+  test('progress is a whole percentage clamped to 0 to 100', () => {
+    const base = { id: 'a', label: 'A', status: 'running' } as const;
+    expect(progressPercent({ ...base, progress: 40, progressMax: 100 })).toBe(40);
+    expect(progressPercent({ ...base, progress: 1, progressMax: 3 })).toBe(33);
+    expect(progressPercent({ ...base, progress: 500, progressMax: 100 })).toBe(100);
+    expect(progressPercent({ ...base, progress: 5, progressMax: 0 })).toBe(0);
   });
 });

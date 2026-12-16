@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../utilities/format-date.ts';
 import { planFold } from '../../utilities/fold-middle.ts';
 import type { StatusDotStatus } from '../status-dot/status-dot.types.ts';
 import type {
@@ -248,15 +249,20 @@ export function hasProgress(step: RunStep): boolean {
   return step.progress !== undefined && isCurrent(step.status);
 }
 
+/** A running step's progress as a whole percentage from 0 to 100, for the figure beside its bar. */
+export function progressPercent(step: RunStep): number {
+  const max = step.progressMax ?? 100;
+  if (max <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round(((step.progress ?? 0) / max) * 100)));
+}
+
 /** Metadata items for a step, as term/definition pairs. */
-export function metadataItems(step: RunStep): { term: string; definition: string }[] {
-  const items: { term: string; definition: string }[] = [];
-  if (step.startTime !== undefined) {
-    items.push({ term: 'Started', definition: step.startTime });
-  }
-  if (step.endTime !== undefined) {
-    items.push({ term: 'Ended', definition: step.endTime });
-  }
+export function metadataItems(
+  step: RunStep,
+): { term: string; definition: string; iso?: string }[] {
+  const items: { term: string; definition: string; iso?: string }[] = [];
+  if (step.startTime !== undefined) items.push(timeItem('Started', step.startTime));
+  if (step.endTime !== undefined) items.push(timeItem('Ended', step.endTime));
   if (step.duration !== undefined) {
     items.push({ term: 'Duration', definition: step.duration });
   }
@@ -264,6 +270,20 @@ export function metadataItems(step: RunStep): { term: string; definition: string
     items.push({ term: 'Attempts', definition: String(step.attemptCount) });
   }
   return items;
+}
+
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+/**
+ * A start or end time as a metadata item. An ISO 8601 timestamp reads in the viewer's own format
+ * ("Mon Jun 1, 11:00 AM") and keeps the original as `iso`, for the `<time>` element; any other
+ * text is shown as written.
+ */
+function timeItem(term: string, value: string): { term: string; definition: string; iso?: string } {
+  if (!ISO_TIMESTAMP.test(value) || Number.isNaN(new Date(value).getTime())) {
+    return { term, definition: value };
+  }
+  return { term, definition: formatDateTime(value, { dayWords: false }), iso: value };
 }
 
 /** Pluralized "N action(s)" label. */
