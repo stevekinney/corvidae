@@ -404,3 +404,16 @@ describe('CopyButton', () => {
     await waitFor(() => expect(button.hasAttribute('data-cinder-copied')).toBe(false));
   });
 });
+
+describe('CopyButton icon-only glyph strength', () => {
+  test('the icon-only face reads at full text strength, and the inline appearance stays muted', async () => {
+    const source = await Bun.file(new URL('./copy-button.css', import.meta.url)).text();
+    const css = source.replace(/\s+/g, ' ');
+    expect(css).toMatch(
+      /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*color: var\(--cinder-text-default\);/,
+    );
+    expect(css).toMatch(
+      /\.cinder-copy-button\[data-cinder-appearance='inline'\]\[data-cinder-icon-only\] \{[^}]*color: var\(--cinder-text-muted\);/,
+    );
+  });
+});

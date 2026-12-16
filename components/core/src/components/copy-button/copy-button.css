@@ -57,6 +57,9 @@
     min-block-size: 1em;
     padding: 0;
     border-width: 0;
+    /* A bare 14px glyph in the muted text colour read as decoration. At full text strength it
+       reads as the control it is; hover still adds the surface behind it. */
+    color: var(--cinder-text-default);
   }
 
   .cinder-copy-button__icon {
@@ -161,6 +164,8 @@
 
   .cinder-copy-button[data-cinder-appearance='inline'][data-cinder-icon-only] {
     padding: 0;
+    /* Inline sits in running text, where the quiet glyph stays quiet. */
+    color: var(--cinder-text-muted);
   }
 
   .cinder-copy-button[data-cinder-appearance='inline'][data-cinder-icon-only]
