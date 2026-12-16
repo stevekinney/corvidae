@@ -10,7 +10,7 @@
     countdown: string | undefined;
     /**
      * The countdown as a narrow card writes it, such as "Expires Nov 17", so it shares a line with
-     * "Can't be undone"; `undefined`, or the same words, when the countdown is already short.
+     * "Can’t be undone"; `undefined`, or the same words, when the countdown is already short.
      */
     countdownShort?: string | undefined;
     /** Whether the operation cannot be reversed. */
@@ -55,7 +55,7 @@
           >
             <TriangleAlert size={14} strokeWidth={2} aria-hidden="true" />
           </Tooltip>
-          <span class="cinder-approval-card__irreversible">Can't be undone</span>
+          <span class="cinder-approval-card__irreversible">Can’t be undone</span>
         </Badge>
       </span>
     {/if}

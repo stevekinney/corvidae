@@ -257,7 +257,7 @@
             countdown={isPending ? countdown : undefined}
             countdownShort={isPending ? countdownShort : undefined}
             {irreversible}
-            undoneExplanation={consequence ?? "Can't be undone"}
+            undoneExplanation={consequence ?? 'Can’t be undone'}
           />
         {/if}
       </div>
@@ -445,6 +445,7 @@
           </Button>
           <InlineConfirm
             presentation="two-press"
+            destructive={irreversible}
             bind:armed
             confirmLabel={primaryLabel}
             armedLabel={`Press again to ${primaryLabel.charAt(0).toLowerCase()}${primaryLabel.slice(1)}`}

@@ -299,7 +299,7 @@
     }
     return describeCountdown(expirationTimestamp, currentTime);
   });
-  // The same deadline as a narrow card writes it, so it shares a line with "Can't be undone".
+  // The same deadline as a narrow card writes it, so it shares a line with "Can’t be undone".
   const expirationTextShort = $derived(
     expirationText === undefined || expirationTimestamp === undefined || currentTime === undefined
       ? undefined
@@ -831,7 +831,7 @@
         <p class="cinder-approval-card__detail-risk">
           <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />
           <span>
-            {#if tool.irreversible}<span class="cinder-approval-card__undone">Can't be undone.</span
+            {#if tool.irreversible}<span class="cinder-approval-card__undone">Can’t be undone.</span
               >{' '}{/if}{#if consequence !== undefined}<span
                 class="cinder-approval-card__consequence"
                 dir="auto">{consequence}</span
@@ -935,7 +935,7 @@
               {/if}
             </svelte:element>
             <!-- One line says what runs and how risky it is: "Issue refund issue-refund, Dangerous,
-                 Can't be undone". A title without a question already names the tool. -->
+                 Can’t be undone". A title without a question already names the tool. -->
             <p class="cinder-approval-card__risk-line">
               {#if question !== undefined}<span class="cinder-approval-card__keep"
                   >{#if tool.label !== undefined}<span class="cinder-approval-card__tool-label"
@@ -944,7 +944,7 @@
                   ></span
                 >{' '}{/if}<span class="cinder-approval-card__risk-word">{riskWord}</span
               >{#if tool.irreversible}{' '}
-                <span class="cinder-approval-card__undone">Can't be undone</span>
+                <span class="cinder-approval-card__undone">Can’t be undone</span>
               {/if}
             </p>
             {#if consequence !== undefined}

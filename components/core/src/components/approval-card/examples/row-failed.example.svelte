@@ -24,8 +24,8 @@
   idempotencyKey="row-failed"
   state="pending"
   failure={{
-    summary: "Couldn't approve.",
-    detail: "Interborough couldn't reach the agent. Nothing was refunded.",
+    summary: 'Couldn’t approve.',
+    detail: 'Interborough couldn’t reach the agent. Nothing was refunded.',
   }}
   onResolve={() => undefined}
 />
