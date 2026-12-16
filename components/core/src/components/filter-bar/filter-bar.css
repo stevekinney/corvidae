@@ -377,8 +377,11 @@
     }
   }
 
+  /* A disabled chip, applied or not, loses the accent tint with its colour: the tint says "this
+     filters now" and a disabled bar still shows what is applied, but not as a live control. */
   .cinder-filter-bar__chip[data-cinder-disabled] {
     border-color: var(--cinder-control-border-disabled);
+    background: var(--cinder-fill-disabled);
     color: var(--cinder-text-disabled);
   }
 
@@ -540,11 +543,18 @@
     min-inline-size: 1.125rem;
     padding-inline: var(--cinder-space-1);
     border-radius: var(--cinder-radius-full);
-    background: var(--cinder-accent-background);
-    color: var(--cinder-accent-text);
+    /* A solid accent badge: the tint it replaced was a dim chip on a dark button, and nearly gone
+       when the bar was disabled. The count is how a collapsed bar says a filter is on. */
+    background: var(--cinder-accent-solid);
+    color: var(--cinder-accent-contrast);
     font-size: var(--cinder-text-xs);
     font-variant-numeric: tabular-nums;
     text-align: center;
+  }
+
+  .cinder-filter-bar__menu-button:disabled .cinder-filter-bar__menu-count {
+    background: var(--cinder-fill-disabled);
+    color: var(--cinder-text-disabled);
   }
 
   .cinder-filter-bar__menu {
