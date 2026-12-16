@@ -250,6 +250,18 @@ describe('ArticleCard stylesheet contract', () => {
     expect(css).toMatch(/__link:focus-visible \{[^}]*box-shadow: none;/);
   });
 
+  // Loupe audit round three: a footer pinned to the bottom of a stretched card with no excerpt left
+  // a hundred pixels of empty card, and the byline wrapped differently from card to card.
+  test('only a card with an excerpt pins its footer to the block end; a narrow byline stacks', async () => {
+    const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
+    const meta = /\n {2}\.cinder-article-card__meta \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(meta).not.toContain('margin-block-start: auto');
+    expect(css).toMatch(/__excerpt ~ \.cinder-article-card__meta \{\s*margin-block-start: auto;/);
+    expect(css).toMatch(
+      /@container \(width < 32rem\) \{\s*\.cinder-article-card__meta:has\(> \.cinder-article-card__author\) \{\s*flex-direction: column;/,
+    );
+  });
+
   test('the card has a hairline border, the media a dark scrim, the author avatar a visible fill', async () => {
     const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
     expect(css).toMatch(
