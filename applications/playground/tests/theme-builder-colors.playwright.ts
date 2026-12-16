@@ -371,3 +371,36 @@ test('a locked role and an existing override are never silently replaced', async
   await expect(authored(page)).toHaveText('oklch(0.6 0.1 250)');
   await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.68469 0.14787 237.322)');
 });
+
+test('the Checks count and a changed row keep their words centred in the button', async ({
+  page,
+}) => {
+  await openColors(page, 'accent.text');
+  await page.locator('#theme-builder-color-accent-text-text').fill('oklch(0.92 0.05 150)');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('findings-count')).toBeVisible();
+  // Hidden words left at their static place hung below the visible label, so every line of text
+  // together sat low in its button: off centre by 2px in Checks and 3px in the row.
+  const offsets = await page
+    .locator('[data-testid="open-checks"], [data-token-path="accent.text"]')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const box = button.getBoundingClientRect();
+        let top = Infinity;
+        let bottom = -Infinity;
+        const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const line of range.getClientRects()) {
+            if (line.width === 0) continue;
+            top = Math.min(top, line.top);
+            bottom = Math.max(bottom, line.bottom);
+          }
+        }
+        return Math.abs((top + bottom) / 2 - (box.top + box.height / 2));
+      }),
+    );
+  for (const offset of offsets) expect(offset).toBeLessThanOrEqual(1);
+});

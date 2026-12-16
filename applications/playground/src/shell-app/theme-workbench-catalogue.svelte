@@ -586,6 +586,18 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /*
+   * A changed row's hidden "shipped value" words sit over the value they describe. Left at their
+   * static place they hung below it, so the row's text read as sitting off its centre. The
+   * sticky family heading stays above the rows through its own stacking order.
+   */
+  .row__value {
+    position: relative;
+  }
+  .row__value > .sr-only {
+    inset-block-start: 0;
+    inset-inline-start: 0;
+  }
   @media (forced-colors: active) {
     .row:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;

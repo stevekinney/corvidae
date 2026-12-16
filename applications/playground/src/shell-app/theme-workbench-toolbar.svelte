@@ -216,6 +216,17 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /*
+   * The count's hidden "issues" word sits inside the badge's own box. Left at its static place
+   * it hung below the button's label, so the label read as sitting low in the button.
+   */
+  :global([data-testid='findings-count']) {
+    position: relative;
+  }
+  :global([data-testid='findings-count'] > .sr-only) {
+    inset-block-start: 0;
+    inset-inline-start: 0;
+  }
   /* A phone keeps the start side on one line and moves the actions to a second row. */
   @media (max-width: 767.98px) {
     .app-bar {
