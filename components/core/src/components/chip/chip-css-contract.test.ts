@@ -202,3 +202,13 @@ describe('Chip pressed-state foreground tokens', () => {
     },
   );
 });
+
+describe('Chip label height follows the text', () => {
+  // Loupe audit round two, 2026-12-16: the small chip fixed its line height at 1rem, so the label
+  // was cut when the text was enlarged. The line height is unitless.
+  test('the small chip sets a unitless line height', () => {
+    const body = cssRuleBody(".cinder-chip[data-cinder-size='sm']");
+    expect(body).toMatch(/line-height:\s*\d+(\.\d+)?;/);
+    expect(body).not.toMatch(/line-height:\s*[\d.]+r?em/);
+  });
+});

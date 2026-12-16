@@ -101,9 +101,17 @@ describe('Badge', () => {
     // a count keeps): no badge sets its word at 10px or 11px.
     expect(xsRule).toContain('font-size: var(--cinder-text-xs)');
     expect(xsRule).not.toContain('0.625rem');
-    expect(xsRule).toContain('line-height: 0.875rem');
     expect(smRule).toContain('font-size: var(--cinder-text-xs)');
-    expect(smRule).toContain('line-height: 1rem');
+  });
+
+  // Loupe audit round two, 2026-12-16: a fixed rem line height clipped a count at 200% text
+  // (scrollHeight 21 over 14). The line height is unitless; a rem minimum keeps the resting height.
+  test('xs and sm badges grow with the text and never fix their line height in rem', () => {
+    for (const size of ['xs', 'sm']) {
+      const rule = cssRule(`.cinder-badge[data-cinder-size='${size}']`);
+      expect(rule).toMatch(/line-height: \d+(\.\d+)?;/);
+      expect(rule).toMatch(/min-block-size: calc\(/);
+    }
   });
 
   test('a count-only badge keeps 11px through data-cinder-count', () => {

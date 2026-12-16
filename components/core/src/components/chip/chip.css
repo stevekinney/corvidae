@@ -91,7 +91,9 @@
   .cinder-chip[data-cinder-size='sm'] {
     font-size: var(--cinder-text-2xs, 0.625rem);
     padding: 0 var(--cinder-space-1);
-    line-height: 1rem;
+    /* Unitless, so the label's line grows with the type instead of being cut at a fixed 16px when
+       the text is enlarged (Loupe audit round two, 2026-12-16). 1.6 of 10px is the 16px it was. */
+    line-height: 1.6;
   }
 
   .cinder-chip[data-cinder-size='md'] {
