@@ -20,6 +20,8 @@ import {
   CINDER_COMPONENT_SOURCE,
   EDITOR_COMPONENT_NAMES,
   EDITOR_COMPONENT_SOURCE,
+  TERMINAL_COMPONENT_NAMES,
+  TERMINAL_COMPONENT_SOURCE,
   componentExportNameFor,
   documentationComponentStylesheetUrl,
   documentationExampleStylesheetUrls,
@@ -52,6 +54,7 @@ describe('package-root import paths', () => {
     ['Cinder', CINDER_COMPONENT_SOURCE, ['button', 'modal', 'data-table']],
     ['Chat', CHAT_COMPONENT_SOURCE, CHAT_COMPONENT_NAMES],
     ['Editor', EDITOR_COMPONENT_SOURCE, EDITOR_COMPONENT_NAMES],
+    ['Terminal', TERMINAL_COMPONENT_SOURCE, TERMINAL_COMPONENT_NAMES],
   ] as const)(
     'returns the %s package root for each of its components',
     (_label, source, componentNames) => {
@@ -96,6 +99,11 @@ describe('component manifest completeness', () => {
   it('lists every documented Editor component in the Editor components.json', async () => {
     const ids = await manifestIds(EDITOR_COMPONENT_SOURCE);
     expect(EDITOR_COMPONENT_NAMES.filter((name) => !ids.has(name))).toEqual([]);
+  });
+
+  it('lists every documented Terminal component in the Terminal components.json', async () => {
+    const ids = await manifestIds(TERMINAL_COMPONENT_SOURCE);
+    expect(TERMINAL_COMPONENT_NAMES.filter((name) => !ids.has(name))).toEqual([]);
   });
 
   it('reads the export name a package root exposes a component under', () => {

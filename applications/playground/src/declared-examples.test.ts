@@ -11,11 +11,19 @@ import { describe, expect, it } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { CINDER_COMPONENT_SOURCE, examplePath } from './component-sources.ts';
+import {
+  CINDER_COMPONENT_SOURCE,
+  TERMINAL_COMPONENT_SOURCE,
+  examplePath,
+} from './component-sources.ts';
 
 const COMPONENTS_WITH_EVERY_DECLARED_EXAMPLE = [
   'approval-card',
   'confirm-dialog',
+  'copyable-value',
+  'edge-to-edge-list',
+  'link',
+  'markdown',
   'meter',
   'payload-inspector',
   'text',
@@ -40,4 +48,19 @@ describe('declared examples', () => {
       expect(missing).toEqual([]);
     });
   }
+
+  it('terminal has a playground example for every id its examples.json declares', () => {
+    const artifact = JSON.parse(
+      readFileSync(
+        join(TERMINAL_COMPONENT_SOURCE.componentsRoot, 'terminal', 'terminal.examples.json'),
+        'utf8',
+      ),
+    ) as { examples: { id: string }[] };
+
+    const missing = artifact.examples
+      .map((example) => example.id)
+      .filter((id) => !existsSync(examplePath(TERMINAL_COMPONENT_SOURCE, 'terminal', id)));
+
+    expect(missing).toEqual([]);
+  });
 });
