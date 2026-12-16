@@ -18,6 +18,14 @@
     required: ['name', 'retries', 'enabled', 'cadence'],
   };
 
+  // The output sections use the form's own label scale and wrap a long value inside the page, so a
+  // pasted 200-character line never widens it.
+  const outputSection = 'display: grid; gap: var(--cinder-space-2); min-inline-size: 0;';
+  const outputHeading =
+    'margin: 0; font-size: var(--cinder-text-xs); font-weight: var(--cinder-font-medium); color: var(--cinder-text-default);';
+  const outputBlock =
+    'margin: 0; padding: var(--cinder-space-3); overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--cinder-font-mono); font-size: var(--cinder-text-xs); background: var(--cinder-surface-inset); border-radius: var(--cinder-radius-md);';
+
   let draft = $state('No edits yet.');
   let submitted = $state('No payload submitted yet.');
 
@@ -30,7 +38,7 @@
   }
 </script>
 
-<div style="display: grid; gap: 1rem;">
+<div style="display: grid; gap: var(--cinder-space-6); max-inline-size: 100%;">
   <SchemaForm
     {schema}
     name="payload"
@@ -40,13 +48,13 @@
     onSubmit={handleSubmit}
   />
 
-  <section>
-    <h3>Live draft</h3>
-    <pre>{draft}</pre>
+  <section style={outputSection}>
+    <h3 style={outputHeading}>Live draft</h3>
+    <pre style={outputBlock}>{draft}</pre>
   </section>
 
-  <section>
-    <h3>Last valid submission</h3>
-    <pre>{submitted}</pre>
+  <section style={outputSection}>
+    <h3 style={outputHeading}>Last valid submission</h3>
+    <pre style={outputBlock}>{submitted}</pre>
   </section>
 </div>
