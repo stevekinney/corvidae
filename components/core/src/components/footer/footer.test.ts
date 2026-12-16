@@ -251,12 +251,17 @@ describe('Footer', () => {
     groupsOnly.unmount();
   });
 
-  test('the legal row aligns on text baselines, and stacked links reach the touch target', async () => {
+  test('the legal row shares one centre line with the icon row, and stacked links reach the touch target', async () => {
     const css = await Bun.file(new URL('./footer.css', import.meta.url)).text();
     const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
     const rules = [...withoutComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
     const legal = rules.find((rule) => rule[1]?.trim() === '.cinder-footer__legal')?.[2] ?? '';
-    expect(legal).toContain('align-items: baseline');
+    expect(legal).toContain('align-items: center');
+    expect(legal).not.toContain('baseline');
+    // The icon row ends the legal row only where it fits beside the words.
+    expect(withoutComments).toMatch(
+      /@container cinder-footer \(min-width: 40rem\)\s*\{\s*\.cinder-footer__legal > \.cinder-footer__social\s*\{\s*margin-inline-start: auto;/,
+    );
     expect(withoutComments).toMatch(
       /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-footer__list \.cinder-footer__link\s*\{[^}]*min-block-size: var\(--cinder-touch-target-min\)/,
     );
