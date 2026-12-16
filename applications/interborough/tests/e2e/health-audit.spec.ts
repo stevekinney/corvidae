@@ -405,7 +405,7 @@ test.describe('Health › Audit log on the sample world', () => {
 
     // 82x: the title, and the line that names the chat by its real title.
     await expect(pane.locator('h3')).toHaveText('Tool runner asked to refund order 4471');
-    await expect(pane).toContainText('Today at 10:42:20 AM, in the chat “Refund order 4471”');
+    await expect(pane).toContainText('Today at 10:42:20\u00a0AM, in the chat “Refund order 4471”');
 
     // 82y: Tool with the small identifier, Risk as muted text, Amount, and Status in the warning
     // tone with the shared word; the agent and the chat repeat the title, so they are no rows.
@@ -522,7 +522,7 @@ test.describe('Health › Audit log on the sample world', () => {
 
     // 82p: the title, the line, and the rows Agent (a link), Version and Changed.
     await expect(pane.locator('h3')).toHaveText('You edited an agent');
-    await expect(pane).toContainText('Thu Oct 29 at 7:40:12 AM, from this browser');
+    await expect(pane).toContainText('Thu Oct 29 at 7:40:12\u00a0AM, from this browser');
     const rows = pane.locator('.ib-audit-detail__fact');
     await expect(rows.nth(0)).toContainText('Agent');
     await expect(rows.nth(0).getByRole('link', { name: 'Tool runner' })).toHaveAttribute(

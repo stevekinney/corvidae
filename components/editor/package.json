@@ -27,6 +27,7 @@
   "dependencies": {
     "@floating-ui/dom": "catalog:",
     "@lostgradient/cinder": "workspace:*",
+    "@lostgradient/foundation": "workspace:*",
     "@lostgradient/markdown": "workspace:*",
     "@milkdown/ctx": "catalog:",
     "@milkdown/kit": "catalog:",

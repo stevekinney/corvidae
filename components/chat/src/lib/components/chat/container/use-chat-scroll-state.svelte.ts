@@ -9,9 +9,9 @@
  * - Imperative scroll methods
  */
 
+import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
 import { flushSync } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
-import { useReducedMotion } from '../../../utilities/use-reduced-motion.svelte.ts';
 import type { ChatScrollStateChangeEvent } from './chat-events.ts';
 import {
   isAtBottom as checkIsAtBottom,

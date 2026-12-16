@@ -66,7 +66,7 @@ export const ROOT_EXPORT_WITHHELD: Readonly<Record<string, readonly string[]>> =
 /**
  * Stylesheets whose cascade position predates path order. Each moves to just after `after`;
  * pins apply in this order, so a pin may anchor on an earlier one. An `import` that is not a
- * component stylesheet (`./components/json-highlight.css`) is inserted. Keep a pin while its
+ * component stylesheet (`@lostgradient/foundation/components/json-highlight.css`) is inserted. Keep a pin while its
  * rules could tie with a neighbor's; the CSS fingerprint (`bun scripts/css-fingerprint.ts`)
  * changes when one is dropped.
  */
@@ -89,7 +89,7 @@ export const CSS_IMPORT_ORDER_PINS: readonly { import: string; after: string }[]
     after: '../components/inspector/inspector.css',
   },
   {
-    import: './components/json-highlight.css',
+    import: '@lostgradient/foundation/components/json-highlight.css',
     after: '../components/invocation-rule-builder/invocation-rule-builder.css',
   },
   {

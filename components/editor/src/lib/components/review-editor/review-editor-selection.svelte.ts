@@ -19,10 +19,10 @@
  * @experimental
  */
 
+import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 import { buildAnchorFromSelection } from '../../anchoring.ts';
 import type { ThreadCreateEvent } from '../../comments/index.ts';
 import { extractMentions, generateId } from '../../comments/index.ts';
-import { devWarn } from '../../utilities/dev-warn.ts';
 import { getSelectionAnchorPosition } from './review-editor-selection-geometry.ts';
 import type { SelectionPopover, SelectionPopoverOptions } from './review-editor-selection-types.ts';
 import type { PopoverPosition } from './review-editor.types.ts';

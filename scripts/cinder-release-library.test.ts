@@ -20,6 +20,9 @@ import {
   sourceConditionViolations,
   stripTypeScript,
   vendoredCollisions,
+  vendoredDeclarationPath,
+  workspaceImportClosure,
+  workspaceSpecifiersIn,
   type ExportTarget,
 } from './cinder-release-library.ts';
 
@@ -355,6 +358,95 @@ describe('the workspace specifiers a release vendors', () => {
         targetRoot: '/stage/src',
       }),
     ).toThrow('does not export');
+  });
+});
+
+describe('the workspace closure a release vendors', () => {
+  const exports = { './utilities/*': './src/utilities/*', './*.css': './src/styles/*.css' };
+  const packageName = '@lostgradient/foundation';
+
+  test('follows relative imports and ignores an import that only a comment or string shows', async () => {
+    const directory = await stage({
+      'src/utilities/a.ts': [
+        '/** @example import { b } from "../missing/b.ts"; */',
+        "import { b } from './b.ts';",
+        "import { sibling } from '@lostgradient/foundation/utilities/c.ts';",
+        "import { onDestroy } from 'svelte';",
+        'export const note = "import x from \'./nope.ts\'";',
+        'export { b, sibling, onDestroy };',
+      ].join('\n'),
+      'src/utilities/b.ts': "import 'esm-env';\nimport type { T } from '../_internal/t.ts';\n",
+      'src/_internal/t.ts': 'export type T = string;\n',
+      'src/utilities/c.ts': "export const sibling = await import('./d.svelte.ts');\n",
+      'src/utilities/d.svelte.ts': 'export const d = $state(1);\n',
+      'src/utilities/unused.ts': 'export {};\n',
+    });
+    const closure = workspaceImportClosure({
+      packageName,
+      exports,
+      directory,
+      seeds: [`${packageName}/utilities/a.ts`],
+    });
+    expect(closure.files).toEqual([
+      'src/_internal/t.ts',
+      'src/utilities/a.ts',
+      'src/utilities/b.ts',
+      'src/utilities/c.ts',
+      'src/utilities/d.svelte.ts',
+    ]);
+    expect(closure.packages).toEqual(['esm-env', 'svelte']);
+  });
+
+  test('reads a component through its script and a stylesheet through its @import rules', async () => {
+    const directory = await stage({
+      'src/utilities/panel.svelte':
+        '<script lang="ts">\n  import { x } from "./x.ts";\n</script>\n<!-- import y from "./y.ts" -->\n<p>{x}</p>\n',
+      'src/utilities/x.ts': "import '../styles/base.css';\nexport const x = 1;\n",
+      'src/styles/base.css': "/* @import './gone.css'; */\n@import './layer.css';\n",
+      'src/styles/layer.css': 'p { color: red; }\n',
+    });
+    const closure = workspaceImportClosure({
+      packageName,
+      exports,
+      directory,
+      seeds: [`${packageName}/utilities/panel.svelte`],
+    });
+    expect(closure.files).toEqual([
+      'src/styles/base.css',
+      'src/styles/layer.css',
+      'src/utilities/panel.svelte',
+      'src/utilities/x.ts',
+    ]);
+  });
+
+  test('refuses a specifier the workspace does not export, a missing file and a path outside its source', async () => {
+    const directory = await stage({
+      'src/utilities/a.ts': "import '../../outside.ts';\n",
+      'src/utilities/b.ts': "import './absent.ts';\n",
+    });
+    const closure = (seed: string) =>
+      workspaceImportClosure({ packageName, exports, directory, seeds: [seed] });
+    expect(() => closure(`${packageName}/nowhere`)).toThrow('does not export');
+    expect(() => closure(`${packageName}/utilities/a.ts`)).toThrow('leaves');
+    expect(() => closure(`${packageName}/utilities/b.ts`)).toThrow('is not in');
+  });
+
+  test('finds the workspace specifiers of a file and the declarations of a vendored source', () => {
+    expect(
+      workspaceSpecifiersIn(
+        "import { a } from '@lostgradient/foundation/utilities/a.ts';\nimport b from 'svelte';\nexport * from '@lostgradient/foundation-other';\n",
+        'src/file.ts',
+        packageName,
+      ),
+    ).toEqual(['@lostgradient/foundation/utilities/a.ts']);
+    expect(vendoredDeclarationPath('src/utilities/a.ts')).toBe('.types/src/utilities/a.d.ts');
+    expect(vendoredDeclarationPath('src/utilities/a.svelte.ts')).toBe(
+      '.types/src/utilities/a.svelte.d.ts',
+    );
+    expect(vendoredDeclarationPath('src/utilities/a.svelte')).toBe(
+      '.types/src/utilities/a.svelte.d.ts',
+    );
+    expect(vendoredDeclarationPath('src/styles/a.css')).toBeUndefined();
   });
 });
 

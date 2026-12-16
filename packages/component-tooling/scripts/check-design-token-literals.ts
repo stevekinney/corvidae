@@ -44,6 +44,12 @@ const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
 const tokensRoot = resolve(scriptDirectory, '../../../components/tokens');
 const componentsSource = join(componentsRoot, 'src', 'components');
+/** The foundation workspace's `src/components`, where the shared components moved (COR-2084). */
+const foundationComponentsSource = join(
+  resolve(componentsRoot, '..', 'foundation'),
+  'src',
+  'components',
+);
 
 // ── Matchers ─────────────────────────────────────────────────────────────────
 
@@ -321,35 +327,36 @@ export async function scan(): Promise<LiteralViolation[]> {
   const violations: LiteralViolation[] = [];
   const glob = new Glob('**/*.{css,svelte}');
 
-  for await (const relativePath of glob.scan({ cwd: componentsSource })) {
-    if (isTestPath(relativePath)) continue;
+  for (const root of [componentsSource, foundationComponentsSource])
+    for await (const relativePath of glob.scan({ cwd: root })) {
+      if (isTestPath(relativePath)) continue;
 
-    const isSvelte = relativePath.endsWith('.svelte');
-    const rawSource = await Bun.file(join(componentsSource, relativePath)).text();
-    // Strip comments and var() fallbacks before checking for literals.
-    // This prevents `var(--cinder-duration-fast, 150ms)` from being flagged
-    // (the 150ms is a legitimate token fallback, not a raw literal bypass).
-    const surface = stripVarCalls(stripCssComments(extractStyleSurface(rawSource, isSvelte)));
+      const isSvelte = relativePath.endsWith('.svelte');
+      const rawSource = await Bun.file(join(root, relativePath)).text();
+      // Strip comments and var() fallbacks before checking for literals.
+      // This prevents `var(--cinder-duration-fast, 150ms)` from being flagged
+      // (the 150ms is a legitimate token fallback, not a raw literal bypass).
+      const surface = stripVarCalls(stripCssComments(extractStyleSurface(rawSource, isSvelte)));
 
-    // Check allowlist
-    const isAllowed = (pattern: RegExp) =>
-      LITERAL_ALLOWLIST.some(
-        (entry) => entry.path === relativePath && entry.pattern.source === pattern.source,
-      );
+      // Check allowlist
+      const isAllowed = (pattern: RegExp) =>
+        LITERAL_ALLOWLIST.some(
+          (entry) => entry.path === relativePath && entry.pattern.source === pattern.source,
+        );
 
-    if (!isAllowed(TIMING_LITERAL_PATTERN) && TIMING_LITERAL_PATTERN.test(surface)) {
-      violations.push({ filePath: `src/components/${relativePath}`, literalClass: 'timing' });
+      if (!isAllowed(TIMING_LITERAL_PATTERN) && TIMING_LITERAL_PATTERN.test(surface)) {
+        violations.push({ filePath: `src/components/${relativePath}`, literalClass: 'timing' });
+      }
+      if (!isAllowed(FONT_WEIGHT_LITERAL_PATTERN) && FONT_WEIGHT_LITERAL_PATTERN.test(surface)) {
+        violations.push({
+          filePath: `src/components/${relativePath}`,
+          literalClass: 'font-weight',
+        });
+      }
+      if (!isAllowed(RING_WIDTH_LITERAL_PATTERN) && RING_WIDTH_LITERAL_PATTERN.test(surface)) {
+        violations.push({ filePath: `src/components/${relativePath}`, literalClass: 'ring-width' });
+      }
     }
-    if (!isAllowed(FONT_WEIGHT_LITERAL_PATTERN) && FONT_WEIGHT_LITERAL_PATTERN.test(surface)) {
-      violations.push({
-        filePath: `src/components/${relativePath}`,
-        literalClass: 'font-weight',
-      });
-    }
-    if (!isAllowed(RING_WIDTH_LITERAL_PATTERN) && RING_WIDTH_LITERAL_PATTERN.test(surface)) {
-      violations.push({ filePath: `src/components/${relativePath}`, literalClass: 'ring-width' });
-    }
-  }
 
   return violations;
 }

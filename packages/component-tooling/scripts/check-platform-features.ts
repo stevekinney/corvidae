@@ -39,6 +39,8 @@ import { DEFAULT_FILE_SCAN_CONCURRENCY, mapWithConcurrencyLimit } from './valida
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
 const componentsSource = join(componentsRoot, 'src');
+/** The foundation workspace's source: the shared modules and stylesheets moved there (COR-2084). */
+const foundationSource = join(resolve(componentsRoot, '..', 'foundation'), 'src');
 const defaultBaselinePath = join(
   scriptDirectory,
   '../../../components/core/scripts/platform-viewport-baseline.json',
@@ -198,7 +200,7 @@ export function findViewportMediaQueries(
 }
 
 export async function scan(
-  sourceRoots: readonly string[] = [componentsSource],
+  sourceRoots: readonly string[] = [componentsSource, foundationSource],
 ): Promise<{ counts: FeatureCount[]; viewportFlags: Flag[] }> {
   const counts: FeatureCount[] = FEATURE_PROBES.map((probe) => ({
     feature: probe.feature,

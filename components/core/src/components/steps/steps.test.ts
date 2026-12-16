@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
+import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { CONTROL_SIZE_NAMES } from '../../_internal/control-size-names.ts';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 

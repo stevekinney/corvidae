@@ -31,11 +31,14 @@ export function rtlUnsafeCss(css: string): string[] {
 }
 
 if (import.meta.main) {
-  const source = join(import.meta.dir, '../../../components/core/src');
   const violations: string[] = [];
-  for await (const path of new Glob('**/*.css').scan({ cwd: source })) {
-    const css = await Bun.file(join(source, path)).text();
-    violations.push(...rtlUnsafeCss(css).map((violation) => `src/${path}:${violation}`));
+  // Cinder's stylesheets and the foundation workspace's (COR-2084), both reported as `src/...`.
+  for (const workspace of ['core', 'foundation']) {
+    const source = join(import.meta.dir, '../../../components', workspace, 'src');
+    for await (const path of new Glob('**/*.css').scan({ cwd: source })) {
+      const css = await Bun.file(join(source, path)).text();
+      violations.push(...rtlUnsafeCss(css).map((violation) => `src/${path}:${violation}`));
+    }
   }
   if (violations.length > 0) {
     console.error(violations.toSorted().join('\n'));

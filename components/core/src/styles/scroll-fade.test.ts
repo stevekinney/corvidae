@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-const cssPath = `${import.meta.dir}/components/_scroll-fade.css`;
+const cssPath = new URL(import.meta.resolve('@lostgradient/foundation/components/_scroll-fade.css'))
+  .pathname;
 
 async function readCss(): Promise<string> {
   return Bun.file(cssPath).text();

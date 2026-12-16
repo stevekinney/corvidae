@@ -35,7 +35,7 @@
 </script>
 
 <script lang="ts">
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import FrontMatterHeader from './front-matter-header.svelte';
   import DiffLine from './diff-line.svelte';
   import { extractFrontMatterChangedFields } from './diff-viewer.annotation.ts';

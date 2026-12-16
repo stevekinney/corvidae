@@ -306,7 +306,7 @@ describe('container command and run arguments', () => {
     );
     expect(command).toContain('checkDockerAuthenticity(collectAuthenticityEvidence())');
     expect(command).toContain(
-      "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6' '--config=testing/browser-fixtures/.capture-playwright.config.ts'; status=$?",
+      "&& mkdir -p /out/capture && if test -f /work/testing/browser-fixtures/fontconfig/fonts.conf; then export FONTCONFIG_FILE=/work/testing/browser-fixtures/fontconfig/fonts.conf; fi && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6' '--config=testing/browser-fixtures/.capture-playwright.config.ts'; status=$?",
     );
     expect(command).not.toContain('-delete');
     expect(command).toContain(

@@ -255,7 +255,7 @@ const READY_WORDS = new Map<string, Wording>([
     'hook',
     {
       title: 'Slack notify delivery failed',
-      body: 'Attempt 2 of 5, next try at 10:20 AM',
+      body: 'Attempt 2 of 5, next try at 10:20\u00a0AM',
       tier: 'critical',
       icon: 'webhook',
     },
@@ -297,13 +297,17 @@ test.describe('Home activity bands (COR-2227)', () => {
     const failed = rowsOf(workflow(page)).first();
     await expect(failed.locator('.cinder-badge')).toHaveAttribute('data-cinder-variant', 'danger');
     await expect(failed.locator('.cinder-badge')).toHaveText('Critical');
-    await expect(failed.locator('time')).toHaveText('10:42 AM');
+    await expect(failed.locator('time')).toHaveText('10:42\u00a0AM');
     await expect(failed.getByRole('link')).toHaveAttribute(
       'href',
       '/runs/release-notes-digest-1104',
     );
-    await expect(rowsOf(workflow(page)).nth(1).locator('time')).toHaveText('Yesterday, 4:12 PM');
-    await expect(rowsOf(workflow(page)).nth(2).locator('time')).toHaveText('Thu, Oct 29, 4:12 PM');
+    await expect(rowsOf(workflow(page)).nth(1).locator('time')).toHaveText(
+      'Yesterday, 4:12\u00a0PM',
+    );
+    await expect(rowsOf(workflow(page)).nth(2).locator('time')).toHaveText(
+      'Thu, Oct 29, 4:12\u00a0PM',
+    );
     // F7-27: a row with no link is not a link and has no chevron.
     await expect(rowsOf(workflow(page)).nth(2).getByRole('link')).toHaveCount(0);
     await expect(
@@ -569,9 +573,9 @@ test.describe('Home activity bands (COR-2227)', () => {
     await openHome(page, 1280);
     await bandsReady(page);
     await expect(rowsOf(agents(page)).locator('time')).toHaveText([
-      '10:42 AM',
-      'Yesterday, 4:12 PM',
-      'Thu, Oct 29, 4:12 PM',
+      '10:42\u00a0AM',
+      'Yesterday, 4:12\u00a0PM',
+      'Thu, Oct 29, 4:12\u00a0PM',
     ]);
     await expect(rowsOf(workflow(page)).getByRole('link')).toHaveCount(3);
     await expect(rowsOf(agents(page)).getByRole('link')).toHaveCount(0);
@@ -582,7 +586,7 @@ test.describe('Home activity bands (COR-2227)', () => {
       .locator('[data-home-card="Recent chats"] .cinder-grouped-list-item')
       .nth(2);
     const olderTime = olderChat.locator('.cinder-grouped-list-item__trailing');
-    await expect(olderTime).toHaveText('Thu, Oct 29, 4:12 PM');
+    await expect(olderTime).toHaveText('Thu, Oct 29, 4:12\u00a0PM');
     const placed = await readBoxes(page, {
       title: olderChat.locator('.cinder-grouped-list-item__title'),
       time: olderTime,

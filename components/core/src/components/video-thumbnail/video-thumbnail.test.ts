@@ -10,7 +10,7 @@ const { default: VideoThumbnail } = await import('./video-thumbnail.svelte');
 const { default: GridListItem } = await import('../grid-list-item/grid-list-item.svelte');
 const { createRawSnippet, flushSync, mount, unmount } = await import('svelte');
 const { applyReducedMotionPreference } =
-  await import('../../utilities/use-reduced-motion.svelte.ts');
+  await import('@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts');
 
 /** Thumbnails mounted by hand into a grid item, which `cleanup` does not know about. */
 const mounted: Array<ReturnType<typeof mount>> = [];

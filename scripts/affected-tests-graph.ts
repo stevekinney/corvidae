@@ -282,6 +282,29 @@ function matchWorkspace(
 }
 
 /**
+ * The target a wildcard `exports` key (`./components/*.css`) gives `key`, with Node's rule: the
+ * key with the longest prefix before its `*` wins among those whose prefix and suffix both match.
+ */
+function wildcardExportTarget(
+  exportsMap: Readonly<Record<string, string>>,
+  key: string,
+): string | undefined {
+  let best: { prefixLength: number; target: string } | undefined;
+  for (const [pattern, target] of Object.entries(exportsMap)) {
+    const star = pattern.indexOf('*');
+    if (star === -1) continue;
+    const prefix = pattern.slice(0, star);
+    const suffix = pattern.slice(star + 1);
+    if (key.length < prefix.length + suffix.length) continue;
+    if (!key.startsWith(prefix) || !key.endsWith(suffix)) continue;
+    if (best !== undefined && best.prefixLength >= prefix.length) continue;
+    const matched = key.slice(prefix.length, key.length - suffix.length);
+    best = { prefixLength: prefix.length, target: target.replaceAll('*', () => matched) };
+  }
+  return best?.target;
+}
+
+/**
  * Resolve one specifier written in `from` to a repository-relative path, or `null` for anything
  * outside the repository (a registry package, `node:`, `bun:`). A workspace specifier that its
  * `exports` map does not resolve falls back to that workspace's `package.json`, so a change to the
@@ -310,7 +333,8 @@ export function resolveSpecifier(
   const { workspace, subpath } = match;
   const root = workspace.directory;
   if (workspace.exports !== null) {
-    const target = workspace.exports[subpath === '' ? '.' : `.${subpath}`];
+    const key = subpath === '' ? '.' : `.${subpath}`;
+    const target = workspace.exports[key] ?? wildcardExportTarget(workspace.exports, key);
     if (target !== undefined) {
       const resolved = resolveFile(posix.normalize(posix.join(root, target)), paths);
       if (resolved !== null) return resolved;

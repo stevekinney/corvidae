@@ -134,6 +134,7 @@
       "dependencies": {
         "@lostgradient/chat": "workspace:*",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/editor": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
         "@lostgradient/markdown": "workspace:*",
@@ -148,7 +149,6 @@
       },
       "devDependencies": {
         "@axe-core/playwright": "catalog:",
-        "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@playwright/test": "catalog:",
         "@testing-library/svelte": "catalog:",
@@ -185,6 +185,7 @@
       "dependencies": {
         "@ag-ui/core": "catalog:",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@modelcontextprotocol/client": "catalog:",
         "@modelcontextprotocol/core": "catalog:",
@@ -230,6 +231,7 @@
         "@codemirror/view": "catalog:",
         "@floating-ui/dom": "catalog:",
         "@lezer/highlight": "catalog:",
+        "@lostgradient/foundation": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@lostgradient/tokens": "workspace:*",
         "@lucide/svelte": "catalog:",
@@ -238,9 +240,7 @@
         "@shikijs/themes": "catalog:",
         "@shikijs/types": "catalog:",
         "@tanstack/virtual-core": "catalog:",
-        "culori": "catalog:",
         "esm-env": "catalog:",
-        "json-schema-library": "catalog:",
         "libphonenumber-js": "catalog:",
         "qrcode": "catalog:",
         "shiki": "catalog:",
@@ -257,7 +257,6 @@
         "@testing-library/jest-dom": "catalog:",
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
-        "@types/culori": "catalog:",
         "@types/js-yaml": "catalog:",
         "@types/qrcode": "catalog:",
         "ajv": "catalog:",
@@ -282,6 +281,7 @@
       "dependencies": {
         "@floating-ui/dom": "catalog:",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@milkdown/ctx": "catalog:",
         "@milkdown/kit": "catalog:",
@@ -307,6 +307,33 @@
         "oxlint-tsgolint": "catalog:",
         "postcss": "catalog:",
         "prettier": "catalog:",
+        "svelte-check": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "components/foundation": {
+      "name": "@lostgradient/foundation",
+      "dependencies": {
+        "@floating-ui/dom": "catalog:",
+        "@lostgradient/markdown": "workspace:*",
+        "@lucide/svelte": "catalog:",
+        "culori": "catalog:",
+        "esm-env": "catalog:",
+        "json-schema-library": "catalog:",
+        "svelte": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/component-tooling": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/tokens": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "@types/culori": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
+        "postcss": "catalog:",
+        "postcss-selector-parser": "catalog:",
         "svelte-check": "catalog:",
         "typescript": "catalog:",
       },
@@ -1536,6 +1563,7 @@
       "devDependencies": {
         "@lostgradient/chat": "workspace:*",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/editor": "workspace:*",
         "@lostgradient/terminal": "workspace:*",
         "@lostgradient/testing": "workspace:*",
@@ -2120,6 +2148,8 @@
     "@lostgradient/environmentalist": ["@lostgradient/environmentalist@0.2.0", "", { "dependencies": { "change-case": "^5.4.4", "dotenv": "^17.2.0", "jiti": "^2.4.2", "toml": "^5.0.0", "yaml": "^2.8.0" }, "optionalDependencies": { "ts-morph": "^28.0.0" }, "peerDependencies": { "react": ">=18", "svelte": ">=5", "zod": "^4" }, "optionalPeers": ["react", "svelte"], "bin": { "environmentalist": "dist/cli.js" } }, "sha512-sDkw0oO3i/fhtr8ddM8pAIdcl33rns1Cr/vuVxRQxyDXTYXpwuZQP8afQo2Y9Kr4yPcwB5TovnQbhjEmwtb7TQ=="],
 
     "@lostgradient/evaluation": ["@lostgradient/evaluation@workspace:testing/evaluation"],
+
+    "@lostgradient/foundation": ["@lostgradient/foundation@workspace:components/foundation"],
 
     "@lostgradient/groom": ["@lostgradient/groom@workspace:scripts/groom"],
 

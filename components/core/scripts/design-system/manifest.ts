@@ -13,6 +13,8 @@ export type ManifestComponent = {
   category: string;
   status: string;
   purpose: string;
+  /** The component's folder relative to the repository root: its README, examples and styles. */
+  sourceDirectory: string;
   useWhen?: string[];
   avoidWhen?: AvoidWhen[];
   related?: string[];
@@ -38,8 +40,6 @@ export function categoryLabel(manifest: ComponentManifest, category: string): st
 /** One `components.json` the design system reads, with where its components live. */
 export type ManifestSource = {
   manifest: ComponentManifest;
-  /** The directory holding a folder per component id: its README, examples metadata and styles. */
-  componentsDirectory: string;
   /** The module that exports every component in the manifest by its export name. */
   entry: string;
   /** Whether the bundle loads `entry` on a component's first mount instead of when it runs. */

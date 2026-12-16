@@ -39,6 +39,7 @@ export interface ComputedPathRule {
 
 const CINDER = 'components/core/';
 const TOKENS = 'components/tokens/';
+const FOUNDATION = 'components/foundation/';
 const CHAT = 'components/chat/';
 const EDITOR = 'components/editor/';
 const TERMINAL = 'components/terminal/';
@@ -65,16 +66,23 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     reads: 'Cinder component files by a path it computes',
   },
   {
-    changed: [`${CINDER}src/`],
+    changed: [`${CINDER}src/`, `${FOUNDATION}src/`],
     workspace: 'components/core',
     tests: [
-      'components/core/src/styles/component-variables-contract.test.ts',
       'components/core/src/styles/source-style-imports.test.ts',
-      'components/core/src/styles/components/row-item.test.ts',
-      'components/core/src/styles/components/label-value.test.ts',
       'components/core/src/components/banner/banner-warning-tint.test.ts',
     ],
     reads: 'Cinder component sources and stylesheets by a path it computes',
+  },
+  {
+    changed: [`${CINDER}src/`, `${FOUNDATION}src/`],
+    workspace: 'components/foundation',
+    tests: [
+      'components/foundation/src/styles/component-variables-contract.test.ts',
+      'components/foundation/src/styles/components/row-item.test.ts',
+      'components/foundation/src/styles/components/label-value.test.ts',
+    ],
+    reads: 'Cinder and foundation component sources and stylesheets by a path it computes',
   },
   {
     changed: [`${CINDER}src/`, 'applications/interborough/src/'],
@@ -88,9 +96,9 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     reads: 'Cinder and Interborough component sources and stylesheets by a path it computes',
   },
   {
-    changed: [CINDER, CHAT, EDITOR],
-    workspace: 'components/core',
-    tests: ['components/core/src/styles/border-tier-corpus-audit.test.ts'],
+    changed: [CINDER, FOUNDATION, CHAT, EDITOR],
+    workspace: 'components/foundation',
+    tests: ['components/foundation/src/styles/border-tier-corpus-audit.test.ts'],
     reads: 'every component library source file by a path it computes',
   },
   {
@@ -123,7 +131,7 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     reads: 'the component examples the playground discovers, by a path it computes',
   },
   {
-    changed: [`${CINDER}src/styles/`],
+    changed: [`${CINDER}src/styles/`, `${FOUNDATION}src/styles/`],
     workspace: 'components/editor',
     tests: ['components/editor/src/lib/components/markdown-editor/editor-skeleton.sr-only.test.ts'],
     reads: 'a Cinder stylesheet by a path it computes',
@@ -173,13 +181,18 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     reads: 'Memory sources by a path it computes',
   },
   {
-    changed: [`${CINDER}src/components/`, `${CINDER}src/styles/`],
+    changed: [`${CINDER}src/components/`, `${CINDER}src/styles/`, `${FOUNDATION}src/styles/`],
     workspace: 'components/core',
     tests: ['components/core/src/components/skeleton/skeleton-footprint.test.ts'],
     reads: 'the stylesheets of the rows its placeholders stand in for, by a relative URL',
   },
   {
-    changed: [`${CINDER}src/`, `${TOKENS}src/`, 'applications/interborough/src/'],
+    changed: [
+      `${CINDER}src/`,
+      `${FOUNDATION}src/`,
+      `${TOKENS}src/`,
+      'applications/interborough/src/',
+    ],
     workspace: 'applications/interborough',
     tests: ['applications/interborough/tests/source-styles.test.ts'],
     reads: "Cinder's token stylesheet and every Interborough source file by a path it computes",

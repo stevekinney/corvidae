@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { Plus } from '@lucide/svelte';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Link from '../link/link.svelte';
   import type { GroupedListProps } from './grouped-list.types.ts';
 

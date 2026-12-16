@@ -105,5 +105,5 @@
   "components/core/src/components/toggle/toggle.css": 1,
   "components/core/src/components/tool-call-rail/tool-call-rail.css": 7,
   "components/core/src/components/tree/tree.css": 17,
-  "components/core/src/styles/utilities.css": 5
+  "components/foundation/src/styles/utilities.css": 5
 }

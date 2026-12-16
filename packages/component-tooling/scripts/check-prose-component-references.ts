@@ -6,6 +6,7 @@ import ts from 'typescript';
 const scriptDirectory = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
 const repositoryRoot = resolve(packageRoot, '..', '..');
+const foundationRoot = resolve(packageRoot, '..', 'foundation');
 
 export type ProseReferenceFailure = { reference: string; filePath: string };
 
@@ -183,6 +184,10 @@ export async function proseSourcePaths(): Promise<string[]> {
   for (const pattern of ['src/components/**/*.meta.json', 'src/components/**/*.md']) {
     const sources = new Glob(pattern);
     for await (const filePath of sources.scan({ cwd: packageRoot })) files.push(filePath);
+  }
+  // The foundation workspace's shared-component documents (COR-2084), as paths from `packageRoot`.
+  for await (const filePath of new Glob('src/components/**/*.md').scan({ cwd: foundationRoot })) {
+    files.push(join('..', 'foundation', filePath));
   }
   return files;
 }

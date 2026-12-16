@@ -4,9 +4,9 @@
  * vertical padding at every size. The coarse media query cannot be evaluated here, so these pin
  * the CSS and token shapes.
  */
+import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { CONTROL_SIZE_NAMES } from '../../_internal/control-size-names.ts';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 
@@ -98,7 +98,7 @@ describe('adjacent compact icon-only header buttons on a coarse pointer (COR-238
     // Evaluate the margin with the real tokens: the gap and the margin together must hold both
     // extensions, (touch - drawn) / 2 past each button's face.
     const foundation = readFileSync(
-      new URL('../../styles/foundation.css', import.meta.url),
+      new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')),
       'utf8',
     );
     const drawn =
@@ -137,7 +137,7 @@ describe('adjacent compact icon-only header buttons on a coarse pointer (COR-238
     }
     // 44 and 24: the icon-only button reaches 10px past its face, the header gap is 8px.
     const foundation = readFileSync(
-      new URL('../../styles/foundation.css', import.meta.url),
+      new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')),
       'utf8',
     );
     const drawn =
@@ -153,7 +153,7 @@ describe('compact header buttons raised to the small painted height on a phone',
   // property, so they must still hold both extensions and never push a neighbour into overlap.
   test('the neighbour margins stay non-negative for icon-only pairs and never shrink the gap below the reach', () => {
     const foundation = readFileSync(
-      new URL('../../styles/foundation.css', import.meta.url),
+      new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')),
       'utf8',
     );
     const small = Number(/--_cinder-painted-height-sm:\s*([\d.]+)rem;/.exec(foundation)?.[1]) * 16;

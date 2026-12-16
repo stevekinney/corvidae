@@ -1,6 +1,6 @@
 import type { ToolResult } from 'conversationalist';
 
-import { stringify } from './stringify.ts';
+import { stringify } from '@lostgradient/foundation/utilities/stringify.ts';
 
 type ToolResultParts = NonNullable<ToolResult['parts']>;
 

@@ -253,7 +253,7 @@ for (const scenario of RELEASE_RUN_STATES) {
         .locator('main li[data-schedule]')
         .filter({ hasText: 'Release notes digest' });
       await expect(row).toHaveAttribute('data-status-word', 'Active');
-      await expect(row.getByTestId('schedule-next')).toHaveText('Next Fri Nov 6, 11:00 AM');
+      await expect(row.getByTestId('schedule-next')).toHaveText('Next Fri Nov 6, 11:00\u00a0AM');
       const status = row.getByTestId('schedule-last-fire').getByRole('img');
       await expect(status).toHaveText(scenario.label);
       await expect(status).toHaveAttribute('data-cinder-status', scenario.tone);

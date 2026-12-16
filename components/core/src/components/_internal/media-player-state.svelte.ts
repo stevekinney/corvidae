@@ -1,4 +1,4 @@
-import { seekToPosterFrame } from './poster-frame.ts';
+import { seekToPosterFrame } from '@lostgradient/foundation/components/_internal/poster-frame.ts';
 
 /** URL schemes a player may load. Everything else renders the unavailable state. */
 const ALLOWED_MEDIA_PROTOCOLS: ReadonlySet<string> = new Set(['https:', 'http:', 'blob:']);

@@ -379,7 +379,7 @@ test.describe('Home on the sample world, with something waiting on you', () => {
     await expect(rows.nth(0).getByRole('link', { name: 'Review storage' })).toBeVisible();
     await expect(rows.nth(1)).toContainText('Daily summary missed 4 runs since Oct 30');
     await expect(rows.nth(1)).toContainText('Assistant');
-    await expect(rows.nth(1)).toContainText('Every day at 3:00 AM (9:00 AM UTC)');
+    await expect(rows.nth(1)).toContainText('Every day at 3:00\u00a0AM (9:00\u00a0AM UTC)');
     await expect(rows.nth(1).getByRole('link', { name: 'View schedule' })).toBeVisible();
     await expect(rows.nth(2)).toContainText('No model provider connected');
     await expect(rows.nth(2)).toContainText(
@@ -438,7 +438,7 @@ test.describe('Home on the sample world, with something waiting on you', () => {
     // A chat that waits on an approval says what the agent said, and one that waits on a question
     // says the question.
     await expect(rows.nth(0)).toContainText(REFUND_LIST_PREVIEW);
-    await expect(rows.nth(0)).toContainText('10:42 AM');
+    await expect(rows.nth(0)).toContainText('10:42\u00a0AM');
     // The 4472 refund is a chat of its own, done once it was approved at 10:33 AM, so it is the
     // second chat last in, ahead of the release question (9:46 AM) and Say hello (yesterday).
     await expect(rows.nth(1)).toContainText('Done');
@@ -1138,7 +1138,7 @@ test.describe('Home when the server does not answer (02g, 02h, 02i, 02j)', () =>
     await page.clock.runFor(1_000);
     await expect(banner).toContainText('Retrying in 2 s (attempt 2 of 8)');
     await page.clock.runFor(2_000);
-    await expect(banner).toContainText('10:44 AM');
+    await expect(banner).toContainText('10:44\u00a0AM');
     await expect(banner).toContainText('Retrying in 4 s (attempt 3 of 8)');
     // One word for asking again in the banner, the failed row and the full-page error (COR-2489).
     await expect(banner.getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -1211,7 +1211,7 @@ test.describe('Home when the server does not answer (02g, 02h, 02i, 02j)', () =>
     await page.clock.runFor(4_000);
     for (const delay of [8_000, 8_000, 8_000, 8_000, 8_000]) await page.clock.runFor(delay);
     await expect(banner).toContainText('Stopped retrying.');
-    await expect(banner).toContainText('10:44 AM CST');
+    await expect(banner).toContainText('10:44\u00a0AM CST');
     await expect(banner).not.toContainText('Retrying in');
     await expect(banner.getByRole('button', { name: 'Try again' })).toBeVisible();
     // The retry stopping does not turn a transient connection problem into a read-only page:

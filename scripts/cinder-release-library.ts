@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { compile, compileModule, preprocess } from 'svelte/compiler';
@@ -370,4 +370,133 @@ export function vendoredCollisions(
   expected: readonly string[] = [],
 ): string[] {
   return [...vendored].filter((path) => exists(path) && !expected.includes(path)).toSorted();
+}
+
+/** Every module specifier a TypeScript module imports, re-exports or loads with `import()`. */
+function typeScriptSpecifiers(code: string, importer: string): string[] {
+  const file = ts.createSourceFile(importer, code, ts.ScriptTarget.Latest, true);
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteralLike(node.moduleSpecifier)
+    ) {
+      found.push(node.moduleSpecifier.text);
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments[0] &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      found.push(node.arguments[0].text);
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      ts.isStringLiteralLike(node.argument.literal)
+    ) {
+      found.push(node.argument.literal.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+/**
+ * Every module specifier a TypeScript, Svelte or CSS source names in an import position. A comment
+ * or a string that only looks like an import does not count: a Svelte component is read through its
+ * `<script>` blocks and a stylesheet through its `@import` rules.
+ */
+function importedSpecifiers(text: string, path: string): string[] {
+  if (path.endsWith('.css')) {
+    const withoutComments = text.replaceAll(/\/\*[\s\S]*?\*\//g, '');
+    return [...withoutComments.matchAll(/@import\s+(?:url\(\s*)?(['"])([^'"\n]+)\1/g)].map(
+      (match) => match[2] ?? '',
+    );
+  }
+  if (!path.endsWith('.svelte')) return typeScriptSpecifiers(text, path);
+  return [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].flatMap((match) =>
+    typeScriptSpecifiers(match[1] ?? '', `${path}.ts`),
+  );
+}
+
+/** The package a bare specifier names: `@scope/name` or `name`, without a subpath. */
+function bareSpecifierPackage(specifier: string): string {
+  const [first = '', second = ''] = specifier.split('/');
+  return first.startsWith('@') ? `${first}/${second}` : first;
+}
+
+/**
+ * The source files of a private workspace that the staged release files reach, and the third-party
+ * packages those files import. A release that vendors the workspace copies this closure, not the
+ * whole workspace, so a published package carries only the modules it uses. Each seed names a
+ * workspace module as `<packageName>/<subpath>`; the closure then follows every relative import of a
+ * vendored file and the workspace's own specifiers. Paths are relative to `directory`
+ * (`src/utilities/clipboard.ts`). A specifier the workspace does not export, or a file that does
+ * not exist, throws: a release must not publish an import that nothing resolves.
+ */
+export function workspaceImportClosure(options: {
+  packageName: string;
+  exports: Readonly<Record<string, string>>;
+  directory: string;
+  seeds: Iterable<string>;
+}): { files: string[]; packages: string[] } {
+  const { packageName, exports, directory, seeds } = options;
+  const sourceRoot = join(directory, 'src');
+  const files = new Set<string>();
+  const packages = new Set<string>();
+  const pending: string[] = [];
+  const enqueueOwn = (specifier: string, importer: string): void => {
+    const target = exportsMapTarget(exports, `.${specifier.slice(packageName.length)}`);
+    if (target === undefined || !target.startsWith('./src/')) {
+      throw new Error(`${importer} imports ${specifier}, which ${packageName} does not export`);
+    }
+    pending.push(target.slice('./'.length));
+  };
+  for (const seed of seeds) enqueueOwn(seed, 'a release file');
+  while (pending.length > 0) {
+    const path = pending.pop() ?? '';
+    if (files.has(path)) continue;
+    const file = join(directory, path);
+    if (!existsSync(file)) throw new Error(`${path} is not in ${directory}`);
+    files.add(path);
+    if (!/\.(?:ts|svelte|css)$/.test(path)) continue;
+    for (const specifier of importedSpecifiers(readFileSync(file, 'utf8'), file)) {
+      if (specifier.startsWith('.')) {
+        const resolved = resolve(dirname(file), specifier);
+        const inside = relative(sourceRoot, resolved);
+        if (inside === '..' || inside.startsWith(`..${sep}`)) {
+          throw new Error(`${path} imports ${specifier}, which leaves ${packageName}'s source`);
+        }
+        pending.push(relative(directory, resolved).split(sep).join('/'));
+      } else if (specifier === packageName || specifier.startsWith(`${packageName}/`)) {
+        enqueueOwn(specifier, path);
+      } else if (!specifier.startsWith('node:')) {
+        packages.add(bareSpecifierPackage(specifier));
+      }
+    }
+  }
+  return { files: [...files].toSorted(), packages: [...packages].toSorted() };
+}
+
+/** Each import specifier in the file `path` that names `packageName` or one of its subpaths. */
+export function workspaceSpecifiersIn(text: string, path: string, packageName: string): string[] {
+  return importedSpecifiers(text, path).filter(
+    (specifier) => specifier === packageName || specifier.startsWith(`${packageName}/`),
+  );
+}
+
+/**
+ * Where the declarations of a vendored source file live in its workspace, or undefined when it has
+ * none (a stylesheet). A module declares as `.d.ts`, a component as `.svelte.d.ts`, and a data file
+ * is copied beside the declarations as it is.
+ */
+export function vendoredDeclarationPath(sourcePath: string): string | undefined {
+  if (sourcePath.endsWith('.css')) return undefined;
+  if (sourcePath.endsWith('.json')) return `.types/${sourcePath}`;
+  const declared = sourcePath.endsWith('.svelte')
+    ? `${sourcePath}.d.ts`
+    : sourcePath.replace(/\.ts$/, '.d.ts');
+  return `.types/${declared}`;
 }

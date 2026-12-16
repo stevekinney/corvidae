@@ -617,7 +617,7 @@ test('Order refund draws its Line items as a JSON editor with its validity line 
   await checkA11y('new schedule, Order refund input');
 });
 
-test('Weekdays at 9:00 AM reads back in words and lists Tue, Wed and Thu as the next runs, with Create enabled (74q)', async ({
+test('Weekdays at 9:00\u00a0AM reads back in words and lists Tue, Wed and Thu as the next runs, with Create enabled (74q)', async ({
   page,
   checkA11y,
 }) => {
@@ -634,13 +634,13 @@ test('Weekdays at 9:00 AM reads back in words and lists Tue, Wed and Thu as the 
 
   await expect(main.getByLabel('Repeats', { exact: true })).toHaveValue('weekdays');
   await expect(main.locator('.cinder-schedule-builder__summary-text')).toHaveText(
-    'Weekdays at 9:00 AM Central time.',
+    'Weekdays at 9:00\u00a0AM Central time.',
   );
   const fires = main.locator('.cinder-schedule-builder__preview-item');
   await expect(fires.nth(0)).toContainText(/Tue(sday)?,? Nov 3/);
   await expect(fires.nth(1)).toContainText(/Wed(nesday)?,? Nov 4/);
   await expect(fires.nth(2)).toContainText(/Thu(rsday)?,? Nov 5/);
-  await expect(fires.first()).toContainText('9:00 AM');
+  await expect(fires.first()).toContainText('9:00\u00a0AM');
   await expect(footer(page)).toHaveText('Creates a schedule that starts a chat with Assistant.');
   await expect(createButton(page)).toBeEnabled();
   await captureForDesignReview(page, { route: ROUTE, state: 'weekdays', source: SOURCE });
@@ -703,12 +703,12 @@ for (const width of [1280, 375]) {
     await page.getByRole('option', { name: /Los Angeles/ }).click();
     await main.getByLabel(/^Name/).fill('Inbox check, Pacific');
     await expect(main.locator('.cinder-schedule-builder__summary-text')).toHaveText(
-      'Monthly on the 1st at 9:00 AM Pacific time.',
+      'Monthly on the 1st at 9:00\u00a0AM Pacific time.',
     );
     await expect(main.locator('.cinder-schedule-builder__preview-item')).toHaveText([
-      'Tue Dec 1, 11:00 AM (9:00 AM Pacific)',
-      'Fri Jan 1, 11:00 AM (9:00 AM Pacific)',
-      'Mon Feb 1, 11:00 AM (9:00 AM Pacific)',
+      'Tue Dec 1, 11:00\u00a0AM (9:00\u00a0AM Pacific)',
+      'Fri Jan 1, 11:00\u00a0AM (9:00\u00a0AM Pacific)',
+      'Mon Feb 1, 11:00\u00a0AM (9:00\u00a0AM Pacific)',
     ]);
     await expect(footer(page)).toHaveText('Creates a schedule that starts Triage inbox.');
     await captureForDesignReview(page, {

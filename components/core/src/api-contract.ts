@@ -1020,6 +1020,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       form: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       standalone: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       labelPosition: { optional: true, type_kind: 'TSUnionType', default: L('end') },
+      controlHeight: { optional: true, type_kind: 'TSLiteralType', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {},

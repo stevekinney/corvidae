@@ -21,7 +21,7 @@ const read = (path: string): string => readFileSync(join(COMPONENTS, path), 'utf
 const badge = read('badge/badge.css');
 const stackedListItem = read('stacked-list-item/stacked-list-item.css');
 const recipe = readFileSync(
-  join(import.meta.dir, '..', '..', 'styles', 'components', '_status-surface.css'),
+  new URL(import.meta.resolve('@lostgradient/foundation/components/_status-surface.css')),
   'utf8',
 );
 

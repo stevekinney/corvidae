@@ -370,7 +370,7 @@ test.describe('New chat from Workflows when no agent can create workflows (24i)'
 });
 
 test.describe('After the agent created it (24k, 24m)', () => {
-  test('shows the person’s message at 10:41 AM with Branch and Copy under the breadcrumb "Chat › Help me build a workflow…" (24k)', async ({
+  test('shows the person’s message at 10:41\u00a0AM with Branch and Copy under the breadcrumb "Chat › Help me build a workflow…" (24k)', async ({
     page,
     request,
   }) => {
@@ -390,7 +390,7 @@ test.describe('After the agent created it (24k, 24m)', () => {
       .locator('[data-role="user"], .chat-message--user')
       .first();
     await expect(message).toContainText(WORKFLOW_CREATED_ASK);
-    await expect(message).toContainText('10:41 AM');
+    await expect(message).toContainText('10:41\u00a0AM');
     await expect(message.getByRole('button', { name: /Branch/ })).toBeVisible();
     await expect(message.getByRole('button', { name: /Copy/ })).toBeVisible();
     await captureForDesignReview(page, {

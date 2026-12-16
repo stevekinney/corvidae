@@ -25,7 +25,9 @@ import {
   type OklchColor,
 } from '@lostgradient/tokens/runtime/contrast';
 
-const foundation = await Bun.file(new URL('./foundation.css', import.meta.url)).text();
+const foundation = await Bun.file(
+  new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')),
+).text();
 const tokens = await Bun.file(
   new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
 ).text();

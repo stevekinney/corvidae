@@ -1477,13 +1477,44 @@ export type { MarkdownFieldMode, MarkdownFieldProps } from './components/markdow
 // </generated:component-exports>
 
 // Hand-authored root exports: everything that is not a component barrel.
+export type { FormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
+export { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
+export {
+  formatCompactAge,
+  formatDate,
+  formatDateTime,
+  formatDayAndTime,
+  formatDayHeading,
+  formatRelativeTime,
+  formatScheduleTime,
+  formatTimeOfDay,
+  formatTimeZoneLabel,
+  formatTimestamp,
+  keepMeridiemAttached,
+} from '@lostgradient/foundation/utilities/format-date.ts';
+export type {
+  DateFormatOptions,
+  DateInput,
+  DayHeadingOptions,
+  RelativeTimeFormatOptions,
+  TimeZoneLabelOptions,
+} from '@lostgradient/foundation/utilities/format-date.ts';
+export { formatDuration } from '@lostgradient/foundation/utilities/format-duration.ts';
+export {
+  INPUT_MODALITY_ATTRIBUTE,
+  trackInputModality,
+} from '@lostgradient/foundation/utilities/input-modality.ts';
+export type {
+  SortableAnnouncements,
+  SortableItemContext,
+  SortableReorderChange,
+} from '@lostgradient/foundation/utilities/sortable-controller.types.ts';
 export {
   THEME_CHANGING_ATTRIBUTE,
   guardThemeTransitions,
 } from '@lostgradient/tokens/theme-transition-guard';
 export type { ThemeTransitionGuardOptions } from '@lostgradient/tokens/theme-transition-guard';
 export { setCodeHighlighterContext } from './_internal/code-highlighter-context.ts';
-export type { FormFieldContext } from './_internal/form-field-context.ts';
 export type {
   AreaChartMode,
   BarChartDatum,
@@ -1520,37 +1551,14 @@ export type {
 export * from './exports/icons.ts';
 export * from './exports/utilities.ts';
 export * from './highlighters/shiki/index.ts';
-export { copyToClipboard } from './utilities/clipboard.ts';
-export {
-  formatCompactAge,
-  formatDate,
-  formatDateTime,
-  formatDayAndTime,
-  formatDayHeading,
-  formatRelativeTime,
-  formatScheduleTime,
-  formatTimeOfDay,
-  formatTimeZoneLabel,
-  formatTimestamp,
-  keepMeridiemAttached,
-} from './utilities/format-date.ts';
-export type {
-  DateFormatOptions,
-  DateInput,
-  DayHeadingOptions,
-  RelativeTimeFormatOptions,
-  TimeZoneLabelOptions,
-} from './utilities/format-date.ts';
-export { formatDuration } from './utilities/format-duration.ts';
-export { INPUT_MODALITY_ATTRIBUTE, trackInputModality } from './utilities/input-modality.ts';
-export type {
-  SortableAnnouncements,
-  SortableItemContext,
-  SortableReorderChange,
-} from './utilities/sortable-controller.types.ts';
 // The full-registry adapter keeps its own module so that only a consumer that
 // imports `fullShikiHighlighter` bundles Shiki's complete grammar and theme
 // registries. Nothing else in cinder imports `default.ts`.
+export {
+  createBodyScrollLock,
+  dockedToBottom,
+  scrollEdgeFade,
+} from '@lostgradient/foundation/utilities/attachments.ts';
 export { default as tokenIndex } from '@lostgradient/tokens/index.json' with { type: 'json' };
 export { default as motionDefaultTokens } from '@lostgradient/tokens/modes/motion-default' with { type: 'json' };
 export { default as motionForcedReducedTokens } from '@lostgradient/tokens/modes/motion-forced-reduced' with { type: 'json' };
@@ -1572,4 +1580,3 @@ export { default as semanticTokens } from '@lostgradient/tokens/sets/semantic' w
 export { default as darkThemeTokens } from '@lostgradient/tokens/themes/dark' with { type: 'json' };
 export { default as lightThemeTokens } from '@lostgradient/tokens/themes/light' with { type: 'json' };
 export { shikiHighlighter as fullShikiHighlighter } from './highlighters/shiki/default.ts';
-export { createBodyScrollLock, dockedToBottom, scrollEdgeFade } from './utilities/attachments.ts';

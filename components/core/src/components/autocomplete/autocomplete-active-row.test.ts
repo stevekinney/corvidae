@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 const stylesheet = readFileSync(new URL('./autocomplete.css', import.meta.url), 'utf8');
 const sharedRows = readFileSync(
-  new URL('../../styles/components/_row-item.css', import.meta.url),
+  new URL(import.meta.resolve('@lostgradient/foundation/components/_row-item.css')),
   'utf8',
 );
 

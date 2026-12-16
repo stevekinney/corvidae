@@ -86,8 +86,8 @@ describe('moveTreeNode', () => {
       '../table/table.fixture.svelte',
       '../virtual-list/_internal/sticky-items.ts',
       '../../convention-structural-test-helpers.ts',
-      '../../utilities/focus.ts',
-      '../../utilities/use-history.svelte.ts',
+      import.meta.resolve('@lostgradient/foundation/utilities/focus.ts'),
+      import.meta.resolve('@lostgradient/foundation/utilities/use-history.svelte.ts'),
     ];
 
     for (const sourcePath of sourcePaths) {

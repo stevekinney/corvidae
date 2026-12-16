@@ -1,6 +1,6 @@
 import { createContext } from 'svelte';
 
-import { optionalContext } from '../../_internal/optional-context.ts';
+import { optionalContext } from '@lostgradient/foundation/_internal/optional-context.ts';
 
 /** Published by `<GridList>` so its items can tell the list that some item is selected. */
 export type GridListContext = {
