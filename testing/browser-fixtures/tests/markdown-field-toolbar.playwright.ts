@@ -26,7 +26,7 @@ for (const theme of THEMES) {
         viewport,
         fixtureName: 'assertion',
       });
-      const field = page.locator('.cinder-markdown-field');
+      const field = page.locator('.cinder-markdown-field:not(#example-mount-narrow *)');
       await expect(field.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
 
       const metrics = await field.evaluate((root) => {
@@ -97,3 +97,57 @@ for (const theme of THEMES) {
     });
   }
 }
+
+test("MarkdownField's toolbar wraps whole beneath the mode control in a narrow container", async ({
+  componentPage,
+}) => {
+  const page = await componentPage.open({
+    entry,
+    theme: 'light',
+    viewport: { name: 'desktop', width: 1280, height: 900 },
+    fixtureName: 'narrow',
+  });
+  const container = page.locator('#example-mount-narrow');
+  await expect(container.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
+
+  const metrics = await container.evaluate((root) => {
+    const box = (element: Element) => {
+      const { top, bottom, left, right } = element.getBoundingClientRect();
+      return { top, bottom, left, right };
+    };
+    const required = (selector: string): Element => {
+      const element = root.querySelector(selector);
+      if (element === null) throw new Error(`MarkdownField renders no ${selector}.`);
+      return element;
+    };
+    const bar = required('.cinder-markdown-field__bar');
+    const control = bar.firstElementChild;
+    if (control === null) throw new Error('The bar renders no mode control.');
+    const probe = document.createElement('span');
+    probe.style.blockSize = 'var(--cinder-space-2)';
+    root.append(probe);
+    const gap = probe.getBoundingClientRect().height;
+    probe.remove();
+    return {
+      container: box(root),
+      control: box(control),
+      toolbar: box(required('.cinder-markdown-field__toolbar')),
+      buttons: Array.from(root.querySelectorAll('.cinder-markdown-field__toolbar button'), box),
+      gap,
+    };
+  });
+
+  expect(metrics.container.right - metrics.container.left).toBeCloseTo(240, 0);
+  // The toolbar wrapped onto its own row beneath the mode control, one gap below it.
+  expect(metrics.toolbar.top).toBeGreaterThanOrEqual(metrics.control.bottom - TOLERANCE);
+  expect(metrics.toolbar.top - metrics.control.bottom).toBeLessThanOrEqual(
+    metrics.gap + TOLERANCE,
+  );
+  // It wrapped as a whole: still one horizontal row, every button inside the container.
+  expect(metrics.buttons).toHaveLength(4);
+  for (const button of metrics.buttons) {
+    expect(Math.abs(button.top - metrics.buttons[0]!.top)).toBeLessThanOrEqual(TOLERANCE);
+    expect(button.left).toBeGreaterThanOrEqual(metrics.container.left - TOLERANCE);
+    expect(button.right).toBeLessThanOrEqual(metrics.container.right + TOLERANCE);
+  }
+});

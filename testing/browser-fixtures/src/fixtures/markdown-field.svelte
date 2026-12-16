@@ -4,6 +4,7 @@
   let value = $state(
     'Ship the **weekly report** to the team.\n\n- Attach the PDF\n- Link the [dashboard](#dashboard)',
   );
+  let narrowValue = $state('');
 </script>
 
 <MarkdownField
@@ -13,3 +14,8 @@
   rows={6}
   bind:value
 />
+
+<!-- A container narrower than the Write and Preview control plus the toolbar, so the bar wraps. -->
+<div id="example-mount-narrow" style="inline-size: 240px">
+  <MarkdownField id="narrow-notes" label="Narrow notes" rows={4} bind:value={narrowValue} />
+</div>

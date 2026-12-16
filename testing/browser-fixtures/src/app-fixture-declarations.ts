@@ -112,7 +112,7 @@ export const appFixtureDeclarations = {
   'key-facts': ['assertion'],
   'map-legend': ['assertion'],
   'map-marker': ['assertion'],
-  'markdown-field': ['assertion'],
+  'markdown-field': ['assertion', 'narrow'],
   'attempts-indicator': ['assertion'],
   'edge-to-edge-list': ['assertion'],
   'stale-region': ['assertion'],
