@@ -83,6 +83,7 @@ import {
   isBindCollision,
 } from './e2e-constants.ts';
 
+import { fixtureEngineClock, sampleWorldSeedClock } from './capture-host-clock.ts';
 import { withDeterministicRunIds } from './deterministic-run-ids.ts';
 import { createEchoAgents } from './echo-agent.ts';
 import {
@@ -412,8 +413,11 @@ for (const [name, document] of Object.entries(SEEDED_WORKFLOW_FILES)) {
 function createFixtureEngine() {
   // The run page shows the lines a run logged, so the engine keeps them (as the host's own does).
   const storage = new MemoryStorage();
-  const logs = createWorkflowLogStore(storage);
-  return Engine.create({ workflows, storage, onLog: logs.sink, workflowLogs: logs });
+  // In a design-review capture the engine stamps its runs on the sample world's clock, as the
+  // browser reads it, so the time a seeded run shows is the same on every boot (COR-3148).
+  const getNow = fixtureEngineClock();
+  const logs = createWorkflowLogStore(storage, { getNow });
+  return Engine.create({ workflows, storage, getNow, onLog: logs.sink, workflowLogs: logs });
 }
 
 // The host takes any engine; the fixtures want the typed one, so it is kept as it is created.
@@ -424,8 +428,11 @@ let fixtureEngine: Awaited<ReturnType<typeof createFixtureEngine>> | undefined;
 // (`text-echo-agent.ts`), answer with what they were sent, so a memory spec can store a memory that
 // is its own. Two more again (`question-agents.ts`) ask the person more than one thing.
 const barrier = createBarrier();
+// In a capture the story's clock stands still while it is seeded, and runs on once the seed is done.
+const showcaseSeedClock = sampleWorldSeedClock();
 const showcaseStartup = trackStartupPromise(
   seedSampleWorld(join(scratch, 'showcase-home'), {
+    ...(showcaseSeedClock === undefined ? {} : { realNow: showcaseSeedClock.now }),
     ownership: { root: scratch, owner: join(import.meta.dir, '../../../..') },
     host: { port: E2E_SHOWCASE_PORT, buildDirectory },
     beforeProviderKeyRemoved: createShowcaseEditableAgent,
@@ -433,6 +440,7 @@ const showcaseStartup = trackStartupPromise(
     // it stopped on as the last showcase line of the startup log (COR-2632).
     onStep: (step) => reportStartupPhase(`showcase: ${step}`),
   }).then(({ host: started }) => {
+    showcaseSeedClock?.thaw();
     startupCleanup.push(() => started.close());
     reportStartupPhase('showcase-ready');
     return started;

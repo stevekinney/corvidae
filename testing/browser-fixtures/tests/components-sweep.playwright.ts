@@ -1,12 +1,10 @@
 import { loadManifest, THEMES, VIEWPORTS } from '@lostgradient/testing';
 
-import {
-  test,
-  type ComponentPageFixture,
-} from '@lostgradient/testing/playwright/component-page-fixture';
+import type { ComponentPageFixture } from '@lostgradient/testing/playwright/component-page-fixture';
 import { runFixtureSweep } from '@lostgradient/testing/playwright/component-sweep';
 import { environmentConfiguration } from '../environment-configuration.ts';
 import { screenshotSweepEntries } from '../src/capture-inventory.ts';
+import { test } from './capture-font-test.ts';
 
 /** The root chat fixtures render a wall-clock receipt; freeze only their browser captures. */
 const CHAT_FIXTURE_TIME = new Date('2026-11-24T15:30:00.000Z');
