@@ -1,5 +1,9 @@
 # Cinder changelog
 
+## Unreleased
+
+- A FilterBar select facet holding a value other than its clearing row reads as set: its `Select` takes `tone="accent"` and the control carries `data-cinder-applied`. A facet at its clearing row renders as before.
+
 ## 0.33.0
 
 - `SettingRow` accepts `labelAsCaption` for read-only values and controls that supply their own accessible name.
