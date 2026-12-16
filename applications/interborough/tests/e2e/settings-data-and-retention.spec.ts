@@ -252,7 +252,7 @@ test.describe('Settings › Data and retention', () => {
     await expect(cleanUp).toContainText('Remove expired records');
     await expect(cleanUp).toContainText(/Interborough does this every night at 3:00\sAM .+ time\./);
     // The host last cleaned up at 3:00 AM on Sunday, and was off for Monday's.
-    await expect(cleanUp).toContainText(/Last cleaned up .*Nov 1, 3:00 AM\./);
+    await expect(cleanUp).toContainText(/Last cleaned up .*Nov 1, 3:00\sAM\./);
     await expect(cleanUp).toContainText(/Skipped .* while Interborough was off\./);
     // The button belongs to the row, and no button of that name is anywhere else on the page.
     await expect(cleanUp.getByRole('button', { name: 'Clean up now' })).toBeVisible();

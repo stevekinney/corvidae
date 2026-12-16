@@ -371,7 +371,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
       expect(maximumTrailingGap).toBeLessThanOrEqual(1);
       for (const time of observations) {
         expect(time.visible).toBe(true);
-        expect(time.text).toBe(clock.format(new Date(time.datetime)));
+        expect(time.text).toBe(clock.format(new Date(time.datetime)).replace(/\s/g, '\u00a0'));
       }
       const outletOverflow = await page
         .locator('.weft-shell-outlet')
