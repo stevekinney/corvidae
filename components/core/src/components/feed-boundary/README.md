@@ -18,6 +18,7 @@ The consumer owns the wording (`label`); the boundary owns the `role="separator"
 | `datetime` | `string` | no | — | Optional machine-readable ISO 8601 datetime for the boundary moment. Rendered as `<time datetime>` when provided. |
 | `label` | `string` | yes | — | Accessible and visible label for the boundary, e.g. "Reconnected — 3 events replayed" or "Sequence gap — expected 12, received 15". The consumer owns the wording; the boundary owns the `role="separator"` semantics and the rule treatment. |
 | `timestamp` | `string` | no | — | Optional human-readable timestamp label. Falls back to `datetime` when omitted while `datetime` is set. |
+| `tone` | `"neutral"` \| `"warning"` \| `"danger"` | no | `"neutral"` | How loudly the boundary reads. A boundary that marks a fault says so with `warning` or `danger`. |
 
 <!-- generated:props:end -->
 

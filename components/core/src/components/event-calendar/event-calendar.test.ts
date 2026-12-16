@@ -630,7 +630,9 @@ describe('EventCalendar narrow cells and toolbar', () => {
 
   test('a chip title carries its full text, with the time, in a title attribute', () => {
     const { container } = renderCalendar({
-      events: [eventNamed('a', '2026-06-10T14:00:00', { title: 'Design review with the whole team' })],
+      events: [
+        eventNamed('a', '2026-06-10T14:00:00', { title: 'Design review with the whole team' }),
+      ],
     });
     const title = cellFor(container, '2026-06-10').querySelector<HTMLElement>(
       '.cinder-event-calendar__title',
@@ -657,8 +659,6 @@ describe('EventCalendar narrow cells and toolbar', () => {
     const { container } = renderCalendar();
     const toolbar = container.querySelector('.cinder-event-calendar__toolbar')!;
     expect(toolbar.firstElementChild?.tagName).toBe('H2');
-    expect(
-      toolbar.querySelectorAll('.cinder-event-calendar__navigation > button'),
-    ).toHaveLength(3);
+    expect(toolbar.querySelectorAll('.cinder-event-calendar__navigation > button')).toHaveLength(3);
   });
 });
