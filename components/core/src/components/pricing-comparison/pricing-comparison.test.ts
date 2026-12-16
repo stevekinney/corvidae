@@ -348,6 +348,32 @@ describe('PricingComparison layout rules', () => {
     expect(css).toMatch(/__badge-spacer\s*\{[^}]*display:\s*inline-flex/);
   });
 
+  test('a capped table is centred under the centred heading, never pinned to one edge', () => {
+    expect(css).toMatch(/__table\s*\{[^}]*margin-inline:\s*auto/s);
+  });
+
+  test('header descriptions reserve two lines so every plan action shares a baseline', () => {
+    expect(css).toMatch(
+      /__header \.cinder-pricing-comparison__tier-description\s*\{[^}]*min-block-size:\s*2lh/s,
+    );
+  });
+
+  test('the featured badge is a solid fill and the column tint follows the theme-tuned accent wash', () => {
+    expect(css).toMatch(
+      /__featured-badge\[data-cinder-variant='accent'\]\s*\{[^}]*background:\s*var\(--cinder-accent-solid\)/s,
+    );
+    // The soft accent background is stronger in dark than in light; layered over the canvas it stays
+    // opaque, so a sticky header cell never shows body rows through it.
+    expect(css).toMatch(
+      /--_cinder-pricing-comparison-tint:\s*linear-gradient\(\s*var\(--cinder-accent-soft-background\),\s*var\(--cinder-accent-soft-background\)\s*\),\s*var\(--cinder-surface-canvas\)/,
+    );
+  });
+
+  test('a value row holds the mark gutter with a dot instead of an empty indent', () => {
+    expect(css).toMatch(/li:not\(:has\(> \.cinder-pricing-comparison__mark\)\)::before/);
+    expect(css).not.toMatch(/padding-inline-start:\s*calc\(var\(--cinder-space-5\)/);
+  });
+
   test('a stacked plan action spans its card at a touch-sized height', () => {
     expect(css).toMatch(
       /__tier-header\s*>\s*:is\(a, button\)\s*\{[^}]*justify-self:\s*stretch[^}]*min-block-size:\s*var\(--cinder-touch-target-min\)/s,
