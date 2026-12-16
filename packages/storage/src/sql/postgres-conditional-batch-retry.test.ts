@@ -162,7 +162,7 @@ describe('PostgresKeyValueStorage conditionalBatch retry lifecycle', () => {
     expect(scripted.statements.some((statement) => statement.startsWith('INSERT INTO'))).toBe(true);
     expect(scripted.statements.at(-1)).toBe('ROLLBACK');
   });
-  it('takes the table lock as the first statement after BEGIN, before any read (COR-3197)', async () => {
+  it('takes the sorted key locks as the first statement after BEGIN, before any read (COR-3197)', async () => {
     const scripted = scriptedPool(['proceed']);
     const storage = new PostgresKeyValueStorage({ pool: scripted.pool }, refusePoolFactory);
     await scripted.arm(storage);
@@ -171,9 +171,9 @@ describe('PostgresKeyValueStorage conditionalBatch retry lifecycle', () => {
     await storage.conditionalBatch([...writeIfAbsent[0]], [...writeIfAbsent[1]]);
 
     const [begin, lock, read] = scripted.statements.slice(before);
-    expect(begin).toStartWith('BEGIN ISOLATION LEVEL SERIALIZABLE');
-    expect(lock).toStartWith('LOCK TABLE');
-    expect(lock).toEndWith('IN SHARE UPDATE EXCLUSIVE MODE');
+    expect(begin).toBe('BEGIN ISOLATION LEVEL READ COMMITTED');
+    expect(lock).toContain('pg_advisory_xact_lock');
+    expect(lock).toEndWith('ORDER BY hash');
     expect(read).toStartWith('SELECT key, value');
   });
 

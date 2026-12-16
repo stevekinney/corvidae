@@ -191,13 +191,13 @@ export type PostgresKeyValueQueries = {
   /** One-statement condition read for `conditionalBatch`: `key = ANY($1)`. */
   readonly selectValuesByKeys: string;
   /**
-   * The table lock a `conditionalBatch` transaction takes before anything else. `SHARE UPDATE
-   * EXCLUSIVE` conflicts only with itself (and maintenance such as `VACUUM`), so compare-and-swap
-   * transactions on one table queue instead of aborting each other, while plain reads and writes
-   * proceed. It must be the transaction's first statement: a `SERIALIZABLE` snapshot is taken at
-   * the first query, and `LOCK TABLE` does not take one, so the snapshot is read after the wait.
+   * The first statement of a `conditionalBatch` transaction: `$1` is the table reference and `$2`
+   * the text array of every key the batch reads or writes. It takes a transaction-scoped advisory
+   * lock on each distinct key's hash (table reference included), in ascending hash order, so two
+   * batches over overlapping keys never deadlock and batches over disjoint keys never wait. The
+   * volatile lock call sits in the select list, which Postgres evaluates after the `ORDER BY`.
    */
-  readonly lockTableForConditionalBatch: string;
+  readonly lockKeysForConditionalBatch: string;
   /**
    * One-statement multi-row upsert for `batch`: `unnest($1::text[], $2::bytea[])`, every row
    * stamped with the one write time `$3`.
@@ -267,7 +267,7 @@ export function buildPostgresKeyValueQueries(tableReference: string): PostgresKe
       return { parameters, sql: `DELETE FROM ${tableReference} WHERE ${condition}` };
     },
     selectValuesByKeys: `SELECT key, value FROM ${tableReference} WHERE key = ANY($1)`,
-    lockTableForConditionalBatch: `LOCK TABLE ${tableReference} IN SHARE UPDATE EXCLUSIVE MODE`,
+    lockKeysForConditionalBatch: `SELECT pg_advisory_xact_lock(hash) FROM (SELECT DISTINCT hashtextextended($1::text || ':' || key, 0) AS hash FROM unnest($2::text[]) AS key) AS hashes ORDER BY hash`,
     upsertValuesByKeys: `INSERT INTO ${tableReference} (key, value, updated_at) SELECT entry.key, entry.value, $3::bigint FROM unnest($1::text[], $2::bytea[]) AS entry(key, value) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at`,
     deleteValuesByKeys: `DELETE FROM ${tableReference} WHERE key = ANY($1)`,
     keyValueRangeSelect(prefix, options = {}) {
@@ -306,10 +306,7 @@ export function buildPostgresKeyValueQueries(tableReference: string): PostgresKe
   };
 }
 
-/** Begin a transaction at SERIALIZABLE isolation (conditionalBatch's CAS path). */
-export const PG_BEGIN_SERIALIZABLE = 'BEGIN ISOLATION LEVEL SERIALIZABLE';
-
-/** Begin a transaction at READ COMMITTED isolation (the atomic batch() path). */
+/** Begin a transaction at READ COMMITTED isolation (the atomic batch() and conditionalBatch() paths). */
 export const PG_BEGIN_READ_COMMITTED = 'BEGIN ISOLATION LEVEL READ COMMITTED';
 
 /**
