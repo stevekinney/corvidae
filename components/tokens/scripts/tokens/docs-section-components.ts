@@ -157,7 +157,6 @@ export const COMPONENT_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-kanban-column-gap',
       '--cinder-kanban-column-background',
       '--cinder-kanban-card-background',
-      '--cinder-kanban-board-scroll-edge',
     ],
   },
   {

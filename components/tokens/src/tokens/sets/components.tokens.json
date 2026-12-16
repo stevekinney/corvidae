@@ -1064,22 +1064,6 @@
           }
         }
       }
-    },
-    "board": {
-      "scroll-edge": {
-        "$type": "color",
-        "$value": "{scroll-shadow.color}",
-        "$description": "Horizontal scroll-edge fade gradient color -- the scroll-shadow color, black in both themes, so the edge darkens what is under it instead of glowing.",
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssProperty": "--cinder-kanban-board-scroll-edge",
-            "public": true,
-            "category": "color",
-            "component": "kanban-board",
-            "cssRecipe": "var(--cinder-scroll-shadow-color)"
-          }
-        }
-      }
     }
   },
   "map-marker": {
