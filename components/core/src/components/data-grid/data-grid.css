@@ -300,7 +300,7 @@
   /* A sortable header says it is a control: a fill on hover and a deeper one while pressed. */
   @media (hover: hover) {
     .cinder-data-grid__sort-button:hover {
-      background: var(--cinder-surface-hover);
+      background: var(--_cinder-data-grid-row-hover);
     }
   }
 

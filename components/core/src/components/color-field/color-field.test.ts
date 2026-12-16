@@ -1574,7 +1574,7 @@ describe('ColorField swatch CSS contract (layout cannot run here)', () => {
 
   test('a disabled field dims its swatch', () => {
     expect(colorFieldCss).toMatch(
-      /__swatch-button:disabled \.cinder-color-field__swatch \{[^}]*opacity: var\(--cinder-opacity-disabled\)/,
+      /__swatch-button:disabled \.cinder-color-field__swatch \{[^}]*filter: grayscale\(0\.4\)/,
     );
   });
 });

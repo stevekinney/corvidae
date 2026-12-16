@@ -263,7 +263,7 @@ describe('Skeleton table selection placeholders', () => {
   test('dims the selection checkboxes of a loading table like disabled ones', async () => {
     const css = await Bun.file(new URL('./skeleton.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\[data-cinder-variant='table'\]\s*\.cinder-table__selection-checkbox\s*\{\s*opacity: var\(--cinder-opacity-disabled\)/,
+      /\[data-cinder-variant='table'\]\s*\.cinder-table__selection-checkbox\s*\{\s*filter: grayscale\(0\.6\)/,
     );
   });
 });
