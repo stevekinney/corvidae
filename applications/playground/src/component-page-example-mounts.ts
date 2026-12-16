@@ -20,6 +20,9 @@ import {
   type SourceErrorDetail,
 } from './example-error.ts';
 
+/** Matches output a component has marked as still being produced. */
+const PENDING_SELECTOR = '[data-state="pending"]';
+
 export type ExampleMountState = {
   mountErrors: Record<string, MountErrorDetail | undefined>;
   scenarioLoaders?: Readonly<Record<string, ScenarioLoader>> | undefined;
@@ -96,6 +99,7 @@ export function createExampleMountHelpers(options: ExampleMountState): {
       let app: ReturnType<typeof mount> | undefined;
       let disposed = false;
       let settled = false;
+      let pendingObserver: MutationObserver | undefined;
 
       const settle = (error?: unknown) => {
         if (settled) return;
@@ -151,8 +155,30 @@ export function createExampleMountHelpers(options: ExampleMountState): {
           mountErrors[mountKey] = undefined;
           void tick().then(() => {
             if (disposed || app === undefined) return undefined;
-            element.setAttribute('data-example-preview-ready', '');
             settle();
+            // A component that finishes asynchronously (Markdown's lazy math
+            // render) marks its unfinished output `data-state="pending"`. The
+            // preview is not ready, and a screenshot must not be taken, until
+            // none remains.
+            const markReady = () => {
+              element.setAttribute('data-example-preview-ready', '');
+            };
+            if (element.querySelector(PENDING_SELECTOR) === null) {
+              markReady();
+              return undefined;
+            }
+            pendingObserver = new MutationObserver(() => {
+              if (element.querySelector(PENDING_SELECTOR) !== null) return;
+              pendingObserver?.disconnect();
+              pendingObserver = undefined;
+              markReady();
+            });
+            pendingObserver.observe(element, {
+              subtree: true,
+              childList: true,
+              attributes: true,
+              attributeFilter: ['data-state'],
+            });
             return undefined;
           });
         } catch (error) {
@@ -181,6 +207,8 @@ export function createExampleMountHelpers(options: ExampleMountState): {
 
       return () => {
         disposed = true;
+        pendingObserver?.disconnect();
+        pendingObserver = undefined;
         settle();
         element.removeAttribute('data-example-preview-ready');
         if (app === undefined) return;
