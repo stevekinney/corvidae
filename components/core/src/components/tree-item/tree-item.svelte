@@ -466,7 +466,7 @@
   {/if}
   <span
     aria-hidden="true"
-    class="cinder-tree-item__label cinder-_truncate"
+    class="cinder-tree-item__label"
     {@attach exposeCutTitle}
     ondblclick={handleLabelDoubleClick}>{@render visibleLabel()}</span
   >
