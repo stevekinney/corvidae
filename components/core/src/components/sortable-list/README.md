@@ -71,7 +71,7 @@ Use `SortableListEditorRow` inside the list's row snippet when each item has a n
       {@render context.moveButtons?.()}
       <Button
         size="sm"
-        variant="secondary"
+        variant="soft-danger"
         aria-label={`Delete ${step.title}`}
         onclick={() => (steps = steps.filter((existing) => existing.id !== step.id))}
       >
