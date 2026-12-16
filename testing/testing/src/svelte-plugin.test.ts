@@ -79,7 +79,7 @@ describe('sveltePlugin', () => {
       await throwingRejectionOf(
         loaderFor({ generate: 'server', allowStyleBlock: () => false }, path)({ path }),
       ),
-    ).toThrow('<style> block in');
+    ).toThrow(`<style> block in ${path} is not allowed`);
     expect(parseCallCount).toBe(1);
   });
 

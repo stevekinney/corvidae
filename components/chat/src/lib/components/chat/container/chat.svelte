@@ -1103,7 +1103,10 @@
     getScrollPaddingStart: () => virtualSpacerOffsetTop(),
   });
 
-  let historyRestoration = $state<ReturnType<typeof useChatHistoryRestoration>>();
+  // Assigned once during initialisation and never read reactively, so it is a plain binding. As
+  // `$state` the assignment is discarded when a failing child effect (a throwing adapter
+  // `subscribe`) sends the boundary through teardown, and the teardown then read `undefined`.
+  let historyRestoration: ReturnType<typeof useChatHistoryRestoration> | undefined;
   const getHistoryRestoration = (): ReturnType<typeof useChatHistoryRestoration> => {
     const value = historyRestoration;
     if (value === undefined) throw new Error('History restoration is not initialized');
