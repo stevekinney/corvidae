@@ -39,6 +39,31 @@
     flex-wrap: wrap;
   }
 
+  /* The validation messages sit under the status badge, one per line, on the toolbar's full width. */
+  .cinder-jse-toolbar__errors {
+    flex: 1 1 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-status-danger-text);
+  }
+
+  .cinder-jse-toolbar__errors code {
+    font-family: var(--cinder-font-mono);
+  }
+
+  /* The copy control is an icon like the three beside it, so it takes their size and shape: on its
+     own it is a bare one-em glyph, 14px high among 28px buttons. */
+  .cinder-jse-toolbar__right .cinder-copy-button[data-cinder-icon-only] {
+    inline-size: var(--cinder-control-height-sm);
+    block-size: var(--cinder-control-height-sm);
+    min-inline-size: var(--cinder-control-height-sm);
+    min-block-size: var(--cinder-control-height-sm);
+    font-size: var(--cinder-text-base);
+    border-radius: var(--cinder-radius-md);
+  }
+
   /* ===== Property editor ===== */
   .cinder-jse-property-editor {
     display: flex;
@@ -69,14 +94,17 @@
 
   .cinder-jse-section__title {
     margin: 0;
-    font-size: var(--cinder-text-2xs);
+    /* No smaller than the field labels it sits above, so a section heading is never outranked by
+       the fields beneath it. */
+    font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-semibold);
-    color: var(--cinder-text-subtle);
+    color: var(--cinder-text-muted);
   }
 
-  /* Lead section (Common: title + description) — slightly more breathing room. */
+  /* Lead section (Common: title + description): its fields sit the same step apart as the fields
+     in every other section. */
   .cinder-jse-section--lead {
-    gap: var(--cinder-space-2);
+    gap: var(--cinder-space-3);
   }
 
   /* Collapsible sections use the shared disclosure trigger and panel. */
@@ -271,6 +299,18 @@
     gap: var(--cinder-space-1);
   }
 
+  /* Delete sits apart from the move pair, so a slip aimed at "move down" does not remove the field. */
+  .cinder-jse-property-row__inline-actions > :last-child {
+    margin-inline-start: var(--cinder-space-2);
+  }
+
+  /* The table scrolls sideways inside its wrapper, which clips at its padding box: room for the
+     focus ring keeps a row button's ring whole. The negative margin leaves the layout where it was. */
+  .cinder-jse-property-list .cinder-table-scroll {
+    padding: var(--cinder-ring-width);
+    margin: calc(-1 * var(--cinder-ring-width));
+  }
+
   /* The one icon menu that holds a row's actions in a narrow container, and the type and
      description under the field's name there: both wait for the container to be narrow. */
   .cinder-jse-property-row__menu,
@@ -423,7 +463,9 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
     align-items: center;
-    padding: var(--cinder-space-2);
+    /* The Collapsible pads its own body, so the chips and field start at the same edge as the rest
+       of the section instead of a second inset deeper. */
+    padding: 0;
   }
 
   /* (Required-without-schema pills now render via the shared Chip component in
