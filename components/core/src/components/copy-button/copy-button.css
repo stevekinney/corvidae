@@ -46,15 +46,15 @@
     visibility: hidden;
   }
 
-  /* The icon-only face is a one-em, borderless ghost beside the value it copies. Its interaction
-   * target stays separate below, so this paint box can match the surrounding text. */
+  /* The icon-only face is a borderless ghost beside the value it copies. Its box is a real 24px
+   * square (the WCAG 2.5.8 floor), so the hover and pressed fills have a surface to paint and the
+   * focus ring wraps the control, not a 14px glyph; the glyph inside stays one em. The box grows
+   * with the text (`min-*`, never a fixed size), so it cannot clip at a large text size. */
   .cinder-copy-button[data-cinder-icon-only] {
     justify-content: center;
     font-size: inherit;
-    inline-size: 1em;
-    block-size: 1em;
-    min-inline-size: 1em;
-    min-block-size: 1em;
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
     padding: 0;
     border-width: 0;
     /* A bare 14px glyph in the muted text colour read as decoration. At full text strength it
@@ -70,6 +70,7 @@
   .cinder-copy-button[data-cinder-icon-only] .cinder-copy-button__icon {
     inline-size: 1em;
     block-size: 1em;
+    flex-shrink: 0;
   }
 
   /* Sticky-hover suppression on touch: wrap hover-only chrome so it doesn't
@@ -126,19 +127,9 @@
     }
   }
 
-  /* A mouse still gets the 24px target floor, while the glyph keeps its one-em paint box. The
-   * pseudo-element participates in the button's hit testing without taking layout space. */
-  @media (pointer: fine) and (not (any-pointer: coarse)) {
-    .cinder-copy-button[data-cinder-icon-only] {
-      position: relative;
-    }
-
-    .cinder-copy-button[data-cinder-icon-only]::before {
-      content: '';
-      position: absolute;
-      inset-block: min(0px, calc((100% - 1.5rem) / 2));
-      inset-inline: min(0px, calc((100% - 1.5rem) / 2));
-    }
+  /* Pressed: a deeper fill than hover, so the control answers a press on touch too. */
+  .cinder-copy-button:active:not(:disabled) {
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-copy-button[data-cinder-copied] {
@@ -178,5 +169,9 @@
     .cinder-copy-button[data-cinder-appearance='inline']:hover {
       background: transparent;
     }
+  }
+
+  .cinder-copy-button[data-cinder-appearance='inline']:active:not(:disabled) {
+    background: transparent;
   }
 }
