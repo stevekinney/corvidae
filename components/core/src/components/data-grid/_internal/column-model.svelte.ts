@@ -67,7 +67,7 @@ export class DataGridColumnModel<TRow> {
 
   readonly pinnedWidthBudget: () => number | undefined;
 
-  readonly orderedColumns = $derived.by(() => {
+  readonly orderedColumns = $derived.by((): ResolvedDataGridColumn<TRow>[] => {
     const resolved = orderColumns(this.columns(), this.columnOrder()).map((column, index) =>
       resolveColumn(column, index, this.columnSizing(), this.columnPinning()),
     );
