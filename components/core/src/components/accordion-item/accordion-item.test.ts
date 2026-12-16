@@ -498,3 +498,13 @@ describe('AccordionItem', () => {
     expect(css).toContain('font-size: var(--cinder-accordion-item-panel-font-size,');
   });
 });
+
+describe('AccordionItem focus treatment inside the accordion clip', () => {
+  test('the focus outline is drawn inside the trigger, so nothing reaches past overflow: clip', async () => {
+    const css = await Bun.file(new URL('./accordion-item.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-accordion-item__trigger:focus-visible {');
+    const block = css.slice(start, css.indexOf('}', start));
+    expect(block).toContain('outline-offset: calc(var(--cinder-ring-width) * -1)');
+    expect(block).toContain('box-shadow: inset');
+  });
+});

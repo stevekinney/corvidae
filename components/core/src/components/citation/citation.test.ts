@@ -412,7 +412,7 @@ describe('Citation', () => {
     expect(marker).toContain('background: none;');
     expect(marker).toContain('border: 0;');
     expect(marker).toContain('border-radius: 0;');
-    expect(marker).toContain('padding: 0;');
+    expect(marker).toContain('padding: 0 var(--cinder-space-0-5);');
     expect(marker).toContain('vertical-align: baseline;');
     expect(css).toMatch(
       /@media \(any-pointer: coarse\) \{\s*\.cinder-citation__marker-hit-target \{[^}]*var\(--cinder-touch-target-min\)/s,
@@ -457,5 +457,21 @@ describe('Citation', () => {
 
   test('composes Popover styles through the citation entry point', () => {
     expect(stylesheet()).toContain("@import '../popover/popover.css';");
+  });
+});
+
+describe('Citation marker states and size', () => {
+  test('the marker underlines on hover, tints while pressed, and keeps a minimum width', () => {
+    const css = readFileSync(new URL('./citation.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.cinder-citation__marker:hover:not\(:disabled\) \{[^}]*text-decoration: underline;/,
+    );
+    expect(css).toMatch(
+      /\.cinder-citation__marker:active:not\(:disabled\) \{[^}]*background: var\(--cinder-accent-background\);/,
+    );
+    const start = css.indexOf('.cinder-citation__marker {');
+    const marker = css.slice(start, css.indexOf('}', start));
+    expect(marker).toContain('min-inline-size: 1.25rem');
+    expect(marker).toContain('padding: 0 var(--cinder-space-0-5)');
   });
 });

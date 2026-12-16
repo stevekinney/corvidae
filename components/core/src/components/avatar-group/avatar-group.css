@@ -27,8 +27,47 @@
     z-index: calc(var(--cinder-avatar-group-index, 0) + 100);
   }
 
+  /* Overlap is a share of the avatar, not a fixed length, so a stack reads at every size and shape:
+   * by default a quarter of the avatar hides behind its neighbour, and a caller's `overlap` is
+   * capped at two fifths so the centred initials of every avatar but the top one stay legible. */
+  .cinder-avatar-group {
+    --_cinder-avatar-group-size: 2.5rem;
+  }
+
+  .cinder-avatar-group[data-cinder-size='xs'] {
+    --_cinder-avatar-group-size: 1.5rem;
+  }
+
+  .cinder-avatar-group[data-cinder-size='sm'] {
+    --_cinder-avatar-group-size: 2rem;
+  }
+
+  .cinder-avatar-group[data-cinder-size='md'] {
+    --_cinder-avatar-group-size: 2.5rem;
+  }
+
+  .cinder-avatar-group[data-cinder-size='lg'] {
+    --_cinder-avatar-group-size: 3rem;
+  }
+
+  .cinder-avatar-group[data-cinder-size='xl'] {
+    --_cinder-avatar-group-size: 4rem;
+  }
+
   .cinder-avatar-group__item + .cinder-avatar-group__item {
-    margin-inline-start: calc(var(--cinder-avatar-group-overlap) * -1);
+    margin-inline-start: calc(
+      min(
+          var(--cinder-avatar-group-overlap, calc(var(--_cinder-avatar-group-size) * 0.25)),
+          var(--_cinder-avatar-group-size) * 0.4
+        ) *
+        -1
+    );
+  }
+
+  /* A ring in the surface colour separates each avatar from the one beneath it, in both themes. */
+  .cinder-avatar-group .cinder-avatar,
+  .cinder-avatar-group__overflow {
+    box-shadow: 0 0 0 var(--cinder-space-0-5) var(--cinder-surface);
   }
 
   .cinder-avatar-group__trigger {
@@ -52,49 +91,35 @@
       0 0 0 calc(var(--cinder-ring-offset, 1px) + var(--cinder-ring-width)) var(--cinder-ring-color);
   }
 
+  /* The count chip wears the avatar's own chrome (inset fill, muted edge) so it reads as one more
+   * member of the stack; the size is a minimum so a longer count such as +120 widens it. */
   .cinder-avatar-group__overflow {
-    width: 2.5rem;
-    height: 2.5rem;
-    border: 1px solid var(--cinder-border);
+    box-sizing: border-box;
+    min-inline-size: var(--_cinder-avatar-group-size);
+    min-block-size: var(--_cinder-avatar-group-size);
+    padding-inline: var(--cinder-space-1);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-full);
-    background: var(--cinder-surface-raised);
+    background: var(--cinder-surface-inset);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
-    box-shadow: var(--cinder-shadow-sm);
   }
 
   .cinder-avatar-group[data-cinder-shape='square'] .cinder-avatar-group__overflow {
     border-radius: var(--cinder-radius-md);
   }
 
-  .cinder-avatar-group[data-cinder-size='xs'] .cinder-avatar-group__overflow {
-    width: 1.5rem;
-    height: 1.5rem;
-    font-size: var(--cinder-text-xs);
-  }
-
+  .cinder-avatar-group[data-cinder-size='xs'] .cinder-avatar-group__overflow,
   .cinder-avatar-group[data-cinder-size='sm'] .cinder-avatar-group__overflow {
-    width: 2rem;
-    height: 2rem;
     font-size: var(--cinder-text-xs);
-  }
-
-  .cinder-avatar-group[data-cinder-size='md'] .cinder-avatar-group__overflow {
-    width: 2.5rem;
-    height: 2.5rem;
-    font-size: var(--cinder-text-sm);
   }
 
   .cinder-avatar-group[data-cinder-size='lg'] .cinder-avatar-group__overflow {
-    width: 3rem;
-    height: 3rem;
     font-size: var(--cinder-text-base);
   }
 
   .cinder-avatar-group[data-cinder-size='xl'] .cinder-avatar-group__overflow {
-    width: 4rem;
-    height: 4rem;
     font-size: var(--cinder-text-lg);
   }
 

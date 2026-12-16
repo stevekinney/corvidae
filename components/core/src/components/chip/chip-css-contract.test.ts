@@ -98,6 +98,18 @@ describe('Chip surface and CSS contracts', () => {
     expect(body).toContain('box-sizing: border-box');
   });
 
+  test('every chip mode is painted the same minimum height, so a mixed row shares one line', () => {
+    const body = cssRuleBody('.cinder-chip');
+    expect(body).toContain('min-block-size: var(--_cinder-compact-control-height)');
+    expect(body).toContain('box-sizing: border-box');
+  });
+
+  test('the remove cross is drawn at 12px, not set as a text character', () => {
+    const body = cssRuleBody('.cinder-chip__remove-icon');
+    expect(body).toContain('inline-size: 0.75rem');
+    expect(body).toContain('block-size: 0.75rem');
+  });
+
   test('a coarse pointer keeps the painted toggle compact and expands only its hit area', () => {
     expect(chipCss).toMatch(
       /@media \(any-pointer: coarse\) \{\s*button\.cinder-chip \{[^}]*min-block-size: var\(--_cinder-compact-control-height\)/s,

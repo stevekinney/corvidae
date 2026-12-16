@@ -8,6 +8,11 @@
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-1);
+    /* Every chip, display, toggle and removable, is painted the same 24px tall, so a mixed row
+     * sits on one line instead of a resting toggle hanging lower than its neighbours. A coarse
+     * pointer's 44px target is an invisible extension, never extra painted height. */
+    box-sizing: border-box;
+    min-block-size: var(--_cinder-compact-control-height);
     padding: var(--cinder-space-0-5) var(--cinder-space-2);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
@@ -411,6 +416,15 @@
     appearance: none;
     /* Anchor the WCAG 2.5.5 hit-area pseudo-element. */
     position: relative;
+  }
+
+  /* A drawn cross, not the text character: the multiplication sign is about 6px wide at chip size
+   * and nearly invisible. 12px fills most of the 16px button with a stroke that stays visible. */
+  .cinder-chip__remove-icon {
+    display: block;
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    stroke-width: 2.25;
   }
 
   /* Expand the interactive hit area to 44×44 px (WCAG 2.5.5) without affecting layout.

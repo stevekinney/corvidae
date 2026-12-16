@@ -4,15 +4,17 @@
 </script>
 
 <script lang="ts">
-  import { Button, Collapsible } from '@lostgradient/cinder';
+  import { Button, Collapsible, Stack } from '@lostgradient/cinder';
 
   let open = $state(false);
 </script>
 
-<Button variant="secondary" onclick={() => (open = !open)}>
-  {open ? 'Hide' : 'Show'} from outside
-</Button>
+<Stack gap="var(--cinder-space-4)" align="start">
+  <Button variant="secondary" onclick={() => (open = !open)}>
+    {open ? 'Hide' : 'Show'} from outside
+  </Button>
 
-<Collapsible bind:open trigger="Controlled panel">
-  <p>This panel's open state is shared with the external button above.</p>
-</Collapsible>
+  <Collapsible bind:open trigger="Controlled panel" style="align-self: stretch;">
+    <p>This panel's open state is shared with the external button above.</p>
+  </Collapsible>
+</Stack>

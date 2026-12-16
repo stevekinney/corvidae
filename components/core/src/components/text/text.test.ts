@@ -553,3 +553,19 @@ describe('Text truncate="end"', () => {
     );
   });
 });
+
+describe('Text Show more hit area', () => {
+  // Layout cannot run here, so the stylesheet is pinned: the 24px minimum applies to every pointer.
+  test('the toggle reaches a 24px target with a fine pointer and 44px with a coarse one', async () => {
+    const css = await Bun.file(new URL('./text.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-text__toggle \{\s*--_cinder-text-toggle-target: var\(--_cinder-compact-control-height\);\s*position: relative;/,
+    );
+    expect(css).toMatch(
+      /\.cinder-text__toggle::before \{[^}]*inset-block: min\(0px, calc\(\(100% - var\(--_cinder-text-toggle-target\)\) \/ 2\)\);/,
+    );
+    expect(css).toMatch(
+      /@media \(any-pointer: coarse\) \{\s*\.cinder-text__toggle \{\s*--_cinder-text-toggle-target: var\(--cinder-touch-target-min\);/,
+    );
+  });
+});

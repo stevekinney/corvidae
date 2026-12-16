@@ -148,15 +148,25 @@
     font-weight: var(--cinder-font-semibold);
   }
 
-  /* A small circle drawn in CSS joins the facts, so no separator character sits in the text. */
+  /* The date and reading time are one unit that wraps as a whole, never apart, and a small circle
+     drawn in CSS joins them (no separator character sits in the text). The circle exists only
+     between two items inside the unit, so it can never lead a wrapped line. The author is set
+     apart by its avatar and weight instead of a circle. */
+  .cinder-article-card__facts {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--cinder-space-3);
+    min-inline-size: 0;
+  }
+
   .cinder-article-card__item {
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-3);
   }
 
-  :is(.cinder-article-card__author, .cinder-article-card__item)
-    ~ .cinder-article-card__item::before {
+  .cinder-article-card__item ~ .cinder-article-card__item::before {
     content: '' / '';
     display: block;
     inline-size: var(--cinder-space-1);
