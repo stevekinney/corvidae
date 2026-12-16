@@ -396,3 +396,21 @@ describe('PricingCard CSS contract', () => {
     expect(container.querySelector('.cinder-pricing-card__selected-flag')).not.toBeNull();
   });
 });
+
+describe('PricingCard stylesheet contract', () => {
+  const css = Bun.file(new URL('./pricing-card.css', import.meta.url)).text();
+
+  test('the feature marker is centred on the first line by the line height, not the baseline', async () => {
+    const text = await css;
+    expect(text).toContain('margin-block-start: calc((1lh - 0.5rem) / 2)');
+    expect(text).not.toContain('align-items: baseline');
+  });
+
+  test('cards in a Grid share header, body and footer rows so prices align across the row', async () => {
+    const text = await css;
+    expect(text).toMatch(
+      /\.cinder-grid > \.cinder-pricing-card \{[^}]*grid-template-rows: subgrid;[^}]*\}/,
+    );
+    expect(text).toMatch(/\.cinder-pricing-card__price \{[^}]*margin-block-start: auto;/);
+  });
+});
