@@ -503,7 +503,11 @@
   .cinder-button[data-cinder-icon-only].button-variant-ghost-danger[aria-disabled='true']:not(
       [data-cinder-loading]
     ) {
-    background: var(--cinder-surface-inset);
+    /* The box keeps its edge but loses its fill. The enabled icon-only ghost is a faint wash on
+       the surface; a disabled one painted the heavier inset fill, so a row of disabled toolbar
+       icons read as filled and louder than the enabled one beside them (Loupe audit round two,
+       2026-12-16). A disabled control recedes. */
+    background: transparent;
     color: var(--cinder-text-disabled);
     border-color: var(--cinder-border-muted);
   }

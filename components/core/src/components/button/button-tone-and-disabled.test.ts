@@ -119,7 +119,10 @@ describe('Button disabled looks disabled in every variant', () => {
     (variant) => {
       const declarations = disabledDeclarations(variant, true);
       expect(declarations.get('color')).toBe('var(--cinder-text-disabled)');
-      expect(declarations.get('background')).toBe('var(--cinder-surface-inset)');
+      // Round two of the Loupe audit (2026-12-16): the disabled box keeps its edge and loses its
+      // fill, so it never reads as louder than the enabled wash beside it.
+      expect(declarations.get('background')).toBe('transparent');
+      expect(declarations.get('border-color')).toBe('var(--cinder-border-muted)');
     },
   );
 
