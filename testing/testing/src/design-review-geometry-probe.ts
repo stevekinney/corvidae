@@ -798,6 +798,9 @@ export function collectGeometryFacts(): GeometryFacts {
           containers.set(ancestor, controlsInContainer);
         }
         if (ancestor.matches(regionBoundaries)) inOwnRegion = false;
+        // A scroller's controls move under whatever sits outside it, such as a header laid over a
+        // timeline, so where they land beside those is the scroll position and not a row.
+        if (['auto', 'scroll'].includes(style.overflowY)) inOwnRegion = false;
         if (foundStack) continue;
         const centred =
           style.textAlign === 'center' ||
