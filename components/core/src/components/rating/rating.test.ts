@@ -360,3 +360,10 @@ describe('Rating error / required / disabled', () => {
     expect(labelNode?.textContent?.trim()).toBe('Movie rating');
   });
 });
+
+test('a coarse pointer gets a larger star so each half-star is a usable target', async () => {
+  const css = await Bun.file(new URL('./rating.css', import.meta.url)).text();
+  expect(css).toMatch(
+    /@media \(any-pointer: coarse\) \{\s*\.cinder-rating \{\s*--_cinder-rating-size: 2\.25rem;/,
+  );
+});

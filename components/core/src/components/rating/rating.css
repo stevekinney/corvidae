@@ -36,6 +36,14 @@
     --_cinder-rating-size: 1.5rem;
   }
 
+  /* A star is split into two halves in half-step mode, so each half-star is half the star's width.
+     A coarse pointer gets a larger star so a fingertip can pick one half. */
+  @media (any-pointer: coarse) {
+    .cinder-rating {
+      --_cinder-rating-size: 2.25rem;
+    }
+  }
+
   .cinder-rating__star {
     position: relative;
     inline-size: var(--_cinder-rating-size);
