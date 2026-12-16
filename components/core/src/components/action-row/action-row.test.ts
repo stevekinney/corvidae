@@ -140,3 +140,14 @@ describe('ActionRow', () => {
     expect(css).toContain('font-size: var(--cinder-action-row-meta-font-size,');
   });
 });
+
+describe('ActionRow selected cue', () => {
+  test('a selected row draws a bar down its inline start, a cue that is not colour alone', async () => {
+    const css = await Bun.file(new URL('./action-row.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-action-row\[data-cinder-selected\]::before \{[^}]*content: '';[^}]*inset-inline-start: var\(--cinder-space-1\);[^}]*background: var\(--cinder-accent-solid\);/s,
+    );
+    // The bar positions against the row.
+    expect(css).toMatch(/\.cinder-action-row\[data-cinder-selected\] \{[^}]*position: relative;/s);
+  });
+});
