@@ -33,8 +33,11 @@
     text-wrap: balance;
   }
 
+  /* Heading scale (Loupe audit decisions, 2026-12-15): h1 30px, h2 24px, h3 20px, h4 18px, h5 16px.
+     Each step is at least 2px from its neighbours and the smallest, h5, is larger than the 14px
+     body; h4 (16px) and h5 (15px) used to read as the same size. */
   .cinder-text[data-cinder-variant='h1'] {
-    font-size: var(--cinder-text-3xl);
+    font-size: var(--cinder-text-4xl);
     font-weight: var(--cinder-font-bold);
     line-height: var(--cinder-leading-tight);
     letter-spacing: var(--cinder-tracking-tight);
@@ -42,7 +45,7 @@
   }
 
   .cinder-text[data-cinder-variant='h2'] {
-    font-size: var(--cinder-text-heading);
+    font-size: var(--cinder-text-3xl);
     font-weight: var(--cinder-font-heading);
     line-height: var(--cinder-leading-heading);
     letter-spacing: var(--cinder-tracking-tight);
@@ -50,7 +53,7 @@
   }
 
   .cinder-text[data-cinder-variant='h3'] {
-    font-size: var(--cinder-text-xl);
+    font-size: var(--cinder-text-2xl);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
     letter-spacing: var(--cinder-tracking-tight);
@@ -58,7 +61,7 @@
   }
 
   .cinder-text[data-cinder-variant='h4'] {
-    font-size: var(--cinder-text-lg);
+    font-size: var(--cinder-text-xl);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
     letter-spacing: var(--cinder-tracking-tight);
@@ -66,7 +69,7 @@
   }
 
   .cinder-text[data-cinder-variant='h5'] {
-    font-size: var(--cinder-text-md);
+    font-size: var(--cinder-text-lg);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
     letter-spacing: var(--cinder-tracking-tight);

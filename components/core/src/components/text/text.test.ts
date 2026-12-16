@@ -90,7 +90,10 @@ describe('Text', () => {
     expect(display).toContain('letter-spacing: var(--cinder-tracking-display);');
     expect(display).toContain('line-height: var(--cinder-leading-tight);');
     const h2 = textCss.match(/data-cinder-variant='h2'\] \{[^}]*\}/)?.[0];
-    expect(h2).toContain('font-size: var(--cinder-text-heading);');
+    // h2 was the 20px heading token; the Loupe audit decisions (2026-12-15) moved it to 24px so
+    // every heading step is at least 2px from its neighbours. Weight and leading stay on the
+    // heading tokens.
+    expect(h2).toContain('font-size: var(--cinder-text-3xl);');
     expect(h2).toContain('font-weight: var(--cinder-font-heading);');
     expect(h2).toContain('line-height: var(--cinder-leading-heading);');
     expect(h2).toContain('letter-spacing: var(--cinder-tracking-tight);');
@@ -131,6 +134,32 @@ describe('Text', () => {
       expect(rule).toContain('letter-spacing: var(--cinder-tracking-tight);');
       expect(rule).toContain('text-wrap: balance;');
     }
+  });
+});
+
+describe('Text heading scale (Loupe audit decisions, 2026-12-15)', () => {
+  // The font-size scale in px, from the foundation tokens (rem * 16).
+  const sizes: Record<string, number> = {
+    base: 14,
+    lg: 16,
+    xl: 18,
+    '2xl': 20,
+    '3xl': 24,
+    '4xl': 30,
+  };
+
+  test('each heading step is at least 2px from its neighbours and the smallest is above body', () => {
+    const headings = ['h1', 'h2', 'h3', 'h4', 'h5'].map((heading) => {
+      const rule =
+        textCss.match(new RegExp(`data-cinder-variant='${heading}'\\] \\{[^}]*\\}`))?.[0] ?? '';
+      const token = rule.match(/font-size: var\(--cinder-text-([a-z0-9]+)\)/)?.[1] ?? '';
+      return sizes[token] ?? Number.NaN;
+    });
+    expect(headings.every((size) => !Number.isNaN(size))).toBe(true);
+    for (let index = 1; index < headings.length; index += 1) {
+      expect(headings[index - 1]! - headings[index]!).toBeGreaterThanOrEqual(2);
+    }
+    expect(headings.at(-1)!).toBeGreaterThan(sizes['base']!);
   });
 });
 
