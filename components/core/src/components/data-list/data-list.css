@@ -189,4 +189,17 @@
     color: var(--cinder-text-muted);
     text-align: center;
   }
+
+  /* An EmptyState is built to fill a page or a panel (32px above, 80px below). Inside a list it is
+   * one row's worth of "nothing here", so it keeps one even, shallow padding and the list's own
+   * block padding steps aside, instead of the two stacking into a gap taller than the rows around
+   * it. The phone form is named too, so it does not win back its own depth. */
+  .cinder-data-list-empty:has(> .cinder-empty-state) {
+    padding-block: 0;
+  }
+
+  .cinder-data-list-empty > .cinder-empty-state,
+  .cinder-data-list-empty > .cinder-empty-state[data-cinder-phone] {
+    padding-block: var(--cinder-space-6);
+  }
 }
