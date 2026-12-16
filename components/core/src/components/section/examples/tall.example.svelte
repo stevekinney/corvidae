@@ -5,13 +5,14 @@
 </script>
 
 <script lang="ts">
-  import { Section } from '@lostgradient/cinder';
+  import { ScrollArea, Section } from '@lostgradient/cinder';
 </script>
 
-<div style="display: flex; flex-direction: column; block-size: 12rem; overflow: auto;">
+<!-- A ScrollArea, not a bare overflow box, so the scrollbar and the fade at its edge show that the list goes on. -->
+<ScrollArea label="Tonight's stops" maxHeight="12rem">
   <Section title="Tonight">
     {#each [1, 2, 3, 4, 5, 6] as number (number)}
-      <p style="margin: 0; padding: 0.5rem 0; overflow: hidden;">Stop {number}</p>
+      <p style="margin: 0; padding: var(--cinder-space-2) 0; overflow: hidden;">Stop {number}</p>
     {/each}
   </Section>
-</div>
+</ScrollArea>
