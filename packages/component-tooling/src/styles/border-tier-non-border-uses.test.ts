@@ -222,13 +222,6 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     // The 1px outline of a matrix cell with no value, drawn over the page canvas.
     { declaration: 'stroke: var(--cinder-border);', category: 'hairline' },
   ],
-  'components/core/src/components/spinner/spinner.css': [
-    {
-      declaration: 'stroke: var(--cinder-spinner-track, var(--cinder-border-contrast));',
-      category: 'area',
-      audit: 'spinner',
-    },
-  ],
   'components/core/src/components/chip/chip.css': [
     { declaration: 'var(--cinder-border-strong) 65%', category: 'mix' },
   ],
@@ -239,6 +232,15 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     {
       declaration:
         'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
+    // The hovered swatch's inner ring and its outer hover ring, each one border-width wide.
+    {
+      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),',
+      category: 'hairline',
+    },
+    {
+      declaration: '0 0 0 var(--cinder-border-width) var(--cinder-border-control-hover);',
       category: 'hairline',
     },
   ],
@@ -340,11 +342,58 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   ],
   'components/core/src/components/feed-event/feed-event.css': [
     // The rail joining one event's dot to the next: one border-width wide.
-    { declaration: 'background: var(--cinder-border);', category: 'hairline' },
+    { declaration: 'background: var(--cinder-border-strong);', category: 'hairline' },
     {
       declaration: 'background: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'feed-event',
+    },
+  ],
+  // The grabber bar on a docked sheet: a 4px pill, so the tier's alpha shows over its area.
+  'components/core/src/components/dropdown/dropdown.css': [
+    {
+      declaration: 'background: var(--cinder-border-contrast);',
+      category: 'area',
+      audit: 'dropdown sheet grabber',
+    },
+  ],
+  'components/core/src/components/popover/popover.css': [
+    {
+      declaration: 'background: var(--cinder-border-contrast);',
+      category: 'area',
+      audit: 'popover sheet grabber',
+    },
+  ],
+  // The 2px track a mega menu's accent indicator runs along.
+  'components/core/src/components/mega-menu/mega-menu.css': [
+    {
+      declaration: 'background: var(--cinder-border-muted);',
+      category: 'area',
+      audit: 'mega-menu',
+    },
+  ],
+  // The ring that, with the shadow, lifts a dragged item; one border-width wide.
+  'components/core/src/components/sortable-list/sortable-list.css': [
+    {
+      declaration: '0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
+  ],
+  // The grid's dividers are this fill showing through 1px gaps that the opaque cells cover.
+  'components/core/src/components/statistic-group/statistic-group.css': [
+    { declaration: 'background: var(--cinder-border);', category: 'occlusion' },
+  ],
+  // The track's edge and the legend swatch's edge, each one border-width wide.
+  'components/core/src/components/meter/meter.css': [
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);',
+      category: 'hairline',
+    },
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);',
+      category: 'hairline',
     },
   ],
   'components/core/src/components/kbd/kbd.css': [
@@ -359,14 +408,6 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       declaration: 'background-color: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'media-controls',
-    },
-  ],
-  'components/core/src/components/mega-menu/mega-menu.css': [
-    // CIN-603 moved this from `border.muted` to the 3:1 tier, now `border.contrast`.
-    {
-      declaration: 'background: var(--cinder-border-contrast);',
-      category: 'area',
-      audit: 'mega-menu',
     },
   ],
   'components/core/src/components/parameter-field/parameter-field.css': [
@@ -428,6 +469,11 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'hairline',
       occurrences: 2,
     },
+    // The same ring, listed with the selected segment's shadow.
+    {
+      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),',
+      category: 'hairline',
+    },
   ],
   'components/core/src/components/slider/slider.css': [
     {
@@ -440,9 +486,6 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'area',
       audit: 'slider',
     },
-  ],
-  'components/core/src/components/statistic-group/statistic-group.css': [
-    { declaration: 'background: var(--cinder-border-muted);', category: 'occlusion' },
   ],
   'components/core/src/components/status-dot/status-dot.css': [
     {
