@@ -43,7 +43,10 @@
     content: '';
     position: absolute;
     inset-block: var(--cinder-space-2);
-    inset-inline-start: var(--cinder-space-1);
+    /* Start-aligned in either direction: the over-constrained end inset is ignored, and the margin
+       steps the bar in from the row's edge. */
+    inset-inline: 0;
+    margin-inline-start: var(--cinder-space-1);
     inline-size: var(--cinder-space-0-5);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-accent-solid);

@@ -59,7 +59,8 @@ describe('Kbd', () => {
 
 describe('Kbd text floor', () => {
   test('both sizes keep the 12px key text outside a Button, and the box is what differs', async () => {
-    const css = (await Bun.file(new URL('./kbd.css', import.meta.url)).text()).replace(/\s+/g, ' ');
+    const source = await Bun.file(new URL('./kbd.css', import.meta.url)).text();
+    const css = source.replace(/\s+/g, ' ');
     expect(css).toMatch(/\.cinder-kbd \{[^}]*font-size: var\(--cinder-text-xs\);/);
     expect(css).toMatch(
       /\.cinder-kbd\[data-cinder-size='sm'\] \{[^}]*height: 1\.25rem;[^}]*font-size: var\(--cinder-text-xs\);/,

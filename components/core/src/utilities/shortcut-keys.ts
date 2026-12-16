@@ -13,12 +13,12 @@ export type ResolvedShortcutKey = {
   spoken: string;
 };
 
-const ARROWS: Readonly<Record<'left' | 'right' | 'up' | 'down', ResolvedShortcutKey>> = {
-  left: { glyph: '←', spoken: 'Left arrow' },
-  right: { glyph: '→', spoken: 'Right arrow' },
-  up: { glyph: '↑', spoken: 'Up arrow' },
-  down: { glyph: '↓', spoken: 'Down arrow' },
-};
+const ARROWS: ReadonlyMap<string, ResolvedShortcutKey> = new Map([
+  ['left', { glyph: '←', spoken: 'Left arrow' }],
+  ['right', { glyph: '→', spoken: 'Right arrow' }],
+  ['up', { glyph: '↑', spoken: 'Up arrow' }],
+  ['down', { glyph: '↓', spoken: 'Down arrow' }],
+]);
 
 /**
  * Whether the page runs on an Apple platform. `navigator.platform` is deprecated, so the modern
@@ -38,6 +38,5 @@ export function resolveShortcutKey(key: string, apple: boolean): ResolvedShortcu
   if (key === 'mod') {
     return apple ? { glyph: '⌘', spoken: 'Command' } : { glyph: 'Ctrl', spoken: 'Control' };
   }
-  if (Object.hasOwn(ARROWS, key)) return ARROWS[key as keyof typeof ARROWS];
-  return { glyph: key, spoken: key };
+  return ARROWS.get(key) ?? { glyph: key, spoken: key };
 }

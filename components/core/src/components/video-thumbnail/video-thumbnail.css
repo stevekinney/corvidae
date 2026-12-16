@@ -17,9 +17,9 @@
      It takes no pointer, so a card's own link or a hover preview keeps the press. */
   .cinder-video-thumbnail__play {
     position: absolute;
-    inset-block-start: 50%;
-    inset-inline-start: 50%;
-    translate: -50% -50%;
+    /* Centred both ways by auto margins, which hold in either direction. */
+    inset: 0;
+    margin: auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -46,7 +46,10 @@
   .cinder-video-thumbnail__duration {
     position: absolute;
     inset-block-end: var(--cinder-space-2);
-    inset-inline-end: var(--cinder-space-2);
+    /* End-aligned in either direction: an auto start margin pushes the badge to the end. */
+    inset-inline: 0;
+    inline-size: fit-content;
+    margin-inline: auto var(--cinder-space-2);
     padding: var(--cinder-space-0-5) var(--cinder-space-1-5);
     border-radius: var(--cinder-radius-sm);
     background-color: var(--cinder-surface-inverse);

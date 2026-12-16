@@ -524,10 +524,8 @@ describe('Link focus-visible underline affordance', () => {
 
 describe('Link in running text', () => {
   test('a hover or none link inside a paragraph keeps its underline, so colour is never the only cue', async () => {
-    const css = (await Bun.file(new URL('./link.css', import.meta.url)).text()).replace(
-      /\s+/g,
-      ' ',
-    );
+    const source = await Bun.file(new URL('./link.css', import.meta.url)).text();
+    const css = source.replace(/\s+/g, ' ');
     expect(css).toMatch(
       /:where\(p, blockquote, figcaption, dd\) \.cinder-link:is\(\[data-underline='hover'\], \[data-underline='none'\]\):not\( \[data-disabled\], \[data-variant='more'\] \), :where\(p, blockquote, figcaption, dd\) \.cinder-link:is\(\[data-underline='hover'\], \[data-underline='none'\]\):not\( \[data-disabled\], \[data-variant='more'\] \):hover \{ text-decoration: underline; \}/,
     );
