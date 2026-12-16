@@ -11,7 +11,6 @@ import {
   dateLine,
   dayAndTime,
   dayStamp,
-  keepMeridiemAttached,
   rowTime,
   sentenceTime,
   shortDate,
@@ -81,20 +80,7 @@ describe('shortDate', () => {
 });
 
 // A plain space let a narrow row with enlarged text wrap "5:28" and "PM" onto separate lines.
-describe('keepMeridiemAttached', () => {
-  test('joins a time to its AM or PM with one no-break space, whatever space Intl wrote', () => {
-    expect(keepMeridiemAttached('5:28 PM')).toBe('5:28\u00a0PM');
-    expect(keepMeridiemAttached('5:28\u202fPM')).toBe('5:28\u00a0PM');
-    expect(keepMeridiemAttached('Nov 3, 2026, 5:28\u202fpm UTC')).toBe(
-      'Nov 3, 2026, 5:28\u00a0pm UTC',
-    );
-    expect(keepMeridiemAttached('5:28 a.m.')).toBe('5:28\u00a0a.m.');
-  });
-
-  test('leaves words that only start like am or pm alone', () => {
-    expect(keepMeridiemAttached('Runs at amber')).toBe('Runs at amber');
-  });
-
+describe('the clock helpers', () => {
   test('is what the clock helpers write', () => {
     expect(clockTime(Date.parse('2026-11-02T17:28:00-06:00'), ZONE)).toBe('5:28\u00a0PM');
     expect(clockTimeWithSeconds(Date.parse('2026-11-02T17:28:09-06:00'), ZONE)).toBe(

@@ -15,13 +15,14 @@
  */
 import {
   formatTimeOfDay,
+  keepMeridiemAttached,
   type ScheduleFire,
   type ScheduleIntervalUnit,
   type ScheduleValue,
 } from '@lostgradient/cinder';
 import { getNextCronOccurrence } from '@lostgradient/weft/client';
 
-import { keepMeridiemAttached, zoneLabel } from './clock.ts';
+import { zoneLabel } from './clock.ts';
 
 const MINUTE_MS = 60_000;
 

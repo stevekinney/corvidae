@@ -36,6 +36,7 @@
     type BadgeVariant,
     SectionHeading,
     Skeleton,
+    keepMeridiemAttached,
   } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { BellOff, Info } from '@lucide/svelte';
@@ -45,7 +46,6 @@
   import { getClient } from '~/src/lib/client.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
-  import { keepMeridiemAttached } from '~/src/lib/format/clock.ts';
   import { formatBytes, formatDuration } from '~/src/lib/format/index.ts';
   import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import {

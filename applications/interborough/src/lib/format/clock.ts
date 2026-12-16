@@ -10,7 +10,7 @@
  * @module clock
  */
 
-import { formatCompactAge, formatRelativeTime } from '@lostgradient/cinder';
+import { formatCompactAge, formatRelativeTime, keepMeridiemAttached } from '@lostgradient/cinder';
 
 /** The locale the product's words are written in; a clock reads the same whatever the browser's. */
 const LOCALE = 'en-US';
@@ -73,16 +73,6 @@ export function zoneLabel(at: number, zone: string = viewerTimeZone()): string {
 /** The sentence that says which zone every time on a page is in: "Times show in Central time (CST)". */
 export function timesShowIn(at: number, zone: string = viewerTimeZone()): string {
   return `Times show in ${zoneName(at, zone)}`;
-}
-
-/**
- * A formatted time with one no-break space before its AM or PM, so a narrow row with enlarged text
- * never wraps "5:28" and "PM" onto separate lines. Intl writes a narrow no-break space there on
- * current ICU builds and a plain space on older ones; Cinder's date formatters write the same
- * character, so every time on a page reads alike.
- */
-export function keepMeridiemAttached(text: string): string {
-  return text.replace(/[\u00a0\u202f]/g, ' ').replace(/ (?=[ap]\.?m\b)/gi, '\u00a0');
 }
 
 /** The clock of an instant in a zone, on a twelve-hour clock: "10:42 AM". */

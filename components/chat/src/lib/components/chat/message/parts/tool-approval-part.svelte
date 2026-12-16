@@ -60,7 +60,7 @@
 </script>
 
 <script lang="ts">
-  import { ApprovalCard } from '@lostgradient/cinder';
+  import { ApprovalCard, keepMeridiemAttached } from '@lostgradient/cinder';
   import { useToolCallHost } from '../tool-call-host.ts';
 
   let {
@@ -189,7 +189,10 @@
   function settledMoment(moment: Date, iso: string): { iso: string; text: string } | undefined {
     if (Number.isNaN(moment.getTime())) return undefined;
     const today = moment.toDateString() === new Date().toDateString();
-    return { iso, text: (today ? timeFormatter : dateTimeFormatter).format(moment) };
+    return {
+      iso,
+      text: keepMeridiemAttached((today ? timeFormatter : dateTimeFormatter).format(moment)),
+    };
   }
   /**
    * When the card settled, under it: an expired card's deadline, or the moment an approval or a

@@ -15,6 +15,7 @@ import {
   formatTimeOfDay,
   formatTimeZoneLabel,
   humanizeIdentifier,
+  keepMeridiemAttached,
 } from '@lostgradient/cinder';
 
 import { AUDIT_COPY, AUDIT_EVENT_COPY } from '~/src/application/copy/audit.ts';
@@ -22,7 +23,6 @@ import type { AuditEventKind } from '~/src/lib/audit-event-types.ts';
 import { AUDIT_EVENT_KINDS } from '~/src/lib/audit-event-types.ts';
 import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
 import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
-import { keepMeridiemAttached } from '~/src/lib/format/clock.ts';
 import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
 import { splitResource, type AuditActorFilter } from './audit-filter.ts';
 

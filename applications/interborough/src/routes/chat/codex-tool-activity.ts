@@ -1,7 +1,6 @@
 import type { ToolResult } from '@lostgradient/chat';
+import { keepMeridiemAttached } from '@lostgradient/cinder';
 import { z } from 'zod';
-
-import { keepMeridiemAttached } from '~/src/lib/format/clock.ts';
 
 const toolArguments = z.object({
   command: z.string().optional(),

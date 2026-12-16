@@ -65,11 +65,14 @@ function isEnglish(locale: Intl.LocalesArgument | undefined): boolean {
 }
 
 /**
- * Intl puts a narrow no-break space before AM and PM on current ICU builds and a plain space on older
- * ones. One no-break space there reads the same everywhere and never lets a narrow row wrap "5:28" and
- * "PM" onto separate lines; any other no-break space becomes a plain one.
+ * A formatted time with one no-break space before its AM or PM, so a narrow row with enlarged text
+ * never wraps "5:28" and "PM" onto separate lines. Intl writes a narrow no-break space there on
+ * current ICU builds and a plain space on older ones; this writes one character everywhere, and turns
+ * any other no-break space into a plain one.
+ *
+ * @example keepMeridiemAttached('5:28\u202fPM') // '5:28\u00a0PM'
  */
-function oneNoBreakSpace(text: string): string {
+export function keepMeridiemAttached(text: string): string {
   return text.replace(/[\u00a0\u202f]/g, ' ').replace(/ (?=[ap]\.?m\b)/gi, '\u00a0');
 }
 
@@ -92,7 +95,7 @@ export function formatDate(
 export function formatTimeOfDay(input: DateInput, options: DateFormatOptions = {}): string {
   const date = toDate(input);
   if (Number.isNaN(date.getTime())) return 'Invalid date';
-  return oneNoBreakSpace(
+  return keepMeridiemAttached(
     formatDate(date, options.locale ?? 'en-US', {
       timeZone: options.timeZone,
       hour: 'numeric',
@@ -387,7 +390,7 @@ export function formatTimestamp(
 ): string {
   if (input === null || input === undefined) return '-';
 
-  return oneNoBreakSpace(
+  return keepMeridiemAttached(
     formatDate(toDate(input), options.locale ?? 'en-US', {
       timeZone: options.timeZone,
       month: 'short',
