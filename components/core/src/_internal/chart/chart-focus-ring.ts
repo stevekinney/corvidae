@@ -170,8 +170,11 @@ export function createBarFocusRingGeometry(options: {
 
   const width = Math.min(requestedWidth, drawableWidth);
   const height = Math.min(requestedHeight, drawableHeight);
-  const x = clamp(target.x - width / 2, strokePadding, plotWidth - width - strokePadding);
-  const y = clamp(target.y - height / 2, strokePadding, plotHeight - height - strokePadding);
+  // The ring follows the bar's own box and is only kept inside the plot, not inset from it: a bar
+  // sits on the baseline, so insetting the ring by the stroke padding lifted it about 8px off the
+  // bar's base. The stroke spills a pixel or two into the plot margin, which is always wider.
+  const x = clamp(target.x - width / 2, 0, plotWidth - width);
+  const y = clamp(target.y - height / 2, 0, plotHeight - height);
 
   return {
     kind: 'bar',

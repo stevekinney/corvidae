@@ -98,10 +98,11 @@ export function createBandScale(
   const positions = new Map<string, number>();
   const [rangeMinimum, rangeMaximum] = range;
   const availableSize = Math.max(0, rangeMaximum - rangeMinimum);
+  // Bands sit `step` apart and are `step * (1 - padding)` wide, so the last band ends at
+  // `step * (n - padding)`. Solving that for the available size makes the bands fill the range
+  // exactly; the earlier `n + padding * (n - 1)` divisor left the final fifth of a wide plot empty.
   const step =
-    domain.length === 0
-      ? 0
-      : availableSize / Math.max(1, domain.length + padding * (domain.length - 1));
+    domain.length === 0 ? 0 : availableSize / Math.max(1 - padding, domain.length - padding);
   const bandWidth = Math.max(0, step * (1 - padding));
   domain.forEach((value, index) => positions.set(value, rangeMinimum + step * index));
 

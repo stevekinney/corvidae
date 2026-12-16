@@ -264,7 +264,8 @@ describe('RingChart', () => {
       ['Series', 'Value', 'Maximum', 'Percent'],
     );
     expect(table.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(table.className).toContain('cinder-sr-only');
+    expect(table.closest('.cinder-sr-only')).not.toBeNull();
+    expect(table.className).not.toContain('cinder-sr-only');
   });
 
   test('reports the true value in the summary and table when a ring is full', () => {

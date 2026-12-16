@@ -143,9 +143,9 @@ describe('RadarChart', () => {
 
   test('controls data table visibility', () => {
     const base = { label: 'Compare', axes, series };
-    expect(render(RadarChart, base).container.querySelector('table')!.className).toContain(
-      'cinder-sr-only',
-    );
+    expect(
+      render(RadarChart, base).container.querySelector('table')!.closest('.cinder-sr-only'),
+    ).not.toBeNull();
     cleanup();
     expect(
       render(RadarChart, { ...base, dataTableVisibility: 'visible' }).container.querySelector(

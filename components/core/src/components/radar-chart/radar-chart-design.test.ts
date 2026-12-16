@@ -59,7 +59,7 @@ describe('RadarChart design defaults', () => {
 
   test('the visually hidden data table leaves no empty scroll region in the tab order', () => {
     const { container } = render(RadarChart, { label: 'Compare', axes, series: oneSeries });
-    expect(container.querySelector('table.cinder-sr-only')).not.toBeNull();
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
     expect(container.querySelector('.cinder-table-scroll')).toBeNull();
   });
 
