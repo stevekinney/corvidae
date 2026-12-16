@@ -112,6 +112,7 @@
     justify-content: center;
     box-sizing: border-box;
     padding: var(--cinder-space-8) var(--cinder-space-4);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-inset);
   }
@@ -148,6 +149,15 @@
     max-inline-size: 100%;
     block-size: var(--_cinder-logo-cloud-logo-height);
     object-fit: contain;
+  }
+
+  /* A logo whose image failed to load: its name in the page's own type, so a tile is never blank. */
+  .cinder-logo-cloud__fallback {
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-base);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-normal);
+    overflow-wrap: anywhere;
   }
 
   @container (width >= 40rem) {

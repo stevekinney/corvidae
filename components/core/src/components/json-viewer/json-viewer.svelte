@@ -6,6 +6,7 @@
   import type { JsonViewerProps } from './json-viewer.types.ts';
   import JsonViewerNode from './_json-viewer-node.svelte';
   import { classNames } from '../../utilities/class-names.ts';
+  import { formatBytes } from '../../utilities/format-bytes.ts';
 
   let {
     value,
@@ -110,8 +111,9 @@
   {:else if tooLarge}
     <div class="cinder-json-viewer__fallback" role="status">
       <p>
-        Payload too large to render (~{Math.round((serialized.ok ? serialized.size : 0) / 1024)} KB; cap
-        is {Math.round(maxBytes / 1024)} KB).
+        Payload too large to render (~{formatBytes(serialized.ok ? serialized.size : 0)}; cap is {formatBytes(
+          maxBytes,
+        )}).
       </p>
       <p>Use the consumer's download or copy action to inspect the raw JSON.</p>
     </div>
