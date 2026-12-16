@@ -25,6 +25,23 @@ test('aligns menu text edges and avoids a second active ring', () => {
   );
 });
 
+test('a trigger is typeset as a navigation item and carries a chevron that opens with it', () => {
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__trigger\s*\{[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*font-weight:\s*var\(--cinder-font-medium\);/,
+  );
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__trigger\s*\{[^}]*color:\s*var\(--cinder-text-muted\);/,
+  );
+  const { container } = render(MegaMenu, {
+    props: { label: 'Main', items: [{ id: 'a', label: 'Products', sections: [] }] },
+  });
+  const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+  expect(trigger.querySelector('.cinder-mega-menu__chevron')?.getAttribute('aria-hidden')).toBe(
+    'true',
+  );
+  expect(trigger.textContent?.trim()).toBe('Products');
+});
+
 test('shares one row rhythm between links and submenu triggers', () => {
   // Both row idioms in a panel (a section's links list and the submenu
   // opener list) must share the same block padding so a link row and a

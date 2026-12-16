@@ -975,3 +975,11 @@ describe('MenuBar', () => {
     });
   });
 });
+
+test('the mnemonic underline appears only while the bar holds keyboard focus', async () => {
+  const css = await Bun.file(new URL('./menu-bar.css', import.meta.url)).text();
+  expect(css).toMatch(
+    /\.cinder-menu-bar:focus-within \.cinder-menu-bar__access-key\s*\{[^}]*text-decoration:\s*underline;/,
+  );
+  expect(css).not.toMatch(/^\s*\.cinder-menu-bar__access-key\s*\{/m);
+});

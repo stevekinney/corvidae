@@ -116,6 +116,9 @@
 
   .cinder-navigation-item[aria-disabled='true'] {
     color: var(--cinder-text-disabled);
+    /* The regular weight sets a disabled item apart from its medium-weight neighbours by more than
+       colour, as a disabled sidebar row is. */
+    font-weight: var(--cinder-font-normal);
     cursor: not-allowed;
   }
 

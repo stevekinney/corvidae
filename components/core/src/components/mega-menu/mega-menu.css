@@ -16,24 +16,53 @@
     flex-wrap: wrap;
   }
 
+  /* The trigger reads as a navigation item: the same size, weight, muted colour and row height as
+   * a NavigationItem beside it in a bar, with a chevron that says it opens something. */
   .cinder-mega-menu__trigger {
     appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+    min-block-size: 2rem;
     border: 1px solid transparent;
     background: transparent;
-    color: inherit;
-    padding: var(--cinder-space-2) var(--cinder-space-3);
+    color: var(--cinder-text-muted);
+    padding: var(--cinder-space-1-5) var(--cinder-space-3);
     border-radius: var(--cinder-radius-md);
     font: inherit;
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+    line-height: 1.5385;
     cursor: pointer;
+  }
+
+  .cinder-mega-menu__chevron {
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    transition: transform var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
   .cinder-mega-menu__trigger[aria-expanded='true'] {
     background: var(--cinder-surface-hover);
     border-color: var(--cinder-border-muted);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-mega-menu__trigger[aria-expanded='true'] .cinder-mega-menu__chevron {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
+      .cinder-mega-menu__chevron {
+      transition: none;
+    }
   }
 
   @media (hover: hover) {
     .cinder-mega-menu__trigger:hover {
+      color: var(--cinder-text-default);
       background: var(--cinder-surface-hover);
     }
   }
