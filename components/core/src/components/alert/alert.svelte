@@ -5,11 +5,8 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
   import { tick } from 'svelte';
-  import CircleCheck from '@lucide/svelte/icons/circle-check';
-  import Info from '@lucide/svelte/icons/info';
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-
   import { classNames } from '../../utilities/class-names.ts';
+  import { statusGlyph } from '../../utilities/status-glyph.ts';
   import type { AlertProps } from './alert.types.ts';
 
   const FOCUSABLE_SELECTOR =
@@ -28,13 +25,9 @@
   }: AlertProps = $props();
 
   const resolvedVariant = $derived(variant === 'error' ? 'danger' : variant);
-  const DefaultGlyph = $derived(
-    resolvedVariant === 'success' || resolvedVariant === 'neutral'
-      ? CircleCheck
-      : resolvedVariant === 'info'
-        ? Info
-        : TriangleAlert,
-  );
+  // Every variant draws its own glyph unless the page passes `icon={false}`, so severity never
+  // rests on the tint alone. A neutral alert has no severity and takes the info glyph.
+  const DefaultGlyph = $derived(statusGlyph(resolvedVariant) ?? statusGlyph('info')!);
 
   let visible = $state(true);
   let rootElement: HTMLDivElement | undefined = $state();
@@ -123,11 +116,11 @@
     data-cinder-variant={resolvedVariant}
     role="alert"
   >
-    {#if icon}
+    {#if typeof icon === 'function'}
       <div class="cinder-alert__icon" aria-hidden="true">
         {@render icon()}
       </div>
-    {:else if heading !== undefined}
+    {:else if icon !== false}
       <div class="cinder-alert__icon" aria-hidden="true">
         <DefaultGlyph />
       </div>

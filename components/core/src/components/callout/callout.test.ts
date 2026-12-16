@@ -502,11 +502,33 @@ describe('Callout icon', () => {
     );
   });
 
-  test('does not render an icon wrapper when icon prop is omitted', () => {
+  test('a neutral callout draws no icon unless given one', () => {
     const { container } = render(Callout, {
       props: { children: emptySnippet },
     });
     expect(container.querySelector('.cinder-callout__icon')).toBeNull();
+  });
+
+  test.each(['info', 'success', 'warning', 'danger'] as const)(
+    'a %s callout draws its own glyph, so severity is not tint alone',
+    (variant) => {
+      const { container } = render(Callout, { props: { variant, children: emptySnippet } });
+      expect(container.querySelector('.cinder-callout__icon svg')).not.toBeNull();
+      expect(container.querySelector('.cinder-callout--with-icon')).not.toBeNull();
+    },
+  );
+
+  test('icon={false} opts a status callout out of its glyph', () => {
+    const { container } = render(Callout, {
+      props: { variant: 'danger', icon: false, children: emptySnippet },
+    });
+    expect(container.querySelector('.cinder-callout__icon')).toBeNull();
+    expect(container.querySelector('.cinder-callout--with-icon')).toBeNull();
+  });
+
+  test('the message wraps with text-wrap: pretty so it never ends on a lone word', async () => {
+    const css = await Bun.file(new URL('./callout.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-callout__content').get('text-wrap')).toBe('pretty');
   });
 });
 

@@ -155,13 +155,22 @@ describe('Banner layout', () => {
     expect(bare.get('padding-block-end')).toBe(
       'calc(var(--_cinder-banner-inset) - var(--_cinder-banner-last-air))',
     );
+  });
 
-    expect(
-      declarationsFor(
-        css,
-        ".cinder-banner:not([data-cinder-variant='feature']) > .cinder-banner__dismiss",
-      ).get('margin-block-start'),
-    ).toBe('var(--_cinder-banner-first-air)');
+  // The dismiss control is a 24px target (UI-121) centred on the first line of text, not dropped
+  // by the first-air offset that put its centre 3 to 6px under the text's.
+  test('the dismiss button is at least 24px and centred on the first line of text', () => {
+    const base = declarationsFor(css, '.cinder-banner__dismiss');
+    expect(base.get('--_cinder-dismiss-size')).toBe('1.5rem');
+    expect(base.get('min-inline-size')).toBe('var(--_cinder-dismiss-size)');
+    expect(base.get('min-block-size')).toBe('var(--_cinder-dismiss-size)');
+    const placed = declarationsFor(
+      css,
+      ".cinder-banner:not([data-cinder-variant='feature']) > .cinder-banner__dismiss",
+    );
+    expect(placed.get('align-self')).toBe('start');
+    expect(placed.get('margin-block')).toContain('var(--_cinder-dismiss-size)');
+    expect(placed.get('margin-block-start')).toBeUndefined();
   });
 
   // A Banner that ends in a text link ("Change retention") has leading under the link's letters,

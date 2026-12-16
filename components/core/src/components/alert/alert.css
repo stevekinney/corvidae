@@ -123,6 +123,11 @@
  * WCAG 2.5.5 hit-area expansion happens via the shared ::after pseudo-
  * element, which is absolutely positioned and doesn't influence layout. */
   .cinder-alert__dismiss {
+    /* A 24px box at least, wider than the shared 20px reset. The margins pull it in by the 4px it
+     * outgrows the body line, so the alert stays as tall as one without a dismiss button. */
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    margin-block: -0.125rem;
     align-self: flex-start;
 
     transition:

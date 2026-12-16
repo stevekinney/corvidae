@@ -262,8 +262,25 @@ describe('Banner success glyph', () => {
     });
     expect(own.container.querySelector('.cinder-banner__icon [data-testid="own"]')).not.toBeNull();
     expect(own.container.querySelector('.lucide-circle-check')).toBeNull();
+  });
+
+  test.each(['info', 'success', 'warning', 'danger'] as const)(
+    'a %s banner leads with its own glyph, so severity is not tint alone',
+    (variant) => {
+      const { container } = render(Banner, { props: { variant, children: textSnippet('Hi.') } });
+      expect(container.querySelector('.cinder-banner__icon svg')).not.toBeNull();
+    },
+  );
+
+  test('icon={false} opts out, and a neutral banner has no glyph unless given one', () => {
+    const off = render(Banner, {
+      props: { variant: 'danger', icon: false, children: textSnippet('Hi.') },
+    });
+    expect(off.container.querySelector('.cinder-banner__icon')).toBeNull();
     cleanup();
-    const info = render(Banner, { props: { variant: 'info', children: textSnippet('Heads up.') } });
-    expect(info.container.querySelector('.cinder-banner__icon')).toBeNull();
+    const neutral = render(Banner, {
+      props: { variant: 'neutral', children: textSnippet('Hi.') },
+    });
+    expect(neutral.container.querySelector('.cinder-banner__icon')).toBeNull();
   });
 });

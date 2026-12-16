@@ -76,9 +76,14 @@
     padding-block-end: calc(var(--_cinder-banner-inset) - var(--_cinder-banner-last-air));
   }
 
-  /* The dismiss button keeps its place against the border. */
+  /* The dismiss button is centred on the first line of text, not offset from the border: the box
+   * is 24px (the floor for a pointer target) on a line that is shorter, so the margins pull the
+   * box in by half the difference on each side and the row stays one line tall. */
   .cinder-banner:not([data-cinder-variant='feature']) > .cinder-banner__dismiss {
-    margin-block-start: var(--_cinder-banner-first-air);
+    align-self: start;
+    margin-block: calc(
+      (var(--cinder-text-sm) * var(--cinder-leading-normal) - var(--_cinder-dismiss-size)) / 2
+    );
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -281,6 +286,10 @@
  * (see src/styles/components.css). Only Banner-specific layout positioning,
  * the motion-gated transition, and status-driven focus chrome live here. */
   .cinder-banner__dismiss {
+    /* A 24px box at least, wider than the shared 20px reset, with the 16px glyph unchanged. */
+    --_cinder-dismiss-size: 1.5rem;
+    min-inline-size: var(--_cinder-dismiss-size);
+    min-block-size: var(--_cinder-dismiss-size);
     grid-column: 4;
     grid-row: 1;
     margin-inline-start: var(--cinder-space-3);

@@ -113,11 +113,13 @@ export type BannerProps = Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'cla
    */
   titleLayout?: 'inline' | 'stacked';
   /**
-   * A glyph at the start of the banner, drawn decoratively (`aria-hidden`). The `offline`,
-   * `unreachable` and `stopped` presets supply their own connection glyph, and a `success` banner
-   * leads with a check-circle unless this draws another.
+   * A glyph at the start of the banner, drawn decoratively (`aria-hidden`). Every status variant
+   * (`info`, `success`, `warning`, `danger`) leads with its own glyph, so severity reaches a reader
+   * through a shape as well as a tint; the `offline`, `unreachable` and `stopped` presets supply
+   * their own connection glyph. Pass a snippet to draw another, or `false` to draw none. A
+   * `neutral` banner draws one only when given one.
    */
-  icon?: Snippet;
+  icon?: Snippet | false;
   /**
    * The glyph art of a `feature` banner: one icon, drawn in a 48px accent disc with an 8px
    * translucent halo at the start of the banner. It is decorative (`aria-hidden`). Other variants
