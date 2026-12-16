@@ -113,8 +113,10 @@ describe('Toggle read-only and description (row 72r)', () => {
     expect(css).toMatch(
       /--_cinder-toggle-track-readonly: color-mix\(\s*in oklch,\s*var\(--cinder-accent-solid\)/,
     );
-    // Not the full accent an editable switch uses.
+    // Not the full accent an editable switch uses, but softened only a little: a track mixed 45%
+    // toward the surface measured 2.37:1 against it, under the 3:1 an enabled control needs.
     expect(block).not.toContain('var(--cinder-accent-solid)');
+    expect(css).toMatch(/var\(--cinder-surface\) 12%/);
   });
 });
 

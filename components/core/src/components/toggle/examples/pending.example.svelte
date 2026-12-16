@@ -10,4 +10,10 @@
   let checking = $state(true);
 </script>
 
-<Toggle id="plugin-enabled" label="Enabled" checked pending={checking} />
+<Toggle
+  id="plugin-enabled"
+  label="Enabled"
+  checked
+  pending={checking}
+  description={checking ? 'Checking what turning this off affects…' : 'Nothing else depends on it.'}
+/>

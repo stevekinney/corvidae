@@ -286,13 +286,15 @@
  * ---------------------------------------- */
 
   /* A read-only switch is drawn as it is set, still focusable, with no hover step and no pointer
-   * cursor, because a press changes nothing. Its on track is the accent muted toward the surface,
-   * so it reads as a value shown and not a control to press (row 72r). */
+   * cursor, because a press changes nothing. Its on track is the accent softened only a little
+   * toward the surface, so it stays clearly on (the track still clears 3:1 against the surface:
+   * read-only is not disabled, so no contrast exemption applies) and the lock in its thumb, not a
+   * faded track, says the value cannot be changed (row 72r). */
   .cinder-toggle[data-cinder-readonly] {
     --_cinder-toggle-track-readonly: color-mix(
       in oklch,
       var(--cinder-accent-solid),
-      var(--cinder-surface) 45%
+      var(--cinder-surface) 12%
     );
     cursor: default;
   }

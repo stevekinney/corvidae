@@ -37,7 +37,7 @@
       "id": "pending",
       "title": "Pending while something is read",
       "description": "A switch whose press has to wait, such as one whose consequence is still being looked up. It is busy and inert, shows a spinner in its thumb, and keeps focus; set pending back to false and it takes a press again.",
-      "code": "<script lang=\"ts\">\n  import { Toggle } from '@lostgradient/cinder';\n\n  let checking = $state(true);\n</script>\n\n<Toggle id=\"plugin-enabled\" label=\"Enabled\" checked pending={checking} />\n"
+      "code": "<script lang=\"ts\">\n  import { Toggle } from '@lostgradient/cinder';\n\n  let checking = $state(true);\n</script>\n\n<Toggle\n  id=\"plugin-enabled\"\n  label=\"Enabled\"\n  checked\n  pending={checking}\n  description={checking ? 'Checking what turning this off affects…' : 'Nothing else depends on it.'}\n/>\n"
     }
   ]
 }
