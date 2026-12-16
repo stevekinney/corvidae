@@ -195,3 +195,55 @@ describe('KeyboardShortcuts', () => {
     expect(intro?.textContent).toBe('Press ? anytime to view this list.');
   });
 });
+
+describe('KeyboardShortcuts key tokens', () => {
+  const tokenGroups = [
+    {
+      label: 'General',
+      shortcuts: [
+        { action: 'Open command palette', keys: ['mod', 'K'] },
+        { action: 'Go back', keys: ['Alt', 'left'] },
+      ],
+    },
+  ];
+
+  function platformIs(platform: string): void {
+    Object.defineProperty(globalThis.navigator, 'platform', {
+      value: platform,
+      configurable: true,
+    });
+    Object.defineProperty(globalThis.navigator, 'userAgentData', {
+      value: undefined,
+      configurable: true,
+    });
+  }
+
+  test('on an Apple platform mod draws Command and speaks it', async () => {
+    platformIs('MacIntel');
+    const { container } = render(KeyboardShortcuts, { groups: tokenGroups });
+    await Promise.resolve();
+    expect(container.querySelector('kbd')?.textContent?.trim()).toBe('⌘');
+    expect(container.querySelector('.cinder-sr-only')?.textContent).toBe('Command plus K');
+  });
+
+  test('mod and arrow names draw platform glyphs and derive the spoken label', () => {
+    platformIs('Linux x86_64');
+    const { container } = render(KeyboardShortcuts, { groups: tokenGroups });
+    const chips = Array.from(container.querySelectorAll('kbd')).map((chip) => chip.textContent);
+    expect(chips.map((text) => text?.trim())).toEqual(['Ctrl', 'K', 'Alt', '←']);
+    const spoken = Array.from(container.querySelectorAll('.cinder-sr-only')).map(
+      (node) => node.textContent,
+    );
+    expect(spoken).toEqual(['Control plus K', 'Alt plus Left arrow']);
+  });
+
+  test('a literal key and an explicit keysLabel are left as written', () => {
+    const { container } = render(KeyboardShortcuts, {
+      groups: [
+        { label: 'G', shortcuts: [{ action: 'Save', keys: ['Ctrl', 'S'], keysLabel: 'Custom' }] },
+      ],
+    });
+    expect(container.querySelector('.cinder-sr-only')?.textContent).toBe('Custom');
+    expect(container.querySelector('kbd')?.textContent?.trim()).toBe('Ctrl');
+  });
+});
