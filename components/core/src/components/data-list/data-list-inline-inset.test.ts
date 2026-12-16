@@ -40,6 +40,19 @@ describe('DataList inline inset', () => {
     expect(hairline.get('inset-inline')).toBe(INSET);
   });
 
+  test('the group header rule is inset like the row hairlines, never full width', () => {
+    const header = declarationsFor(
+      css,
+      '.cinder-data-list-group__header.cinder-group-label--ruled',
+    );
+    expect(header.get('border-block-end')).toBe('0');
+    const rule = declarationsFor(
+      css,
+      '.cinder-data-list-group__header.cinder-group-label--ruled::after',
+    );
+    expect(rule.get('inset-inline')).toBe(INSET);
+  });
+
   test('the insertion strip pads by the inset', () => {
     const strip = declarationsFor(css, '.cinder-data-list-live[data-announced]');
     expect(strip.get('padding')).toContain(INSET);
