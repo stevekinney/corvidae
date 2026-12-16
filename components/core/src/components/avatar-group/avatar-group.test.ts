@@ -161,15 +161,34 @@ describe('AvatarGroup', () => {
     expect(root?.getAttribute('style')).toContain('color: red');
   });
 
-  test('falls back to default overlap for invalid custom-property values', () => {
+  test('drops invalid custom-property values so the size-relative default applies', () => {
     const { container } = render(AvatarGroup, {
       avatars: collaborators.slice(0, 2),
       overlap: '1rem; color: red',
     });
 
     const root = container.querySelector<HTMLElement>('.cinder-avatar-group');
-    expect(root?.getAttribute('style')).toContain('--cinder-avatar-group-overlap: 0.75rem');
-    expect(root?.getAttribute('style')).not.toContain('color: red');
+    expect(root?.getAttribute('style') ?? '').not.toContain('--cinder-avatar-group-overlap');
+    expect(root?.getAttribute('style') ?? '').not.toContain('color: red');
+  });
+
+  test('sets no overlap property by default, leaving overlap to the size-relative stylesheet', () => {
+    const { container } = render(AvatarGroup, { avatars: collaborators.slice(0, 2) });
+    const root = container.querySelector<HTMLElement>('.cinder-avatar-group');
+    expect(root?.getAttribute('style') ?? '').not.toContain('--cinder-avatar-group-overlap');
+  });
+
+  // Layout cannot run here, so the stylesheet contract is pinned: overlap scales with the avatar
+  // and is capped, and every stacked avatar carries a surface-colour ring.
+  test('overlap is a capped share of the avatar size and each avatar is ringed', async () => {
+    const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
+    expect(css).toContain(
+      'var(--cinder-avatar-group-overlap, calc(var(--_cinder-avatar-group-size) * 0.25))',
+    );
+    expect(css).toContain('var(--_cinder-avatar-group-size) * 0.4');
+    expect(css).toMatch(
+      /\.cinder-avatar-group \.cinder-avatar,\s*\.cinder-avatar-group__overflow \{\s*box-shadow: 0 0 0 var\(--cinder-space-0-5\) var\(--cinder-surface\);/,
+    );
   });
 
   test('computes deterministic first-on-top and last-on-top z-index values', async () => {

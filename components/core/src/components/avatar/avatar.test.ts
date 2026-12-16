@@ -152,6 +152,26 @@ describe('Avatar', () => {
     expect(container.querySelector('.cinder-avatar__initials')?.textContent).toBe('AS');
   });
 
+  test('with neither a name nor an image it draws a person glyph instead of a blank disc', () => {
+    const { container } = render(Avatar, {});
+    const glyph = container.querySelector('svg.cinder-avatar__placeholder');
+    expect(glyph).not.toBeNull();
+    expect(glyph?.getAttribute('aria-hidden')).toBe('true');
+    expect(glyph?.querySelector('circle')).not.toBeNull();
+    expect(glyph?.querySelector('path')).not.toBeNull();
+  });
+
+  // Layout cannot run here, so the CSS rules that stop enlarged text clipping initials are pinned.
+  test('the size token is a minimum so initials push the box out instead of clipping', async () => {
+    const css = await Bun.file(new URL('./avatar.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-avatar {');
+    const root = css.slice(start, css.indexOf('}', start));
+    expect(root).toContain('min-inline-size: var(--_cinder-avatar-size)');
+    expect(root).toContain('min-block-size: var(--_cinder-avatar-size)');
+    expect(root).toContain('aspect-ratio: 1');
+    expect(root).not.toMatch(/\n\s*(width|height|inline-size|block-size):/);
+  });
+
   test('sr-only span exposes accessible name to AT when falling back to initials', () => {
     const { container } = render(Avatar, { name: 'Alice' });
     const srOnly = container.querySelector('.cinder-sr-only');
