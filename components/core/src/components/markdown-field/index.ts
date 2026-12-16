@@ -3,9 +3,9 @@ import '../markdown/markdown.css';
 import '../segmented-control/segmented-control.css';
 import '../textarea/textarea.css';
 import '../toolbar/toolbar.css';
-import './markdown-editor.css';
-import MarkdownEditor from './markdown-editor.svelte';
+import './markdown-field.css';
+import MarkdownField from './markdown-field.svelte';
 
-export default MarkdownEditor;
-export type { MarkdownEditorMode, MarkdownEditorProps } from './markdown-editor.types.ts';
-export { MarkdownEditor };
+export default MarkdownField;
+export type { MarkdownFieldMode, MarkdownFieldProps } from './markdown-field.types.ts';
+export { MarkdownField };

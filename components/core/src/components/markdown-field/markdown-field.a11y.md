@@ -1,14 +1,14 @@
-# MarkdownEditor Accessibility
+# MarkdownField Accessibility
 
 ## Pattern
 
-MarkdownEditor is a labelled multi-line text field with a mode switch (Write and Preview) and a formatting toolbar. The editing surface is a native `<textarea>`, so text entry, selection, undo and spell checking are the browser's own.
+MarkdownField is a labelled multi-line text field with a mode switch (Write and Preview) and a formatting toolbar. The editing surface is a native `<textarea>`, so text entry, selection, undo and spell checking are the browser's own.
 
 Purpose: Edit Markdown source and check its rendered form before saving.
 
 ## Design review
 
-Nearest neighbours: `Textarea`, `Markdown`, `Toolbar` and `SegmentedControl`. Textarea has no formatting commands or preview, and Markdown only renders. MarkdownEditor is admitted because it joins them under one label and one value; it composes those components rather than redrawing them.
+Nearest neighbours: `Textarea`, `Markdown`, `Toolbar` and `SegmentedControl`. Textarea has no formatting commands or preview, and Markdown only renders. MarkdownField is admitted because it joins them under one label and one value; it composes those components rather than redrawing them.
 
 ## Label and description
 

@@ -11,10 +11,10 @@
   ],
   "avoidWhen": [
     {
-      "reason": "Editing Markdown — use markdown-editor, or the editor package's markdown editor for rich editing."
+      "reason": "Editing Markdown — use markdown-field for a Write and Preview form field, or `MarkdownEditor` in `@lostgradient/editor` for rich editing."
     },
     { "reason": "Showing a single snippet of source code — use code-block." }
   ],
-  "related": ["code-block", "copyable-value", "markdown-editor"],
+  "related": ["code-block", "copyable-value", "markdown-field"],
   "rationale": "Nearest alternative: an `{@html}` of the rendered output — that shows no code block controls or table scroller, loads the renderer synchronously, and cannot keep a streamed render on screen while the next one lands."
 }

@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { FormField, MarkdownEditor } from '@lostgradient/cinder';
+  import { FormField, MarkdownField } from '@lostgradient/cinder';
 
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
   const uid = $props.id();
@@ -20,5 +20,5 @@
   description="Markdown is supported."
   error={body.trim().length === 0 ? 'A description is required.' : undefined}
 >
-  <MarkdownEditor id={fieldId} bind:value={body} placeholder="What changed and why?" />
+  <MarkdownField id={fieldId} bind:value={body} placeholder="What changed and why?" />
 </FormField>

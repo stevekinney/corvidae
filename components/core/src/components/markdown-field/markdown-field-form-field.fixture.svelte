@@ -1,6 +1,6 @@
 <script lang="ts">
   import FormField from '../form-field/form-field.svelte';
-  import MarkdownEditor from './markdown-editor.svelte';
+  import MarkdownField from './markdown-field.svelte';
 
   let { initial }: { initial: string } = $props();
   // svelte-ignore state_referenced_locally
@@ -8,7 +8,7 @@
 </script>
 
 <FormField id="body-field" label="Body">
-  <MarkdownEditor id="body-field" bind:value />
+  <MarkdownField id="body-field" bind:value />
 </FormField>
 <output data-testid="bound-value">{value}</output>
 <button type="button" data-testid="reset" onclick={() => (value = 'reset')}>Reset</button>

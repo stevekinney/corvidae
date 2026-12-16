@@ -197,7 +197,7 @@
       "data-table",
       "filter-bar",
       "json-schema-editor",
-      "markdown-editor",
+      "markdown-field",
       "payload-inspector",
       "schema-form",
       "skeleton",
@@ -740,7 +740,7 @@
         "map-legend",
         "map-marker",
         "markdown",
-        "markdown-editor",
+        "markdown-field",
         "marquee",
         "masonry",
         "media-player",
@@ -1703,10 +1703,10 @@
       "dependencies": ["code-block", "foundation"],
       "modules": []
     },
-    "markdown-editor": {
+    "markdown-field": {
       "kind": "family",
       "layer": 6,
-      "components": ["markdown-editor"],
+      "components": ["markdown-field"],
       "dependencies": [
         "button",
         "foundation",

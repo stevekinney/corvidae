@@ -10,6 +10,7 @@
   ],
   "avoidWhen": [
     { "reason": "Collecting plain multi-line text with no formatting — use textarea." },
+    { "reason": "Rich in-place editing — use `MarkdownEditor` from `@lostgradient/editor`." },
     { "reason": "Only showing Markdown that someone already wrote — use markdown." }
   ],
   "related": ["textarea", "markdown", "form-field"],

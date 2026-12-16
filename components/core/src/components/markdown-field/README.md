@@ -1,20 +1,20 @@
-# MarkdownEditor
+# MarkdownField
 
-`MarkdownEditor` is a labelled form control for Markdown source. It has a Write mode (a textarea with a toolbar for bold, italic, link and bulleted list) and a Preview mode that renders the value through Cinder's `Markdown` component.
+`MarkdownField` is a labelled form control for Markdown source. It has a Write mode (a textarea with a toolbar for bold, italic, link and bulleted list) and a Preview mode that renders the value through Cinder's `Markdown` component.
 
 ```svelte
-<MarkdownEditor id="notes" bind:value={notes} label="Notes" />
+<MarkdownField id="notes" bind:value={notes} label="Notes" />
 ```
 
 ## Usage
 
 ```svelte
 <script lang="ts">
-  import { MarkdownEditor } from '@lostgradient/cinder';
+  import { MarkdownField } from '@lostgradient/cinder';
   let notes = $state('Write **notes** here.');
 </script>
 
-<MarkdownEditor id="notes" bind:value={notes} label="Notes" description="Markdown is supported." />
+<MarkdownField id="notes" bind:value={notes} label="Notes" description="Markdown is supported." />
 ```
 
 `value` is the Markdown source and is bindable. `mode` (`"write"` or `"preview"`) is bindable too, so a parent can open the editor in Preview or react to the switch. Inside a `FormField` the editor reads its label, description, error, `required` and `disabled` state from the field, the same way `Textarea` does.
@@ -27,4 +27,4 @@ Preview uses `Markdown` with its defaults, so it renders synchronously and keeps
 
 ## Relation to the editor package
 
-`@lostgradient/editor` also exports a `MarkdownEditor` (Milkdown, with WYSIWYG, source and preview modes). It depends on Cinder, so Cinder cannot import it, and it brings the Milkdown and ProseMirror runtime. This component is the lightweight, dependency-free choice for a long-form form field; use the editor package's component when you need rich in-place editing.
+`MarkdownField` is a lightweight form field with Write and Preview modes: a textarea, a small formatting toolbar and a rendered preview, with no dependency beyond Cinder. For rich in-place editing, use `MarkdownEditor` from `@lostgradient/editor` (Milkdown, with WYSIWYG, source and preview modes). It depends on Cinder, so Cinder cannot import it, and it brings the Milkdown and ProseMirror runtime.

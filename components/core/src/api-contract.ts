@@ -933,7 +933,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
     snippets: { children: s0(false), actions: s0(true) },
   },
 
-  'markdown-editor': {
+  'markdown-field': {
     kind: 'intersection',
     html_attrs: 'HTMLTextareaAttributes',
     props: {

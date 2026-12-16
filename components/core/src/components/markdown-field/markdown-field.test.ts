@@ -2,11 +2,11 @@
 import { setupHappyDom } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { flushSync, tick } from 'svelte';
-import { applyMarkdownCommand } from './markdown-editor-commands.ts';
+import { applyMarkdownCommand } from './markdown-field-commands.ts';
 setupHappyDom();
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
-const { default: MarkdownEditor } = await import('./markdown-editor.svelte');
-const { default: FormFieldHarness } = await import('./markdown-editor-form-field.fixture.svelte');
+const { default: MarkdownField } = await import('./markdown-field.svelte');
+const { default: FormFieldHarness } = await import('./markdown-field-form-field.fixture.svelte');
 afterEach(cleanup);
 
 function textarea(container: HTMLElement): HTMLTextAreaElement {
@@ -69,9 +69,9 @@ describe('list command at an exclusive selection end', () => {
   });
 });
 
-describe('MarkdownEditor', () => {
+describe('MarkdownField', () => {
   test('is a labelled textarea in Write mode with a named formatting toolbar', () => {
-    const { container, getByLabelText, getByRole } = render(MarkdownEditor, {
+    const { container, getByLabelText, getByRole } = render(MarkdownField, {
       id: 'notes',
       label: 'Notes',
       value: 'hello',
@@ -85,7 +85,7 @@ describe('MarkdownEditor', () => {
   });
 
   test('switching to Preview renders the Markdown and hides the toolbar, keeping the textarea', async () => {
-    const { container, getByRole, queryByRole } = render(MarkdownEditor, {
+    const { container, getByRole, queryByRole } = render(MarkdownField, {
       id: 'notes',
       label: 'Notes',
       value: '**bold** text',
@@ -105,7 +105,7 @@ describe('MarkdownEditor', () => {
   });
 
   test('a toolbar command edits the selection and updates the value', async () => {
-    const { container, getByRole } = render(MarkdownEditor, {
+    const { container, getByRole } = render(MarkdownField, {
       id: 'notes',
       label: 'Notes',
       value: 'make this loud',
@@ -118,7 +118,7 @@ describe('MarkdownEditor', () => {
   });
 
   test('a disabled editor disables the textarea and the toolbar', () => {
-    const { container, getByRole } = render(MarkdownEditor, {
+    const { container, getByRole } = render(MarkdownField, {
       id: 'notes',
       label: 'Notes',
       disabled: true,
@@ -142,7 +142,7 @@ describe('MarkdownEditor', () => {
   });
 
   test('a read-only editor disables the formatting commands and ignores them', async () => {
-    const { container, getByRole } = render(MarkdownEditor, {
+    const { container, getByRole } = render(MarkdownField, {
       id: 'notes',
       label: 'Notes',
       value: 'make this loud',
@@ -160,7 +160,7 @@ describe('MarkdownEditor', () => {
   });
 
   test('failed validation while in Preview returns to Write mode', async () => {
-    const { container, getByRole, queryByRole } = render(MarkdownEditor, {
+    const { container, getByRole, queryByRole } = render(MarkdownField, {
       id: 'notes',
       label: 'Notes',
       required: true,

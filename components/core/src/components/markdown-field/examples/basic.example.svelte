@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { MarkdownEditor } from '@lostgradient/cinder';
+  import { MarkdownField } from '@lostgradient/cinder';
 
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
   const uid = $props.id();
@@ -14,7 +14,7 @@
   let notes = $state('Write **notes** with a [link](https://example.com).\n\n- first\n- second');
 </script>
 
-<MarkdownEditor
+<MarkdownField
   id={fieldId}
   bind:value={notes}
   label="Notes"

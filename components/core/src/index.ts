@@ -1470,11 +1470,8 @@ export type {
 export { default as ZoomPanViewer } from './components/zoom-pan-viewer/index.ts';
 export type { ZoomPanViewerProps } from './components/zoom-pan-viewer/index.ts';
 
-export { default as MarkdownEditor } from './components/markdown-editor/index.ts';
-export type {
-  MarkdownEditorMode,
-  MarkdownEditorProps,
-} from './components/markdown-editor/index.ts';
+export { default as MarkdownField } from './components/markdown-field/index.ts';
+export type { MarkdownFieldMode, MarkdownFieldProps } from './components/markdown-field/index.ts';
 // </generated:component-exports>
 
 // Hand-authored root exports: everything that is not a component barrel.

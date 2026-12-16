@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type { MarkdownEditorMode, MarkdownEditorProps } from './markdown-editor.types.ts';
+  export type { MarkdownFieldMode, MarkdownFieldProps } from './markdown-field.types.ts';
 </script>
 
 <script lang="ts">
@@ -8,8 +8,8 @@
   import Italic from '@lucide/svelte/icons/italic';
   import Link from '@lucide/svelte/icons/link';
   import List from '@lucide/svelte/icons/list';
-  import type { MarkdownEditorProps } from './markdown-editor.types.ts';
-  import { applyMarkdownCommand, type MarkdownCommand } from './markdown-editor-commands.ts';
+  import type { MarkdownFieldProps } from './markdown-field.types.ts';
+  import { applyMarkdownCommand, type MarkdownCommand } from './markdown-field-commands.ts';
   import { resolveFieldControl } from '../../_internal/field-control.ts';
   import { getFormFieldContext } from '../../_internal/form-field-context.ts';
   import FormFieldFrame from '../../_internal/form-field-frame.svelte';
@@ -38,7 +38,7 @@
     'aria-invalid': consumerInvalid,
     oninvalid: consumerOnInvalid,
     ...rest
-  }: MarkdownEditorProps = $props();
+  }: MarkdownFieldProps = $props();
 
   const context = getFormFieldContext();
   const field = $derived(
@@ -48,7 +48,7 @@
       context,
       hasDescription: !!description,
       hasError: !!error,
-      localIdNamespace: 'markdown-editor',
+      localIdNamespace: 'markdown-field',
       consumerDescribedBy,
       consumerInvalid,
       required: required ?? undefined,
@@ -96,8 +96,8 @@
 </script>
 
 {#snippet editorControl()}
-  <div class={classNames('cinder-markdown-editor', customClassName)} data-cinder-mode={mode}>
-    <div class="cinder-markdown-editor__bar">
+  <div class={classNames('cinder-markdown-field', customClassName)} data-cinder-mode={mode}>
+    <div class="cinder-markdown-field__bar">
       <SegmentedControl
         id={`${id}-mode`}
         label="Editor mode"
@@ -111,7 +111,7 @@
         <Segment value="preview">Preview</Segment>
       </SegmentedControl>
       {#if writing}
-        <Toolbar aria-label="Formatting" class="cinder-markdown-editor__toolbar">
+        <Toolbar aria-label="Formatting" class="cinder-markdown-field__toolbar">
           <ToolbarGroup>
             {#each commands as item (item.command)}
               <Button
@@ -142,22 +142,22 @@
       {readonly}
       required={field.required}
       oninvalid={handleInvalid}
-      class="cinder-_input-frame cinder-textarea cinder-markdown-editor__textarea"
+      class="cinder-_input-frame cinder-textarea cinder-markdown-field__textarea"
       aria-invalid={field.ariaInvalid}
       aria-describedby={field.describedBy}
       bind:value
       {...rest}></textarea>
     {#if !writing}
       <div
-        class="cinder-markdown-editor__preview"
+        class="cinder-markdown-field__preview"
         role="region"
         aria-label="Preview"
-        data-testid="markdown-editor-preview"
+        data-testid="markdown-field-preview"
       >
         {#if value.trim().length > 0}
           <Markdown content={value} />
         {:else}
-          <p class="cinder-markdown-editor__empty">Nothing to preview.</p>
+          <p class="cinder-markdown-field__empty">Nothing to preview.</p>
         {/if}
       </div>
     {/if}
@@ -175,10 +175,10 @@
     required={field.required}
     {optional}
     disabled={field.disabled}
-    class="cinder-markdown-editor-field"
-    labelClass="cinder-markdown-editor-label"
-    descriptionClass="cinder-markdown-editor-description"
-    errorClass="cinder-markdown-editor-error"
+    class="cinder-markdown-field-field"
+    labelClass="cinder-markdown-field-label"
+    descriptionClass="cinder-markdown-field-description"
+    errorClass="cinder-markdown-field-error"
     descriptionId={context ? field.ownDescriptionId : undefined}
     errorId={context ? field.ownErrorId : undefined}
     control={editorControl}
