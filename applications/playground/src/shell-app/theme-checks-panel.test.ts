@@ -119,7 +119,7 @@ group('navigating from the summary', () => {
     'a severity count moves focus to its first finding, and Show in editor reports the state',
     async () => {
       const { workbench } = await open();
-      const link = buttonNamed('Go to the first accessibility errors finding')!;
+      const link = buttonNamed('Go to the first finding in Too faint to read')!;
       link.focus();
       link.click();
       await until(() => document.activeElement === firstError());
@@ -132,7 +132,11 @@ group('navigating from the summary', () => {
       flushSync();
       expect(workbench.selectedTokenPath).toBe('text.default');
       expect(workbench.context.colorMode).toBe('light');
-      expect(announcer()).toContain('Showing text.default in the editor, light/default');
+      expect(announcer()).toContain(
+        'Showing text.default in the editor, light mode, default motion',
+      );
+      // Words, never a raw context or scene id.
+      expect(announcer()).not.toMatch(/light\/|scene [a-z]+\//);
       // The button keeps focus; opening the editor state never steals it.
       // Compared as booleans: a failed DOM-node `toBe` pretty-prints the whole document.
       expect(document.activeElement === buttonNamed('Show in editor', firstError())).toBe(true);
@@ -147,12 +151,22 @@ group('the proposal', () => {
     await review(finding);
     const proposal = target.querySelector<HTMLElement>('[data-testid="remediation-proposal"]')!;
     expect(proposal.dataset['action']).toBe('replace-oklch');
-    expect(proposal.querySelector('h4')?.textContent).toContain('Replace value with OKLCH');
+    expect(proposal.querySelector('h4')?.textContent).toContain('Adjust the color');
     expect(document.activeElement === proposal.querySelector('h4')).toBe(true);
     expect(proposal.textContent).toContain('text.default');
     expect(proposal.textContent).toContain('oklch(0.93 0.01 245)');
     expect(proposal.textContent).toContain('Output gamut: sRGB');
     expect(proposal.textContent).toContain('foreground-oklch-remediation/2');
+    // A change that is the same in every motion setting is one row naming all of them, not one
+    // row per setting repeating the same before and after.
+    const changeRows = [
+      ...proposal.querySelectorAll('.proposal__table:not([data-testid]) tbody tr'),
+    ].map((row) => [...row.children].map((cell) => cell.textContent?.trim()));
+    const changes = changeRows.map(([path, , before, after]) => `${path} ${before} ${after}`);
+    expect(new Set(changes).size).toBe(changes.length);
+    // Named in words, as the checks list names them, never as raw context ids.
+    expect(changeRows.some(([, where]) => where === 'light mode, every motion setting')).toBe(true);
+    expect(changeRows.every(([, where]) => !(where ?? '').includes('/'))).toBe(true);
     expect(
       proposal.querySelectorAll('[data-testid="remediation-measurements"] tbody tr').length,
     ).toBeGreaterThan(0);
@@ -202,7 +216,7 @@ group('applying and undoing', () => {
       await until(() => controller.history!.entries.at(-1)?.kind === 'remediation');
       await until(() => /applied/.test(announcer()) && /Checks for revision/.test(announcer()));
       expect(announcer()).toMatch(
-        /Replace value with OKLCH applied\. \d+ findings? resolved, none introduced\./,
+        /Adjust the color applied\. \d+ findings? resolved, none introduced\./,
       );
       // Focus lands on the other, still unresolved, error finding: never on the body.
       const active = document.activeElement as HTMLElement;

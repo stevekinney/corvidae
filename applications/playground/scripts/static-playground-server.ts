@@ -5,8 +5,9 @@
  * from `applications/playground/static-host.json`, read at startup rather than copied, so a change to
  * the deployed `cleanUrls`, `rewrites`, `redirects`, or `headers` changes what the gate checks.
  * The order is: redirects first, then the filesystem (with clean URLs), then rewrites,
- * and a path that matches no file is a 404 (the export writes no `404.html`). Configured headers
- * apply to every matching response, including redirects and 404s.
+ * and a path that matches no file is a 404 with the export's own `404.html`, as the Worker's
+ * `not_found_handling: "404-page"` serves it. Configured headers apply to every matching response,
+ * including redirects and 404s.
  *
  * `scripts/check-static-playground.ts` runs this as its own child process, so the server's death
  * is a real event the runner must notice:
@@ -117,7 +118,13 @@ function respondStatically(
       if (file !== undefined) break;
     }
   }
-  if (file === undefined) return new Response('Not Found', { status: 404, headers });
+  if (file === undefined) {
+    // The Worker's `not_found_handling: "404-page"` serves the export's own 404.html.
+    const notFound = fileInside(root, '/404.html');
+    if (notFound === undefined) return new Response('Not Found', { status: 404, headers });
+    headers.set('Content-Type', 'text/html; charset=utf-8');
+    return new Response(Bun.file(notFound), { status: 404, headers });
+  }
   if (!headers.has('Content-Type')) {
     headers.set(
       'Content-Type',

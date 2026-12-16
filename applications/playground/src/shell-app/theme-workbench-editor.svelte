@@ -7,7 +7,7 @@
    * specimen for a type token, and a reset for the whole family. References and the source
    * disclosure come last. When the palette generator is open, it takes the editor's place.
    */
-  import { Button, CopyableValue } from '@lostgradient/cinder';
+  import { Button, Collapsible, CopyableValue } from '@lostgradient/cinder';
   import { tick, type Snippet } from 'svelte';
 
   import { catalogueRowByPath, type CatalogueRow } from './theme-builder-catalogue.ts';
@@ -97,7 +97,12 @@
 >
   {#if controller !== undefined && workbench.paletteOpen}
     <h2 id="editor-heading" class="sr-only">Palette generator</h2>
-    <ThemePalettePanel {controller} {workbench} onClose={() => (workbench.paletteOpen = false)} />
+    <ThemePalettePanel
+      {controller}
+      {workbench}
+      {inSheet}
+      onClose={() => (workbench.paletteOpen = false)}
+    />
   {:else if row === undefined}
     <h2 id="editor-heading" class="sr-only">Selected token</h2>
     <p class="muted">Choose a token to edit it.</p>
@@ -106,11 +111,13 @@
       <h2 id="editor-heading" class:sr-only={inSheet} data-testid="selected-token-name">
         {row.name}
       </h2>
-      <dl class="editor__facts">
+      {#snippet pathFact()}
         <div>
           <dt>Path</dt>
           <dd><code data-testid="selected-token-path">{row.path}</code></dd>
         </div>
+      {/snippet}
+      {#snippet otherFacts()}
         <div>
           <dt>CSS property</dt>
           <dd><CopyableValue value={row.cssProperty} label={`Copy ${row.cssProperty}`} /></dd>
@@ -121,9 +128,27 @@
             {row.type}, {row.themeAware ? 'set per color mode' : 'shared by both color modes'}
           </dd>
         </div>
-      </dl>
-      {#if row.description !== ''}
-        <p class="muted">{row.description}</p>
+      {/snippet}
+      <!-- The half-height sheet keeps the path, which says which token this is, and folds the
+           other facts a tap away, so its editor starts near the top. -->
+      {#if inSheet}
+        <dl class="editor__facts">{@render pathFact()}</dl>
+        <Collapsible variant="flat" trigger="Token details">
+          {#snippet children()}
+            <dl class="editor__facts">{@render otherFacts()}</dl>
+            {#if row.description !== ''}
+              <p class="muted">{row.description}</p>
+            {/if}
+          {/snippet}
+        </Collapsible>
+      {:else}
+        <dl class="editor__facts">
+          {@render pathFact()}
+          {@render otherFacts()}
+        </dl>
+        {#if row.description !== ''}
+          <p class="muted">{row.description}</p>
+        {/if}
       {/if}
       {#if family?.scale !== undefined && controller !== undefined && editor === undefined}
         <!-- The presets that change the whole scale sit below this token's own editor, where a
@@ -156,7 +181,7 @@
     {:else if controller !== undefined}
       {#key row.path}
         {@const Editor = editorForToken(row)}
-        <Editor {controller} {workbench} {row} />
+        <Editor {controller} {workbench} {row} compact={inSheet} />
       {/key}
       {#if family !== undefined}
         <div class="editor__family" data-testid="family-tools">
@@ -166,6 +191,7 @@
               {workbench}
               scale={family.scale}
               label={family.label === 'spacing' ? 'Spacing' : 'Radius'}
+              {inSheet}
             />
           {/if}
           {#if family.label === 'typography'}

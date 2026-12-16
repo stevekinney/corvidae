@@ -7,7 +7,9 @@
    */
   import { Button } from '@lostgradient/cinder';
 
+  import { describeContextsByMode } from './theme-check-grouping.ts';
   import type { RemediationProposal } from './theme-remediation-proposal.ts';
+  import type { ThemeContextId } from './theme-draft-types.ts';
 
   type Props = {
     proposal: RemediationProposal;
@@ -26,7 +28,34 @@
     value === null ? 'not measured' : `${value.toFixed(2)}:1`;
   const PAGE = 20;
   let shown = $state(PAGE);
-  const rows = $derived(proposal.changes.slice(0, shown));
+  /*
+   * One row per change: a token whose before and after are the same in several contexts (the
+   * motion settings, usually) is listed once with every context it applies in, rather than
+   * once per context saying the same thing.
+   */
+  const grouped = $derived.by(() => {
+    const byChange = new Map<
+      string,
+      { path: string; role: string; before: string; after: string; contexts: ThemeContextId[] }
+    >();
+    for (const change of proposal.changes) {
+      const key = JSON.stringify([change.path, change.role, change.before, change.after]);
+      const existing = byChange.get(key);
+      if (existing === undefined) {
+        byChange.set(key, {
+          path: change.path,
+          role: change.role,
+          before: change.before,
+          after: change.after,
+          contexts: [change.context],
+        });
+      } else {
+        existing.contexts.push(change.context);
+      }
+    }
+    return [...byChange.values()];
+  });
+  const rows = $derived(grouped.slice(0, shown));
 </script>
 
 <section
@@ -43,15 +72,34 @@
   >
     {proposal.title}
   </h4>
-  {#each proposal.notes as note (note)}
-    <p class="proposal__note">{note}</p>
-  {/each}
-  <p class="proposal__note" data-testid="remediation-algorithm">
-    Output gamut: {proposal.gamut === 'srgb' ? 'sRGB' : 'Display P3'}. Algorithm: {proposal.algorithmVersion}.
-  </p>
+  <!-- What the fix does in one sentence, then the button that does it; how it works comes after
+       (owner decision, 2026-12-15). -->
+  {#if proposal.notes[0] !== undefined}
+    <p class="proposal__summary" data-testid="remediation-summary">{proposal.notes[0]}</p>
+  {/if}
   {#if stale !== null}
     <p class="proposal__stale" role="alert" data-testid="remediation-stale">{stale}</p>
   {/if}
+  <div class="proposal__actions" role="group" aria-label={`${proposal.label} actions`}>
+    <Button
+      label="Apply fix"
+      variant="primary"
+      size="sm"
+      aria-label={`Apply fix: ${proposal.title}`}
+      disabled={stale !== null || busy}
+      onclick={onapply}
+    />
+    <Button label="Cancel" variant="secondary" size="sm" disabled={busy} onclick={oncancel} />
+  </div>
+  <details class="proposal__how">
+    <summary>How this fix works</summary>
+    {#each proposal.notes.slice(1) as note (note)}
+      <p class="proposal__note">{note}</p>
+    {/each}
+    <p class="proposal__note" data-testid="remediation-algorithm">
+      Output gamut: {proposal.gamut === 'srgb' ? 'sRGB' : 'Display P3'}. Algorithm: {proposal.algorithmVersion}.
+    </p>
+  </details>
 
   <div class="proposal__scroll" data-scroll-region={`${idBase}-changes`}>
     <table class="proposal__table">
@@ -59,16 +107,16 @@
       <thead>
         <tr>
           <th scope="col">Token</th>
-          <th scope="col">Context</th>
+          <th scope="col">Applies in</th>
           <th scope="col">Before</th>
           <th scope="col">After</th>
         </tr>
       </thead>
       <tbody>
-        {#each rows as row (`${row.path}@${row.context}`)}
+        {#each rows as row (`${row.path}@${row.contexts.join(',')}`)}
           <tr data-role={row.role}>
             <th scope="row"><code>{row.path}</code></th>
-            <td data-label="Context">{row.context}</td>
+            <td data-label="Applies in">{describeContextsByMode(row.contexts)}</td>
             <td data-label="Before"><code>{row.before}</code></td>
             <td data-label="After"><code>{row.after}</code></td>
           </tr>
@@ -76,9 +124,9 @@
       </tbody>
     </table>
   </div>
-  {#if proposal.changes.length > shown}
+  {#if grouped.length > shown}
     <Button
-      label={`Show ${Math.min(PAGE, proposal.changes.length - shown)} more`}
+      label={`Show ${Math.min(PAGE, grouped.length - shown)} more`}
       variant="secondary"
       size="sm"
       onclick={() => (shown += PAGE)}
@@ -112,21 +160,13 @@
       </table>
     </div>
   {/if}
-
-  <div class="proposal__actions" role="group" aria-label={`${proposal.label} actions`}>
-    <Button
-      label="Apply fix"
-      variant="primary"
-      size="sm"
-      aria-label={`Apply fix: ${proposal.title}`}
-      disabled={stale !== null || busy}
-      onclick={onapply}
-    />
-    <Button label="Cancel" variant="secondary" size="sm" disabled={busy} onclick={oncancel} />
-  </div>
 </section>
 
 <style>
+  /* The foundation's 0.9em would put code between two steps of the type scale. */
+  code {
+    font-size: var(--cinder-text-code);
+  }
   .proposal {
     container: proposal / inline-size;
     display: grid;
@@ -153,10 +193,20 @@
       outline-offset: 3px;
     }
   }
+  .proposal__summary,
   .proposal__note,
   .proposal__stale {
     margin: 0;
     font-size: var(--cinder-text-sm);
+  }
+  .proposal__how {
+    display: grid;
+    gap: 4px;
+    font-size: var(--cinder-text-sm);
+  }
+  .proposal__how summary {
+    cursor: pointer;
+    color: var(--cinder-text-muted);
   }
   .proposal__note {
     color: var(--cinder-text-muted);
