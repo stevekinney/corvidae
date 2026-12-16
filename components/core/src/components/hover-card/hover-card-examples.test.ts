@@ -13,3 +13,30 @@ describe('HoverCard examples', () => {
     }
   });
 });
+
+describe('HoverCard round-two fixes', () => {
+  // A hover card's trigger is a reference (a name, an issue id), so it reads as a link, not as a
+  // filled action button.
+  test('every example trigger is a link-styled Button, and no control is a bare "Show" or "Hide"', async () => {
+    for (const name of ['basic', 'controlled', 'delays', 'instant-reopen', 'arrow-surface-probe']) {
+      const source = await read(name);
+      expect(source, name).toContain('variant="link"');
+      expect(source, name).not.toContain('variant="soft"');
+      expect(source, name).not.toMatch(/>(Show|Hide)</);
+    }
+  });
+
+  test('the arrow example mounts its card open and reserves room below the row, not above it', async () => {
+    const source = await read('arrow-surface-probe');
+    expect(source).toContain('let open = $state(true)');
+    expect(source).toContain('padding-block-end');
+    expect(source).not.toContain('padding-block-start');
+  });
+
+  test('the card is as wide as its content up to the cap, so its text wraps at the card width', async () => {
+    const css = await Bun.file(new URL('./hover-card.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-hover-card \{[^}]*width: max-content;[^}]*max-width: min\(20rem/s,
+    );
+  });
+});

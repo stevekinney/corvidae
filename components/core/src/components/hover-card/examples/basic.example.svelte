@@ -10,7 +10,7 @@
 
 <HoverCard>
   {#snippet trigger()}
-    <Button variant="soft">Ada Lovelace</Button>
+    <Button variant="link">Ada Lovelace</Button>
   {/snippet}
 
   <strong>Ada Lovelace</strong>
