@@ -64,6 +64,8 @@
     max-inline-size: 60ch;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
+    /* Balanced, so a description never leaves a single word alone on its last line. */
+    text-wrap: balance;
   }
 
   .cinder-section__actions {
@@ -147,7 +149,7 @@
     max-inline-size: var(--cinder-content-width-prose);
     font-size: var(--cinder-text-lg);
     line-height: var(--cinder-leading-relaxed);
-    text-wrap: pretty;
+    text-wrap: balance;
   }
 
   .cinder-section[data-cinder-size='display'] .cinder-section__actions {

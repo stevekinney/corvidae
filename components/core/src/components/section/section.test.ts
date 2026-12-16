@@ -69,6 +69,17 @@ describe('Section', () => {
     ).toBe('0');
   });
 
+  test('balances every description so no size leaves a single word on its last line', () => {
+    const css = readFileSync(new URL('./section.css', import.meta.url), 'utf8');
+    expect(declarationsFor(css, '.cinder-section__description').get('text-wrap')).toBe('balance');
+    expect(
+      declarationsFor(
+        css,
+        ".cinder-section[data-cinder-size='display'] .cinder-section__description",
+      ).get('text-wrap'),
+    ).toBe('balance');
+  });
+
   test('renders the description, the action and the children, and nothing boxed', () => {
     const { container } = render(Section, {
       title: 'Upcoming',
