@@ -6,6 +6,7 @@
   import QRCode from 'qrcode';
 
   import { classNames } from '../../utilities/class-names.ts';
+  import { devWarn } from '../../utilities/dev-warn.ts';
 
   import type { QrCodeProps } from './qr-code.types.ts';
 
@@ -21,7 +22,14 @@
 
   const mergedClassName = $derived(classNames('cinder-qr-code', customClassName));
   const resolvedSize = $derived(Number.isFinite(size) && size > 0 ? size : 160);
-  const resolvedMargin = $derived(Number.isFinite(margin) && margin >= 0 ? Math.floor(margin) : 4);
+  // The quiet zone is part of the symbol: scanners need four modules of blank around it (ISO/IEC
+  // 18004), so a smaller `margin` is raised to four rather than drawing a code that does not scan.
+  const MINIMUM_QUIET_ZONE_MODULES = 4;
+  // A module narrower than this many pixels blurs on most screens and cameras.
+  const MINIMUM_MODULE_PIXELS = 2;
+  const resolvedMargin = $derived(
+    Number.isFinite(margin) ? Math.max(MINIMUM_QUIET_ZONE_MODULES, Math.floor(margin)) : 4,
+  );
   const safeLabel = $derived(
     typeof label === 'string' && label.trim().length > 0 ? label.trim() : 'QR code',
   );
@@ -89,14 +97,26 @@
       return {
         pathData: svgData.pathData,
         viewBox: svgData.viewBox,
+        totalModules: qrData.modules.size + resolvedMargin * 2,
         generationFailed: false,
       };
     } catch {
       return {
         pathData: '',
         viewBox: '0 0 0 0',
+        totalModules: 0,
         generationFailed: true,
       };
+    }
+  });
+  const modulePixels = $derived(
+    qrGenerationResult.totalModules > 0 ? resolvedSize / qrGenerationResult.totalModules : Infinity,
+  );
+  $effect(() => {
+    if (modulePixels < MINIMUM_MODULE_PIXELS) {
+      devWarn(
+        `[cinder/QrCode] size ${resolvedSize}px draws modules ${modulePixels.toFixed(1)}px wide, which most scanners cannot read. Raise \`size\` or shorten \`value\`.`,
+      );
     }
   });
   const pathData = $derived(qrGenerationResult.pathData);
