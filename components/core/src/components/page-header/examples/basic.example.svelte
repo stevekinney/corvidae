@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { Breadcrumbs, Button, PageHeader } from '@lostgradient/cinder';
+  import { Breadcrumbs, PageHeader } from '@lostgradient/cinder';
 </script>
 
 <div>
@@ -13,14 +13,11 @@
 </div>
 
 <div style="margin-top: var(--cinder-space-4);">
-  <PageHeader headingLevel={2}>
+  <PageHeader headingLevel={2} createAction={{ label: 'New schedule', onclick: () => {} }}>
     {#snippet breadcrumbs()}
       <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Schedules' }]} />
     {/snippet}
     {#snippet title()}Schedules{/snippet}
     {#snippet description()}Create and manage recurring automation schedules.{/snippet}
-    {#snippet actions()}
-      <Button variant="primary" size="sm" label="+ New schedule" />
-    {/snippet}
   </PageHeader>
 </div>

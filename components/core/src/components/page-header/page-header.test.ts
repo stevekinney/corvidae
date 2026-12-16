@@ -243,6 +243,21 @@ describe('PageHeader', () => {
     expect(slots[1]?.querySelector('.cinder-page-header__create')).toBeNull();
   });
 
+  test('compact actions paint at the small height in a narrow header and on a touch pointer', () => {
+    expect(stylesheet).toMatch(
+      /@container cinder-page-header \(max-width: 40rem\) \{\s*\.cinder-page-header__actions \{\s*--_cinder-compact-control-height: var\(--_cinder-painted-height-sm\);/,
+    );
+    expect(stylesheet).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.cinder-page-header__actions \{\s*--_cinder-compact-control-height: var\(--_cinder-painted-height-sm\);/,
+    );
+  });
+
+  test('the breadcrumb trail never claims more inline size than the header', () => {
+    expect(stylesheet).toMatch(
+      /\.cinder-page-header__breadcrumbs :where\(nav, ol\) \{\s*min-inline-size: 0;\s*max-inline-size: 100%;/,
+    );
+  });
+
   // Owner decision reversing COR-2337: on a phone the title gets the full row.
   test('a narrow header moves every action but the create "+" to a row under the title', () => {
     const narrow =
