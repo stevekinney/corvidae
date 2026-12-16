@@ -434,7 +434,9 @@ describe('SortableList', () => {
     const css = readFileSync(new URL('./sortable-list.css', import.meta.url), 'utf8');
     const lifted = /\.cinder-sortable-item--lifted\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
     expect(lifted).not.toContain('transform');
-    expect(lifted).toContain('background: var(--cinder-surface-raised)');
+    // A step lighter than the page's raised surface, so in the dark theme, where the shadow does
+    // not show, the fill still lifts the row.
+    expect(lifted).toContain('background: var(--cinder-surface-raised-hover)');
     expect(lifted).toContain('var(--cinder-border-contrast)');
   });
 
@@ -1514,5 +1516,22 @@ describe('SortableController step', () => {
     expect(controller.step(data, key, 'z', 1, 'Zed')).toBeNull();
     controller.lift('a', 0, 'Alpha', 3);
     expect(controller.step(data, key, 'b', 1, 'Beta')).toBeNull();
+  });
+});
+
+describe('SortableList stylesheet contract', () => {
+  const css = readFileSync(new URL('./sortable-list.css', import.meta.url), 'utf8');
+
+  test('the handle keeps its focus ring clear of the row edge and rounds it like the handle', () => {
+    expect(css).toMatch(
+      /\.cinder-sortable-handle \{[^}]*margin-inline-end: var\(--cinder-space-1\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-sortable-handle:focus-visible \{[^}]*border-radius: var\(--cinder-radius-sm\)/,
+    );
+  });
+
+  test('the two move buttons are one tight group', () => {
+    expect(css).toMatch(/\.cinder-sortable-move-buttons \{[^}]*gap: var\(--cinder-space-1\)/);
   });
 });
