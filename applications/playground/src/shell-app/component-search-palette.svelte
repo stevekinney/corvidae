@@ -8,7 +8,7 @@
    */
   import { CommandItem, CommandPalette } from '@lostgradient/cinder';
   import { getNavigation, navigationContextKey } from '@lostgradient/velveteen/navigation';
-  import { hasContext } from 'svelte';
+  import { hasContext, tick } from 'svelte';
 
   import { COMPONENT_SEARCH_LABEL } from './component-search-shortcut.ts';
   import { COMPONENT_SEARCH_EMPTY_TEXT, rankComponents } from './component-search.ts';
@@ -18,9 +18,25 @@
     components: readonly string[];
     /** Where focus returns when the palette closes. */
     returnFocusTo: HTMLElement | null;
+    /** Words typed for the first opening, as a search from another page hands them over. */
+    initialQuery?: string | undefined;
   };
 
-  let { open = $bindable(false), components, returnFocusTo }: Props = $props();
+  let { open = $bindable(false), components, returnFocusTo, initialQuery }: Props = $props();
+
+  let query = $state('');
+  let seeded = false;
+
+  // The palette clears its query as it opens, so the handed-over words go in after that.
+  $effect(() => {
+    if (!open || seeded || !initialQuery) return;
+    seeded = true;
+    const words = initialQuery;
+    void tick().then(() => {
+      if (open) query = words;
+      return undefined;
+    });
+  });
 
   const goto = hasContext(navigationContextKey) ? getNavigation().goto : undefined;
 
@@ -33,6 +49,7 @@
 
 <CommandPalette
   bind:open
+  bind:query
   label={COMPONENT_SEARCH_LABEL}
   placeholder="Search components…"
   triggerRef={returnFocusTo}

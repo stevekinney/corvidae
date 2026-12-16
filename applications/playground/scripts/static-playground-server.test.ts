@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
@@ -98,4 +100,30 @@ describe('static server', () => {
       expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
     },
   );
+});
+
+describe('static server with an exported 404 page', () => {
+  let directory: string;
+  let server: StaticServer;
+
+  beforeAll(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'static-playground-404-'));
+    await writeFile(join(directory, 'index.html'), '<!doctype html><title>Home</title>');
+    await writeFile(join(directory, '404.html'), '<!doctype html><h1>Page not found</h1>');
+    server = startStaticServer({ directory, configuration: await loadStaticHostConfiguration() });
+  });
+
+  afterAll(async () => {
+    await server.stop();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it('answers an address no file serves with the export’s 404 page and a 404 status', async () => {
+    const response = await fetch(`${server.origin}/no-such-page`, { redirect: 'manual' });
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get('Content-Type')).toBe('text/html; charset=utf-8');
+    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(await response.text()).toContain('<h1>Page not found</h1>');
+  });
 });
