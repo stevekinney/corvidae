@@ -182,13 +182,25 @@ describe('AvatarGroup', () => {
   // and is capped, and every stacked avatar carries a surface-colour ring.
   test('overlap is a capped share of the avatar size and each avatar is ringed', async () => {
     const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
-    expect(css).toContain(
-      'var(--cinder-avatar-group-overlap, calc(var(--_cinder-avatar-group-size) * 0.15))',
+    // The group re-declares the public property, so the root token's fixed length never wins.
+    expect(css).toMatch(
+      /\.cinder-avatar-group \{[^}]*--cinder-avatar-group-overlap: calc\(var\(--_cinder-avatar-group-size\) \* 0\.12\);/,
     );
-    expect(css).toContain('var(--_cinder-avatar-group-size) * 0.25');
+    expect(css).toContain(
+      'min(var(--cinder-avatar-group-overlap), var(--_cinder-avatar-group-size) * 0.15)',
+    );
     expect(css).toMatch(
       /\.cinder-avatar-group \.cinder-avatar,\s*\.cinder-avatar-group__overflow \{\s*box-shadow: 0 0 0 var\(--cinder-space-0-5\) var\(--cinder-surface\);/,
     );
+  });
+
+  // Loupe audit round three: a "+3" in the avatar's own filled chrome read as one more person.
+  test('the overflow count is an outlined counter, not a filled avatar disc', async () => {
+    const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
+    const rule =
+      css.match(/\.cinder-avatar-group__overflow \{[^}]*min-inline-size[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('background: var(--cinder-surface);');
+    expect(rule).not.toContain('--cinder-surface-inset');
   });
 
   // Loupe audit round two, 2026-12-16: the rings spill past the stack, so a clipping parent cut the
