@@ -387,6 +387,49 @@
           "cssRecipe": "color-mix(in oklch, var(--cinder-accent-solid), transparent 60%)"
         }
       }
+    },
+    "soft": {
+      "background": {
+        "$root": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [0.52, 0.24, 272],
+            "alpha": 0.16
+          },
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssRecipe": "color-mix(in oklch, var(--cinder-accent-solid), transparent 84%)"
+            }
+          }
+        },
+        "hover": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [0.52, 0.24, 272],
+            "alpha": 0.2
+          },
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssRecipe": "color-mix(in oklch, var(--cinder-accent-solid), transparent 80%)"
+            }
+          }
+        },
+        "active": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [0.52, 0.24, 272],
+            "alpha": 0.26
+          },
+          "$extensions": {
+            "com.lostgradient.cinder": {
+              "cssRecipe": "color-mix(in oklch, var(--cinder-accent-solid), transparent 74%)"
+            }
+          }
+        }
+      },
+      "text": {
+        "$value": "{accent.text}"
+      }
     }
   },
   "danger": {
