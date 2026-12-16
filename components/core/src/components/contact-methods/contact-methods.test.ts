@@ -143,3 +143,20 @@ describe('ContactMethods', () => {
     expect(root.className).toContain('mine');
   });
 });
+
+describe('ContactMethods value styling', () => {
+  const css = Bun.file(new URL('./contact-methods.css', import.meta.url)).text();
+
+  test('a value reads at regular weight and breaks at balanced lines', async () => {
+    const source = await css;
+    const rule = source.slice(source.indexOf('.cinder-contact-methods__value {'));
+    const declarations = rule.slice(0, rule.indexOf('}'));
+    expect(declarations).toContain('font-weight: var(--cinder-font-normal)');
+    expect(declarations).toContain('text-wrap: balance');
+  });
+
+  test('a grid column keeps room for a full address at four columns', async () => {
+    const source = await css;
+    expect(source).toContain('minmax(min(18rem, 100%), 1fr)');
+  });
+});

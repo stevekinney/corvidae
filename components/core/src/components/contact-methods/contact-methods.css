@@ -21,7 +21,7 @@
 
   /* auto-fit, not auto-fill, so a row of one to three methods stretches to the inline end. */
   .cinder-contact-methods[data-cinder-layout='grid'] .cinder-contact-methods__list {
-    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
     gap: var(--cinder-space-8) var(--cinder-space-6);
   }
 
@@ -60,7 +60,10 @@
   .cinder-contact-methods__value {
     margin: var(--cinder-space-2) 0 0;
     font-size: var(--cinder-text-base);
-    font-weight: var(--cinder-font-medium);
+    /* Regular weight, so an address that is not a link never matches its title's weight. */
+    font-weight: var(--cinder-font-normal);
+    /* Balanced lines, so a short address breaks at a comma, never inside "Suite 4". */
+    text-wrap: balance;
     overflow-wrap: anywhere;
   }
 }
