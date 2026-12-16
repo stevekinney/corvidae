@@ -101,9 +101,43 @@ test.describe('enlarged text', () => {
     // Whole pixels: layout leaves a fraction of a pixel at the edge.
     expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(900);
   });
+
+  test('1280px at 200% text: the theme name in the app bar is not cut through its letters', async ({
+    page,
+  }) => {
+    await openBuilder(page, { width: 1280, height: 900 });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const name = page.getByTestId('theme-name');
+    const { scroll, client } = await name.evaluate((node) => ({
+      scroll: node.scrollHeight,
+      client: node.clientHeight,
+    }));
+    expect(scroll).toBeLessThanOrEqual(client + 1);
+  });
 });
 
 test.describe('responsive layout', () => {
+  test('320px: the hidden Preview heading lies under none of the preview controls', async ({
+    page,
+  }) => {
+    await openBuilder(page, { width: 320, height: 640 });
+    const overlaps = await page.locator('#preview-heading').evaluate((heading) => {
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+      const lines = [...range.getClientRects()];
+      const controls = [...heading.parentElement!.querySelectorAll('button, [role="group"]')];
+      return controls.filter((control) => {
+        const box = control.getBoundingClientRect();
+        return lines.some(
+          (line) =>
+            Math.min(line.right, box.right) > Math.max(line.left, box.left) &&
+            Math.min(line.bottom, box.bottom) > Math.max(line.top, box.top),
+        );
+      }).length;
+    });
+    expect(overlaps).toBe(0);
+  });
+
   test('1280px: the preview controls that wrap start their row at the same edge', async ({
     page,
   }) => {

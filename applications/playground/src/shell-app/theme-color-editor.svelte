@@ -411,10 +411,19 @@
 {/if}
 
 <style>
-  .color-editor,
   .editing,
   .picker {
     display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  /*
+   * One column: a stack, not a grid. The pinned Apply row overlaps whatever scrolls under it,
+   * and a grid's rows would then read as two items side by side.
+   */
+  .color-editor {
+    display: flex;
+    flex-direction: column;
     gap: 12px;
     min-width: 0;
   }

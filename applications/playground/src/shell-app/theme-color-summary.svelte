@@ -316,13 +316,13 @@
     padding-inline-start: 1.25rem;
     font-size: var(--cinder-text-sm);
   }
+  /* An action that selects another token, not a link: accent text, never an underline. */
   .link {
     padding: 0;
     border: 0;
     background: none;
     color: var(--cinder-accent-text);
     font: inherit;
-    text-decoration: underline;
     cursor: pointer;
   }
   .link:focus-visible {

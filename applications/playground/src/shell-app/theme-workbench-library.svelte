@@ -217,9 +217,13 @@
     gap: 8px;
     min-width: 0;
   }
+  /* The button's tight line box is shorter than the letters at large text sizes; the padding
+     gives them room inside the clip, and the margin keeps the button's height. */
   .library__name {
     display: inline-block;
     max-width: 16rem;
+    margin-block: -0.125em;
+    padding-block: 0.125em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

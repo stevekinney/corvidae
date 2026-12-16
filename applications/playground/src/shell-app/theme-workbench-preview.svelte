@@ -392,8 +392,17 @@
       justify-content: space-between;
     }
   }
+  /*
+   * Pinned to the bar's top corner: left to its static place, a bar that aligns to the end put
+   * the hidden heading's text under the light and dark switch.
+   */
+  .preview__bar {
+    position: relative;
+  }
   .sr-only {
     position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
     width: 1px;
     height: 1px;
     margin: -1px;

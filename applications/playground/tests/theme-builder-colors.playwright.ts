@@ -61,6 +61,34 @@ const frameVariable = async (page: Page, name: string): Promise<string> => {
   );
 };
 
+test('a token named in the editor selects it, and reads as an action rather than a link', async ({
+  page,
+}) => {
+  await openColors(page);
+  const tier = page.getByTestId('color-alpha-steps').getByRole('button').first();
+  await expect(tier).toBeVisible();
+  // Underlines mean links; these buttons select a token in place.
+  const underlined = await page
+    .getByTestId('color-token-editor')
+    .locator('button')
+    .evaluateAll((buttons) =>
+      buttons
+        .filter((button) => getComputedStyle(button).textDecorationLine.includes('underline'))
+        .map((button) => button.textContent?.trim()),
+    );
+  expect(underlined).toEqual([]);
+  // The editor is one column. The pinned Apply row overlaps what scrolls under it, which once
+  // laid out as a grid read as two items in one row.
+  const layout = await page.getByTestId('color-token-editor').evaluate((editor) => ({
+    display: getComputedStyle(editor).display,
+    wraps: getComputedStyle(editor).flexWrap,
+  }));
+  expect(layout.display === 'grid' || layout.wraps === 'wrap').toBe(false);
+  const path = (await tier.textContent())!.trim();
+  await tier.click();
+  await expect(page.locator(`[data-token-path="${path}"]`)).toHaveAttribute('aria-current', 'true');
+});
+
 test('the picker, the text field and the channel fields edit one authored value', async ({
   page,
 }) => {
