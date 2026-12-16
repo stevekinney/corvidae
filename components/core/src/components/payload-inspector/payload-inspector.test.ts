@@ -213,8 +213,8 @@ describe('PayloadInspector', () => {
         container.querySelector('.cinder-payload-inspector__inline'),
         HTMLElement,
       );
-      // A word joiner (U+2060) before each comma keeps it on the pair before it.
-      expect(inline.textContent?.replaceAll('⁠', '').replaceAll(/\s+/g, ' ').trim()).toBe(
+      // Each comma ends the pair before it, so it can never begin a wrapped line.
+      expect(inline.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
         'Order ID 4471, Amount $42.00',
       );
       expect(
@@ -225,7 +225,7 @@ describe('PayloadInspector', () => {
       );
       const rule = declarationsFor(readCss(), '.cinder-payload-inspector__inline');
       expect(rule.get('white-space')).toBe('normal');
-      expect(rule.get('overflow-wrap')).toBe('anywhere');
+      expect(rule.get('overflow-wrap')).toBe('break-word');
       expect(rule.has('text-overflow')).toBe(false);
       expect(rule.has('overflow')).toBe(false);
       expect(rule.get('margin')).toBe('0');
@@ -957,12 +957,28 @@ describe('PayloadInspector', () => {
         container.querySelector('.cinder-payload-inspector__long-key'),
         HTMLElement,
       );
-      expect(key.getAttribute('tabindex')).toBe('0');
+      // A real button: focusable for the tooltip, and it opens the whole key in place on a touch screen.
+      expect(key.tagName).toBe('BUTTON');
+      expect(key.getAttribute('aria-expanded')).toBe('false');
       expect(key.closest('.cinder-tooltip-wrapper')).not.toBeNull();
       expect(readCss()).toMatch(/__long-key\s*\{[^}]*overflow-wrap:\s*anywhere/s);
       expect(container.querySelector('.cinder-payload-inspector__size')?.textContent).toMatch(
         /^3 fields/,
       );
+    });
+
+    test('pressing a long key opens it in full, and pressing it again cuts it back', async () => {
+      const { container } = renderInspector({ value });
+      const key = requiredInstance(
+        container.querySelector('.cinder-payload-inspector__long-key'),
+        HTMLElement,
+      );
+      await fireEvent.click(key);
+      expect(key.getAttribute('aria-expanded')).toBe('true');
+      expect(key.hasAttribute('data-cinder-open')).toBe(true);
+      await fireEvent.click(key);
+      expect(key.getAttribute('aria-expanded')).toBe('false');
+      expect(key.hasAttribute('data-cinder-open')).toBe(false);
     });
 
     test('the header Copy icon is drawn at 16px, and the size count never breaks inside itself', () => {

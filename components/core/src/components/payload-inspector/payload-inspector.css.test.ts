@@ -53,15 +53,25 @@ describe('PayloadInspector stylesheet', () => {
 });
 
 describe('PayloadInspector inline pairs', () => {
-  test('a word joiner keeps each comma on the pair before it', () => {
+  test('each comma is the last character inside the pair before it, never a span of its own between pairs', () => {
     const { container } = render(PayloadInspector, {
       value: { url: 'https://example.com/a/very/long/path', width: 640, height: 480 },
       label: 'Result',
     });
-    const separators = [...container.querySelectorAll('.cinder-payload-inspector__inline > span')]
-      .map((node) => node.textContent ?? '')
-      .filter((text) => text.includes(','));
-    expect(separators.length).toBeGreaterThan(0);
-    for (const separator of separators) expect(separator.startsWith('⁠')).toBe(true);
+    const pairs = [...container.querySelectorAll('.cinder-payload-inspector__inline-pair')];
+    expect(pairs).toHaveLength(3);
+    // Two commas, on the first two pairs; the last pair ends the sentence.
+    expect(pairs.map((pair) => pair.textContent?.trimEnd().endsWith(','))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    // Nothing sits between the pairs but the one space the sentence may wrap at.
+    const inline = container.querySelector('.cinder-payload-inspector__inline');
+    expect(
+      [...(inline?.children ?? [])].every((child) =>
+        child.matches('.cinder-payload-inspector__inline-pair'),
+      ),
+    ).toBe(true);
   });
 });
