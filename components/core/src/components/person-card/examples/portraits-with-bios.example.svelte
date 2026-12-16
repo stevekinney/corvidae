@@ -47,7 +47,7 @@
 
 <Section size="display" eyebrow="Team" title="Meet the team">
   <ul
-    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--cinder-space-8); margin: 0; padding: 0; list-style: none;"
+    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(clamp(0px, (44rem - 100%) * 999, 100%), 1fr)); gap: var(--cinder-space-8); margin: 0; padding: 0; list-style: none;"
   >
     {#each people as person (person.id)}
       <li>

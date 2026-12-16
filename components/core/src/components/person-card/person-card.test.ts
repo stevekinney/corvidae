@@ -181,3 +181,21 @@ describe('PersonCard', () => {
     );
   });
 });
+
+describe('PersonCard stylesheet contract', () => {
+  const css = Bun.file(new URL('./person-card.css', import.meta.url)).text();
+
+  test('a portrait sits beside its text in a phone-width card instead of standing 400px tall', async () => {
+    const text = await css;
+    expect(text).toMatch(
+      /@container \(min-inline-size: 20rem\) and \(max-inline-size: 30rem\) \{[^@]*data-cinder-media='portrait'\] \.cinder-person-card__layout \{[^}]*flex-direction: row/,
+    );
+  });
+
+  test('a profile link grows to the touch target on a coarse pointer', async () => {
+    const text = await css;
+    expect(text).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.cinder-person-card__link \{[^}]*var\(--cinder-touch-target-min\)/,
+    );
+  });
+});
