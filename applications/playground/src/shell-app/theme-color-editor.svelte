@@ -225,7 +225,11 @@
   function keydown(event: KeyboardEvent): void {
     // An overlay holding this editor (the phone's editor sheet) already took Escape and closed.
     if (event.key === 'Escape' && event.defaultPrevented) return;
-    if (event.key === 'Enter' && !event.isComposing) {
+    // Enter applies from a field the color is typed in; on a button it presses that button.
+    const typedIn =
+      event.target instanceof HTMLInputElement &&
+      !['button', 'checkbox', 'radio', 'range', 'submit', 'reset'].includes(event.target.type);
+    if (event.key === 'Enter' && !event.isComposing && typedIn) {
       event.preventDefault();
       void apply();
     } else if (event.key === 'Escape' && (buffered !== undefined || dirty)) {

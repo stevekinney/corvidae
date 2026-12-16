@@ -189,6 +189,21 @@ test.describe('on a phone', () => {
     await expect(field(page, 'l-input')).toBeVisible();
   });
 
+  test('Enter on a button in the editor presses that button instead of applying the color', async ({
+    page,
+  }) => {
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+    await page.locator(`[data-token-path="accent.solid"]`).click();
+    const more = page.getByRole('button', { name: 'More ways to set the color' });
+    await more.focus();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Enter');
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+  });
+
   test('tabbing through the editor sheet never leaves a control under the pinned Apply row', async ({
     page,
   }) => {
