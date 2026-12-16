@@ -1,14 +1,24 @@
 <script lang="ts" module>
   export const title = 'Plain variant under a spotlight';
   export const description =
-    'variant="plain" draws no surface, border, padding or divider and sets its values a step smaller, so one stat sits under a Spotlight without competing with it.';
+    'variant="plain" draws no surface, border, padding or divider and sets its values a step smaller, so the supporting counts sit under a Spotlight without competing with it. Both share one left edge and the stack carries its own gap.';
 </script>
 
 <script lang="ts">
   import { Spotlight, StatisticGroup } from '@lostgradient/cinder';
 </script>
 
-<Spotlight value="2 need you" />
-<StatisticGroup label="Home counts" columns={1} variant="plain">
-  <StatisticGroup.Statistic label="Failed in 24 hours" value={3} attention />
-</StatisticGroup>
+<div class="home-counts">
+  <Spotlight value="2 need you" />
+  <StatisticGroup label="Home counts" columns={2} variant="plain">
+    <StatisticGroup.Statistic label="Failed in 24 hours" value={3} attention />
+    <StatisticGroup.Statistic label="Running now" value={0} />
+  </StatisticGroup>
+</div>
+
+<style>
+  .home-counts {
+    display: grid;
+    gap: var(--cinder-space-4);
+  }
+</style>

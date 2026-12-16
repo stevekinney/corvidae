@@ -58,7 +58,9 @@
       x: (index / (usable.length - 1)) * 100,
       y: scale(point),
     }));
-    return { line: createLinePath(points), area: createAreaPath(points, 32) };
+    // A flat series is a line, not a block: filling under a level line reads as a stray bar.
+    const flat = Math.min(...usable) === Math.max(...usable);
+    return { line: createLinePath(points), area: flat ? '' : createAreaPath(points, 32) };
   });
 
   const displayValue = $derived(
@@ -156,9 +158,12 @@
       class="cinder-statistic__trend"
       aria-hidden="true"
       data-cinder-direction={change?.direction}
+      data-cinder-sentiment={change ? (change.sentiment ?? 'neutral') : undefined}
     >
       <svg viewBox="0 0 100 32" preserveAspectRatio="none" focusable="false">
-        <path class="cinder-statistic__trend-area" d={trendPaths.area} />
+        {#if trendPaths.area}
+          <path class="cinder-statistic__trend-area" d={trendPaths.area} />
+        {/if}
         <path
           class="cinder-statistic__trend-line"
           d={trendPaths.line}
@@ -172,7 +177,11 @@
     <span id={captionId} class="cinder-statistic__caption">{caption}</span>
   {/if}
   {#if change}
-    <span class="cinder-statistic__change" data-cinder-direction={change.direction}>
+    <span
+      class="cinder-statistic__change"
+      data-cinder-direction={change.direction}
+      data-cinder-sentiment={change.sentiment ?? 'neutral'}
+    >
       <span class="cinder-sr-only">{changeAccessibleText}</span>
       <span class="cinder-statistic__change-icon" aria-hidden="true">{arrowGlyph}</span>
       <span class="cinder-statistic__change-value" aria-hidden="true">{change.value}</span>

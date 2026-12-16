@@ -156,7 +156,9 @@
     .cinder-table__row[data-cinder-virtual-row]:focus-visible,
   .cinder-data-table .cinder-table__row[data-cinder-row-opens]:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    /* Drawn inside the row: the scroll box clips everything outside its edge, so a row at the edge
+     * would lose the outer half of an outset ring. */
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
   .cinder-data-table[data-cinder-resizable] .cinder-table {

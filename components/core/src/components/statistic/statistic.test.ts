@@ -656,3 +656,35 @@ describe('Statistic trend', () => {
     for (const name of read) expect(statVariables).toContain(name);
   });
 });
+
+describe('Statistic change sentiment', () => {
+  test('colour comes from sentiment, never from direction alone', () => {
+    const cases = [
+      ['down', 'good', 'good'],
+      ['up', 'bad', 'bad'],
+      ['up', undefined, 'neutral'],
+      ['down', undefined, 'neutral'],
+    ] as const;
+    for (const [direction, sentiment, expected] of cases) {
+      const { container } = render(Statistic, {
+        label: 'Churn',
+        value: '2.1%',
+        trend: [3, 2],
+        change: { direction, value: '0.3%', ...(sentiment ? { sentiment } : {}) },
+      });
+      const change = container.querySelector('.cinder-statistic__change');
+      expect(change?.getAttribute('data-cinder-sentiment')).toBe(expected);
+      expect(change?.getAttribute('data-cinder-direction')).toBe(direction);
+      expect(
+        container.querySelector('.cinder-statistic__trend')?.getAttribute('data-cinder-sentiment'),
+      ).toBe(expected);
+      cleanup();
+    }
+  });
+
+  test('a flat series draws its line and no area', () => {
+    const { container } = render(Statistic, { label: 'Seats', value: 8, trend: [8, 8, 8] });
+    expect(container.querySelector('.cinder-statistic__trend-line')).not.toBeNull();
+    expect(container.querySelector('.cinder-statistic__trend-area')).toBeNull();
+  });
+});

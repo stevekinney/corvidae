@@ -28,7 +28,7 @@ With no `theme`, Statistic paints its value from `--cinder-text-default` and its
 
 Pass a partial `theme` when a statistic needs an explicit local foreground, muted color, or background — on a custom-coloured panel, for instance. Supplying a `theme` switches the omitted fields back to inheriting `currentColor` from the surrounding application, so a partial theme never mixes your explicit colours with the global tokens: `theme={{ foreground: 'white', background: 'black' }}` leaves the label inheriting white rather than dropping the app's dark muted token onto a black surface. To make an unthemed-looking Statistic follow an ancestor's `color` instead of the tokens, ask for it explicitly with `theme={{ foreground: 'currentColor', muted: 'currentColor' }}`.
 
-Change direction remains visible through its arrow glyph, signed value, description, and screen-reader text rather than color alone.
+Change direction remains visible through its arrow glyph, signed value, description, and screen-reader text rather than color alone. The colour comes from `change.sentiment` (`good`, `bad` or `neutral`, defaulting to `neutral`), not from the direction: a falling churn rate or a shorter time to ship is `direction: 'down'` with `sentiment: 'good'`, and a rising error count is `direction: 'up'` with `sentiment: 'bad'`.
 
 ## Attention dot
 
@@ -57,7 +57,7 @@ Set `loading` while the figure is still being read. The label stays real text, a
 
 ## Trend
 
-Pass `trend` a short series, such as the last seven readings, to draw a small sparkline with a soft area under it. It takes its colour from the direction of `change` (success for up, danger for down, muted for neutral or no change), so the colour follows the direction and not whether the movement is good: a falling churn rate reads as danger. Entries that are not finite numbers are dropped first, and a series of fewer than two points draws nothing.
+Pass `trend` a short series, such as the last seven readings, to draw a small sparkline with a soft area under it. It takes its colour from the `sentiment` of `change` (success for good, danger for bad, muted for neutral or no change), so a falling churn rate with `sentiment: 'good'` draws green. A flat series draws only its line, centred, with no area under it. Entries that are not finite numbers are dropped first, and a series of fewer than two points draws nothing.
 
 A free statistic with a trend has a minimum inline size of 8rem, because it is a query container and containment would otherwise collapse a shrink-to-fit item. The sparkline sits beside the value when the statistic is at least 14rem wide and under it when narrower; inside a [`StatisticGroup`](../statistic-group/README.md) it always sits in the value row so the cells keep their four aligned rows. Size it with `--cinder-statistic-trend-width` and `--cinder-statistic-trend-height`.
 
@@ -91,7 +91,7 @@ The sparkline is decorative and hidden from assistive technology. Say the moveme
 | `loading` | `boolean` | no | — | Whether the figure is still being read. The label stays real text, a placeholder block stands where the value will be and the caption is left out, so a count never reads as zero while it waits for its data. The group is marked busy and says nothing of a value. |
 | `style` | `string` | no | — | Inline style string applied to the `.cinder-statistic` root. |
 | `theme` | { background?: `string`; foreground?: `string`; grid?: `string`; muted?: `string`; palette?: `string`[] } | no | — | Partial visual theme override. Omitted fields inherit the surrounding application. |
-| `trend` | `number`[] | no | — | A short series drawn as a small decorative sparkline beside or under the value, coloured by the direction of `change`. It needs at least two finite points (other entries are dropped first) and draws nothing with fewer. It is hidden from assistive technology, so state the movement in `change` and `caption`. |
+| `trend` | `number`[] | no | — | A short series drawn as a small decorative sparkline beside or under the value, coloured by the sentiment of `change`. It needs at least two finite points (other entries are dropped first) and draws nothing with fewer. It is hidden from assistive technology, so state the movement in `change` and `caption`. |
 | `value` | `string` \| `number` | yes | — | The statistic. Strings rendered verbatim; numbers formatted via formatNumber. |
 | `valueLocale` | `string` | no | — | Locale forwarded to formatNumber. Defaults to the nearest LocaleProvider locale, then en-US. |
 | `change` | `(opaque)` | no | — | Optional change indicator with direction and accessible wording. Not expressible in JSON Schema; see the component types for the signature. |
