@@ -111,6 +111,14 @@
     outline-offset: calc(-1 * var(--cinder-ring-width));
   }
 
+  /* While the list holds focus its ring is the signal, and a mask would fade the ring itself where
+   * the list has more beyond (the ring is painted inside the masked box). The fade returns on blur. */
+  /* The `:not(...)` matches every timeline and only raises this rule's specificity to the
+   * both-edges rule's, so it wins (it is declared later) whichever edges overflow. */
+  .cinder-timeline[data-cinder-orientation='horizontal']:focus-visible:not([data-cinder-masked]) {
+    mask-image: none;
+  }
+
   .cinder-timeline-item {
     position: relative;
     padding-bottom: var(--_cinder-timeline-item-gap);
@@ -496,8 +504,10 @@
  * ---------------------------------------- */
 
   .cinder-timeline[data-cinder-variant='list'] {
-    --_cinder-timeline-rail-size: 0.5rem;
-    --_cinder-timeline-marker-size: 0.5rem;
+    /* 12px, not 8: the 8px glyph a success, error or warning marker draws filled an 8px ring and
+     * spilled past it. At 12px the ring holds its glyph. */
+    --_cinder-timeline-rail-size: 0.75rem;
+    --_cinder-timeline-marker-size: 0.75rem;
   }
 
   /* Start the run date at the same inset as a marked event. Keep the status beside the date
@@ -558,6 +568,21 @@
   .cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item__marker {
     margin-top: 0;
     border-width: 0.09375rem; /* 1.5px */
+  }
+
+  /* A row with a body under its header centres the marker on the whole row, which put it a line
+   * below the header it marks. The marker sits level with the header's first line instead. */
+  .cinder-timeline[data-cinder-variant='list']
+    .cinder-timeline-item__event:has(.cinder-timeline-item__body)
+    .cinder-timeline-item__marker {
+    align-self: start;
+    margin-top: calc(
+      (
+          var(--cinder-text-base) * var(--cinder-leading-normal) -
+            var(--_cinder-timeline-marker-size)
+        ) /
+        2
+    );
   }
 
   .cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item__header {

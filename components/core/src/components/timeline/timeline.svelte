@@ -83,6 +83,22 @@
     };
   };
 
+  // Home and End scroll a focused horizontal timeline to its first and last entry. The browser's own
+  // Home and End move the page vertically, so without this a keyboard user could only reach a late
+  // entry by holding an arrow key.
+  function scrollToEdge(event: KeyboardEvent & { currentTarget: HTMLOListElement }): void {
+    (rest.onkeydown as ((event: KeyboardEvent) => void) | undefined)?.(event);
+    if (event.defaultPrevented || orientation !== 'horizontal') return;
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== 'Home' && event.key !== 'End') return;
+    const node = event.currentTarget;
+    const furthest = node.scrollWidth - node.clientWidth;
+    const rightToLeft = getComputedStyle(node).direction === 'rtl';
+    const toEnd = event.key === 'End';
+    event.preventDefault();
+    node.scrollTo({ left: toEnd ? (rightToLeft ? -furthest : furthest) : 0 });
+  }
+
   const resolvedAriaLabel = $derived(
     ariaLabelledby === undefined && ariaLabel === undefined ? label : ariaLabel,
   );
@@ -95,6 +111,7 @@
   data-cinder-orientation={orientation}
   data-cinder-variant={variant}
   tabindex={orientation === 'horizontal' ? 0 : undefined}
+  onkeydown={scrollToEdge}
   {@attach orientation === 'horizontal' ? scrollEdges : undefined}
   aria-label={resolvedAriaLabel}
   aria-labelledby={ariaLabelledby}
