@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3164",
+  "branch": "worktree-wf_34244da1-c0a-1",
+  "checkedAt": "1685ca14829856de8e32d82d4536439829281153",
+  "briefVersion": "0ebf4fd86978",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3164 AC7",
+      "status": "met-on-branch",
+      "evidence": "text-guards.integration.test.ts passed in focused checks; seeded guard position read from guardNames(), asserted > 0"
+    },
+    {
+      "id": "COR-3164 AC8",
+      "status": "met-on-branch",
+      "evidence": "runs-states.spec.ts click replaced by a native click; cause inferred from the call log (sentinel auto-load detaches the button); no trace available; only CI can prove it"
+    }
+  ]
+}
