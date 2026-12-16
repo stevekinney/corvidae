@@ -106,10 +106,17 @@ describe('Chip surface and CSS contracts', () => {
     expect(body).toContain('box-sizing: border-box');
   });
 
-  test('the remove cross is drawn at 12px, not set as a text character', () => {
+  test('the remove cross paints about 9px: an 18px icon box, half of which is the cross', () => {
     const body = cssRuleBody('.cinder-chip__remove-icon');
-    expect(body).toContain('inline-size: 0.75rem');
-    expect(body).toContain('block-size: 0.75rem');
+    expect(body).toContain('inline-size: 1.125rem');
+    expect(body).toContain('block-size: 1.125rem');
+  });
+
+  test('a toggle keeps the chip weight and answers a press', () => {
+    expect(cssRuleBody('button.cinder-chip')).toContain('font-weight: var(--cinder-font-medium)');
+    expect(chipCss).toMatch(
+      /button\.cinder-chip:active:not\(:disabled\) \{[^}]*background-image:/s,
+    );
   });
 
   test('a coarse pointer keeps the painted toggle compact and expands only its hit area', () => {

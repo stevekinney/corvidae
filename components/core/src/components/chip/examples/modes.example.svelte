@@ -6,6 +6,7 @@
 <script lang="ts">
   import { Chip } from '@lostgradient/cinder';
   let pressed = $state(false);
+  let selected = $state(true);
   let tags = $state(['JavaScript', 'TypeScript', 'Svelte']);
 </script>
 
@@ -19,6 +20,15 @@
     {pressed}
     onPressedChange={(value) => {
       pressed = value;
+    }}
+  />
+
+  <Chip
+    mode="toggle"
+    label="Selected"
+    pressed={selected}
+    onPressedChange={(value) => {
+      selected = value;
     }}
   />
 
