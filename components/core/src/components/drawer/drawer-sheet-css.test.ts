@@ -260,3 +260,17 @@ describe('GroupedList labels in a drawer (COR-2768)', () => {
     ).toBe('var(--_cinder-page-edge)');
   });
 });
+
+describe('Drawer bottom placement width and list inset', () => {
+  test('a bottom sheet spans the viewport up to 48rem and is centred above that', () => {
+    const selector = ".cinder-drawer__panel[data-cinder-placement='bottom']";
+    expect(declared(selector, 'width')).toBe('min(100%, 48rem)');
+    expect(declared(selector, 'margin-inline')).toBe('auto');
+  });
+
+  test('a GroupedList in the body bleeds out by the rows inset so its text meets the title edge', () => {
+    expect(declared('.cinder-drawer__body > .cinder-grouped-list', 'margin-inline')).toBe(
+      'calc(var(--cinder-space-4) * -1)',
+    );
+  });
+});

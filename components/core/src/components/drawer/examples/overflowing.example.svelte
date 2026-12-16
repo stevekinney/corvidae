@@ -18,7 +18,7 @@
 </script>
 
 <Button
-  label="Open drawer"
+  label="Open filters drawer"
   onclick={(event) => {
     triggerRef = event.currentTarget as HTMLElement;
     open = true;
@@ -34,6 +34,6 @@
 
   {#snippet footer()}
     <Button variant="secondary" label="Cancel" onclick={() => (open = false)} />
-    <Button label="Apply" onclick={() => (open = false)} />
+    <Button variant="primary" label="Apply filters" onclick={() => (open = false)} />
   {/snippet}
 </Drawer>

@@ -109,7 +109,7 @@ Pass a string or a snippet to `title`. The default header renders it in an `<h2>
 | `modal` | `boolean` | no | `true` | Whether the drawer is modal. Modal drawers use the native dialog top layer, backdrop, body scroll lock, and focus trap. Non-modal drawers render as an aside and leave the page interactive. |
 | `open` | `boolean` | no | — | Whether the drawer is open. Bindable via `bind:open`. |
 | `placement` | `"left"` \| `"right"` \| `"bottom"` | no | `"right"` | Edge the drawer slides in from. |
-| `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` | no | `"md"` | Drawer width token for `left`/`right` placements. Ignored for `placement="bottom"`, which always spans the full viewport width and caps its height at 90dvh. `xs` is 280px, the width of a navigation drawer; `sm` is 360px, `md` 448px, `lg` 576px and `xl` 768px. |
+| `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` | no | `"md"` | Drawer width token for `left`/`right` placements. Ignored for `placement="bottom"`, which spans the viewport up to 48rem, centred above that width so a line of text never runs the width of a desktop screen, and caps its height at 90dvh. `xs` is 280px, the width of a navigation drawer; `sm` is 360px, `md` 448px, `lg` 576px and `xl` 768px. |
 | `surface` | `"inset"` \| `"default"` | no | `"inset"` | Non-modal panel surface. Use `inset` for a region of the page or `default` for a detail panel beside a master list. Modal drawers ignore this prop. |
 | `title` | `string` | yes | — | Title rendered in the default heading. In Svelte, a title snippet must emit phrasing content and requires `titleText`. |
 | `titleText` | `string` | no | — | Plain text for a snippet title. Names the drawer and is shown in the hidden heading and sheet peek bar. |

@@ -45,6 +45,6 @@
   </GroupedList>
 
   {#snippet footer()}
-    <Button label="Show 12 results" onclick={() => (open = false)} />
+    <Button variant="primary" label="Show 12 results" onclick={() => (open = false)} />
   {/snippet}
 </Drawer>
