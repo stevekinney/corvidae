@@ -1076,3 +1076,14 @@ describe('Slider (displayValue)', () => {
     expect(container.querySelector('.cinder-slider__value')?.textContent).toBe('25');
   });
 });
+
+describe('Slider label style', () => {
+  test('the label takes the form-field label style and the value the same size', () => {
+    const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
+    const label = /\.cinder-slider__label \{([^}]*)\}/.exec(styles)?.[1] ?? '';
+    expect(label).toContain('font-size: var(--cinder-text-xs)');
+    expect(label).toContain('font-weight: var(--cinder-font-medium)');
+    const value = /\.cinder-slider__value \{([^}]*)\}/.exec(styles)?.[1] ?? '';
+    expect(value).toContain('font-size: var(--cinder-text-xs)');
+  });
+});

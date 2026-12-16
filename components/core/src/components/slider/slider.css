@@ -28,7 +28,17 @@
     margin-block-end: var(--cinder-space-2);
   }
 
+  /* The label is set in the form-field label's style (small, medium weight, default colour), so a
+     slider's name reads the same as every other field's, in or out of a FormField. */
+  .cinder-slider__label {
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-default);
+  }
+
   .cinder-slider__value {
+    font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
     font-variant-numeric: tabular-nums;
   }
