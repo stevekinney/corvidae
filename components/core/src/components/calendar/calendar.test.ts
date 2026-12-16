@@ -521,9 +521,9 @@ describe('Calendar', () => {
   );
 });
 
-describe('Calendar navigation arrows (pinned CSS; layout cannot run here)', () => {
-  const css = await Bun.file(new URL('./calendar.css', import.meta.url)).text();
+const css = await Bun.file(new URL('./calendar.css', import.meta.url)).text();
 
+describe('Calendar navigation arrows (pinned CSS; layout cannot run here)', () => {
   test('the arrows answer a hover and a press', () => {
     expect(css).toMatch(
       /\.cinder-calendar__nav:not\(:disabled\):hover\s*\{[^}]*--_calendar-face-background:\s*var\(--cinder-surface-hover\)/,
