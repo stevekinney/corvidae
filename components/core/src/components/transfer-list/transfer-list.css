@@ -81,6 +81,20 @@
     cursor: not-allowed;
   }
 
+  .cinder-transfer-list__text {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  /* The reason a row is unavailable keeps the muted text colour, not the dimmed one: it is the
+     part of a disabled row a person has to read. */
+  .cinder-transfer-list__description {
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-muted);
+  }
+
   .cinder-transfer-list__status {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);

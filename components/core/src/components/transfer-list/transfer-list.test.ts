@@ -37,7 +37,7 @@ const items: TransferListItem[] = [
 describe('TransferList', () => {
   test('renders one labelled multiselect listbox with a selection count', () => {
     render(TransferList, {
-      props: { items, value: ['read'], leftLabel: 'Permissions', rightLabel: 'selected' },
+      props: { items, value: ['read'], label: 'Permissions' },
     });
 
     const list = screen.getByRole('listbox', { name: 'Permissions' });
@@ -51,22 +51,34 @@ describe('TransferList', () => {
 
   test('reuses the ratified label/value ramp for the header', () => {
     render(TransferList, {
-      props: { items, value: ['read'], leftLabel: 'Permissions', rightLabel: 'selected' },
+      props: { items, value: ['read'], label: 'Permissions' },
     });
 
     expect(screen.getByText('Permissions').className).toContain('cinder-_label-text');
     expect(screen.getByText('1 item selected').className).toContain('cinder-_value-text');
   });
 
-  test('preserves consumer-provided selection-label casing', () => {
-    render(TransferList, {
-      props: { items, value: ['read'], rightLabel: 'Granted Permissions' },
-    });
+  test('draws the one label it is given and no second pane heading', () => {
+    render(TransferList, { props: { items, value: ['read'], label: 'Granted Permissions' } });
 
-    // The count describes the one list on screen. Naming a second set ("in Granted Permissions")
-    // promised a pane that is not drawn.
+    // The count describes the one list on screen; the component takes no label for a second pane.
     expect(screen.getByText('1 item selected')).toBeTruthy();
-    expect(screen.queryByText(/Granted Permissions/)).toBeNull();
+    expect(screen.getAllByText(/Granted Permissions/)).toHaveLength(1);
+  });
+
+  test('shows the reason a disabled item cannot be chosen, in the muted text colour', async () => {
+    render(TransferList, {
+      props: {
+        items: [{ id: 'billing', label: 'Billing', description: 'Only owners', disabled: true }],
+      },
+    });
+    const option = screen.getByRole('option', { name: /Billing/ });
+    expect(option.getAttribute('aria-disabled')).toBe('true');
+    expect(within(option).getByText('Only owners')).toBeTruthy();
+    const css = await Bun.file(new URL('./transfer-list.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-transfer-list__description\s*\{[^}]*color:\s*var\(--cinder-text-muted\);/,
+    );
   });
 
   test('selecting an option updates value and count', async () => {

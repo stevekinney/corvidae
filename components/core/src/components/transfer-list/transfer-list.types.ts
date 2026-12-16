@@ -8,6 +8,8 @@ export type TransferListItem = {
   id: string;
   /** Visible option label. */
   label: string;
+  /** A short line under the label, such as why a disabled item cannot be chosen. */
+  description?: string;
   /** Prevents selecting or transferring the item from the available list. Already-selected disabled items remain removable. */
   disabled?: boolean;
 };
@@ -22,17 +24,11 @@ export type TransferListProps = Omit<
   /** Unique IDs currently selected in the list. Supports `bind:value`. Unknown IDs are ignored and dropped on the next update. */
   value?: string[];
   /**
-   * Accessible and visible label for the compact selection list.
+   * Accessible and visible label for the one list drawn. The component has a single list, so it
+   * has a single label; the announcement after a change reads "Read selected. 1 item selected."
    * @default "Available"
    */
-  leftLabel?: string;
-  /**
-   * A noun phrase naming the chosen set, used in the announcement after a change ("Read added to
-   * Granted permissions"). The visible count always describes the one list drawn ("1 item
-   * selected").
-   * @default "Selected"
-   */
-  rightLabel?: string;
+  label?: string;
   /** Called with the next selected value after an option is toggled. */
   onValueChange?: (value: string[]) => void;
   /** Custom class merged with `.cinder-transfer-list`. */
@@ -46,17 +42,11 @@ export interface TransferListSchemaProps {
   /** Unique IDs currently selected in the list. Supports `bind:value`. Unknown IDs are ignored and dropped on the next update. */
   value?: string[];
   /**
-   * Accessible and visible label for the compact selection list.
+   * Accessible and visible label for the one list drawn. The component has a single list, so it
+   * has a single label; the announcement after a change reads "Read selected. 1 item selected."
    * @default "Available"
    */
-  leftLabel?: string;
-  /**
-   * A noun phrase naming the chosen set, used in the announcement after a change ("Read added to
-   * Granted permissions"). The visible count always describes the one list drawn ("1 item
-   * selected").
-   * @default "Selected"
-   */
-  rightLabel?: string;
+  label?: string;
   /** Custom class merged with `.cinder-transfer-list`. */
   class?: string;
 }

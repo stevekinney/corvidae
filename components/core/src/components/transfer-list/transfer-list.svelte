@@ -16,8 +16,7 @@
   let {
     items,
     value = $bindable([]),
-    leftLabel = 'Available',
-    rightLabel = 'Selected',
+    label = 'Available',
     onValueChange,
     class: customClassName,
     ...rest
@@ -79,7 +78,7 @@
 
   function announceSelection(item: TransferListItem, selected: boolean): void {
     announcer.announce(
-      `${item.label} ${selected ? 'added to' : 'removed from'} ${rightLabel}. ${selectedCount} ${selectedCount === 1 ? 'item' : 'items'} selected.`,
+      `${item.label} ${selected ? 'selected' : 'deselected'}. ${selectedCount} ${selectedCount === 1 ? 'item' : 'items'} selected.`,
     );
   }
 
@@ -148,7 +147,7 @@
 <div {...rest} class={classNames('cinder-transfer-list', customClassName)}>
   <div class="cinder-transfer-list__header">
     <h3 id={`${baseId}-label`} class="cinder-_label-text cinder-transfer-list__label">
-      {leftLabel}
+      {label}
     </h3>
     <span class="cinder-_value-text cinder-transfer-list__count">
       {selectedCount}
@@ -185,7 +184,12 @@
           }
         }}
       >
-        <span>{item.label}</span>
+        <span class="cinder-transfer-list__text">
+          <span>{item.label}</span>
+          {#if item.description}
+            <span class="cinder-transfer-list__description">{item.description}</span>
+          {/if}
+        </span>
         {#if selectedIds.has(item.id)}
           <span class="cinder-transfer-list__status" aria-hidden="true">Selected</span>
         {/if}
