@@ -1,5 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../table/table.css';
+@import '../_internal/chart-data-table.css';
+@import '../_internal/chart-state.css';
 @import '../_internal/chart-tooltip.css';
 @layer cinder.components {
   .cinder-radar-chart {
@@ -48,6 +49,25 @@
     opacity: 0.55;
   }
 
+  /* A legend entry is a toggle: it answers the pointer and carries its off state in more than
+     colour (a struck label), and its height meets the 2rem the other compact controls keep. */
+  .cinder-radar-chart__legend button {
+    min-block-size: 2rem;
+    transition: background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  .cinder-radar-chart__legend button:hover {
+    background: var(--cinder-surface-hover);
+  }
+
+  .cinder-radar-chart__legend button:active {
+    background: var(--cinder-surface-pressed);
+  }
+
+  .cinder-radar-chart__legend button[aria-pressed='false'] {
+    text-decoration: line-through;
+  }
+
   .cinder-radar-chart__legend span {
     inline-size: 0.75rem;
     block-size: 0.75rem;
@@ -84,7 +104,9 @@
    * presentation attribute and draw every series in one colour (COR-2403). */
 
   .cinder-radar-chart__axis-label {
-    fill: var(--cinder-text-secondary);
+    /* A colour, not a size: `--cinder-text-secondary` is the font-size token, so it made this
+       fill invalid and the label fell back to black on a dark surface. */
+    fill: var(--_cinder-chart-muted, currentColor);
     font-size: var(--cinder-text-sm);
   }
 
@@ -119,15 +141,5 @@
     .cinder-radar-chart__focus-target:focus-visible {
       stroke: ButtonText;
     }
-  }
-
-  .cinder-radar-chart__state {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    color: var(--_cinder-chart-muted, currentColor);
-    background: var(--_cinder-chart-background, transparent);
-    z-index: 1;
   }
 }

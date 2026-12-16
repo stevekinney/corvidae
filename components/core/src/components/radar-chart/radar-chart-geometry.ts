@@ -30,6 +30,8 @@ export type RadarLayout = {
   centerX: number;
   centerY: number;
   radius: number;
+  /** The height the plot and its labels need: the requested height, or less when width limits the plot. */
+  height: number;
   labels: RadarAxisLabelLayout[];
 };
 
@@ -124,10 +126,9 @@ export function layoutRadar(options: {
   height: number;
   axisLabels: readonly string[];
 }): RadarLayout {
-  const { width, height, axisLabels } = options;
+  const { width, height: availableHeight, axisLabels } = options;
   const count = axisLabels.length;
   const centerX = width / 2;
-  const centerY = height / 2;
   const maximumLabelWidth = Math.max(MINIMUM_LABEL_WIDTH, width * MAXIMUM_LABEL_WIDTH_FRACTION);
   const wrapped = axisLabels.map((text) => wrapLabel(text, maximumLabelWidth));
 
@@ -146,9 +147,16 @@ export function layoutRadar(options: {
     RADAR_MINIMUM_RADIUS,
     Math.min(
       width / 2 - horizontalExtent - RADAR_LABEL_GAP,
-      height / 2 - verticalExtent - RADAR_LABEL_GAP,
+      availableHeight / 2 - verticalExtent - RADAR_LABEL_GAP,
     ),
   );
+  // In a narrow container the width, not the height, limits the plot. Keep only the height the
+  // plot and its labels need, so a card does not hold a small radar above a blank block.
+  const height = Math.min(
+    availableHeight,
+    Math.ceil(2 * (radius + verticalExtent + RADAR_LABEL_GAP)),
+  );
+  const centerY = height / 2;
 
   const labels = wrapped.map((lines, index): RadarAxisLabelLayout => {
     const angle = axisAngle(index, count);
@@ -168,7 +176,7 @@ export function layoutRadar(options: {
     };
   });
 
-  return { centerX, centerY, radius, labels };
+  return { centerX, centerY, radius, height, labels };
 }
 
 function round(value: number): number {
