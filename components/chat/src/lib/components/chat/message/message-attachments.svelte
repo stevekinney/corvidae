@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import { classNames } from '../../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { mediaDisplayUrl } from '../builders.ts';
   import { ImageOff, Maximize2 } from '@lostgradient/cinder';
   import RetryButton from './retry-button.svelte';

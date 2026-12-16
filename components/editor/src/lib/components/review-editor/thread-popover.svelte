@@ -69,9 +69,9 @@
 <script lang="ts">
   import type { Placement, VirtualElement } from '@floating-ui/dom';
   import { createAnchoredOverlay } from '../../_internal/anchored-overlay.svelte.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { createFocusTrap, Button, FileText, Trash2, X } from '@lostgradient/cinder';
-  import { createClickOutside } from '../../utilities/attachments.ts';
+  import { createClickOutside } from '@lostgradient/foundation/utilities/attachments.ts';
   import { isDocumentAnchor } from '../../comments/index.ts';
   import CommentList from './comment-list.svelte';
   import CommentComposer from './comment-composer.svelte';

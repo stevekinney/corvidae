@@ -16,12 +16,12 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { devWarn } from '../../utilities/dev-warn.ts';
-  import { truncate } from '../../utilities/truncate.ts';
-  import { useReducedMotion } from '../../utilities/use-reduced-motion.svelte.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
+  import { truncate } from '@lostgradient/foundation/utilities/truncate.ts';
+  import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { createFocusRegionNavigator, type FocusRegion } from './focus-navigation.ts';
-  import { createChangeTracker } from '../../utilities/change-tracker.svelte.ts';
+  import { createChangeTracker } from '@lostgradient/foundation/utilities/change-tracker.svelte.ts';
   import MarkdownEditor from '../markdown-editor/markdown-editor.svelte';
   import { computeReviewEditorDiffStats } from './review-editor-diff-stats.ts';
   import { selectAnchorRange, resolveAnchorSelectionRange } from '../../anchor-decorations.ts';

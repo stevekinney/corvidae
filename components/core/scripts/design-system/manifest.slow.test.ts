@@ -17,15 +17,12 @@ function component(id: string, exportName: string, category = 'domain'): Manifes
     category,
     status: 'stable',
     purpose: `${exportName} purpose`,
+    sourceDirectory: `components/${id}`,
   };
 }
 
-function source(
-  manifest: ComponentManifest,
-  componentsDirectory: string,
-  lazy = false,
-): ManifestSource {
-  return { manifest, componentsDirectory, entry: `${componentsDirectory}/index.ts`, lazy };
+function source(manifest: ComponentManifest, root: string, lazy = false): ManifestSource {
+  return { manifest, entry: `${root}/index.ts`, lazy };
 }
 
 const cinder = source(
@@ -88,7 +85,9 @@ describe('the design system’s sources', () => {
     expect(cinderSource?.entry).toEndWith('components/core/src/index.ts');
     expect(editorSource?.lazy).toBe(true);
     expect(editorSource?.entry).toEndWith('components/editor/src/index.ts');
-    expect(editorSource?.componentsDirectory).toEndWith('components/editor/src/lib/components');
+    for (const entry of editorSource?.manifest.components ?? []) {
+      expect(entry.sourceDirectory).toBe(`components/editor/src/lib/components/${entry.id}`);
+    }
   });
 
   test('merge without a clash and bundle the editors behind the lazy source', async () => {

@@ -29,6 +29,9 @@ import {
   rewriteWorkspaceSpecifiers,
   sourceConditionViolations,
   vendoredCollisions,
+  vendoredDeclarationPath,
+  workspaceImportClosure,
+  workspaceSpecifiersIn,
   type ExportTarget,
 } from './cinder-release-library.ts';
 import publishedSurfaces from './published-exports.json';
@@ -271,7 +274,12 @@ const dependencies = new Map<string, string>();
 // Cinder vendors the tokens and foundation workspaces' sources into its own `src`, so it publishes
 // their runtime dependencies in place of the workspaces.
 const vendoredWorkspaces = isCinder ? [tokensManifest, foundationManifest] : [];
-const vendoredNames = new Set(vendoredWorkspaces.map((manifest) => manifest.name));
+// Chat and Editor vendor only the foundation modules they import (see `vendorFoundationClosure`),
+// so the foundation workspace is never one of their published dependencies.
+const vendoredNames = new Set([
+  ...vendoredWorkspaces.map((manifest) => manifest.name),
+  foundationManifest.name,
+]);
 const releasedDependencies = [
   ...Object.entries(sourceManifest.dependencies),
   ...vendoredWorkspaces.flatMap((manifest) => Object.entries(manifest.dependencies)),
@@ -303,6 +311,9 @@ const foundationWorkspace = join(repositoryRoot, 'components/foundation');
 // The private workspaces Cinder vendors, in the order they are staged. A workspace's root barrel is
 // never vendored (Cinder keeps its own), so its bare specifier names the module it would mean, or
 // nothing, and a release that imports one fails instead of publishing a wrong barrel.
+const foundationExports: Record<string, string> = Object.fromEntries(
+  Object.entries(foundationManifest.exports).filter(([subpath]) => subpath !== '.'),
+);
 const vendoredSources = [
   {
     manifest: tokensManifest,
@@ -315,17 +326,86 @@ const vendoredSources = [
   {
     manifest: foundationManifest,
     directory: foundationWorkspace,
-    exports: Object.fromEntries(
-      Object.entries(foundationManifest.exports).filter(([subpath]) => subpath !== '.'),
-    ),
+    exports: foundationExports,
   },
 ];
+const foundationDependencies = new Map<string, string>(
+  Object.entries(foundationManifest.dependencies),
+);
+
+/**
+ * Chat and Editor import helpers from the private foundation workspace, which no consumer can
+ * install. The release copies the closure of the foundation modules they import, sources and
+ * declarations, into the stage's `src` and `.types/src` under the paths foundation gives them, and
+ * rewrites each `@lostgradient/foundation/...` specifier to a relative path, so the published
+ * files name no foundation package. A foundation module's third-party imports become published
+ * dependencies of the package.
+ */
+async function vendorFoundationClosure(stage: string): Promise<void> {
+  const packageName = foundationManifest.name;
+  const stageFiles = [
+    ...new Bun.Glob('{src,.types}/**/*.{ts,svelte,css}').scanSync({ cwd: stage }),
+  ];
+  const seeds = new Set<string>();
+  for (const path of stageFiles) {
+    const text = await Bun.file(join(stage, path)).text();
+    for (const specifier of workspaceSpecifiersIn(text, path, packageName)) seeds.add(specifier);
+  }
+  if (seeds.size === 0) return;
+  const closure = workspaceImportClosure({
+    packageName,
+    exports: foundationExports,
+    directory: foundationWorkspace,
+    seeds,
+  });
+  const vendored = closure.files.flatMap((path) => {
+    const declaration = vendoredDeclarationPath(path);
+    return declaration === undefined ? [path] : [path, declaration];
+  });
+  const collisions = vendoredCollisions(vendored, (path) => existsSync(join(stage, path)));
+  if (collisions.length > 0) {
+    throw new Error(
+      `The ${packageName} workspace would overwrite ${name} files:\n${collisions.join('\n')}`,
+    );
+  }
+  for (const path of vendored) {
+    if (!existsSync(join(foundationWorkspace, path))) {
+      throw new Error(`${packageName} has no ${path} to vendor into ${name}`);
+    }
+    await mkdir(dirname(join(stage, path)), { recursive: true });
+    await copyFile(join(foundationWorkspace, path), join(stage, path));
+  }
+  for (const dependency of closure.packages) {
+    if (dependency === 'svelte' || dependencies.has(dependency)) continue;
+    const specifier = foundationDependencies.get(dependency);
+    const resolved =
+      specifier === 'catalog:' ? catalog.get(dependency) : publicDependencies.get(dependency);
+    if (!resolved)
+      throw new Error(`No release version for ${dependency}, which ${packageName} needs`);
+    dependencies.set(dependency, resolved);
+  }
+  for (const path of new Bun.Glob('{src,.types}/**/*.{ts,svelte,css}').scanSync({ cwd: stage })) {
+    const file = join(stage, path);
+    const source = await Bun.file(file).text();
+    const text = rewriteWorkspaceSpecifiers({
+      text: source,
+      file,
+      packageName,
+      exports: foundationExports,
+      targetRoot: join(stage, path.startsWith('.types/') ? '.types/src' : 'src'),
+    });
+    if (text !== source) await Bun.write(file, text);
+  }
+}
+
 await ensureCinderGenerated({ stdout: 2 });
 await $`bun run types 1>&2`.cwd(cinderWorkspace);
 if (isCinder) {
   for (const { directory } of vendoredSources) await $`bun run types 1>&2`.cwd(directory);
 }
 if (!isCinder) {
+  // The foundation modules a package imports are vendored with their declarations.
+  await $`bun run types 1>&2`.cwd(foundationWorkspace);
   await $`bun run metadata 1>&2`.cwd(workspaceRoot);
   await $`bun run types 1>&2`.cwd(workspaceRoot);
 }
@@ -408,6 +488,8 @@ try {
       }
       if (text !== source) await Bun.write(file, text);
     }
+  } else {
+    await vendorFoundationClosure(stage);
   }
   await stageSchemas(stage);
   if (isCinder) {

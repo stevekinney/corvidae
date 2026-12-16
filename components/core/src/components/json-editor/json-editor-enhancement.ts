@@ -446,18 +446,34 @@ export function createJsonEditor(options: JsonEditorOptions): JsonEditorHandle {
   metricsProbe.setAttribute('aria-hidden', 'true');
   metricsProbe.textContent = '0';
   view.dom.append(metricsProbe);
+  const measureAgain = (): void => {
+    view.dispatch({
+      effects: [
+        measureRequest(view.state.selection.main.head),
+        remeasure.reconfigure(EditorView.theme({})),
+      ],
+    });
+  };
   const metricsResize =
+    typeof ResizeObserver === 'function' ? new ResizeObserver(measureAgain) : undefined;
+  metricsResize?.observe(metricsProbe);
+  // A change of width needs the same pass. CodeMirror's own observer on the scroll region drops a
+  // resize that lands within 75 ms of its last update, and re-reads wrapped line heights only
+  // when it saw the width change itself. An editor that lays out narrow (a phone, or a tab panel
+  // that was hidden when the editor mounted) can keep the heights it estimated for unwrapped
+  // text, so its line numbers sit beside the wrong wrapped rows until something else forces a
+  // measure. Watching the width here makes that measure certain.
+  let observedWidth = 0;
+  const widthResize =
     typeof ResizeObserver === 'function'
       ? new ResizeObserver(() => {
-          view.dispatch({
-            effects: [
-              measureRequest(view.state.selection.main.head),
-              remeasure.reconfigure(EditorView.theme({})),
-            ],
-          });
+          const width = view.scrollDOM.clientWidth;
+          if (width === observedWidth) return;
+          observedWidth = width;
+          if (width > 0) measureAgain();
         })
       : undefined;
-  metricsResize?.observe(metricsProbe);
+  widthResize?.observe(view.scrollDOM);
 
   return {
     view,
@@ -486,6 +502,7 @@ export function createJsonEditor(options: JsonEditorOptions): JsonEditorHandle {
     focus: () => view.focus(),
     destroy: () => {
       metricsResize?.disconnect();
+      widthResize?.disconnect();
       view.destroy();
     },
   };

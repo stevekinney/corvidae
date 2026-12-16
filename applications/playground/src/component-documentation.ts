@@ -238,13 +238,16 @@ function artifactPath(
   // Constraints are authored beside the component; the schema, variables and examples copy are
   // the package's `metadata` task output, in `.metadata/<id>/` beside its manifest.
   if (artifactName === 'constraints') {
-    return join(componentSource.componentsRoot, componentName, `${componentName}.constraints.json`);
+    return join(
+      componentSource.componentDirectory(componentName),
+      `${componentName}.constraints.json`,
+    );
   }
   return join(dirname(componentSource.manifestPath), componentName, `${artifactName}.json`);
 }
 
 function readmePath(componentSource: ComponentSource, componentName: string): string {
-  return join(componentSource.componentsRoot, componentName, 'README.md');
+  return join(componentSource.componentDirectory(componentName), 'README.md');
 }
 
 const generatedRegionPattern =
@@ -311,7 +314,7 @@ function componentReadmeSourceHref(
   componentName: string,
   href: string,
 ): string {
-  return repositorySourceHref(`${componentSource.repositoryComponentsRoot}/${componentName}`, href);
+  return repositorySourceHref(componentSource.sourceDirectory(componentName), href);
 }
 
 /**
@@ -328,11 +331,13 @@ function linkedComponentReadmeSlug(
   path: string,
   componentIds: ReadonlySet<string>,
 ): string | undefined {
-  const target = resolve(componentSource.componentsRoot, componentName, path);
+  const target = resolve(componentSource.componentDirectory(componentName), path);
   for (const source of COMPONENT_SOURCES) {
-    const withinRoot = relative(source.componentsRoot, target).replaceAll(sep, '/');
-    const match = withinRoot.match(/^([a-z0-9][a-z0-9-]*)\/README\.md$/);
-    if (match?.[1] !== undefined && componentIds.has(match[1])) return match[1];
+    for (const root of source.componentRoots()) {
+      const withinRoot = relative(root, target).replaceAll(sep, '/');
+      const match = withinRoot.match(/^([a-z0-9][a-z0-9-]*)\/README\.md$/);
+      if (match?.[1] !== undefined && componentIds.has(match[1])) return match[1];
+    }
   }
   return undefined;
 }

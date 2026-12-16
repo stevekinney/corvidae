@@ -6,9 +6,19 @@ setupHappyDom();
 
 const { render, cleanup, fireEvent, waitFor } = await import('@testing-library/svelte');
 const { default: ChatMessageAssets } = await import('./chat-message-assets.svelte');
-const { messageAssetKind } = await import('./chat-message-assets.ts');
+const { DEFAULT_CHAT_MESSAGE_ASSET_LABELS, messageAssetKind } =
+  await import('./chat-message-assets.ts');
 
 afterEach(() => cleanup());
+
+describe('the size on a download label', () => {
+  test('prints a whole unit without a decimal and a fractional one with a single decimal', () => {
+    const { download } = DEFAULT_CHAT_MESSAGE_ASSET_LABELS;
+    expect(download('plan.pdf', 4096)).toBe('plan.pdf, 4 KB');
+    expect(download('plan.pdf', 1536)).toBe('plan.pdf, 1.5 KB');
+    expect(download(undefined, 12 * 1024 * 1024)).toBe('Download file, 12 MB');
+  });
+});
 
 describe('the kind of a file on a row', () => {
   test('shows an image, plays audio and video, and offers anything else as a download', () => {

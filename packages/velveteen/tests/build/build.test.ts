@@ -300,3 +300,79 @@ test("D03: deployment bases accept only canonical unreserved path segments", () 
       "Invalid production base path",
     );
 });
+
+for (const runtime of ["bun", "workers"] as const) {
+  test(`universal loads redirect and fail through the browser-safe entry on ${runtime}`, async () => {
+    await mkdir(buildRoot, { recursive: true });
+    const root = await mkdtemp(join(buildRoot, "universal-control-"));
+    const routes = join(root, "routes");
+    const entry = join(process.cwd(), "src/universal.ts");
+    try {
+      await mkdir(join(routes, "redirected"), { recursive: true });
+      await mkdir(join(routes, "failed"), { recursive: true });
+      await mkdir(join(routes, "target"), { recursive: true });
+      await Bun.write(
+        join(routes, "+layout.svelte"),
+        "<script>let {children}=$props();</script>{@render children()}",
+      );
+      await Bun.write(
+        join(routes, "+error.svelte"),
+        "<h1>Boundary</h1>",
+      );
+      await Bun.write(join(routes, "target/+page.svelte"), "<h1>Target</h1>");
+      await Bun.write(
+        join(routes, "redirected/+page.svelte"),
+        "<h1>Unreachable</h1>",
+      );
+      await Bun.write(
+        join(routes, "redirected/+page.ts"),
+        `import { redirect } from ${JSON.stringify(entry)};\nexport const load = ({ url }: { url: URL }) => { redirect(307, \`/target\${url.search}\`); };`,
+      );
+      await Bun.write(join(routes, "failed/+page.svelte"), "<h1>Unreachable</h1>");
+      await Bun.write(
+        join(routes, "failed/+page.ts"),
+        `import { error } from ${JSON.stringify(entry)};\nexport const load = () => { error(418, "Short and stout"); };`,
+      );
+      const generation = await buildProduction({
+        projectDirectory: root,
+        routesDirectory: routes,
+        outputDirectory: join(root, "output"),
+        runtime,
+      });
+      const application = await createApplication({ generation });
+      try {
+        const redirected = await application.fetch(
+          new Request("https://example.test/redirected?seed=7", {
+            redirect: "manual",
+          }),
+        );
+        expect(redirected.status).toBe(307);
+        expect(redirected.headers.get("location")).toBe(
+          "https://example.test/target?seed=7",
+        );
+        const failed = await application.fetch(
+          new Request("https://example.test/failed", {
+            headers: { accept: "text/html" },
+          }),
+        );
+        expect(failed.status).toBe(418);
+        expect(await failed.text()).toContain("Boundary");
+      } finally {
+        await application.dispose();
+      }
+      const browserFiles = generation.manifest.outputs.filter(
+        (output) => output.target === "browser" && output.file.endsWith(".js"),
+      );
+      expect(browserFiles.length).toBeGreaterThan(0);
+      for (const output of browserFiles) {
+        const text = await Bun.file(
+          join(generation.directory, output.file),
+        ).text();
+        expect(text).not.toContain("createApplication");
+        expect(text).not.toContain("node:async_hooks");
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+}

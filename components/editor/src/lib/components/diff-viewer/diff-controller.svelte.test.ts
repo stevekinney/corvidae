@@ -114,3 +114,14 @@ describe('createDiffController size unit', () => {
     expect(atByLength.state.tier).toBe('manual');
   });
 });
+
+describe('createDiffController size labels', () => {
+  test('prints a whole unit without a decimal and a fractional one with a single decimal', async () => {
+    const options = { debouncedThreshold: 1000, manualThreshold: 1_000_000, debounceMs: 0 };
+    const whole = await mount('a'.repeat(4096), options);
+    expect(whole.state.warning).toBe('Medium document (4 KB). Diff updates are debounced.');
+
+    const fractional = await mount('a'.repeat(1536), options);
+    expect(fractional.state.warning).toBe('Medium document (1.5 KB). Diff updates are debounced.');
+  });
+});

@@ -1,9 +1,13 @@
-import { watch } from "node:fs";
+import { watch, type FSWatcher } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import ts from "typescript";
 import remapping from "@jridgewell/remapping";
 import { compileComponent, compileRuneModule } from "../compiler/index.ts";
+import { changedPaths, takeSnapshot } from "./watch.ts";
+
+/** The development server's poll interval (`host.ts`). */
+const pollMilliseconds = 100;
 
 type DevelopmentDiagnostic = {
   filename: string;
@@ -17,6 +21,12 @@ export async function prepareGeneratedGraph(options: {
   sourceDirectory: string;
   outputDirectory: string;
   files: string[];
+  /** Internal: replaces `node:fs.watch`, so a test can inject a watcher that drops changes. */
+  watch?: (
+    path: string,
+    options: { recursive: true },
+    listener: (event: string, filename: string | null) => void,
+  ) => Pick<FSWatcher, "close">;
 }) {
   await mkdir(options.outputDirectory, { recursive: true });
   const diagnostics: DevelopmentDiagnostic[] = [];
@@ -138,19 +148,46 @@ export async function prepareGeneratedGraph(options: {
       });
     }
   };
+  // Snapshot before the first publication, so an edit made during it still shows up as a change.
+  const sources = new Set(
+    options.files.map((name) => resolve(options.sourceDirectory, name)),
+  );
+  const snapshot = async () => {
+    const taken = await takeSnapshot(options.sourceDirectory, []);
+    return new Map([...taken].filter(([path]) => sources.has(path)));
+  };
+  let applied = await snapshot();
   await publish(true);
   let pending = Promise.resolve();
-  const watcher = watch(
+  let closed = false;
+  const schedule = () => {
+    if (!closed) pending = pending.then(() => publish());
+  };
+  const watcher = (options.watch ?? watch)(
     options.sourceDirectory,
     { recursive: true },
     (_event, filename) => {
-      if (filename && options.files.includes(filename))
-        pending = pending.then(() => publish());
+      if (filename && options.files.includes(filename)) schedule();
     },
   );
+  // Bun's recursive `fs.watch` drops events for files saved in place, so snapshots of the source
+  // files are polled as well, and a change either one sees republishes through the same chain.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const poll = async () => {
+    const next = await snapshot();
+    if (closed) return;
+    if (changedPaths(applied, next).length) {
+      applied = next;
+      schedule();
+    }
+    timer = setTimeout(poll, pollMilliseconds);
+  };
+  timer = setTimeout(poll, pollMilliseconds);
   return {
     diagnostics,
     async close() {
+      closed = true;
+      clearTimeout(timer);
       watcher.close();
       await pending;
     },

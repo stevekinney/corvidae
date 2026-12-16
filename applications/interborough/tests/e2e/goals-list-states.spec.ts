@@ -269,7 +269,7 @@ for (const width of [768, 1280] as const) {
     const cost = row.getByTestId('goal-cost');
     await expect(row).toHaveAttribute('data-status-word', 'Stopped');
     await expect(row).toHaveAttribute('title', expect.stringContaining(LONG_TITLE));
-    await expect(time).toHaveText('10:05 AM');
+    await expect(time).toHaveText('10:05\u00a0AM');
     await expect(title).toHaveText(LONG_TITLE);
     await expect(check).toContainText(LONG_CHECK);
     await expect(cost).toHaveText(COST_COPY.atLeast('$7.20'));

@@ -231,7 +231,7 @@ describe('buildComponentDocumentation', () => {
     );
 
     expect(payload.readme.html).toContain(
-      'href="https://github.com/stevekinney/cinder/blob/main/packages/components/src/components/collapsible/collapsible.a11y.md" target="_blank" rel="noopener noreferrer"',
+      'href="https://github.com/stevekinney/cinder/blob/main/components/core/src/components/collapsible/collapsible.a11y.md" target="_blank" rel="noopener noreferrer"',
     );
     expect(payload.readme.html).not.toContain('href="./collapsible.a11y.md"');
   });
@@ -283,7 +283,7 @@ describe('buildComponentDocumentation', () => {
         new Set(['chat']),
         CHAT_COMPONENT_SOURCE,
       ),
-    ).toContain('github.com/stevekinney/cinder/blob/main/packages/chat/src/lib/components/chat/');
+    ).toContain('github.com/stevekinney/cinder/blob/main/components/chat/src/lib/components/chat/');
   });
 
   describe('README links across component packages', () => {

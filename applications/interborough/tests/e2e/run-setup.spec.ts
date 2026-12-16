@@ -867,7 +867,7 @@ test.describe('on a schedule at /workflows/:workflow/run', () => {
       .first()
       .click();
     await expect(footer(page).getByTestId('run-setup-summary')).toContainText(
-      'every day at 3:00 AM Pacific time',
+      'every day at 3:00\u00a0AM Pacific time',
     );
     await captureForDesignReview(page, {
       route: '/workflows/:workflow/run',

@@ -5,7 +5,7 @@
 <script lang="ts">
   import { BROWSER as browser } from 'esm-env';
   import { onDestroy, untrack } from 'svelte';
-  import { devWarn } from '../../utilities/dev-warn.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
   import type { Ctx } from '@milkdown/kit/ctx';
   import {
     type ActiveBlockType,
@@ -31,7 +31,7 @@
   } from '../../editor/component-runtime.ts';
 
   import './prosemirror.css';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { Textarea } from '@lostgradient/cinder';
   import EditorSkeleton from './editor-skeleton.svelte';
   import MarkdownEditorModeControl from './markdown-editor-mode-control.svelte';

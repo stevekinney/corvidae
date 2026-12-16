@@ -35,7 +35,7 @@
     RotateCcw,
     TriangleAlert,
   } from '@lostgradient/cinder';
-  import { classNames } from '../../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { DEFAULT_CHAT_LABELS } from '../chat-labels.ts';
   import { attachmentGlyph, canRetry, splitFileName, uploadPercent } from './attachment-tile.ts';
   import { fitFileName } from './fit-file-name.ts';

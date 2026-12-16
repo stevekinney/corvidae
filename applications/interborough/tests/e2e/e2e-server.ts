@@ -30,7 +30,7 @@ import {
   LongPollWorker,
   RemoteWorker,
 } from '@lostgradient/weft';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -83,6 +83,7 @@ import {
   isBindCollision,
 } from './e2e-constants.ts';
 
+import { withDeterministicRunIds } from './deterministic-run-ids.ts';
 import { createEchoAgents } from './echo-agent.ts';
 import {
   createFailingAgents,
@@ -158,7 +159,14 @@ process.on('SIGTERM', handleStartupSignal);
 // `shutDown` once startup is complete, stops every host and removes the scratch directory.
 exitWhenOrphaned();
 
-const scratch = await mkdtemp(join(tmpdir(), 'interborough-e2e-'));
+// The directory's name reaches the page (Health, Workers and Settings show the database path), so a
+// random `mkdtemp` suffix made two captures of one revision differ (COR-3148). It is named by the
+// host's port instead: each Playwright worker's host has its own port (`INTERBOROUGH_E2E_PORT`,
+// nine apart), so no two workers share a directory, and a directory a killed run left behind is
+// cleared before this run writes into it.
+const scratch = join(tmpdir(), `interborough-e2e-${String(E2E_PORT)}`);
+await rm(scratch, { recursive: true, force: true });
+await mkdir(scratch, { recursive: true });
 const preparedBuild = processEnvironment()['INTERBOROUGH_E2E_BUILD_DIRECTORY'] || undefined;
 const buildDirectory = preparedBuild ?? join(scratch, 'build');
 if (preparedBuild === undefined) {
@@ -477,7 +485,7 @@ chatProofBureau = host.bureau;
 // for, and the specs read both as soon as the server says it is listening.
 await host.bureau.plugins.ready();
 
-await seed(engine);
+await seed(withDeterministicRunIds(engine));
 
 // Second, deliberately incompatible installed-but-inactive revision of
 // `order-processing` (WFT-115) — `07-activate-workflow-revision.spec.ts`

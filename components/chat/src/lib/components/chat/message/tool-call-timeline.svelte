@@ -34,7 +34,7 @@
     type MarkdownNodeOverride,
     type TimelineEntry,
   } from '@lostgradient/cinder';
-  import { stringify } from '../../../utilities/stringify.ts';
+  import { stringify } from '@lostgradient/foundation/utilities/stringify.ts';
   import { toolResultText } from '../../../utilities/tool-result-text.ts';
   import type { ToolCallPair } from '../conversation-model.ts';
   import type { ToolCallPresentation } from '../utilities/types.ts';

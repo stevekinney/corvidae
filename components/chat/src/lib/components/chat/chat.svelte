@@ -8,7 +8,7 @@
   import { setCodeHighlighterContext } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
   import { defaultCodeHighlighter } from '#default-code-highlighter';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import ChatImplementation from './container/chat.svelte';
   import type { ChatAnnounceLevel, ChatProps } from './chat.types.ts';
   import { CURRENT_SCHEMA_VERSION } from './schema-version.ts';
