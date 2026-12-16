@@ -105,39 +105,11 @@
     "subject": "div.cinder-segmented-control[size=sm] and button.cinder-collapsible__trigger"
   },
   {
-    "route": "/chats",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "inset-uneven",
-    "subject": "article.cinder-approval-card"
-  },
-  {
-    "route": "/chats/:chat",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "inset-uneven",
-    "subject": "article.cinder-approval-card"
-  },
-  {
-    "route": "/chats/:chat",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "inset-uneven",
-    "subject": "article.cinder-approval-card"
-  },
-  {
     "route": "/chats/:chat",
     "width": 1280,
     "pointer": "fine",
     "rule": "control-height-mismatch",
     "subject": "div.cinder-segmented-control[size=sm] and button.cinder-collapsible__trigger"
-  },
-  {
-    "route": "/chats/:chat",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "inset-uneven",
-    "subject": "article.cinder-approval-card"
   },
   {
     "route": "/goals/:goal",
