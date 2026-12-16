@@ -70,7 +70,7 @@ describe('the bold-capable font reaches only the screenshot tests (COR-3198)', (
     const replacing = readdirSync(directory)
       .filter((name) => name.endsWith('.ts'))
       .filter((name) =>
-        /\btest\.use\(\s*\{[^}]*\blaunchOptions\b/s.test(
+        /\btest\.use\(\s*\{(?:[^{}]|\{[^{}]*\})*\blaunchOptions\b/.test(
           readFileSync(join(directory, name), 'utf8'),
         ),
       );
