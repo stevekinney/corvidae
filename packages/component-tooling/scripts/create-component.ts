@@ -134,7 +134,7 @@ export function renderMeta(context: CreationContext): string {
  */
 export function renderSvelte(context: CreationContext): string {
   const { name, pascalName } = context;
-  const utilitiesImport = '../../utilities/class-names.ts';
+  const utilitiesImport = '@lostgradient/foundation/utilities/class-names.ts';
   return `<script lang="ts" module>
   export type { ${pascalName}Props } from './${name}.types.ts';
 </script>

@@ -17,7 +17,10 @@ const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
 const packageJsonPath = join(packageRoot, 'package.json');
 const virtualListRoot = join(packageRoot, 'src', 'components', 'virtual-list');
-const fixedVirtualWindowFile = join(packageRoot, 'src', 'utilities', 'fixed-virtual-window.ts');
+const foundationRoot = resolve(scriptDirectory, '../../../components/foundation');
+const fixedVirtualWindowFile = join(foundationRoot, 'src', 'utilities', 'fixed-virtual-window.ts');
+/** The foundation workspace's specifier prefix; its modules are part of the engine's graph. */
+const FOUNDATION_SPECIFIER_PREFIX = '@lostgradient/foundation/';
 const SELF_TEST_RELATIVE_PATH = join('_internal', 'dependency-free.slow.test.ts');
 
 function isRelativeSpecifier(specifier: string): boolean {
@@ -111,6 +114,21 @@ export function resolveRelativeSpecifier(
   return undefined;
 }
 
+/**
+ * Resolves a specifier the walk follows: a relative import, or a subpath of the foundation
+ * workspace the engine imports its shared utilities from (COR-2084). Returns `undefined` for
+ * neither or for one that names no file.
+ */
+function resolveFollowedSpecifier(
+  specifier: string,
+  importingFilePath: string,
+): string | undefined {
+  if (isRelativeSpecifier(specifier)) return resolveRelativeSpecifier(specifier, importingFilePath);
+  if (!specifier.startsWith(FOUNDATION_SPECIFIER_PREFIX)) return undefined;
+  const target = join(foundationRoot, 'src', specifier.slice(FOUNDATION_SPECIFIER_PREFIX.length));
+  return resolveRelativeSpecifier(target, importingFilePath);
+}
+
 const UNRESOLVED_RELATIVE_IMPORT_REASON =
   'this relative import does not resolve to a file on disk, so the dependency-free guard cannot ' +
   'verify what it would pull into the virtual-list engine';
@@ -190,8 +208,14 @@ export async function walkDependencyGraph(
       const lineStartOffsets = buildLineStartOffsets(content);
       const lines = content.split('\n');
       for (const parsed of collectAllSpecifiers(content, filePath)) {
-        if (!parsed.isLiteral || !isRelativeSpecifier(parsed.specifier)) continue;
-        const resolvedPath = resolveRelativeSpecifier(parsed.specifier, filePath);
+        if (!parsed.isLiteral) continue;
+        if (
+          !isRelativeSpecifier(parsed.specifier) &&
+          !parsed.specifier.startsWith(FOUNDATION_SPECIFIER_PREFIX)
+        ) {
+          continue;
+        }
+        const resolvedPath = resolveFollowedSpecifier(parsed.specifier, filePath);
         if (resolvedPath === undefined) {
           const lineNumber = lineNumberForOffset(lineStartOffsets, parsed.offset);
           violations.push({

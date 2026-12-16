@@ -220,6 +220,26 @@ describe('analyzeComponent — imported prop type aliases', () => {
     });
   });
 
+  it('reads an alias from the foundation workspace as source, as it did when it was a sibling', async () => {
+    const manifest = await analyzeComponent(componentPath('stack'));
+    const element = manifest.props.find((p) => p.name === 'as');
+
+    expect(element?.control).toEqual({ kind: 'unknown', rawType: 'NonVoidHTMLElementTagName' });
+  });
+
+  it('documents a foundation module by the package specifier the component source names', async () => {
+    const sortableManifest = await analyzeComponent(componentPath('sortable-list'));
+    const sortable = JSON.stringify(sortableManifest.props);
+    expect(sortable).toContain(
+      "import('@lostgradient/foundation/utilities/sortable-controller.types.ts').SortableReorderChange",
+    );
+    const guidanceManifest = await analyzeComponent(componentPath('guidance-region'));
+    const guidance = JSON.stringify(guidanceManifest.props);
+    expect(guidance).toContain(
+      'import(\\"components/foundation/src/_internal/guidance-context\\").GuidanceClaim',
+    );
+  });
+
   it('falls back to resolved type information for package-imported literal unions', async () => {
     const manifest = await analyzeComponent(componentPath('phone-input'));
     const country = manifest.props.find((p) => p.name === 'country');

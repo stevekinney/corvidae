@@ -1,9 +1,9 @@
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
+import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createRawSnippet } from 'svelte';
-import { CONTROL_SIZE_NAMES } from '../../_internal/control-size-names.ts';
 import type { ButtonVariant } from './button.types.ts';
 setupHappyDom();
 const { cleanup, render } = await import('@testing-library/svelte');

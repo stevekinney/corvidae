@@ -13,7 +13,7 @@
 
   import Button from '../button/button.svelte';
   import DisclosureTrigger from '../disclosure-trigger/disclosure-trigger.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { ErrorStateProps } from './error-state.types.ts';
 
   let {

@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const rootDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '../../../components/core');
 const sourceDirectory = join(rootDirectory, 'src');
+/** The foundation workspace's `src/components`, where the shared components moved (COR-2084). */
+const foundationSourceDirectory = join(rootDirectory, '..', 'foundation', 'src');
 const glob = new Glob('components/**/*.svelte');
 
 const booleanLiteralToken = String.raw`(?:"(?:true|false)"|'(?:true|false)'|\b(?:true|false)\b)`;
@@ -23,9 +25,11 @@ export function findBooleanAttributeViolations(source: string, filePath: string)
 async function main() {
   const violations: string[] = [];
 
-  for await (const path of glob.scan({ cwd: sourceDirectory, absolute: true })) {
-    const source = await readFile(path, 'utf8');
-    violations.push(...findBooleanAttributeViolations(source, relative(rootDirectory, path)));
+  for (const directory of [sourceDirectory, foundationSourceDirectory]) {
+    for await (const path of glob.scan({ cwd: directory, absolute: true })) {
+      const source = await readFile(path, 'utf8');
+      violations.push(...findBooleanAttributeViolations(source, relative(rootDirectory, path)));
+    }
   }
 
   if (violations.length > 0) {

@@ -10,6 +10,7 @@ import chatManifest from '../components/chat/package.json';
 import cinderManifest from '../components/core/package.json';
 import { ensureCinderGenerated } from '../components/core/scripts/ensure-cinder-generated.ts';
 import editorManifest from '../components/editor/package.json';
+import foundationManifest from '../components/foundation/package.json';
 import tokensManifest from '../components/tokens/package.json';
 import repositoryManifest from '../package.json';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
@@ -267,9 +268,9 @@ const publicDependencies = new Map([
   ['conversationalist', conversationalistVersion],
 ]);
 const dependencies = new Map<string, string>();
-// Cinder vendors the tokens workspace's sources into its own `src`, so it publishes the
-// workspace's runtime dependencies in place of the workspace.
-const vendoredWorkspaces = isCinder ? [tokensManifest] : [];
+// Cinder vendors the tokens and foundation workspaces' sources into its own `src`, so it publishes
+// their runtime dependencies in place of the workspaces.
+const vendoredWorkspaces = isCinder ? [tokensManifest, foundationManifest] : [];
 const vendoredNames = new Set(vendoredWorkspaces.map((manifest) => manifest.name));
 const releasedDependencies = [
   ...Object.entries(sourceManifest.dependencies),
@@ -298,9 +299,32 @@ if (!isCinder) {
 
 const cinderWorkspace = join(repositoryRoot, 'components/core');
 const tokensWorkspace = join(repositoryRoot, 'components/tokens');
+const foundationWorkspace = join(repositoryRoot, 'components/foundation');
+// The private workspaces Cinder vendors, in the order they are staged. A workspace's root barrel is
+// never vendored (Cinder keeps its own), so its bare specifier names the module it would mean, or
+// nothing, and a release that imports one fails instead of publishing a wrong barrel.
+const vendoredSources = [
+  {
+    manifest: tokensManifest,
+    directory: tokensWorkspace,
+    exports: { ...tokensManifest.exports, '.': './src/tokens/runtime/index.ts' } as Record<
+      string,
+      string
+    >,
+  },
+  {
+    manifest: foundationManifest,
+    directory: foundationWorkspace,
+    exports: Object.fromEntries(
+      Object.entries(foundationManifest.exports).filter(([subpath]) => subpath !== '.'),
+    ),
+  },
+];
 await ensureCinderGenerated({ stdout: 2 });
 await $`bun run types 1>&2`.cwd(cinderWorkspace);
-if (isCinder) await $`bun run types 1>&2`.cwd(tokensWorkspace);
+if (isCinder) {
+  for (const { directory } of vendoredSources) await $`bun run types 1>&2`.cwd(directory);
+}
 if (!isCinder) {
   await $`bun run metadata 1>&2`.cwd(workspaceRoot);
   await $`bun run types 1>&2`.cwd(workspaceRoot);
@@ -329,7 +353,7 @@ const scratch = await mkdtemp(join(tmpdir(), `corvidae-${name}-release-`));
 try {
   const stage = join(scratch, 'package');
   await mkdir(stage);
-  // Cinder builds from the staged tree, where the tokens workspace's sources sit beside its own, so
+  // Cinder builds from the staged tree, where the vendored workspaces' sources sit beside its own, so
   // the stage resolves the build's third-party imports through the workspace's `node_modules`.
   const sourceRoot = isCinder ? stage : workspaceRoot;
   if (isCinder) await symlink(join(workspaceRoot, 'node_modules'), join(scratch, 'node_modules'));
@@ -340,29 +364,31 @@ try {
     });
   }
   if (isCinder) {
-    // The tokens workspace is private, so its sources and declarations are published as Cinder's
-    // own, under the paths they had before the workspace was split out.
-    // The tokens workspace's own root barrel only re-exports its runtime; Cinder keeps its own.
+    // The tokens and foundation workspaces are private, so their sources and declarations are
+    // published as Cinder's own, under the paths they had before the workspaces were split out.
+    // A workspace's own root barrel is not Cinder's; Cinder keeps its own.
     const barrels = ['src/index.ts', '.types/src/index.d.ts'];
-    const vendored = ['src', '.types'].flatMap((directory) =>
-      [...new Bun.Glob('**/*').scanSync({ cwd: join(tokensWorkspace, directory), dot: true })]
-        .map((member) => `${directory}/${member}`)
-        .filter((path) => !testOnly.test(path) && statSync(join(tokensWorkspace, path)).isFile()),
-    );
-    const collisions = vendoredCollisions(
-      vendored,
-      (path) => existsSync(join(stage, path)),
-      barrels,
-    );
-    if (collisions.length > 0) {
-      throw new Error(
-        `The tokens workspace would overwrite Cinder files:\n${collisions.join('\n')}`,
+    for (const { manifest, directory } of vendoredSources) {
+      const vendored = ['src', '.types'].flatMap((subdirectory) =>
+        [...new Bun.Glob('**/*').scanSync({ cwd: join(directory, subdirectory), dot: true })]
+          .map((member) => `${subdirectory}/${member}`)
+          .filter((path) => !testOnly.test(path) && statSync(join(directory, path)).isFile()),
       );
-    }
-    for (const path of vendored) {
-      if (barrels.includes(path)) continue;
-      await mkdir(dirname(join(stage, path)), { recursive: true });
-      await copyFile(join(tokensWorkspace, path), join(stage, path));
+      const collisions = vendoredCollisions(
+        vendored,
+        (path) => existsSync(join(stage, path)),
+        barrels,
+      );
+      if (collisions.length > 0) {
+        throw new Error(
+          `The ${manifest.name} workspace would overwrite Cinder files:\n${collisions.join('\n')}`,
+        );
+      }
+      for (const path of vendored) {
+        if (barrels.includes(path)) continue;
+        await mkdir(dirname(join(stage, path)), { recursive: true });
+        await copyFile(join(directory, path), join(stage, path));
+      }
     }
     for (const path of new Bun.Glob('{src,.types}/**/*.{ts,svelte,css}').scanSync({
       cwd: stage,
@@ -370,14 +396,16 @@ try {
     })) {
       const file = join(stage, path);
       const source = await Bun.file(file).text();
-      const text = rewriteWorkspaceSpecifiers({
-        text: source,
-        file,
-        packageName: tokensManifest.name,
-        // The workspace's root barrel is not vendored; its bare specifier means its runtime.
-        exports: { ...tokensManifest.exports, '.': './src/tokens/runtime/index.ts' },
-        targetRoot: join(stage, path.startsWith('.types/') ? '.types/src' : 'src'),
-      });
+      let text = source;
+      for (const { manifest, exports } of vendoredSources) {
+        text = rewriteWorkspaceSpecifiers({
+          text,
+          file,
+          packageName: manifest.name,
+          exports,
+          targetRoot: join(stage, path.startsWith('.types/') ? '.types/src' : 'src'),
+        });
+      }
       if (text !== source) await Bun.write(file, text);
     }
   }

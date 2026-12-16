@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { cinderSource } from './cinder-source.test-support.ts';
 import { loweredRtlSelectors } from './rtl-lowering.test-support.ts';
 
 test('the selector check distinguishes nested language switches from other selectors', () => {
@@ -20,7 +21,7 @@ test('Bun preserves direction without a language switch in the full Cinder style
   const outdir = await mkdtemp(join(tmpdir(), 'cinder-rtl-css-'));
   try {
     const build = await Bun.build({
-      entrypoints: [join(import.meta.dir, 'all.css')],
+      entrypoints: [cinderSource('styles/all.css')],
       outdir,
     });
     expect(build.success).toBe(true);

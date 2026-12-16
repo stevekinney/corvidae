@@ -18,8 +18,11 @@ import { isMetadataExport, sourceExportViolations } from './workspace-exports';
 
 const root = join(import.meta.dir, '..');
 const componentLibraries = ['core', 'chat', 'editor', 'terminal'];
-/** `tokens` lives in `components/` but holds no Svelte, so it keeps the plain library export contract. */
-const componentDirectoryLibraries = [...componentLibraries, 'tokens'];
+/**
+ * `tokens` and `foundation` live in `components/` but are source workspaces rather than component
+ * libraries, so they keep the plain library export contract.
+ */
+const componentDirectoryLibraries = [...componentLibraries, 'tokens', 'foundation'];
 const verificationLibraries = ['testing', 'evaluation', 'workerd'];
 /**
  * The private host of the root browser fixtures. It has no README or `scripts` field of its own:
@@ -68,6 +71,7 @@ const libraries = [
   'weft',
   'core',
   'tokens',
+  'foundation',
   'chat',
   'editor',
   'markdown',
@@ -106,6 +110,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/cinder',
   '@lostgradient/cinder-mcp',
   '@lostgradient/tokens',
+  '@lostgradient/foundation',
   '@lostgradient/chat',
   '@lostgradient/editor',
   '@lostgradient/markdown',
@@ -670,7 +675,11 @@ describe('internal workspace architecture', () => {
           // A generated stylesheet or JSON file can be absent in a fresh checkout.
           (path) =>
             existsSync(join(root, directory, path)) || TOKENS_GENERATED_OUTPUTS.includes(path),
-          { declarations: isComponentLibrary, assets: library === 'tokens' || library === 'core' },
+          {
+            declarations: isComponentLibrary,
+            assets: ['tokens', 'core', 'foundation'].includes(library),
+            patterns: library === 'foundation',
+          },
         ),
         `${library} exports`,
       ).toEqual([]);

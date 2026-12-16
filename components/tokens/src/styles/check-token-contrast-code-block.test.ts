@@ -15,7 +15,7 @@ import {
   wcagLuminance,
 } from '../tokens/runtime/contrast/index.ts';
 import * as values from './check-token-contrast-test-values.ts';
-import { cinderSource } from './cinder-source.test-support.ts';
+import { cinderSource, foundationSource } from './cinder-source.test-support.ts';
 
 const { readOklchToken, surfaceInset } = values;
 
@@ -252,7 +252,7 @@ describe('dark json-highlight and line notes on the code block (row 07s, COR-201
   });
 
   it('json-highlight.css colors its tokens only with those roles', () => {
-    const css = readFileSync(cinderSource('styles/components/json-highlight.css'), 'utf8');
+    const css = readFileSync(foundationSource('styles/components/json-highlight.css'), 'utf8');
     const roles = new Set(
       [...css.matchAll(/color:\s*var\((--cinder-[a-z-]+)\)/g)].map((m) => m[1]),
     );

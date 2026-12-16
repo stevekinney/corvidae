@@ -119,7 +119,9 @@ function createCompoundSource(
     return `${property}={item.element.${read}}`;
   });
   const observed = Object.values(attributes).map(({ attribute }) => attribute);
-  const foundation = inlineImports(resolve(source, 'styles/foundation.css'));
+  const foundation = inlineImports(
+    Bun.resolveSync('@lostgradient/foundation/foundation.css', source),
+  );
   const stylesheet = `@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.foundation {
 ${foundation}

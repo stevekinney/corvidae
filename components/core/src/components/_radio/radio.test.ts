@@ -62,7 +62,7 @@ describe('Radio', () => {
       new URL('../radio-group/radio-group.css', import.meta.url),
     ).text();
     const sharedErrorCss = await Bun.file(
-      new URL('../../styles/components/_form-field-error.css', import.meta.url),
+      new URL(import.meta.resolve('@lostgradient/foundation/components/_form-field-error.css')),
     ).text();
     const removeStyles = injectStrippedStyles(radioCss, radioGroupCss, sharedErrorCss);
     try {

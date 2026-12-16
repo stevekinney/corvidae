@@ -84,8 +84,8 @@ describe('Select', () => {
     };
     // The cascade a coarse pointer sees: the tokens, the foundation, then the coarse block.
     collect(new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')), false);
-    collect(new URL('../../styles/foundation.css', import.meta.url), false);
-    collect(new URL('../../styles/foundation.css', import.meta.url), true);
+    collect(new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')), false);
+    collect(new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')), true);
 
     const resolve = (value: string): string =>
       value.replace(/var\((--[\w-]+)\)/g, (_match, name: string) => {

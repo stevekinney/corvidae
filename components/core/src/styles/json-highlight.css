@@ -6,4 +6,4 @@
  * for consumers that do not render JSON-highlighted values.
  */
 
-@import './components/json-highlight.css';
+@import '@lostgradient/foundation/components/json-highlight.css';

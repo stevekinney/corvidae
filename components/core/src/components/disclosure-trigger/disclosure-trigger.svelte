@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { DisclosureTriggerProps } from './disclosure-trigger.types.ts';
 
   let { open, controls, children, class: className, ...rest }: DisclosureTriggerProps = $props();

@@ -29,9 +29,9 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { ArrowDown, ArrowUp } from '../icons/index.ts';
+  import { ArrowDown, ArrowUp } from '@lostgradient/foundation/components/icons/index.ts';
   import { onDestroy, tick } from 'svelte';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Alert from '../alert/alert.svelte';
   import Button from '../button/button.svelte';
   import Checkbox from '../checkbox/checkbox.svelte';

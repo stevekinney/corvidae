@@ -190,3 +190,39 @@ test('a library that exports data accepts stylesheet and JSON subpaths only when
     ),
   ).toEqual(['"./sets/*" must name its asset target with the same wildcard']);
 });
+
+test('a library that exports directories of source accepts a wildcard subpath only when it opts in, and checks the directory', () => {
+  const directories = new Set([...existing, 'src/utilities', 'src/components']);
+  const directoryExists = (path: string): boolean => directories.has(path);
+  const exports = {
+    '.': './src/index.ts',
+    './utilities/*': './src/utilities/*',
+    './components/*.svelte': './src/components/*.svelte',
+  };
+  expect(sourceExportViolations(exports, directoryExists, { patterns: true })).toEqual([]);
+  expect(sourceExportViolations(exports, directoryExists)).toEqual([
+    '"./utilities/*" is not a plain subpath export',
+    '"./components/*.svelte" is not a plain subpath export',
+  ]);
+  expect(
+    sourceExportViolations(
+      { '.': './src/index.ts', './missing/*': './src/missing/*' },
+      directoryExists,
+      { patterns: true },
+    ),
+  ).toEqual(['"./missing/*" points at a directory that does not exist']);
+  expect(
+    sourceExportViolations(
+      { '.': './src/index.ts', './utilities/*': './src/utilities/*.ts' },
+      directoryExists,
+      { patterns: true },
+    ),
+  ).toEqual(['"./utilities/*" must name its source directory with the same wildcard and suffix']);
+  expect(
+    declaresImportSpecifier(
+      '@lostgradient/foundation/utilities/focus.ts',
+      '@lostgradient/foundation',
+      exports,
+    ),
+  ).toBe(true);
+});

@@ -16,7 +16,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'postcss';
 
-const sourceDirectory = fileURLToPath(new URL('..', import.meta.url));
+import { cinderSource } from './cinder-source.test-support.ts';
+
+// Cinder's stylesheets are spread over this workspace and Cinder's own `src`.
+const sourceDirectories = [fileURLToPath(new URL('..', import.meta.url)), cinderSource()];
 
 type Allowed = { file: string; selector: string; reason: string };
 
@@ -51,11 +54,17 @@ function cssFiles(directory: string): string[] {
   });
 }
 
+/** Every stylesheet of Cinder, with its path from the `src` directory that holds it. */
+function sourceStylesheets(): { path: string; file: string }[] {
+  return sourceDirectories.flatMap((directory) =>
+    cssFiles(directory).map((path) => ({ path, file: relative(directory, path) })),
+  );
+}
+
 /** Every `file | selector` whose rule sets `text-transform: uppercase`. */
 function uppercaseRules(): string[] {
   const found: string[] = [];
-  for (const path of cssFiles(sourceDirectory)) {
-    const file = relative(sourceDirectory, path);
+  for (const { path, file } of sourceStylesheets()) {
     parse(readFileSync(path, 'utf8')).walkRules((rule) => {
       rule.walkDecls('text-transform', (declaration) => {
         if (declaration.value.trim() === 'uppercase') {
@@ -99,12 +108,12 @@ describe('section labels are sentence case', () => {
       '.cinder-pricing-card__name',
     ];
     const spaced: string[] = [];
-    for (const path of cssFiles(sourceDirectory)) {
+    for (const { path, file } of sourceStylesheets()) {
       parse(readFileSync(path, 'utf8')).walkRules((rule) => {
         if (!rule.selectors.some((selector) => labelSelectors.includes(selector.trim()))) return;
         rule.walkDecls('letter-spacing', (declaration) => {
           if (declaration.value.trim() !== '0') {
-            spaced.push(`${relative(sourceDirectory, path)} | ${rule.selector}`);
+            spaced.push(`${file} | ${rule.selector}`);
           }
         });
       });

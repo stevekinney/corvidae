@@ -7,7 +7,7 @@
 
 import { createContext } from 'svelte';
 
-import { optionalContext } from '../../_internal/optional-context.ts';
+import { optionalContext } from '@lostgradient/foundation/_internal/optional-context.ts';
 
 const [getTableContainerProvidedStrict, setTableContainerProvidedRaw] = createContext<true>();
 

@@ -54,6 +54,8 @@ import ts from 'typescript';
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
 const srcRoot = resolve(packageRoot, 'src');
+/** The foundation workspace's tests run under the same preload (COR-2084). */
+const foundationSrcRoot = resolve(packageRoot, '..', 'foundation', 'src');
 const repoRoot = resolve(srcRoot, '..', '..', '..');
 
 const preloadPath = resolve(packageRoot, '../../packages/component-tooling/scripts/preload.ts');
@@ -254,14 +256,16 @@ async function scan(): Promise<Violation[]> {
   const violations: Violation[] = [];
   const glob = new Glob('**/*.test.ts');
 
-  for await (const relativePath of glob.scan({ cwd: srcRoot })) {
-    const absolutePath = resolve(srcRoot, relativePath);
-    const source = await Bun.file(absolutePath).text();
-    const sourceFile = parse(source, absolutePath);
-    const filePath = relative(repoRoot, absolutePath);
+  for (const root of [srcRoot, foundationSrcRoot]) {
+    for await (const relativePath of glob.scan({ cwd: root })) {
+      const absolutePath = resolve(root, relativePath);
+      const source = await Bun.file(absolutePath).text();
+      const sourceFile = parse(source, absolutePath);
+      const filePath = relative(repoRoot, absolutePath);
 
-    const overrideReason = findGlobalOverrideViolation(sourceFile);
-    if (overrideReason) violations.push({ filePath, reason: overrideReason });
+      const overrideReason = findGlobalOverrideViolation(sourceFile);
+      if (overrideReason) violations.push({ filePath, reason: overrideReason });
+    }
   }
 
   const globalCleanupReason = await findGlobalCleanupRegistrationViolation();

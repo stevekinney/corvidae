@@ -1315,7 +1315,10 @@ describe('SegmentedControl — the selected segment is a raised surface pill', (
 // side padding. It is drawn at a Button's painted height and reaches 44px through a hit area.
 describe('SegmentedControl — on a coarse pointer', () => {
   const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
-  const foundation = readFileSync(new URL('../../styles/foundation.css', import.meta.url), 'utf8');
+  const foundation = readFileSync(
+    new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')),
+    'utf8',
+  );
   const tokens = readFileSync(
     new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),
     'utf8',
