@@ -68,7 +68,7 @@
   }
 
   .cinder-keyboard-shortcuts__separator {
-    font-size: var(--cinder-text-xs);
+    font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
     line-height: 1;
     user-select: none;

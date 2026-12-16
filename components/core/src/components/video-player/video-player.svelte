@@ -208,6 +208,29 @@
     aria-label={label}
     {...player.handlers}
   ></video>
+  {#if player.unavailable}
+    <!-- A source that cannot play leaves the element with no picture, so the same-sized frame says
+         so in words, with the player's label, instead of an empty grey box and a small word under
+         it. The element stays in the document (hidden by the stylesheet) so its error state and
+         accessible name are unchanged. -->
+    <p class="cinder-video-player__unavailable">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="cinder-video-player__unavailable-icon"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+      </svg>
+      <span>{label} can't be played. Its source is blocked or failed to load.</span>
+    </p>
+  {/if}
   <MediaControls
     class="cinder-video-player__controls"
     layout="expanded"

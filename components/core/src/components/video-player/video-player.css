@@ -11,8 +11,42 @@
     display: block;
     inline-size: 100%;
     max-inline-size: 100%;
+    /* A long, wide video fills its container's width but never its whole screen: the height stops
+       at 36rem and the picture sits centred in the frame (object-fit: contain), so the controls
+       and what follows stay near the fold. Full screen lifts the cap below. */
+    max-block-size: 36rem;
+    object-fit: contain;
     border-radius: var(--cinder-radius-md);
     background-color: var(--cinder-surface-inset);
+  }
+
+  /* An unavailable source swaps the empty picture for a frame of the same shape that says why. */
+  .cinder-video-player[data-cinder-unavailable] .cinder-video-player__media {
+    display: none;
+  }
+
+  .cinder-video-player__unavailable {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cinder-space-2);
+    aspect-ratio: 16 / 9;
+    max-block-size: 36rem;
+    margin: 0;
+    padding: var(--cinder-space-4);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-md);
+    background-color: var(--cinder-surface-inset);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    text-align: center;
+  }
+
+  .cinder-video-player__unavailable-icon {
+    inline-size: var(--cinder-space-6);
+    block-size: var(--cinder-space-6);
+    flex-shrink: 0;
   }
 
   .cinder-video-player__controls {
@@ -274,6 +308,7 @@
 
   .cinder-video-player:fullscreen .cinder-video-player__media {
     block-size: 100%;
+    max-block-size: none;
     object-fit: contain;
   }
 }

@@ -76,6 +76,22 @@
       --_cinder-disclosure-hit-target: var(--cinder-touch-target-min);
     }
   }
+  /* The trigger answers a pointer: hover underlines the words and takes the chevron from muted to
+     the text colour, and a press mutes the whole control for as long as it is held. Hover is
+     wrapped so a touch tap does not leave it stuck on. */
+  @media (hover: hover) {
+    .cinder-disclosure-trigger:hover .cinder-disclosure-trigger__label {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+
+    .cinder-disclosure-trigger:hover .cinder-disclosure-trigger__chevron {
+      color: var(--cinder-text-default);
+    }
+  }
+  .cinder-disclosure-trigger:active {
+    color: var(--cinder-text-muted);
+  }
   .cinder-disclosure-trigger:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);

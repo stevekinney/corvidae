@@ -6,6 +6,67 @@
     overflow: hidden;
     max-width: 100%;
     background-color: var(--cinder-surface-inset);
+    /* A frame whose dark end is near the page colour (a dark theme on an inset page) would
+       dissolve into it. The edge is drawn over the picture, inside the box, so it never changes
+       the frame's size. */
+    outline: var(--cinder-border-width) solid var(--cinder-border-muted);
+    outline-offset: calc(-1 * var(--cinder-border-width));
+  }
+
+  /* The play mark: a centred inverse chip, so it reads on a bright or a dark frame in either theme.
+     It takes no pointer, so a card's own link or a hover preview keeps the press. */
+  .cinder-video-thumbnail__play {
+    position: absolute;
+    /* Centred both ways by auto margins, which hold in either direction. */
+    inset: 0;
+    margin: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--cinder-space-10);
+    block-size: var(--cinder-space-10);
+    border-radius: var(--cinder-radius-full);
+    background-color: var(--cinder-surface-inverse);
+    color: var(--cinder-text-inverse);
+    pointer-events: none;
+  }
+
+  .cinder-video-thumbnail__play > svg {
+    inline-size: var(--cinder-space-5);
+    block-size: var(--cinder-space-5);
+    /* The triangle's centre of mass sits left of its box; nudge it so it looks centred. */
+    translate: 8% 0;
+  }
+
+  /* A preview that is playing shows the picture, not the mark. */
+  .cinder-video-thumbnail__play[data-cinder-playing] {
+    display: none;
+  }
+
+  .cinder-video-thumbnail__duration {
+    position: absolute;
+    inset-block-end: var(--cinder-space-2);
+    /* End-aligned in either direction: an auto start margin pushes the badge to the end. */
+    inset-inline: 0;
+    inline-size: fit-content;
+    margin-inline: auto var(--cinder-space-2);
+    padding: var(--cinder-space-0-5) var(--cinder-space-1-5);
+    border-radius: var(--cinder-radius-sm);
+    background-color: var(--cinder-surface-inverse);
+    color: var(--cinder-text-inverse);
+    font-size: var(--cinder-text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-video-thumbnail__play,
+    .cinder-video-thumbnail__duration {
+      background-color: Canvas;
+      color: CanvasText;
+      border: var(--cinder-border-width) solid CanvasText;
+    }
   }
 
   .cinder-video-thumbnail__media {

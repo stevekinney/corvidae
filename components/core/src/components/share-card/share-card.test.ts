@@ -83,8 +83,18 @@ describe('ShareCard', () => {
     const { getByRole } = render(ShareCard, {
       value: 'https://example.com',
       actions: [
-        { key: 'copy-text', label: 'Copy text', copyValue: 'My text' },
-        { key: 'copy-link', label: 'Copy link', copyValue: 'https://example.com' },
+        {
+          key: 'copy-text',
+          label: 'Copy text',
+          copyValue: 'My text',
+          icon: markupSnippet('<span data-text></span>'),
+        },
+        {
+          key: 'copy-link',
+          label: 'Copy link',
+          copyValue: 'https://example.com',
+          icon: markupSnippet('<span data-link></span>'),
+        },
       ],
     });
     expect(getByRole('button', { name: /Copy text/i })).not.toBeNull();

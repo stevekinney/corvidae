@@ -49,6 +49,10 @@
   // the actions render OUTSIDE the field instead, as a normal full-width
   // sibling row (the pre-existing layout this redesign started from).
   const hasLabelSnippetAction = $derived(!!actions?.some((action) => !!action.labelSnippet));
+  // Two or more explicit actions also leave the field. Inside the trailing addon they take room
+  // the value needs, so the link ended in an ellipsis that hid its distinguishing tail; below the
+  // field the value keeps the whole row and the actions sit in a row of their own.
+  const actionsBelowField = $derived(hasLabelSnippetAction || (actions?.length ?? 0) > 1);
 
   // The value field's addon, typed against the `InputProps` leading/trailing
   // union so it can be spread onto ONE `<Input>` (see the template comment).
@@ -58,7 +62,7 @@
     | { trailing: Snippet; trailingInteractive: true }
     | { trailing?: never; trailingInteractive?: never };
   function valueFieldAddon(row: Snippet): ValueFieldAddon {
-    return hasLabelSnippetAction ? {} : { trailing: row, trailingInteractive: true };
+    return actionsBelowField ? {} : { trailing: row, trailingInteractive: true };
   }
 
   // Track which action is in the "copied" state by its key.
@@ -230,6 +234,23 @@
     },
   ]);
   const resolvedActions = $derived(actions ?? defaultActions);
+
+  // Two icon-only copy actions that both draw the default Copy glyph look identical, and only a
+  // screen reader can tell them apart. A tooltip helps a pointer; a distinct `icon` fixes it.
+  $effect(() => {
+    const unlabelled = resolvedActions.filter(
+      (action) =>
+        !action.labelSnippet &&
+        !action.icon &&
+        action.key !== 'native-share' &&
+        !action.nativeShareEnabled,
+    );
+    if (unlabelled.length > 1) {
+      devWarn(
+        '[cinder/ShareCard] more than one icon-only action draws the default Copy icon, so the buttons look identical. Give each its own `icon` snippet (or a `labelSnippet`).',
+      );
+    }
+  });
 </script>
 
 <div {...rest} class={classNames('cinder-share-card', customClassName)}>
@@ -293,7 +314,7 @@
     onfocus={(event) => event.currentTarget.select()}
     {...valueFieldAddon(actionsRow)}
   />
-  {#if hasLabelSnippetAction}
+  {#if actionsBelowField}
     {@render actionsRow()}
   {/if}
 </div>
@@ -352,6 +373,7 @@
       void handleNativeShare();
     }}
     aria-label={action.label}
+    title={action.labelSnippet ? undefined : action.label}
   >
     <!-- Icon-only by default: `aria-label` above carries the accessible name,
          so no visible text is required. `action.labelSnippet`, when present,
@@ -394,6 +416,7 @@
       }
     }}
     aria-label={action.label}
+    title={action.labelSnippet ? undefined : action.label}
   >
     <!-- Icon-only by default: `aria-label` above carries the accessible name,
          so no visible text is required. `action.labelSnippet`, when present,
@@ -402,6 +425,8 @@
     <span class="cinder-share-card__action-icon" aria-hidden="true">
       {#if copiedKey === action.key}
         <Check class="cinder-share-card__icon" />
+      {:else if action.icon}
+        {@render action.icon()}
       {:else}
         <Copy class="cinder-share-card__icon" />
       {/if}

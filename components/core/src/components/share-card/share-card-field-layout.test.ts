@@ -184,3 +184,65 @@ describe('ShareCard Input composition', () => {
     expect(inputGroup?.contains(actions)).toBe(true);
   });
 });
+
+describe('ShareCard with more than one action', () => {
+  const value = 'https://reports.example.com/r/q4-revenue-2024';
+  const twoActions = [
+    { key: 'copy-link', label: 'Copy link', copyValue: value },
+    { key: 'copy-text', label: 'Copy title', copyValue: 'Q4 Revenue Report' },
+  ];
+
+  test('the actions leave the field so the value keeps the whole row', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = render(ShareCard, { value, actions: twoActions });
+    expect(container.querySelector('.cinder-input-group__trailing')).toBeNull();
+    const actions = container.querySelector('.cinder-share-card__actions');
+    expect(actions?.parentElement).toBe(container.querySelector('.cinder-share-card'));
+    warn.mockRestore();
+  });
+
+  test('a single explicit action stays inside the field', () => {
+    const { container } = render(ShareCard, { value, actions: [twoActions[0]!] });
+    expect(
+      container.querySelector('.cinder-input-group__trailing .cinder-share-card__actions'),
+    ).not.toBeNull();
+  });
+
+  test('an icon-only action names itself as a tooltip and a labelled one does not repeat itself', () => {
+    const { getByRole } = render(ShareCard, {
+      value,
+      actions: [
+        { key: 'a', label: 'Copy link', copyValue: value },
+        {
+          key: 'b',
+          label: 'Copy title',
+          labelSnippet: markupSnippet('<strong>Copy title</strong>'),
+          copyValue: 'x',
+        },
+      ],
+    });
+    expect(getByRole('button', { name: 'Copy link' }).getAttribute('title')).toBe('Copy link');
+    expect(getByRole('button', { name: 'Copy title' }).hasAttribute('title')).toBe(false);
+  });
+
+  test('two icon-only actions that share the default icon warn, and a distinct icon silences it', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    render(ShareCard, { value, actions: twoActions });
+    await Promise.resolve();
+    expect(warn.mock.calls.some((call) => String(call[0]).includes('identical'))).toBe(true);
+    warn.mockClear();
+    cleanup();
+    const icon = createRawSnippet(() => ({ render: () => '<span data-distinct></span>' }));
+    const { container } = render(ShareCard, {
+      value,
+      actions: [
+        { ...twoActions[0]!, icon },
+        { ...twoActions[1]!, icon },
+      ],
+    });
+    await Promise.resolve();
+    expect(warn.mock.calls.some((call) => String(call[0]).includes('identical'))).toBe(false);
+    expect(container.querySelectorAll('[data-distinct]').length).toBe(2);
+    warn.mockRestore();
+  });
+});

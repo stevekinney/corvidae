@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Command palette shortcuts reference';
   export const description =
-    'A grouped shortcut reference panel suitable for embedding in a modal or sheet.';
+    'A grouped shortcut reference panel suitable for embedding in a modal or sheet. "mod" draws the platform modifier (⌘ on a Mac, Ctrl elsewhere) and "left" draws an arrow, each with its spoken label derived.';
 </script>
 
 <script lang="ts">
@@ -15,17 +15,17 @@
       {
         label: 'General',
         shortcuts: [
-          { action: 'Open command palette', keys: ['Ctrl', 'K'], keysLabel: 'Control plus K' },
-          { action: 'Search', keys: ['Ctrl', 'F'], keysLabel: 'Control plus F' },
-          { action: 'Go back', keys: ['Alt', '←'], keysLabel: 'Alt plus Left arrow' },
+          { action: 'Open command palette', keys: ['mod', 'K'] },
+          { action: 'Search', keys: ['mod', 'F'] },
+          { action: 'Go back', keys: ['Alt', 'left'] },
         ],
       },
       {
         label: 'Editing',
         shortcuts: [
-          { action: 'Save', keys: ['Ctrl', 'S'], keysLabel: 'Control plus S' },
-          { action: 'Undo', keys: ['Ctrl', 'Z'], keysLabel: 'Control plus Z' },
-          { action: 'Redo', keys: ['Ctrl', 'Shift', 'Z'], keysLabel: 'Control plus Shift plus Z' },
+          { action: 'Save', keys: ['mod', 'S'] },
+          { action: 'Undo', keys: ['mod', 'Z'] },
+          { action: 'Redo', keys: ['mod', 'Shift', 'Z'] },
         ],
       },
     ]}

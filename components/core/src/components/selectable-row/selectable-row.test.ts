@@ -104,7 +104,7 @@ describe('SelectableRow', () => {
     expect(css).toMatch(
       /grid-template-areas:\s*'status title time'\s*'status description description'\s*'status meta meta';/,
     );
-    expect(css).toMatch(/@container cinder-selectable-row \(inline-size < 21rem\)/);
+    expect(css).toMatch(/@container cinder-selectable-row \(inline-size < 28rem\)/);
     expect(css).toMatch(/overflow-wrap:\s*normal;[\s\S]*word-break:\s*normal;/);
     expect(css).toContain('.cinder-selectable-row__meta:has(> [hidden]:only-child)');
     expect(css).toContain(

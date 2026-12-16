@@ -417,4 +417,14 @@
     border-bottom-left-radius: min(var(--cinder-button-radius), var(--cinder-radius-control));
     border-bottom-right-radius: min(var(--cinder-button-radius), var(--cinder-radius-control));
   }
+
+  /* A split button's dropdown trigger is a lone chevron beside a labelled action, so it is drawn
+   * at a readable size and full strength: the 0.75em, 65% caret a Dropdown draws beside its own
+   * label came out about 8px wide and faint on the tinted fill. 1rem is the icon size of a
+   * medium Button's label. */
+  .cinder-button-group .cinder-dropdown-trigger .cinder-dropdown-trigger__caret {
+    inline-size: 1rem;
+    block-size: 1rem;
+    opacity: 1;
+  }
 }

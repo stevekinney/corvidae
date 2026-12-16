@@ -378,3 +378,29 @@ describe('FloatingAction — dev-mode accessible-name warnings', () => {
     }
   });
 });
+
+describe('FloatingAction — edge and touch size', () => {
+  const css = readFileSync(new URL('./floating-action.css', import.meta.url), 'utf8');
+
+  test('the neutral variants draw a control border so the button has an edge off a same-colour page', () => {
+    expect(css).toMatch(
+      /\[data-cinder-variant='secondary'\]\s*\{[^}]*border-color:\s*var\(--cinder-border-control\)/,
+    );
+    expect(css).toMatch(
+      /\[data-cinder-variant='surface'\]\s*\{[^}]*border-color:\s*var\(--cinder-border-control\)/,
+    );
+    // The border box is the same for every variant, so a variant never changes the button's size.
+    expect(css).toMatch(
+      /\.cinder-floating-action\s*\{[^}]*border:\s*var\(--cinder-border-width\) solid transparent/,
+    );
+  });
+
+  test('the small size grows to the touch minimum on a coarse pointer', () => {
+    expect(css).toMatch(
+      /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-floating-action\[data-cinder-size='sm'\]\s*\{\s*block-size:\s*var\(--cinder-touch-target-min\)/,
+    );
+    expect(css).toMatch(
+      /@media \(any-pointer: coarse\)[\s\S]*\[data-cinder-shape='filled'\]\s*\{\s*inline-size:\s*var\(--cinder-touch-target-min\)/,
+    );
+  });
+});

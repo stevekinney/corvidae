@@ -6,8 +6,8 @@
     {
       "id": "command-palette",
       "title": "Command palette shortcuts reference",
-      "description": "A grouped shortcut reference panel suitable for embedding in a modal or sheet.",
-      "code": "<script lang=\"ts\">\n  import { KeyboardShortcuts } from '@lostgradient/cinder';\n</script>\n\n<div style=\"max-width: 28rem;\">\n  <KeyboardShortcuts\n    heading=\"Keyboard Shortcuts\"\n    groups={[\n      {\n        label: 'General',\n        shortcuts: [\n          { action: 'Open command palette', keys: ['Ctrl', 'K'], keysLabel: 'Control plus K' },\n          { action: 'Search', keys: ['Ctrl', 'F'], keysLabel: 'Control plus F' },\n          { action: 'Go back', keys: ['Alt', '←'], keysLabel: 'Alt plus Left arrow' },\n        ],\n      },\n      {\n        label: 'Editing',\n        shortcuts: [\n          { action: 'Save', keys: ['Ctrl', 'S'], keysLabel: 'Control plus S' },\n          { action: 'Undo', keys: ['Ctrl', 'Z'], keysLabel: 'Control plus Z' },\n          { action: 'Redo', keys: ['Ctrl', 'Shift', 'Z'], keysLabel: 'Control plus Shift plus Z' },\n        ],\n      },\n    ]}\n  />\n</div>\n"
+      "description": "A grouped shortcut reference panel suitable for embedding in a modal or sheet. \"mod\" draws the platform modifier (⌘ on a Mac, Ctrl elsewhere) and \"left\" draws an arrow, each with its spoken label derived.",
+      "code": "<script lang=\"ts\">\n  import { KeyboardShortcuts } from '@lostgradient/cinder';\n</script>\n\n<div style=\"max-width: 28rem;\">\n  <KeyboardShortcuts\n    heading=\"Keyboard Shortcuts\"\n    groups={[\n      {\n        label: 'General',\n        shortcuts: [\n          { action: 'Open command palette', keys: ['mod', 'K'] },\n          { action: 'Search', keys: ['mod', 'F'] },\n          { action: 'Go back', keys: ['Alt', 'left'] },\n        ],\n      },\n      {\n        label: 'Editing',\n        shortcuts: [\n          { action: 'Save', keys: ['mod', 'S'] },\n          { action: 'Undo', keys: ['mod', 'Z'] },\n          { action: 'Redo', keys: ['mod', 'Shift', 'Z'] },\n        ],\n      },\n    ]}\n  />\n</div>\n"
     }
   ]
 }

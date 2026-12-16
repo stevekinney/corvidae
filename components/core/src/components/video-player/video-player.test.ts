@@ -928,3 +928,30 @@ describe('VideoPlayer posterTime', () => {
     expect(positions).toEqual([0]);
   });
 });
+
+describe('VideoPlayer unavailable frame and size cap', () => {
+  test('an unavailable source says so inside a frame, with the label, instead of an empty box', () => {
+    const { container } = render(VideoPlayer, { src: 'data:text/html,unsupported', label: LABEL });
+    const notice = container.querySelector('.cinder-video-player__unavailable');
+    expect(notice?.textContent).toContain(`${LABEL} can't be played`);
+    expect(notice?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    // The element stays so its accessible name and error state are unchanged.
+    expect(mediaElement(container).getAttribute('aria-label')).toBe(LABEL);
+  });
+
+  test('a playable source draws no unavailable frame', () => {
+    const { container } = render(VideoPlayer, { src: 'https://example.com/clip', label: LABEL });
+    expect(container.querySelector('.cinder-video-player__unavailable')).toBeNull();
+  });
+
+  test('the picture is capped in height, the empty frame is hidden-element backed, and full screen lifts the cap', async () => {
+    const css = await Bun.file(new URL('./video-player.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-video-player__media \{[^}]*max-block-size: 36rem;/u);
+    expect(css).toMatch(
+      /\.cinder-video-player\[data-cinder-unavailable\] \.cinder-video-player__media \{[^}]*display: none;/u,
+    );
+    expect(css).toMatch(
+      /\.cinder-video-player:fullscreen \.cinder-video-player__media \{[^}]*max-block-size: none;/u,
+    );
+  });
+});

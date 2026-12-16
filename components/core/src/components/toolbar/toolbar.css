@@ -14,9 +14,16 @@
     flex-wrap: wrap;
   }
 
+  /* A vertical toolbar is as wide as its widest control, not its container: three short tools
+     stretched across 1230px read as wide form rows. Its items still stretch to that one width so
+     the column lines up. Only the horizontal toolbar needs the inline-size container (its wrap
+     rule below), and a size container has no intrinsic width to shrink to, so vertical drops it. */
   .cinder-toolbar[data-cinder-orientation='vertical'] {
     flex-direction: column;
     align-items: stretch;
+    container-type: normal;
+    inline-size: fit-content;
+    max-inline-size: 100%;
   }
 
   .cinder-toolbar__group {
@@ -60,6 +67,14 @@
 
     .cinder-toolbar[data-cinder-orientation='horizontal'] .cinder-toolbar__group {
       flex-wrap: wrap;
+    }
+
+    /* When the trailing group wraps under the first it starts at the inline start with it, not
+       alone at the far edge under nothing. */
+    .cinder-toolbar[data-cinder-orientation='horizontal']
+      > .cinder-toolbar__spacer
+      + .cinder-toolbar__group {
+      margin-inline-start: 0;
     }
   }
 }
