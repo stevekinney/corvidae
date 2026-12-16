@@ -13,9 +13,11 @@
     max-inline-size: 100%;
     min-inline-size: 0;
     padding: var(--cinder-space-1) var(--cinder-space-3);
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    /* The pill is told apart by its tone, not an edge. The border stays, transparent, so forced
+       colours can paint it without moving the content. */
+    border: var(--cinder-border-width) solid transparent;
     border-radius: var(--cinder-radius-full);
-    background: var(--cinder-surface-canvas);
+    background: var(--cinder-surface-inset);
     color: var(--cinder-text-muted);
     font-family: var(--cinder-font-sans);
     font-size: var(--cinder-text-sm);
@@ -80,7 +82,7 @@
   /* Forced colours drop box-shadow, so the border says link or text and the ring is an outline. */
   @media (forced-colors: active) {
     .cinder-badge-group {
-      border: 1px solid CanvasText;
+      border: var(--cinder-border-width) solid CanvasText;
     }
 
     .cinder-badge-group[data-cinder-interactive] {

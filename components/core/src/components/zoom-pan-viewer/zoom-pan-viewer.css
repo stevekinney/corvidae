@@ -8,7 +8,7 @@
     outline: none;
     /* A bounded viewport: in light the surface is the page's own white, so without an edge the
        viewer is invisible and its controls and caption float on the page. */
-    border: var(--cinder-border-width) solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-surface);
     background: var(--cinder-surface);
     touch-action: none;

@@ -120,9 +120,7 @@
   .cinder-statistic__change-description {
     color: var(--_cinder-chart-muted, currentColor);
   }
-}
 
-@layer cinder.components {
   /* trend: a decorative sparkline in a second track at the inline end. A free statistic is a
    * query container and a container query styles descendants only, so its grid is always two
    * tracks (three with an icon) and the children move: narrow, the trend takes its own

@@ -198,7 +198,7 @@ describe('ZoomPanViewer bounds', () => {
   test('draws its own edge and corners so it is visible on a page of the same colour', () => {
     const css = readFileSync(new URL('./zoom-pan-viewer.css', import.meta.url), 'utf8');
     const rule = css.slice(css.indexOf('.cinder-zoom-pan-viewer {'), css.indexOf('}'));
-    expect(rule).toContain('border: var(--cinder-border-width) solid var(--cinder-border)');
+    expect(rule).toContain('border: var(--cinder-border-width) solid var(--cinder-border-control)');
     expect(rule).toContain('border-radius: var(--cinder-radius-surface)');
   });
 });

@@ -24,7 +24,6 @@
 
   .cinder-testimonial[data-cinder-surface='card'] {
     padding: var(--cinder-space-6);
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
     box-shadow: var(--cinder-shadow-sm);

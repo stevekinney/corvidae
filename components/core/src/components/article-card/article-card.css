@@ -13,12 +13,12 @@
     box-sizing: border-box;
     min-inline-size: 0;
     overflow: clip;
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
+    box-shadow: var(--cinder-shadow-sm);
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-sans);
-    transition: border-color var(--cinder-duration-fast) var(--cinder-ease-standard);
+    transition: box-shadow var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
   .cinder-article-card__layout {
@@ -91,7 +91,7 @@
 
   @media (hover: hover) {
     .cinder-article-card[data-cinder-interactive]:hover {
-      border-color: var(--cinder-border-strong);
+      box-shadow: var(--cinder-shadow-md);
     }
   }
 

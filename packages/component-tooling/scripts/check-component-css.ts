@@ -119,7 +119,13 @@ function isLayerOrderPreludeNode(node: { type: string }): boolean {
  * `<leaf>/<leaf>.css`.
  */
 const SIBLING_LEAF_IMPORT_PARAMS = /^(['"])\.\.\/([a-z][a-z0-9-]*)\/\2\.css\1$/;
-const PRIVATE_COMPONENT_IMPORT_PARAMS = /^(['"])\.\.\/_internal\/[a-z][a-z0-9-]*\.css\1$/;
+/**
+ * A private import is either `../_internal/<name>.css` or a private sibling component folder,
+ * `../_<name>/<name>.css` (the shared chart state), whose directory repeats the file's name behind
+ * a leading underscore. Both resolve identically in `src/` and `dist/`.
+ */
+const PRIVATE_COMPONENT_IMPORT_PARAMS =
+  /^(['"])\.\.\/(?:_internal\/[a-z][a-z0-9-]*|_([a-z][a-z0-9-]*)\/\2)\.css\1$/;
 
 function isOneLevelComponentSidecar(file: string | undefined): boolean {
   if (!file) return false;
