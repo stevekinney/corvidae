@@ -67,6 +67,22 @@ function selectedEnvironment(): Record<string, string> {
   );
 }
 
+/**
+ * The environment Chromium launches with: the inherited one, plus `FONTCONFIG_FILE` on Linux so
+ * `system-ui` and `sans-serif` resolve to a face with a bold (COR-3172). macOS ignores fontconfig,
+ * so it launches with the inherited environment untouched.
+ */
+export function chromiumLaunchEnvironment(fontconfigFile: string): Record<string, string> {
+  const inherited = Object.fromEntries(
+    Object.entries(process.env).flatMap(([name, value]) =>
+      value === undefined ? [] : [[name, value]],
+    ),
+  );
+  return process.platform === 'linux'
+    ? { ...inherited, FONTCONFIG_FILE: fontconfigFile }
+    : inherited;
+}
+
 /** Resolve browser fixture process configuration at the point of use. */
 export function environmentConfiguration() {
   return environmentalist.sync({

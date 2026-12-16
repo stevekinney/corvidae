@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3172_COR-3165",
+  "branch": "cor-3172-scope",
+  "checkedAt": "f166ba70e62df5ca746194cc02d6a2ee28c595f8",
+  "briefVersion": "0a2571f209d9",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3172 AC1",
+      "status": "met-on-branch",
+      "evidence": "Cause was the Linux image font: system-ui and sans-serif resolved to WenQuanYi Zen Hei with no bold; CSS was already correct."
+    },
+    {
+      "id": "COR-3172 AC2",
+      "status": "met-on-branch",
+      "evidence": "fonts.conf reaches only the visual renderer (FONTCONFIG_FILE exported in docker-baseline-runner.ts runSuite) and markdown-weight.playwright.ts (test.use launchOptions.env); global env removed."
+    },
+    {
+      "id": "COR-3172 AC3",
+      "status": "met-on-main",
+      "evidence": "Bare anchor uses :where(a:not([class])) color var(--cinder-accent-text)."
+    },
+    {
+      "id": "COR-3172 AC4",
+      "status": "met-on-branch",
+      "evidence": "markdown-weight rendered-width bold check passed in targeted-checks 49838445171 at c32301b83c with the same launch env; rerun needed at new head."
+    },
+    {
+      "id": "COR-3165 AC1",
+      "status": "met-on-branch",
+      "evidence": "markdown-field-toolbar passed in targeted-checks 49838445171."
+    },
+    {
+      "id": "COR-3165 AC2",
+      "status": "met-on-branch",
+      "evidence": "markdown-field-toolbar passed in targeted-checks 49838445171."
+    },
+    {
+      "id": "COR-3165 AC3",
+      "status": "met-on-branch",
+      "evidence": "markdown-field-toolbar passed in targeted-checks 49838445171."
+    },
+    {
+      "id": "COR-3165 AC4",
+      "status": "met-on-branch",
+      "evidence": "visual-diff 49838453041 markdown-field passed at c32301b83c; renderer path changed since, rerun at new head."
+    }
+  ]
+}
