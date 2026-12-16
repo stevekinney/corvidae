@@ -56,3 +56,36 @@ describe('Kbd', () => {
     expect(kbdCss).not.toContain('font-family: var(--cinder-font-mono);');
   });
 });
+
+describe('Kbd text floor', () => {
+  test('both sizes keep the 12px key text outside a Button, and the box is what differs', async () => {
+    const css = (await Bun.file(new URL('./kbd.css', import.meta.url)).text()).replace(/\s+/g, ' ');
+    expect(css).toMatch(/\.cinder-kbd \{[^}]*font-size: var\(--cinder-text-xs\);/);
+    expect(css).toMatch(
+      /\.cinder-kbd\[data-cinder-size='sm'\] \{[^}]*height: 1\.25rem;[^}]*font-size: var\(--cinder-text-xs\);/,
+    );
+    expect(css).toMatch(
+      /\.cinder-kbd\[data-cinder-size='md'\] \{[^}]*height: 1\.5rem;[^}]*font-size: var\(--cinder-text-xs\);/,
+    );
+    // The chip inside a Button keeps the quiet 2xs type.
+    expect(css).toMatch(
+      /\.cinder-button \.cinder-kbd, \.cinder-button \.cinder-kbd\[data-cinder-size\] \{[^}]*font-size: var\(--cinder-text-2xs\);/,
+    );
+  });
+});
+
+describe('Kbd spokenLabel', () => {
+  test('a symbol key hides its glyph from assistive technology and speaks the words instead', () => {
+    const { container } = render(Kbd, { label: '⌘', spokenLabel: 'Command' });
+    const key = container.querySelector('kbd');
+    expect(key?.querySelector('[aria-hidden="true"]')?.textContent).toBe('⌘');
+    expect(key?.querySelector('.cinder-sr-only')?.textContent).toBe('Command');
+  });
+
+  test('without a spoken label the key is its label and nothing else', () => {
+    const { container } = render(Kbd, { label: 'Esc' });
+    const key = container.querySelector('kbd');
+    expect(key?.textContent?.trim()).toBe('Esc');
+    expect(key?.querySelector('.cinder-sr-only')).toBeNull();
+  });
+});

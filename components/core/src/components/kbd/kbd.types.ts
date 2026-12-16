@@ -15,6 +15,12 @@ type KbdBaseProps = HTMLAttributes<HTMLElement> & {
   class?: string;
   /** Keyboard key size. */
   size?: KbdSize;
+  /**
+   * The words a screen reader says for the key, when the visible glyph is a symbol such as `⌘` or
+   * `←` that is read as nothing or as its code point (for example `"Command"`). The glyph is then
+   * hidden from assistive technology and these words stand in for it.
+   */
+  spokenLabel?: string;
 };
 
 type KbdWithLabel = KbdBaseProps & {
@@ -41,6 +47,8 @@ export interface KbdSchemaProps {
   size?: KbdSize;
   /** Key label content. */
   label?: string;
+  /** The words a screen reader says for a symbol key such as `⌘`. */
+  spokenLabel?: string;
   /** Additional class names merged with `.cinder-kbd`. */
   class?: string;
 }
