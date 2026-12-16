@@ -388,7 +388,10 @@
 
   /** What the footer says in place of the read-back: the version a save makes, or is making. */
   const footerStatus = $derived.by((): string | undefined => {
-    if (save.isPending) return editor.savingVersion(saveImpact?.version ?? null);
+    // `saving`, not the mutation's `isPending`: `failure` and `saving` change together in the
+    // mutation's own callbacks, while `isPending` follows a notification later, so the footer
+    // read "Saving version …" beside the error that says the save failed (COR-3155).
+    if (saving) return editor.savingVersion(saveImpact?.version ?? null);
     return saveImpact === undefined ? undefined : editor.saveAs(saveImpact.version);
   });
 

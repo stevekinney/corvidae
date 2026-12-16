@@ -267,7 +267,7 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
         const notes = row(page, 'release-notes');
         await expect(notes.getByText(words, { exact: true })).toBeVisible();
         await expect(notes).not.toHaveAttribute('data-status', /.+/);
-        await expect(notes.getByTestId('workflow-last-run')).toHaveText('Started 10:00 AM');
+        await expect(notes.getByTestId('workflow-last-run')).toHaveText('Started 10:00\u00a0AM');
         await expect(notes.getByTestId('workflow-run-counts')).toHaveText('2 runs');
         await captureForDesignReview(page, { route: '/workflows', state: words, source: SOURCE });
       });

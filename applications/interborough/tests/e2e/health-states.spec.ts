@@ -624,7 +624,7 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await expect(warning).toHaveCount(1);
   await expect(warning).toContainText('Can’t reach the Interborough server.');
   await expect(warning).toContainText('Retries stopped after 8 attempts.');
-  await expect(warning).toContainText('Showing what loaded as of 10:44 AM CST.');
+  await expect(warning).toContainText('Showing what loaded as of 10:44\u00a0AM CST.');
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('No model provider connected');
   await expect(connectProvider).toHaveAttribute('aria-disabled', 'true');
@@ -770,7 +770,7 @@ test('a hook whose last delivery failed adds a row second, after the provider', 
     'Notify Slack when a review is waiting’s last delivery failed, 410 Gone',
   );
   await expect(hook).toContainText(
-    'hooks.slack.com answered 410 Gone on its last try at 10:42 AM.',
+    'hooks.slack.com answered 410 Gone on its last try at 10:42\u00a0AM.',
   );
   await expect(action(page, 1, 'View hook')).toContainClass('button-variant-secondary');
   await expect(action(page, 1, 'View hook')).toHaveAttribute('href', '/hooks/notify-slack');
@@ -859,7 +859,7 @@ test('a plugin that did not load adds a row with Open Plugins, and the count is 
   const plugin = attentionRows(page).filter({ hasText: 'Web search didn’t load' });
   await expect(plugin).toHaveCount(1);
   await expect(plugin).toContainText(
-    'Its tools aren’t available to agents until it loads. Interborough couldn’t start it at 9:00 AM.',
+    'Its tools aren’t available to agents until it loads. Interborough couldn’t start it at 9:00\u00a0AM.',
   );
   await expect(plugin.getByRole('link', { name: 'Open Plugins' })).toHaveAttribute(
     'href',

@@ -156,7 +156,7 @@ if (CAPTURING) {
 
       const message = conversation.locator('[data-role="user"], .chat-message--user').first();
       await expect(message).toContainText('Rename the billing tables');
-      await expect(message).toContainText('Oct 29, 11:04 AM');
+      await expect(message).toContainText('Oct 29, 11:04\u00a0AM');
       await expect(message.getByRole('button', { name: /Branch/ })).toBeVisible();
       await expect(message.getByRole('button', { name: /Copy/ })).toBeVisible();
 
@@ -176,7 +176,7 @@ if (CAPTURING) {
       const colors = await Promise.all([
         line.evaluate((element) => getComputedStyle(element).color),
         message
-          .getByText('Oct 29, 11:04 AM')
+          .getByText('Oct 29, 11:04\u00a0AM')
           .evaluate((element) => getComputedStyle(element).color),
       ]);
       expect(colors[0]).toBe(colors[1]);
@@ -243,7 +243,9 @@ test('draws an ended chat at full contrast, and its notice in the muted colour o
   await expect(line).toBeVisible();
   const colors = await Promise.all([
     line.evaluate((element) => getComputedStyle(element).color),
-    message.getByText('Oct 29, 11:04 AM').evaluate((element) => getComputedStyle(element).color),
+    message
+      .getByText('Oct 29, 11:04\u00a0AM')
+      .evaluate((element) => getComputedStyle(element).color),
   ]);
   expect(colors[0]).toBe(colors[1]);
 });
@@ -372,7 +374,7 @@ if (CAPTURING) {
 
       const user = transcript(page).locator('[data-role="user"], .chat-message--user').first();
       await expect(user).toContainText(HELD_BY_PLUGIN_TITLE);
-      await expect(user).toContainText('10:34 AM');
+      await expect(user).toContainText('10:34\u00a0AM');
       await expect(user.getByRole('button', { name: /Branch/ })).toBeVisible();
       await expect(user.getByRole('button', { name: /Copy/ })).toBeVisible();
       const row = railRow(page, 'List changes');
@@ -520,11 +522,14 @@ test.describe('Reply failed partway (frame f: 19p)', () => {
       expect(await statusOf(page)).toEqual({ word: 'Failed', dot: 'danger' });
       // The chat's own row in the list says the same (19p): its latest run failed.
       await expect(
-        page.locator('[data-chat]').filter({ hasText: '10:41 AM' }).filter({ hasText: 'Failed' }),
+        page
+          .locator('[data-chat]')
+          .filter({ hasText: '10:41\u00a0AM' })
+          .filter({ hasText: 'Failed' }),
       ).toHaveCount(1);
       const user = transcript(page).locator('[data-role="user"], .chat-message--user').first();
       await expect(user).toContainText(REFUND_TITLE);
-      await expect(user).toContainText('10:41 AM');
+      await expect(user).toContainText('10:41\u00a0AM');
       const lookup = railRow(page, 'Lookup order');
       await expect(lookup).toContainText('4471');
       await expect(railGroup(lookup).locator('.chat-tool-call-summary-duration')).toHaveText(
@@ -727,7 +732,7 @@ if (CAPTURING) {
       expect(await statusOf(page)).toEqual({ word: 'Done', dot: 'success' });
       const user = transcript(page).locator('[data-role="user"], .chat-message--user').first();
       await expect(user).toContainText(REFUND_TITLE);
-      await expect(user).toContainText('10:41 AM');
+      await expect(user).toContainText('10:41\u00a0AM');
       await expect(user.getByRole('button', { name: /Branch/ })).toBeVisible();
       await expect(user.getByRole('button', { name: /Copy/ })).toBeVisible();
       const lookup = railRow(page, 'Lookup order');

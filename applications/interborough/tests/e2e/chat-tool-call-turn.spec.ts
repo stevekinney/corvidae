@@ -215,7 +215,7 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
       'Thursday, Oct 29',
     ]);
     const parcelly = chatRow(page, TOOL_CALL_TURN_TITLE);
-    await expect(parcelly).toContainText('9:52 AM');
+    await expect(parcelly).toContainText('9:52\u00a0AM');
     await expect(parcelly).toContainText('Waiting on you');
     await expect(parcelly).toContainText(TOOL_CALL_TURN_QUESTION);
     await expect(parcelly.getByRole('link')).toHaveAttribute('aria-current', 'true');
@@ -232,14 +232,14 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
     const others = [REFUND, 'Say hello', 'Rename the billing tables'];
     expect(await tint(parcelly)).not.toBe(await tint(chatRow(page, 'Say hello')));
     const refund = chatRow(page, REFUND);
-    await expect(refund).toContainText('10:42 AM');
+    await expect(refund).toContainText('10:42\u00a0AM');
     await expect(refund).toContainText('Waiting on you');
     const hello = chatRow(page, 'Say hello');
-    await expect(hello).toContainText('4:12 PM');
+    await expect(hello).toContainText('4:12\u00a0PM');
     await expect(hello).toContainText('Done');
     await expect(hello).toContainText('Hello! How can I help?');
     const billing = chatRow(page, 'Rename the billing tables');
-    await expect(billing).toContainText('11:05 AM');
+    await expect(billing).toContainText('11:05\u00a0AM');
     await expect(billing).toContainText('Ended');
     await expect(billing).toContainText('The server restarted before I finished.');
     for (const title of others) await expect(chatRow(page, title)).toHaveCount(1);
@@ -259,7 +259,7 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
     const conversation = openChat(page);
     const message = conversation.locator('.chat-message--user, [data-role="user"]').first();
     await expect(message).toContainText(TOOL_CALL_TURN_MESSAGE);
-    await expect(message).toContainText('9:52 AM');
+    await expect(message).toContainText('9:52\u00a0AM');
     await expect(message.getByRole('button', { name: /Branch/ })).toBeVisible();
     await expect(message.getByRole('button', { name: /Copy/ })).toBeVisible();
     await expect(

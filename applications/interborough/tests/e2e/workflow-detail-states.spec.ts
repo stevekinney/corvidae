@@ -234,7 +234,7 @@ for (const width of WIDTHS) {
       if (CAPTURING) {
         await expect(root.getByTestId('workflow-state')).toHaveCount(0);
         const starts = root.getByTestId('workflow-line-starts');
-        await expect(starts).toContainText('Starts every Friday at 11:00 AM');
+        await expect(starts).toContainText('Starts every Friday at 11:00\u00a0AM');
         await expect(starts).toContainText(WORKFLOW_COPY.page.header.runsAs('Assistant'));
         await expect(root.getByTestId('workflow-line-last-run')).toContainText(
           /failed\s+at step 2/i,
@@ -374,7 +374,7 @@ for (const width of WIDTHS) {
         await openWorkflow(page, `/workflows/${encodeURIComponent(id)}?tab=runs`, width);
 
         const line = detail(page).getByTestId('workflow-line-last-run');
-        await expect(line).toContainText('today, 10:05 AM');
+        await expect(line).toContainText('today, 10:05\u00a0AM');
         await expect(line).toContainText('Waiting for the signal');
         await expect(line.locator('code', { hasText: 'notes-approved' })).toBeVisible();
         const runs = detail(page).getByTestId('workflow-recent-runs');

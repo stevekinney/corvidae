@@ -528,7 +528,7 @@ test.describe('/agents retained offline list (COR-2023 15a)', () => {
         window.dispatchEvent(new Event('visibilitychange'));
       });
       await expect(banner).toContainText('You’re offline.');
-      await expect(banner).toContainText('Showing what loaded as of 10:44 AM CST.');
+      await expect(banner).toContainText('Showing what loaded as of 10:44\u00a0AM CST.');
       await expect(banner).toContainText('Changes are off until you’re back.');
       await expect(banner).toContainText('Retrying in 1 s.');
       await expect(banner.getByRole('button', { name: 'Try again' })).toBeVisible();
