@@ -30,8 +30,10 @@
   const filterId = `diff-review-toolbar-filter-${instanceId}`;
   const scopeId = `diff-review-toolbar-scope-${instanceId}`;
   const scopeOptions = [
-    { value: 'all', label: 'All comments' },
-    { value: 'unresolved', label: 'Unresolved only' },
+    // Worded as exports, because the comments panel beside the toolbar has a filter that says
+    // "All comments" and "Unresolved only"; two controls with one label read as one control.
+    { value: 'all', label: 'Export all comments' },
+    { value: 'unresolved', label: 'Export unresolved only' },
   ] satisfies { value: DiffReviewExportScope; label: string }[];
   let scope = $state<DiffReviewExportScope>('all');
   let announcement = $state('');

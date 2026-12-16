@@ -45,28 +45,36 @@
 
   const visibleComments = $derived(filterDiffReviewComments(reviewState.comments, filter));
 
+  // One polite live region for the whole list: a comment's own row is gone after a delete, so the
+  // announcement cannot live inside it.
+  let announcement = $state('');
+
   function editComment(id: string, body: string): void {
     dispatchDiffReviewAction(reviewState, { type: 'edit-comment', id, body }, onStateChange, {
       readonly,
     });
+    announcement = 'Comment saved';
   }
 
   function deleteComment(id: string): void {
     dispatchDiffReviewAction(reviewState, { type: 'delete-comment', id }, onStateChange, {
       readonly,
     });
+    announcement = 'Comment deleted';
   }
 
   function resolveComment(id: string): void {
     dispatchDiffReviewAction(reviewState, { type: 'resolve-comment', id }, onStateChange, {
       readonly,
     });
+    announcement = 'Comment resolved';
   }
 
   function reopenComment(id: string): void {
     dispatchDiffReviewAction(reviewState, { type: 'reopen-comment', id }, onStateChange, {
       readonly,
     });
+    announcement = 'Comment reopened';
   }
 
   function setReviewNote(body: string): void {
@@ -92,9 +100,12 @@
   aria-label="Comments"
   {...rest}
 >
+  <div class="cinder-sr-only" role="status" aria-live="polite" aria-atomic="true">
+    {announcement}
+  </div>
   <div class="diff-review-comments-filter" role="group" aria-label="Comment filter">
     <Button
-      variant={filter === 'all' ? 'soft' : 'ghost'}
+      variant={filter === 'all' ? 'soft' : 'secondary'}
       size="sm"
       aria-pressed={filter === 'all'}
       onclick={() => (filter = 'all')}
@@ -102,7 +113,7 @@
       All comments
     </Button>
     <Button
-      variant={filter === 'unresolved' ? 'soft' : 'ghost'}
+      variant={filter === 'unresolved' ? 'soft' : 'secondary'}
       size="sm"
       aria-pressed={filter === 'unresolved'}
       onclick={() => (filter = 'unresolved')}
