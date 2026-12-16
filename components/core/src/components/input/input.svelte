@@ -171,6 +171,9 @@
     {@attach inputAttachment}
     {id}
     {type}
+    autocapitalize={type === 'email' ? 'none' : undefined}
+    spellcheck={type === 'email' ? false : undefined}
+    autocomplete={type === 'email' ? 'email' : undefined}
     {...rest}
     disabled={resolvedDisabled}
     required={resolvedRequired}
