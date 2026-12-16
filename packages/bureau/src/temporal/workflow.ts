@@ -45,11 +45,24 @@ const receipt = defineQuery<InputReceiptQuery, [string]>(sessionInputReceiptQuer
 const review = defineUpdate<ReviewOutcome, [ReviewCommand]>(sessionReviewUpdate);
 const state = defineQuery<SessionState>(sessionStateQuery);
 const reviewReceipt = defineQuery<ReviewReceiptQuery, [string]>(sessionReviewReceiptQuery);
-const { bureauAgentStep, bureauValidateGoalAttempt } = proxyActivities<SessionActivities>({
+const activityOptions = {
   startToCloseTimeout: '5 minutes',
   heartbeatTimeout: '15 seconds',
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
+} as const;
+const { bureauAgentStep, bureauValidateGoalAttempt } = proxyActivities<SessionActivities>({
+  ...activityOptions,
   retry: { maximumAttempts: 1 },
+});
+/**
+ * COR-3179: a step of a Run started after this change makes at most three attempts. The step
+ * Activity decides whether a later attempt may run: it refuses one that could repeat a tool effect.
+ * The goal validator runs no tools and keeps its one attempt.
+ */
+const stepRetryPatch = 'bureau-step-retry-v1';
+const { bureauAgentStep: retryingAgentStep } = proxyActivities<SessionActivities>({
+  ...activityOptions,
+  retry: { maximumAttempts: 3 },
 });
 
 interface Admission {
@@ -118,6 +131,7 @@ export async function bureauAgentSession(
   let verdict: GoalAttemptVerdict | undefined;
   const carriesTaint = patched(sessionTaintPatch);
   let taint: PersistedSessionTaint | undefined;
+  const agentStep = patched(stepRetryPatch) ? retryingAgentStep : bureauAgentStep;
 
   setHandler(state, () => ({ review: openReview, result, verdict }));
   setHandler(receipt, (id) => admissions.get(id));
@@ -169,7 +183,7 @@ export async function bureauAgentSession(
         settleReceipt(admission, 'expired');
         return false;
       });
-      const outcome = await bureauAgentStep({
+      const outcome = await agentStep({
         scope: identity.scope,
         principal: identity.principal,
         agentName: start.agentName,

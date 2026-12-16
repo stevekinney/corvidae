@@ -1,0 +1,322 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+
+import { createBureau, type AgentExecutionReference, type Bureau } from '@lostgradient/bureau';
+import {
+  createTemporalBureauExecution,
+  createTemporalSessionActivities,
+} from '@lostgradient/bureau/temporal';
+import { Context } from '@temporalio/activity';
+import { ActivityFailure, ApplicationFailure, WorkflowFailedError } from '@temporalio/client';
+import { MockActivityEnvironment, TestWorkflowEnvironment } from '@temporalio/testing';
+import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
+
+import type { SessionActivities } from './contract';
+import { STEP_FAILURES } from './step-calls';
+import {
+  CRASH_AFTER_SAVE,
+  isRetryAgent,
+  readEffects,
+  retryActivities,
+  retryDefinition,
+  savedResultStore,
+} from './step-retry-fixtures.test-support';
+import { CRASH_WORKER_KILLED, CRASH_WORKER_REQUEST } from './step-retry-protocol.test-support';
+
+const [workflowsPath] = process.argv.slice(2);
+assert(workflowsPath);
+const parentInput = createInterface({ input: process.stdin });
+const parentLineIterator = parentInput[Symbol.asyncIterator]();
+/** The lines the test writes to this scenario, read one at a time. */
+const parentLines = {
+  next: () => parentLineIterator.next(),
+  close: () => {
+    parentInput.close();
+    process.stdin.destroy();
+  },
+};
+Runtime.install({ logger: new DefaultLogger('ERROR') });
+const environment = await TestWorkflowEnvironment.createLocal();
+// The journal and the saved-result store live outside every Worker process.
+const directory = await mkdtemp(join(tmpdir(), 'corvidae-bureau-step-retry-'));
+const journalPath = join(directory, 'effects.json');
+const storePath = join(directory, 'saved-results.json');
+const scope = 'corvidae-retry';
+const crashQueue = 'corvidae-bureau-step-crash';
+const localQueue = 'corvidae-bureau-step-retry';
+const connection = environment.nativeConnection;
+
+function execution(taskQueue: string) {
+  return createTemporalBureauExecution({
+    client: environment.client,
+    taskQueue,
+    resolveAgent: (name) => (isRetryAgent(name) ? retryDefinition : undefined),
+    authorizeGoalAttempt: (_bureau, owner, goal) =>
+      owner === 'operator' && goal === 'retry-goal'
+        ? { name: 'retry-validator', version: 'v1' }
+        : undefined,
+  });
+}
+
+function handle(reference: AgentExecutionReference) {
+  const [workflowId, runId] = reference.run.id.split('@');
+  assert(workflowId && runId);
+  return environment.client.workflow.getHandle(workflowId, runId, { followRuns: false });
+}
+
+const effectsOf = (id: string) => readEffects(journalPath).filter((effect) => effect.id === id);
+
+/** The Run fails because its step failed by `type`, which Temporal did not retry. */
+async function failsWith(reference: AgentExecutionReference, type: string) {
+  await assert.rejects(handle(reference).result(), (error: unknown) => {
+    assert(error instanceof WorkflowFailedError);
+    assert(error.cause instanceof ActivityFailure);
+    const failure = error.cause.cause;
+    assert(failure instanceof ApplicationFailure);
+    assert.equal(failure.type, type);
+    assert.equal(failure.nonRetryable, true);
+    return true;
+  });
+}
+
+/** The attempt each started step Activity of the Run reached. */
+async function stepAttempts(reference: AgentExecutionReference) {
+  const history = await handle(reference).fetchHistory();
+  return (history.events ?? []).flatMap((event) => {
+    const started = event.activityTaskStartedEventAttributes;
+    return started === null || started === undefined ? [] : [started.attempt];
+  });
+}
+
+try {
+  const crashBureau = await createBureau({ id: scope, execution: execution(crashQueue) });
+  const localBureau = await createBureau({ id: scope, execution: execution(localQueue) });
+  const start = async (bureau: Bureau, agentName: string, principal = 'operator') => {
+    const started = await bureau.execution.start({
+      principal,
+      agentName,
+      commandId: `${agentName}/${principal}`,
+      input: `Run ${agentName}.`,
+    });
+    assert.equal(started.status, 'admitted');
+    return started.reference;
+  };
+  try {
+    // The first Worker serves the step Activities in its own process and dies at its crash points.
+    const crashWorkflows = await Worker.create({
+      connection,
+      taskQueue: crashQueue,
+      workflowsPath,
+    });
+    // The test starts that Worker with these arguments and reports once it died by SIGKILL.
+    const crashWorkerArguments = [
+      environment.address,
+      environment.namespace ?? 'default',
+      crashQueue,
+      journalPath,
+      storePath,
+    ];
+    process.stdout.write(`${CRASH_WORKER_REQUEST}${JSON.stringify(crashWorkerArguments)}\n`);
+    const crashed = await crashWorkflows.runUntil(async () => {
+      const runs = {
+        saved: await start(crashBureau, 'saved-crash'),
+        unsafe: await start(crashBureau, 'unsafe-crash'),
+        midTool: await start(crashBureau, 'mid-tool-crash'),
+      };
+      const report = await parentLines.next();
+      assert.equal(report.value, CRASH_WORKER_KILLED);
+      return runs;
+    });
+    parentLines.close();
+    assert.equal(effectsOf(CRASH_AFTER_SAVE).length, 1);
+    assert.equal(effectsOf('crash-after-notify').length, 1);
+    assert.equal(effectsOf('crash-mid-tool').length, 1);
+
+    // A Worker given no saved-result store runs no later attempt of a step, and calls no model.
+    let storelessGenerations = 0;
+    const storeless = createTemporalSessionActivities({
+      resolveAgent: () => ({
+        generate: async () => {
+          storelessGenerations += 1;
+          return { content: 'Never generated.', toolCalls: [] };
+        },
+      }),
+    });
+    await assert.rejects(
+      new MockActivityEnvironment({ attempt: 2 }).run(storeless.bureauAgentStep, {
+        scope,
+        principal: 'operator',
+        agentName: 'steady',
+        revision: retryDefinition.revision,
+        executionId: 'bureau-storeless@00000000-0000-4000-8000-000000000000',
+        step: 1,
+        seed: 'Run storeless.',
+        pending: [],
+      }),
+      (error: unknown) => {
+        assert(error instanceof ApplicationFailure);
+        assert.equal(error.type, STEP_FAILURES.notRepeatable);
+        assert.equal(error.nonRetryable, true);
+        return true;
+      },
+    );
+    assert.equal(storelessGenerations, 0);
+
+    // The replacement Worker, and the in-process rows, share the same store and journal.
+    const store = savedResultStore(storePath);
+    let flakyAttempts = 0;
+    let validatorCalls = 0;
+    const local = retryActivities({
+      journalPath,
+      store,
+      // The step's first write is its call list, so refusing the owner's writes refuses that.
+      refuseCallList: (key) => key.includes('unrecordable-owner'),
+      resolveValidator: () => {
+        validatorCalls += 1;
+        throw new Error('The validator is unavailable.');
+      },
+    });
+    // Loses a step's result after it ran, the way a Worker that stops reporting does.
+    const activities: SessionActivities = {
+      bureauValidateGoalAttempt: (request) => local.bureauValidateGoalAttempt(request),
+      async bureauAgentStep(request) {
+        if (request.agentName === 'flaky') {
+          flakyAttempts += 1;
+          throw new Error('The flaky step lost its result.');
+        }
+        const outcome = await local.bureauAgentStep(request);
+        if (request.agentName === 'drifting' && Context.current().info.attempt === 1) {
+          throw new Error('The drifting step lost its result.');
+        }
+        return outcome;
+      },
+    };
+    const replacement = await Worker.create({
+      connection,
+      taskQueue: crashQueue,
+      activities: retryActivities({ journalPath, store }),
+    });
+    const recoveredWorkflows = await Worker.create({
+      connection,
+      taskQueue: crashQueue,
+      workflowsPath,
+    });
+    const localWorker = await Worker.create({
+      connection,
+      taskQueue: localQueue,
+      workflowsPath,
+      activities,
+    });
+    const recovered = await replacement.runUntil(() =>
+      recoveredWorkflows.runUntil(() =>
+        localWorker.runUntil(async () => {
+          const steady = await start(localBureau, 'steady');
+          const drifting = await start(localBureau, 'drifting');
+          const alice = await start(localBureau, 'shared', 'alice');
+          const bob = await start(localBureau, 'shared', 'bob');
+          const flaky = await start(localBureau, 'flaky');
+          const unrecordable = await start(localBureau, 'unrecordable', 'unrecordable-owner');
+          assert(localBureau.execution.startGoalAttempt);
+          const goal = await localBureau.execution.startGoalAttempt({
+            agentName: 'goal',
+            principal: 'operator',
+            goalId: 'retry-goal',
+            attemptIndex: 0,
+            input: 'Attempt the goal.',
+          });
+          assert.equal(goal.status, 'admitted');
+
+          // AC1: the replacement returns the saved result, and the effect happened once.
+          await handle(crashed.saved).result();
+          const saved = await crashBureau.execution.result(crashed.saved, 'operator');
+          assert.equal(saved.status, 'completed');
+          const [answer] = saved.result.steps[0]?.results ?? [];
+          assert.equal(answer?.idempotency?.outcome, 'deduped');
+          // The content is the first attempt's: its effect's position in the journal.
+          const position = readEffects(journalPath).findIndex(({ id }) => id === CRASH_AFTER_SAVE);
+          assert.equal(answer.content, `charge:${CRASH_AFTER_SAVE}:${position + 1}`);
+          assert.equal(effectsOf(CRASH_AFTER_SAVE).length, 1);
+          // AC2: a tool that is not repeat-safe keeps one attempt; AC5: a tool that started and
+          // saved nothing fails closed. Neither runs its effect again.
+          await failsWith(crashed.unsafe, STEP_FAILURES.notRepeatable);
+          assert.equal(effectsOf('crash-after-notify').length, 1);
+          await failsWith(crashed.midTool, STEP_FAILURES.outcomeUnknown);
+          assert.equal(effectsOf('crash-mid-tool').length, 1);
+          // Each crashed step reached its second attempt on the replacement Worker.
+          for (const run of Object.values(crashed)) {
+            const attempts = await stepAttempts(run);
+            assert(attempts.includes(2));
+          }
+
+          // Row 1: a step that succeeds on its first attempt runs each effect once.
+          await handle(steady).result();
+          assert.equal(effectsOf('steady-charge').length, 1);
+          assert.equal(effectsOf('steady-note').length, 1);
+          // AC3: a later attempt that asks for other calls runs none of them.
+          await failsWith(drifting, STEP_FAILURES.callsChanged);
+          assert.equal(effectsOf('drift-first').length, 1);
+          assert.equal(effectsOf('drift-later').length, 0);
+          // AC4: two principals' identical calls each run, and neither sees the other's result.
+          await Promise.all([handle(alice).result(), handle(bob).result()]);
+          const answers = await Promise.all(
+            [
+              [alice, 'alice'],
+              [bob, 'bob'],
+            ].map(async ([reference, owner]) => {
+              const reading = await localBureau.execution.result(
+                reference as AgentExecutionReference,
+                owner as string,
+              );
+              assert.equal(reading.status, 'completed');
+              const [settled] = reading.result.steps[0]?.results ?? [];
+              assert.equal(settled?.idempotency?.outcome, 'fresh');
+              return settled.content;
+            }),
+          );
+          assert.equal(effectsOf('shared-charge').length, 2);
+          assert.notEqual(answers[0], answers[1]);
+          // AC6: a step fails after its third attempt, and the goal validator makes one.
+          await assert.rejects(handle(flaky).result(), WorkflowFailedError);
+          assert.equal(flakyAttempts, 3);
+          await assert.rejects(handle(goal.reference).result(), WorkflowFailedError);
+          assert.equal(validatorCalls, 1);
+          const goalHistory = await handle(goal.reference).fetchHistory();
+          assert.deepEqual(
+            (goalHistory.events ?? []).flatMap((event) => {
+              const scheduled = event.activityTaskScheduledEventAttributes;
+              return scheduled === null || scheduled === undefined
+                ? []
+                : [[scheduled.activityType?.name, scheduled.retryPolicy?.maximumAttempts]];
+            }),
+            [
+              ['bureauAgentStep', 3],
+              ['bureauValidateGoalAttempt', 1],
+            ],
+          );
+          // Row 11: a call list that cannot be recorded runs no tool.
+          await failsWith(unrecordable, STEP_FAILURES.callsUnrecorded);
+          assert.equal(effectsOf('never-charged').length, 0);
+          return { history: await handle(crashed.saved).fetchHistory(), run: crashed.saved };
+        }),
+      ),
+    );
+
+    // AC7: replaying the recovered Run offline repeats no effect.
+    const effects = readEffects(journalPath);
+    await Worker.runReplayHistory(
+      { workflowsPath },
+      recovered.history,
+      handle(recovered.run).workflowId,
+    );
+    assert.deepEqual(readEffects(journalPath), effects);
+  } finally {
+    await Promise.all([crashBureau.dispose(), localBureau.dispose()]);
+  }
+  process.stdout.write('Bureau Temporal step retries verified.\n');
+} finally {
+  await rm(directory, { recursive: true, force: true });
+  await environment.teardown();
+}

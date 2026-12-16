@@ -10,6 +10,7 @@ import {
   stopWhen,
   toJsonSafe,
   type GuardrailsOptions,
+  type OperativeExecuteOptions,
   type OperativeHookMap,
   type PersistedSessionTaint,
   type RunResult,
@@ -17,7 +18,13 @@ import {
 } from '@lostgradient/operative';
 import { Context } from '@temporalio/activity';
 import { ApplicationFailure } from '@temporalio/client';
-import type { ToolRequestContext } from 'armorer';
+import {
+  withToolboxIdempotency,
+  type AnyToolbox,
+  type ToolExecutionResult,
+  type ToolRequestContext,
+  type ToolResultCache,
+} from 'armorer';
 import { Conversation } from 'conversationalist';
 
 import type { BureauMemoryAuthorityOptions } from '../bureau-types/options';
@@ -26,6 +33,14 @@ import {
   createMemoryRecallHook,
   createRunMemoryAuthority,
 } from '../run-memory';
+import {
+  callListKey,
+  createCallListGuard,
+  SAVED_RESULT_TTL_MILLISECONDS,
+  savedResultTenant,
+  STEP_FAILURES,
+  type CallListGuard,
+} from './step-calls';
 import type {
   GoalValidationRequest,
   SessionActivities,
@@ -69,18 +84,25 @@ export interface TemporalSessionActivityOptions {
   readonly memory?: GovernedMemory;
   /** The deployment's grant to a step's memory, as a Weft-backed Bureau's `memoryAuthority`. */
   readonly memoryAuthority?: BureauMemoryAuthorityOptions;
+  /**
+   * The store a step saves its repeat-safe tools' results and its call list in, so it can run again
+   * after a lost Activity result without repeating a tool effect. It must compare-and-set across
+   * every Worker process and keep entries at least as long as a step's attempts. Left out, a step
+   * that may have run any tool keeps one attempt.
+   */
+  readonly savedResults?: ToolResultCache;
 }
 
 /**
  * The request authority of a step, from the Workflow's trusted identity and never from input: the
  * session's principal acting in the Bureau's scope, with Weft's default grant for a run whose
- * caller states none.
+ * caller states none. Its tenant names both, so the step's saved results are the principal's own.
  */
 function stepRequestContext(request: StepRequest): ToolRequestContext {
   return {
     authority: {
       principalId: request.principal,
-      tenantId: request.scope,
+      tenantId: savedResultTenant(request.scope, request.principal),
       ownerId: request.principal,
       capabilities: ['tools:execute'],
       authorizationRevision: 'bureau:1',
@@ -183,6 +205,66 @@ function storeResult(result: RunResult, request: StepRequest): StoredRunResult {
   };
 }
 
+/**
+ * How one attempt of a step runs its tools (COR-3179). With a saved-result store, Bureau wraps the
+ * resolved toolbox itself, so its repeat-safe tools save their results under the principal's own
+ * tenant, and the attempt's calls pass the call-list guard before any runs; a toolbox the host
+ * wrapped is not trusted as repeat-safe. Without a store, a later attempt fails before anything
+ * runs, since nothing shows what an earlier attempt did.
+ */
+function stepAttempt(
+  request: StepRequest,
+  definition: StepAgentOptions,
+  savedResults: ToolResultCache | undefined,
+): {
+  readonly guard?: CallListGuard;
+  readonly options: { toolbox?: AnyToolbox; executeOptions?: OperativeExecuteOptions };
+} {
+  const { attempt } = Context.current().info;
+  if (savedResults === undefined) {
+    if (attempt > 1) {
+      throw ApplicationFailure.nonRetryable(
+        'A step run without a saved-result store cannot run again.',
+        STEP_FAILURES.notRepeatable,
+      );
+    }
+    return { options: {} };
+  }
+  const requestContext = stepRequestContext(request);
+  const tenantId = requestContext.authority.tenantId;
+  const guard = createCallListGuard({
+    store: savedResults,
+    key: callListKey(tenantId, request.executionId, request.step),
+    attemptId: `${request.executionId}/${request.step}/${attempt}`,
+    toolbox: definition.toolbox,
+  });
+  return {
+    guard,
+    options: {
+      ...(definition.toolbox === undefined
+        ? {}
+        : {
+            toolbox: withToolboxIdempotency(definition.toolbox, {
+              cache: savedResults,
+              tenantId,
+              defaultTTL: SAVED_RESULT_TTL_MILLISECONDS,
+              createAttemptId: () => crypto.randomUUID(),
+            }),
+          }),
+      executeOptions: { requestContext },
+    },
+  };
+}
+
+/** Whether a tool started in an earlier attempt and recorded no result. */
+function unknownOutcome(result: RunResult): boolean {
+  return result.steps.some((step) =>
+    step.results.some(
+      (settled: ToolExecutionResult) => settled.idempotency?.outcome === 'unknown-outcome',
+    ),
+  );
+}
+
 function addPendingInput(request: StepRequest, instructions: StepAgentOptions['instructions']) {
   const { seed, pending } = request;
   if (pending.length === 0) return seed;
@@ -217,6 +299,7 @@ export function createTemporalSessionActivities({
   guardrails,
   memory,
   memoryAuthority,
+  savedResults,
 }: TemporalSessionActivityOptions): SessionActivities {
   // Initialized once per Worker, as a Weft-backed Bureau initializes its memory once; a failed
   // initialization is tried again by the next step.
@@ -274,12 +357,20 @@ export function createTemporalSessionActivities({
           );
         }
         assertStepGuardrails(definition, guardrails);
+        const { guard, options } = stepAttempt(request, definition, savedResults);
         if (memory !== undefined) await initializeMemory(memory);
         const { generate } = definition;
         const agent = createAgent({
           ...definition,
+          ...options,
           ...(memory === undefined ? {} : { hooks: memoryHooks(memory, request, memoryAuthority) }),
-          generate: (context) => generate({ ...context, step: request.step - 1 }),
+          // The calls a generation asks for pass the guard before any of them runs.
+          generate: async (context) => {
+            if (guard?.failure !== undefined) throw guard.failure;
+            const response = await generate({ ...context, step: request.step - 1 });
+            await guard?.admit(response.toolCalls ?? []);
+            return response;
+          },
           maximumSteps: 1,
           stopWhen: stopWhen.maximumSteps(1),
         });
@@ -301,6 +392,13 @@ export function createTemporalSessionActivities({
           })
           .result();
         signal.throwIfAborted();
+        if (guard?.failure !== undefined) throw guard.failure;
+        if (guard !== undefined && unknownOutcome(result)) {
+          throw ApplicationFailure.nonRetryable(
+            'A tool the step started earlier recorded no result, so its effect is unknown.',
+            STEP_FAILURES.outcomeUnknown,
+          );
+        }
         const stored = storeResult(result, request);
         const last = stored.steps.at(-1);
         return {

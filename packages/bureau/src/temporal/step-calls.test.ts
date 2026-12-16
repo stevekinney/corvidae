@@ -1,0 +1,128 @@
+import { MemoryStorage, textValueStore } from '@lostgradient/storage';
+import { ApplicationFailure } from '@temporalio/client';
+import { createTool, createToolbox, createToolResultCache, type ToolResultCache } from 'armorer';
+import { describe, expect, it } from 'bun:test';
+import { z } from 'zod';
+
+import { callListKey, createCallListGuard, savedResultTenant, STEP_FAILURES } from './step-calls';
+
+const toolbox = createToolbox([
+  createTool({
+    name: 'charge',
+    description: 'A repeat-safe tool.',
+    input: z.object({ id: z.string() }),
+    idempotencyKey: (input) => (input as { id: string }).id,
+    execute: async () => 'charged',
+  }),
+  createTool({
+    name: 'notify',
+    description: 'A tool that is not repeat-safe.',
+    input: z.object({ id: z.string() }),
+    execute: async () => 'notified',
+  }),
+]);
+
+function savedResults(): ToolResultCache {
+  return createToolResultCache({ store: textValueStore(new MemoryStorage()) });
+}
+
+function guard(store: ToolResultCache, attemptId: string) {
+  return createCallListGuard({ store, key: 'step', attemptId, toolbox, now: () => 1 });
+}
+
+async function refusal(admitted: Promise<void>): Promise<string | undefined> {
+  const error = await admitted.then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  );
+  if (error === undefined) return undefined;
+  expect(error).toBeInstanceOf(ApplicationFailure);
+  expect((error as ApplicationFailure).nonRetryable).toBe(true);
+  return (error as ApplicationFailure).type ?? undefined;
+}
+
+describe('the keys and encodings a step persists', () => {
+  it('keeps saved results apart by principal, whatever the names contain', () => {
+    expect(savedResultTenant('scope', 'alice')).not.toBe(savedResultTenant('scope', 'bob'));
+    expect(savedResultTenant('a:b', 'c')).not.toBe(savedResultTenant('a', 'b:c'));
+    expect(callListKey(savedResultTenant('scope', 'alice'), 'run@1', 1)).not.toBe(
+      callListKey(savedResultTenant('scope', 'alice'), 'run@1', 2),
+    );
+  });
+
+  it('compares calls by position, tool name and canonical arguments', async () => {
+    const first = [
+      { name: 'charge', arguments: { id: 'a', amount: 1 } },
+      { name: 'charge', arguments: { id: 'b' } },
+    ];
+    const later = async (calls: typeof first) => {
+      const store = savedResults();
+      await guard(store, 'attempt-1').admit(first);
+      return refusal(guard(store, 'attempt-2').admit(calls));
+    };
+    // The same calls with their arguments' keys in another order are the same calls.
+    expect(
+      await later([
+        { name: 'charge', arguments: { amount: 1, id: 'a' } },
+        { name: 'charge', arguments: { id: 'b' } },
+      ]),
+    ).toBeUndefined();
+    for (const changed of [
+      [first[1]!, first[0]!],
+      [first[0]!, { name: 'notify', arguments: { id: 'b' } }],
+      [{ name: 'charge', arguments: { id: 'a', amount: 2 } }, first[1]!],
+    ]) {
+      expect(await later(changed)).toBe(STEP_FAILURES.callsChanged);
+    }
+  });
+});
+
+describe('the call-list guard of a step attempt', () => {
+  const calls = [{ name: 'charge', arguments: { id: 'a' } }];
+
+  it('records the first attempt’s calls and admits a later attempt that asks for the same repeat-safe calls', async () => {
+    const store = savedResults();
+    expect(await refusal(guard(store, 'attempt-1').admit(calls))).toBeUndefined();
+    expect(await store.getState('step')).toMatchObject({
+      status: 'started',
+      // The persisted record's name: a later Worker must read what an earlier one wrote.
+      toolName: 'bureau-temporal/step-calls',
+      attemptId: 'attempt-1',
+    });
+    expect(await refusal(guard(store, 'attempt-2').admit(calls))).toBeUndefined();
+  });
+
+  it('refuses a later attempt that asks for other calls, and keeps the first record', async () => {
+    const store = savedResults();
+    await guard(store, 'attempt-1').admit(calls);
+    const later = guard(store, 'attempt-2');
+    expect(await refusal(later.admit([{ name: 'charge', arguments: { id: 'b' } }]))).toBe(
+      STEP_FAILURES.callsChanged,
+    );
+    expect(later.failure?.type).toBe(STEP_FAILURES.callsChanged);
+    expect(await refusal(later.admit(calls))).toBe(STEP_FAILURES.callsChanged);
+    expect(await store.getState('step')).toMatchObject({ attemptId: 'attempt-1' });
+    // The refused attempt replaced nothing: a third that asks for the first calls is admitted.
+    expect(await refusal(guard(store, 'attempt-3').admit(calls))).toBeUndefined();
+  });
+
+  it('refuses a later attempt whose calls reach a tool that is not repeat-safe', async () => {
+    const store = savedResults();
+    const unsafe = [{ name: 'notify', arguments: { id: 'a' } }];
+    await guard(store, 'attempt-1').admit(unsafe);
+    expect(await refusal(guard(store, 'attempt-2').admit(unsafe))).toBe(
+      STEP_FAILURES.notRepeatable,
+    );
+  });
+
+  it('fails closed when the call list cannot be recorded', async () => {
+    const store = savedResults();
+    const failing: ToolResultCache = {
+      ...store,
+      claimStarted: () => Promise.reject(new Error('store unavailable')),
+    };
+    expect(await refusal(guard(failing, 'attempt-1').admit(calls))).toBe(
+      STEP_FAILURES.callsUnrecorded,
+    );
+  });
+});
