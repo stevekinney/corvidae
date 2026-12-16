@@ -38,3 +38,7 @@ bun ../../scripts/bun-test.ts src/temporal/session.integration.test.ts
 ```
 
 The test resolves the installed Bureau exports, starts an ordinary local Temporal server and a native Node Worker, and exercises the supported journey with deterministic providers. It verifies ownership, mailbox and review receipts, committed results, exact Run cancellation, a native scheduled occurrence, an initial goal verdict, and Workflow history replay.
+
+## Keep recorded histories replaying
+
+The [history recorded by Bureau Temporal 0.1.0](../src/temporal/fixtures/bureau-temporal-0.1.0-session-history.json) (tag `bureau-temporal-v0.1.0`, commit `c21a500f10be2fa4b9bf9aec144dc90438aecaa6`) is checked in beside the driver's tests. The smoke test replays it against the current Workflow code, and a nondeterminism error fails the test. A change to the Workflow must keep that history replaying, so put changed Workflow behavior behind Temporal patching (`patched` and `deprecatePatch`) instead of editing the order of its commands. Never regenerate the recorded history from current code: it is the evidence that a Run started on 0.1.0 still resumes.

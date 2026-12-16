@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 import { createBureau, type AgentExecutionReference } from '@lostgradient/bureau';
 import {
@@ -14,6 +15,8 @@ import { z } from 'zod';
 
 const workflowsPath = process.argv[2];
 assert(workflowsPath);
+const recordedHistoryPath = process.argv[3];
+assert(recordedHistoryPath);
 Runtime.install({ logger: new DefaultLogger('ERROR') });
 const environment = await TestWorkflowEnvironment.createLocal();
 const taskQueue = 'corvidae-bureau-sessions';
@@ -401,6 +404,12 @@ try {
     }
   });
   await Worker.runReplayHistory({ workflowsPath }, replayable.history, replayable.workflowId);
+  // A history recorded by the released Bureau Temporal 0.1.0 must still replay on this Workflow.
+  const released: unknown = JSON.parse(await readFile(recordedHistoryPath, 'utf8'));
+  assert(typeof released === 'object' && released !== null);
+  assert('workflowId' in released && typeof released.workflowId === 'string');
+  assert('history' in released);
+  await Worker.runReplayHistory({ workflowsPath }, released.history, released.workflowId);
   assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel', 'scheduled', 'goal']);
   process.stdout.write('Bureau Temporal session verified.\n');
 } finally {
