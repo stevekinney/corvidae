@@ -19,6 +19,18 @@ describe('ReviewEditorControls source contract', () => {
     ).text();
     expect(source).not.toContain(':global(.comments-toggle)');
   });
+
+  test('the count badge is as wide as it is tall, and the clipping toolbar leaves room for rings', async () => {
+    const source = await Bun.file(
+      new URL('./review-editor-controls.svelte', import.meta.url),
+    ).text();
+    const badge = /\.comments-toggle-wrapper :global\(\.cinder-badge\) \{[^}]*\}/.exec(source)?.[0];
+    expect(badge).toContain('min-inline-size: 1.125rem;');
+    const toolbar =
+      /\.controls-formatting :global\(\.editor-toolbar\) \{[^}]*\}/.exec(source)?.[0] ?? '';
+    expect(toolbar).toContain('padding: var(--cinder-ring-width);');
+    expect(toolbar).toContain('margin: calc(var(--cinder-ring-width) * -1);');
+  });
 });
 
 // ---------------------------------------------------------------------------

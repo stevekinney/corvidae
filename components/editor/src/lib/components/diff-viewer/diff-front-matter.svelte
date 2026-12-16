@@ -83,6 +83,10 @@
         <DiffLine diff={lineDiff} {viewMode} />
       {/each}
     </div>
+  {:else}
+    <!-- The header's aria-controls always names an element that exists: collapsed, it is this
+         empty hidden one. -->
+    <div id={contentId} class="front-matter-content" hidden></div>
   {/if}
 </div>
 

@@ -2607,6 +2607,10 @@
       onDiffCommentNavigate={navigateToDiffComment}
       onDiffCommentAction={handleDiffCommentAction}
     />
+  {:else}
+    <!-- The comments toggle's aria-controls always names an element that exists: closed, it is
+         this empty hidden one. -->
+    <div id="{id}-sidebar" hidden></div>
   {/if}
 
   <!-- Thread popover -->

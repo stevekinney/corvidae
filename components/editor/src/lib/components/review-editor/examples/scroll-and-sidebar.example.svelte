@@ -161,7 +161,7 @@ Closing paragraph after both anchors, just to round out the document.
 </script>
 
 <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-  <div style="display: flex; gap: 0.5rem;">
+  <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
     <Button data-testid="scroll-to-fox" onclick={scrollToFox}>scrollToThread('thread-fox')</Button>
     <Button data-testid="scroll-to-unknown" onclick={scrollToUnknown}>
       scrollToThread('does-not-exist')
