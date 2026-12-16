@@ -19,7 +19,7 @@
       "id": "quick-add",
       "title": "A quick-add first row",
       "description": "A leading accent plus and a borderless input. Return submits the text to onItemAdd and clears the input.",
-      "code": "<script lang=\"ts\">\n  import { GroupedList, GroupedListItem } from '@lostgradient/cinder';\n\n  let tasks = $state(['Buy oat milk', 'Call the plumber']);\n</script>\n\n<GroupedList header=\"Today\" onItemAdd={(value) => (tasks = [value, ...tasks])} addLabel=\"Add a task\">\n  {#each tasks as task (task)}\n    <GroupedListItem>\n      {#snippet title()}{task}{/snippet}\n    </GroupedListItem>\n  {/each}\n</GroupedList>\n"
+      "code": "<script lang=\"ts\">\n  import { GroupedList, GroupedListItem } from '@lostgradient/cinder';\n\n  let tasks = $state(['Buy oat milk', 'Call the plumber']);\n</script>\n\n<GroupedList\n  header=\"Today\"\n  onItemAdd={(value) => (tasks = [value, ...tasks])}\n  addLabel=\"Add a task\"\n>\n  {#each tasks as task (task)}\n    <GroupedListItem>\n      {#snippet title()}{task}{/snippet}\n    </GroupedListItem>\n  {/each}\n</GroupedList>\n"
     },
     {
       "id": "more",

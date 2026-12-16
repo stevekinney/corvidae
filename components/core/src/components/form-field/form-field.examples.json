@@ -7,7 +7,7 @@
       "id": "basic",
       "title": "Basic form field",
       "description": "A form field wrapping an input with label association.",
-      "code": "<script lang=\"ts\">\n  import { FormField, Input } from '@lostgradient/cinder';\n\n  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();\n  const uid = $props.id();\n  let fieldId = $derived(`${mountIdPrefix ?? uid}-full-name`);\n\n  let name = $state('');\n</script>\n\n<div style=\"max-inline-size: 30rem;\">\n  <FormField\n    id={fieldId}\n    label=\"Full name\"\n    warning={name.length > 0 && name.length < 3\n      ? 'Short names may be difficult to identify.'\n      : undefined}\n    managed={{ by: 'Workspace policy', reason: 'Displayed on shared reports' }}\n  >\n    <Input id={fieldId} bind:value={name} placeholder=\"Jane Smith\" />\n  </FormField>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { FormField, Input } from '@lostgradient/cinder';\n\n  let name = $state('');\n</script>\n\n<div style=\"max-inline-size: 30rem;\">\n  <FormField\n    id=\"full-name\"\n    label=\"Full name\"\n    warning={name.length > 0 && name.length < 3\n      ? 'Short names may be difficult to identify.'\n      : undefined}\n    managed={{ by: 'Workspace policy', reason: 'Displayed on shared reports' }}\n  >\n    <Input id=\"full-name\" bind:value={name} placeholder=\"Jane Smith\" />\n  </FormField>\n</div>\n"
     },
     {
       "id": "composed-input",
@@ -19,7 +19,7 @@
       "id": "with-error",
       "title": "Form field with error",
       "description": "Error state wires aria-invalid and aria-describedby on the wrapped control.",
-      "code": "<script lang=\"ts\">\n  import { FormField } from '@lostgradient/cinder';\n  import { Input } from '@lostgradient/cinder';\n  let email = $state('not-an-email');\n</script>\n\n<FormField\n  id=\"email\"\n  label=\"Email address\"\n  description=\"We'll never share your email.\"\n  error=\"Enter a valid email address.\"\n  required\n>\n  <Input id=\"email\" bind:value={email} type=\"email\" placeholder=\"you@example.com\" />\n</FormField>\n"
+      "code": "<script lang=\"ts\">\n  import { FormField, Input } from '@lostgradient/cinder';\n  let email = $state('not-an-email');\n</script>\n\n<FormField\n  id=\"email\"\n  label=\"Email address\"\n  description=\"We'll never share your email.\"\n  error=\"Enter a valid email address.\"\n  required\n>\n  <Input id=\"email\" bind:value={email} type=\"email\" placeholder=\"you@example.com\" />\n</FormField>\n"
     },
     {
       "id": "optional-labels",

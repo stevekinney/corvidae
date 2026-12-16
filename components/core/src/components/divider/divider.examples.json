@@ -19,7 +19,7 @@
       "id": "vertical",
       "title": "Vertical divider",
       "description": "Vertical separator between toolbar groups in a flex row.",
-      "code": "<script lang=\"ts\">\n  import { Divider } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--cinder-border-muted); border-radius: var(--cinder-radius-md);\"\n>\n  <span>Bold</span>\n  <span>Italic</span>\n  <Divider orientation=\"vertical\" />\n  <span>Insert link</span>\n  <span>Insert image</span>\n  <Divider orientation=\"vertical\" />\n  <span>Preview</span>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Divider } from '@lostgradient/cinder';\n</script>\n\n<div\n  style=\"display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md);\"\n>\n  <span>Bold</span>\n  <span>Italic</span>\n  <Divider orientation=\"vertical\" />\n  <span>Insert link</span>\n  <span>Insert image</span>\n  <Divider orientation=\"vertical\" />\n  <span>Preview</span>\n</div>\n"
     }
   ]
 }

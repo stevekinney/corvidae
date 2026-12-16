@@ -7,7 +7,7 @@
       "id": "basic",
       "title": "Nested session transcript",
       "description": "A reduced child conversation rendered inside its parent workflow.",
-      "code": "<script lang=\"ts\">\n  import {\n    appendAssistantMessage,\n    appendUserMessage,\n    createConversation,\n  } from '@lostgradient/chat';\n  import { ChatSubSession } from '@lostgradient/chat';\n\n  let conversation = createConversation({ id: 'nested-example' });\n  conversation = appendUserMessage(conversation, 'Inspect the deployment logs.');\n  conversation = appendAssistantMessage(conversation, 'The deployment completed without errors.');\n</script>\n\n<ChatSubSession {conversation} />\n"
+      "code": "<script lang=\"ts\">\n  import {\n    appendAssistantMessage,\n    appendUserMessage,\n    ChatSubSession,\n    createConversation,\n  } from '@lostgradient/chat';\n\n  // Number messages in order and give the transcript a fixed time, rather than random ids and\n  // the clock, so every render of this example, including the static export's, is identical.\n  let messageCount = 0;\n  const environment = {\n    randomId: () => `message-${(messageCount += 1)}`,\n    now: () => '2026-01-15T09:30:00.000Z',\n  };\n\n  let conversation = createConversation({ id: 'nested-example' });\n  conversation = appendUserMessage(\n    conversation,\n    'Inspect the deployment logs.',\n    undefined,\n    environment,\n  );\n  conversation = appendAssistantMessage(\n    conversation,\n    'The deployment completed without errors.',\n    undefined,\n    environment,\n  );\n</script>\n\n<ChatSubSession {conversation} />\n"
     }
   ]
 }
