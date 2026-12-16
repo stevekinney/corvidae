@@ -21,6 +21,7 @@
  * inside a component directory that no other component stylesheet imports, in path order, with
  * the cascade-order pins of `scripts/generate-root-registries.ts`. Its `--check` fails when the
  * region is stale. Do not edit it by hand. */
+@import '../components/_chart-state/chart-state.css';
 @import '../components/access-gate/access-gate.css';
 @import '../components/accordion-item/accordion-item.css';
 @import '../components/accordion/accordion.css';
