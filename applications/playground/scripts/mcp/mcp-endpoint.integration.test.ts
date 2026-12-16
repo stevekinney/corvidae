@@ -5,7 +5,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -20,7 +20,15 @@ import {
   type ClientOptions,
 } from '@modelcontextprotocol/client';
 
-import { PROTOCOL_VERSIONS, SERVER_NAME } from './mcp-endpoint.ts';
+import { COMPONENT_SOURCES, componentKnowledge } from './component-packages.ts';
+import {
+  MAXIMUM_REQUEST_BYTES,
+  PROTOCOL_VERSIONS,
+  SERVER_CARD_PATH,
+  SERVER_NAME,
+  toolNames,
+} from './mcp-endpoint.ts';
+import { MAXIMUM_SEARCH_LIMIT } from './operations.ts';
 import { writeKnowledgeAssets } from './write-knowledge-assets.ts';
 
 type NegotiationMode = NonNullable<NonNullable<ClientOptions['versionNegotiation']>['mode']>;
@@ -151,5 +159,297 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
     expect(instructions).not.toBe('');
     expect(instructions).toContain('look the component up');
     expect(instructions).toContain('search_components');
+  });
+
+  test.each([
+    { query: 'button', id: 'button', packageName: '@lostgradient/cinder' },
+    { query: 'conversation list', id: 'chat-conversation-list', packageName: '@lostgradient/chat' },
+    { query: 'diff viewer', id: 'diff-viewer', packageName: '@lostgradient/editor' },
+    { query: 'terminal session', id: 'terminal', packageName: '@lostgradient/terminal' },
+  ])(
+    'search_components finds $id in $packageName and names its package, specifier and version',
+    async ({ query, id, packageName }) => {
+      const client = await connect(mode);
+      const { results } = structured(
+        await client.callTool({ name: 'search_components', arguments: { query } }),
+      );
+      const hit = results.find((result: { id: string }) => result.id === id);
+      expect(hit).toBeDefined();
+      expect(hit.package).toBe(packageName);
+      expect(hit.importSpecifier).toBe(packageName);
+      const source = COMPONENT_SOURCES.find((candidate) => candidate.name === packageName);
+      expect(hit.version).toBe(source?.version as string);
+      expect(hit.exportName).toMatch(/^[A-Z]/u);
+    },
+  );
+
+  test('search_components limits its results to one package and to the limit asked for', async () => {
+    const client = await connect(mode);
+    const chat = structured(
+      await client.callTool({
+        name: 'search_components',
+        arguments: { query: 'conversation', package: '@lostgradient/chat', limit: 2 },
+      }),
+    );
+    expect(chat.results).toHaveLength(2);
+    for (const result of chat.results) expect(result.package).toBe('@lostgradient/chat');
+  });
+
+  test('get_component answers with guidance, props, variables, examples, constraints and accessibility notes', async () => {
+    const client = await connect(mode);
+    const button = structured(
+      await client.callTool({ name: 'get_component', arguments: { id: 'button' } }),
+    );
+    expect(button.purpose).not.toBe('');
+    expect(button.useWhen.length).toBeGreaterThan(0);
+    expect(button.avoidWhen.length).toBeGreaterThan(0);
+    expect(Object.keys(button.props.properties).length).toBeGreaterThan(0);
+    expect(button.variables.length).toBeGreaterThan(0);
+    for (const name of button.variables) expect(name).toStartWith('--');
+    expect(button.examples.length).toBeGreaterThan(0);
+    expect(typeof button.examples[0].code).toBe('string');
+    expect(button.constraints.rules.length).toBeGreaterThan(0);
+    // No field names a path of this repository.
+    expect(JSON.stringify(button)).not.toContain('packages/component-tooling');
+
+    const [withNotes] = componentKnowledge().components.filter(
+      (component) => component.accessibility,
+    );
+    const noted = structured(
+      await client.callTool({ name: 'get_component', arguments: { id: withNotes!.id } }),
+    );
+    expect(noted.accessibility).toEqual(withNotes!.accessibility as never);
+  });
+
+  test('get_component reads a Terminal component from its own package', async () => {
+    const client = await connect(mode);
+    const terminal = structured(
+      await client.callTool({ name: 'get_component', arguments: { id: 'terminal' } }),
+    );
+    expect(terminal.package).toBe('@lostgradient/terminal');
+    expect(Object.keys(terminal.props.properties).length).toBeGreaterThan(0);
+  });
+
+  test('get_component answers the largest component within the size a result may have', async () => {
+    const client = await connect(mode);
+    const files = await readdir(join(assetDirectory, 'mcp-knowledge'), { recursive: true });
+    const sizes = await Promise.all(
+      files
+        .filter((file) => file.endsWith('.json'))
+        .map(async (file) => ({
+          id: file
+            .split('/')
+            .pop()!
+            .replace(/\.json$/u, ''),
+          bytes: (await stat(join(assetDirectory, 'mcp-knowledge', file))).size,
+        })),
+    );
+    const largest = sizes.toSorted((left, right) => right.bytes - left.bytes)[0]!;
+    const result = await client.callTool({
+      name: 'get_component',
+      arguments: { id: largest.id },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(structured(result).id).toBe(largest.id);
+  });
+
+  test('get_component fails on an unknown identifier and suggests near matches', async () => {
+    const client = await connect(mode);
+    const result = await client.callTool({ name: 'get_component', arguments: { id: 'buton' } });
+    expect(result.isError).toBe(true);
+    const fault = result.structuredContent as { code: string; remediation: string };
+    expect(fault.code).toBe('NotFound');
+    expect(fault.remediation).toContain('button');
+  });
+
+  test('compare_components answers with when each component fits and when it does not', async () => {
+    const client = await connect(mode);
+    const comparison = structured(
+      await client.callTool({
+        name: 'compare_components',
+        arguments: { ids: ['modal', 'drawer', 'button'] },
+      }),
+    );
+    expect(comparison.components.map((component: { id: string }) => component.id)).toEqual([
+      'modal',
+      'drawer',
+      'button',
+    ]);
+    for (const component of comparison.components) {
+      expect(component.useWhen.length).toBeGreaterThan(0);
+      expect(component.avoidWhen.length).toBeGreaterThan(0);
+    }
+    expect(comparison.sharedOverlapFamilies.overlay).toEqual(['modal', 'drawer']);
+    expect(comparison.guidance.length).toBeGreaterThan(0);
+  });
+
+  test('compare_components fails when any identifier is unknown', async () => {
+    const client = await connect(mode);
+    const result = await client.callTool({
+      name: 'compare_components',
+      arguments: { ids: ['button', 'buton'] },
+    });
+    expect(result.isError).toBe(true);
+    const fault = result.structuredContent as { code: string; remediation: string };
+    expect(fault.code).toBe('NotFound');
+    expect(fault.remediation).toContain('button');
+  });
+
+  test('compare_components fails when the identifiers name one component', async () => {
+    const client = await connect(mode);
+    const result = await client.callTool({
+      name: 'compare_components',
+      arguments: { ids: ['button', 'Button'] },
+    });
+    expect(result.isError).toBe(true);
+    expect((result.structuredContent as { code: string }).code).toBe('Unprocessable');
+  });
+
+  test('a call to an unknown tool is a protocol error, not a result', async () => {
+    const client = await connect(mode);
+    await expect(client.callTool({ name: 'no_such_tool', arguments: {} })).rejects.toMatchObject({
+      code: -32602,
+    });
+  });
+
+  test.each([
+    { row: 'a missing query', name: 'search_components', arguments: {} },
+    {
+      row: 'a limit over the maximum',
+      name: 'search_components',
+      arguments: { query: 'button', limit: MAXIMUM_SEARCH_LIMIT + 1 },
+    },
+    {
+      row: 'an argument the tool does not take',
+      name: 'get_component',
+      arguments: { id: 'button', extra: 1 },
+    },
+    {
+      row: 'a single identifier to compare',
+      name: 'compare_components',
+      arguments: { ids: ['button'] },
+    },
+  ])('arguments that fail the input schema ($row) are a tool error', async (row) => {
+    const client = await connect(mode);
+    const result = await client.callTool({ name: row.name, arguments: row.arguments });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('Input validation error');
+    expect(result.structuredContent).toBeUndefined();
+  });
+
+  test('a query with no word to search for is a tool error, not an empty result', async () => {
+    const client = await connect(mode);
+    const result = await client.callTool({
+      name: 'search_components',
+      arguments: { query: '!!!' },
+    });
+    expect(result.isError).toBe(true);
+    expect((result.structuredContent as { code: string }).code).toBe('Unprocessable');
+  });
+});
+
+describe('GET /mcp/server-card', () => {
+  test('names the server, its version, endpoint, protocol versions and tools', async () => {
+    const response = await request(SERVER_CARD_PATH);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    const card = (await response.json()) as Record<string, unknown>;
+    expect(card['name']).toBe(SERVER_NAME);
+    expect(card['version']).toMatch(/^\d+\.\d+\.\d+$/u);
+    // The Worker names its own address, which the harness maps to a local port.
+    const endpointUrl = new URL(card['endpoint'] as string);
+    expect(endpointUrl.pathname).toBe('/mcp');
+    expect(endpointUrl.protocol).toBe('http:');
+    expect(card['protocolVersions']).toEqual([...PROTOCOL_VERSIONS]);
+    expect(card['tools']).toEqual(toolNames());
+  });
+
+  test('lists the tools the server serves and the lanes it negotiates', async () => {
+    const card = (await (await request(SERVER_CARD_PATH)).json()) as {
+      tools: string[];
+      protocolVersions: string[];
+    };
+    const client = await connect({ pin: card.protocolVersions[0]! });
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual(card.tools);
+    expect(client.getNegotiatedProtocolVersion()).toBe(card.protocolVersions[0]!);
+  });
+
+  test('does not change what GET /mcp answers', async () => {
+    expect((await request('/mcp')).status).toBe(405);
+    expect((await request(SERVER_CARD_PATH, { method: 'POST', body: '{}' })).status).toBe(405);
+  });
+});
+
+describe('the methods /mcp does not take', () => {
+  test.each(['GET', 'DELETE'])('%s /mcp answers 405 and names POST', async (method) => {
+    const response = await request('/mcp', { method });
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('POST');
+  });
+});
+
+describe('the Origin check on /mcp', () => {
+  test.each([
+    { row: 'an absent origin', headers: {}, status: 200 },
+    { row: 'a well-formed https origin', headers: { origin: 'https://example.com' }, status: 200 },
+    { row: 'a loopback origin', headers: { origin: 'http://localhost:3000' }, status: 200 },
+    { row: 'a loopback address origin', headers: { origin: 'http://127.0.0.1:8080' }, status: 200 },
+    { row: 'the null origin', headers: { origin: 'null' }, status: 403 },
+    { row: 'a non-loopback http origin', headers: { origin: 'http://example.com' }, status: 403 },
+    { row: 'a malformed origin', headers: { origin: 'not an origin' }, status: 403 },
+  ])('$row answers $status', async ({ headers, status }) => {
+    const response = await post(listTools, headers);
+    expect(response.status).toBe(status);
+    if (status === 403) {
+      const body = (await response.json()) as { error: { code: number } };
+      expect(body.error.code).toBe(-32000);
+    }
+  });
+});
+
+describe('malformed input to /mcp', () => {
+  test('a body over the size cap is refused as too large', async () => {
+    const body = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+      params: { padding: 'x'.repeat(MAXIMUM_REQUEST_BYTES) },
+    });
+    const response = await post(body);
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ error: { code: -32000 } });
+  });
+
+  test('a body that is not JSON is a parse error', async () => {
+    const response = await post('{"jsonrpc": ');
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: -32700 } });
+  });
+});
+
+describe('what is not the MCP server stays the static site', () => {
+  test('answers a path the site serves from its assets, with the site headers', async () => {
+    const response = await request('/mcp-knowledge/chat/chat.json');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await response.json()).toHaveProperty('props');
+  });
+
+  test.each(['/mcpx', '/mcp/', '/mcp/unknown', '/not-a-page'])(
+    '%s is answered by the assets, not the MCP server',
+    async (path) => {
+      expect((await request(path)).status).toBe(404);
+    },
+  );
+
+  test('still redirects a legacy link before it reaches the assets', async () => {
+    const response = await request('/c/button', { redirect: 'manual' });
+    expect(response.status).toBe(301);
+  });
+
+  test('puts the site headers on an MCP answer', async () => {
+    const response = await post(listTools);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
   });
 });
