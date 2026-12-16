@@ -358,6 +358,7 @@ guardThemeTransitions
 humanizeIdentifier
 invalidatePortalDirection
 isRedispatchedPortaledEvent
+keepMeridiemAttached
 lightThemeTokens
 motionDefaultTokens
 motionForcedReducedTokens
