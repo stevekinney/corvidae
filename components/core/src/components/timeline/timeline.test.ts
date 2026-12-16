@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
@@ -407,5 +408,18 @@ describe('Timeline event with no timestamp', () => {
   test('draws the time when only the datetime is empty', () => {
     const { container } = render(Wrapper, { items: [{ ...items[0], datetime: '' }] });
     expect(container.querySelector('.cinder-timeline-item__time')?.textContent).toBe('10:00');
+  });
+});
+
+describe('Timeline horizontal scroll cue', () => {
+  const css = readFileSync(new URL('./timeline.css', import.meta.url), 'utf8');
+
+  test('fades the edge that has more entries past it', () => {
+    expect(css).toMatch(
+      /\[data-cinder-orientation='horizontal'\]\[data-cinder-overflows-inline-end\]\s*\{\s*mask-image/,
+    );
+    expect(css).toMatch(
+      /\[data-cinder-orientation='horizontal'\]\[data-cinder-overflows-inline-start\]\s*\{\s*mask-image/,
+    );
   });
 });
