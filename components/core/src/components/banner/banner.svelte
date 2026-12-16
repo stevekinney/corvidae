@@ -274,12 +274,6 @@
       <div class="cinder-banner__message">{@render message()}</div>
     {/if}
 
-    <!-- A feature banner puts its dismiss button at the top end, above the actions, at every
-         width, so it comes before them in the document: focus follows what the eye sees. -->
-    {#if isFeature}
-      {@render dismissButton()}
-    {/if}
-
     {#if hasActions}
       <div class="cinder-banner__actions" data-cinder-stacked={stackActions ? 'true' : undefined}>
         {#if showsRetry}
@@ -310,9 +304,10 @@
       </div>
     {/if}
 
-    {#if !isFeature}
-      {@render dismissButton()}
-    {/if}
+    <!-- The dismiss button is last in the document at every width and every variant, and the
+         layout keeps it last on screen too (the trailing end of the row, or of the actions' row
+         when a feature banner stacks), so focus never jumps backwards. -->
+    {@render dismissButton()}
   </div>
 {/if}
 

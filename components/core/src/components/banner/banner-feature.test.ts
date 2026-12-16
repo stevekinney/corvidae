@@ -135,7 +135,7 @@ describe('Banner feature variant', () => {
     expect(container.querySelector('.cinder-banner')).toBeNull();
   });
 
-  test('the dismiss button comes before the actions, as it sits above them on a phone', () => {
+  test('the dismiss button comes after the actions, so focus follows the visual order', () => {
     const { container } = render(Banner, {
       props: {
         variant: 'feature',
@@ -153,7 +153,7 @@ describe('Banner feature variant', () => {
       HTMLElement,
     );
     expect(
-      Boolean(dismiss.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING),
+      Boolean(dismiss.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_PRECEDING),
     ).toBe(true);
   });
 
