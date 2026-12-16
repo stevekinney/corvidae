@@ -54,11 +54,14 @@ const source = (mode: "development" | "production", basePath: string) => ({
     "export const load = ({ params, url }) => { const override = url.searchParams.get('__fixture_item_id'); const id = params.id === '_' && (override === '.' || override === '..') ? override : params.id; return { id }; }",
   "src/routes/items/[id]/+page.svelte":
     '<script lang="ts">let { data } = $props();</script><h1 data-page>Item {data.id}</h1>',
-  "src/routes/plugins/[plugin]/[...rest]/+page.ts": `import { error } from ${JSON.stringify(join(process.cwd(), "src/data/errors.ts"))}; export const load = ({ params }) => { if (!params.rest || params.plugin !== 'demo') error(404, 'Not Found'); return { plugin: params.plugin, rest: params.rest }; };`,
+  "src/routes/plugins/[plugin]/[...rest]/+page.ts": `import { error } from ${JSON.stringify(join(process.cwd(), "src/universal.ts"))}; export const load = ({ params }) => { if (!params.rest || params.plugin !== 'demo') error(404, 'Not Found'); return { plugin: params.plugin, rest: params.rest }; };`,
   "src/routes/plugins/[plugin]/[...rest]/+page.svelte":
     '<script lang="ts">let { data } = $props();</script><h1 data-page>Plugin {data.plugin}/{data.rest}</h1>',
   "src/routes/redirect/+page.server.ts": `import { redirect } from ${JSON.stringify(join(process.cwd(), "src/data/errors.ts"))}; export const load = () => redirect(302, '${basePath}/addresses/new?from=redirect');`,
   "src/routes/redirect/+page.svelte": "<h1 data-page>Redirect placeholder</h1>",
+  "src/routes/universal-redirect/+page.ts": `import { redirect } from ${JSON.stringify(join(process.cwd(), "src/universal.ts"))}; export const load = () => redirect(302, '${basePath}/addresses/new?from=universal');`,
+  "src/routes/universal-redirect/+page.svelte":
+    "<h1 data-page>Universal redirect placeholder</h1>",
 });
 
 export async function startNavigationAddressRuntime(
