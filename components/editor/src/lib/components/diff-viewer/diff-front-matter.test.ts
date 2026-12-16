@@ -109,3 +109,21 @@ describe('DiffViewer: front-matter section', () => {
     expect(source).toMatch(/id=\{`\$\{instanceId\}-front-matter`\}/);
   });
 });
+
+describe('DiffViewer: front-matter toggle names an element that exists', () => {
+  for (const expanded of [true, false]) {
+    test(`aria-controls resolves while ${expanded ? 'expanded' : 'collapsed'}`, () => {
+      const diffs = computeLineDiff('---\ntitle: Old\n---', '---\ntitle: New\n---');
+      const { container } = render(DiffFrontMatter, {
+        id: 'front-matter',
+        diffs,
+        viewMode: 'unified',
+        expanded,
+      });
+      const controlled = container.querySelector('[aria-controls]')?.getAttribute('aria-controls');
+      const target = container.querySelector(`#${controlled}`);
+      expect(target).not.toBeNull();
+      expect(target?.hasAttribute('hidden')).toBe(!expanded);
+    });
+  }
+});

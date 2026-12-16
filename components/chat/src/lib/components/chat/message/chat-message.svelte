@@ -1609,7 +1609,7 @@
     border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) var(--cinder-radius-lg)
       var(--cinder-radius-sm);
     box-shadow: var(--cinder-shadow-sm);
-    padding-block: 0;
+    padding-block: var(--cinder-space-2);
   }
 
   .chat-message-wrapper[data-role='system'] {
@@ -2298,6 +2298,7 @@
     border: none;
     box-shadow: none;
     padding-inline: 0;
+    padding-block: 0;
     border-radius: 0;
   }
 

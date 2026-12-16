@@ -118,6 +118,20 @@ describe('ChatInput layout CSS', () => {
     expect(chatInputSource).toContain('padding-block-end: var(--cinder-space-0-5, 0.125rem);');
   });
 
+  test('wraps the footer controls of a composer that is folded instead of running under Send', async () => {
+    const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
+    const folded = cssBlocks(
+      chatInputSource,
+      '.chat-input[data-controls-folded] .chat-input-footer-left {',
+    )[0];
+    expectDeclaration(folded ?? '', 'flex-wrap', 'wrap');
+  });
+
+  test('never hides the glyph of the icon-only Send and Stop in a compact composer', async () => {
+    const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
+    expect(chatInputSource).not.toMatch(/\.chat-input-send svg\)?\s*\{\s*display:\s*none/);
+  });
+
   test('does not flex-shrink Attach below its compact Cinder face on a fine pointer', async () => {
     const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
     const attach = cssBlocks(

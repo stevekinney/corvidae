@@ -122,7 +122,15 @@ describe('chat message action buttons', () => {
       source,
       ".chat-message-wrapper[data-role='assistant'] .chat-message {",
     );
-    expect(assistantRule).toContain('padding-block: 0;');
+    // A bubble keeps the user bubble's block padding, so its role label and last line stand clear
+    // of the border; the borderless transcript presentation keeps none.
+    expect(assistantRule).toContain('padding-block: var(--cinder-space-2);');
+    expect(assistantRule).not.toContain('padding-block: 0;');
+    const transcriptAssistantRule = extractRule(
+      source,
+      ".chat-message-wrapper[data-presentation='transcript'][data-role='assistant'] .chat-message {",
+    );
+    expect(transcriptAssistantRule).toContain('padding-block: 0;');
     const actionsRule = extractRule(source, '.chat-message-actions {');
     expect(actionsRule).toContain('gap: 0;');
     const buttonRule = extractRule(source, ':global(.chat-message-action-button) {');

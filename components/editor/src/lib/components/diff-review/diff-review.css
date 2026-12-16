@@ -22,6 +22,12 @@
     gap: var(--cinder-space-2);
   }
 
+  .diff-review-readonly-caption {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
   .diff-review-toolbar-error {
     color: var(--cinder-status-danger-text);
   }
@@ -46,7 +52,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-2);
-    margin-top: var(--cinder-space-2);
+    margin-block-start: var(--cinder-space-2);
   }
 
   .diff-review-composer-location {
@@ -82,28 +88,63 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-2);
+    min-inline-size: 0;
+    border-radius: var(--cinder-radius-sm);
   }
 
+  /* The open file is told from a hovered one by an accent bar and a heavier path, not only a
+   * faint tint. */
   .diff-review-file-list-item[data-selected='true'] {
     background: var(--cinder-surface-hover);
+    box-shadow: inset var(--cinder-ring-width) 0 0 var(--cinder-accent-solid);
   }
 
+  .diff-review-file-list-item[data-selected='true'] .diff-review-file-list-path {
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  /* The file name button is a control the size of a small one, which grows to 44px under a coarse
+   * pointer; a path with no break in it wraps inside the row instead of widening the page. */
   .diff-review-file-list-button {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 0.125rem;
     flex: 1;
-    text-align: left;
+    min-inline-size: 0;
+    min-block-size: var(--cinder-control-height-sm);
+    text-align: start;
+    color: inherit;
+    font: inherit;
     background: transparent;
     border: none;
+    border-radius: var(--cinder-radius-sm);
     cursor: pointer;
     padding: var(--cinder-space-1) var(--cinder-space-2);
+  }
+
+  @media (hover: hover) {
+    .diff-review-file-list-button:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  .diff-review-file-list-button:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  @media (forced-colors: active) {
+    .diff-review-file-list-button:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+    }
   }
 
   .diff-review-file-list-path {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
   }
 
   .diff-review-file-list-counts {

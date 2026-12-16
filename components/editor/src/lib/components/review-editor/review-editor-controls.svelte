@@ -372,7 +372,10 @@
     border: none;
     border-radius: 0;
     background: none;
-    padding: 0;
+    /* It clips what it holds, so it pads by the ring width on every side, or a button at its edge
+       has its focus ring cut, and takes the room back with a matching negative margin. */
+    padding: var(--cinder-ring-width);
+    margin: calc(var(--cinder-ring-width) * -1);
     min-block-size: auto;
     min-width: 0;
     inline-size: 100%;
@@ -434,6 +437,13 @@
   /* Comments toggle button with badge — locally scoped via the wrapper. */
   .comments-toggle-wrapper :global(.cinder-button) {
     gap: var(--cinder-space-1);
+  }
+
+  /* A count of one digit is a circle, not a narrow oval: the badge is as wide as it is tall. */
+  .comments-toggle-wrapper :global(.cinder-badge) {
+    box-sizing: border-box;
+    min-inline-size: 1.125rem;
+    justify-content: center;
   }
 
   @container (max-width: 24rem) {

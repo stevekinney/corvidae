@@ -148,7 +148,7 @@ describe('chat navigation rail mechanics', () => {
     expect(source).toContain("querySelectorAll<HTMLElement>('[data-message-id]')");
     expect(source).toContain("!row.closest('.chat-sub-session')");
     expect(source).toContain('visibleMessageIds.delete(removedId)');
-    expect(source).toContain('!visibleMessageIds.has(activeMessageId)');
+    expect(source).toContain('const activeNow = untrack(() => activeMessageId);');
     expect(source).toContain('const visibleMessageIds = new Set<string>()');
     expect(source).not.toContain('new Set(activeIds)');
     expect(source).toContain('cinder-_floating-surface');
@@ -195,5 +195,58 @@ describe('chat navigation rail mechanics', () => {
     expect(source).toContain('if (!pointerMoved)');
     expect(source).toContain('suppressNextClick = false;');
     expect(source.indexOf('</nav>')).toBeLessThan(source.indexOf('chat-navigation-rail-preview'));
+  });
+});
+
+describe('chat navigation rail current row', () => {
+  test('settles on one current row and builds one observer, with no scrolling', async () => {
+    const created: unknown[] = [];
+    const original = globalThis.IntersectionObserver;
+    // Reports every observed row as fully visible, the way a new observer first does, so two rows
+    // tie for the current one.
+    class VisibleObserver {
+      constructor(private readonly callback: IntersectionObserverCallback) {
+        created.push(this);
+      }
+      observe(target: Element): void {
+        queueMicrotask(() =>
+          this.callback(
+            [{ target, isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          ),
+        );
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+    }
+    globalThis.IntersectionObserver = VisibleObserver as unknown as typeof IntersectionObserver;
+    try {
+      const viewport = document.createElement('div');
+      for (const id of ['one', 'two']) {
+        const row = document.createElement('article');
+        row.dataset['messageId'] = id;
+        viewport.append(row);
+      }
+      document.body.append(viewport);
+      const { container } = render(ChatNavigationRail, {
+        props: { messages: [userMessage('one', 'First'), userMessage('two', 'Second')], viewport },
+      });
+      const changes: string[] = [];
+      new MutationObserver((records) => {
+        for (const record of records) changes.push(String(record.attributeName));
+      }).observe(container, { attributes: true, attributeFilter: ['aria-current'], subtree: true });
+
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(created.length).toBe(1);
+      expect(container.querySelectorAll('[aria-current="true"]').length).toBe(1);
+      expect(changes.length).toBeLessThanOrEqual(2);
+    } finally {
+      globalThis.IntersectionObserver = original;
+    }
   });
 });

@@ -40,7 +40,11 @@
 
 <header class={classNames('cinder-chat-conversation-header', className)} {...rest}>
   <div class="cinder-chat-conversation-header__main">
-    <svelte:element this={headingTag} class="cinder-chat-conversation-header__title">
+    <svelte:element
+      this={headingTag}
+      class="cinder-chat-conversation-header__title"
+      title={summary.title}
+    >
       {summary.title}
     </svelte:element>
     <p class="cinder-chat-conversation-header__meta">
@@ -50,12 +54,9 @@
       </span>
       <span class="cinder-chat-conversation-header__status">{summary.status}</span>
       {#if participantLabel}
-        <span
-          class="cinder-chat-conversation-header__participants"
-          title={fullParticipantLabel}
-          aria-label={fullParticipantLabel}
-        >
-          {participantLabel}
+        <span class="cinder-chat-conversation-header__participants" title={fullParticipantLabel}>
+          <span aria-hidden="true">{participantLabel}</span>
+          <span class="cinder-sr-only">{fullParticipantLabel}</span>
         </span>
       {/if}
     </p>

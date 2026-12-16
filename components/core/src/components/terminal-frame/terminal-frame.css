@@ -41,6 +41,41 @@
     font: var(--cinder-font-medium) var(--cinder-text-xs) / 1.4 var(--cinder-font-sans);
   }
 
+  /* The status is a word and a dot: the dot's colour follows the status, and the word stays, so the
+   * state never rests on colour alone. */
+  .cinder-terminal-frame__status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1-5);
+  }
+
+  .cinder-terminal-frame__status::before {
+    content: '';
+    flex: none;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 50%;
+    background: var(--cinder-text-muted);
+  }
+
+  .cinder-terminal-frame[data-cinder-status='connected'] .cinder-terminal-frame__status::before {
+    background: var(--cinder-status-success-solid);
+  }
+
+  .cinder-terminal-frame[data-cinder-status='connecting'] .cinder-terminal-frame__status::before {
+    background: var(--cinder-status-warning-solid);
+  }
+
+  .cinder-terminal-frame[data-cinder-status='error'] .cinder-terminal-frame__status::before {
+    background: var(--cinder-status-danger-solid);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-terminal-frame__status::before {
+      background: CanvasText;
+    }
+  }
+
   .cinder-terminal-frame__error {
     display: flex;
     padding: var(--cinder-space-2) var(--cinder-space-3);
@@ -55,7 +90,7 @@
     padding: var(--cinder-space-1) var(--cinder-space-2);
     color: inherit;
     background: transparent;
-    border: 1px solid currentColor;
+    border: var(--cinder-border-width) solid currentColor;
     border-radius: var(--cinder-radius-sm);
     cursor: pointer;
   }
@@ -66,10 +101,14 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  /* A line wider than the frame scrolls inside it instead of being cut off. A terminal that sizes
+   * itself to the viewport never overflows it, so it shows no scrollbar. */
   .cinder-terminal-frame__viewport {
     flex: 1;
     min-block-size: 0;
-    overflow: hidden;
+    min-inline-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
   }
 
   @media (forced-colors: active) {

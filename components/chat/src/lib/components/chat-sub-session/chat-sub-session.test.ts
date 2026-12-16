@@ -23,7 +23,13 @@ describe('chat sub-session data contract', () => {
     expect(stylesheet).toContain('--_cinder-chat-text-sm:');
     expect(stylesheet).toContain('--_cinder-chat-text-base:');
     expect(stylesheet).toContain('--_cinder-chat-text-lg:');
-    expect(stylesheet).toContain('max-block-size: 7.75rem');
+    // The cap and the scroll sit on the focusable viewport; the section must not clip its ring.
+    const sectionRule = /\.chat-sub-session \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
+    expect(sectionRule).not.toMatch(/overflow:\s*hidden/);
+    expect(sectionRule).not.toContain('max-block-size');
+    const viewportRule = /\.chat-sub-session-viewport \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
+    expect(viewportRule).toContain('max-block-size: 12rem');
+    expect(viewportRule).toContain('overflow: auto');
     expect(stylesheet).not.toContain('mask-image');
     expect(stylesheet).not.toContain('.chat-sub-session::after');
     expect(source).toContain('class:chat-sub-session-live={live}');

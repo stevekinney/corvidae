@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-  import { LoadMore, StatusDot } from '@lostgradient/cinder';
+  import { LoadMore, scrollEdgeFade, StatusDot } from '@lostgradient/cinder';
   import { classNames } from '../../utilities/class-names.ts';
   import ChatConversationListStacked from './chat-conversation-list-stacked.svelte';
   import type { ChatConversationListProps } from './chat-conversation-list.types.ts';
@@ -82,8 +82,12 @@
 </script>
 
 {#snippet rowContent(conversation: (typeof sortedConversations)[number])}
-  <span class="cinder-chat-conversation-list__title">{conversation.title}</span>
-  <span class="cinder-chat-conversation-list__preview">{preview(conversation)}</span>
+  <span class="cinder-chat-conversation-list__title" title={conversation.title}
+    >{conversation.title}</span
+  >
+  <span class="cinder-chat-conversation-list__preview" title={preview(conversation)}
+    >{preview(conversation)}</span
+  >
   {#if conversation.unreadCount > 0}
     <span class="cinder-chat-conversation-list__badge" aria-hidden="true">
       {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
@@ -152,6 +156,7 @@
     class={classNames('cinder-chat-conversation-list', className)}
     aria-label={resolvedAriaLabel}
     data-cinder-conversation-list-scrolls={onLoadMore === undefined ? undefined : ''}
+    {@attach onLoadMore === undefined ? undefined : scrollEdgeFade('block')}
   >
     {#if sortedConversations.length === 0}
       <p class="cinder-chat-conversation-list__empty" role="status">{emptyText}</p>

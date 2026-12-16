@@ -17,4 +17,8 @@
   }).join('\n');
 </script>
 
-<DiffViewer {original} {current} readonly />
+<!-- The viewer fills the height it is given and scrolls inside it, so a long diff gets a bounded
+     pane rather than growing to thousands of pixels. -->
+<div style="block-size: 28rem;">
+  <DiffViewer {original} {current} readonly />
+</div>

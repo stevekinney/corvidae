@@ -80,7 +80,7 @@
   }
 </script>
 
-<div style="max-height: 18rem; display: grid;">
+<div style="max-height: 24rem; display: grid;">
   <ChatConversationList
     {conversations}
     activeConversationId="migration"

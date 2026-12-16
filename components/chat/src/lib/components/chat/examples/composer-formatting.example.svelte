@@ -7,7 +7,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  import { ChatInput } from '@lostgradient/chat';
+  import { ChatComposerSettings, ChatInput } from '@lostgradient/chat';
   import { Avatar, Select } from '@lostgradient/cinder';
 
   const AGENTS = [
@@ -55,39 +55,41 @@
       {/snippet}
     </Select>
   {/snippet}
-  {#snippet controls()}
-    <Select
-      id="composer-formatting-model"
-      variant="ghost"
-      presentation="listbox"
-      size="sm"
-      label="Model"
-      labelVisible={false}
-      valuePrefix="Model"
-      options={MODELS}
-      bind:value={model}
-    />
-    <Select
-      id="composer-formatting-effort"
-      variant="ghost"
-      presentation="listbox"
-      size="sm"
-      label="Effort"
-      labelVisible={false}
-      valuePrefix="Effort"
-      options={EFFORTS}
-      bind:value={effort}
-    />
-    <Select
-      id="composer-formatting-permissions"
-      variant="ghost"
-      presentation="listbox"
-      size="sm"
-      label="Permissions"
-      labelVisible={false}
-      valuePrefix="Permissions"
-      options={PERMISSIONS}
-      bind:value={permissions}
-    />
+  {#snippet controls({ folded })}
+    <ChatComposerSettings {folded}>
+      <Select
+        id="composer-formatting-model"
+        variant="ghost"
+        presentation="listbox"
+        size="sm"
+        label="Model"
+        labelVisible={false}
+        valuePrefix="Model"
+        options={MODELS}
+        bind:value={model}
+      />
+      <Select
+        id="composer-formatting-effort"
+        variant="ghost"
+        presentation="listbox"
+        size="sm"
+        label="Effort"
+        labelVisible={false}
+        valuePrefix="Effort"
+        options={EFFORTS}
+        bind:value={effort}
+      />
+      <Select
+        id="composer-formatting-permissions"
+        variant="ghost"
+        presentation="listbox"
+        size="sm"
+        label="Permissions"
+        labelVisible={false}
+        valuePrefix="Permissions"
+        options={PERMISSIONS}
+        bind:value={permissions}
+      />
+    </ChatComposerSettings>
   {/snippet}
 </ChatInput>

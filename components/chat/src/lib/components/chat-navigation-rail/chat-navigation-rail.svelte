@@ -242,7 +242,13 @@
       for (const id of visibleMessageIds) {
         if (!railMessageIds.has(id)) visibleMessageIds.delete(id);
       }
-      if (!activeMessageId || !visibleMessageIds.has(activeMessageId)) {
+      // The effect writes the current row, so it must not read it as a dependency: a read re-ran
+      // the effect on every change, which tore the observer down and rebuilt it, cleared the row
+      // (nothing was visible yet) and had the new observer set it again, without end. The row
+      // changes here only when the message it names has left the rail; the observer's callback
+      // owns every other change.
+      const activeNow = untrack(() => activeMessageId);
+      if (activeNow !== undefined && !railMessageIds.has(activeNow)) {
         activeMessageId = [...visibleMessageIds][0];
       }
     };

@@ -136,6 +136,24 @@ describe('DiffReview component comments panel: readonly rejects mutation at the 
   });
 });
 
+describe('DiffReview component comments panel: a disabled note says why', () => {
+  test('a read-only panel explains its disabled review note; an editable one carries no such line', () => {
+    const readonlyPanel = render(DiffReviewComments, {
+      state: stateWithTwoComments(),
+      onStateChange: () => {},
+      readonly: true,
+    });
+    expect(readonlyPanel.container.textContent).toContain('Read only: turn editing on');
+    readonlyPanel.unmount();
+
+    const editablePanel = render(DiffReviewComments, {
+      state: stateWithTwoComments(),
+      onStateChange: () => {},
+    });
+    expect(editablePanel.container.textContent).not.toContain('Read only');
+  });
+});
+
 describe('DiffReview component comments panel: multiple instances', () => {
   test('two mounted instances never share a review-note label/input id', () => {
     // Regression: the review-note field used a hardcoded id, so two
