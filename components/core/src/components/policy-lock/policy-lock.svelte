@@ -9,7 +9,11 @@
   import { classNames } from '../../utilities/class-names.ts';
   import type { PolicyLockProps } from './policy-lock.types.ts';
   let { id, reason, source, scope, class: className, ...rest }: PolicyLockProps = $props();
-  const description = $derived(source ? `${reason} Source: ${source}.` : reason);
+  // The reason and the source are joined by a full stop the component supplies, whatever
+  // punctuation the caller's reason ends with ("Managed by your organization. Source: ...").
+  const description = $derived(
+    source ? `${reason.trim().replace(/[.!?:;,\s]+$/, '')}. Source: ${source}.` : reason,
+  );
 </script>
 
 <span {...rest} {id} class={classNames('cinder-policy-lock', className)}>

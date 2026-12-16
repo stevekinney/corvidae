@@ -11,6 +11,11 @@
   .cinder-policy-lock__explanation {
     display: inline-flex;
     position: relative;
+    align-items: center;
+    justify-content: center;
+    /* A 24px box of its own: the 44px target below is a pseudo-element, which draws no layout. */
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
     padding: 0;
     color: inherit;
     background: transparent;
