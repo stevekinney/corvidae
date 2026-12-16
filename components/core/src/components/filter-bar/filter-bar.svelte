@@ -290,10 +290,13 @@
     return appliedFilterFor(key)?.value ?? '';
   }
 
-  /** A select facet as a list of options that begins with the row that clears it. */
+  /**
+   * A select facet as a list of options that begins with the row that clears it. Each option keeps
+   * its `code`, which Select draws in the monospace face in the list and on the control.
+   */
   function selectOptions(
     facet: SelectFacet,
-  ): { value: string; label: string; disabled?: boolean }[] {
+  ): { value: string; label: string; disabled?: boolean; code?: boolean }[] {
     return [{ value: toControlValue(''), label: facet.placeholder ?? 'All' }, ...facet.options];
   }
 

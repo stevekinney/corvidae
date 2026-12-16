@@ -368,6 +368,39 @@ describe('FilterBar wide layout (rows 10e 60c 70c)', () => {
 });
 
 describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
+  test('a popover row whose option is marked code is drawn in the monospace face, and its count is not (cinder#1634)', async () => {
+    expect(
+      declarationsFor(
+        filterBarCss,
+        '.cinder-filter-bar__option[data-cinder-code] > :first-child',
+      ).get('font-family'),
+    ).toBe('var(--cinder-font-mono)');
+    const { container } = render(FilterBar, {
+      layout: 'wide',
+      facets: [
+        {
+          type: 'choice' as const,
+          key: 'model',
+          label: 'Model',
+          options: [
+            { value: 'claude-sonnet-5-5', label: 'claude-sonnet-5-5', code: true, count: 3 },
+            { value: 'other', label: 'Other models', count: 1 },
+          ],
+        },
+      ],
+    });
+    await fireEvent.click(chipTrigger(container, 'Model'));
+    flushSync();
+    await waitFor(() =>
+      expect(document.querySelector('.cinder-filter-bar__options')).not.toBeNull(),
+    );
+    const rows = [...document.querySelectorAll('.cinder-filter-bar__option')];
+    expect(rows.map((row) => row.hasAttribute('data-cinder-code'))).toEqual([true, false]);
+    expect(rows[0]!.lastElementChild?.classList.contains('cinder-filter-bar__option-count')).toBe(
+      true,
+    );
+  });
+
   test('an unapplied facet is a "+ Started by" add chip that opens a titled checkbox list with counts', async () => {
     const { container } = render(FilterBar, { layout: 'wide', facets: [STARTED_BY] });
     const trigger = chipTrigger(container, 'Started by');
@@ -786,6 +819,46 @@ describe('FilterBar select facets (row 45u)', () => {
     await fireEvent.click([...document.querySelectorAll('[role="option"]')][0]!);
     flushSync();
     expect(changes).toEqual([['kind', '']]);
+  });
+
+  test('an option marked code is drawn in the code face in the open list and on the control, and the clearing row is not (cinder#1634)', async () => {
+    const textCss = readFileSync(new URL('../text/text.css', import.meta.url), 'utf8');
+    expect(
+      declarationsFor(textCss, ".cinder-text[data-cinder-variant='code']").get('font-family'),
+    ).toBe('var(--cinder-font-mono)');
+    const priceVersion = {
+      type: 'select' as const,
+      key: 'priceVersion',
+      label: 'Price version',
+      options: [
+        { value: 'pv-2026-09', label: 'pv-2026-09', code: true },
+        { value: 'pv-2026-11', label: 'pv-2026-11', code: true },
+      ],
+    };
+    const { container } = render(FilterBar, {
+      facets: [priceVersion],
+      appliedFilters: [{ key: 'priceVersion', value: 'pv-2026-09', label: 'Price version' }],
+    });
+    const control = container.querySelector('.cinder-select[role="combobox"]')!;
+    const value = control.querySelector('.cinder-select__value');
+    expect(value?.hasAttribute('data-cinder-code')).toBe(true);
+    expect(textOf(value?.querySelector('.cinder-text[data-cinder-variant="code"]'))).toBe(
+      'pv-2026-09',
+    );
+
+    await fireEvent.click(control);
+    flushSync();
+    const labels = [...document.querySelectorAll('[role="option"] .cinder-select__option-label')];
+    // Text's middle cut draws an identifier twice (the cut copy and the whole), so match by containment.
+    expect(labels).toHaveLength(3);
+    expect(textOf(labels[0])).toBe('All');
+    expect(textOf(labels[1])).toContain('pv-2026-09');
+    expect(textOf(labels[2])).toContain('pv-2026-11');
+    expect(
+      labels.map(
+        (label) => label.querySelector('.cinder-text[data-cinder-variant="code"]') !== null,
+      ),
+    ).toEqual([false, true, true]);
   });
 
   test('a custom facet renders its snippet with the value and the bar-level disabled state', () => {

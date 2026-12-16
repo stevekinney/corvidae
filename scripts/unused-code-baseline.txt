@@ -2062,6 +2062,7 @@
 ["files","components/core/src/components/file-upload/examples/upload-button.example.svelte","components/core/src/components/file-upload/examples/upload-button.example.svelte"]
 ["files","components/core/src/components/filter-bar/examples/basic.example.svelte","components/core/src/components/filter-bar/examples/basic.example.svelte"]
 ["files","components/core/src/components/filter-bar/examples/disabled.example.svelte","components/core/src/components/filter-bar/examples/disabled.example.svelte"]
+["files","components/core/src/components/filter-bar/examples/identifier-options.example.svelte","components/core/src/components/filter-bar/examples/identifier-options.example.svelte"]
 ["files","components/core/src/components/filter-bar/examples/schedules.example.svelte","components/core/src/components/filter-bar/examples/schedules.example.svelte"]
 ["files","components/core/src/components/filter-bar/examples/selects.example.svelte","components/core/src/components/filter-bar/examples/selects.example.svelte"]
 ["files","components/core/src/components/filter-bar/examples/workflow-list.example.svelte","components/core/src/components/filter-bar/examples/workflow-list.example.svelte"]

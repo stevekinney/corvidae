@@ -1,5 +1,9 @@
 # Cinder changelog
 
+## Unreleased
+
+- FilterBar's `FacetOption` accepts `code`, as `SelectOption` does, for an option whose label is an identifier. A select facet draws it in the monospace face in its list and on its control, and a choice facet's popover row and the Filter menu draw its label so too.
+
 ## 0.33.0
 
 - `SettingRow` accepts `labelAsCaption` for read-only values and controls that supply their own accessible name.
