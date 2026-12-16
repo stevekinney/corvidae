@@ -126,7 +126,11 @@
     >
       Checks
       {#if issues > 0}
-        <Badge variant={exportBlocked ? 'danger' : 'warning'} size="md" data-testid="findings-count"
+        <Badge
+          variant={exportBlocked ? 'danger' : 'warning'}
+          size="md"
+          class="app-bar__count"
+          data-testid="findings-count"
           >{issues}<span class="sr-only">&nbsp;{issues === 1 ? 'issue' : 'issues'}</span></Badge
         >
       {/if}
@@ -148,6 +152,11 @@
 </header>
 
 <style>
+  /* The medium badge keeps the bar's 12px type step; without its block padding it stays no
+     taller than the Checks label, so the label stays centred in its button. */
+  .app-bar :global(.app-bar__count) {
+    padding-block: 0;
+  }
   .app-bar {
     display: flex;
     flex-wrap: wrap;
