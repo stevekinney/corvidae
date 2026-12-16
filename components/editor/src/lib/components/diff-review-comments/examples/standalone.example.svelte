@@ -24,6 +24,8 @@
 </script>
 
 {#if state}
-  <DiffViewer {original} {current} readonly />
-  <DiffReviewComments {state} onStateChange={(next) => (state = next)} />
+  <div style="display: flex; flex-direction: column; gap: var(--cinder-space-4);">
+    <DiffViewer {original} {current} readonly />
+    <DiffReviewComments {state} onStateChange={(next) => (state = next)} />
+  </div>
 {/if}

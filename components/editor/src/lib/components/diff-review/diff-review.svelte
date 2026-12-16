@@ -5,7 +5,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { Button } from '@lostgradient/cinder';
+  import { Button, Textarea } from '@lostgradient/cinder';
 
   import type {
     DiffReviewAnchor,
@@ -57,7 +57,8 @@
   let draftsOpen = $state(false);
   /** Set by `openDraft`; the effect below focuses the composer once it is in the DOM. */
   let composerFocusRequested = $state(false);
-  let composerTextareaElement = $state<HTMLTextAreaElement | undefined>(undefined);
+  const instanceId = $props.id();
+  const composerTextareaId = `diff-review-composer-${instanceId}`;
   let rendererRef = $state<DiffReviewRendererRef | undefined>(undefined);
   let rendererFailed = $state(false);
   /** Non-null while a comment-navigation focus attempt found no target to focus. */
@@ -310,8 +311,10 @@
   // textarea is actually in the DOM (it renders inside `{#if activeDraft}`,
   // so on a first open the element does not exist yet in the same tick).
   $effect(() => {
-    if (!composerFocusRequested || !composerTextareaElement) return;
-    composerTextareaElement.focus();
+    if (!composerFocusRequested) return;
+    const composerTextarea = document.getElementById(composerTextareaId);
+    if (!composerTextarea) return;
+    composerTextarea.focus();
     composerFocusRequested = false;
   });
 </script>
@@ -322,6 +325,14 @@
       Couldn't apply the latest targets ({targetsValidation.error.code} at
       {targetsValidation.error.path || '/'}: {targetsValidation.error.message}). Showing the last
       valid view.
+    </p>
+  {/if}
+
+  {#if readonly}
+    <!-- The Reviewed checkboxes and the review note are disabled in this mode; say so once, in
+         words, rather than leaving them greyed with no reason. -->
+    <p class="diff-review-readonly-caption" role="note">
+      Read only: reviewed marks and comments cannot be changed until editing is turned on.
     </p>
   {/if}
 
@@ -391,12 +402,13 @@
               Enable editing to change or save this draft.
             </p>
           {/if}
-          <textarea
+          <Textarea
+            id={composerTextareaId}
             aria-label="Comment"
             value={activeDraft.body}
             {readonly}
-            bind:this={composerTextareaElement}
-            oninput={(event) => updateComposerBody(event.currentTarget.value)}></textarea>
+            oninput={(event) => updateComposerBody(event.currentTarget.value)}
+          />
           <div class="diff-review-composer-actions">
             <Button
               variant="primary"
