@@ -218,3 +218,29 @@ describe('ArticleCard rest props', () => {
     expect(article.getAttribute('data-testid')).toBe('card');
   });
 });
+
+describe('ArticleCard footer facts', () => {
+  test('the date and reading time share one unit, so the dot between them cannot lead a line', async () => {
+    const { container } = render(ArticleCard, {
+      title: 'x',
+      author: { name: 'Priya Raman' },
+      date: '2026-03-14',
+      readingTime: '4 min read',
+    });
+    const facts = required(container, '.cinder-article-card__facts');
+    expect(facts.querySelectorAll('.cinder-article-card__item')).toHaveLength(2);
+    expect(required(container, '.cinder-article-card__meta').children).toHaveLength(2);
+
+    // Layout cannot run here: pin that the dot is drawn only between two items inside the unit.
+    const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
+    expect(css).toContain(
+      '.cinder-article-card__item ~ .cinder-article-card__item::before',
+    );
+    expect(css).not.toContain('.cinder-article-card__author, .cinder-article-card__item');
+  });
+
+  test('draws no unit when there is no date or reading time', () => {
+    const { container } = render(ArticleCard, { title: 'x', author: { name: 'Priya Raman' } });
+    expect(container.querySelector('.cinder-article-card__facts')).toBeNull();
+  });
+});

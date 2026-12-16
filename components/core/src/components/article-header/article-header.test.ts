@@ -250,3 +250,30 @@ describe('ArticleHeader rest props', () => {
     expect(header.getAttribute('data-testid')).toBe('header');
   });
 });
+
+describe('ArticleHeader facts and gutter', () => {
+  test('the date and reading time share one unit, so the dot between them cannot lead a line', async () => {
+    const { container } = render(ArticleHeader, {
+      title: 'x',
+      author: { name: 'Priya Raman' },
+      date: '2026-03-14',
+      readingTime: '8 min read',
+    });
+    const facts = required(container, '.cinder-article-header__facts');
+    expect(facts.querySelectorAll('.cinder-article-header__item')).toHaveLength(2);
+    expect(required(container, '.cinder-article-header__meta').children).toHaveLength(2);
+
+    const css = await Bun.file(new URL('./article-header.css', import.meta.url)).text();
+    expect(css).toContain(
+      '.cinder-article-header__item ~ .cinder-article-header__item::before',
+    );
+    expect(css).not.toContain('.cinder-article-header__author, .cinder-article-header__item');
+  });
+
+  test('the header adds no inline gutter of its own, so it lines up with the body beneath it', async () => {
+    const css = await Bun.file(new URL('./article-header.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-article-header__inner {');
+    const block = css.slice(start, css.indexOf('}', start));
+    expect(block).toContain('padding-inline: 0');
+  });
+});

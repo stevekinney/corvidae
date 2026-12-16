@@ -90,11 +90,17 @@
             </span>
           </span>
         {/if}
-        {#if dateText !== undefined && date !== undefined}
-          <time class="cinder-article-header__item" datetime={date}>{dateText}</time>
-        {/if}
-        {#if readingTime}
-          <span class="cinder-article-header__item">{readingTime}</span>
+        <!-- The date and reading time travel as one unit, so the dot between them can never be left
+             leading a wrapped line. -->
+        {#if (dateText !== undefined && date !== undefined) || readingTime}
+          <span class="cinder-article-header__facts">
+            {#if dateText !== undefined && date !== undefined}
+              <time class="cinder-article-header__item" datetime={date}>{dateText}</time>
+            {/if}
+            {#if readingTime}
+              <span class="cinder-article-header__item">{readingTime}</span>
+            {/if}
+          </span>
         {/if}
       </div>
     {/if}

@@ -28,7 +28,9 @@
     gap: var(--cinder-space-8);
     box-sizing: border-box;
     padding-block: var(--cinder-space-12);
-    padding-inline: var(--cinder-space-4);
+    /* No inline padding: the header sits in a Container or page column that already supplies the
+       gutter, and its own would push it 16px in from the body that follows it. */
+    padding-inline: 0;
   }
 
   .cinder-article-header[data-cinder-align='start'] .cinder-article-header__inner {
@@ -123,15 +125,25 @@
     font-weight: var(--cinder-font-semibold);
   }
 
-  /* A small circle drawn in CSS joins the facts, so no separator character sits in the text. */
+  /* The date and reading time are one unit that wraps as a whole, never apart, and a small circle
+     drawn in CSS joins them (no separator character sits in the text). The circle exists only
+     between two items inside the unit, so it can never lead a wrapped line. The author is set
+     apart by its avatar and weight instead of a circle. */
+  .cinder-article-header__facts {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--cinder-space-4);
+    min-inline-size: 0;
+  }
+
   .cinder-article-header__item {
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-4);
   }
 
-  :is(.cinder-article-header__author, .cinder-article-header__item)
-    ~ .cinder-article-header__item::before {
+  .cinder-article-header__item ~ .cinder-article-header__item::before {
     content: '' / '';
     display: block;
     inline-size: var(--cinder-space-1);
