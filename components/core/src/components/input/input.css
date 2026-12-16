@@ -297,7 +297,10 @@
     line-height: var(--cinder-leading-snug);
     background: transparent;
     border-color: transparent;
-    border-radius: var(--cinder-control-radius);
+    /* Square, not rounded: the resting underline is a bottom border, and a rounded box bends its
+       ends into a short curved sliver under the text. The hover tint and focus ring stay square
+       with it so the three states share one shape. */
+    border-radius: 0;
   }
 
   @supports (field-sizing: content) {

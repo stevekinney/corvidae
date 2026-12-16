@@ -35,6 +35,13 @@ describe('Input bare variant (an editable title)', () => {
     );
   });
 
+  test('the resting underline is straight: the bare title has no corner radius', async () => {
+    const css = await Bun.file(new URL('./input.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-input\[data-cinder-variant='bare'\]\s*\{[^}]*border-radius:\s*0;/s,
+    );
+  });
+
   test('field-sizing only applies where the platform supports it', async () => {
     const css = await Bun.file(new URL('./input.css', import.meta.url)).text();
     expect(css).toMatch(
