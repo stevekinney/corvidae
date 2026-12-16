@@ -8,7 +8,7 @@
   import { classNames } from '../../utilities/class-names.ts';
   import { useReducedMotion } from '../../utilities/use-reduced-motion.svelte.ts';
   import { isPlayableMediaSource } from '../_internal/media-player-state.svelte.ts';
-  import { VideoOff } from '../icons/index.ts';
+  import { Play, VideoOff } from '../icons/index.ts';
   import { seekToPosterFrame } from '../_internal/poster-frame.ts';
   import type { VideoThumbnailProps } from './video-thumbnail.types.ts';
 
@@ -18,9 +18,11 @@
     poster,
     posterTime,
     previewOnHover = false,
-    ratio,
+    ratio = '16 / 9',
     fit,
     fallback,
+    playGlyph = true,
+    duration,
     class: customClassName,
     ...rest
   }: VideoThumbnailProps = $props();
@@ -30,6 +32,8 @@
   let root = $state<HTMLDivElement | null>(null);
   let video = $state<HTMLVideoElement | null>(null);
   let erroredSource = $state<string | undefined>(undefined);
+  // The glyph says "this plays"; once a preview is playing it steps aside so the picture shows.
+  let previewPlaying = $state(false);
 
   const playable = $derived(isPlayableMediaSource(src));
   const unavailable = $derived(!playable || erroredSource === src);
@@ -184,9 +188,29 @@
       preload="metadata"
       aria-hidden="true"
       onloadedmetadata={showPosterFrame}
+      onplay={() => {
+        previewPlaying = true;
+      }}
+      onpause={() => {
+        previewPlaying = false;
+      }}
       onerror={() => {
         erroredSource = src;
       }}
     ></video>
+    <!-- Without a mark, a thumbnail is a still picture. Both marks are decoration over the frame
+         (the wrapper carries the name), on the inverse chip so they read on any frame. -->
+    {#if playGlyph}
+      <span
+        class="cinder-video-thumbnail__play"
+        aria-hidden="true"
+        data-cinder-playing={previewPlaying ? '' : undefined}
+      >
+        <Play />
+      </span>
+    {/if}
+    {#if duration}
+      <span class="cinder-video-thumbnail__duration" aria-hidden="true">{duration}</span>
+    {/if}
   {/if}
 </div>
