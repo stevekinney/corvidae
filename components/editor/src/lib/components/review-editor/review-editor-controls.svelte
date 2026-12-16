@@ -134,7 +134,6 @@
     <SegmentedControl
       id={controlId}
       selectionMode="single"
-      size="sm"
       density="toolbar"
       detached
       label="Diff view mode"
@@ -168,7 +167,6 @@
         label="Review editor view"
         labelVisible={false}
         variant="tablist"
-        size="sm"
         density="toolbar"
         value={activeView}
         onValueChange={handleViewChange}
