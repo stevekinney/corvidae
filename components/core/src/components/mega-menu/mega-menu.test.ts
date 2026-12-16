@@ -187,9 +187,6 @@ describe('MegaMenu', () => {
     expect(styles).not.toMatch(/\.cinder-mega-menu__indicator\s*\{[^}]*\binset-inline-start:/s);
     expect(styles).toContain('grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));');
     expect(styles).toContain(
-      'grid-template-columns: minmax(min(10rem, 42%), 14rem) minmax(0, 1fr);',
-    );
-    expect(styles).toContain(
       'grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));',
     );
     expect(styles).not.toMatch(
@@ -252,6 +249,32 @@ describe('MegaMenu', () => {
     first.focus();
     await fireEvent.keyDown(first, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(second);
+  });
+
+  test('activating another trigger moves the open panel to it, and activating the open one closes it', async () => {
+    const { container } = render(MegaMenu, { items });
+    const products = getTriggerByLabel(container, 'Products');
+    const resources = getTriggerByLabel(container, 'Resources');
+
+    await fireEvent.click(products);
+    expect(products.getAttribute('aria-expanded')).toBe('true');
+    await fireEvent.click(resources);
+    expect(resources.getAttribute('aria-expanded')).toBe('true');
+    expect(products.getAttribute('aria-expanded')).toBe('false');
+    await fireEvent.click(resources);
+    expect(resources.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  test('the overlay panel floor never exceeds the viewport cap, so it fits a 320px screen', () => {
+    expect(megaMenuCss).toContain(
+      'min-inline-size: min(20rem, calc(100vw - 2 * var(--cinder-space-4)));',
+    );
+  });
+
+  test('the submenu flyout wraps beneath its list instead of squeezing beside it', () => {
+    expect(megaMenuCss).toMatch(
+      /\.cinder-mega-menu__sub\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/s,
+    );
   });
 
   test('shadow-root keyboard navigation resolves focus targets inside the component root', async () => {

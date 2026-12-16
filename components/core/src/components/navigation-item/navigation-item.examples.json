@@ -13,7 +13,7 @@
       "id": "vertical",
       "title": "Vertical rows",
       "description": "variant=\"vertical\" is the sidebar row: full width, a flat fill for the current page and a quieter tint on hover.",
-      "code": "<script lang=\"ts\">\n  import { NavigationItem } from '@lostgradient/cinder';\n  import House from '@lucide/svelte/icons/house';\n  import Settings from '@lucide/svelte/icons/settings';\n</script>\n\n<nav\n  aria-label=\"Account\"\n  style=\"display: grid; gap: var(--cinder-space-1); max-inline-size: 16rem;\"\n>\n  <NavigationItem href=\"#home\" variant=\"vertical\" active>\n    {#snippet icon()}<House />{/snippet}\n    Home\n  </NavigationItem>\n  <NavigationItem href=\"#settings\" variant=\"vertical\">\n    {#snippet icon()}<Settings />{/snippet}\n    Settings\n  </NavigationItem>\n  <NavigationItem onclick={() => {}} variant=\"vertical\" disabled>Billing</NavigationItem>\n</nav>\n"
+      "code": "<script lang=\"ts\">\n  import { NavigationItem } from '@lostgradient/cinder';\n  import CreditCard from '@lucide/svelte/icons/credit-card';\n  import House from '@lucide/svelte/icons/house';\n  import Settings from '@lucide/svelte/icons/settings';\n</script>\n\n<nav\n  aria-label=\"Account\"\n  style=\"display: grid; gap: var(--cinder-space-1); max-inline-size: 16rem;\"\n>\n  <NavigationItem href=\"#home\" variant=\"vertical\" active>\n    {#snippet icon()}<House />{/snippet}\n    Home\n  </NavigationItem>\n  <NavigationItem href=\"#settings\" variant=\"vertical\">\n    {#snippet icon()}<Settings />{/snippet}\n    Settings\n  </NavigationItem>\n  <NavigationItem onclick={() => {}} variant=\"vertical\" disabled>\n    {#snippet icon()}<CreditCard />{/snippet}\n    Billing\n  </NavigationItem>\n</nav>\n"
     },
     {
       "id": "horizontal",

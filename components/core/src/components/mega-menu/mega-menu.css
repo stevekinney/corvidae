@@ -74,15 +74,17 @@
   }
 
   /*
-   * CIN-603: this track is a persistent state indicator (it shows which item
-   * the active-indicator animation is tracking), so it moved from
-   * `border.muted` (a 1.4:1 decorative-hairline tier) to `border.control`
-   * (the 3:1 functional tier).
+   * The track the active indicator slides along. The indicator carries the state (accent colour,
+   * with the trigger's open fill and aria-expanded beside it), so the empty track is only a
+   * hairline; drawn in the 3:1 contrast tier (CIN-603) it read as a heavy dark rule under the bar
+   * whenever nothing was open (round two).
    */
   .cinder-mega-menu__indicator-track {
     position: relative;
     height: 2px;
-    background: var(--cinder-border-contrast);
+    /* The same hairline tone as the bar a navigation item sits on: the track is quiet until the
+       accent indicator runs along it, so the resting bar is not a heavy dark rule. */
+    background: var(--cinder-border-muted);
     border-radius: var(--cinder-radius-full);
     overflow: hidden;
   }
@@ -133,7 +135,9 @@
     margin-block-start: var(--cinder-space-2);
     z-index: var(--cinder-z-dropdown);
     inline-size: max-content;
-    min-inline-size: 20rem;
+    /* The floor never beats the viewport cap: at 320px a 20rem floor would be wider than the
+       screen, so the floor itself is capped by the same room the maximum leaves. */
+    min-inline-size: min(20rem, calc(100vw - 2 * var(--cinder-space-4)));
     max-inline-size: min(48rem, calc(100vw - 2 * var(--cinder-space-4)));
   }
 
@@ -209,11 +213,25 @@
     font-size: var(--cinder-text-sm);
   }
 
+  /* The list and its flyout sit side by side while the panel has room for both, and the flyout
+   * wraps beneath the list when it does not (a phone), so it is never squeezed into a sliver
+   * beside a list column. The panel is not a size container (it is `max-content` wide), so the
+   * wrap is the flex line breaking, not a breakpoint. */
   .cinder-mega-menu__sub {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--cinder-space-4);
-    grid-template-columns: minmax(min(10rem, 42%), 14rem) minmax(0, 1fr);
-    align-items: start;
+    align-items: flex-start;
+  }
+
+  .cinder-mega-menu__sub > .cinder-mega-menu__submenu-list {
+    flex: 1 1 10rem;
+    max-inline-size: 14rem;
+  }
+
+  .cinder-mega-menu__sub > .cinder-mega-menu__submenu-panel {
+    flex: 999 1 12rem;
+    min-inline-size: 0;
   }
 
   .cinder-mega-menu__submenu-trigger {

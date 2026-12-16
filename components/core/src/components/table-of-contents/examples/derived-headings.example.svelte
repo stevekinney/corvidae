@@ -17,19 +17,12 @@
   let deploymentId = $derived(`${mountIdPrefix ?? uid}-deployment`);
 </script>
 
-<!-- Two columns where the container is wide enough for both, one stacked column where it is not: the
-     article never drops below 18rem, so a phone gets the outline above its text. -->
-<div style="display: flex; flex-wrap: wrap; gap: var(--cinder-space-6); align-items: flex-start;">
-  <aside
-    style="position: sticky; top: var(--cinder-space-4); flex: 0 0 16rem; max-inline-size: 100%;"
-  >
+<div class="toc-layout">
+  <aside class="toc-aside">
     <TableOfContents target={`#${articleId}`} />
   </aside>
 
-  <article
-    id={articleId}
-    style="display: flex; flex-direction: column; gap: var(--cinder-space-8); flex: 1 1 18rem; min-inline-size: 0;"
-  >
+  <article id={articleId} class="toc-article">
     <section>
       <h2 id={overviewId}>Overview</h2>
       <p style="margin: 0.5rem 0 0;">A quick summary of what this page covers.</p>
@@ -52,3 +45,40 @@
     </section>
   </article>
 </div>
+
+<style>
+  /* Two columns where the container is wide enough for both, one stacked column where it is not.
+     The outline sticks beside the article only in two columns: stacked, a pinned outline would
+     float over the text it sits above. Stacked, it spans the width and a rule separates it. */
+  .toc-layout {
+    container-type: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-6);
+    align-items: flex-start;
+  }
+
+  .toc-aside {
+    flex: 1 1 100%;
+    padding-block-end: var(--cinder-space-4);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  .toc-article {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-8);
+    flex: 1 1 18rem;
+    min-inline-size: 0;
+  }
+
+  @container (min-width: 36rem) {
+    .toc-aside {
+      position: sticky;
+      inset-block-start: var(--cinder-space-4);
+      flex: 0 0 16rem;
+      padding-block-end: 0;
+      border-block-end: none;
+    }
+  }
+</style>

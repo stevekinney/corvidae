@@ -32,7 +32,9 @@
     text-align: start;
   }
 
-  .cinder-load-more[data-cinder-variant='footer'] .cinder-load-more__summary[data-cinder-error] {
+  /* A failure line is the warning tone in either variant, so it never reads as the same quiet grey
+     as "Showing 10 of 19" beside it. The words still say what happened, so colour is not alone. */
+  .cinder-load-more__summary[data-cinder-error] {
     color: var(--cinder-status-warning-text);
   }
 

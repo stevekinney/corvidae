@@ -14,7 +14,10 @@
 
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
-    line-height: var(--cinder-leading-none);
+    /* A real line height, not 1: with 1 the label's line box was exactly the font size (a 26px
+       item at 14px), so descenders and enlarged text spilled out of it. 1.3 of 14px plus the block
+       padding is still under the 32px floor, so the item paints the same at the default size. */
+    line-height: var(--cinder-leading-snug);
     text-decoration: none;
 
     color: var(--cinder-text-muted);

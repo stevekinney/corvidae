@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Multi-slide peek';
   export const description =
-    'slidesPerView shows more than one slide at once; a fractional value peeks the next slide.';
+    'slidesPerView shows more than one slide at once; the half slide at the edge shows there is more. A slide never narrows below 16rem, so a phone shows fewer slides, not cut-off words.';
 </script>
 
 <script lang="ts">
@@ -21,4 +21,4 @@
   }));
 </script>
 
-<Carousel {slides} slidesPerView={1.2} gap="1rem" label="Multi-slide peek carousel" />
+<Carousel {slides} slidesPerView={2.5} gap="1rem" label="Multi-slide peek carousel" />

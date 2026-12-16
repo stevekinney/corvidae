@@ -158,6 +158,22 @@ describe('SkipLink', () => {
     }
   });
 
+  test('accepts a target written as "#id" and still moves focus to that element', () => {
+    const element = document.createElement('main');
+    element.id = 'hash-target';
+    document.body.appendChild(element);
+    try {
+      const { container } = render(SkipLink, { props: { target: '#hash-target' } });
+      const anchor = container.querySelector('a')!;
+
+      expect(anchor.getAttribute('href')).toBe('#hash-target');
+      fireEvent.click(anchor);
+      expect(document.activeElement).toBe(element);
+    } finally {
+      document.body.removeChild(element);
+    }
+  });
+
   test('lets the native anchor jump happen when the target element is missing', () => {
     const { container } = render(SkipLink, { props: { target: 'nonexistent-id' } });
     const anchor = container.querySelector('a')!;

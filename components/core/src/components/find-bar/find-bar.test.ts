@@ -211,6 +211,24 @@ describe('FindBar', () => {
     expect(onQueryChange).toHaveBeenLastCalledWith('');
   });
 
+  test('the count and its buttons are one wrapping unit, so they never split across rows', () => {
+    const { container } = render(FindBar, {
+      id: 'find',
+      onPrevious: () => {},
+      onNext: () => {},
+      onDismiss: () => {},
+    });
+    const controls = container.querySelector('.cinder-find-bar__controls');
+    expect(controls?.querySelector('[role="status"]')).not.toBeNull();
+    expect(controls?.querySelector('.cinder-find-bar__actions')).not.toBeNull();
+  });
+
+  test('hides the browser clear button, since the bar has its own close button', () => {
+    const css = readFileSync(new URL('./find-bar.css', import.meta.url), 'utf8');
+
+    expect(css).toMatch(/::-webkit-search-cancel-button[^{]*\{[^}]*display:\s*none/);
+  });
+
   test('CSS sidecar imports composed primitive styles', () => {
     const css = readFileSync(new URL('./find-bar.css', import.meta.url), 'utf8');
 

@@ -103,17 +103,44 @@ export type SideNavigationItemProps = NavigationItemSharedHtmlAttributes &
      */
     disabledReason?: string;
     /**
-     * A status dot shown beside the label (or on the icon when collapsed) in place of the numeric
-     * count, for a row whose state is a signal and not a figure. The dot is hidden from assistive
-     * technology, so a row that sets it should also set `count` and `countLabel`, which carry
-     * the meaning in the accessible name.
-     */
-    dot?: StatusDotStatus;
-    /**
      * Whether the row is drawn as an icon-rail entry. Defaults to the enclosing `Sidebar`'s collapsed
      * state, so a row follows its sidebar without being told.
      */
     collapsed?: boolean;
     /** Class merged onto the outer <li>. */
     listItemClass?: string;
-  };
+  } & SideNavigationItemDot;
+
+/**
+ * The status dot and the words that say what it means. A dot is colour, and the row hides it from
+ * assistive technology, so a row that draws one must also say what it stands for: `countLabel`
+ * ("need attention") or `emptyLabel` ("nothing needs attention"). The type refuses a bare dot, so
+ * the tooltip and the accessible name always carry the meaning.
+ */
+type SideNavigationItemDot =
+  | {
+      /**
+       * A status dot shown beside the label (or on the icon when collapsed) in place of the numeric
+       * count, for a row whose state is a signal and not a figure. It is hidden from assistive
+       * technology, so a row that sets it must also set `countLabel` or `emptyLabel` (the type
+       * requires one), which carry the meaning in the accessible name and tooltip.
+       */
+      dot?: undefined;
+    }
+  | {
+      /**
+       * A status dot shown beside the label (or on the icon when collapsed) in place of the numeric
+       * count, for a row whose state is a signal and not a figure. It is hidden from assistive
+       * technology, so the row must also set `countLabel` or `emptyLabel`, which carry the meaning
+       * in the accessible name and tooltip.
+       */
+      dot: StatusDotStatus;
+      /** The words after the count in the name and tooltip ("need attention"). */
+      countLabel: string;
+    }
+  | {
+      /** A status dot; see the arm above. */
+      dot: StatusDotStatus;
+      /** The words after the label when there is no count ("nothing needs attention"). */
+      emptyLabel: string;
+    };

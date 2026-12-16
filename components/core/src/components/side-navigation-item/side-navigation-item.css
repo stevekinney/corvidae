@@ -147,7 +147,9 @@
  *
  * A row with an icon becomes a 40px square-ended target centred in the rail. The label stays in
  * the accessible name (clipped, not removed), and the count or dot rides the icon's top-right
- * corner. A row without an icon has nothing to collapse to and stays as it was.
+ * corner. A row without an icon draws its initial in an icon's place and sets
+ * `data-cinder-has-icon` too, so it takes exactly the same rail rules: its label is clipped, never
+ * wrapped letter by letter beside the initial (round two, the labels showed in a 40px column).
  * ---------------------------------------- */
 
   .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon] {

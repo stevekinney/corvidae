@@ -127,11 +127,14 @@
               : `${props.label}, ${countPhrase ?? emptyWords}`
         : composedName,
   );
-  const hasIcon = $derived(props.icon !== undefined);
   // The first letter of the label, drawn on an icon rail for a row that has no icon.
   const monogram = $derived(
     props.icon === undefined ? Array.from(props.label?.trim() ?? '')[0]?.toUpperCase() : undefined,
   );
+  // A rail row has a glyph: the consumer's icon, or the monogram that stands in for one. Both take
+  // the same rail rules (a 40px square, the label clipped, the count as a dot), so a label can
+  // never wrap letter by letter beside its own initial.
+  const hasIcon = $derived(props.icon !== undefined || (collapsed && monogram !== undefined));
 
   // The tooltip anchors to the rendered link or button by reference, so its panel never sits
   // inside the list item and a count arriving later does not remount the row (which would drop
@@ -223,8 +226,14 @@
       <!-- A row with no icon would vanish from an icon rail, leaving a blank column. Its initial
            stands in for the icon; the label still names the row and fills its tooltip. -->
       <span class="cinder-side-navigation-item__monogram" aria-hidden="true">{monogram}</span>
+      <!-- The label text is clipped, not removed, so it stays in the accessible name and can never
+           wrap letter by letter beside its own initial in the rail's 40px column. -->
+      <span class="cinder-side-navigation-item__label">
+        {@render props.children()}
+      </span>
+    {:else}
+      {@render props.children()}
     {/if}
-    {@render props.children()}
     {@render indicator()}
     {#if reasonText !== undefined}
       <!-- Last, so it wraps onto its own line under the children, which stay direct children. -->

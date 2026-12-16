@@ -250,6 +250,29 @@ describe('SideNavigationItem rail monogram', () => {
     expect(monogram?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  test('a monogram row takes the rail rules and clips its label, so the label never wraps beside the initial', () => {
+    const { container } = render(SideNavigationItem, {
+      props: {
+        href: '/x',
+        label: 'Introduction',
+        collapsed: true,
+        children: labelSnippet('Introduction'),
+      },
+    });
+    const link = container.querySelector('a');
+    expect(link?.hasAttribute('data-cinder-has-icon')).toBe(true);
+    const label = container.querySelector('.cinder-side-navigation-item__label');
+    expect(label?.textContent?.trim()).toBe('Introduction');
+    expect(link?.contains(label ?? null)).toBe(true);
+  });
+
+  test('an expanded icon-less row is not a rail row', () => {
+    const { container } = render(SideNavigationItem, {
+      props: { href: '/x', label: 'Introduction', children: labelSnippet('Introduction') },
+    });
+    expect(container.querySelector('a')?.hasAttribute('data-cinder-has-icon')).toBe(false);
+  });
+
   test('an expanded row, and a row with an icon, draw none', () => {
     const expanded = render(SideNavigationItem, {
       props: { href: '/x', label: 'Reports', children: labelSnippet('Reports') },

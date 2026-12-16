@@ -295,6 +295,15 @@ describe('DropdownMenu', () => {
   // popover visibly open even though `setOpen(false)` already ran. Uses a
   // regex rather than an exact-source match, so a formatting-only change to
   // the surrounding lines can't fail this guard.
+  // A submenu opened beside a parent that already fills a phone has no side with room. Without the
+  // cross-axis shift the floating-ui fallback leaves its far edge outside the viewport (the menu bar's
+  // submenu at 375px spanned 200 to 392).
+  test('the fallback overlay slides a menu along its placement axis when no side has room', () => {
+    expect(dropdownMenuSource).toMatch(
+      /createAnchoredOverlay\(\{[\s\S]*?shiftCrossAxis: \(\) => true/,
+    );
+  });
+
   test('the native-popover branch registers a non-cancelling handler, not dismissMenu (review finding)', () => {
     expect(dropdownMenuSource).toMatch(
       /if \(!context\.supportsPopover \|\| !context\.isOpen\) return;\s*\n\s*const releaseEscape = pushEscapeHandler\(/,

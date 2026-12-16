@@ -6,6 +6,7 @@
 
 <script lang="ts">
   import { NavigationItem } from '@lostgradient/cinder';
+  import CreditCard from '@lucide/svelte/icons/credit-card';
   import House from '@lucide/svelte/icons/house';
   import Settings from '@lucide/svelte/icons/settings';
 </script>
@@ -22,5 +23,8 @@
     {#snippet icon()}<Settings />{/snippet}
     Settings
   </NavigationItem>
-  <NavigationItem onclick={() => {}} variant="vertical" disabled>Billing</NavigationItem>
+  <NavigationItem onclick={() => {}} variant="vertical" disabled>
+    {#snippet icon()}<CreditCard />{/snippet}
+    Billing
+  </NavigationItem>
 </nav>

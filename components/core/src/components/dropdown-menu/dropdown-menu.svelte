@@ -70,6 +70,10 @@
     panel: () => menuElement,
     placement: () => preferredPlacement,
     offset: () => 4,
+    // When neither side of the anchor has room for the menu (a submenu on a phone: 192px to the
+    // right of a parent that already fills the screen, and none to the left), slide it along the
+    // placement axis, over its parent, instead of leaving its edge outside the viewport.
+    shiftCrossAxis: () => true,
     widthMode: () => context.widthMode ?? 'menu',
   });
   const fallbackPositionStyle = $derived(
