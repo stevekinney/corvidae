@@ -116,6 +116,31 @@ test.describe('enlarged text', () => {
   });
 
   for (const width of [375, 1280]) {
+    test(`${width}px at 200% text: no token row cuts its value short`, async ({ page }) => {
+      await openBuilder(page, { width, height: 900 });
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const categories = page
+        .getByRole('radiogroup', { name: 'Token categories' })
+        .getByRole('radio');
+      const cut: string[] = [];
+      for (let index = 0; index < (await categories.count()); index++) {
+        await categories.nth(index).click();
+        await expect(categories.nth(index)).toBeChecked();
+        cut.push(
+          ...(await page
+            .getByTestId('row-value')
+            .evaluateAll((values) =>
+              values
+                .filter((value) => value.scrollWidth > value.clientWidth + 1)
+                .map((value) =>
+                  value.closest('[data-token-path]')?.getAttribute('data-token-path'),
+                ),
+            )),
+        );
+      }
+      expect(cut).toEqual([]);
+    });
+
     test(`${width}px at 200% text: every button keeps its words inside it, a long label too`, async ({
       page,
     }) => {

@@ -484,9 +484,10 @@
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 2px 12px;
     width: 100%;
     min-height: 2rem;
     /* Room for the sticky family heading, so a row scrolled to the top is not hidden under it. */
@@ -544,10 +545,13 @@
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-normal);
   }
+  /*
+   * A value is never cut short: a long one (a shadow, a font stack, a value at 200% text) drops
+   * under the name and wraps there, so every character stays on screen (WCAG 1.4.4).
+   */
   .row__text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   /*
    * A color's value is short words or one literal, and cutting it drops the part that tells
@@ -562,13 +566,6 @@
   }
   .row:has(.row__swatch) .row__name {
     max-width: none;
-  }
-  /* A token name has no spaces, so at large text it breaks at any character rather than run out. */
-  .row:has(.row__swatch) .row__text {
-    min-width: 0;
-    overflow: visible;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
   .row__swatch {
     flex: none;
