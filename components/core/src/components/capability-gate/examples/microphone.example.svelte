@@ -20,7 +20,7 @@
   ];
 </script>
 
-<div style="display: flex; flex-direction: column; gap: 1rem; max-width: 28rem;">
+<div style="display: flex; flex-direction: column; gap: 1rem;">
   {#if needsAction}
     <CapabilityGate feature="Microphone" state={capabilityState}>
       <p style="font-size: 0.875rem; color: var(--cinder-text-muted); margin: 0;">
@@ -50,7 +50,14 @@
     <CapabilityGate feature="Microphone" state={capabilityState} />
   {/if}
 
-  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+  <span id="microphone-state-label" style="font-size: 0.875rem; color: var(--cinder-text-muted);">
+    Preview the Microphone gate in each state
+  </span>
+  <div
+    role="group"
+    aria-labelledby="microphone-state-label"
+    style="display: flex; gap: 0.5rem; flex-wrap: wrap;"
+  >
     {#each states as s (s)}
       <Button
         size="sm"

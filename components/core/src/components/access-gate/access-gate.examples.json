@@ -12,8 +12,8 @@
     {
       "id": "section",
       "title": "Locked section",
-      "description": "Replaces a protected region with a scope-required placeholder.",
-      "code": "<script lang=\"ts\">\n  import { AccessGate } from '@lostgradient/cinder';\n</script>\n\n<AccessGate\n  granted={false}\n  variant=\"section\"\n  reason=\"Requires scope: storage:admin\"\n  requirement=\"storage:admin\"\n/>\n"
+      "description": "Replaces a protected region with a placeholder that says what is blocked, names the missing scope once on its own line, and gives the person somewhere to go.",
+      "code": "<script lang=\"ts\">\n  import { AccessGate, Button } from '@lostgradient/cinder';\n</script>\n\n<AccessGate\n  granted={false}\n  variant=\"section\"\n  title=\"Your sign-in can’t open Storage settings\"\n  reason=\"Ask an administrator for access, or check which scopes your sign-in has.\"\n  requirement=\"storage:admin\"\n>\n  {#snippet actions()}\n    <Button variant=\"secondary\" label=\"See your scopes\" />\n  {/snippet}\n</AccessGate>\n"
     },
     {
       "id": "page",

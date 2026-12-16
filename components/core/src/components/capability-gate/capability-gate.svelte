@@ -20,6 +20,7 @@
 <script lang="ts">
   import { classNames } from '../../utilities/class-names.ts';
   import { devWarn } from '../../utilities/dev-warn.ts';
+  import { statusGlyph } from '../../utilities/status-glyph.ts';
   import type { CapabilityGateProps } from './capability-gate.types.ts';
 
   const KNOWN_STATES = [
@@ -85,6 +86,12 @@
     isError ? 'error' : isWarning ? 'warning' : isSuccess ? 'success' : 'info',
   );
 
+  // The state's shape: the tint says the same thing, but a gate told apart by tint alone fails
+  // anyone who cannot see the hue. A check at loading time would be a lie, so loading has none.
+  const Glyph = $derived(
+    isLoading ? undefined : statusGlyph(resolvedVariant === 'error' ? 'danger' : resolvedVariant),
+  );
+
   function handleDismiss() {
     // Blur whatever consumer control triggered the dismissal before the gate
     // unmounts, so focus moves to <body> predictably rather than being
@@ -123,6 +130,9 @@
       aria-live="polite"
       aria-busy={isLoading ? 'true' : undefined}
     >
+      {#if Glyph}
+        <span class="cinder-capability-gate__glyph" aria-hidden="true"><Glyph /></span>
+      {/if}
       <span class="cinder-capability-gate__feature cinder-_label-text">{feature}</span>
       <span class="cinder-capability-gate__state-text cinder-_value-text">{statusText}</span>
     </div>

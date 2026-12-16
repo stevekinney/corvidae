@@ -11,7 +11,7 @@
   <CapabilityGate feature="Notifications" state="permission-denied" variant="banner">
     {#snippet actions({ dismiss })}
       <Link href="#">Enable in settings</Link>
-      <Button size="sm" variant="ghost" label="Dismiss" onclick={dismiss} />
+      <Button size="sm" variant="secondary" label="Dismiss" onclick={dismiss} />
     {/snippet}
   </CapabilityGate>
   <CapabilityGate feature="Location" state="permission-limited" variant="banner">
