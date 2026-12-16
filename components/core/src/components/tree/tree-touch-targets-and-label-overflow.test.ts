@@ -83,3 +83,32 @@ describe('Tree row controls', () => {
     );
   });
 });
+
+describe('Tree rows share one full-width highlight and a truncated label carries its words', () => {
+  test('depth is padding inside each row, so a nested row fills the tree width', async () => {
+    const css = await Bun.file(new URL('./tree.css', import.meta.url)).text();
+    const children = css.slice(css.indexOf('.cinder-tree-item__children {'));
+    expect(children.slice(0, children.indexOf('}'))).toContain('padding-inline-start: 0');
+    expect(css).toContain('var(--_cinder-tree-depth, 0)');
+    const { container } = render(Tree, {
+      props: {
+        'aria-label': 'T',
+        children: treeItemsSnippet([
+          { id: 'a', label: 'Alpha', branch: true, children: [{ id: 'b', label: 'Beta' }] },
+        ]),
+        expandedIds: ['a'],
+      },
+    });
+    const rows = [...container.querySelectorAll<HTMLElement>('.cinder-tree-item__row')];
+    expect(rows.map((row) => row.style.getPropertyValue('--_cinder-tree-depth'))).toEqual([
+      '0',
+      '1',
+    ]);
+  });
+
+  test('the virtualized focus marker only draws while the tree holds focus', async () => {
+    const css = await Bun.file(new URL('./tree.css', import.meta.url)).text();
+    expect(css).toContain('.cinder-tree:focus-within .cinder-tree-item[data-cinder-focused]');
+    expect(css).not.toMatch(/^\s*\.cinder-tree-item\[data-cinder-focused\] > /m);
+  });
+});

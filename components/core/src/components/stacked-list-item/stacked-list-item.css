@@ -1007,6 +1007,8 @@
 
   .cinder-stacked-list-item__band-toggle {
     display: flex;
+    /* A narrow band wraps its muted text under the title instead of squeezing it into a sliver. */
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-2);
     inline-size: 100%;
@@ -1040,10 +1042,12 @@
   /* The muted text says why (a reason, a count), so it wraps onto a second line rather than ending
    * in an ellipsis: a reason cut to "Interbo..." says nothing. The title keeps its ellipsis. */
   .cinder-stacked-list-item__band-meta {
-    flex: 1 1 0;
-    min-inline-size: 0;
+    /* A real basis, never zero: beside a one-line title a zero basis shrinks the text to a letter a
+     * line. When 12ch does not fit, the row wraps and the text takes its own line. */
+    flex: 1 1 12ch;
+    min-inline-size: min(12ch, 100%);
     color: var(--cinder-text-muted);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   /* The chevron never shrinks under a long title. */

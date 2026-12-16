@@ -27,6 +27,7 @@
   import { classNames } from '../../utilities/class-names.ts';
   import { useResizeObserver } from '../../utilities/use-resize-observer.svelte.ts';
   import Button from '../button/button.svelte';
+  import { exposeTruncatedLabel } from '../button/button-label-title.ts';
   import { Dropdown } from '../dropdown/index.ts';
 
   let {
@@ -244,6 +245,7 @@
     class="cinder-stacked-list-item__title"
     data-cinder-title-lines={titleLines}
     title={lineTooltip}
+    {@attach lineTooltip === undefined ? exposeTruncatedLabel : undefined}
   >
     {#if linkHref !== undefined}
       <a
@@ -414,13 +416,19 @@
                 <span class="cinder-stacked-list-item__status-inline">{@render status()}</span>
               {/if}
               {#if description}
-                <div class="cinder-stacked-list-item__description">{@render description()}</div>
+                <div
+                  class="cinder-stacked-list-item__description"
+                  {@attach lineMetaTooltip === undefined ? exposeTruncatedLabel : undefined}
+                >
+                  {@render description()}
+                </div>
               {/if}
               {#if lineMeta}
                 <div
                   class="cinder-stacked-list-item__meta"
                   data-cinder-meta-compact={lineMeta === metaCompact ? '' : undefined}
                   data-cinder-meta-lines={metaLines === 2 ? '2' : undefined}
+                  {@attach lineMetaTooltip === undefined ? exposeTruncatedLabel : undefined}
                 >
                   {@render lineMeta()}
                 </div>
@@ -436,12 +444,20 @@
           {/if}
         {:else}
           {#if description}
-            <div class="cinder-stacked-list-item__description" title={lineMetaTooltip}>
+            <div
+              class="cinder-stacked-list-item__description"
+              title={lineMetaTooltip}
+              {@attach lineMetaTooltip === undefined ? exposeTruncatedLabel : undefined}
+            >
               {@render description()}
             </div>
           {/if}
           {#if lineMeta}
-            <div class="cinder-stacked-list-item__meta" title={lineMetaTooltip}>
+            <div
+              class="cinder-stacked-list-item__meta"
+              title={lineMetaTooltip}
+              {@attach lineMetaTooltip === undefined ? exposeTruncatedLabel : undefined}
+            >
               {@render lineMeta()}
             </div>
           {/if}

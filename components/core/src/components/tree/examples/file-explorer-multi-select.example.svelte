@@ -46,5 +46,5 @@
 </Tree>
 
 <p style="margin-top: 0.75rem; font-size: 0.875rem; color: var(--cinder-text-muted);">
-  Files selected: {selectedIds.length > 0 ? selectedIds.join(', ') : 'none'}
+  {selectedIds.length === 0 ? 'Nothing selected' : `${selectedIds.length} selected`}
 </p>

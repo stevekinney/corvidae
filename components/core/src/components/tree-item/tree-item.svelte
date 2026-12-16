@@ -16,6 +16,7 @@
   } from '../../_internal/tree-context.ts';
   import { classNames } from '../../utilities/class-names.ts';
   import VisuallyHiddenLiveRegion from '../_visually-hidden-live-region.svelte';
+  import { exposeTruncatedLabel } from '../button/button-label-title.ts';
   import { TreeItemAsyncLoader } from './tree-item-async-load.svelte.ts';
   import { TreeItemDragHandlers } from './tree-item-drag.svelte.ts';
   import { splitLabelForHighlight } from './tree-item-label-highlight.ts';
@@ -466,6 +467,7 @@
   <span
     aria-hidden="true"
     class="cinder-tree-item__label cinder-_truncate"
+    {@attach exposeTruncatedLabel}
     ondblclick={handleLabelDoubleClick}>{@render visibleLabel()}</span
   >
   {#if count !== undefined}
@@ -514,7 +516,7 @@
   <span id={`${treeItemElementId}-label`} class="cinder-sr-only"
     >{label}{#if count !== undefined}{`, ${count}`}{/if}</span
   >
-  <div class="cinder-tree-item__row">
+  <div class="cinder-tree-item__row" style:--_cinder-tree-depth={level - 1}>
     {#if isBranch && !filterForcedOpen}
       <button
         type="button"
