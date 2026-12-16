@@ -976,10 +976,15 @@ describe('MenuBar', () => {
   });
 });
 
-test('the mnemonic underline appears only while the bar holds keyboard focus', async () => {
+test('the mnemonic underline appears only while the bar holds focus or one of its menus is open', async () => {
   const css = await Bun.file(new URL('./menu-bar.css', import.meta.url)).text();
   expect(css).toMatch(
-    /\.cinder-menu-bar:focus-within \.cinder-menu-bar__access-key\s*\{[^}]*text-decoration:\s*underline;/,
+    /\.cinder-menu-bar:focus-within \.cinder-menu-bar__access-key,\s*\.cinder-menu-bar:has\(\.cinder-menu-bar__trigger\[data-cinder-state='open'\]\)\s*\.cinder-menu-bar__access-key\s*\{[^}]*text-decoration:\s*underline;/,
   );
-  expect(css).not.toMatch(/^\s*\.cinder-menu-bar__access-key\s*\{/m);
+  // Focus moves into a submenu's popup, out of the bar, so the open menu keeps the cue.
+  expect(css).toMatch(
+    /\.cinder-menu-bar__trigger\[data-cinder-state='open'\]\s*\{[^}]*background:\s*var\(--cinder-surface-hover\)/,
+  );
+  // No rule of its own: the cue is only ever drawn under one of the selectors above.
+  expect(css).not.toMatch(/^ {2}\.cinder-menu-bar__access-key\s*\{/m);
 });

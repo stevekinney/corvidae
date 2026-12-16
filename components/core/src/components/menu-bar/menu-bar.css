@@ -31,7 +31,9 @@
 
   .cinder-menu-bar__trigger[data-cinder-state='open'] {
     border-color: var(--cinder-border);
-    background: var(--cinder-surface-raised);
+    /* A tint, not the raised surface: that is the page's own colour in light mode, so an open menu's
+       trigger read as a plain outlined button once focus had moved into its submenu. */
+    background: var(--cinder-surface-hover);
   }
 
   @media (hover: hover) {
@@ -66,7 +68,9 @@
 
   /* The mnemonic is underlined only while the person is using the keyboard on the bar, as menu bars
    * do: always-on underlines read as a stray link style on every menu name. */
-  .cinder-menu-bar:focus-within .cinder-menu-bar__access-key {
+  .cinder-menu-bar:focus-within .cinder-menu-bar__access-key,
+  .cinder-menu-bar:has(.cinder-menu-bar__trigger[data-cinder-state='open'])
+    .cinder-menu-bar__access-key {
     text-decoration: underline;
     text-underline-offset: 0.125em;
   }
