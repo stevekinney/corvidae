@@ -116,30 +116,11 @@
     flex-wrap: wrap;
   }
 
+  /* The Cinder Select draws the field; this wrapper only sizes it within the row. */
   .cinder-invocation-rule-builder__condition-select {
+    display: block;
     flex: 1 1 8rem;
     min-inline-size: 6rem;
-    min-block-size: var(--cinder-control-height-sm, 1.75rem);
-    padding-inline-start: var(--cinder-space-2);
-    padding-inline-end: var(--cinder-space-7);
-    border: var(--cinder-border-width) solid var(--cinder-control-border);
-    border-radius: var(--cinder-control-radius);
-    background: var(--cinder-control-background);
-    color: var(--cinder-text-default);
-    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
-    font-family: inherit;
-    cursor: pointer;
-    appearance: none;
-    background-image:
-      linear-gradient(45deg, transparent 50%, currentcolor 50%),
-      linear-gradient(135deg, currentcolor 50%, transparent 50%);
-    background-position:
-      calc(100% - 0.85rem) 50%,
-      calc(100% - 0.55rem) 50%;
-    background-size:
-      0.3rem 0.3rem,
-      0.3rem 0.3rem;
-    background-repeat: no-repeat;
   }
 
   .cinder-invocation-rule-builder__condition-combobox {
@@ -153,20 +134,6 @@
 
   .cinder-invocation-rule-builder__condition-combobox .cinder-combobox__input {
     min-block-size: var(--cinder-control-height-sm, 1.75rem);
-  }
-
-  .cinder-invocation-rule-builder__condition-select:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    /* Ring replaces the border while focused rather than stacking on it — the two
-       together read as one heavier shape than either was designed to be. */
-    border-color: transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
-
-  @media (forced-colors: active) {
-    .cinder-invocation-rule-builder__condition-select:focus-visible {
-      outline: var(--cinder-ring-width) solid ButtonText;
-    }
   }
 
   .cinder-invocation-rule-builder__condition-value {
@@ -298,48 +265,15 @@
   }
 
   .cinder-invocation-rule-builder__action-select {
+    display: block;
     flex: 1 1 auto;
-    min-block-size: var(--cinder-control-height-sm, 1.75rem);
-    padding-inline-start: var(--cinder-space-2);
-    padding-inline-end: var(--cinder-space-7);
-    border: var(--cinder-border-width) solid var(--cinder-control-border);
-    border-radius: var(--cinder-control-radius);
-    background: var(--cinder-control-background);
-    color: var(--cinder-text-default);
-    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
-    font-family: inherit;
-    cursor: pointer;
-    appearance: none;
-    background-image:
-      linear-gradient(45deg, transparent 50%, currentcolor 50%),
-      linear-gradient(135deg, currentcolor 50%, transparent 50%);
-    background-position:
-      calc(100% - 0.85rem) 50%,
-      calc(100% - 0.55rem) 50%;
-    background-size:
-      0.3rem 0.3rem,
-      0.3rem 0.3rem;
-    background-repeat: no-repeat;
+    min-inline-size: 0;
   }
 
   .cinder-invocation-rule-builder__validation {
     margin: 0 0 var(--cinder-space-2);
     color: var(--cinder-status-warning-text);
     font-size: var(--cinder-text-xs);
-  }
-
-  .cinder-invocation-rule-builder__action-select:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    /* Ring replaces the border while focused rather than stacking on it — the two
-       together read as one heavier shape than either was designed to be. */
-    border-color: transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
-
-  @media (forced-colors: active) {
-    .cinder-invocation-rule-builder__action-select:focus-visible {
-      outline: var(--cinder-ring-width) solid ButtonText;
-    }
   }
 
   /* ---- Icon buttons (remove, move up, move down) ---- */

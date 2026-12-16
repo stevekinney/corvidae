@@ -20,6 +20,7 @@
   import { classNames } from '../../utilities/class-names.ts';
   import Checkbox from '../checkbox/checkbox.svelte';
   import Combobox from '../combobox/combobox.svelte';
+  import Select from '../select/select.svelte';
   import type {
     InvocationRule,
     InvocationRuleAction,
@@ -640,44 +641,44 @@
                     class="cinder-invocation-rule-builder__condition-combobox"
                   />
                 {:else}
-                  <select
-                    class="cinder-invocation-rule-builder__condition-select"
-                    aria-label={`Field for condition ${conditionIndex + 1} of ${rule.label}`}
-                    value={condition.field}
-                    onchange={(event) =>
-                      handleUpdateCondition(
-                        rule.id,
-                        condition.id,
-                        'field',
-                        (event.target as HTMLSelectElement).value,
-                      )}
-                  >
-                    {#each fieldOptions as option (option.value)}
-                      <option value={option.value}>{option.label}</option>
-                    {/each}
-                  </select>
+                  <span class="cinder-invocation-rule-builder__condition-select">
+                    <Select
+                      id={`${baseId}-rule-${ruleIndex}-condition-${conditionIndex}-field-select`}
+                      options={fieldOptions}
+                      size="sm"
+                      aria-label={`Field for condition ${conditionIndex + 1} of ${rule.label}`}
+                      value={condition.field}
+                      onchange={(event) =>
+                        handleUpdateCondition(
+                          rule.id,
+                          condition.id,
+                          'field',
+                          (event.target as HTMLSelectElement).value,
+                        )}
+                    />
+                  </span>
                 {/if}
 
                 {#if conditionsOnly && fieldValueType(condition.field) === 'boolean'}
                   <!-- A yes-or-no value has one comparison, so the operator is said, not chosen. -->
                   <span class="cinder-invocation-rule-builder__condition-fixed-operator">is</span>
                 {:else}
-                  <select
-                    class="cinder-invocation-rule-builder__condition-select"
-                    aria-label={`Operator for condition ${conditionIndex + 1} of ${rule.label}`}
-                    value={displayOperator(condition.operator)}
-                    onchange={(event) =>
-                      handleUpdateCondition(
-                        rule.id,
-                        condition.id,
-                        'operator',
-                        (event.target as HTMLSelectElement).value,
-                      )}
-                  >
-                    {#each resolvedOperatorOptions as option (option.value)}
-                      <option value={option.value}>{option.label}</option>
-                    {/each}
-                  </select>
+                  <span class="cinder-invocation-rule-builder__condition-select">
+                    <Select
+                      id={`${baseId}-rule-${ruleIndex}-condition-${conditionIndex}-operator-select`}
+                      options={resolvedOperatorOptions}
+                      size="sm"
+                      aria-label={`Operator for condition ${conditionIndex + 1} of ${rule.label}`}
+                      value={displayOperator(condition.operator)}
+                      onchange={(event) =>
+                        handleUpdateCondition(
+                          rule.id,
+                          condition.id,
+                          'operator',
+                          (event.target as HTMLSelectElement).value,
+                        )}
+                    />
+                  </span>
                 {/if}
 
                 {#if conditionsOnly && fieldValueType(condition.field) === 'number'}
@@ -707,22 +708,28 @@
                     />
                   </span>
                 {:else if conditionsOnly && fieldValueType(condition.field) === 'enum'}
-                  <select
+                  <span
                     class="cinder-invocation-rule-builder__condition-select cinder-invocation-rule-builder__condition-value-select"
-                    aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
-                    value={condition.value}
-                    onchange={(event) =>
-                      handleUpdateCondition(
-                        rule.id,
-                        condition.id,
-                        'value',
-                        (event.target as HTMLSelectElement).value,
-                      )}
                   >
-                    {#each fieldEnumOptions(condition.field) as option (option.value)}
-                      <option value={option.value}>{option.label}</option>
-                    {/each}
-                  </select>
+                    <Select
+                      id={`${baseId}-rule-${ruleIndex}-condition-${conditionIndex}-value-select`}
+                      options={fieldEnumOptions(condition.field)}
+                      size="sm"
+                      aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
+                      value={fieldEnumOptions(condition.field).some(
+                        (option) => option.value === condition.value,
+                      )
+                        ? condition.value
+                        : undefined}
+                      onchange={(event) =>
+                        handleUpdateCondition(
+                          rule.id,
+                          condition.id,
+                          'value',
+                          (event.target as HTMLSelectElement).value,
+                        )}
+                    />
+                  </span>
                 {:else}
                   <input
                     type="text"
@@ -812,21 +819,21 @@
             >
               {#each rule.actions as action, actionIndex (action.id)}
                 <div class="cinder-invocation-rule-builder__action" role="listitem">
-                  <select
-                    class="cinder-invocation-rule-builder__action-select"
-                    aria-label={`Action ${actionIndex + 1} target for ${rule.label}`}
-                    value={action.target}
-                    onchange={(event) =>
-                      handleUpdateAction(
-                        rule.id,
-                        action.id,
-                        (event.target as HTMLSelectElement).value,
-                      )}
-                  >
-                    {#each resolvedActionOptions as option (option.value)}
-                      <option value={option.value}>{option.label}</option>
-                    {/each}
-                  </select>
+                  <span class="cinder-invocation-rule-builder__action-select">
+                    <Select
+                      id={`${baseId}-rule-${ruleIndex}-action-${actionIndex}-select`}
+                      options={resolvedActionOptions}
+                      size="sm"
+                      aria-label={`Action ${actionIndex + 1} target for ${rule.label}`}
+                      value={action.target}
+                      onchange={(event) =>
+                        handleUpdateAction(
+                          rule.id,
+                          action.id,
+                          (event.target as HTMLSelectElement).value,
+                        )}
+                    />
+                  </span>
 
                   <button
                     type="button"

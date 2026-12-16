@@ -463,6 +463,16 @@ describe('InvocationRuleBuilder', () => {
       );
     });
 
+    test('every select is a Cinder Select, so it wears the same chrome as the other fields', () => {
+      const rule = makeRule({ conditions: [makeCondition({ field: 'label' })] });
+      const { container } = renderBuilder([rule]);
+      const selects = container.querySelectorAll('select');
+      expect(selects.length).toBeGreaterThan(0);
+      for (const select of selects) {
+        expect(select.classList.contains('cinder-select')).toBe(true);
+      }
+    });
+
     test('condition field select reflects the current field value from props', () => {
       // Verifies that <select value={condition.field}> correctly pre-selects the option
       // matching the incoming prop — not just that options are rendered.
