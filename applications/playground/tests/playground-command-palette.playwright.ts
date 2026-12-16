@@ -207,6 +207,45 @@ test.describe('1440px viewport', () => {
     }
   });
 
+  test('the sidebar action keeps its icon whole under a long label', async ({ page }) => {
+    await openDocumentation(page, '/page/action-row');
+    const width = await page.locator('nav.dx-nav .dx-nav__action').evaluate((action) => {
+      action.querySelector('.dx-nav__action-label')!.textContent =
+        'A much longer navigation label that runs past the sidebar width';
+      return action.querySelector('svg')!.getBoundingClientRect().width;
+    });
+    expect(width).toBeGreaterThanOrEqual(15.5);
+  });
+
+  test('scrolling past the end of the sidebar does not scroll the page behind it', async ({
+    page,
+  }) => {
+    await openDocumentation(page, '/page/action-row');
+    const navigation = page.locator('nav.dx-nav');
+    await navigation.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    const box = (await navigation.boundingBox())!;
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // The wheel must land on the sidebar itself, or the test proves nothing.
+    expect(
+      await page.evaluate(
+        ({ x, y }) =>
+          document.querySelector('nav.dx-nav')!.contains(document.elementFromPoint(x, y)),
+        point,
+      ),
+    ).toBe(true);
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.wheel(0, 600);
+    await page.mouse.wheel(0, 600);
+    // Give a chained scroll its frames before reading the page's position.
+    const scrolled = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.scrollY))),
+        ),
+    );
+    expect(scrolled).toBe(0);
+  });
+
   test('the trigger sits below the brand and above the sidebar filter', async ({ page }) => {
     await openDocumentation(page, '/page/action-row');
 

@@ -2166,6 +2166,8 @@
     z-index: 20;
     width: 220px;
     overflow-y: auto;
+    /* Scrolling past the end of the component list stops there instead of scrolling the page. */
+    overscroll-behavior: contain;
     padding: var(--cinder-space-4) 0 0;
     border-inline-end: 1px solid var(--cinder-border);
     background: var(--cinder-surface-raised);
@@ -2242,6 +2244,11 @@
     font-weight: var(--cinder-font-medium);
     text-decoration: none;
   }
+  /* A long label wraps beside the icon; it never squeezes the icon. */
+  .dx-nav__action :global(svg) {
+    flex: none;
+  }
+
   /* The brand and the action span the scrolling sidebar edge to edge, which clips an outset
      ring's sides, so their ring and outline are drawn inside them. */
   .dx-nav__brand:focus-visible,
