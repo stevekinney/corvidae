@@ -7,9 +7,13 @@
  * A component is replaced when its compiled script changed, and when it runs again from the same
  * source, which means a module it imports changed. A new source that compiles to the same script
  * edited only styles, so the component and its state stay.
+ *
+ * Svelte 5.60.1 and later open the callback with `if (!module) return;`. The rewritten footer
+ * accepts without a callback, so the guard is dropped rather than carried to block scope, where
+ * it would be a top-level `return`. The `$.cleanup_styles` calls that follow it are kept.
  */
 const footer =
-  /if \(import\.meta\.hot\) \{\n\t(\S+) = \$\.hmr\(\1\);\n\n\timport\.meta\.hot\.accept\(\(module\) => \{\n([\s\S]*?)\t\t\1\[\$\.HMR\]\.update\(module\.default\);\n\t\}\);\n\}/;
+  /if \(import\.meta\.hot\) \{\n\t(\S+) = \$\.hmr\(\1\);\n\n\timport\.meta\.hot\.accept\(\(module\) => \{\n(?:\t\tif \(!module\) return;\n\n)?([\s\S]*?)\t\t\1\[\$\.HMR\]\.update\(module\.default\);\n\t\}\);\n\}/;
 
 /** Keep one hot-update wrapper for a compiled client component. */
 export function stableHotUpdate(

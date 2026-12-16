@@ -584,6 +584,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       maximumListWidth: { optional: true, type_kind: 'TSNumberKeyword', default: L(560) },
       flushDetail: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
       flushList: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
+      squareFrame: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
       listCollapsible: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       listCollapsed: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
       collapseListLabel: {
@@ -931,6 +932,25 @@ export const CONTRACT: Record<string, ComponentContract> = {
       class: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
     },
     snippets: { children: s0(false), actions: s0(true) },
+  },
+
+  'markdown-field': {
+    kind: 'intersection',
+    html_attrs: 'HTMLTextareaAttributes',
+    props: {
+      id: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
+      value: { optional: true, type_kind: 'TSStringKeyword', default: B('') },
+      mode: { optional: true, type_kind: 'TSTypeReference', default: L('write') },
+      label: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      description: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      error: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      rows: { optional: true, type_kind: 'TSNumberKeyword', default: L(8) },
+      disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
+      required: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
+      optional: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
+      class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
+    },
+    snippets: {},
   },
 
   textarea: {

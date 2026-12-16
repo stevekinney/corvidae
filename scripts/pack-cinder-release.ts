@@ -317,6 +317,7 @@ const entries =
       : editorEntries(publishedSurfaces.packages['@lostgradient/editor'].exports);
 entries.set('./package.json', './package.json');
 entries.set('./manifest', './.metadata/components.json');
+if (isCinder) entries.set('./markup-reference', './markup-reference.md');
 if (name !== 'chat') await addComponentEntries(entries, workspaceRoot, metadata, isCinder);
 const testOnly =
   /(?:^|\/)(?:__tests__|__fixtures__|[^/]+[-.]fixtures?(?:\.[^/]+)?|[^/]+\.(?:test|spec|test-support)\.[^/]+)$/;
@@ -444,6 +445,7 @@ try {
   await copyFile(join(workspaceRoot, 'README.md'), join(stage, 'README.md'));
   if (isCinder) {
     await copyFile(join(workspaceRoot, 'CHANGELOG.md'), join(stage, 'CHANGELOG.md'));
+    await copyFile(join(workspaceRoot, 'markup-reference.md'), join(stage, 'markup-reference.md'));
   }
   await Bun.write(
     join(stage, 'package.json'),
@@ -462,7 +464,14 @@ try {
         url: 'git+https://github.com/stevekinney/corvidae.git',
         directory: workspaceDirectory,
       },
-      files: ['dist', 'lib', 'src', '.types', '.metadata', ...(isCinder ? ['CHANGELOG.md'] : [])],
+      files: [
+        'dist',
+        'lib',
+        'src',
+        '.types',
+        '.metadata',
+        ...(isCinder ? ['CHANGELOG.md', 'markup-reference.md'] : []),
+      ],
       exports: Object.fromEntries(
         [...exports.entries()].toSorted(([left], [right]) => left.localeCompare(right)),
       ),

@@ -811,7 +811,7 @@ test.describe('Home with a run going', () => {
     await expect(dot).toHaveAttribute('data-cinder-status', 'info');
     await expect(dot).toHaveText('Running');
     await expect(row.locator('.cinder-grouped-list-item__subtitle')).toContainText(
-      /Schedule\W+Assistant\W+started 10:44 AM/,
+      /Schedule\W+Assistant\W+started 10:44\sAM/,
     );
     await expect(row.getByRole('link', { name: 'View run' })).toHaveAttribute(
       'href',

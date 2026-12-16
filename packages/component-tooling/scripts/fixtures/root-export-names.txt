@@ -623,6 +623,8 @@ DecisionDeckOutcome
 DecisionDeckProps
 DelimitedTextRow
 DescriptionListDefinition
+DescriptionListEditable
+DescriptionListEditorContext
 DescriptionListFormattedValue
 DescriptionListIdentifier
 DescriptionListItem

@@ -193,6 +193,34 @@ test.describe('the chat list on the sample world', () => {
   });
 });
 
+test.describe('the chat list keeps its inset inside a square frame (COR-3154)', () => {
+  for (const width of [1280, 390]) {
+    test(`starts the header on the rows' inset, not on the pane's edge, at ${width} pixels`, async ({
+      page,
+    }) => {
+      await openChats(page, width);
+      const edges = await page.evaluate(() => {
+        const pane = document.querySelector('.cinder-list-detail__list');
+        const title = document.querySelector('.cinder-list-detail__header :is(h1, h2)');
+        const first = document.querySelector('[data-chat]');
+        if (pane === null || title === null || first === null) return null;
+        const rowInset =
+          first.getBoundingClientRect().left +
+          Number.parseFloat(getComputedStyle(first).paddingInlineStart);
+        return {
+          pane: pane.getBoundingClientRect().left,
+          title: title.getBoundingClientRect().left,
+          rowInset,
+        };
+      });
+      expect(edges).not.toBeNull();
+      // The header's text keeps off the pane's edge, within 4px of where the rows' text starts.
+      expect(edges!.title - edges!.pane).toBeGreaterThanOrEqual(12);
+      expect(Math.abs(edges!.title - edges!.rowInset)).toBeLessThanOrEqual(4);
+    });
+  }
+});
+
 test.describe('the chat list hidden beside an open chat (COR-2327 AC1)', () => {
   test('hides with Hide chats, leaves Show chats on a rail, and stays hidden across a reload', async ({
     page,

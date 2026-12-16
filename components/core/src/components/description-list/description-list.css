@@ -492,4 +492,40 @@
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
   }
+
+  /* An editable value: a quiet button set flush with the value column's start edge, so set and
+   * unset values line up in the second column. An empty one reads as the quiet "Not set". */
+  .cinder-description-list__editable {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--cinder-space-8);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cinder-radius-control);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .cinder-description-list__editable:hover {
+    text-decoration: underline;
+    text-underline-offset: var(--cinder-space-1);
+  }
+
+  .cinder-description-list__editable:focus-visible {
+    outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+    outline-offset: var(--cinder-space-0-5);
+  }
+
+  .cinder-description-list__editable[data-cinder-empty] {
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-description-list__editor {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
 }
