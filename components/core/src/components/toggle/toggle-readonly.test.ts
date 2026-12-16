@@ -117,3 +117,16 @@ describe('Toggle read-only and description (row 72r)', () => {
     expect(block).not.toContain('var(--cinder-accent-solid)');
   });
 });
+
+describe('Toggle read-only lock', () => {
+  test('a read-only switch draws a lock in its thumb; an ordinary and a disabled one do not', () => {
+    const readonly = render(Toggle, { props: { id: 'locked', label: 'Active', readonly: true } });
+    expect(readonly.container.querySelector('.cinder-toggle__thumb svg')).not.toBeNull();
+    cleanup();
+    const ordinary = render(Toggle, { props: { id: 'plain', label: 'Active' } });
+    expect(ordinary.container.querySelector('.cinder-toggle__thumb svg')).toBeNull();
+    cleanup();
+    const disabled = render(Toggle, { props: { id: 'off', label: 'Active', disabled: true } });
+    expect(disabled.container.querySelector('.cinder-toggle__thumb svg')).toBeNull();
+  });
+});

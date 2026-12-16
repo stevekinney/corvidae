@@ -3,6 +3,8 @@
 </script>
 
 <script lang="ts">
+  import Lock from '@lucide/svelte/icons/lock';
+
   import type { ToggleProps } from './toggle.types.ts';
   import { getFormFieldContext } from '../../_internal/form-field-context.ts';
   import {
@@ -102,7 +104,9 @@
     data-cinder-readonly={readonly ? '' : undefined}
     data-cinder-pending={pending ? '' : undefined}
   >
-    <span aria-hidden="true" class="cinder-toggle__thumb"></span>
+    <span aria-hidden="true" class="cinder-toggle__thumb"
+      >{#if readonly}<Lock size={8} strokeWidth={3} class="cinder-toggle__lock" />{/if}</span
+    >
   </button>
   {#if name}
     <!--
