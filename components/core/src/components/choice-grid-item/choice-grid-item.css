@@ -188,7 +188,8 @@
     content: '';
     position: absolute;
     inset-block-start: var(--cinder-space-1);
-    inset-inline-end: var(--cinder-space-1);
+    inset-inline: var(--cinder-space-1);
+    margin-inline-start: auto;
     inline-size: 1rem;
     block-size: 1rem;
     background: currentColor;

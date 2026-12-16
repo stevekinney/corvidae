@@ -13,10 +13,12 @@
   ];
 </script>
 
-<Combobox
-  id="time-zone"
-  label="Time zone"
-  placeholder="Choose a time zone"
-  options={timeZones}
-  appearance="filled"
-/>
+<div style="max-inline-size: 24rem;">
+  <Combobox
+    id="time-zone"
+    label="Time zone"
+    placeholder="Choose a time zone"
+    options={timeZones}
+    appearance="filled"
+  />
+</div>

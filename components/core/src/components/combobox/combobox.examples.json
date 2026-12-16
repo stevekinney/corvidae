@@ -19,7 +19,7 @@
       "id": "filled",
       "title": "Filled appearance",
       "description": "Use a filled combobox on a comfortable, content-first form. The explicit appearance keeps the inset field treatment outside a comfortable-density subtree too.",
-      "code": "<script lang=\"ts\">\n  import { Combobox } from '@lostgradient/cinder';\n\n  const timeZones = [\n    { value: 'america-denver', label: 'America/Denver' },\n    { value: 'america-new-york', label: 'America/New_York' },\n  ];\n</script>\n\n<Combobox\n  id=\"time-zone\"\n  label=\"Time zone\"\n  placeholder=\"Choose a time zone\"\n  options={timeZones}\n  appearance=\"filled\"\n/>\n"
+      "code": "<script lang=\"ts\">\n  import { Combobox } from '@lostgradient/cinder';\n\n  const timeZones = [\n    { value: 'america-denver', label: 'America/Denver' },\n    { value: 'america-new-york', label: 'America/New_York' },\n  ];\n</script>\n\n<div style=\"max-inline-size: 24rem;\">\n  <Combobox\n    id=\"time-zone\"\n    label=\"Time zone\"\n    placeholder=\"Choose a time zone\"\n    options={timeZones}\n    appearance=\"filled\"\n  />\n</div>\n"
     },
     {
       "id": "typed-options",
