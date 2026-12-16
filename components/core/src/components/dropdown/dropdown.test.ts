@@ -463,8 +463,8 @@ describe('Dropdown', () => {
 
     expect(triggerBlock).toContain('gap: var(--cinder-space-2);');
     expect(navigationItemBlock).toContain('gap: var(--cinder-space-2);');
-    expect(caretBlock).toContain('inline-size: 0.75em;');
-    expect(caretBlock).toContain('block-size: 0.75em;');
+    expect(caretBlock).toContain('inline-size: 1em;');
+    expect(caretBlock).toContain('block-size: 1em;');
 
     for (const propertyName of [
       'border-inline-end',
