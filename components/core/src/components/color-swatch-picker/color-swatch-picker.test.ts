@@ -468,6 +468,27 @@ describe('ColorSwatchPicker alpha detection', () => {
   });
 });
 
+describe('ColorSwatchPicker translucent selected indicator', () => {
+  test('the tick carries a halo of the opposite colour', () => {
+    const colors = [{ color: 'rgba(255, 255, 255, 0.4)' }, { color: 'rgba(0, 0, 0, 0.4)' }];
+    const light = render(ColorSwatchPicker, { colors, value: colors[0]!.color, label: 'Colors' });
+    const lightIndicator = light.container.querySelector('.cinder-color-swatch-picker__indicator');
+    expect(lightIndicator?.getAttribute('style')).toContain('--_cinder-swatch-halo: white');
+    cleanup();
+    const dark = render(ColorSwatchPicker, { colors, value: colors[1]!.color, label: 'Colors' });
+    const darkIndicator = dark.container.querySelector('.cinder-color-swatch-picker__indicator');
+    expect(darkIndicator?.getAttribute('style')).toContain('--_cinder-swatch-halo: black');
+  });
+
+  test('the stylesheet draws the halo on translucent swatches only', async () => {
+    const css = await Bun.file(new URL('./color-swatch-picker.css', import.meta.url)).text();
+    expect(css).toContain(
+      '.cinder-color-swatch-picker__swatch[data-cinder-alpha] .cinder-color-swatch-picker__indicator',
+    );
+    expect(css).toContain('drop-shadow(0 0 1px var(--_cinder-swatch-halo');
+  });
+});
+
 describe('ColorSwatchPicker empty palette', () => {
   test('renders an empty listbox without crashing', () => {
     const { container } = render(ColorSwatchPicker, { colors: [], label: 'Colors' });
