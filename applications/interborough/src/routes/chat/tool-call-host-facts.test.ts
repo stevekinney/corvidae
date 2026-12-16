@@ -193,7 +193,7 @@ describe('what the page says of a call beyond its messages', () => {
       status: 'denied',
       // The reason remains on the receipt; this narrow action can state its recorded effect.
       resultLine: 'nothing refunded',
-      statusLabel: 'Denied by you 10:40 AM',
+      statusLabel: 'Denied by you 10:40\u00a0AM',
     });
   });
 

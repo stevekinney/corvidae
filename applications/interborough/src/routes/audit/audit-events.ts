@@ -15,6 +15,7 @@ import {
   formatTimeOfDay,
   formatTimeZoneLabel,
   humanizeIdentifier,
+  keepMeridiemAttached,
 } from '@lostgradient/cinder';
 
 import { AUDIT_COPY, AUDIT_EVENT_COPY } from '~/src/application/copy/audit.ts';
@@ -635,13 +636,13 @@ export function dayGroupOf(
 /** "Today at 10:45:12 AM", "Yesterday at 4:12:00 PM" or "Thu Oct 29 at 7:40:12 AM". */
 export function whenOf(at: number, now: number): string {
   const day = formatDateTime(at, { now, dayWords: true }).split(', ')[0] ?? '';
-  const clock = new Intl.DateTimeFormat('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
-  })
-    .format(new Date(at))
-    .replace(/[  ]/g, ' ');
+  const clock = keepMeridiemAttached(
+    new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    }).format(new Date(at)),
+  );
   return `${day === 'Today' || day === 'Yesterday' ? day : calendarDay(at)} at ${clock}`;
 }

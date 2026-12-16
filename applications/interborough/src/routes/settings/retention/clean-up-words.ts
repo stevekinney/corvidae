@@ -10,10 +10,10 @@ import type { HostCleanUpRun, HostCleanUpStanding } from '~/src/lib/host-clean-u
 
 const copy = DATA_RETENTION_COPY.cleanUp;
 
-/** The hour and minute on a 12-hour clock: `3:00 AM`. */
+/** The hour and minute on a 12-hour clock, kept on one line by a no-break space: `3:00 AM`. */
 export function nightlyTime(hour: number, minute: number): string {
   const twelve = hour % 12 === 0 ? 12 : hour % 12;
-  return `${String(twelve)}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  return `${String(twelve)}:${String(minute).padStart(2, '0')}\u00a0${hour < 12 ? 'AM' : 'PM'}`;
 }
 
 /** The calendar day of an instant in a zone, such as `2026-11-01`. */

@@ -36,6 +36,7 @@
     type BadgeVariant,
     SectionHeading,
     Skeleton,
+    keepMeridiemAttached,
   } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { BellOff, Info } from '@lucide/svelte';
@@ -157,11 +158,13 @@
   }
 
   function formatTime(atMs: number): string {
-    return new Date(atMs).toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    return keepMeridiemAttached(
+      new Date(atMs).toLocaleTimeString(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }),
+    );
   }
 </script>
 

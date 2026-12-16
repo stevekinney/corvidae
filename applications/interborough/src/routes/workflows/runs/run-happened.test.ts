@@ -90,10 +90,10 @@ describe('happenedOfRun', () => {
       zone: ZONE,
     });
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Started 10:42:11 AM',
+      'Started 10:42:11\u00a0AM',
       'Gathered yesterday’s chats',
       'Wrote the summary',
-      'Done 10:42 AM',
+      'Done 10:42\u00a0AM',
     ]);
     expect(entries[0]).toMatchObject({
       detail: 'The Daily summary schedule started this run at 4:00 AM (9:00 AM UTC)',
@@ -125,7 +125,10 @@ describe('happenedOfRun', () => {
       ended: { outcome: 'done', at: STARTED + 12_000 },
       zone: ZONE,
     });
-    expect(entries.map((entry) => entry.title)).toEqual(['Started 10:42:11 AM', 'Done 10:42 AM']);
+    expect(entries.map((entry) => entry.title)).toEqual([
+      'Started 10:42:11\u00a0AM',
+      'Done 10:42\u00a0AM',
+    ]);
   });
 
   test('merges recorded phases and calls by their offsets', () => {
@@ -160,10 +163,10 @@ describe('happenedOfRun', () => {
       zone: ZONE,
     });
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Started 10:42:11 AM',
+      'Started 10:42:11\u00a0AM',
       'Lookup order 4471',
       'Gathered yesterday’s chats',
-      'Done 10:42 AM',
+      'Done 10:42\u00a0AM',
     ]);
   });
 
@@ -227,7 +230,10 @@ describe('happenedOfRun', () => {
       ended: { outcome: 'done', at: STARTED + 12_000 },
       zone: ZONE,
     });
-    expect(entries.map((entry) => entry.title)).toEqual(['Started 10:42:11 AM', 'Done 10:42 AM']);
+    expect(entries.map((entry) => entry.title)).toEqual([
+      'Started 10:42:11\u00a0AM',
+      'Done 10:42\u00a0AM',
+    ]);
   });
 
   test('a run waiting on an approval: the start, the lookup, the ask, and what comes next (55s)', () => {
@@ -241,12 +247,12 @@ describe('happenedOfRun', () => {
     });
 
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Started 10:42:11 AM',
+      'Started 10:42:11\u00a0AM',
       'Lookup order 4471',
       'Asked for approval',
       'Next steps',
     ]);
-    expect(entries[0]?.detail).toBe('You sent a message in the chat at 10:41 AM');
+    expect(entries[0]?.detail).toBe('You sent a message in the chat at 10:41\u00a0AM');
     expect(entries[1]).toMatchObject({
       offsetMilliseconds: 3_000,
       detail: 'Lookup order, ran in 0.4s',
@@ -274,7 +280,7 @@ describe('happenedOfRun', () => {
     });
 
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Started 10:42:11 AM',
+      'Started 10:42:11\u00a0AM',
       'Lookup order 4471',
       'Replied',
     ]);
@@ -292,7 +298,7 @@ describe('happenedOfRun', () => {
     });
 
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Started 10:42:11 AM',
+      'Started 10:42:11\u00a0AM',
       'Lookup order 4471',
     ]);
   });
@@ -308,7 +314,7 @@ describe('happenedOfRun', () => {
     });
 
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Started 10:42:11 AM',
+      'Started 10:42:11\u00a0AM',
       'Asked a question',
       'Next steps',
     ]);
@@ -339,7 +345,7 @@ describe('happenedOfRun', () => {
       over: true,
       zone: ZONE,
     });
-    expect(entries.map((entry) => entry.title)).toEqual(['Started 10:42:11 AM']);
+    expect(entries.map((entry) => entry.title)).toEqual(['Started 10:42:11\u00a0AM']);
 
     const early = happenedOfRun({
       runId: 'run-1',
@@ -366,16 +372,16 @@ describe('happenedOfRun', () => {
       ended: { outcome: 'canceled', at: STARTED + 72_000 },
     });
     expect(canceled.map((entry) => entry.title)).toEqual([
-      'Started 10:42:11 AM',
-      'Canceled 10:43 AM',
+      'Started 10:42:11\u00a0AM',
+      'Canceled 10:43\u00a0AM',
     ]);
     expect(canceled.at(-1)).toMatchObject({ offsetMilliseconds: 72_000, state: 'done' });
     expect(
       happenedOfRun({ ...base, ended: { outcome: 'done', at: STARTED + 1_000 } }).at(-1)?.title,
-    ).toBe('Done 10:42 AM');
+    ).toBe('Done 10:42\u00a0AM');
     expect(
       happenedOfRun({ ...base, ended: { outcome: 'failed', at: STARTED + 1_000 } }).at(-1)?.title,
-    ).toBe('Failed 10:42 AM');
+    ).toBe('Failed 10:42\u00a0AM');
     // A run still going has no end to show.
     expect(
       happenedOfRun({ ...base, over: false, ended: { outcome: 'done', at: STARTED } }).map(
@@ -472,7 +478,7 @@ describe('happenedOfRun', () => {
     });
 
     expect(entries.at(-1)).toMatchObject({
-      title: 'Done 10:42 AM',
+      title: 'Done 10:42\u00a0AM',
       detail: 'Finished; one tool call failed',
     });
   });
@@ -515,7 +521,7 @@ describe('happenedOfRun', () => {
     });
 
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Started 10:42:11 AM',
+      'Started 10:42:11\u00a0AM',
       'Asked for approval',
       'Denied',
       'Done, refund not issued',
@@ -523,7 +529,7 @@ describe('happenedOfRun', () => {
     expect(entries[1]).toMatchObject({ detail: 'Refund order 4473 for $12.00?' });
     expect(entries[2]).toMatchObject({
       offsetMilliseconds: 109_000,
-      detail: 'Denied by you at 10:44 AM. Your note: The customer already got a replacement.',
+      detail: 'Denied by you at 10:44\u00a0AM. Your note: The customer already got a replacement.',
     });
     // The run ended before the decision was recorded, and Done never comes before it.
     expect(entries.at(-1)).toMatchObject({
@@ -544,13 +550,13 @@ describe('happenedOfRun', () => {
     });
 
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Started 10:42:11 AM',
+      'Started 10:42:11\u00a0AM',
       'Asked for approval',
       'Issue refund',
       'Approved',
-      'Done 10:44 AM',
+      'Done 10:44\u00a0AM',
     ]);
-    expect(entries[3]?.detail).toBe('Approved by you in Reviews at 10:44 AM');
+    expect(entries[3]?.detail).toBe('Approved by you in Reviews at 10:44\u00a0AM');
   });
 
   // Approving a call starts a continuation run, which records the call's outcome under its own
@@ -609,12 +615,12 @@ describe('happenedOfRun', () => {
     });
 
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Started 10:30:00 AM',
+      'Started 10:30:00\u00a0AM',
       'Lookup order',
       'Asked for approval',
       'Approved',
       'Issue refund',
-      'Done 10:33 AM',
+      'Done 10:33\u00a0AM',
     ]);
     expect(entries.map((entry) => entry.offsetMilliseconds)).toEqual([
       undefined,
@@ -625,7 +631,7 @@ describe('happenedOfRun', () => {
       183_000,
     ]);
     expect(entries[2]?.detail).toBe('Issue refund for $18.50 asked first');
-    expect(entries[3]?.detail).toBe('Approved by you at 10:33 AM');
+    expect(entries[3]?.detail).toBe('Approved by you at 10:33\u00a0AM');
     expect(entries[4]?.detail).toContain('Refunded $18.50');
   });
 
@@ -639,7 +645,7 @@ describe('happenedOfRun', () => {
       zone: ZONE,
     });
 
-    expect(entries.map((entry) => entry.title)).toEqual(['Started 10:33:00 AM', 'Replied']);
+    expect(entries.map((entry) => entry.title)).toEqual(['Started 10:33:00\u00a0AM', 'Replied']);
   });
 
   test('an attempt whose result is being checked ends on the check, not on Done (56j)', () => {
@@ -655,7 +661,7 @@ describe('happenedOfRun', () => {
     });
 
     expect(entries.map((entry) => entry.title)).toEqual([
-      'Started 10:42:11 AM',
+      'Started 10:42:11\u00a0AM',
       'Checking the result now',
     ]);
     expect(entries[0]?.detail).toBe('Goal Summarize open refunds began attempt 2');

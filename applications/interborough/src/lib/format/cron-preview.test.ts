@@ -98,9 +98,9 @@ describe('computeNextFires', () => {
     );
 
     expect(fires).toEqual([
-      { id: '2026-11-03T09:00:00.000Z', label: 'Tue Nov 3, 3:00 AM (9:00 AM UTC)' },
-      { id: '2026-11-04T09:00:00.000Z', label: 'Wed Nov 4, 3:00 AM (9:00 AM UTC)' },
-      { id: '2026-11-05T09:00:00.000Z', label: 'Thu Nov 5, 3:00 AM (9:00 AM UTC)' },
+      { id: '2026-11-03T09:00:00.000Z', label: 'Tue Nov 3, 3:00\u00a0AM (9:00\u00a0AM UTC)' },
+      { id: '2026-11-04T09:00:00.000Z', label: 'Wed Nov 4, 3:00\u00a0AM (9:00\u00a0AM UTC)' },
+      { id: '2026-11-05T09:00:00.000Z', label: 'Thu Nov 5, 3:00\u00a0AM (9:00\u00a0AM UTC)' },
     ]);
   });
 
@@ -113,7 +113,7 @@ describe('computeNextFires', () => {
     );
 
     expect(fires).toEqual([
-      { id: '2026-11-03T01:00:00.000Z', label: 'Mon Nov 2, 7:00 PM (1:00 AM UTC)' },
+      { id: '2026-11-03T01:00:00.000Z', label: 'Mon Nov 2, 7:00\u00a0PM (1:00\u00a0AM UTC)' },
     ]);
   });
 
@@ -126,9 +126,9 @@ describe('computeNextFires', () => {
     );
 
     expect(fires).toEqual([
-      { id: '2026-12-01T17:00:00.000Z', label: 'Tue Dec 1, 11:00 AM (9:00 AM Pacific)' },
-      { id: '2027-01-01T17:00:00.000Z', label: 'Fri Jan 1, 11:00 AM (9:00 AM Pacific)' },
-      { id: '2027-02-01T17:00:00.000Z', label: 'Mon Feb 1, 11:00 AM (9:00 AM Pacific)' },
+      { id: '2026-12-01T17:00:00.000Z', label: 'Tue Dec 1, 11:00\u00a0AM (9:00\u00a0AM Pacific)' },
+      { id: '2027-01-01T17:00:00.000Z', label: 'Fri Jan 1, 11:00\u00a0AM (9:00\u00a0AM Pacific)' },
+      { id: '2027-02-01T17:00:00.000Z', label: 'Mon Feb 1, 11:00\u00a0AM (9:00\u00a0AM Pacific)' },
     ]);
   });
 

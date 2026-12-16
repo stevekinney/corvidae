@@ -132,7 +132,7 @@ describe('a schedule that runs an agent', () => {
     expect(row.statusKey).toBe('missed');
     expect(row.blockers).toEqual([]);
     expect(text(row.lineTwo)).toMatch(
-      /^Workflow, Chat with an agent, Assistant, Every day at \d{1,2}:00 (AM|PM)/,
+      /^Workflow, Chat with an agent, Assistant, Every day at \d{1,2}:00\u00a0(AM|PM)/,
     );
     expect(row.next.text).toMatch(/^Next /);
     expect(row.next.tone).toBeUndefined();
@@ -246,7 +246,7 @@ describe('a schedule that is a workflow file’s trigger', () => {
     );
     expect(row.statusWord).toBe('Active');
     // On a phone the file's own words carry the cadence (row 10x): "every Friday", not "Fridays".
-    expect(row.phoneCadence).toMatch(/^every Friday at \d{1,2}:00 (AM|PM)$/);
+    expect(row.phoneCadence).toMatch(/^every Friday at \d{1,2}:00\u00a0(AM|PM)$/);
   });
 
   test('says its cadence as a phone says every other schedule’s when no fixed input is fed', () => {
@@ -263,7 +263,7 @@ describe('a schedule that is a workflow file’s trigger', () => {
         definitionNames: new Set(['release-notes']),
       }),
     );
-    expect(row.phoneCadence).toMatch(/^Fridays at \d{1,2}:00 (AM|PM)$/);
+    expect(row.phoneCadence).toMatch(/^Fridays at \d{1,2}:00\u00a0(AM|PM)$/);
   });
 
   test('names the agents its steps run when the file feeds it no input', () => {
@@ -482,10 +482,10 @@ describe('the next run', () => {
 
   test('names the day with its date, and says today for a run later today', () => {
     expect(row(NOW + 3 * DAY).next.text).toMatch(
-      /^Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM)$/,
+      /^Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\u00a0(AM|PM)$/,
     );
     expect(row(NOW + 2 * 60_000).next.text).toMatch(
-      /^Next today \d{1,2}:\d{2} (AM|PM)$|^Next [A-Z]/,
+      /^Next today \d{1,2}:\d{2}\u00a0(AM|PM)$|^Next [A-Z]/,
     );
   });
 
@@ -494,10 +494,14 @@ describe('the next run', () => {
   });
 
   test('on a phone tomorrow is named by its weekday alone and a later day keeps its date (row 10w)', () => {
-    expect(row(NOW + DAY).nextPhone?.text).toMatch(/^Next Tue \d{1,2}:\d{2} (AM|PM)$/);
+    expect(row(NOW + DAY).nextPhone?.text).toMatch(/^Next Tue \d{1,2}:\d{2}\u00a0(AM|PM)$/);
     // The same run on a wider row says its calendar day, as the board draws it.
-    expect(row(NOW + DAY).next.text).toMatch(/^Next Tue Nov 3, \d{1,2}:\d{2} (AM|PM)$/);
-    expect(row(NOW + 4 * DAY).nextPhone?.text).toMatch(/^Next Fri Nov 6, \d{1,2}:\d{2} (AM|PM)$/);
-    expect(row(NOW + 2 * 60_000).nextPhone?.text).toMatch(/^Next today \d{1,2}:\d{2} (AM|PM)$/);
+    expect(row(NOW + DAY).next.text).toMatch(/^Next Tue Nov 3, \d{1,2}:\d{2}\u00a0(AM|PM)$/);
+    expect(row(NOW + 4 * DAY).nextPhone?.text).toMatch(
+      /^Next Fri Nov 6, \d{1,2}:\d{2}\u00a0(AM|PM)$/,
+    );
+    expect(row(NOW + 2 * 60_000).nextPhone?.text).toMatch(
+      /^Next today \d{1,2}:\d{2}\u00a0(AM|PM)$/,
+    );
   });
 });

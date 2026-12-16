@@ -387,9 +387,10 @@ describe('a chat waiting on its person, with no provider connected (19e, 19f, 19
     ]
       .map((group) => text(group))
       .find((words) => words.includes('Claude Sonnet 5.5'));
+    // `text` collapses whitespace, the no-break space before PM included.
     expect(details).toMatch(
       new RegExp(
-        `${clockTime(LOOKED_UP + 600)} Copy Claude Sonnet 5\\.5 Reply details Quote message Regenerate`,
+        `${clockTime(LOOKED_UP + 600).replace('\u00a0', ' ')} Copy Claude Sonnet 5\\.5 Reply details Quote message Regenerate`,
       ),
     );
   });

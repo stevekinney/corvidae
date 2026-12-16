@@ -39,7 +39,7 @@ describe('the read-back sentence', () => {
         ],
       }),
     ).toBe(
-      'On weekdays at 9:00 AM CST, ask Assistant to summarize what happened yesterday, wait for a person to review it, ask Assistant to post it, then wait 15 minutes.',
+      'On weekdays at 9:00\u00a0AM CST, ask Assistant to summarize what happened yesterday, wait for a person to review it, ask Assistant to post it, then wait 15 minutes.',
     );
   });
 
@@ -78,7 +78,7 @@ describe('the read-back sentence', () => {
         ],
       }),
     ).toBe(
-      'Every Friday at 11:00 AM CST, find the last release, collect merged changes, draft the notes, then wait for notes-approved.',
+      'Every Friday at 11:00\u00a0AM CST, find the last release, collect merged changes, draft the notes, then wait for notes-approved.',
     );
     expect(readBack({ trigger: { kind: 'manual' }, steps: [titled('GitHub sync')] })).toContain(
       'GitHub sync',
@@ -93,13 +93,13 @@ describe('the read-back sentence', () => {
     const saved = (file: unknown) =>
       readBuilder(JSON.stringify(file), { now: NOVEMBER, canStart: true })?.readBack;
     expect(saved(release)).toBe(
-      `Every Friday at 11:00 AM CST, wait for notes-approved. ${WORKFLOW_COPY.builder.readBack.startItYourself}`,
+      `Every Friday at 11:00\u00a0AM CST, wait for notes-approved. ${WORKFLOW_COPY.builder.readBack.startItYourself}`,
     );
     // A new workflow has nothing to start yet (row 64r), a paused one starts for no one, and a
     // manual start already says how it starts.
-    expect(readBack(release)).toBe('Every Friday at 11:00 AM CST, wait for notes-approved.');
+    expect(readBack(release)).toBe('Every Friday at 11:00\u00a0AM CST, wait for notes-approved.');
     expect(saved({ ...release, paused: true })).toBe(
-      'Every Friday at 11:00 AM CST, wait for notes-approved.',
+      'Every Friday at 11:00\u00a0AM CST, wait for notes-approved.',
     );
     expect(saved({ ...release, trigger: { kind: 'manual' } })).not.toContain(
       WORKFLOW_COPY.builder.readBack.startItYourself,
@@ -113,9 +113,9 @@ describe('the read-back sentence', () => {
         trigger: { kind: 'schedule', spec: '0 11 * * 5', timezone: 'America/Chicago' },
         steps,
       }),
-    ).toBe('Every Friday at 11:00 AM CST, wait for notes-approved.');
+    ).toBe('Every Friday at 11:00\u00a0AM CST, wait for notes-approved.');
     expect(readBack({ trigger: { kind: 'schedule', spec: '30 18 * * *' }, steps })).toBe(
-      'Every day at 6:30 PM UTC, wait for notes-approved.',
+      'Every day at 6:30\u00a0PM UTC, wait for notes-approved.',
     );
   });
 

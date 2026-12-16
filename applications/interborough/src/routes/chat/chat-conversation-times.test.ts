@@ -4,6 +4,7 @@
  * not the one the chat runs on now, and each call's duration from the start and end the Bureau
  * recorded, or to when the run stopped for a call it left without an answer.
  */
+import { keepMeridiemAttached } from '@lostgradient/cinder';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
 
@@ -24,8 +25,13 @@ afterEach(() => {
 
 const CREATED_AT = 'conversationalist:createdAt';
 const at = (time: string) => `2026-11-02T${time}Z`;
+/** A message's time as the transcript writes it, its AM or PM held on with a no-break space. */
 const shortTime = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
+  keepMeridiemAttached(
+    new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(
+      new Date(iso),
+    ),
+  );
 
 const USER_AT = at('16:41:00.000');
 const REPLY_AT = at('16:42:00.000');
