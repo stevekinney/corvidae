@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { SkipLink } from '@lostgradient/cinder';
+  import { Button, SkipLink } from '@lostgradient/cinder';
 
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
   const uid = $props.id();
@@ -13,17 +13,17 @@
 </script>
 
 <div
-  style="position: relative; min-height: 80px; border: 1px dashed var(--cinder-border); border-radius: 4px; padding: 1rem;"
+  style="position: relative; min-height: 80px; border: 1px dashed var(--cinder-border); border-radius: var(--cinder-radius-md); padding: var(--cinder-space-4);"
 >
   <SkipLink target={mainId} />
 
-  <nav aria-label="Example navigation">
-    <a href={`#${mainId}`} style="margin-right: 1rem;">Home</a>
-    <a href={`#${mainId}`} style="margin-right: 1rem;">About</a>
-    <a href={`#${mainId}`}>Contact</a>
+  <nav aria-label="Example navigation" style="display: flex; gap: var(--cinder-space-2);">
+    <Button href={`#${mainId}`} variant="ghost" size="sm">Home</Button>
+    <Button href={`#${mainId}`} variant="ghost" size="sm">About</Button>
+    <Button href={`#${mainId}`} variant="ghost" size="sm">Contact</Button>
   </nav>
 
-  <main id={mainId} style="margin-top: 1rem;">
+  <main id={mainId} style="margin-top: var(--cinder-space-4);">
     <p>Main content area. Focus lands here when the skip link is activated.</p>
   </main>
 </div>
