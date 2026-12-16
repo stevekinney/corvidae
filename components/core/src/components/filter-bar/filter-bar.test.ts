@@ -1516,6 +1516,21 @@ describe('FilterBar menu rows (COR-2817)', () => {
     expect(textOf(row)).toBe('Region Any');
   });
 
+  // A custom row can be a setting, not a filter: a live switch is on or off, and "Any" says nothing
+  // about it. The row says what the control is set to.
+  test('a custom row names its setting in place of Any', async () => {
+    const live = { ...workflow, key: 'live', label: 'Live updates', summary: 'Off' };
+    const { container, rerender } = render(FilterBar, { layout: 'narrow', facets: [region, live] });
+    await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+    const row = () =>
+      [...document.querySelectorAll('.cinder-filter-bar__menu-row')].find((candidate) =>
+        textOf(candidate).startsWith('Live updates'),
+      )!;
+    expect(textOf(row())).toBe('Live updates Off');
+    await rerender({ facets: [region, { ...live, summary: 'On' }] });
+    expect(textOf(row())).toBe('Live updates On');
+  });
+
   test.each(['narrow', 'medium'] as const)(
     'the %s menu checks and clears a toggle in place',
     async (layout) => {

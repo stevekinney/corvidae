@@ -405,11 +405,15 @@ test.describe('the sample world', () => {
             hasText: /^\s*Live updates/,
           });
           await liveRow.click();
-          await expect(page.getByRole('button', { name: 'Go live', exact: true })).toBeVisible();
+          await expect(
+            page.getByRole('switch', { name: 'Live updates', exact: true }),
+          ).toBeVisible();
           await page.locator('.cinder-filter-bar__menu-done').click();
           await expect(page.locator('.cinder-filter-bar__menu-done')).toBeHidden();
         } else {
-          await expect(main.getByRole('button', { name: 'Go live', exact: true })).toBeVisible();
+          await expect(
+            main.getByRole('switch', { name: 'Live updates', exact: true }),
+          ).toBeVisible();
         }
         await expect(main.getByRole('status', { name: /Connection/ })).toHaveCount(1);
         const runLink = table
