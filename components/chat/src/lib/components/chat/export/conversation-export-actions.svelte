@@ -155,6 +155,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    /* A square icon button the height of a small control, which is 44px under a coarse pointer. */
+    min-inline-size: var(--cinder-control-height-sm);
+    min-block-size: var(--cinder-control-height-sm);
     padding: var(--cinder-space-1-5);
     color: var(--cinder-text-muted);
     background: transparent;

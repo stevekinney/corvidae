@@ -155,6 +155,25 @@ describe('ChatConversationHeader', () => {
     ).toBeNull();
   });
 
+  test('names the clipped title and the full participant list for sight and for assistive technology', () => {
+    const { container } = render(ChatConversationHeader, {
+      props: {
+        conversation: conversation({
+          metadata: { _participantNames: ['Ada', 'Grace', 'Lin'] },
+        }),
+        exportActionsVisible: false,
+      },
+    });
+
+    expect(container.querySelector('h2')?.getAttribute('title')).toBe('Launch support');
+    const participants = container.querySelector('.cinder-chat-conversation-header__participants');
+    expect(participants?.getAttribute('title')).toBe('Ada, Grace, Lin');
+    // A generic span's aria-label is not announced; the full list is text instead.
+    expect(participants?.hasAttribute('aria-label')).toBe(false);
+    expect(participants?.querySelector('.cinder-sr-only')?.textContent).toBe('Ada, Grace, Lin');
+    expect(participants?.querySelector('[aria-hidden="true"]')?.textContent).toBe('Ada, Grace +1');
+  });
+
   test('renders custom actions with the derived summary when export actions are disabled', () => {
     const { container } = render(ChatConversationHeader, {
       props: {

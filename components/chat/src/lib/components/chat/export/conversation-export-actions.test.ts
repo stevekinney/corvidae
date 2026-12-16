@@ -67,3 +67,14 @@ describe('ConversationExportActions — copy announcer visibility (CIN-505)', ()
     }
   });
 });
+
+describe('ConversationExportActions trigger size', () => {
+  test('is a square at least the height of a small control, which is 44px under a coarse pointer', async () => {
+    const source = await Bun.file(
+      new URL('./conversation-export-actions.svelte', import.meta.url),
+    ).text();
+    const rule = /:global\(\.export-trigger\) \{[^}]*\}/.exec(source)?.[0] ?? '';
+    expect(rule).toContain('min-inline-size: var(--cinder-control-height-sm);');
+    expect(rule).toContain('min-block-size: var(--cinder-control-height-sm);');
+  });
+});
