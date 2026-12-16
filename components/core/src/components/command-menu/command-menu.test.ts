@@ -1328,3 +1328,16 @@ describe('CommandMenu ghost overlay scroll coalescing (#1186 row 1)', () => {
     }
   });
 });
+
+describe('CommandMenu open example', () => {
+  // CommandItem and its parts only exist inside an open menu, so the page that documents them
+  // needs an example that mounts the menu open rather than only one that opens on a keystroke.
+  test('an example mounts the menu open with its items so CommandItem is visible at rest', async () => {
+    const source = await Bun.file(
+      new URL('./examples/open-menu.example.svelte', import.meta.url),
+    ).text();
+    expect(source).toContain('open = anchor !== null');
+    expect(source).toContain('<CommandItem');
+    expect(source).toContain('description={command.description}');
+  });
+});
