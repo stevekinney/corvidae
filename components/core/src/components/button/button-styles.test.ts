@@ -265,6 +265,9 @@ describe('Button is a filled pill by default (COR-2312)', () => {
     expectDeclaration(soft, 'border-color', 'transparent');
     expectDeclaration(soft, 'color', 'var(--cinder-accent-text)');
     expect(soft).toContain('background: color-mix(in oklch, var(--cinder-accent-solid)');
+    // 16% accent (transparent 84%), one step above the 12% of before (Loupe audit decisions,
+    // 2026-12-15: the soft fill read as empty space).
+    expect(soft).toContain('transparent 84%');
 
     const primary = readCssRuleBlock(source, '.cinder-button.button-variant-primary');
     expectDeclaration(primary, 'background', 'var(--cinder-accent-solid)');

@@ -526,7 +526,7 @@
     /* Ring uses --cinder-ring-color for consistency with primary and to keep a
        single focus semantic; the bright fill-accent is reserved for fills/text. */
     --_cinder-button-ring: var(--cinder-ring-color);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 84%);
     color: var(--cinder-accent-text);
     border-color: transparent;
   }

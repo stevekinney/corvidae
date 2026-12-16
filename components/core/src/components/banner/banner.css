@@ -342,6 +342,30 @@
     --_cinder-status-fg-chroma-dark: 0.06;
   }
 
+  /* The neutral fill sits one step stronger than the shared recipe (Loupe audit decisions,
+   * 2026-12-15: reviewers read it as an unpainted page). Light moves from 94.5% to 92% lightness
+   * and dark from 20% to 24%, with a little more chroma, in the background and in the border
+   * painted in it. Forced colours keep the recipe's Canvas pair. */
+  @media not (forced-colors: active) {
+    .cinder-banner[data-cinder-variant='neutral'] {
+      /* cinder-allow-raw-color: structural-pattern — a theme-arm pair of the shared recipe, one step stronger */
+      --_cinder-banner-neutral-ground: light-dark(
+        /* cinder-allow-raw-color: structural-pattern — the shared recipe's own derivation from the status base, one step stronger */
+          oklch(from var(--_cinder-status-base) 92% 0.034 h),
+        /* cinder-allow-raw-color: structural-pattern — the shared recipe's own derivation from the status base, one step stronger */
+          oklch(from var(--_cinder-status-base) 24% 0.04 h)
+      );
+    }
+
+    .cinder-banner[data-cinder-variant='neutral'].cinder-_status-surface {
+      background-color: var(--_cinder-banner-neutral-ground);
+    }
+
+    .cinder-banner[data-cinder-variant='neutral'].cinder-_status-surface-border {
+      border-color: var(--_cinder-banner-neutral-ground);
+    }
+  }
+
   .cinder-banner[data-cinder-variant='info'] {
     --_cinder-banner-ring: var(--cinder-status-info-text);
     --_cinder-status-base: var(--cinder-status-info-solid);

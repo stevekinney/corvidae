@@ -12,7 +12,7 @@ import type {
  *
  * `soft` is the default (COR-2312): a filled pill with a tinted accent fill and no border, so a
  * row of actions reads as filled controls rather than a row of boxes. `soft-danger` is its danger
- * twin. Background is `color-mix(in oklch, accent, transparent 88%)` so it resolves against the
+ * twin. Background is `color-mix(in oklch, accent, transparent 84%)` so it resolves against the
  * current theme's accent/danger color in both light and dark modes.
  *
  * `secondary` is the outline-style button (filled surface + border), kept for the places that
