@@ -60,7 +60,9 @@ test('active submenu trigger shows fill only, never fill and ring together', () 
   );
   expect(activeRuleMatch).not.toBeNull();
   const activeRuleBody = activeRuleMatch?.[1] ?? '';
-  expect(activeRuleBody).toMatch(/background:\s*var\(--cinder-surface-hover\);/);
+  // The selected tint, not the hover wash: in dark the hover surface is one step from the panel
+  // and the active row read as bold text alone (Loupe audit round two, 2026-12-16).
+  expect(activeRuleBody).toMatch(/background:\s*var\(--cinder-selected-background\);/);
   expect(activeRuleBody).not.toMatch(/box-shadow/);
   expect(activeRuleBody).not.toMatch(/outline/);
 });

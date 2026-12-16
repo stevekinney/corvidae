@@ -8,7 +8,7 @@
     --_cinder-featured-icon-radius: var(--cinder-radius-md);
     --_cinder-featured-icon-fill: color-mix(
       in oklab,
-      var(--cinder-accent-solid) 12%,
+      var(--cinder-accent-solid) 20%,
       var(--cinder-surface-canvas)
     );
     --_cinder-featured-icon-color: var(--cinder-accent-text);
@@ -61,9 +61,11 @@
     --_cinder-tone-contrast: var(--cinder-accent-contrast);
     --_cinder-tone-text: var(--cinder-accent-text);
     --_cinder-tone-border: var(--cinder-accent-border);
+    /* 20% (it was 12%): a 12% tint is clear on a white page and gone on a near-black one (Loupe
+       audit round two, 2026-12-16). */
     --_cinder-tone-soft: color-mix(
       in oklab,
-      var(--cinder-accent-solid) 12%,
+      var(--cinder-accent-solid) 20%,
       var(--cinder-surface-canvas)
     );
   }
@@ -75,7 +77,7 @@
     --_cinder-tone-border: var(--cinder-status-success-border);
     --_cinder-tone-soft: color-mix(
       in oklab,
-      var(--cinder-status-success-solid) 12%,
+      var(--cinder-status-success-solid) 20%,
       var(--cinder-surface-canvas)
     );
   }
@@ -87,7 +89,7 @@
     --_cinder-tone-border: var(--cinder-status-warning-border);
     --_cinder-tone-soft: color-mix(
       in oklab,
-      var(--cinder-status-warning-solid) 12%,
+      var(--cinder-status-warning-solid) 20%,
       var(--cinder-surface-canvas)
     );
   }
@@ -99,7 +101,7 @@
     --_cinder-tone-border: var(--cinder-status-danger-border);
     --_cinder-tone-soft: color-mix(
       in oklab,
-      var(--cinder-status-danger-solid) 12%,
+      var(--cinder-status-danger-solid) 20%,
       var(--cinder-surface-canvas)
     );
   }

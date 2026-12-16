@@ -29,6 +29,9 @@
 
   .cinder-message[data-cinder-role='system'] {
     background: var(--cinder-surface-inset);
+    /* A dashed edge is mostly gaps, so it takes the heavier structural tier to stay visible on a
+       dark page (Loupe audit round two, 2026-12-16). */
+    border-color: var(--cinder-border-strong);
     border-style: dashed;
     font-size: var(--cinder-text-sm);
   }

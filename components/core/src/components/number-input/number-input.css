@@ -131,7 +131,11 @@
     }
   }
 
+  /* The disabled text colour sits one step from the muted glyph beside it (0.72 against 0.78 in
+     dark), so a stepper at its limit also takes the shared disabled fill and reads as recessed
+     (Loupe audit round two, 2026-12-16). */
   .cinder-number-input__stepper:disabled {
+    background: var(--cinder-control-background-disabled);
     color: var(--cinder-text-disabled);
     cursor: not-allowed;
   }

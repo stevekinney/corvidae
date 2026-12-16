@@ -402,7 +402,9 @@
     border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
-    background: var(--cinder-border-muted);
+    /* The divider is this fill showing through the 1px gap, so it is the root's own border tier: at
+       the muted tier it vanished in dark (Loupe audit round two, 2026-12-16). */
+    background: var(--cinder-border);
   }
 
   .cinder-statistic-group[data-cinder-variant='shared-borders']

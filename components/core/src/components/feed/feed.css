@@ -160,7 +160,9 @@
   .cinder-feed-log__skeleton {
     block-size: calc(var(--cinder-text-sm) * var(--cinder-leading-normal));
     border-radius: var(--cinder-radius-sm);
-    background: var(--cinder-surface-inset);
+    /* The skeleton token, not the inset surface: the inset is 1.07:1 from a dark panel and the
+       loading log read as empty (Loupe audit round two, 2026-12-16). */
+    background: var(--cinder-skeleton-background);
     animation: cinder-feed-log-skeleton-pulse var(--cinder-duration-pulse) ease-in-out infinite;
   }
 

@@ -41,8 +41,8 @@
   .cinder-floating-action:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow:
-      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
-      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+      0 0 0 var(--_cinder-focus-ring-filled-gap) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width))
         var(--_cinder-floating-action-ring, var(--cinder-ring-color)),
       var(--_cinder-floating-action-elevation);
   }

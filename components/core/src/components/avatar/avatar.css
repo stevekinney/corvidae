@@ -20,7 +20,7 @@
     aspect-ratio: 1;
     overflow: hidden;
     background: var(--cinder-surface-inset);
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-medium);
     user-select: none;

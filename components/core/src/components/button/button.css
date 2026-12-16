@@ -526,8 +526,11 @@
     /* Ring uses --cinder-ring-color for consistency with primary and to keep a
        single focus semantic; the bright fill-accent is reserved for fills/text. */
     --_cinder-button-ring: var(--cinder-ring-color);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 84%);
-    color: var(--cinder-accent-text);
+    /* The soft accent pair: in dark a 24% fill and a label mixed toward white (Loupe audit round
+       two, 2026-12-16), because the 16% fill was 1.3:1 from a dark page and the label read weak
+       on it. Light is unchanged (16%, 6.3:1). */
+    background: var(--cinder-accent-soft-background);
+    color: var(--cinder-accent-soft-text);
     border-color: transparent;
   }
 
@@ -616,7 +619,7 @@
     }
 
     .cinder-button.button-variant-soft:hover:not(:disabled):not([aria-disabled='true']) {
-      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 80%);
+      background: var(--cinder-accent-soft-background-hover);
     }
 
     /* A link keeps its underline on hover, as Link does: the rule above takes every button's off. */
@@ -661,7 +664,7 @@
   }
 
   .cinder-button.button-variant-soft:active:not(:disabled):not([aria-disabled='true']) {
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 74%);
+    background: var(--cinder-accent-soft-background-active);
   }
 
   .cinder-button.button-variant-soft-danger:active:not(:disabled):not([aria-disabled='true']) {

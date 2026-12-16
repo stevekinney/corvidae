@@ -235,7 +235,9 @@
 
   .cinder-mega-menu__submenu-trigger[data-active='true'] {
     border-color: transparent;
-    background: var(--cinder-surface-hover);
+    /* The selected tint, not the hover wash: in dark the hover surface is one step from the panel
+       and the active row read as bold text alone (Loupe audit round two, 2026-12-16). */
+    background: var(--cinder-selected-background);
     font-weight: var(--cinder-font-semibold);
   }
 

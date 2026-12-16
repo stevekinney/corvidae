@@ -263,11 +263,13 @@ describe('Button is a filled pill by default (COR-2312)', () => {
     const source = readButtonSource();
     const soft = readCssRuleBlock(source, '.cinder-button.button-variant-soft');
     expectDeclaration(soft, 'border-color', 'transparent');
-    expectDeclaration(soft, 'color', 'var(--cinder-accent-text)');
-    expect(soft).toContain('background: color-mix(in oklch, var(--cinder-accent-solid)');
-    // 16% accent (transparent 84%), one step above the 12% of before (Loupe audit decisions,
-    // 2026-12-15: the soft fill read as empty space).
-    expect(soft).toContain('transparent 84%');
+    // The fill and label are the soft accent pair: 16% accent in light, one step above the 12% of
+    // before (Loupe audit decisions, 2026-12-15: the soft fill read as empty space), and 24% in
+    // dark with a label mixed 25% toward white, because the 16% fill was 1.3:1 from a dark page and
+    // the label read weak (Loupe audit round two, 2026-12-16). The pair's values are pinned in
+    // components/tokens/src/tokens/retuned-theme-values.test.ts.
+    expectDeclaration(soft, 'background', 'var(--cinder-accent-soft-background)');
+    expectDeclaration(soft, 'color', 'var(--cinder-accent-soft-text)');
 
     const primary = readCssRuleBlock(source, '.cinder-button.button-variant-primary');
     expectDeclaration(primary, 'background', 'var(--cinder-accent-solid)');
