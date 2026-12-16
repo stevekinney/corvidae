@@ -63,7 +63,7 @@ describe('TransferList', () => {
       props: { items, value: ['read'], rightLabel: 'Granted Permissions' },
     });
 
-    expect(screen.getByText('1 item Granted Permissions')).toBeTruthy();
+    expect(screen.getByText('1 item in Granted Permissions')).toBeTruthy();
   });
 
   test('selecting an option updates value and count', async () => {
@@ -187,5 +187,15 @@ describe('TransferList', () => {
     expect(screen.getAllByRole('option')).toHaveLength(1);
     expect(screen.queryByText('Duplicate read')).toBeNull();
     expect(screen.getByText('1 item selected')).toBeTruthy();
+  });
+});
+
+describe('TransferList layout', () => {
+  test('is held to a readable measure and hugs a short list', async () => {
+    const css = await Bun.file(new URL('./transfer-list.css', import.meta.url)).text();
+    expect(/\.cinder-transfer-list \{([^}]*)\}/.exec(css)?.[1]).toContain('max-inline-size: 28rem');
+    expect(/\.cinder-transfer-list__list \{([^}]*)\}/.exec(css)?.[1]).toContain(
+      'min-block-size: 6rem',
+    );
   });
 });

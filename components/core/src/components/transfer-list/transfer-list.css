@@ -1,9 +1,13 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 
 @layer cinder.components {
+  /* One short list of options is held to a readable measure, so a label and its "Selected" badge
+     stay within reach of each other instead of 1150px apart. A wider list sets `max-inline-size`
+     on the element. */
   .cinder-transfer-list {
     container-type: inline-size;
     container-name: cinder-transfer-list;
+    max-inline-size: 28rem;
   }
 
   .cinder-transfer-list__header {
@@ -19,7 +23,9 @@
   }
 
   .cinder-transfer-list__list {
-    min-block-size: 12rem;
+    /* A floor for an empty or one-row list. A list of a few rows hugs them instead of leaving a
+       blank band under the last one. */
+    min-block-size: 6rem;
     max-block-size: 24rem;
     margin: 0;
     padding: var(--cinder-space-2);
