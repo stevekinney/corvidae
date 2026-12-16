@@ -10,13 +10,13 @@
   let open = $state(false);
 </script>
 
-<div style="display: flex; gap: 0.5rem; align-items: center;">
+<div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
   <Button onclick={() => (open = true)}>Show</Button>
   <Button onclick={() => (open = false)}>Hide</Button>
 
   <HoverCard bind:open>
     {#snippet trigger()}
-      <Button variant="ghost">CIN-14</Button>
+      <Button variant="soft">CIN-14</Button>
     {/snippet}
 
     <strong>CIN-14</strong>

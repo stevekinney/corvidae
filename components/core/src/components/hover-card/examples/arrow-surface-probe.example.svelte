@@ -10,13 +10,15 @@
   let open = $state(false);
 </script>
 
-<div style="display: flex; gap: 0.5rem; align-items: center; padding-block-start: 4rem;">
+<div
+  style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-block-start: 4rem;"
+>
   <Button onclick={() => (open = true)}>Show arrow probe</Button>
   <Button onclick={() => (open = false)}>Hide arrow probe</Button>
 
   <HoverCard bind:open arrowVisible>
     {#snippet trigger()}
-      <Button variant="ghost">Arrow probe</Button>
+      <Button variant="soft">Arrow probe</Button>
     {/snippet}
 
     <strong>Arrow probe</strong>
