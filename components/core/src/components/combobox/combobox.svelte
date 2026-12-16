@@ -6,6 +6,12 @@
     ComboboxPresentation,
     ComboboxProps,
   } from './combobox.types.ts';
+
+  /** The empty panel's default text: it echoes what was typed, so a person can see what found nothing. */
+  function defaultNoMatchLabel(query: string): string {
+    const trimmed = query.trim();
+    return trimmed === '' ? 'No results' : `No results for “${trimmed}”`;
+  }
 </script>
 
 <script lang="ts" generics="T extends string = string, AllowCustom extends boolean = false">
@@ -25,6 +31,7 @@
   import Popover from '../popover/popover.svelte';
   import ComboboxSearch from './combobox-search.svelte';
   import Skeleton from '../skeleton/skeleton.svelte';
+  import Spinner from '../spinner/spinner.svelte';
   import { PHONE_VIEWPORT_BREAKPOINT } from '../../_internal/viewport-below.svelte.ts';
 
   let {
@@ -57,7 +64,7 @@
     onCancel,
     loadError,
     onRetry,
-    noMatchLabel = 'No results',
+    noMatchLabel = defaultNoMatchLabel,
     footer,
     optionMeta,
     groupCountVisible = true,
@@ -1018,6 +1025,11 @@
         onblur={handleBlur}
         onkeydown={handleKeydown}
       />
+    {/if}
+    {#if loading}
+      <!-- Beside the chevron, not instead of it: a turning ring says the list is on its way, and
+           the field's own busy state and loading text carry the announcement. -->
+      <span class="cinder-combobox__spinner" aria-hidden="true"><Spinner size="sm" /></span>
     {/if}
     <span class="cinder-_field-chevron cinder-combobox__chevron" aria-hidden="true"></span>
   </div>
