@@ -201,6 +201,49 @@ describe('a Cinder page links only its own dependency closure', () => {
   });
 });
 
+describe('a package page links the Cinder styles of every package component it renders', () => {
+  it('links EmptyState on the chat-composer-popover page, which renders Chat', async () => {
+    // The example imports Chat, and `chat.svelte` reaches EmptyState through Cinder's package
+    // root. Neither the example nor the popover names it, so the page rendered it unstyled.
+    const urls = documentationExampleStylesheetUrls(
+      CHAT_COMPONENT_SOURCE,
+      'chat-composer-popover',
+      await discoverExamples('chat-composer-popover'),
+    );
+    expect(urls).toContain('/components/empty-state/empty-state.css');
+  });
+
+  it('links the Cinder sidecars of a package component only an example imports', () => {
+    const componentsRoot = mkdtempSync(join(tmpdir(), 'example-package-graph-'));
+    try {
+      for (const name of ['host', 'guest'])
+        mkdirSync(join(componentsRoot, name, 'examples'), { recursive: true });
+      writeFileSync(join(componentsRoot, 'host', 'host.svelte'), '<p>host</p>\n');
+      writeFileSync(
+        join(componentsRoot, 'guest', 'guest.svelte'),
+        `<script lang="ts">\n  import { EmptyState } from '@lostgradient/cinder';\n</script>\n`,
+      );
+      writeFileSync(
+        join(componentsRoot, 'host', 'examples', 'basic.example.svelte'),
+        `<script lang="ts">\n  import { Guest } from '@lostgradient/editor';\n</script>\n`,
+      );
+      const source = {
+        ...EDITOR_COMPONENT_SOURCE,
+        componentsRoot,
+        componentNames: ['host', 'guest'],
+        importPath: () => '@lostgradient/editor',
+        componentStylesheetUrl: () => null,
+      } as unknown as ComponentSource;
+
+      expect(documentationExampleStylesheetUrls(source, 'host', ['basic'])).toContain(
+        '/components/empty-state/empty-state.css',
+      );
+    } finally {
+      rmSync(componentsRoot, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('stylesheets an implementation imports beyond its own sidecar', () => {
   // `markdown-editor.svelte` imports `./prosemirror.css`, the ProseMirror baseline (`white-space`
   // and list rules). It is not `<name>/<name>.css`, so the sidecar lookup cannot see it, and the

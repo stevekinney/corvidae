@@ -312,6 +312,8 @@ type ImplementationGraphStyles = {
   stylesheetUrls: Set<string>;
   /** Every component whose own implementation file the graph reaches, for the sidecars they ship. */
   componentNames: Set<string>;
+  /** Every Cinder component the graph imports from the package root, for the sidecars Cinder ships. */
+  cinderComponentNames: Set<string>;
 };
 
 /**
@@ -321,6 +323,9 @@ type ImplementationGraphStyles = {
  * - the components whose implementation file the graph reaches (`diff-review.svelte`
  *   renders `DiffReviewComments`, so that component's sidecar belongs on the page even
  *   though no example imports it), and
+ * - the Cinder components the graph imports (Chat's composer popover builds on Popover,
+ *   EmptyState and Button, which no example names, so their sidecars never loaded and they
+ *   rendered unstyled), and
  * - side-effect stylesheets that are not a component's own sidecar. The sidecar lookup
  *   finds a component's stylesheet by its `<name>/<name>.css` name, and the page bundle
  *   drops CSS that JavaScript imports instead of linking it, so a differently named one
@@ -363,6 +368,7 @@ function walkImplementationGraphStyles(
   }
 
   const source = readFileSync(resolvedPath, 'utf8');
+  cinderComponentDependenciesFromSource(source, graph.cinderComponentNames);
   for (const match of source.matchAll(SIDE_EFFECT_STYLESHEET_IMPORT)) {
     const stylesheetPath = resolve(dirname(resolvedPath), match[1]!);
     if (!isWithinComponentsRoot(stylesheetPath) || !existsSync(stylesheetPath)) continue;
@@ -430,6 +436,28 @@ export function documentationExampleStylesheetUrls(
     cinderDependencyNames,
   );
 
+  const implementationGraph: ImplementationGraphStyles = {
+    stylesheetUrls: new Set<string>(),
+    componentNames: new Set<string>(),
+    cinderComponentNames: new Set<string>(),
+  };
+  if (componentSource.id !== CINDER_COMPONENT_SOURCE.id) {
+    // From the documented component and from every package component its examples import: the
+    // chat-composer-popover page renders Chat, whose own Cinder imports (EmptyState, Popover,
+    // Button) belong on the page although neither the example nor the popover names them.
+    for (const packageName of packageDependencyNames) {
+      walkImplementationGraphStyles(
+        componentSource,
+        join(componentSource.componentsRoot, packageName, `${packageName}.svelte`),
+        implementationGraph,
+      );
+    }
+  }
+  // The graph's own Cinder imports join the example's, so the closure below follows them too.
+  for (const cinderName of implementationGraph.cinderComponentNames) {
+    cinderDependencyNames.add(cinderName);
+  }
+
   // Examples can import a Cinder component whose implementation composes more
   // primitives. Iterating the growing Set follows that complete graph instead
   // of stopping at the example's direct import (for example, ConfirmDialog →
@@ -456,17 +484,6 @@ export function documentationExampleStylesheetUrls(
           .map((name) => componentSource.componentStylesheetUrl(name))
           .filter((stylesheetUrl): stylesheetUrl is string => stylesheetUrl !== null);
 
-  const implementationGraph: ImplementationGraphStyles = {
-    stylesheetUrls: new Set<string>(),
-    componentNames: new Set<string>(),
-  };
-  if (componentSource.id !== CINDER_COMPONENT_SOURCE.id) {
-    walkImplementationGraphStyles(
-      componentSource,
-      join(componentSource.componentsRoot, componentName, `${componentName}.svelte`),
-      implementationGraph,
-    );
-  }
   const composedSidecarUrls = [...implementationGraph.componentNames]
     .toSorted()
     .map((name) => componentSource.componentStylesheetUrl(name))
