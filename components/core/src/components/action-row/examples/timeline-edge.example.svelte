@@ -34,7 +34,7 @@
   ];
 </script>
 
-<div style="display: grid; gap: var(--cinder-space-1); max-inline-size: 30rem;">
+<div style="display: grid; gap: var(--cinder-space-1); max-inline-size: 28rem;">
   {#each edges as edge (edge.id)}
     <ActionRow
       selected={currentEdge === edge.id}

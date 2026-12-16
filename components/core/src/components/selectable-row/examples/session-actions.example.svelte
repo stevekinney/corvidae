@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { Button, SelectableRow } from '@lostgradient/cinder';
+  import { Button, SelectableRow, StatusDot } from '@lostgradient/cinder';
 
   let opened = $state(0);
   let renamed = $state(0);
@@ -18,7 +18,11 @@
       opened += 1;
     }}
   >
-    {#snippet leading()}<span aria-hidden="true">●</span>{/snippet}
+    {#snippet leading()}<StatusDot
+        status="success"
+        label="Running"
+        labelVisible={false}
+      />{/snippet}
     {#snippet title()}
       Customer onboarding workflow investigation with a deliberately long session title
     {/snippet}
