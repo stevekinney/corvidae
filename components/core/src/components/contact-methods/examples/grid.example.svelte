@@ -24,8 +24,9 @@
       id: 'chat',
       icon: MessageCircle,
       title: 'Chat',
-      description: 'Talk to a person, not a bot.',
-      value: 'Weekdays, 9 to 5',
+      description: 'Talk to a person, not a bot. Weekdays, 9 to 5.',
+      value: 'Start a chat',
+      href: '/support/chat',
     },
     {
       id: 'office',
