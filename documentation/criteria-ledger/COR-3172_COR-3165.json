@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3172_COR-3165",
+  "branch": "cor-3172",
+  "checkedAt": "d630a982e6739e5570e27c158d9d1d7a823f4635",
+  "briefVersion": "0a2571f209d9",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3172 AC1",
+      "status": "met-on-branch",
+      "evidence": "Cause is the renderer font, not Markdown styling: built fixture CSS carries :where(strong,b) and h1 at --cinder-font-semibold (600) in cinder.foundation with no unlayered override; every semibold element in the run 49782366492 captures (Card h2 Order 4471, Button) renders regular too."
+    },
+    {
+      "id": "COR-3172 AC2",
+      "status": "needs-decision",
+      "evidence": "No CSS defect to fix; heavier rendering needs a bold-capable system-ui face in testing/browser-fixtures/Dockerfile, which re-baselines every visual capture."
+    },
+    {
+      "id": "COR-3172 AC3",
+      "status": "met-on-main",
+      "evidence": "Bare anchor uses :where(a:not([class])) color var(--cinder-accent-text) = oklch(45% .22 270) in light, a deep blue that reads as default blue; dark is oklch(72% .14 270)."
+    },
+    {
+      "id": "COR-3172 AC4",
+      "status": "met-on-branch",
+      "evidence": "tests/markdown-weight.playwright.ts asserts computed font-weight for strong and h1 against paragraph and link colour against the token, both themes; it cannot see font-face limits."
+    },
+    {
+      "id": "COR-3165 AC1",
+      "status": "met-on-branch",
+      "evidence": "Cause: .cinder-toolbar container-type inline-size gives zero intrinsic width as an auto flex item; markdown-field.css sets container-type normal on the bar's toolbar. Spec markdown-field-toolbar.playwright.ts asserts equal button tops, in viewport, shared centre line."
+    },
+    {
+      "id": "COR-3165 AC2",
+      "status": "met-on-branch",
+      "evidence": "The 60px gaps were the bar stretched to four stacked buttons; spec asserts label to bar and bar to textarea gaps at most the resolved --cinder-space-2."
+    },
+    {
+      "id": "COR-3165 AC3",
+      "status": "met-on-branch",
+      "evidence": "Bar keeps flex-wrap: wrap so the toolbar wraps beneath the control; spec runs mobile, tablet and desktop in both themes with bar height bounded to two rows."
+    },
+    {
+      "id": "COR-3165 AC4",
+      "status": "not-met",
+      "evidence": "Regression spec written; the visual-diff dispatch for markdown-field is the coordinator's and has not run."
+    }
+  ]
+}
