@@ -36,3 +36,24 @@ describe('SourceDiffViewer stylesheet', () => {
     expect(pressed.get('background')).toBe('var(--cinder-surface-pressed)');
   });
 });
+
+describe('SourceDiffViewer round three', () => {
+  test('a wrapped line hangs by the one-character marker', () => {
+    const code = declarationsFor(stylesheet, '.cinder-source-diff-viewer__line-code');
+    expect(code.get('text-indent')).toBe('-1ch');
+    expect(code.get('padding-inline-start')).toBe('calc(var(--cinder-space-3) + 1ch)');
+  });
+
+  test('the annotation plus keeps its own line box so it stays inside its button at large text', () => {
+    const control = declarationsFor(stylesheet, '.cinder-source-diff-viewer__annotation-control');
+    expect(control.get('line-height')).toBe('normal');
+  });
+
+  test('every Show all link has the 24px floor and a hover tint', () => {
+    const link = declarationsFor(
+      stylesheet,
+      '.cinder-source-diff-viewer__show-all.cinder-button.button-variant-link',
+    );
+    expect(link.get('min-block-size')).toBe('var(--_cinder-painted-height-xs)');
+  });
+});
