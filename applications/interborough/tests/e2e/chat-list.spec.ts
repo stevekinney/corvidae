@@ -100,21 +100,21 @@ test.describe('the chat list on the sample world', () => {
       'Thursday, Oct 29',
     ]);
     const refund = row(page, 'Refund order 4471');
-    await expect(refund).toContainText('10:42 AM');
+    await expect(refund).toContainText('10:42\u00a0AM');
     await expect(refund).toContainText('Waiting on you');
     // Line two is the agent's own last words, which is what it needs from you (16f); a chat that
     // waits on a question says the question instead.
     await expect(refund).toContainText(REFUND_LIST_PREVIEW);
     const release = row(page, 'Ship the release notes fix.');
-    await expect(release).toContainText('9:46 AM');
+    await expect(release).toContainText('9:46\u00a0AM');
     await expect(release).toContainText('Waiting on you');
     await expect(release).toContainText('Which environment should the release go to?');
     const hello = row(page, 'Say hello');
-    await expect(hello).toContainText('4:12 PM');
+    await expect(hello).toContainText('4:12\u00a0PM');
     await expect(hello).toContainText('Done');
     await expect(hello).toContainText('Hello! How can I help?');
     const billing = row(page, 'Rename the billing tables');
-    await expect(billing).toContainText('11:05 AM');
+    await expect(billing).toContainText('11:05\u00a0AM');
     await expect(billing).toContainText('Ended');
     await expect(billing).toContainText('The server restarted before I finished.');
     await expect(row(page, 'Look up order 4468')).toContainText('Done');
