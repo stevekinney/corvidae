@@ -40,7 +40,8 @@ export type ImageProps = Omit<
   height?: number;
   /**
    * CSS aspect-ratio applied to the wrapper (e.g. `'16 / 9'`) so layout is
-   * stable while the image loads.
+   * stable while the image loads. Omitted, a `width` and `height` together set it to their
+   * proportions, so a source that fails to load keeps the box the image would have had.
    */
   ratio?: string;
   /**
