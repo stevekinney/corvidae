@@ -556,6 +556,13 @@ describe('DecisionDeck stylesheet', () => {
     expect(css).toMatch(/\.cinder-decision-card \{[^}]*touch-action: pan-y/);
   });
 
+  test('a deck of title-only cards drops the 12rem minimum so it does not leave an empty body', () => {
+    expect(css).toMatch(/\.cinder-decision-card \{[^}]*min-block-size: 12rem/);
+    expect(css).toMatch(
+      /\.cinder-decision-deck__stack:not\(:has\(\.cinder-decision-card__description\)\)\s*\.cinder-decision-card \{[^}]*min-block-size: 7rem/,
+    );
+  });
+
   test('the spring is a transition that the drag switches off', () => {
     expect(css).toMatch(/\.cinder-decision-card \{[^}]*transition: transform/);
     expect(css).toMatch(/\.cinder-decision-card\[data-dragging\] \{[^}]*transition: none/);

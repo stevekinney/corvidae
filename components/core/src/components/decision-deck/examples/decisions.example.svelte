@@ -15,14 +15,16 @@
   let log = $state<string[]>([]);
 </script>
 
-<DecisionDeck
-  label="Review queue"
-  {items}
-  onDecision={({ item, outcome }) => {
-    log.push(`${outcome}: ${item.title}`);
-  }}
-  onUndo={() => {
-    log.pop();
-  }}
-/>
-<p>{log.length} decided</p>
+<div style="max-inline-size: 26rem; margin-inline: auto;">
+  <DecisionDeck
+    label="Review queue"
+    {items}
+    onDecision={({ item, outcome }) => {
+      log.push(`${outcome}: ${item.title}`);
+    }}
+    onUndo={() => {
+      log.pop();
+    }}
+  />
+  <p style="text-align: center;">{log.length} decided</p>
+</div>

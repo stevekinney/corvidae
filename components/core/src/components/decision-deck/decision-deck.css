@@ -93,6 +93,13 @@
     -webkit-user-select: none;
   }
 
+  /* A deck whose cards are all title-only has no body to make room for. The stack takes its height
+     from the tallest card, so the full minimum stays for any deck with a description and the card
+     follows its content for a deck without one (about 150px of empty card otherwise). */
+  .cinder-decision-deck__stack:not(:has(.cinder-decision-card__description)) .cinder-decision-card {
+    min-block-size: 7rem;
+  }
+
   .cinder-decision-card[data-depth='0'] {
     cursor: grab;
   }
