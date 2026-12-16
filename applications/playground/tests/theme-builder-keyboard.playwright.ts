@@ -235,6 +235,20 @@ test('every dialog returns focus to its trigger, by Escape and by its own button
     button: 'Cancel',
   });
 
+  // Checks is a non-modal drawer that its button announces as a dialog: opening it takes focus
+  // into the drawer, and Escape hands focus back to the button.
+  const checksButton = page.getByTestId('open-checks');
+  await checksButton.focus();
+  await page.keyboard.press('Enter');
+  const checks = page.getByRole('complementary', { name: 'Checks' });
+  await expect(checks).toBeVisible();
+  await expect
+    .poll(() => checks.evaluate((drawer) => drawer.contains(document.activeElement)))
+    .toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(checks).toHaveCount(0);
+  await expect(checksButton).toBeFocused();
+
   const exportButton = button('Export');
   await exportButton.focus();
   await page.keyboard.press('Enter');
