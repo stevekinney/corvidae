@@ -213,10 +213,16 @@ describe('NewsletterSignup label and outcome', () => {
     expect(container.querySelector('.cinder-newsletter-signup__success-icon')).not.toBeNull();
   });
 
-  test('the form takes a definite width capped by its container so a shrink-to-fit parent cannot narrow it', async () => {
+  test('the form fills the room it is given up to 26rem, so it can never push a shrink-to-fit parent wider than the screen', async () => {
     const css = await Bun.file(new URL('./newsletter-signup.css', import.meta.url)).text();
+    // A definite 26rem width counted in full toward a call to action's shrink-to-fit actions, so
+    // at 375px the form (416px) overflowed the card and made the page scroll sideways.
     expect(css).toMatch(
-      /\.cinder-newsletter-signup \{[^}]*inline-size: 26rem;[^}]*max-inline-size: 100%;/s,
+      /\.cinder-newsletter-signup \{[^}]*inline-size: 100%;[^}]*max-inline-size: 26rem;/s,
+    );
+    expect(css).not.toMatch(/\.cinder-newsletter-signup \{[^}]*[^-]inline-size: 26rem;/s);
+    expect(css).toMatch(
+      /\.cinder-call-to-action__actions:has\(> \.cinder-newsletter-signup\) \{\s*align-self: stretch;/,
     );
   });
 });
