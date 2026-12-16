@@ -32,8 +32,8 @@
         bind:value={message}
       />
       {#snippet actions()}
-        <Button variant="secondary">Send a message</Button>
-        <Button variant="secondary">Cancel run</Button>
+        <Button variant="soft-danger">Cancel run</Button>
+        <Button variant="primary">Send a message</Button>
       {/snippet}
     </DockedActionBar>
   </div>
@@ -63,8 +63,8 @@
         bind:value={longMessage}
       />
       {#snippet actions()}
-        <Button variant="secondary">Send a message</Button>
-        <Button variant="secondary">Cancel run</Button>
+        <Button variant="soft-danger">Cancel run</Button>
+        <Button variant="primary">Send a message</Button>
       {/snippet}
     </DockedActionBar>
   </div>

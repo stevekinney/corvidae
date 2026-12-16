@@ -49,6 +49,19 @@
     padding-inline: var(--cinder-docked-action-bar-inline-inset, var(--cinder-space-4));
   }
 
+  /* Content scrolled under the bar leaves a soft shadow above its edge, so text is never cut off
+   * flush against the rule with nothing saying more lies behind it. The card variant carries its
+   * own shadow. */
+  .cinder-docked-action-bar:not([data-cinder-variant='card'])::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    block-size: var(--cinder-space-3);
+    background: linear-gradient(to top, var(--cinder-docked-action-bar-shadow-color), transparent);
+    pointer-events: none;
+  }
+
   .cinder-docked-action-bar[data-cinder-variant='card'] {
     border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
@@ -100,6 +113,9 @@
   .cinder-docked-action-bar[data-cinder-off] .cinder-textarea.cinder-textarea {
     background: var(--cinder-surface-inset);
     color: var(--cinder-text-muted);
+    /* The muted fill alone sits 1.05:1 from the bar behind it in dark, so the field is told apart
+     * by its fill and nothing else. The strong edge keeps its bounds readable while it is off. */
+    border-color: var(--cinder-border-strong);
   }
 
   .cinder-docked-action-bar[data-cinder-off] .cinder-input::placeholder,
