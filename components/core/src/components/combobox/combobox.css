@@ -279,6 +279,19 @@
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
+  /* The same failure, said under the closed field so the field never looks healthy when its list
+     did not load. The panel's fuller message takes over once it opens. */
+  .cinder-combobox__load-error-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cinder-space-1) var(--cinder-space-2);
+    margin-block-start: var(--cinder-space-1-5);
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-status-danger-text);
+  }
+
   .cinder-combobox__load-error-text {
     display: flex;
     flex-direction: column;

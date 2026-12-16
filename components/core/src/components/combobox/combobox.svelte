@@ -276,6 +276,13 @@
   // aria-describedby prop to carry the same association CommandMenu puts
   // directly on its <ul role="listbox">.
   const emptyStatusId = $derived(`${id}-empty-status`);
+  // A failed load is also said under the closed field. Otherwise the closed field looks the same
+  // as a healthy one, and the message waits inside a panel nobody has opened.
+  const loadErrorStatusId = $derived(`${id}-load-error`);
+  const loadErrorInlineVisible = $derived(Boolean(loadError) && !open);
+  const fieldDescribedBy = $derived(
+    composeDescribedBy(describedBy, loadErrorInlineVisible ? loadErrorStatusId : undefined),
+  );
 
   /**
    * Whether the composed Popover instance should stay MOUNTED (CIN-376
@@ -945,7 +952,7 @@
         aria-invalid={field.ariaInvalid}
         aria-required={resolvedRequired || undefined}
         aria-busy={loading || undefined}
-        aria-describedby={describedBy}
+        aria-describedby={fieldDescribedBy}
         onclick={handleTriggerClick}
         onmousedown={handleTriggerMousedown}
         onkeydown={handleTriggerKeydown}
@@ -997,7 +1004,10 @@
         aria-invalid={field.ariaInvalid}
         aria-required={resolvedRequired || undefined}
         aria-busy={loading || undefined}
-        aria-describedby={composeDescribedBy(describedBy, emptyVisible ? emptyStatusId : undefined)}
+        aria-describedby={composeDescribedBy(
+          fieldDescribedBy,
+          emptyVisible ? emptyStatusId : undefined,
+        )}
         oninput={handleInput}
         onfocus={handleFocus}
         onclick={handleInputClick}
@@ -1007,6 +1017,20 @@
     {/if}
     <span class="cinder-_field-chevron cinder-combobox__chevron" aria-hidden="true"></span>
   </div>
+
+  {#if loadError && loadErrorInlineVisible}
+    <div id={loadErrorStatusId} class="cinder-combobox__load-error-inline" role="status">
+      <span class="cinder-combobox__load-error-inline-text">{loadError.title}</span>
+      {#if onRetry}
+        <Button
+          variant="ghost"
+          size="sm"
+          label={loadError.retryLabel ?? 'Try again'}
+          onclick={() => onRetry()}
+        />
+      {/if}
+    </div>
+  {/if}
 
   {#if loading && stillLoadingAfter !== undefined}
     <!-- Skeleton's own status line, drawn alone: the field above is the placeholder. -->

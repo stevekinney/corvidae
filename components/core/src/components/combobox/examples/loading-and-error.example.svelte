@@ -13,27 +13,29 @@
   let failedId = $derived(`${mountIdPrefix ?? uid}-workflow-failed`);
 </script>
 
-<Combobox
-  id={loadingId}
-  label="Workflow"
-  required
-  options={[]}
-  loading
-  loadingLabel="Loading workflows…"
-  stillLoadingAfter={10000}
-  onCancel={() => {}}
-/>
+<div style="display: grid; gap: var(--cinder-space-4); max-inline-size: 24rem;">
+  <Combobox
+    id={loadingId}
+    label="Workflow"
+    required
+    options={[]}
+    loading
+    loadingLabel="Loading workflows…"
+    stillLoadingAfter={10000}
+    onCancel={() => {}}
+  />
 
-<Combobox
-  id={failedId}
-  label="Workflow"
-  required
-  presentation="picker"
-  placeholder="Pick a workflow"
-  options={[{ value: 'chat', label: 'Chat with an agent', suffix: 'built in' }]}
-  loadError={{
-    title: 'Couldn’t load workflows.',
-    description: 'Interborough didn’t answer. Chat with an agent is built in and still works.',
-  }}
-  onRetry={() => {}}
-/>
+  <Combobox
+    id={failedId}
+    label="Workflow"
+    required
+    presentation="picker"
+    placeholder="Pick a workflow"
+    options={[{ value: 'chat', label: 'Chat with an agent', suffix: 'built in' }]}
+    loadError={{
+      title: 'Couldn’t load workflows.',
+      description: 'Interborough didn’t answer. Chat with an agent is built in and still works.',
+    }}
+    onRetry={() => {}}
+  />
+</div>
