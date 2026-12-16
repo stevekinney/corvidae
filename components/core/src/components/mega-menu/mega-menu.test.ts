@@ -17,9 +17,59 @@ const megaMenuCss = await Bun.file(new URL('./mega-menu.css', import.meta.url)).
 
 afterEach(() => cleanup());
 
-test('aligns menu text edges and avoids a second active ring', () => {
-  expect(megaMenuCss).toMatch(/\.cinder-mega-menu__link\s*\{[^}]*padding-inline:\s*0;/);
-  expect(megaMenuCss).toMatch(/\.cinder-mega-menu__submenu-trigger\s*\{[^}]*padding-inline:\s*0;/);
+test('rows keep their label inside the pill while the list keeps the label column', () => {
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__link\s*\{[^}]*padding-inline:\s*var\(--cinder-space-3\);/,
+  );
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__submenu-trigger\s*\{[^}]*padding-inline:\s*var\(--cinder-space-3\);/,
+  );
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__submenu-list\s*\{[^}]*margin-inline:\s*calc\(-1 \* var\(--cinder-space-3\)\);/,
+  );
+});
+
+test('the inline panel hugs its content instead of spanning the nav', () => {
+  expect(megaMenuCss).toMatch(
+    /\.cinder-mega-menu__viewport\s*\{[^}]*inline-size:\s*fit-content;[^}]*max-inline-size:\s*min\(48rem,\s*100%\);/,
+  );
+});
+
+test('Enter and Space toggle an open trigger closed, ArrowDown keeps it open', async () => {
+  const { container } = render(MegaMenu, {
+    props: {
+      label: 'Main',
+      items: [{ id: 'a', label: 'Products', sections: [{ id: 's', links: [] }] }],
+    },
+  });
+  const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+  await fireEvent.keyDown(trigger, { key: 'Enter' });
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  await fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  await fireEvent.keyDown(trigger, { key: 'Enter' });
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+});
+
+test('a press inside the nav that moves focus to nothing does not close the menu', async () => {
+  const { container } = render(MegaMenu, {
+    props: {
+      label: 'Main',
+      items: [{ id: 'a', label: 'Products', sections: [{ id: 's', links: [] }] }],
+    },
+  });
+  const trigger = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+  await fireEvent.click(trigger);
+  await fireEvent.pointerDown(trigger);
+  await fireEvent.focusOut(trigger, { relatedTarget: null });
+  await fireEvent.pointerUp(document.body);
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  await fireEvent.focusOut(trigger, { relatedTarget: null });
+  await tick();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+});
+
+test('avoids a second active ring', () => {
   expect(megaMenuCss).toMatch(
     /\.cinder-mega-menu__submenu-trigger\[data-active='true'\]\s*\{[^}]*border-color:\s*transparent;/,
   );

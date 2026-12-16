@@ -119,6 +119,12 @@
     background: var(--cinder-surface-raised);
     padding: var(--cinder-space-4);
     box-shadow: var(--cinder-shadow-lg);
+    /* The panel hugs its content instead of spanning the whole nav, so two links and one submenu
+       column never leave a strip of empty panel. It grows to a readable cap and never past its
+       container. */
+    inline-size: fit-content;
+    min-inline-size: min(20rem, 100%);
+    max-inline-size: min(48rem, 100%);
   }
 
   /*
@@ -187,6 +193,9 @@
     padding: 0;
     display: grid;
     gap: var(--cinder-space-2);
+    /* Rows carry their own inline padding for the pill, so the list is pulled back by the same
+       amount and the labels keep the column the section title sits in. */
+    margin-inline: calc(-1 * var(--cinder-space-3));
   }
 
   .cinder-mega-menu__link {
@@ -205,7 +214,8 @@
     border: var(--cinder-border-width) solid transparent;
     border-radius: var(--cinder-radius-md);
     padding-block: var(--cinder-space-2);
-    padding-inline: 0;
+    /* The row paints a rounded hover or selected pill, so its label needs room inside the pill. */
+    padding-inline: var(--cinder-space-3);
   }
 
   .cinder-mega-menu__link-description {
@@ -247,7 +257,7 @@
     background: transparent;
     border-radius: var(--cinder-radius-md);
     padding-block: var(--cinder-space-2);
-    padding-inline: 0;
+    padding-inline: var(--cinder-space-3);
     cursor: pointer;
   }
 
@@ -260,12 +270,11 @@
   }
 
   @media (hover: hover) {
-    .cinder-mega-menu__link:hover {
-      background: var(--cinder-surface-hover);
-    }
-
+    /* Mixed from the panel's own raised surface, not the page surface: in dark the page hover wash
+       sits one step from the raised panel, so the hovered row barely showed. */
+    .cinder-mega-menu__link:hover,
     .cinder-mega-menu__submenu-trigger:hover {
-      background: var(--cinder-surface-hover);
+      background: color-mix(in oklch, var(--cinder-surface-raised), var(--cinder-text-default) 8%);
     }
   }
 
