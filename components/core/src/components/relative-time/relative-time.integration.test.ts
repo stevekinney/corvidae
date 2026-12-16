@@ -116,7 +116,7 @@ describe('RelativeTime', () => {
         locale: 'en-US',
         tick: false,
       });
-      expect(view.container.querySelector('time')?.textContent).toBe('Yesterday, 4:12 PM');
+      expect(view.container.querySelector('time')?.textContent).toBe('Yesterday, 4:12\u00a0PM');
     } finally {
       Date.now = realNow;
     }
@@ -134,7 +134,7 @@ describe('RelativeTime', () => {
         tick: false,
       });
       const element = view.container.querySelector('time');
-      expect(element?.textContent).toBe('Today, 10:44 AM');
+      expect(element?.textContent).toBe('Today, 10:44\u00a0AM');
       expect(element?.getAttribute('title')).toBe('2 min ago');
     } finally {
       Date.now = realNow;
@@ -154,10 +154,10 @@ describe('RelativeTime', () => {
           locale: 'en-US',
           tick: false,
         }).container.querySelector('time')?.textContent;
-      expect(read(Date.UTC(2026, 10, 2, 16, 44))).toBe('Today, 10:44 AM');
-      expect(read(Date.UTC(2026, 10, 1, 22, 12))).toBe('Sun Nov 1, 4:12 PM');
-      expect(read(Date.UTC(2026, 10, 1, 22, 12), true)).toBe('Yesterday, 4:12 PM');
-      expect(read(Date.UTC(2026, 10, 2, 16, 44), false)).toBe('Mon Nov 2, 10:44 AM');
+      expect(read(Date.UTC(2026, 10, 2, 16, 44))).toBe('Today, 10:44\u00a0AM');
+      expect(read(Date.UTC(2026, 10, 1, 22, 12))).toBe('Sun Nov 1, 4:12\u00a0PM');
+      expect(read(Date.UTC(2026, 10, 1, 22, 12), true)).toBe('Yesterday, 4:12\u00a0PM');
+      expect(read(Date.UTC(2026, 10, 2, 16, 44), false)).toBe('Mon Nov 2, 10:44\u00a0AM');
     } finally {
       Date.now = realNow;
     }

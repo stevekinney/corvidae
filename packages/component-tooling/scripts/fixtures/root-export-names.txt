@@ -358,6 +358,7 @@ guardThemeTransitions
 humanizeIdentifier
 invalidatePortalDirection
 isRedispatchedPortaledEvent
+keepMeridiemAttached
 lightThemeTokens
 motionDefaultTokens
 motionForcedReducedTokens
@@ -622,6 +623,8 @@ DecisionDeckOutcome
 DecisionDeckProps
 DelimitedTextRow
 DescriptionListDefinition
+DescriptionListEditable
+DescriptionListEditorContext
 DescriptionListFormattedValue
 DescriptionListIdentifier
 DescriptionListItem

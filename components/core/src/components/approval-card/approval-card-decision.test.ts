@@ -237,7 +237,7 @@ describe('ApprovalCard decision layout', () => {
     const fact = container.querySelector('[data-cinder-countdown]');
     expect(fact?.hasAttribute('data-cinder-shortened')).toBe(true);
     expect(fact?.querySelector('.cinder-approval-card__countdown-full')?.textContent).toMatch(
-      /^Expires \w{3} Jun 30, 9:30 AM$/,
+      /^Expires \w{3} Jun 30, 9:30\u00a0AM$/,
     );
     expect(fact?.querySelector('.cinder-approval-card__countdown-short')?.textContent).toBe(
       'Expires Jun 30',
@@ -566,7 +566,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
       'Approved by you, 10:46 AM',
     );
     expect(row?.querySelector('.cinder-approval-card__settled-dot')).not.toBeNull();
-    expect(container.textContent).toContain('10:46 AM');
+    expect(container.textContent).toContain('10:46\u00a0AM');
     // No badge, and none of the old receipt's parts.
     expect(container.querySelector('.cinder-badge')).toBeNull();
     expect(container.querySelector('.cinder-approval-card__receipt-by')).toBeNull();

@@ -235,7 +235,9 @@ describe('the form placeholder is as tall as the fields it stands for', () => {
         ?.replace(/\s+/g, ' '),
     ).toBe('calc(var(--cinder-space-4) - var(--cinder-space-1-5))');
     // The form's default gap is 1rem, which is --cinder-space-4.
-    expect(await sheet('../../styles/tokens-base.css')).toMatch(/--cinder-space-4: 1rem;/);
+    expect(await sheet(import.meta.resolve('@lostgradient/tokens/tokens-base.css'))).toMatch(
+      /--cinder-space-4: 1rem;/,
+    );
     expect(
       rule(skeleton, `${lines} > .cinder-skeleton-field-control:last-child`).get(
         'margin-block-end',

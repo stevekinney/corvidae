@@ -329,7 +329,7 @@ for (const width of WIDTHS) {
 
       // 83a: the shared preset's words, with Try again, and nothing to dismiss.
       await expect(banner).toContainText('Couldn’t refresh this page.');
-      await expect(banner).toContainText(/Showing what loaded as of \d{1,2}:\d{2} (AM|PM)/);
+      await expect(banner).toContainText(/Showing what loaded as of \d{1,2}:\d{2}\s(AM|PM)/);
       await expect(banner.getByRole('button', { name: 'Try again' })).toBeVisible();
       pressed = await pressRecorder(page, 'Try again');
       await expect(banner.getByRole('button', { name: /dismiss/i })).toHaveCount(0);

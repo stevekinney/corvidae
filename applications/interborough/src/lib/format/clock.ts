@@ -10,7 +10,7 @@
  * @module clock
  */
 
-import { formatCompactAge, formatRelativeTime } from '@lostgradient/cinder';
+import { formatCompactAge, formatRelativeTime, keepMeridiemAttached } from '@lostgradient/cinder';
 
 /** The locale the product's words are written in; a clock reads the same whatever the browser's. */
 const LOCALE = 'en-US';
@@ -77,21 +77,25 @@ export function timesShowIn(at: number, zone: string = viewerTimeZone()): string
 
 /** The clock of an instant in a zone, on a twelve-hour clock: "10:42 AM". */
 export function clockTime(at: number, zone: string = viewerTimeZone()): string {
-  return new Intl.DateTimeFormat(LOCALE, {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: zone,
-  }).format(at);
+  return keepMeridiemAttached(
+    new Intl.DateTimeFormat(LOCALE, {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: zone,
+    }).format(at),
+  );
 }
 
 /** The clock of an instant in a zone to the second, on a twelve-hour clock: "10:42:11 AM". */
 export function clockTimeWithSeconds(at: number, zone: string = viewerTimeZone()): string {
-  return new Intl.DateTimeFormat(LOCALE, {
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-    timeZone: zone,
-  }).format(at);
+  return keepMeridiemAttached(
+    new Intl.DateTimeFormat(LOCALE, {
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZone: zone,
+    }).format(at),
+  );
 }
 
 /**
@@ -127,11 +131,13 @@ export function shortDate(at: number, now: number, zone: string = viewerTimeZone
 
 /** An instant written in UTC, for the tooltip of a time shown in the viewer's zone: "Nov 11, 2026, 7:42 PM UTC". */
 export function utcStamp(at: number): string {
-  return `${new Intl.DateTimeFormat(LOCALE, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(at)} UTC`;
+  return `${keepMeridiemAttached(
+    new Intl.DateTimeFormat(LOCALE, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'UTC',
+    }).format(at),
+  )} UTC`;
 }
 
 /**

@@ -145,6 +145,20 @@
     pointer-events: auto;
   }
 
+  /* A bottom bar's tabs run to the bottom of the screen, where the outside ring has nowhere to go:
+     its lower edge was cut off. They take the inset ring a full-bleed row takes (B-inset in
+     `navigation-item.css`), painted inside the tab with nothing to clip. */
+  .cinder-navigation-bar[data-cinder-placement='bottom'] .cinder-navigation-item:focus-visible {
+    box-shadow: inset 0 0 0 var(--cinder-ring-width)
+      var(--_cinder-navigation-item-ring, var(--cinder-ring-color));
+  }
+
+  @media (forced-colors: active) {
+    .cinder-navigation-bar[data-cinder-placement='bottom'] .cinder-navigation-item:focus-visible {
+      outline-offset: calc(var(--cinder-ring-width) * -1);
+    }
+  }
+
   /* The bar is chrome, not content — a visible scrollbar would sit on top of the tab
      row. Reachability comes from scrolling and from roving focus, not from the bar. */
   .cinder-navigation-bar[data-cinder-placement='bottom']

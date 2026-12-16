@@ -303,11 +303,11 @@ describe('direct test selection', () => {
       'components/core/src/components/skeleton/skeleton-footprint.test.ts',
     ],
     [
-      'components/core/src/tokens/sets/semantic.tokens.json',
+      'components/tokens/src/tokens/sets/semantic.tokens.json',
       'applications/interborough/tests/source-styles.test.ts',
     ],
     [
-      'components/core/src/tokens/themes/light.tokens.json',
+      'components/tokens/src/tokens/themes/light.tokens.json',
       'applications/playground/src/shell-app/theme-color-editors.test.ts',
     ],
     [

@@ -404,12 +404,12 @@ function ordinal(day: number): string {
   }
 }
 
-/** A `HH:MM` time on a 12-hour clock, such as `9:00 AM` or `12:30 PM`. */
+/** A `HH:MM` time on a 12-hour clock, kept on one line by a no-break space: `9:00 AM`, `12:30 PM`. */
 export function formatClockTime(time: string): string {
   const { hour, minute } = parseTime(time);
   const period = hour < 12 ? 'AM' : 'PM';
   const twelveHour = hour % 12 === 0 ? 12 : hour % 12;
-  return `${twelveHour}:${pad2(minute)} ${period}`;
+  return `${twelveHour}:${pad2(minute)}\u00a0${period}`;
 }
 
 /**

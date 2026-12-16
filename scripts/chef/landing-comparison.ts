@@ -47,6 +47,7 @@ const reviewReceipt = z.object({
   head: z.string(),
   captureScopeDigests: z.array(z.string()),
   witnesses: z.record(z.string(), z.array(specificationPath).min(1)),
+  fixtureWitnesses: z.record(z.string(), z.array(z.string()).min(1)).optional(),
   mountedOverlayWitnesses: z
     .record(
       z.string(),
@@ -88,6 +89,27 @@ function exactOverlayFrames(
     frames[state] = schemes;
   }
   return frames;
+}
+
+/**
+ * What the review receipt owes each unresolved interface path: a capture witness in `witnesses`,
+ * or, for a changed `components/` interface path (`fixtureCapable`), a fixture witness in
+ * `fixtureWitnesses` (owner decision, 2026-12-16, COR-3158). Either suffices and both may be named;
+ * `landing-fixture-comparison.ts` holds every fixture witness to the verified fixture report. An
+ * Interborough application path needs a capture witness, and `witnesses` names only owed paths.
+ */
+export function reviewWitnessProblem(
+  review: Pick<z.infer<typeof reviewReceipt>, 'witnesses' | 'fixtureWitnesses'>,
+  paths: { review: ReadonlySet<string>; fixtureCapable: ReadonlySet<string> },
+): string | undefined {
+  const unwitnessed = [...paths.review].filter(
+    (path) =>
+      !Object.hasOwn(review.witnesses, path) &&
+      !(paths.fixtureCapable.has(path) && Object.hasOwn(review.fixtureWitnesses ?? {}, path)),
+  );
+  if (unwitnessed.length > 0 || Object.keys(review.witnesses).some((p) => !paths.review.has(p)))
+    return 'independent comparison review must name witnesses for every unresolved interface path';
+  return undefined;
 }
 
 type ComparisonContext = {
@@ -217,8 +239,13 @@ function checkCaptureScopes(
       !sameList(review.data.captureScopeDigests, scopeDigests)
     )
       return 'independent comparison review does not match the candidate and capture scope';
-    if (!sameList(Object.keys(review.data.witnesses).toSorted(), [...reviewPaths].toSorted()))
-      return 'independent comparison review must name witnesses for every unresolved interface path';
+    const witnessProblem = reviewWitnessProblem(review.data, {
+      review: reviewPaths,
+      fixtureCapable: new Set(
+        context.interfacePaths.filter((path) => path.startsWith('components/')),
+      ),
+    });
+    if (witnessProblem !== undefined) return witnessProblem;
     for (const specs of Object.values(review.data.witnesses)) {
       for (const spec of specs) {
         if (!selected.has(spec))

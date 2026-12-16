@@ -12,6 +12,7 @@ import {
   carryReceiptSuffix,
   classifyCaptureInput,
   recordCarry,
+  reviewWitnessProblem,
   type CaptureInputClass,
 } from './landing-comparison.ts';
 import type { Runner, RunnerResult } from './process-runner.ts';
@@ -74,6 +75,82 @@ describe('classifyCaptureInput', () => {
     ['assets/logo.png', 'unclassified'],
   ])('%s is %s', (path, expected) => {
     expect(classifyCaptureInput(path)).toBe(expected);
+  });
+});
+
+// A changed `components/` interface path is witnessed by a capture witness, by a fixture witness
+// bound to the verified fixture report, or by both (owner decision, 2026-12-16, COR-3158). The
+// end-to-end cases are in `landing-evidence.integration.test.ts`; these hold the receipt rule.
+describe('reviewWitnessProblem', () => {
+  const component = 'components/core/src/components/button/button.svelte';
+  const other = 'components/core/src/components/data-grid/_internal/column-model.svelte.ts';
+  const application = 'applications/interborough/src/routes/schedules/page.svelte';
+  const capture = ['applications/interborough/tests/e2e/schedules.spec.ts'];
+  const problem = 'must name witnesses for every unresolved interface path';
+  const paths = (...review: string[]) => ({
+    review: new Set(review),
+    fixtureCapable: new Set(review.filter((path) => path.startsWith('components/'))),
+  });
+
+  test('accepts a component path witnessed by the fixture review alone', () => {
+    expect(
+      reviewWitnessProblem(
+        { witnesses: {}, fixtureWitnesses: { [component]: ['button'] } },
+        paths(component),
+      ),
+    ).toBeUndefined();
+  });
+
+  test('accepts a component path witnessed by a capture alone, or by both', () => {
+    expect(
+      reviewWitnessProblem({ witnesses: { [component]: capture } }, paths(component)),
+    ).toBeUndefined();
+    expect(
+      reviewWitnessProblem(
+        { witnesses: { [component]: capture }, fixtureWitnesses: { [component]: ['button'] } },
+        paths(component),
+      ),
+    ).toBeUndefined();
+    // Each path takes either witness on its own.
+    expect(
+      reviewWitnessProblem(
+        { witnesses: { [component]: capture }, fixtureWitnesses: { [other]: ['data-grid'] } },
+        paths(component, other),
+      ),
+    ).toBeUndefined();
+  });
+
+  test('refuses a component path that neither witness names', () => {
+    expect(reviewWitnessProblem({ witnesses: {} }, paths(component))).toContain(problem);
+    expect(
+      reviewWitnessProblem({ witnesses: {}, fixtureWitnesses: {} }, paths(component)),
+    ).toContain(problem);
+    // Naming one path leaves the other unwitnessed.
+    expect(
+      reviewWitnessProblem(
+        { witnesses: {}, fixtureWitnesses: { [component]: ['button'] } },
+        paths(component, other),
+      ),
+    ).toContain(problem);
+  });
+
+  test('still requires a capture witness for an Interborough application path', () => {
+    // A fixture witness never stands in for a capture of the application.
+    expect(
+      reviewWitnessProblem(
+        { witnesses: {}, fixtureWitnesses: { [application]: ['button'] } },
+        { review: new Set([application]), fixtureCapable: new Set() },
+      ),
+    ).toContain(problem);
+    expect(
+      reviewWitnessProblem({ witnesses: { [application]: capture } }, paths(application)),
+    ).toBeUndefined();
+  });
+
+  test('refuses a capture witness for a path the review does not owe one', () => {
+    expect(reviewWitnessProblem({ witnesses: { [other]: capture } }, paths(component))).toContain(
+      problem,
+    );
   });
 });
 

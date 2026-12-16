@@ -21,6 +21,7 @@ import {
   COMPARISON_PANEL_SPEC,
   COMPARISON_SPEC,
   comparisonAnswers,
+  DATA_GRID_FIXTURE,
   fixtureBatch,
   jobsAnswer,
   landingIdentity,
@@ -1304,6 +1305,15 @@ test.each(['baseline', 'candidate'] as const)(
       }
       comparison.writeJson(file, { ...receipt, witnesses: { [path]: [] } });
       expect(await comparison.check([path], overrides)).toContain('does not match the candidate');
+      // An Interborough application path needs a capture witness; a fixture witness never stands in.
+      comparison.writeJson(file, {
+        ...receipt,
+        witnesses: {},
+        fixtureWitnesses: { [path]: ['button'] },
+      });
+      expect(await comparison.check([path], overrides)).toContain(
+        'every unresolved interface path',
+      );
       comparison.writeJson(file, { ...receipt, witnesses: { [path]: [behaviorOnly] } });
       expect(await comparison.check([path], overrides)).toContain('outside the capture selection');
       comparison.record({ selected: captureScope(baseline, head, [path], behaviorOnly) });
@@ -1735,6 +1745,104 @@ test.each([
     }
   },
 );
+
+// A changed component path is witnessed by the fixture review, by a capture, or by both (owner
+// decision, 2026-12-16, COR-3158), and a fixture witness is bound to the verified fixture report.
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
+test('witnesses a changed component by the fixture review, a capture, or both, and binds a fixture witness to the report', async () => {
+  const comparison = withComparisonArtifacts();
+  try {
+    const { baseline, head } = comparison;
+    const path = 'components/core/src/components/data-grid/_internal/column-model.svelte.ts';
+    const paths = [path];
+    const slug = 'data-grid';
+    const selected = captureScope(baseline, head, paths);
+    const run = (sha: string) => ({
+      sha,
+      exitCode: 0,
+      shards: 6,
+      requestedScope: slug,
+      componentScope: slug,
+      imageCount: 1,
+      chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+    });
+    const renders = { before: run(baseline), after: run(head) };
+    const report = {
+      ...unchangedReport(baseline, head, `${slug}/primary.png`),
+      repeatEvidence: { status: 'stable', renders, affected: [] },
+      screens: [{ viewport: `${slug}/primary.png`, status: 'unchanged', component: slug }],
+      scope: {
+        changedInterfacePaths: paths,
+        selectedSpecifications: [],
+        fixtureComponentSlugs: [slug],
+        armComponentSlugs: { before: [slug], after: [slug] },
+        renders,
+      },
+    };
+    const tree = {
+      code: 0,
+      stdout: [path, COMPARISON_SPEC, DATA_GRID_FIXTURE].join('\0'),
+      stderr: '',
+    };
+    const base = {
+      [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
+      [`ls-tree -r --name-only -z ${head}`]: tree,
+      [`ls-tree -r --name-only -z ${baseline}`]: tree,
+      ...fixtureBatch(baseline, { [DATA_GRID_FIXTURE]: VALID_FIXTURE }),
+      ...fixtureBatch(head, { [DATA_GRID_FIXTURE]: VALID_FIXTURE }),
+    };
+    const check = (overrides = base) => comparison.check(paths, overrides);
+    comparison.record({ selected, fixture: true, fixtureData: report });
+    const review = (fields: object) =>
+      comparison.writeJson(comparison.output('comparison-review.json'), {
+        head,
+        captureScopeDigests: [
+          comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+        ],
+        fixtureReportDigest: comparisonDigest(readFileSync(comparison.output('fixture-diff.json'))),
+        witnesses: {},
+        ...fields,
+      });
+    const fixtureWitnesses = { [path]: [slug] };
+
+    const capture = { witnesses: { [path]: [COMPARISON_SPEC] } };
+
+    // The fixture witness alone, the capture witness alone, and both, each witness the path.
+    review({ fixtureWitnesses });
+    expect(await check()).toBeUndefined();
+    review(capture);
+    expect(await check()).toBeUndefined();
+    review({ ...capture, fixtureWitnesses });
+    expect(await check()).toBeUndefined();
+    // Neither review names it.
+    review({});
+    expect(await check()).toContain('must name witnesses for every unresolved interface path');
+    review({ fixtureWitnesses: {} });
+    expect(await check()).toContain('must name witnesses for every unresolved interface path');
+    // The fixture witness is bound to the verified fixture report and its head.
+    review({ fixtureWitnesses, fixtureReportDigest: 'f'.repeat(64) });
+    expect(await check()).toContain('does not match the head and report');
+    review({ fixtureWitnesses, head: 'f'.repeat(40) });
+    expect(await check()).toContain('comparison review');
+    // Even beside a capture witness, a fixture witness is held to the report.
+    review({ ...capture, fixtureWitnesses, fixtureReportDigest: 'f'.repeat(64) });
+    expect(await check()).toContain('does not match the head and report');
+    // A malformed fixture field is refused, never skipped, so a named witness is always bound.
+    for (const malformed of [{ fixtureDrift: {} }, { fixtureReportDigest: 5 }]) {
+      review({ fixtureWitnesses, ...malformed });
+      expect(await check()).toContain('does not match the head and report');
+    }
+    // It names a selected fixture only, and no path the Git diff does not change.
+    review({ fixtureWitnesses: { [path]: ['accordion'] } });
+    expect(await check()).toContain('does not match the evidence plan');
+    review({
+      fixtureWitnesses: { ...fixtureWitnesses, 'components/core/src/tokens/x.ts': [slug] },
+    });
+    expect(await check()).toContain('not a changed component interface path');
+  } finally {
+    comparison.cleanup();
+  }
+});
 
 // spawn-free: fixture declarations and comparison metadata come from the in-process landing runner.
 test.each([

@@ -342,7 +342,7 @@ test('opens the workflow from /workflows, waits for the schedule’s fire to be 
   await detail.getByRole('tab', { name: WORKFLOW_COPY.page.tabs.runs }).click();
   await detail.getByRole('link', { name: WORKFLOW_COPY.runsAction, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/health/runs\\?type=${JOURNEY_WORKFLOW_ID}$`));
-  await page.getByRole('button', { name: 'Go live', exact: true }).click();
+  await page.getByRole('switch', { name: 'Live updates', exact: true }).click();
   await expect
     .poll(async () => {
       const bureauRuns = await listWorkflowRuns(request, JOURNEY_WORKFLOW_ID);

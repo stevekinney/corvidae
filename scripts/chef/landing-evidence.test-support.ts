@@ -243,6 +243,8 @@ export function captureScope(
   };
 }
 
+export const DATA_GRID_FIXTURE = 'components/core/src/components/data-grid/data-grid-fixtures.ts';
+
 /** Git observations for an interface diff and a candidate with a concrete schedule witness. */
 export function comparisonAnswers(base: string, head: string, paths: string[]) {
   const routes = 'applications/interborough/src/application/routes.ts';

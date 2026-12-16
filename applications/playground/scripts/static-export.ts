@@ -313,8 +313,9 @@ async function renderJsBundleGraph(entryPath: string, context: StaticExportConte
 /**
  * Resolve a CSS `@import` specifier (relative, e.g. `./tokens.css` or
  * `./components/button.css`) against the importing stylesheet's URL into a
- * root-relative path. Returns null for non-relative/absolute specifiers (none
- * are emitted by the cinder stylesheets, but be defensive).
+ * root-relative path. Returns null for a package specifier: the server rewrites each one in
+ * a served aggregator to the URL of the owning package's file (`/styles/tokens.css`), so the
+ * graph this follows holds only relative and absolute URLs.
  */
 function resolveCssImport(fromUrl: string, specifier: string): string | null {
   if (!specifier.startsWith('.')) return specifier.startsWith('/') ? specifier : null;

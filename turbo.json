@@ -37,12 +37,6 @@
         "$TURBO_ROOT$/components/core/src/**",
         "!$TURBO_ROOT$/components/core/src/**/*.test.ts",
         "!$TURBO_ROOT$/components/core/src/**/*.example.svelte",
-        "!$TURBO_ROOT$/components/core/src/styles/tokens-base.css",
-        "!$TURBO_ROOT$/components/core/src/styles/token-utilities.css",
-        "!$TURBO_ROOT$/components/core/src/tokens/resolved/**",
-        "!$TURBO_ROOT$/components/core/src/tokens/index.json",
-        "!$TURBO_ROOT$/components/core/src/tokens/registry.generated.*",
-        "!$TURBO_ROOT$/components/core/src/tokens/runtime/*.generated.*",
         "$TURBO_ROOT$/packages/component-tooling/scripts/**",
         "!$TURBO_ROOT$/packages/component-tooling/scripts/**/*.test.ts",
         "$TURBO_ROOT$/packages/component-tooling/src/**",
@@ -75,6 +69,11 @@
       "outputs": [],
       "dependsOn": ["transit", "^types"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/typecheck-contracts.ts"]
+    },
+    "@lostgradient/tokens#typecheck": {
+      "outputs": [],
+      "dependsOn": ["transit", "^types", "metadata"],
+      "inputs": ["$TURBO_DEFAULT$"]
     },
     "@lostgradient/cinder#types": {
       "outputs": [".types/**"],
@@ -228,6 +227,8 @@
         "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
         "!$TURBO_ROOT$/packages/process-lease/src/*.{integration,slow}.test.ts",
         "$TURBO_ROOT$/components/core/{src,scripts}/**",
+        "$TURBO_ROOT$/components/tokens/{src,scripts}/**",
+        "$TURBO_ROOT$/components/tokens/package.json",
         "$TURBO_ROOT$/scripts/environment-configuration.ts",
         "$TURBO_ROOT$/scripts/module-scope-scenario.test-support.ts",
         "$TURBO_ROOT$/scripts/test-deadlines.ts",
@@ -293,6 +294,8 @@
         "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
         "!$TURBO_ROOT$/packages/process-lease/src/*.{integration,slow}.test.ts",
         "$TURBO_ROOT$/components/core/{src,scripts}/**",
+        "$TURBO_ROOT$/components/tokens/{src,scripts}/**",
+        "$TURBO_ROOT$/components/tokens/package.json",
         "$TURBO_ROOT$/scripts/module-scope-scenario.test-support.ts",
         "$TURBO_ROOT$/packages/process-lease/src/*.ts",
         "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
@@ -350,6 +353,8 @@
         "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
         "!$TURBO_ROOT$/packages/process-lease/src/*.{integration,slow}.test.ts",
         "$TURBO_ROOT$/components/core/{src,scripts}/**",
+        "$TURBO_ROOT$/components/tokens/{src,scripts}/**",
+        "$TURBO_ROOT$/components/tokens/package.json",
         "$TURBO_ROOT$/packages/process-lease/src/*.ts",
         "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
         "$TURBO_ROOT$/scripts/test-deadlines.ts",
@@ -1433,6 +1438,56 @@
         "$TURBO_ROOT$/packages/process-lease/src/*.ts",
         "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
         "$TURBO_ROOT$/components/editor/src/**"
+      ]
+    },
+    "@lostgradient/tokens#test": {
+      "outputs": ["test-output/junit/**"],
+      "dependsOn": ["transit", "metadata"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/components/core/src/**",
+        "!$TURBO_ROOT$/components/core/src/**/*.test.ts",
+        "$TURBO_ROOT$/scripts/bun-test-junit.ts",
+        "$TURBO_ROOT$/scripts/check-test-durations.ts",
+        "$TURBO_ROOT$/scripts/test-duration-allowlist.json",
+        "$TURBO_ROOT$/testing/testing/src/hang-guard.ts",
+        "$TURBO_ROOT$/scripts/test-deadlines.ts",
+        "$TURBO_ROOT$/scripts/test-watchdog.ts",
+        "$TURBO_ROOT$/scripts/test-heartbeat.ts",
+        "$TURBO_ROOT$/scripts/process-group.ts",
+        "$TURBO_ROOT$/scripts/process-table.ts",
+        "$TURBO_ROOT$/scripts/run-bun-test.ts",
+        "$TURBO_ROOT$/packages/process-lease/src/*.ts",
+        "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
+        "$TURBO_ROOT$/scripts/worker-crash-report.ts",
+        "$TURBO_ROOT$/scripts/affected-tests-manifest.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts",
+        "$TURBO_ROOT$/scripts/workspace-directories.ts"
+      ]
+    },
+    "@lostgradient/tokens#test:slow": {
+      "outputs": [],
+      "dependsOn": ["transit", "metadata"],
+      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/components/core/src/**",
+        "!$TURBO_ROOT$/components/core/src/**/*.test.ts",
+        "$TURBO_ROOT$/components/core/documentation/**",
+        "$TURBO_ROOT$/applications/interborough/src/**",
+        "$TURBO_ROOT$/scripts/affected-tests-manifest.ts",
+        "$TURBO_ROOT$/scripts/bun-test-selected.ts",
+        "$TURBO_ROOT$/scripts/environment-configuration.ts",
+        "$TURBO_ROOT$/testing/testing/src/hang-guard.ts",
+        "$TURBO_ROOT$/scripts/test-deadlines.ts",
+        "$TURBO_ROOT$/scripts/test-watchdog.ts",
+        "$TURBO_ROOT$/scripts/test-heartbeat.ts",
+        "$TURBO_ROOT$/scripts/process-group.ts",
+        "$TURBO_ROOT$/scripts/process-table.ts",
+        "$TURBO_ROOT$/scripts/run-bun-test.ts",
+        "$TURBO_ROOT$/packages/process-lease/src/*.ts",
+        "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts"
       ]
     },
     "@lostgradient/playground#dev": {

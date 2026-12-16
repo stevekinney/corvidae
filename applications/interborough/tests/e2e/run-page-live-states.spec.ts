@@ -254,7 +254,7 @@ for (const width of WIDTHS) {
         const lineage = page.getByTestId('run-lineage');
         await expect(lineage.getByRole('listitem')).toHaveText([
           /^You$/,
-          /^Run Release notes, Mon, Nov 2, 10:45 AM$/,
+          /^Run Release notes, Mon, Nov 2, 10:45\sAM$/,
           /^This run$/,
         ]);
         await expect(lineage).not.toContainText('Schedule');

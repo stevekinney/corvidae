@@ -210,10 +210,10 @@
     {#if createAction.inertReason}
       <span id={createReasonId} class="cinder-sr-only">{createAction.inertReason}</span>
     {/if}
-    <!-- A labelled button, primary unless the page's one primary is elsewhere (`variant`), never an
-         icon alone (owner report, 2026-11-19): the page's way to make its first item reads the same
-         in the header as in its empty state. Under a full-page
-         error it draws as secondary, so Try again is the one primary. -->
+    <!-- A "+" alone, primary unless the page's one primary is elsewhere (`variant`): the label is
+         the button's name for assistive technology and its hover title, never drawn (owner,
+         2026-12-15, replacing the labelled button of 2026-11-19). Under a full-page error it draws
+         as secondary, so Try again is the one primary. -->
     {#if createAction.href !== undefined}
       <Button
         variant={createVariant}
@@ -223,10 +223,11 @@
         mutating={createAction.mutating ?? true}
         onclick={createAction.onclick}
         class="cinder-page-header__create"
+        iconOnly
+        label={createAction.label}
+        title={createAction.label}
         leadingIcon={createIcon}
-      >
-        {createAction.label}
-      </Button>
+      />
     {:else}
       <Button
         variant={createVariant}
@@ -236,10 +237,11 @@
         mutating={createAction.mutating ?? true}
         onclick={createAction.onclick}
         class="cinder-page-header__create"
+        iconOnly
+        label={createAction.label}
+        title={createAction.label}
         leadingIcon={createIcon}
-      >
-        {createAction.label}
-      </Button>
+      />
     {/if}
   {/if}
 {/snippet}

@@ -101,7 +101,7 @@ describe('an agent a disabled plugin holds back', () => {
 
 describe('when an agent was last used', () => {
   test('says the clock for today, Yesterday for the day before, and the day for anything older', () => {
-    expect(activityText(Date.parse('2026-11-03T10:42:00.000Z'), NOW, ZONE)).toBe('10:42 AM');
+    expect(activityText(Date.parse('2026-11-03T10:42:00.000Z'), NOW, ZONE)).toBe('10:42\u00a0AM');
     expect(activityText(Date.parse('2026-11-02T16:12:00.000Z'), NOW, ZONE)).toBe('Yesterday');
     expect(activityText(Date.parse('2026-10-21T09:46:00.000Z'), NOW, ZONE)).toBe('Oct 21');
   });
@@ -111,7 +111,7 @@ describe('when an agent was last used', () => {
   });
 
   test('reads a time in the future as today’s', () => {
-    expect(activityText(NOW + 60_000, NOW, ZONE)).toBe('12:01 PM');
+    expect(activityText(NOW + 60_000, NOW, ZONE)).toBe('12:01\u00a0PM');
   });
 });
 

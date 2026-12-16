@@ -212,9 +212,16 @@ for (const list of CAPTURING ? LIST_PAGES : []) {
           const actionOwner = list.view === 'chat' ? state : header;
           const create = actionOwner.locator('.cinder-button').filter({ hasText: list.create });
           await expect(create).toBeVisible();
-          await expect(create).toHaveText(list.create);
           await expect(create).toContainClass('button-variant-primary');
-          await expect(create).not.toHaveAttribute('data-cinder-icon-only', /.*/);
+          if (list.view === 'chat') {
+            await expect(create).toHaveText(list.create);
+            await expect(create).not.toHaveAttribute('data-cinder-icon-only', /.*/);
+          } else {
+            // A header's create is a "+" alone, its label its name and hover title (owner,
+            // 2026-12-15).
+            await expect(create).toHaveAttribute('data-cinder-icon-only', '');
+            await expect(create).toHaveAttribute('title', list.create);
+          }
         }
         if (list.view === 'chat') {
           await expect(header).toContainText(CHAT_COPY.list.description);

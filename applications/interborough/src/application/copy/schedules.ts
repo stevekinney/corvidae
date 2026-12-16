@@ -50,7 +50,7 @@ export const SCHEDULE_COPY = {
   empty: {
     title: 'No schedules yet',
     description:
-      'A schedule starts a chat or a workflow on a timetable, such as every weekday at 9:00 AM. Create one and its next runs show here.',
+      'A schedule starts a chat or a workflow on a timetable, such as every weekday at 9:00 AM. Create one and its next runs show here.',
   },
   /** The person stopped the first read. */
   loadStopped: {

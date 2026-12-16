@@ -1,0 +1,4 @@
+/* The `@lostgradient/cinder/utilities.css` entry. The unprefixed token utility classes are generated
+ * with the token corpus, so the tokens workspace owns the stylesheet and this file names it by its
+ * package specifier, which resolves through Cinder's own dependencies. */
+@import '@lostgradient/tokens/utilities.css';

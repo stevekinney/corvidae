@@ -19,19 +19,19 @@ function words(preset: BannerPreset, extra: Parameters<typeof bannerPresetCopy>[
 
 describe('formatBannerAsOf', () => {
   test('names the absolute time with its zone, never an age', () => {
-    expect(formatBannerAsOf(asOf, facts)).toBe('10:44 AM CST');
+    expect(formatBannerAsOf(asOf, facts)).toBe('10:44\u00a0AM CST');
   });
 
   test('puts the day first when the data is from another day', () => {
     expect(formatBannerAsOf(asOf, { ...facts, now: new Date('2026-11-04T17:10:00Z') })).toBe(
-      'Mon Nov 2, 10:44 AM CST',
+      'Mon Nov 2, 10:44\u00a0AM CST',
     );
   });
 
   test('follows daylight saving in the zone abbreviation', () => {
     const summer = new Date('2026-07-01T16:44:00Z');
     expect(formatBannerAsOf(summer, { timeZone: 'America/Chicago', now: summer })).toBe(
-      '11:44 AM CDT',
+      '11:44\u00a0AM CDT',
     );
   });
 
@@ -43,38 +43,38 @@ describe('formatBannerAsOf', () => {
 describe('bannerPresetCopy: the preset table, one wording everywhere', () => {
   test('offline', () => {
     expect(words('offline', { retryInSeconds: 8 })).toBe(
-      'You’re offline. Showing what loaded as of 10:44 AM CST. Changes are off until you’re back. Retrying in 8 s.',
+      'You’re offline. Showing what loaded as of 10:44\u00a0AM CST. Changes are off until you’re back. Retrying in 8 s.',
     );
   });
 
   test('unreachable carries its countdown and attempt', () => {
     expect(words('unreachable', { retryInSeconds: 4, attempt: 3 })).toBe(
-      'Can’t reach the Interborough server. Showing what loaded as of 10:44 AM CST. Changes are off until it’s back. Retrying in 4 s (attempt 3 of 8).',
+      'Can’t reach the Interborough server. Showing what loaded as of 10:44\u00a0AM CST. Changes are off until it’s back. Retrying in 4 s (attempt 3 of 8).',
     );
   });
 
   test('stopped ends the countdown and leads with Stopped retrying', () => {
     expect(words('stopped')).toBe(
-      'Stopped retrying. Can’t reach the Interborough server. Showing what loaded as of 10:44 AM CST. Changes are off until it’s back.',
+      'Stopped retrying. Can’t reach the Interborough server. Showing what loaded as of 10:44\u00a0AM CST. Changes are off until it’s back.',
     );
   });
 
   test('out-of-date is the stopped banner of a read-only page: no changes sentence, retries stopped', () => {
     expect(words('out-of-date')).toBe(
-      'Can’t reach the Interborough server. Showing what loaded as of 10:44 AM CST. Retries stopped after 8 attempts.',
+      'Can’t reach the Interborough server. Showing what loaded as of 10:44\u00a0AM CST. Retries stopped after 8 attempts.',
     );
     expect(words('out-of-date', { maxAttempts: 5 })).toContain('Retries stopped after 5 attempts.');
   });
 
   test('a read-only page leaves the changes sentence out of unreachable with consequence false', () => {
     expect(words('unreachable', { retryInSeconds: 8, attempt: 3, consequence: false })).toBe(
-      'Can’t reach the Interborough server. Showing what loaded as of 10:44 AM CST. Retrying in 8 s (attempt 3 of 8).',
+      'Can’t reach the Interborough server. Showing what loaded as of 10:44\u00a0AM CST. Retrying in 8 s (attempt 3 of 8).',
     );
   });
 
   test('refresh-failed does not say changes are off', () => {
     expect(words('refresh-failed')).toBe(
-      'Couldn’t refresh this page. Showing what loaded as of 10:44 AM CST.',
+      'Couldn’t refresh this page. Showing what loaded as of 10:44\u00a0AM CST.',
     );
   });
 
@@ -96,7 +96,7 @@ describe('bannerPresetCopy: the preset table, one wording everywhere', () => {
 
   test('restart-failed', () => {
     expect(words('restart-failed')).toBe(
-      'Interborough didn’t come back. Your changes were saved first. Showing what loaded as of 10:44 AM CST. Changes are off until it’s back.',
+      'Interborough didn’t come back. Your changes were saved first. Showing what loaded as of 10:44\u00a0AM CST. Changes are off until it’s back.',
     );
   });
 
@@ -113,7 +113,7 @@ describe('bannerPresetCopy: the preset table, one wording everywhere', () => {
 describe('bannerPresetCopy: what a page may change', () => {
   test('subject completes "Showing … as of …"', () => {
     expect(words('unreachable', { subject: 'reviews', retryInSeconds: 4, attempt: 3 })).toContain(
-      'Showing reviews as of 10:44 AM CST.',
+      'Showing reviews as of 10:44\u00a0AM CST.',
     );
     expect(words('unreachable', { subject: 'this schedule' })).toContain(
       'Showing this schedule as of',
@@ -127,16 +127,16 @@ describe('bannerPresetCopy: what a page may change', () => {
         consequence: 'Start run is off until the connection is back.',
       }),
     ).toBe(
-      'You’re offline. Showing runs as of 10:44 AM CST. Start run is off until the connection is back.',
+      'You’re offline. Showing runs as of 10:44\u00a0AM CST. Start run is off until the connection is back.',
     );
     expect(words('unreachable', { consequence: false, retryInSeconds: 8, attempt: 3 })).toBe(
-      'Can’t reach the Interborough server. Showing what loaded as of 10:44 AM CST. Retrying in 8 s (attempt 3 of 8).',
+      'Can’t reach the Interborough server. Showing what loaded as of 10:44\u00a0AM CST. Retrying in 8 s (attempt 3 of 8).',
     );
   });
 
   test('a retries-stopped sentence fits the unreachable preset', () => {
     expect(words('unreachable', { consequence: 'Retries stopped after 8 attempts.' })).toBe(
-      'Can’t reach the Interborough server. Showing what loaded as of 10:44 AM CST. Retries stopped after 8 attempts.',
+      'Can’t reach the Interborough server. Showing what loaded as of 10:44\u00a0AM CST. Retries stopped after 8 attempts.',
     );
   });
 
@@ -149,7 +149,7 @@ describe('bannerPresetCopy: what a page may change', () => {
         consequence: 'Adding, correcting and forgetting are off until it refreshes.',
       }),
     ).toBe(
-      'Couldn’t refresh memories Showing the list as of 10:44 AM CST. Retrying in 8 s. Adding, correcting and forgetting are off until it refreshes.',
+      'Couldn’t refresh memories Showing the list as of 10:44\u00a0AM CST. Retrying in 8 s. Adding, correcting and forgetting are off until it refreshes.',
     );
   });
 

@@ -693,7 +693,7 @@ test('a deployment with a remote worker that stopped answering lists it second, 
   const worker = attentionRows(page).nth(1);
   await expect(worker).toContainText('Reports worker is disconnected');
   await expect(worker).toContainText(
-    /12 tasks are waiting for the reports queue and 2 failed for good\. It was last heard from at 9:41 AM and reconnects by itself when its process starts again\./,
+    /12 tasks are waiting for the reports queue and 2 failed for good\. It was last heard from at 9:41\sAM and reconnects by itself when its process starts again\./,
   );
   await expect(action(page, 1, 'View worker')).toHaveAttribute(
     'href',

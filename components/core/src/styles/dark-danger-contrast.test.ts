@@ -25,8 +25,8 @@ import {
   contrastRatio,
   isInSrgbGamut,
   wcagLuminance,
-} from '../tokens/runtime/contrast/index.ts';
-import * as values from './check-token-contrast-test-values.ts';
+} from '@lostgradient/tokens/runtime/contrast';
+import * as values from '@lostgradient/tokens/test/contrast-values';
 
 const { bg, dangerBg, dangerBorder, dangerFg, surface, surfaceInset, surfaceRaised } = values;
 

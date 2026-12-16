@@ -560,9 +560,9 @@ describe('a host with no workflow of its own', () => {
     expect(ask.getAttribute('aria-disabled')).toBe('true');
     expect(ask.getAttribute('tabindex')).toBe('0');
     expect(ask.hasAttribute('href')).toBe(false);
-    expect(
-      document.getElementById(ask.getAttribute('aria-describedby') ?? '')?.textContent,
-    ).toContain('needs a model provider');
+    expect(document.getElementById(ask.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      WORKFLOW_COPY.list.empty.needsProvider,
+    );
     expect(connect.getAttribute('href')).toBe('/settings/models');
   });
 
@@ -699,7 +699,7 @@ describe('the internal workflows page', () => {
 
     const chat = row(container, 'agentRun');
     expect(testId(chat, 'workflow-last-run')?.textContent).toMatch(
-      /^(Today, |[A-Z][a-z]{2} \d{1,2}, )\d{1,2}:\d{2} [AP]M$/,
+      /^(Today, |[A-Z][a-z]{2} \d{1,2}, )\d{1,2}:\d{2}\u00a0[AP]M$/,
     );
     const goal = row(container, 'goalRun');
     expect(testId(goal, 'workflow-run-counts')?.textContent).toBe('0');

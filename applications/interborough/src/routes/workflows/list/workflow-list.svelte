@@ -12,6 +12,7 @@
     EmptyState,
     PageHeader,
     Skeleton,
+    Toggle,
   } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
@@ -283,7 +284,7 @@
   {#snippet snapshot()}
     {liveController.enabled
       ? 'New runs appear here as they start.'
-      : 'This list does not refresh on its own. Go live to see new runs as they start.'}{#if scopedType !== undefined}
+      : 'This list does not refresh on its own. Turn on Live updates to see new runs as they start.'}{#if scopedType !== undefined}
       <a href={router.href(workflowTypePath(scopedType))}>Open the workflow</a>{/if}
   {/snippet}
   {#snippet headerActions()}
@@ -335,6 +336,7 @@
       onQueryBuilderOpenChange={(open) => (queryBuilderOpen = open)}
       activeConditionCount={conditionCount}
       actions={liveToggle}
+      liveUpdatesOn={liveController.enabled}
     />
 
     {#if queryBuilderOpen}
@@ -381,23 +383,20 @@
         onRetry={() => void listQuery.refetch()}
       />
     {:else if rows.length === 0 && !hasActiveFilter}
+      <!-- The header's Start workflow is the one primary, so the empty state repeats no create
+           (owner, 2026-12-15). -->
       <EmptyState
         kind="first-use"
-        title="No workflows yet"
+        data-list-empty="workflow-runs"
+        title="No workflow runs yet"
         description="Start one from a registered type, or kick one off from your SDK."
       >
         {#snippet icon()}<GitBranch aria-hidden="true" size={22} />{/snippet}
-        {#snippet action()}
-          <Button variant="primary" size="md" href={router.href('/runs/new')}>
-            <Plus aria-hidden="true" size={15} />
-            Start workflow
-          </Button>
-        {/snippet}
       </EmptyState>
     {:else if rows.length === 0}
       <EmptyState
         kind="filtered"
-        title="No workflows match"
+        title="No workflow runs match"
         description="No results for the current filter set. Try widening the status or date range, or the step and retrying filters."
         onClearFilters={clearFilters}
       />
@@ -433,18 +432,19 @@
   {/if}
 </div>
 
-{#snippet liveToggle()}
-  <!-- The button says whether it is live ("Go live" or "Live"), so the indicator draws only while it
-       is on: a "Live off" beside "Go live" would say the same fact twice. -->
+{#snippet liveToggle({ labelVisible }: { labelVisible: boolean })}
+  <!-- One switch named Live updates, as the phone's Filter sheet names its row (owner decision,
+       2026-12-16). The switch says whether it is on, so the indicator draws only while it is: a
+       "Live off" beside an off switch would say the same fact twice. In the sheet the row already
+       says Live updates, so the switch keeps the name for a screen reader and hides it. -->
   {#if showConnectionIndicator && liveController.enabled}
     <ConnectionIndicator status={liveController.status} />
   {/if}
-  <Button
-    size="sm"
-    variant={liveController.enabled ? 'primary' : 'secondary'}
-    aria-pressed={liveController.enabled}
-    onclick={() => (liveController.enabled ? liveController.disable() : liveController.enable())}
-  >
-    {liveController.enabled ? 'Live' : 'Go live'}
-  </Button>
+  <Toggle
+    id="workflow-list-live-updates"
+    label="Live updates"
+    {labelVisible}
+    checked={liveController.enabled}
+    onValueChange={(next) => (next ? liveController.enable() : liveController.disable())}
+  />
 {/snippet}

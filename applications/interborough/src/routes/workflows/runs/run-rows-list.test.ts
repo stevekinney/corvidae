@@ -190,7 +190,7 @@ describe('a goal’s attempts', () => {
 
     expect(runStatusWord(row)).toBe('Canceled');
     expect(runLineTwo(row, context)).toBe(
-      'Goal, Tool runner, attempt 2 of 5, canceled at 10:08 AM after 1 min 12 s',
+      'Goal, Tool runner, attempt 2 of 5, canceled at 10:08\u00a0AM after 1 min 12 s',
     );
   });
 
@@ -966,7 +966,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
       chats: [],
     });
     expect(runStatusWord(row, NOW)).toBe('Scheduled');
-    expect(runLineTwo(row, context)).toBe('Schedule, Tool runner, due today at 11:00 AM');
+    expect(runLineTwo(row, context)).toBe('Schedule, Tool runner, due today at 11:00\u00a0AM');
     // What holds its schedule comes before its agent, and no cadence: the due time is the point.
     const held = runLineTwo(row, {
       ...context,
@@ -977,7 +977,7 @@ describe('the Bureau’s own runs (COR-2423)', () => {
           : [],
     });
     expect(held).toBe(
-      'Schedule, Order refund can’t load, no provider is connected, Tool runner, due today at 11:00 AM',
+      'Schedule, Order refund can’t load, no provider is connected, Tool runner, due today at 11:00\u00a0AM',
     );
     expect(isRunRowRunning(row, NOW)).toBe(false);
     // Once the time has passed it is running again.

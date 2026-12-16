@@ -110,6 +110,12 @@ export type CustomFacet = {
    */
   menuOnly?: boolean;
   /**
+   * What the facet's row in the Filter menu says it is set to, for a control that is a setting and
+   * not a filter: a live-updates switch says "On" or "Off" where a filter would say "Any". It
+   * makes no chip and is not announced as an applied filter. Defaults to the applied value, or Any.
+   */
+  summary?: string;
+  /**
    * Consumer-supplied snippet that renders the full facet control. Receives
    * the bar-level `disabled` state — the snippet MUST apply it to its own
    * control(s), since FilterBar cannot reach inside consumer markup.

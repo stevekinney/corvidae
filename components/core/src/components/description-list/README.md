@@ -29,6 +29,12 @@ The `two-column` variant sets a muted term on the left and the value on the righ
 
 `DescriptionList` is how a record shows its label and value metadata: an owner, a created date, a price. Do not draw those pairs as a row of `Badge` or `Chip` pills; pills are for a status or a short tag. The `two-column`, `fields` and `facts` variants set the label and the value side by side, so labels line up down the page and the values read as text. For a few typed facts that each take an icon and a value, such as a kind, a neighbourhood and a price band, use [`KeyFacts`](../key-facts/README.md).
 
+### Editable properties
+
+A detail page's property group (context, time, energy, due, start, reminder) is a `fields` list whose definitions are `{ type: 'editable', value, emptyLabel?, editor, onClose? }`. The value is a quiet button in the second column, so set and unset values start on the same edge; a value that is not set reads "Not set" (or your `emptyLabel`, such as "Add"). Activating it swaps the button for your `editor` snippet in the same column, and the snippet receives `close()` to call once a value is committed. Escape also closes it, and focus returns to the button. Put a compact Cinder control in the snippet: a `Select` for a context or energy, a `DatePicker` for a date or reminder, a `DurationField` for a time. Keyboard and screen reader behavior is in [`description-list.a11y.md`](./description-list.a11y.md).
+
+See the "Description list editable properties" example for a whole property group with mixed set and unset values.
+
 ### Pairs that fit their space
 
 The `grid` variant lays the pairs out in as many equal columns as the list's own width fits, about 6.5rem each (`--cinder-space-24` plus `--cinder-space-2`), with each muted term above its value at the column's start edge. The columns come from the list's inline size, never the viewport, so the same list reads three short pairs on one row in a wide card, two on a phone card and one in a narrow column. It draws no rules and no fill. An item with `wide: true` takes the whole row: give it to a value that would wrap past about two lines in a column, runs over several lines, or is code. `wide` works in the `facts` variant too. Reading order is the order of `items`.

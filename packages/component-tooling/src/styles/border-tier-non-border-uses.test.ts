@@ -97,7 +97,7 @@ export const CORPUS_ALIASES: Record<string, Classification> = {
   },
 };
 
-/** Package-relative corpus documents whose entries can alias a tier. */
+/** Corpus documents, relative to the tokens workspace, whose entries can alias a tier. */
 export const CORPUS_DOCUMENTS = [
   'src/tokens/themes/light.tokens.json',
   'src/tokens/themes/dark.tokens.json',

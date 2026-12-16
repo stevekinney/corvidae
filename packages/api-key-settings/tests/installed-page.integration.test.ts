@@ -152,6 +152,17 @@ it('installs the public entries and exercises the page against durable credentia
     });
     page.on('pageerror', (error) => diagnostics.push(error.message));
     await page.goto(server.url.href);
+    // A store with no keys draws the shared empty state, not a bare line, in a region named for
+    // assistive technology alone: no visible heading or rule parts it from the form.
+    const issued = page.getByRole('region', { name: 'Issued keys' });
+    await issued
+      .getByRole('heading', { level: 2, name: 'No keys yet' })
+      .waitFor({ state: 'visible' });
+    expect(await issued.locator('.cinder-empty-state').count()).toBe(1);
+    expect(await page.getByText('Issued keys', { exact: true }).count()).toBe(0);
+    expect(await issued.evaluate((section) => getComputedStyle(section).borderTopStyle)).toBe(
+      'none',
+    );
     const issue = async () => {
       await page.getByLabel('Label').fill('sync');
       await page.getByLabel('Target').selectOption('service');

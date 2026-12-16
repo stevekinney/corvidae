@@ -20,7 +20,12 @@ export function inlineImports(entry: string, seen = new Set<string>()): string {
   seen.add(entry);
   const text = readFileSync(entry, 'utf8');
   return text.replace(IMPORT, (_line, relative: string, layer: string | undefined) => {
-    const body = inlineImports(resolve(dirname(entry), relative), seen);
+    // A relative import names a sibling file, and a package specifier (the token stylesheets) the
+    // file its `exports` map names.
+    const target = relative.startsWith('.')
+      ? resolve(dirname(entry), relative)
+      : Bun.resolveSync(relative, dirname(entry));
+    const body = inlineImports(target, seen);
     return layer ? `@layer ${layer} {\n${body}\n}` : body;
   });
 }

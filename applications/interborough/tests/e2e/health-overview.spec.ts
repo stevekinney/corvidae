@@ -28,7 +28,7 @@ import { expectTabOpen } from './workflow-support.ts';
 const SOURCE = 'health-overview.spec.ts';
 const WIDTHS = assertedWidths([1280, 768, 375] as const, { phone: true });
 // The clock for a time today, and the day for one that is not: the browser's clock is the real one unless a capture fixes it.
-const WHEN = /^(\d{1,2}:\d{2} (AM|PM)|[A-Z][a-z]{2} \d{1,2})$/;
+const WHEN = /^(\d{1,2}:\d{2}\s(AM|PM)|[A-Z][a-z]{2} \d{1,2})$/;
 
 /** The counts' cards, in order. */
 const countCards = (page: Page) =>
@@ -405,11 +405,15 @@ test.describe('the sample world', () => {
             hasText: /^\s*Live updates/,
           });
           await liveRow.click();
-          await expect(page.getByRole('button', { name: 'Go live', exact: true })).toBeVisible();
+          await expect(
+            page.getByRole('switch', { name: 'Live updates', exact: true }),
+          ).toBeVisible();
           await page.locator('.cinder-filter-bar__menu-done').click();
           await expect(page.locator('.cinder-filter-bar__menu-done')).toBeHidden();
         } else {
-          await expect(main.getByRole('button', { name: 'Go live', exact: true })).toBeVisible();
+          await expect(
+            main.getByRole('switch', { name: 'Live updates', exact: true }),
+          ).toBeVisible();
         }
         await expect(main.getByRole('status', { name: /Connection/ })).toHaveCount(1);
         const runLink = table
@@ -532,7 +536,7 @@ test.describe('the sample world', () => {
     );
     await expect(advanced.getByRole('link', { name: 'Open metrics', exact: true })).toBeVisible();
     await expect(advanced.locator('[data-section="alerts"]')).toContainText(
-      /storage\.size, firing since \d{1,2}:\d{2} (AM|PM), 1 rule/,
+      /storage\.size, firing since \d{1,2}:\d{2}\s(AM|PM), 1 rule/,
     );
     await expect(advanced.getByRole('link', { name: 'Open alerts', exact: true })).toBeVisible();
     // Checks says the same three problems Needs attention does.
@@ -619,7 +623,7 @@ test.describe('the sample world', () => {
         'Updated (Central time)',
       ]);
       await expect(main.locator('.cinder-data-table tbody tr td:nth-child(4)').first()).toHaveText(
-        /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2} (AM|PM)$/,
+        /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\s(AM|PM)$/,
       );
       // The fitted phone table (COR-2809, 5ec81a7318) is a flat list of rows that fit their own
       // box: it never scrolls sideways, and ListDetail's desktop frame is dropped around it.

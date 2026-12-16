@@ -179,7 +179,7 @@ describe('the line of an internal workflow', () => {
       [{ text: 'Built in' }],
       [{ text: 'agentRun', code: true }],
       [{ text: 'Started by chats and schedules' }],
-      [{ text: 'Last run today, 10:42 AM' }],
+      [{ text: 'Last run today, 10:42\u00a0AM' }],
     ]);
   });
 

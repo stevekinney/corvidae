@@ -249,7 +249,7 @@ test.describe('the list of sessions, by day', () => {
       await expect(waitingRow).toContainText(waitingTitle);
       await expect(waitingRow).toContainText(AWAITING_QUESTION);
       await expect(waitingRow).toContainText('Waiting on you');
-      await expect(waitingRow.getByRole('time')).toHaveText(/\d{1,2}:\d{2} [AP]M/);
+      await expect(waitingRow.getByRole('time')).toHaveText(/\d{1,2}:\d{2}\s[AP]M/);
       // The finished chat shows what the agent said last and not the title again, and says Done.
       const finishedRow = list.locator(`[data-chat="${finished}"]`);
       await expect(finishedRow).toHaveCount(1);

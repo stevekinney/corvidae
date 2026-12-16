@@ -102,7 +102,7 @@ describe('WorkflowList', () => {
       props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
     });
 
-    expect(await findByText('No workflows match')).not.toBeNull();
+    expect(await findByText('No workflow runs match')).not.toBeNull();
   });
 
   test('normalizes pagination from the address like the former REST read', async () => {
@@ -158,6 +158,27 @@ describe('WorkflowList', () => {
         (call) => typeof call.init?.body === 'string' && call.init.body.includes('runs.list'),
       ),
     ).toHaveLength(0);
+  });
+
+  // The phone's Filter sheet names this control Live updates, so the desktop says the same: one
+  // switch with one name, on or off, and no "Go live" (owner decision, 2026-12-16).
+  test('names the live switch Live updates, off until it is turned on', async () => {
+    fetchScript.routeJsonRpcMethod('weft.workflows.list', {
+      items: [summary()],
+      total: 1,
+      offset: 0,
+      limit: 50,
+    });
+
+    const view = render(WorkflowListHarness, {
+      props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
+    });
+
+    const live = await view.findByRole('switch', { name: 'Live updates' });
+    expect(live.getAttribute('aria-checked')).toBe('false');
+    expect(view.container.textContent).not.toContain('Go live');
+    await fireEvent.click(live);
+    await waitFor(() => expect(live.getAttribute('aria-checked')).toBe('true'));
   });
 
   test('renders the table once the list query resolves', async () => {
@@ -310,11 +331,14 @@ describe('WorkflowList', () => {
       limit: 50,
     });
 
-    const { findByText } = render(WorkflowListHarness, {
+    const { findByText, getAllByRole } = render(WorkflowListHarness, {
       props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
     });
 
-    expect(await findByText('No workflows yet')).not.toBeNull();
+    // The Runs tab lists workflow runs, so its empty state says runs, not workflows.
+    expect(await findByText('No workflow runs yet')).not.toBeNull();
+    // The header's Start workflow is the one primary; the empty state repeats no create.
+    expect(getAllByRole('link', { name: /Start workflow/ })).toHaveLength(1);
   });
 
   test('shows the denied lock state without workflows:read', async () => {

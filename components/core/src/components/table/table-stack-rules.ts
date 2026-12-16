@@ -493,11 +493,12 @@ const CARD_RULES: readonly StackRule[] = [
     declarations: 'outline: 1px solid Highlight; outline-offset: -1px;',
     media: '(forced-colors: active)',
   },
-  // The card rows have no inset, so a group's label shares their leading edge, not the 16px a
-  // framed table's first cell takes (data-table.css), nor the cell's own 12px.
+  // A group's label shares the card rows' leading edge: none unless a frame around the table (a
+  // ListDetail's list pane) insets the rows, not the 16px a framed table's first cell takes
+  // (data-table.css), nor the cell's own 12px.
   {
     selectors: ['& .cinder-data-table__group-cell'],
-    declarations: 'padding-inline: 0;',
+    declarations: 'padding-inline: var(--_cinder-table-row-inset-start, 0px) 0;',
   },
 ];
 

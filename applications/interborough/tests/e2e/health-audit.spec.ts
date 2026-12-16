@@ -234,31 +234,31 @@ test.describe('Health › Audit log on the sample world', () => {
       .evaluateAll((cells) => cells.map((cell) => cell.textContent?.replace(/\s+/g, ' ').trim()));
     expect(headings[0]).toBe('Today, Nov 2, Central time');
     expect(await cellsOf(page, 0)).toEqual([
-      '10:45 AM',
+      '10:45\u00a0AM',
       'You',
       'Removed the Anthropic key',
       'Anthropic provider',
     ]);
     expect(await cellsOf(page, 1)).toEqual([
-      '10:42 AM',
+      '10:42\u00a0AM',
       'Tool runner',
       'Asked to refund order 4471',
       'Issue refund, order 4471',
     ]);
     expect(await cellsOf(page, 2)).toEqual([
-      '10:42 AM',
+      '10:42\u00a0AM',
       'You',
       'Started a run',
       'Chat › Refund order 4471',
     ]);
     expect(await cellsOf(page, 3)).toEqual([
-      '10:33 AM',
+      '10:33\u00a0AM',
       'Tool runner',
       'Refunded order 4472',
       '$18.50, Issue refund',
     ]);
     expect(await cellsOf(page, 4)).toEqual([
-      '10:33 AM',
+      '10:33\u00a0AM',
       'You',
       'Approved a tool call',
       'Issue refund, order 4472',
@@ -266,11 +266,17 @@ test.describe('Health › Audit log on the sample world', () => {
     const today = await rows(page).evaluateAll((all) =>
       all.map((row) => row.querySelector('td, th')?.textContent?.trim() ?? ''),
     );
-    expect(today.slice(0, 5)).toEqual(['10:45 AM', '10:42 AM', '10:42 AM', '10:33 AM', '10:33 AM']);
+    expect(today.slice(0, 5)).toEqual([
+      '10:45\u00a0AM',
+      '10:42\u00a0AM',
+      '10:42\u00a0AM',
+      '10:33\u00a0AM',
+      '10:33\u00a0AM',
+    ]);
     // 82j: the rest of the timeline holds: order 4472 asked at 10:30 before it was approved and
     // refunded, and the server started at 9:00 AM and logged the Daily summary runs it missed.
     expect(await cellsOf(page, 6)).toEqual([
-      '10:30 AM',
+      '10:30\u00a0AM',
       'Tool runner',
       'Asked to refund order 4472',
       'Issue refund, order 4472',
@@ -278,8 +284,8 @@ test.describe('Health › Audit log on the sample world', () => {
     // Startup and the scheduler can write in either order within the same displayed minute.
     expect(await Promise.all([cellsOf(page, 7), cellsOf(page, 8)])).toEqual(
       expect.arrayContaining([
-        ['9:00 AM', 'Interborough', 'Noticed 4 missed runs', 'Daily summary'],
-        ['9:00 AM', 'Interborough', 'Server started', 'Interborough 2.4.1'],
+        ['9:00\u00a0AM', 'Interborough', 'Noticed 4 missed runs', 'Daily summary'],
+        ['9:00\u00a0AM', 'Interborough', 'Server started', 'Interborough 2.4.1'],
       ]),
     );
     const [first, second] = await rows(page).evaluateAll((all) =>
@@ -297,14 +303,14 @@ test.describe('Health › Audit log on the sample world', () => {
     // 82i: yesterday's one row follows under a heading of its own, then Thu Oct 29's.
     expect(headings[1]).toBe('Yesterday, Sun Nov 1, Central time');
     expect(await cellsOf(page, 9)).toEqual([
-      '4:12 PM',
+      '4:12\u00a0PM',
       'You',
       'Deleted a chat',
       '“Scratch test”, 12 messages',
     ]);
     expect(headings[2]).toBe('Thu Oct 29, Central time');
     expect(await cellsOf(page, 10)).toEqual([
-      '11:38 AM',
+      '11:38\u00a0AM',
       'You',
       'Edited an agent',
       'Tool runner, version 3 → 4',
@@ -327,7 +333,7 @@ test.describe('Health › Audit log on the sample world', () => {
 
     // 82m, 82n: the pane of the key removal, top to bottom, with its footer.
     await expect(pane).toContainText(
-      /^You removed the Anthropic key\s*Today at 10:45:00 AM, from this browser/,
+      /^You removed the Anthropic key\s*Today at 10:45:00\sAM, from this browser/,
     );
     // One flat list holds every fact, a row each, with no box around any of them.
     await expect(pane.getByTestId('audit-facts').locator('dl')).toHaveCount(1);

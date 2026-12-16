@@ -823,7 +823,7 @@ describe('Advanced', () => {
     );
     await waitFor(() =>
       expect(advanced.textContent).toMatch(
-        /storage\.size, firing since \d{1,2}:\d{2} (AM|PM), 1 rule/,
+        /storage\.size, firing since \d{1,2}:\d{2}\u00a0(AM|PM), 1 rule/,
       ),
     );
     expect(advanced.textContent).toContain(

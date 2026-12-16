@@ -121,7 +121,7 @@ test.describe('what each schedule starts', () => {
       // The heading is the name and the sentence says what it runs and when.
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(SEEDED_DESCRIPTION);
       await expect(page.getByTestId('schedule-status-line')).toContainText(
-        /^Runs Chat with an agent with Assistant every day at .*9:00 AM UTC/,
+        /^Runs Chat with an agent with Assistant every day at .*9:00\sAM UTC/,
       );
       await expect(page.getByTestId('schedule-input')).toContainText(SEEDED_INPUT);
       const sentence = page.getByTestId('schedule-status-line');

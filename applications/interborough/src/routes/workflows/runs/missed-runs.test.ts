@@ -98,10 +98,10 @@ describe('the words of the missed row', () => {
     if (missed === null) throw new Error('No missed runs were read.');
     // 9:00 AM UTC is 3:00 AM Central after the Nov 1 change, and 4:00 AM before it.
     expect(missed.occurrences.map((at) => occurrenceWords(at, ZONE))).toEqual([
-      'Mon, Nov 2, 3:00 AM',
-      'Sun, Nov 1, 3:00 AM',
-      'Sat, Oct 31, 4:00 AM',
-      'Fri, Oct 30, 4:00 AM',
+      'Mon, Nov 2, 3:00\u00a0AM',
+      'Sun, Nov 1, 3:00\u00a0AM',
+      'Sat, Oct 31, 4:00\u00a0AM',
+      'Fri, Oct 30, 4:00\u00a0AM',
     ]);
     expect(missedDay(missed.since, ZONE)).toBe('Oct 30');
     const label = (name: string) => (name === 'assistant' ? 'Assistant' : name);

@@ -510,7 +510,7 @@ describe('evidence plan: whole-suite plans require the sharded full run', () => 
     expect(rules('components/core/src/components/button/button.svelte')).toEqual([
       'whole-suite: shared Cinder component or token change reaches the whole Interborough suite',
     ]);
-    expect(rules('components/core/src/styles/tokens-base.css')).toContain(
+    expect(rules('components/tokens/src/styles/tokens-base.css')).toContain(
       'whole-suite: token change reaches every fixture slug',
     );
     expect(rules('applications/interborough/src/application/routes.ts')).toEqual([
@@ -572,7 +572,7 @@ describe('evidence plan: end-to-end specs', () => {
   test('a shared Cinder component or a token runs the whole Interborough suite', () => {
     for (const path of [
       'components/core/src/components/button/button.svelte',
-      'components/core/src/tokens/sets/colors.tokens.json',
+      'components/tokens/src/tokens/sets/colors.tokens.json',
     ])
       expect(computeEvidencePlan([path], standIn({ files })).e2e_specs).toEqual([
         'tests/e2e/agents-list.spec.ts',
@@ -907,6 +907,18 @@ test('a documentation example needs no witness, and any other file beside it sti
   const helper = 'components/core/src/components/button/examples/sample-rows.svelte';
   const component = 'components/core/src/components/button/button.svelte';
   expect(interfacePaths([example, chatExample, helper, component])).toEqual([helper, component]);
+});
+
+test('unit-test-only Svelte files are not interface paths, and component sources still are', () => {
+  const probe = 'components/core/src/test/fixtures/toast-probe.svelte';
+  const helper = 'components/core/src/test/support/render-harness.ts';
+  const harness = 'components/core/src/_internal/header-actions-harness.test.svelte';
+  const component = 'components/core/src/components/button/button.svelte';
+  const context = 'components/core/src/_internal/tree-context.ts';
+  expect(interfacePaths([probe, helper, harness, component, context])).toEqual([
+    component,
+    context,
+  ]);
 });
 
 test.each([

@@ -12,6 +12,10 @@
  * in another workspace is that workspace's to document, and a dependency's is no one's, so both
  * are skipped, as are Svelte components, which Cinder's component metadata documents instead.
  *
+ * A workspace that republishes another's exports names it with `--also-own <directory>` (relative
+ * to the workspace, repeatable): that directory's declarations are judged under the republishing
+ * workspace's own keys and allowlists.
+ *
  * An application has no `exports` map, so `--entries <glob>…` names the entry points instead:
  * every file under the workspace directory that matches a glob is judged as an entry point, and a
  * glob that begins with `!` removes the files it matches (`'!src/host/*.test.ts'`). In this mode the
@@ -85,15 +89,27 @@ export interface Arguments {
   mode: '--seed' | '--seed-members' | '--shrink' | undefined;
   /** The `--entries` globs, or `undefined` when the workspace's `exports` map names the entries. */
   entries: string[] | undefined;
+  /** The `--also-own` directories, relative to the workspace, whose declarations this workspace documents. */
+  alsoOwn: string[];
 }
 
 /** Parses the command line; a string result is the error to print. */
 export function parseArguments(argv: readonly string[]): Arguments | string {
   let mode: Arguments['mode'];
   let entries: string[] | undefined;
+  const alsoOwn: string[] = [];
   let collecting = false;
-  for (const argument of argv) {
-    if (argument === '--entries') {
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index] as string;
+    if (argument === '--also-own') {
+      const directory = argv[index + 1];
+      if (directory === undefined || directory.startsWith('--')) {
+        return '--also-own needs a directory';
+      }
+      alsoOwn.push(directory);
+      index += 1;
+      collecting = false;
+    } else if (argument === '--entries') {
       if (entries !== undefined) return 'unknown argument --entries given twice';
       entries = [];
       collecting = true;
@@ -108,7 +124,7 @@ export function parseArguments(argv: readonly string[]): Arguments | string {
     }
   }
   if (entries?.length === 0) return '--entries needs at least one glob';
-  return { mode, entries };
+  return { mode, entries, alsoOwn };
 }
 
 /** Reads the TypeScript entries in the workspace’s exports map. */
@@ -121,7 +137,7 @@ export function readEntryPoints(directory: string, exports: unknown): EntryPoint
       !(
         subpath.endsWith('.css') &&
         typeof entry === 'string' &&
-        /^\.\/src(?:\/[\w-]+)+\.css$/.test(entry)
+        /^\.\/src(?:\/[\w*-]+)+\.css$/.test(entry)
       ),
   );
   return sourceEntries.map(([subpath, entry]) => {
@@ -304,13 +320,14 @@ export function findUndocumented(
   entryPoints: readonly EntryPoint[],
   options: ts.CompilerOptions,
   declarationFiles: readonly string[] = [],
+  alsoOwn: readonly string[] = [],
 ): UndocumentedFindings {
   const program = ts.createProgram(
     [...entryPoints.map((entry) => entry.file), ...declarationFiles],
     { ...options, noEmit: true },
   );
   const checker = program.getTypeChecker();
-  const ownDirectory = resolve(directory) + sep;
+  const ownDirectories = [directory, ...alsoOwn].map((owned) => resolve(directory, owned) + sep);
   const seen = new Set<ts.Symbol>();
   const undocumented: string[] = [];
   const members: string[] = [];
@@ -332,7 +349,10 @@ export function findUndocumented(
       const declarations = symbol.declarations ?? [];
       const owned = declarations.filter((declaration) => {
         const fileName = resolve(declaration.getSourceFile().fileName);
-        return fileName.startsWith(ownDirectory) && !fileName.includes(`${sep}node_modules${sep}`);
+        return (
+          ownDirectories.some((ownDirectory) => fileName.startsWith(ownDirectory)) &&
+          !fileName.includes(`${sep}node_modules${sep}`)
+        );
       });
       if (owned.length === 0 || owned.some(isAmbientSvelteModule)) continue;
 
@@ -359,8 +379,9 @@ export function findUndocumentedExports(
   entryPoints: readonly EntryPoint[],
   options: ts.CompilerOptions,
   declarationFiles: readonly string[] = [],
+  alsoOwn: readonly string[] = [],
 ): string[] {
-  return findUndocumented(directory, entryPoints, options, declarationFiles).exports;
+  return findUndocumented(directory, entryPoints, options, declarationFiles, alsoOwn).exports;
 }
 
 export interface CoverageJudgement {
@@ -415,7 +436,7 @@ async function main(argv: readonly string[]): Promise<number> {
     process.stderr.write(`check-documentation-coverage — ${parsed}\n`);
     return 2;
   }
-  const { mode, entries } = parsed;
+  const { mode, entries, alsoOwn } = parsed;
   const directory = process.cwd();
   const name = relative(join(import.meta.dir, '..'), directory);
   const manifest: { exports?: unknown } = await Bun.file(join(directory, 'package.json')).json();
@@ -425,6 +446,7 @@ async function main(argv: readonly string[]): Promise<number> {
     entries ? expandEntries(directory, entries) : readEntryPoints(directory, manifest.exports),
     configuration.options,
     configuration.fileNames.filter((fileName) => fileName.endsWith('.d.ts')),
+    alsoOwn,
   );
   const allowlistPath = join(directory, ALLOWLIST_FILE);
   const memberAllowlistPath = join(directory, MEMBER_ALLOWLIST_FILE);

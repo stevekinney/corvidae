@@ -12,9 +12,11 @@ const INTERFACE_PATH =
   /^(?:applications\/interborough\/src\/(?:application|routes|styles)\/|components\/[^/]+\/src\/)/;
 // A documentation example (`<component>/examples/<name>.example.svelte`) is rendered by the
 // playground alone: no Interborough capture or component fixture can witness it, and it carried no
-// design gate while it lived in the playground (owner decision, 2026-12-12, COR-2081).
+// design gate while it lived in the playground (owner decision, 2026-12-12, COR-2081). A unit-test
+// harness (`*.test.svelte`) and anything under a package's `src/test/` directory is rendered by
+// unit tests alone, so no fixture or route can witness it (owner decision, 2026-12-16, COR-3159).
 const NOT_INTERFACE =
-  /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$|\/examples\/[^/]+\.example\.svelte$/;
+  /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.test\.svelte$|\.md$|\/examples\/[^/]+\.example\.svelte$|^components\/[^/]+\/src\/test\//;
 
 /** Whether the path owns user interface behavior that requires review. */
 export function isInterfacePath(path: string): boolean {
@@ -393,6 +395,7 @@ const COMPONENT_DIRECTORIES = [
 ];
 
 const CINDER_SOURCE = 'components/core/src/';
+const TOKENS_SOURCE = 'components/tokens/src/';
 const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
@@ -414,7 +417,7 @@ const runsUnderBunTest = (path: string): boolean =>
 const TEST_FILE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$/;
 const SOURCE_TEST_ID = /data-testid=(?:\{\s*)?["'`]([\w:.-]+)["'`]/g;
 
-const TOKEN_PATH = /^components\/core\/src\/(?:tokens\/|styles\/tokens-base\.css$)/;
+const TOKEN_PATH = /^components\/tokens\/src\/(?:tokens\/|styles\/tokens-base\.css$)/;
 
 /** One-way-door paths, per AGENTS.md: persisted formats, wire protocols, published specs. */
 export const oneWayDoorRules: readonly { rule: string; pattern: RegExp }[] = [
@@ -737,7 +740,7 @@ export function wholeSuiteMatches(changed: readonly string[]): FullRunRule[] {
   const matches: FullRunRule[] = [];
   const shared = changed.find(
     (path) =>
-      path.startsWith(CINDER_SOURCE) &&
+      (path.startsWith(CINDER_SOURCE) || path.startsWith(TOKENS_SOURCE)) &&
       !TEST_FILE.test(path) &&
       !path.endsWith('.md') &&
       !path.includes('/documentation/'),
