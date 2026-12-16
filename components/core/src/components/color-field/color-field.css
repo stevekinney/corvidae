@@ -53,6 +53,12 @@
       0 0 0 var(--cinder-border-width) var(--cinder-border-control-hover);
   }
 
+  /* The same answer on the button itself, so the control reports a hover on the element that
+     takes the click, not only on the swatch it holds. */
+  .cinder-color-field__swatch-button:not(:disabled):hover {
+    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-control-hover);
+  }
+
   .cinder-color-field__swatch-button:not(:disabled):active .cinder-color-field__swatch {
     transform: scale(0.92);
   }
@@ -78,8 +84,12 @@
   /* A disabled field dims its swatch with the rest of the control, so the colour never reads as
      live. The value is still legible: the swatch is the preview. */
   .cinder-color-field__swatch-button:disabled .cinder-color-field__swatch {
-    filter: grayscale(0.4);
+    filter: grayscale(1);
+    opacity: var(--cinder-opacity-disabled);
   }
+
+  /* The hover and press cues sit on the inner swatch (the button has no face), so they are
+     guarded by `:not(:disabled)` above and a disabled swatch never answers a pointer. */
 
   .cinder-color-field__swatch[data-cinder-empty] {
     /* "No color" affordance: a diagonal hatch reads as "nothing selected"

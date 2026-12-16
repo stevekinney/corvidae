@@ -27,6 +27,28 @@
     box-shadow: none;
   }
 
+  /* The raised fill alone sits about 1.1:1 from the panel in a dark theme, too faint to show which
+     row Enter will pick. An accent bar on the row's inline start is the cue that survives both
+     themes; it takes no layout space and it mirrors in a right-to-left page. */
+  .cinder-autocomplete__option.cinder-_option-row[data-cinder-active]:not(
+      .cinder-autocomplete__status
+    )::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--cinder-space-1);
+    inset-inline-start: 0;
+    inline-size: var(--cinder-space-0-5);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-accent-solid);
+    pointer-events: none;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-autocomplete__option.cinder-_option-row[data-cinder-active]::before {
+      background: Highlight;
+    }
+  }
+
   /*
    * The active/keyboard-highlighted row treatment is owned by the shared
    * `.cinder-_option-row[data-cinder-active]` rules in

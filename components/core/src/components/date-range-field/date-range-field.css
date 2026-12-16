@@ -120,8 +120,10 @@
 
   .cinder-date-range-field__preset-btn:disabled {
     color: var(--cinder-text-disabled);
-    border-color: var(--cinder-border-muted);
-    background: var(--cinder-surface-inset);
+    border-color: var(--cinder-control-border-disabled);
+    /* The disabled control fill, the one the disabled inputs beside the chips wear: `surface.inset`
+       was the same navy as an enabled chip on a dark page. */
+    background: var(--cinder-control-background-disabled);
     cursor: not-allowed;
   }
 
