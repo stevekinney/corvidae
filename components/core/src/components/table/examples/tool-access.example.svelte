@@ -72,8 +72,10 @@
         <Table.Cell as="th">
           <strong>{tool.name}</strong>
           {#snippet detail()}
-            <code>{tool.identifier}</code>
-            <span class="muted">{tool.description}</span>
+            <span class="detail">
+              <code>{tool.identifier}</code>
+              <span class="muted">{tool.description}</span>
+            </span>
           {/snippet}
         </Table.Cell>
         <Table.Cell><span class="muted">{tool.risk}</span></Table.Cell>
@@ -97,7 +99,12 @@
     color: var(--cinder-text-muted);
   }
 
-  .muted:not(:only-child) {
+  /* The detail is block content, so the identifier sits under the name rather than against it. */
+  .detail {
+    display: block;
+  }
+
+  .detail .muted {
     display: block;
     font-size: var(--cinder-text-sm);
   }

@@ -34,27 +34,30 @@
   });
 </script>
 
-<div
-  style="max-height: 250px; overflow-y: auto; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md);"
+<!-- The table's own scroll box is the sticky header's scroller, so the block size is bounded there:
+     a wrapper outside it would leave this box unbounded, and the header would never stick. -->
+<Table
+  caption="Contributors"
+  stickyHeader
+  bind:sort
+  scrollContainerProps={{ style: 'max-block-size: 15rem; overflow-y: auto;' }}
 >
-  <Table caption="Contributors" stickyHeader bind:sort>
-    <Table.Header>
+  <Table.Header>
+    <Table.Row>
+      <Table.HeaderCell label="Name" column="name" sortable>Name</Table.HeaderCell>
+      <Table.HeaderCell label="Role" column="role" sortable>Role</Table.HeaderCell>
+      <Table.HeaderCell label="Commits" column="commits" sortable align="right"
+        >Commits</Table.HeaderCell
+      >
+    </Table.Row>
+  </Table.Header>
+  <Table.Body>
+    {#each sorted as person (person.name)}
       <Table.Row>
-        <Table.HeaderCell label="Name" column="name" sortable>Name</Table.HeaderCell>
-        <Table.HeaderCell label="Role" column="role" sortable>Role</Table.HeaderCell>
-        <Table.HeaderCell label="Commits" column="commits" sortable align="right"
-          >Commits</Table.HeaderCell
-        >
+        <Table.Cell>{person.name}</Table.Cell>
+        <Table.Cell>{person.role}</Table.Cell>
+        <Table.Cell align="right">{person.commits}</Table.Cell>
       </Table.Row>
-    </Table.Header>
-    <Table.Body>
-      {#each sorted as person (person.name)}
-        <Table.Row>
-          <Table.Cell>{person.name}</Table.Cell>
-          <Table.Cell>{person.role}</Table.Cell>
-          <Table.Cell align="right">{person.commits}</Table.Cell>
-        </Table.Row>
-      {/each}
-    </Table.Body>
-  </Table>
-</div>
+    {/each}
+  </Table.Body>
+</Table>
