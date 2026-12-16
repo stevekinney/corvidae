@@ -1222,3 +1222,29 @@ describe('ScheduleBuilder', () => {
     });
   });
 });
+
+describe('ScheduleBuilder layout rules (audit)', () => {
+  const stylesheet = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+
+  test('the weekday segments leave the label the whole segment: no check inside the joined group', () => {
+    expect(stylesheet).toMatch(
+      /__weekday-group > \.cinder-chip \.cinder-chip__check \{\s*display: none;/,
+    );
+  });
+
+  test('the time zone field is capped at a readable width', () => {
+    expect(stylesheet).toMatch(
+      /\.cinder-schedule-builder__zone \{\s*min-inline-size: 0;\s*max-inline-size: 26rem;/,
+    );
+  });
+
+  test('no example labels a run "Fire 1 — <cron>"', () => {
+    for (const name of ['basic', 'cron', 'default', 'interval']) {
+      const example = readFileSync(
+        new URL(`./examples/${name}.example.svelte`, import.meta.url),
+        'utf8',
+      );
+      expect(example).not.toContain('Fire ${');
+    }
+  });
+});

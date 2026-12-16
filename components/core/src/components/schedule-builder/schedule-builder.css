@@ -77,8 +77,11 @@
     max-inline-size: 100%;
   }
 
+  /* A zone name ("America/Los_Angeles") is short: cap the field at the width of Repeats and At
+     instead of stretching a zone to the whole form row. */
   .cinder-schedule-builder__zone {
     min-inline-size: 0;
+    max-inline-size: 26rem;
   }
 
   .cinder-schedule-builder[data-cinder-variant='compact'] .cinder-schedule-builder__zone {
@@ -192,6 +195,14 @@
     font-weight: var(--cinder-font-semibold);
     position: relative;
     z-index: 1;
+  }
+
+  /* The seven days are fixed 3rem segments, and a short weekday name in semibold fills one with
+     little to spare, so the check a standalone toggle chip shows would push the label against the
+     segment's edge. In this joined group a chosen day is the filled accent segment with its accent
+     edge and heavier weight; the check is left out so the label keeps the whole segment. */
+  .cinder-schedule-builder__weekday-group > .cinder-chip .cinder-chip__check {
+    display: none;
   }
 
   .cinder-schedule-builder__weekday-group > .cinder-chip:focus-visible {
