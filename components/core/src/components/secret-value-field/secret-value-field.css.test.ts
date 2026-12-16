@@ -9,14 +9,18 @@ import { declarationsFor } from '../../test/css-declarations.test-support.ts';
 const stylesheet = new URL('./secret-value-field.css', import.meta.url);
 
 describe('SecretValueField stylesheet', () => {
-  test('a revealed value wraps at any character instead of ending in an ellipsis', () => {
-    const revealed = declarationsFor(
-      stylesheet,
-      '.cinder-secret-value-field[data-cinder-revealed] .cinder-secret-value-field__value',
-    );
-    expect(revealed.get('white-space')).toBe('normal');
-    expect(revealed.get('overflow-wrap')).toBe('anywhere');
-    expect(revealed.get('text-overflow')).toBe('clip');
+  test('the prefix, the value and the suffix wrap at any character and are never clipped', () => {
+    for (const selector of [
+      '.cinder-secret-value-field__prefix',
+      '.cinder-secret-value-field__suffix',
+      '.cinder-secret-value-field__value',
+    ]) {
+      const part = declarationsFor(stylesheet, selector);
+      expect(part.get('white-space')).toBe('normal');
+      expect(part.get('overflow-wrap')).toBe('anywhere');
+      expect(part.has('overflow')).toBe(false);
+      expect(part.has('text-overflow')).toBe(false);
+    }
   });
 
   test('a bare field is bounded, not stretched across a wide form', () => {
