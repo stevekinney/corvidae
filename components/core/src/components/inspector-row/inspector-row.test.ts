@@ -297,6 +297,12 @@ describe('InspectorRow stylesheet', () => {
     );
   });
 
+  test('a stacked row gives the chevron the value's own block padding so it centres on the value line', () => {
+    expect(css).toMatch(
+      /@container cinder-inspector \(width < 23rem\)[^@]*\.cinder-inspector-row__chevron \{[^}]*padding-block: var\(--cinder-space-1\) var\(--cinder-space-2-5\)/,
+    );
+  });
+
   test('styles parts by class, never by element descendant', () => {
     expect(css).not.toMatch(/\.cinder-inspector-row[\w-]*\s+(span|p|div|a|li|dt|dd)\b/);
   });

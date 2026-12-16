@@ -60,11 +60,12 @@ export type PricingCardProps = SharedHtmlAttributes &
   PadUnion<PricingCardDiscriminant> & {
     /** Plan name displayed as the card heading. */
     name: string;
-    /** Price string, e.g. "$9/mo" or "Free". Rendered verbatim — include any currency symbol and billing period. */
+    /** Price string, e.g. "$9/mo" or "Free". Include any currency symbol. A billing period written into the price (/mo) is set apart in the same small muted type as `period`, so cards read alike either way. */
     price: string;
     /**
-     * The billing period, such as "/month", set beside the price in smaller, muted text. `price`
-     * stays verbatim, so a caller that already writes the period into `price` is unaffected.
+     * The billing period, such as "/month", set beside the price in smaller, muted text. A short
+     * period written into `price` after a slash ($9/mo) is split off the same way when `period`
+     * is omitted.
      */
     period?: string;
     /** One line under the plan name that says who the plan is for. */
@@ -96,7 +97,9 @@ export type PricingCardProps = SharedHtmlAttributes &
     caveat?: string | Snippet;
     /**
      * Whether this card represents the currently selected plan.
-     * Sets `data-cinder-selected` and `aria-current="true"` on the root element.
+     * Sets `data-cinder-selected` and `aria-current="true"` on the root element. Word the
+     * call to action as the current state, such as "Current plan", so it does not offer what the
+     * visitor already has.
      */
     selected?: boolean;
     /** Merged with the root element's class list. */

@@ -331,6 +331,21 @@ describe('PricingCard CSS contract', () => {
     expect(price?.querySelector('.cinder-pricing-card__period')?.textContent).toBe('/month');
   });
 
+  test('a period written into the price is set apart like the period prop, and a plain price is not split', () => {
+    const written = render(PricingCard, { props: { ...BASE_PROPS, price: '$9/mo' } });
+    expect(written.container.querySelector('.cinder-pricing-card__period')?.textContent).toBe(
+      '/mo',
+    );
+    cleanup();
+    const free = render(PricingCard, { props: { ...BASE_PROPS, price: 'Free' } });
+    expect(free.container.querySelector('.cinder-pricing-card__period')).toBeNull();
+    cleanup();
+    const explicit = render(PricingCard, { props: { ...BASE_PROPS, price: '$9', period: '/yr' } });
+    expect(explicit.container.querySelector('.cinder-pricing-card__period')?.textContent).toBe(
+      '/yr',
+    );
+  });
+
   test('featured shows the default badge, marks the root and makes the CTA primary', () => {
     const { container } = render(PricingCard, { props: { ...BASE_PROPS, featured: true } });
     const root = container.querySelector('.cinder-pricing-card');
