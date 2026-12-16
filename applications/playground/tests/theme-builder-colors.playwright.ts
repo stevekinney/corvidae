@@ -188,6 +188,39 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'More ways to set the color' }).click();
     await expect(field(page, 'l-input')).toBeVisible();
   });
+
+  test('tabbing through the editor sheet never leaves a control under the pinned Apply row', async ({
+    page,
+  }) => {
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+    await page.locator(`[data-token-path="accent.solid"]`).click();
+    const editor = page.getByTestId('color-token-editor');
+    await expect(editor).toBeVisible();
+    // Every control the keyboard reaches in the editor, a select and buttons included, is
+    // scrolled clear of the pinned row when focus moves down the sheet to it. The sheet starts
+    // scrolled to the top each time, so focusing a control lower down has to scroll to it.
+    const covered = await editor.evaluate((root) => {
+      const pinned = root.querySelector('.actions');
+      const sheet = root.closest('.cinder-drawer__body');
+      if (!pinned || !sheet) return ['no pinned row or sheet'];
+      const controls = [
+        ...root.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea'),
+      ].filter((control) => !pinned.contains(control) && control.getClientRects().length > 0);
+      const names: string[] = [];
+      for (const control of controls) {
+        sheet.scrollTop = 0;
+        control.focus();
+        if (document.activeElement !== control) continue;
+        const box = control.getBoundingClientRect();
+        const row = pinned.getBoundingClientRect();
+        if (Math.min(box.bottom, row.bottom) - Math.max(box.top, row.top) > 0.5)
+          names.push(`${control.tagName.toLowerCase()} ${control.id}`);
+      }
+      return names;
+    });
+    expect(covered).toEqual([]);
+  });
 });
 
 test("a family's main color leads to the palette that sets light and dark together", async ({

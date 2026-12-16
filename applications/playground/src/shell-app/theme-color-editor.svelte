@@ -489,8 +489,9 @@
     /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
     background: var(--_theme-editor-surface, var(--cinder-surface-raised));
   }
-  /* A field scrolled into view to be edited stops above the pinned row instead of under it. */
-  .color-editor :global(input) {
+  /* A control scrolled into view to be edited, or reached with Tab, stops above the pinned row
+     instead of under it: fields, selects and buttons alike. */
+  .color-editor :global(:is(a[href], button, input, select, textarea)) {
     scroll-margin-block-end: 4.5rem;
   }
 </style>
