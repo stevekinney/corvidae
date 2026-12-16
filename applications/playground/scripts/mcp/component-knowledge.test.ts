@@ -96,8 +96,10 @@ describe('the knowledge assets the build writes', () => {
         expect(Object.keys(asset.props).length).toBeGreaterThan(0);
         // A relative `$schema` names a file in this repository, which no reader needs.
         for (const document of [asset.props, asset.constraints ?? {}]) {
-          const reference = (document as { $schema?: unknown }).$schema;
-          expect(reference === undefined || URL.canParse(String(reference))).toBe(true);
+          const reference = Object.hasOwn(document, '$schema') ? document['$schema'] : undefined;
+          expect(
+            reference === undefined || (typeof reference === 'string' && URL.canParse(reference)),
+          ).toBe(true);
         }
       }
       expect(written.size).toBe(knowledge.components.length);

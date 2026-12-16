@@ -67,6 +67,7 @@ test('answers /mcp and its server card itself, and sends every other path to the
   );
   expect(refused.status).toBe(403);
   expect(paths).toEqual([]);
-  expect(await (await worker.fetch(new Request(`${origin}/mcpx`), env)).text()).toBe('asset');
+  const other = await worker.fetch(new Request(`${origin}/mcpx`), env);
+  expect(await other.text()).toBe('asset');
   expect(paths).toEqual(['/mcpx']);
 });

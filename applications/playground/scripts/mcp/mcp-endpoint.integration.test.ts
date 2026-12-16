@@ -11,6 +11,7 @@ import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { rejectionOf } from '@lostgradient/testing';
 import {
   startWorker,
   WORKERD_COMPATIBILITY_DATE,
@@ -102,12 +103,23 @@ function request(path: string, init: RequestInit = {}): Promise<Response> {
   } as never) as Promise<Response>;
 }
 
+async function statusOf(path: string, init: RequestInit = {}): Promise<number> {
+  const response = await request(path, init);
+  await response.arrayBuffer();
+  return response.status;
+}
+
+async function byteSize(path: string): Promise<number> {
+  const { size } = await stat(path);
+  return size;
+}
+
 async function connect(mode: NegotiationMode): Promise<Client> {
   const transport = new StreamableHTTPClientTransport(endpoint, {
     fetch: async (url, init) => {
       // Miniflare's Request refuses the runtime's own AbortSignal, so the client's is not passed.
       const { signal: _signal, ...rest } = init ?? {};
-      const response = await request(url.toString(), rest as RequestInit);
+      const response = await request(url.toString(), rest);
       return new Response(await response.arrayBuffer(), {
         status: response.status,
         statusText: response.statusText,
@@ -212,6 +224,11 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
       // `callTool` throws when the structured content does not match the output schema.
       const result = await client.callTool({ name: tool.name, arguments: calls[tool.name]! });
       const content = structured(result);
+      // The ranking's and the manifest's own fields are not part of the wire contract.
+      const wire = JSON.stringify(content);
+      for (const internal of ['"score"', '"matched"', '"hasExamples"', '"hasConstraints"']) {
+        expect(wire).not.toContain(internal);
+      }
       for (const required of (tool.outputSchema?.required as string[] | undefined) ?? []) {
         expect(content).toHaveProperty(required);
       }
@@ -276,7 +293,7 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
             .split('/')
             .pop()!
             .replace(/\.json$/u, ''),
-          bytes: (await stat(join(assetDirectory, 'mcp-knowledge', file))).size,
+          bytes: await byteSize(join(assetDirectory, 'mcp-knowledge', file)),
         })),
     );
     const largest = sizes.toSorted((left, right) => right.bytes - left.bytes)[0]!;
@@ -342,9 +359,8 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
 
   test('a call to an unknown tool is a protocol error, not a result', async () => {
     const client = await connect(mode);
-    await expect(client.callTool({ name: 'no_such_tool', arguments: {} })).rejects.toMatchObject({
-      code: -32602,
-    });
+    const failure = await rejectionOf(client.callTool({ name: 'no_such_tool', arguments: {} }));
+    expect(failure).toMatchObject({ code: -32602 });
   });
 
   test.each([
@@ -398,19 +414,20 @@ describe('GET /mcp/server-card', () => {
   });
 
   test('lists the tools the server serves and the lanes it negotiates', async () => {
-    const card = (await (await request(SERVER_CARD_PATH)).json()) as {
+    const cardResponse = await request(SERVER_CARD_PATH);
+    const card = (await cardResponse.json()) as {
       tools: string[];
       protocolVersions: string[];
     };
     const client = await connect({ pin: card.protocolVersions[0]! });
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual(card.tools);
-    expect(client.getNegotiatedProtocolVersion()).toBe(card.protocolVersions[0]!);
+    expect(client.getNegotiatedProtocolVersion()).toBe(card.protocolVersions[0]);
   });
 
   test('does not change what GET /mcp answers', async () => {
-    expect((await request('/mcp')).status).toBe(405);
-    expect((await request(SERVER_CARD_PATH, { method: 'POST', body: '{}' })).status).toBe(405);
+    expect(await statusOf('/mcp')).toBe(405);
+    expect(await statusOf(SERVER_CARD_PATH, { method: 'POST', body: '{}' })).toBe(405);
   });
 });
 
@@ -472,7 +489,7 @@ describe('what is not the MCP server stays the static site', () => {
   test.each(['/mcpx', '/mcp/', '/mcp/unknown', '/not-a-page'])(
     '%s is answered by the assets, not the MCP server',
     async (path) => {
-      expect((await request(path)).status).toBe(404);
+      expect(await statusOf(path)).toBe(404);
     },
   );
 

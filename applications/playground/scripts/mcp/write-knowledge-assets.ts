@@ -71,12 +71,12 @@ async function assetOf(
     artifacts.constraints === undefined
       ? undefined
       : withoutLocalSchema(await read(artifacts.constraints, 'constraints'));
+  const examplesDocument =
+    artifacts.examples === undefined ? undefined : await read(artifacts.examples, 'examples');
   return knowledgeAssetSchema.parse({
     props: withoutLocalSchema(await read(artifacts.schema, 'schema')),
     variables: await readArtifact(packageRoot, artifacts.variables),
-    ...(artifacts.examples === undefined
-      ? {}
-      : { examples: (await read(artifacts.examples, 'examples'))['examples'] }),
+    ...(examplesDocument === undefined ? {} : { examples: examplesDocument['examples'] }),
     ...(constraints === undefined ? {} : { constraints: omitComponent(constraints) }),
   });
 }
