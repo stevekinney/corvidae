@@ -28,6 +28,15 @@ test('the trigger shows a hover and a pressed state, not only a focus ring', asy
   );
 });
 
+test('the painted box reaches 24px tall: block padding handed back by a negative margin', async () => {
+  const css = await Bun.file(new URL('./disclosure-trigger.css', import.meta.url)).text();
+  const rule = css.match(/\.cinder-disclosure-trigger \{([^}]*)\}/)?.[1] ?? '';
+  expect(rule).toMatch(/padding-block:\s*var\(--cinder-space-1\)/);
+  expect(rule).toMatch(/margin-block:\s*calc\(-1 \* var\(--cinder-space-1\)\)/);
+  // The hit area is measured against the painted box, not a bare line, so it is not oversized.
+  expect(rule).toMatch(/--_cinder-disclosure-hit-block-end:\s*min\(\s*0px,\s*calc\(\(100% - /);
+});
+
 test('the focus ring has room around the words: inline padding handed back by a negative margin', async () => {
   const css = await Bun.file(new URL('./disclosure-trigger.css', import.meta.url)).text();
   const rule = css.match(/\.cinder-disclosure-trigger\s*\{([^}]*)\}/s)?.[1] ?? '';
