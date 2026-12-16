@@ -1267,6 +1267,22 @@ describe('SegmentedControl — child API regression', () => {
   });
 });
 
+describe('SegmentedControl — pressed neighbours and the focused selected pill', () => {
+  test('a multiple-selection strip keeps a 2px gap so two pressed options never fuse', () => {
+    const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-segmented-control\[data-cinder-selection-mode='multiple'\]:not\(\[data-cinder-detached\]\) \{\s*gap: var\(--cinder-space-0-5\);/,
+    );
+  });
+
+  test('the focus ring of a chosen option keeps the resting inset contrast edge under it', () => {
+    const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\[data-cinder-current\]:focus-visible \{[^}]*box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-contrast\),/s,
+    );
+  });
+});
+
 // ── Selected segment surface ────────────────────────────────────────────────
 
 describe('SegmentedControl — the selected segment is a raised surface pill', () => {

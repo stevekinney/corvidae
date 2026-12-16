@@ -1179,4 +1179,27 @@ describe('TagInput remove target, empty list and read-only treatment', () => {
     expect(readonly.get('background')).toBe('transparent');
     expect(readonly.get('border-color')).toBe('transparent');
   });
+
+  test('a field with a max shows how many of them are used, and one without shows no count', () => {
+    const capped = render(TagInput, { value: ['One'], max: 3 });
+    expect(capped.container.querySelector('.cinder-tag-input__count')?.textContent?.trim()).toBe(
+      '1 of 3 added',
+    );
+    cleanup();
+    const open = render(TagInput, { value: ['One'] });
+    expect(open.container.querySelector('.cinder-tag-input__count')).toBeNull();
+  });
+
+  test('a long chip wraps to two lines and keeps the whole tag in its title', async () => {
+    const long = 'x'.repeat(120);
+    const { container } = render(TagInput, { value: [long] });
+    expect(container.querySelector('.cinder-tag-input__chip-label')?.getAttribute('title')).toBe(
+      long,
+    );
+    const css = await Bun.file(new URL('./tag-input.css', import.meta.url)).text();
+    const label = declarationsFor(css, '.cinder-tag-input__chip-label');
+    expect(label.get('-webkit-line-clamp')).toBe('2');
+    expect(label.get('overflow-wrap')).toBe('anywhere');
+    expect(label.get('white-space')).toBeUndefined();
+  });
 });

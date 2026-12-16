@@ -18,5 +18,4 @@
       value = next;
     }}
   />
-  <p>Range: {value[0]} – {value[1]}</p>
 </div>

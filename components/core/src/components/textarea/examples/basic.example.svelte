@@ -21,5 +21,9 @@
   placeholder="I'm a designer who…"
 />
 {#if bio.length > 0}
-  <p style="margin-top: 0.5rem; color: var(--cinder-text-muted);">{bio.length} characters</p>
+  <p
+    style="margin-block: 0.5rem 0; font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);"
+  >
+    {bio.length} characters
+  </p>
 {/if}

@@ -24,9 +24,30 @@
     flex: 0 1 auto;
     padding: var(--cinder-space-1) var(--cinder-space-2);
     border: var(--cinder-border-width) solid var(--cinder-border-control);
-    border-radius: var(--cinder-radius-sm);
+    border-radius: var(--cinder-control-radius);
     cursor: text;
     font-size: max(1em, var(--_cinder-field-text-floor));
+  }
+  /* The key chips sit inside the field's corner, one padding step in, so their curve is
+     concentric with it: a chip as round as its field read as a second box in the first. */
+  .cinder-shortcut-field__control .cinder-kbd {
+    border-radius: calc(var(--cinder-control-radius) - var(--cinder-space-1));
+  }
+  /* Clear shares the field's corner, so the pair reads as one control and not a pill beside a box. */
+  .cinder-button.cinder-shortcut-field__clear {
+    border-radius: var(--cinder-control-radius);
+  }
+  /* A rejected combination leaves the old shortcut in place and marks the field itself, not only
+     the line of text under it; the focus ring turns the danger colour too. */
+  .cinder-shortcut-field__control[aria-invalid='true'] {
+    border-color: var(--cinder-control-border-invalid);
+  }
+  .cinder-shortcut-field__control[aria-invalid='true']:focus-visible {
+    border-color: transparent;
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+        var(--cinder-status-danger-solid);
   }
   .cinder-shortcut-field--disabled .cinder-shortcut-field__control {
     background: var(--cinder-surface-inset);

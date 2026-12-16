@@ -299,4 +299,10 @@ describe('ThemeSwitch element references', () => {
       warn.mockRestore();
     }
   });
+
+  test('hovering an unselected segment washes its background as well as darkening the icon', () => {
+    expect(themeSwitchCss).toMatch(
+      /\.cinder-theme-switch__option\[aria-checked='false'\]:hover:not\(:disabled\) \{\s*color: var\(--_cinder-theme-switch-icon-hover\);\s*background-color: color-mix\(in oklch, currentColor, transparent 88%\);/,
+    );
+  });
 });

@@ -10,11 +10,13 @@
   let shortcut = $state<string[]>(['Meta', 'K']);
 
   function rejectReserved(next: string[]): string | undefined {
-    return next.join('+') === 'Meta+Q' ? 'Meta+Q is reserved by the operating system.' : undefined;
+    return next.join('+') === 'Meta+Q'
+      ? 'That shortcut is reserved by the operating system. Your previous shortcut is kept.'
+      : undefined;
   }
 </script>
 
-<div style="display: flex; flex-direction: column; gap: 1rem;">
+<div style="display: flex; flex-direction: column; gap: var(--cinder-space-4);">
   <ShortcutField
     id="validated-shortcut"
     label="Open command palette"

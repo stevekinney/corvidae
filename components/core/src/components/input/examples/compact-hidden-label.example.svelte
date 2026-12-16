@@ -10,10 +10,12 @@
   let token = $state('');
 </script>
 
-<Input
-  id="demo-token"
-  bind:value={token}
-  label="Demo token"
-  autocomplete="off"
-  placeholder="demo_1234abcd"
-/>
+<div style="max-inline-size: 28rem;">
+  <Input
+    id="demo-token"
+    bind:value={token}
+    label="Demo token"
+    autocomplete="off"
+    placeholder="demo_1234abcd"
+  />
+</div>

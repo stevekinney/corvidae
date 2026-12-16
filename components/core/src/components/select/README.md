@@ -122,6 +122,7 @@ Inside an open modal dialog, including a bottom sheet, the drawn listbox stays a
 | `id` | `string` | yes | — | Unique identifier — required for label association and ARIA wiring. |
 | `label` | `string` | no | — | Visible label rendered in a `<label>` associated via `for`. |
 | `labelVisible` | `boolean` | no | `true` | Whether the label is visibly rendered. Set `false` to visually hide it while keeping it available to assistive technology. |
+| `loading` | `boolean` | no | `false` | The options are still arriving. The control is disabled, carries `aria-busy`, and swaps its chevron for a spinner, so a person who taps it knows why nothing opens. Pair it with a `placeholder` such as "Loading models". |
 | `mutating` | `boolean` | no | `false` | Marks a select that changes something. Inside a stale `<StaleRegion>` it goes inert: it can be focused but not opened or changed, carries `aria-disabled`, and the region's reason describes it. It returns by itself when the region stops being stale. |
 | `placeholder` | `string` | no | — | Text shown while no option is selected, such as `Loading models` or `Choose a target`. The listbox draws it in the trigger; the native select draws it as a first option that cannot be chosen and is not listed. |
 | `presentation` | `"native"` \| `"listbox"` | no | `"native"` | Native `<select>` or a drawn listbox; see `SelectPresentation`. The listbox-only props below (`valuePrefix`, `leading`, `footer`, `groups`, and the rich option fields) do nothing in the native presentation. `placeholder` works in both. |

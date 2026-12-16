@@ -105,7 +105,7 @@
     data-cinder-pending={pending ? '' : undefined}
   >
     <span aria-hidden="true" class="cinder-toggle__thumb"
-      >{#if readonly}<Lock size={8} strokeWidth={3} class="cinder-toggle__lock" />{/if}</span
+      >{#if readonly}<Lock size={10} strokeWidth={2.5} class="cinder-toggle__lock" />{/if}</span
     >
   </button>
   {#if name}

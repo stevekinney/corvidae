@@ -177,9 +177,9 @@ describe('Input appearance', () => {
     );
   });
 
-  test('the bare title keeps its own radius so a hover tint is not drawn at 12px', () => {
+  test('the bare title keeps its own square corner so a hover tint is not drawn at 12px and its underline is straight', () => {
     expect(ruleBody(inputCss, ".cinder-input[data-cinder-variant='bare']")).toContain(
-      'border-radius: var(--cinder-control-radius);',
+      'border-radius: 0;',
     );
   });
 });

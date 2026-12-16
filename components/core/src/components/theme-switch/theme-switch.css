@@ -119,7 +119,9 @@
     background: transparent;
     color: var(--_cinder-theme-switch-icon);
     cursor: pointer;
-    transition: color var(--cinder-duration-fast, 150ms) var(--cinder-ease-standard, ease);
+    transition:
+      color var(--cinder-duration-fast, 150ms) var(--cinder-ease-standard, ease),
+      background-color var(--cinder-duration-fast, 150ms) var(--cinder-ease-standard, ease);
   }
 
   /* The selected icon sits on the thumb: the raised page surface on Light and System, a lifted
@@ -135,8 +137,11 @@
   }
 
   @media (hover: hover) {
+    /* The icon darkens and the segment takes a soft wash of its own colour, so the change is
+       visible on the sky and night tracks too, where a 15px icon alone barely moved. */
     .cinder-theme-switch__option[aria-checked='false']:hover:not(:disabled) {
       color: var(--_cinder-theme-switch-icon-hover);
+      background-color: color-mix(in oklch, currentColor, transparent 88%);
     }
   }
 

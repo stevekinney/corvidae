@@ -12,7 +12,10 @@ describe('ShortcutField', () => {
     expect(field.getAttribute('aria-readonly')).toBe('true');
     await fireEvent.focus(field);
     await fireEvent.keyDown(field, { key: 's', metaKey: true, shiftKey: true });
-    expect(container.querySelector('kbd')?.textContent).toBe('Meta');
+    // The stored name is the DOM's `Meta`; the chip draws what a keyboard prints (Command on an
+    // Apple machine, Windows elsewhere) and speaks the full word.
+    expect(container.querySelector('kbd')?.textContent).toMatch(/Command|Windows/);
+    expect(container.querySelector('kbd')?.textContent).not.toContain('Meta');
     expect(container.textContent).toContain('Shift');
     expect(container.textContent).toContain('S');
   });
@@ -158,7 +161,29 @@ describe('ShortcutField', () => {
     await fireEvent.focus(field);
     await fireEvent.keyDown(field, { key: 'j', ctrlKey: true });
     expect(calls).toBe(0);
-    expect(container.querySelector('kbd')?.textContent).toBe('Control');
+    expect(container.querySelector('kbd')?.textContent).toContain('Ctrl');
+    // The rejected entry marks the field itself, not only the message under it.
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  test('a field that already holds a shortcut says it is listening when focused', async () => {
+    const { container } = render(ShortcutField, { value: ['Control', 'K'] });
+    const field = container.querySelector('[role="textbox"]')!;
+    expect(container.querySelector('.cinder-shortcut-field__placeholder')).toBeNull();
+    await fireEvent.focus(field);
+    expect(container.querySelector('.cinder-shortcut-field__placeholder')?.textContent).toBe(
+      'Press a new combination',
+    );
+  });
+
+  test('stylesheet marks an invalid field with the danger border and shares one corner with Clear', async () => {
+    const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-shortcut-field__control\[aria-invalid='true'\]\s*\{[^}]*border-color:\s*var\(--cinder-control-border-invalid\)/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-button\.cinder-shortcut-field__clear\s*\{[^}]*border-radius:\s*var\(--cinder-control-radius\)/s,
+    );
   });
 
   test('Clear sets value to [], calls onValueChange([]) once, clears the invalid state, and announces (COR-443)', async () => {

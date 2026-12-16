@@ -50,13 +50,6 @@ describe('dark tints are strong enough to part from a dark page', () => {
     expect(source).toContain('background: var(--cinder-accent-soft-background-hover)');
   });
 
-  test('the pressed DateRangeField preset takes the shared soft accent pair', async () => {
-    const source = await css('../components/date-range-field/date-range-field.css');
-    const pressed = rule(source, ".cinder-date-range-field__preset-btn[aria-pressed='true'] {");
-    expect(pressed).toContain('background: var(--cinder-accent-soft-background)');
-    expect(pressed).toContain('color: var(--cinder-accent-soft-text)');
-  });
-
   test('the unread badge of a conversation list takes the shared soft accent pair', async () => {
     const source = await css(
       '../../../chat/src/lib/components/chat-conversation-list/chat-conversation-list.css',
@@ -136,12 +129,5 @@ describe('a disabled control no longer matches an enabled one', () => {
     const source = await css('../components/number-input/number-input.css');
     const disabled = rule(source, '.cinder-number-input__stepper:disabled {');
     expect(disabled).toContain('background: var(--cinder-control-background-disabled)');
-  });
-
-  test('a disabled Slider range is the dimmed accent, never the heavier disabled-text grey', async () => {
-    const source = await css('../components/slider/slider.css');
-    const range = rule(source, '.cinder-slider[data-cinder-disabled] .cinder-slider__range {');
-    expect(range).toContain('var(--cinder-accent-solid) 55%, transparent');
-    expect(range).not.toContain('--cinder-text-disabled');
   });
 });

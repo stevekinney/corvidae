@@ -302,14 +302,31 @@ describe('Slider (single)', () => {
   test('disabled state preserves text contrast and mutes only the track, without opacity', () => {
     const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
 
+    // The value of a disabled slider is quieter than an enabled one's, never louder.
     expect(styles).toMatch(
-      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__value\s*\{[^}]*color:\s*var\(--cinder-text-default\);/,
+      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__value\s*\{[^}]*color:\s*var\(--cinder-text-disabled\);/,
     );
     expect(styles).toMatch(
-      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__track\s*\{[^}]*background:\s*var\(--cinder-fill-disabled\);/,
+      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__track\s*\{[^}]*background:\s*var\(--cinder-control-background-disabled\);/,
+    );
+    expect(styles).toMatch(
+      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__range\s*\{[^}]*background:\s*var\(--cinder-fill-disabled\);/,
+    );
+    // The thumb takes the disabled pair too: it kept its white fill, accent ring and shadow.
+    expect(styles).toMatch(
+      /\.cinder-slider\[data-cinder-disabled\] \.cinder-slider__thumb\s*\{[^}]*background:\s*var\(--cinder-control-background-disabled\);[^}]*border-color:\s*var\(--cinder-control-border-disabled\);[^}]*box-shadow:\s*none;/,
     );
     expect(styles).not.toMatch(/\.cinder-slider__track\s*\{[^}]*opacity:/);
     expect(styles).not.toMatch(/\.cinder-slider\[data-cinder-disabled\]\s*\{[^}]*opacity:/);
+  });
+
+  test('a single-thumb fill starts at the track edge, the value sits at the inline end, and the thumb has a 30px hit area', () => {
+    const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
+    expect(styles).toMatch(
+      /\.cinder-slider:not\(\.cinder-slider--range\) \.cinder-slider__range\s*\{\s*margin-inline:\s*0\s/,
+    );
+    expect(styles).toMatch(/\.cinder-slider__value\s*\{[^}]*margin-inline-start:\s*auto;/);
+    expect(styles).toMatch(/\.cinder-slider__thumb::before\s*\{[^}]*inset:\s*-0\.375rem;/);
   });
 
   test('renders a hidden input with name for form submission', () => {

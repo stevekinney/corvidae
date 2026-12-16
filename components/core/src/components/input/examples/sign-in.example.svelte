@@ -30,7 +30,7 @@
 <form
   novalidate
   aria-labelledby="sign-in-heading"
-  style="display: flex; flex-direction: column; gap: 1rem;"
+  style="display: flex; flex-direction: column; gap: 1rem; max-inline-size: 28rem;"
   onsubmit={(event) => {
     event.preventDefault();
     handleSignIn();

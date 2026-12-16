@@ -21,6 +21,8 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
     align-items: center;
+    /* The time and the zone are one short answer, so the pair is held to a readable width. */
+    max-inline-size: 28rem;
   }
 
   /* TimeField composes FormFieldFrame itself, which puts the nested Input
@@ -32,12 +34,14 @@
      so this single selector covers it regardless of whether a future
      TimeField variant ever does pass Input its own label. */
   .cinder-time-field__controls > .cinder-input-field {
-    flex: 0 1 12rem;
+    /* Both controls grow into the same basis, so when the pair wraps on a phone they stack at one
+       width with their right edges aligned instead of ragged. */
+    flex: 1 1 12rem;
     inline-size: auto;
   }
 
   .cinder-time-field__timezone {
-    flex: 0 1 14rem;
+    flex: 1 1 12rem;
     min-height: var(--cinder-control-height-md);
     /* padding-block matches .cinder-input's space-1-5 (input.css) so the
        timezone select and its sibling time Input share the same vertical

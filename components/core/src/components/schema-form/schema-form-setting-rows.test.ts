@@ -670,4 +670,12 @@ describe('SchemaForm setting rows with a lone choice', () => {
     expect(row.querySelector('.cinder-setting-row__field [role="radiogroup"]')).not.toBeNull();
     expect(row.querySelector('.cinder-schema-form__choice-header')).toBeNull();
   });
+
+  test('the list of rows is held to the same reading width as one SettingRow', async () => {
+    const css = await Bun.file(new URL('./schema-form.css', import.meta.url)).text();
+    const rule = /\.cinder-schema-form__setting-rows \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain(
+      'max-inline-size: var(--cinder-setting-row-max-inline-size, var(--cinder-content-width-reading))',
+    );
+  });
 });

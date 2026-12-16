@@ -9,6 +9,8 @@
   import { getFormFieldContext } from '../../_internal/form-field-context.ts';
   import Lock from '@lucide/svelte/icons/lock';
 
+  import { isApplePlatform } from '../../utilities/shortcut-keys.ts';
+
   import Button from '../button/button.svelte';
   import Kbd from '../kbd/kbd.svelte';
 
@@ -29,6 +31,27 @@
   let armed = $state(false);
   let message = $state('');
   const modifierNames = new Set(['Meta', 'Control', 'Alt', 'Shift']);
+
+  // Read after mount, so server markup and the first client render agree; an Apple machine
+  // switches to Command once hydrated.
+  let apple = $state(false);
+  $effect(() => {
+    apple = isApplePlatform();
+  });
+
+  /**
+   * What a stored key is drawn as. The stored names are the DOM's (`Meta`, `Control`), which a
+   * person never sees on a keyboard: they read Command or Windows, and Ctrl. The words for
+   * assistive technology stay in full.
+   */
+  function displayKey(key: string): { glyph: string; spoken: string } {
+    if (key === 'Meta') {
+      return apple ? { glyph: '⌘', spoken: 'Command' } : { glyph: 'Win', spoken: 'Windows' };
+    }
+    if (key === 'Control') return { glyph: 'Ctrl', spoken: 'Control' };
+    if (key === 'Alt' && apple) return { glyph: '⌥', spoken: 'Option' };
+    return { glyph: key, spoken: key };
+  }
 
   function normalize(event: KeyboardEvent): string[] {
     const modifiers = [
@@ -103,8 +126,13 @@
   onkeydown={handleKeydown}
   onblur={() => (armed = false)}
 >
-  {#if value.length}{#each value as key (key)}<Kbd label={key} size="sm" />{/each}{:else}<span
-      class="cinder-shortcut-field__placeholder"
+  {#if value.length}{#each value as key (key)}{@const shown = displayKey(key)}<Kbd
+        label={shown.glyph}
+        spokenLabel={shown.spoken === shown.glyph ? undefined : shown.spoken}
+        size="sm"
+      />{/each}{#if armed}<span class="cinder-shortcut-field__placeholder"
+        >Press a new combination</span
+      >{/if}{:else}<span class="cinder-shortcut-field__placeholder"
       >{armed ? 'Press a key combination' : 'Click to record shortcut'}</span
     >{/if}
   {#if context?.disabled}<Lock

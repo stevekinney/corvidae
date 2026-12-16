@@ -30,6 +30,7 @@
   presentation="listbox"
   variant="ghost"
   size="sm"
+  valuePrefix="Permissions"
   options={permissions}
   bind:value={permission}
 />

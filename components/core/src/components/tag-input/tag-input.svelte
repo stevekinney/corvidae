@@ -548,6 +548,14 @@
     />
   </div>
 
+  {#if resolvedMax !== undefined}
+    <!-- The limit is shown from the start, so a person does not find it by hitting it. The
+         announcement of a refused tag stays with the live region below. -->
+    <p class="cinder-tag-input__count">
+      {currentTags.length} of {resolvedMax} added
+    </p>
+  {/if}
+
   {#if inlineError}
     <p id={inlineErrorId} class="cinder-tag-input__error" aria-live="polite">{inlineError}</p>
   {/if}

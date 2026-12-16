@@ -255,6 +255,10 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
+    /* Held to the same width as a SettingRow, so the hairlines, the labels and the controls of a
+       list share one reading width on a wide page and a wide control (a tag list) never runs
+       a full page away from its label. */
+    max-inline-size: var(--cinder-setting-row-max-inline-size, var(--cinder-content-width-reading));
   }
 
   .cinder-schema-form__setting-rows > * {

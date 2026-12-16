@@ -53,6 +53,7 @@
     footer,
     readonly = false,
     mutating = false,
+    loading = false,
     onValueChange,
     onValueChangeRequest,
     sheetBelow,
@@ -99,6 +100,9 @@
       disabled,
     }),
   );
+
+  // A loading select is disabled until its options arrive, and says why with a spinner.
+  const controlDisabled = $derived(field.disabled || loading);
 
   const stableLocalErrorId = $derived(
     context?.errorId === `${field.id}-error` ? `${field.id}-select-error` : `${field.id}-error`,
@@ -195,8 +199,9 @@
       {width}
       appearance={resolvedAppearance}
       {quietBorder}
-      disabled={field.disabled}
+      disabled={controlDisabled}
       readonly={blocked}
+      aria-busy={loading || undefined}
       aria-disabled={staleInert ? 'true' : undefined}
       required={field.required}
       name={name ?? undefined}
@@ -222,9 +227,10 @@
           ]} select-variant-{variant}"
           data-cinder-appearance={resolvedAppearance}
           data-cinder-quiet-border={quietBorder || undefined}
-          disabled={field.disabled}
+          disabled={controlDisabled}
           required={field.required}
           {name}
+          aria-busy={loading || undefined}
           aria-readonly={readonly || undefined}
           aria-disabled={staleInert ? 'true' : undefined}
           onmousedown={blockWhenReadonly}
@@ -246,9 +252,10 @@
           ]} select-variant-{variant}"
           data-cinder-appearance={resolvedAppearance}
           data-cinder-quiet-border={quietBorder || undefined}
-          disabled={field.disabled}
+          disabled={controlDisabled}
           required={field.required}
           {name}
+          aria-busy={loading || undefined}
           aria-readonly={readonly || undefined}
           aria-disabled={staleInert ? 'true' : undefined}
           onmousedown={blockWhenReadonly}
@@ -291,6 +298,7 @@
   data-cinder-tone={tone === 'default' ? undefined : tone}
   data-cinder-width={width}
   data-cinder-flush={flush && variant === 'ghost' ? '' : undefined}
+  data-cinder-loading={loading ? '' : undefined}
   labelClass="cinder-select-field__label"
   descriptionClass="cinder-select-field__description"
   errorClass="cinder-select-field__error"
