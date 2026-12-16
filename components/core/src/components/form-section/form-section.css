@@ -60,6 +60,14 @@
     margin-inline-start: var(--cinder-space-2);
   }
 
+  /* A heading, or a title row, that leads straight into the fields (no description between) gives
+     them the same breathing room a description does, so the first label never sits flush under it. */
+  .cinder-form-section__heading:has(+ .cinder-form-section__grid),
+  .cinder-form-section__title:has(+ .cinder-form-section__grid),
+  .cinder-form-section__legend:has(+ .cinder-form-section__grid) {
+    margin-block-end: var(--cinder-space-3);
+  }
+
   /* ----------------------------------------
  * Description
  * ---------------------------------------- */
