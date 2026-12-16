@@ -18,6 +18,10 @@
     flex: 1 1 0;
     min-inline-size: 0;
     min-block-size: 0;
+    /* A pane never paints outside its own box. When the container is too narrow for the panes'
+       minimums the sizes are scaled down, and content that no longer fits is cut at the pane's
+       edge instead of printing over the next pane. */
+    overflow: clip;
   }
 
   .cinder-resizable-panels__pane[style] {
@@ -63,6 +67,8 @@
    * shows clears 3:1 in both arms.
    */
   .cinder-resizable-panels__handle-line {
+    /* Positioned so the grip paints over the divider hairline behind it. */
+    position: relative;
     display: block;
     border-radius: var(--cinder-radius-full);
     background: currentColor;
@@ -78,6 +84,30 @@
     .cinder-resizable-panels__handle-line {
     inline-size: 2.5rem;
     block-size: 2px;
+  }
+
+  /* The divider: a hairline the whole length of the handle, with the grip drawn on top of it, so
+     the seam between two panes is readable without content beside it. */
+  .cinder-resizable-panels__handle::before {
+    content: '';
+    position: absolute;
+    background: var(--cinder-border);
+  }
+
+  /* Both insets at zero with auto margins centres the line without a physical offset, so it is the
+     same in a right-to-left page. */
+  .cinder-resizable-panels__handle[data-cinder-orientation='horizontal']::before {
+    inset-block: 0;
+    inset-inline: 0;
+    margin-inline: auto;
+    inline-size: var(--cinder-border-width);
+  }
+
+  .cinder-resizable-panels__handle[data-cinder-orientation='vertical']::before {
+    inset-block: 0;
+    inset-inline: 0;
+    margin-block: auto;
+    block-size: var(--cinder-border-width);
   }
 
   .cinder-resizable-panels__handle::after {
