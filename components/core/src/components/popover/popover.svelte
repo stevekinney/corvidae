@@ -658,6 +658,10 @@
     style={sheetForm === 'docked' ? undefined : resolvedPositionStyle}
     tabindex="-1"
   >
+    {#if sheetForm === 'docked' && label}
+      <!-- The panel already carries `label` as its accessible name; the visible title repeats it. -->
+      <div class="cinder-popover__sheet-title" aria-hidden="true">{label}</div>
+    {/if}
     {@render children()}
     {#if arrowVisible}
       <span
