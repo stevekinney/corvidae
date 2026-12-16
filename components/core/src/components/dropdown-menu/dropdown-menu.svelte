@@ -70,10 +70,15 @@
     panel: () => menuElement,
     placement: () => preferredPlacement,
     offset: () => 4,
-    // When neither side of the anchor has room for the menu (a submenu on a phone: 192px to the
-    // right of a parent that already fills the screen, and none to the left), slide it along the
-    // placement axis, over its parent, instead of leaving its edge outside the viewport.
-    shiftCrossAxis: () => true,
+    // When neither side of the anchor has room for a side submenu (a phone: 192px to the right of a
+    // parent that already fills the screen, and none to the left), drop it below its row. Sliding
+    // it sideways instead put it over the parent's own chevron and trailing edge.
+    fallbackPlacements: () =>
+      preferredPlacement.startsWith('right')
+        ? ['left-start', 'bottom-start', 'top-start']
+        : preferredPlacement.startsWith('left')
+          ? ['right-start', 'bottom-start', 'top-start']
+          : undefined,
     widthMode: () => context.widthMode ?? 'menu',
   });
   const fallbackPositionStyle = $derived(

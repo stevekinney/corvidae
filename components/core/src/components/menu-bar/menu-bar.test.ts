@@ -988,3 +988,13 @@ test('the mnemonic underline appears only while the bar holds focus or one of it
   // No rule of its own: the cue is only ever drawn under one of the selectors above.
   expect(css).not.toMatch(/^ {2}\.cinder-menu-bar__access-key\s*\{/m);
 });
+
+test('the bar has its own surface and border, and its triggers are typeset like navigation', async () => {
+  const css = await Bun.file(new URL('./menu-bar.css', import.meta.url)).text();
+  expect(css).toMatch(
+    /\.cinder-menu-bar\s*\{[^}]*padding:\s*var\(--cinder-space-1\);[^}]*border:\s*var\(--cinder-border-width\) solid var\(--cinder-border-muted\);[^}]*background:\s*var\(--cinder-surface\);/,
+  );
+  expect(css).toMatch(
+    /\.cinder-menu-bar__trigger\s*\{[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*padding:\s*var\(--cinder-space-1\) var\(--cinder-space-3\);/,
+  );
+});
