@@ -14,6 +14,12 @@
       "title": "Date-time picker",
       "description": "Calendar selection plus time input for minute-level granularity.",
       "code": "<script lang=\"ts\">\n  import { DatePicker } from '@lostgradient/cinder';\n\n  let value = $state<string | undefined>('2026-06-29T09:30');\n</script>\n\n<div style=\"display: grid; gap: 0.75rem; max-inline-size: 22rem;\">\n  <DatePicker\n    id=\"date-time-picker\"\n    bind:value\n    granularity=\"minute\"\n    label=\"Scheduled at\"\n    min=\"2026-06-01T00:00\"\n    max=\"2026-12-31T23:59\"\n  />\n  <code>{value ?? 'undefined'}</code>\n</div>\n"
+    },
+    {
+      "id": "states",
+      "title": "Empty, invalid, disabled and bounded",
+      "description": "An empty field shows its format, an invalid one keeps its message under the field, a disabled one rejects interaction, and min and max keep both the typed value and the calendar inside the allowed dates.",
+      "code": "<script lang=\"ts\">\n  import { DatePicker } from '@lostgradient/cinder';\n\n  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();\n  const uid = $props.id();\n  const prefix = $derived(mountIdPrefix ?? uid);\n\n  let empty = $state<string | undefined>(undefined);\n  let invalid = $state<string | undefined>('2026-02-30');\n  let bounded = $state<string | undefined>('2026-06-15');\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-4); max-inline-size: 22rem;\">\n  <DatePicker id=\"{prefix}-empty\" bind:value={empty} label=\"Start date\" />\n  <DatePicker\n    id=\"{prefix}-invalid\"\n    bind:value={invalid}\n    label=\"Launch date\"\n    error=\"Choose a date that exists.\"\n  />\n  <DatePicker id=\"{prefix}-disabled\" value=\"2026-06-29\" label=\"Archived on\" disabled />\n  <DatePicker\n    id=\"{prefix}-bounded\"\n    bind:value={bounded}\n    label=\"Review date\"\n    description=\"Choose a date in June 2026.\"\n    min=\"2026-06-01\"\n    max=\"2026-06-30\"\n  />\n</div>\n"
     }
   ]
 }

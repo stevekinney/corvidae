@@ -1138,3 +1138,33 @@ describe('DateRangeField', () => {
   // COR-2909's row spacing is geometry, which happy-dom cannot lay out: it is measured by
   // `testing/browser-fixtures/tests/date-range-field-spacing.playwright.ts`.
 });
+
+const dateRangeFieldCss = await Bun.file(new URL('./date-range-field.css', import.meta.url)).text();
+
+describe('DateRangeField CSS contract (layout cannot run here)', () => {
+  test('each date input holds a date, not the width of its container', () => {
+    const rule = /__input-group \{([^}]*)\}/.exec(dateRangeFieldCss)?.[1] ?? '';
+    expect(rule).toMatch(/max-inline-size:\s*14rem/);
+  });
+
+  test('the calendar button and the preset chips answer a hover and a press', () => {
+    expect(dateRangeFieldCss).toMatch(
+      /__calendar-trigger:not\(:disabled\):hover \{[^}]*background: var\(--cinder-surface-hover\)/,
+    );
+    expect(dateRangeFieldCss).toMatch(
+      /__calendar-trigger:not\(:disabled\):active \{[^}]*background: var\(--cinder-surface-pressed\)/,
+    );
+    expect(dateRangeFieldCss).toMatch(
+      /__preset-btn:active:not\(:disabled\) \{[^}]*background: var\(--cinder-surface-pressed\)/,
+    );
+  });
+
+  test('on a touch screen the chips and the calendar button reach the touch minimum by hit area', () => {
+    const coarse =
+      /@media \(any-pointer: coarse\) \{\s*\.cinder-date-range-field__preset-btn,[\s\S]*?\n {2}\}/.exec(
+        dateRangeFieldCss,
+      )?.[0];
+    expect(coarse, 'expected the coarse hit-area block').toBeDefined();
+    expect(coarse).toContain('--cinder-touch-target-min');
+  });
+});

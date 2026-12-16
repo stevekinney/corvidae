@@ -56,7 +56,26 @@
     color: var(--cinder-text-muted);
     block-size: 100%;
     inline-size: 2.25rem;
+    /* The trigger sits flush inside the control's rounded end. */
+    border-start-end-radius: calc(var(--cinder-control-radius) - 1px);
+    border-end-end-radius: calc(var(--cinder-control-radius) - 1px);
     cursor: pointer;
+  }
+
+  /* The calendar button answers a pointer and a press, as an icon Button does. */
+  .cinder-date-picker__trigger:not(:disabled):hover {
+    background: var(--cinder-surface-hover);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-date-picker__trigger:not(:disabled):active {
+    background: var(--cinder-surface-pressed);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-date-picker__trigger:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
   @media (any-pointer: coarse) {
