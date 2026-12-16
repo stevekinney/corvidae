@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'All four variants';
   export const description =
-    'info, success, and warning route to the polite (status) region; danger routes to the assertive (alert) region.';
+    'info, success, and warning route to the polite (status) region; danger routes to the assertive (alert) region. The triggers share one neutral style so they are not mistaken for status chips.';
 </script>
 
 <script lang="ts">
@@ -13,21 +13,23 @@
     {@const toast = useToast()}
     <div class="example-preview-row">
       <Button
-        label="Info"
+        variant="secondary"
+        label="Show info"
         onclick={() => toast.show('A new version is available.', { variant: 'info' })}
       />
       <Button
-        label="Success"
+        variant="secondary"
+        label="Show success"
         onclick={() => toast.show('Saved your changes.', { variant: 'success' })}
       />
       <Button
         variant="secondary"
-        label="Warning"
+        label="Show warning"
         onclick={() => toast.show('Your session expires in 5 minutes.', { variant: 'warning' })}
       />
       <Button
-        variant="danger"
-        label="Danger"
+        variant="secondary"
+        label="Show danger"
         onclick={() => toast.show('Failed to save your changes.', { variant: 'danger' })}
       />
     </div>

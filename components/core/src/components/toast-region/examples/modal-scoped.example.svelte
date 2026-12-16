@@ -32,7 +32,7 @@
           onclick={() => toast.show('Saved inside the modal.', { variant: 'success' })}
         />
         <Button
-          variant="danger"
+          variant="secondary"
           label="Show danger"
           onclick={() => toast.show('Something went wrong.', { variant: 'danger' })}
         />
