@@ -4,33 +4,41 @@
 </script>
 
 <script lang="ts">
-  import { SpeedDial } from '@lostgradient/cinder';
+  import { SpeedDial, Text } from '@lostgradient/cinder';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import FilePlus from '@lucide/svelte/icons/file-plus';
+  import Share2 from '@lucide/svelte/icons/share-2';
 </script>
 
 <div
   style="min-height: 14rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: var(--cinder-space-8);"
 >
-  <div style="display: flex; justify-content: center;">
+  <div style="display: grid; justify-items: center; gap: var(--cinder-space-2);">
     <SpeedDial aria-label="Open upward actions" direction="up">
-      {#snippet trigger()}<span aria-hidden="true">U</span>{/snippet}
-      <SpeedDial.Action label="Create"
-        >{#snippet icon()}<span aria-hidden="true">C</span>{/snippet}</SpeedDial.Action
-      >
-      <SpeedDial.Action label="Share"
-        >{#snippet icon()}<span aria-hidden="true">S</span>{/snippet}</SpeedDial.Action
-      >
+      {#snippet trigger()}<ArrowUp size={24} aria-hidden="true" />{/snippet}
+      <SpeedDial.Action label="Create">
+        {#snippet icon()}<FilePlus size={16} aria-hidden="true" />{/snippet}
+      </SpeedDial.Action>
+      <SpeedDial.Action label="Share">
+        {#snippet icon()}<Share2 size={16} aria-hidden="true" />{/snippet}
+      </SpeedDial.Action>
     </SpeedDial>
+    <Text variant="caption">direction="up"</Text>
   </div>
 
-  <div style="display: flex; justify-content: center; padding-inline-start: 8rem;">
+  <div
+    style="display: grid; justify-items: center; gap: var(--cinder-space-2); padding-inline-start: 8rem;"
+  >
     <SpeedDial aria-label="Open left actions" direction="left">
-      {#snippet trigger()}<span aria-hidden="true">L</span>{/snippet}
-      <SpeedDial.Action label="Create"
-        >{#snippet icon()}<span aria-hidden="true">C</span>{/snippet}</SpeedDial.Action
-      >
-      <SpeedDial.Action label="Share"
-        >{#snippet icon()}<span aria-hidden="true">S</span>{/snippet}</SpeedDial.Action
-      >
+      {#snippet trigger()}<ArrowLeft size={24} aria-hidden="true" />{/snippet}
+      <SpeedDial.Action label="Create">
+        {#snippet icon()}<FilePlus size={16} aria-hidden="true" />{/snippet}
+      </SpeedDial.Action>
+      <SpeedDial.Action label="Share">
+        {#snippet icon()}<Share2 size={16} aria-hidden="true" />{/snippet}
+      </SpeedDial.Action>
     </SpeedDial>
+    <Text variant="caption">direction="left"</Text>
   </div>
 </div>

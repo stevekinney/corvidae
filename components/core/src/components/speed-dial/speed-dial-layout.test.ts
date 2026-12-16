@@ -25,3 +25,19 @@ describe('SpeedDial layout', () => {
     expect(label.has('white-space')).toBe(false);
   });
 });
+
+describe('SpeedDial open surface and disabled rows', () => {
+  test('the actions surface pads its contents a step inside its edge', () => {
+    expect(declarationsFor(css, '.cinder-speed-dial__actions').get('padding')).toBe(
+      'var(--cinder-space-2)',
+    );
+  });
+
+  test('a disabled action dims its label chip with its circle', () => {
+    const label = declarationsFor(
+      css,
+      '.cinder-speed-dial-action[data-cinder-disabled] .cinder-speed-dial-action__label',
+    );
+    expect(label.get('color')).toBe('var(--cinder-text-disabled)');
+  });
+});
