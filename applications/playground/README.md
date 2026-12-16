@@ -66,3 +66,13 @@ Build through Turborepo, not `bun run --filter=@lostgradient/playground build`: 
 The Cloudflare zone serves the apex from the Worker as a Custom Domain, redirects `www.cinder.website` to the apex with a single redirect rule, forces HTTPS, and sends `Strict-Transport-Security` from its security header setting rather than from the Worker.
 
 The Vercel project that served the site before is retired; `static-host.json` keeps the routing format Vercel used because the Worker and the local static server share its parser.
+
+## The Cinder MCP server
+
+The same Worker serves the components' knowledge to coding agents at `https://cinder.website/mcp`, with no install. `POST /mcp` serves three read-only tools over MCP's Streamable HTTP on both protocol lanes (2026-07-28 and 2025-11-25): `search_components`, `get_component` and `compare_components`, across Cinder core, Chat, Editor and Terminal. `GET /mcp/server-card` describes the server. Every other path, and every other method on `/mcp`, is the static site's or answers 405. The tool names and their schemas are a public wire contract. There is no authorization: the server holds no credential or private data, and it refuses a request whose `Origin` is `null`, a plain `http:` page that is not loopback, or malformed.
+
+The code is in `scripts/mcp/`. The Worker bundles each package's `./manifest` (its index) and reads one JSON file per component, which the static export writes to `build/mcp-knowledge/<package>/<id>.json`, through its asset binding. A result names its package, the import specifier and the package's version. The workspace carries no version for these packages, so the version is the sentinel `workspace` the repository already uses (`CINDER_BASE.packageVersion`): the answers describe `main`.
+
+`scripts/mcp/mcp-endpoint.integration.test.ts` runs the Worker's entry under workerd with the compatibility date and flags `wrangler.jsonc` declares, and no others. The Worker needs no compatibility flag today; if a change makes it need one, the test fails until `wrangler.jsonc` declares it. The newest compatibility date the installed workerd accepts is `WORKERD_COMPATIBILITY_DATE`, so the test runs on the older of that and the declared date.
+
+The Worker imports `components/*` (the manifests), `packages/backchannel` and `packages/backchannel-mcp`, besides this workspace and the root `bun.lock` dependencies, so the watch paths above already cover it.
