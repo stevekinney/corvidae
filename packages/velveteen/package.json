@@ -18,6 +18,7 @@
     "./remote/server": "./src/remote/server.ts",
     "./remote/forms": "./src/remote/forms.ts",
     "./server": "./src/server/index.ts",
+    "./universal": "./src/universal.ts",
     "./types": "./src/types/index.ts",
     "./create": "./src/create.ts",
     "./development": "./src/development/develop.ts"

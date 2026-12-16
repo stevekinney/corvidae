@@ -18,6 +18,8 @@ Use `createApplication({ generation, prerendering: true, staticData: true })` wh
 
 ## Actions and enhanced forms
 
+A universal load (`+page.ts` or `+layout.ts`) also runs in the browser, so it imports `redirect` and `error` from `@lostgradient/velveteen/universal`, a browser-safe entry that carries no server code. Server files import them from `@lostgradient/velveteen/server`. Both entries throw the same control, so a document load answers the redirect status and `Location` or renders the nearest error boundary, and a client-side navigation follows the redirect without a document load.
+
 `fail`, with the `ActionData` and `ActionFailure` types, comes from `@lostgradient/velveteen/server` beside `error` and `redirect`. Return `fail(status, data)` from an action to answer with a 400 to 599 status and the data the page needs to explain it:
 
 ```ts
