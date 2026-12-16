@@ -1,6 +1,7 @@
 <script lang="ts" module>
   export const title = 'Basic code block';
-  export const description = 'Multi-line preformatted code.';
+  export const description =
+    'Multi-line preformatted code. Naming the language labels the block and colours it.';
 </script>
 
 <script lang="ts">
@@ -12,4 +13,4 @@
 const message = greet('world');`;
 </script>
 
-<CodeBlock {code} />
+<CodeBlock {code} language="ts" />

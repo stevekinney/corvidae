@@ -7,7 +7,7 @@
       "id": "basic",
       "title": "Basic code block",
       "description": "Multi-line preformatted code.",
-      "code": "<script lang=\"ts\">\n  import { CodeBlock } from '@lostgradient/cinder';\n  const code = `function greet(name: string): string {\n  return \\`Hello, \\${name}!\\`;\n}\n\nconst message = greet('world');`;\n</script>\n\n<CodeBlock {code} />\n"
+      "code": "<script lang=\"ts\">\n  import { CodeBlock } from '@lostgradient/cinder';\n  const code = `function greet(name: string): string {\n  return \\`Hello, \\${name}!\\`;\n}\n\nconst message = greet('world');`;\n</script>\n\n<CodeBlock {code} language=\"ts\" />\n"
     },
     {
       "id": "delayed-highlighting",
