@@ -19,6 +19,7 @@ import {
   TIMING_LITERAL_PATTERN,
   durationLiterals,
   fontWeightTokens,
+  rawBorderWidthDeclarations,
 } from './check-design-token-literals.ts';
 
 describe('TIMING_LITERAL_PATTERN', () => {
@@ -185,5 +186,41 @@ describe('browser fixture literals', () => {
       { line: 12, property: 'gap', value: '9px' },
     ];
     expect(newFixtureLiterals([...previous, ...extra], ['gap: 8px'])).toEqual(extra);
+  });
+});
+
+describe('rawBorderWidthDeclarations', () => {
+  test('flags a hard-coded 1px border, in shorthand, logical and width forms', () => {
+    expect(rawBorderWidthDeclarations('.a { border: 1px solid var(--x); }')).toHaveLength(1);
+    expect(rawBorderWidthDeclarations('.a { border-block-end: 1px dashed red; }')).toHaveLength(1);
+    expect(rawBorderWidthDeclarations('.a { border-width: 1px 0 0; }')).toHaveLength(1);
+    expect(rawBorderWidthDeclarations('.a {\n  outline: 0.0625rem solid red;\n}')).toHaveLength(1);
+  });
+
+  test('flags an edge box-shadow, inset or offset, but not a soft drop shadow', () => {
+    expect(rawBorderWidthDeclarations('.a { box-shadow: inset 0 0 0 1px var(--x); }')).toHaveLength(
+      1,
+    );
+    expect(rawBorderWidthDeclarations('.a { box-shadow: inset 0 -1px 0 var(--x); }')).toHaveLength(
+      1,
+    );
+    expect(rawBorderWidthDeclarations('.a { box-shadow: 0 1px 0 var(--x); }')).toHaveLength(1);
+    expect(rawBorderWidthDeclarations('.a { box-shadow: 0 1px 2px var(--x); }')).toEqual([]);
+    expect(
+      rawBorderWidthDeclarations('.a { box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 0 0 1px red; }'),
+    ).toHaveLength(1);
+  });
+
+  test('accepts the token, a gap, a radius, and a forced-colors system-colour hairline', () => {
+    expect(
+      rawBorderWidthDeclarations('.a { border: var(--cinder-border-width) solid red; }'),
+    ).toEqual([]);
+    expect(
+      rawBorderWidthDeclarations(
+        '.a { box-shadow: inset 0 0 0 var(--cinder-border-width) red; outline-offset: 1px; border-radius: calc(var(--r) - 1px); }',
+      ),
+    ).toEqual([]);
+    expect(rawBorderWidthDeclarations('.a { outline: 1px solid Highlight; }')).toEqual([]);
+    expect(rawBorderWidthDeclarations('.a { border: 1px solid CanvasText; }')).toEqual([]);
   });
 });

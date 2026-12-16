@@ -244,7 +244,7 @@
   }
 
   .cinder-segmented-control[data-cinder-detached] .cinder-segmented-control-option {
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -292,7 +292,7 @@
     content: '';
     position: absolute;
     block-size: 60%;
-    border-inline-start: 1px solid var(--cinder-border-muted);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     transition: opacity var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
   .cinder-segmented-control:not([data-cinder-detached])
@@ -334,7 +334,7 @@
     inline-size: 60%;
     block-size: auto;
     border-inline-start: none;
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-segmented-control[data-cinder-orientation='vertical']
@@ -573,7 +573,7 @@
     color: var(--cinder-text-default);
     box-shadow:
       var(--cinder-shadow-sm),
-      inset 0 0 0 1px var(--cinder-border-contrast);
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   .cinder-segmented-control-option-icon {
@@ -605,7 +605,7 @@
     color: var(--cinder-text-default);
     box-shadow:
       var(--cinder-shadow-sm),
-      inset 0 0 0 1px var(--cinder-border-contrast);
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   /* For the default pill variant: the `[data-cinder-selected]` rule (specificity
@@ -834,7 +834,7 @@
       [data-cinder-detached]
     ) {
     background: transparent;
-    box-shadow: inset 0 0 0 1px var(--cinder-control-border-disabled);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
   }
 
   .cinder-segmented-control[aria-disabled='true']:not([data-cinder-variant='tablist'])
@@ -844,7 +844,7 @@
       [data-cinder-pressed]
     ) {
     background: var(--cinder-fill-disabled);
-    box-shadow: inset 0 0 0 1px var(--cinder-control-border-disabled);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
   }
 
   /* Forced colors drop the raised pill's fill and shadow, which would leave the chosen segment

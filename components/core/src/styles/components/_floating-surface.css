@@ -8,7 +8,7 @@
     padding: var(--cinder-space-1);
     overflow: visible;
     overscroll-behavior: contain;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
@@ -63,7 +63,7 @@
     max-block-size: var(--_cinder-sheet-max-height);
     overflow: auto;
     padding-bottom: max(var(--cinder-space-1), env(safe-area-inset-bottom));
-    border-width: 1px 0 0;
+    border-width: var(--cinder-border-width) 0 0;
     border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) 0 0;
     transform: none;
   }

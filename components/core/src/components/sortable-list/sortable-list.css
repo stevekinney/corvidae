@@ -41,7 +41,7 @@
 
   .cinder-sortable-list-editor-row[data-cinder-layout='card'] {
     padding: var(--cinder-space-3);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -51,7 +51,7 @@
 
   .cinder-sortable-list-editor-row[data-cinder-layout='row'] {
     padding-block: var(--cinder-space-3);
-    border-block-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-sortable-list-editor-row[data-cinder-layout='row'][data-problem]

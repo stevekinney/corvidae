@@ -52,7 +52,7 @@ describe('Kbd inside a Button', () => {
     const media = kbdCss.lastIndexOf('@media (forced-colors: active)');
     expect(media).not.toBe(-1);
     expect(block(kbdCss.slice(media), '.cinder-button .cinder-kbd[data-cinder-size] {')).toContain(
-      'border: 1px solid currentColor;',
+      'border: var(--cinder-border-width) solid currentColor;',
     );
   });
 

@@ -141,7 +141,8 @@
   .cinder-run-step-timeline__item[data-cinder-selected] .cinder-run-step-timeline__event {
     border-radius: var(--cinder-radius-md);
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
-    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--cinder-accent-solid), transparent 55%);
+    box-shadow: inset 0 0 0 var(--cinder-border-width)
+      color-mix(in oklch, var(--cinder-accent-solid), transparent 55%);
   }
 
   /* ----------------------------------------
@@ -408,8 +409,8 @@
     inset-block-start: -0.5rem;
     inline-size: var(--cinder-space-5);
     block-size: 1.5rem;
-    border-inline-start: 1px dashed var(--cinder-border-strong);
-    border-block-end: 1px dashed var(--cinder-border-strong);
+    border-inline-start: var(--cinder-border-width) dashed var(--cinder-border-strong);
+    border-block-end: var(--cinder-border-width) dashed var(--cinder-border-strong);
     pointer-events: none;
   }
 
@@ -454,7 +455,7 @@
   }
 
   .cinder-run-step-timeline__lane {
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);
     background: var(--cinder-surface-inset);
@@ -540,7 +541,7 @@
     display: flex;
     flex-direction: column;
     padding: var(--cinder-space-2) var(--cinder-space-3);
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-inset);
     font-size: var(--cinder-text-sm);

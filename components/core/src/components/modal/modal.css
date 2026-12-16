@@ -175,7 +175,7 @@
     padding-inline-end: calc(var(--cinder-space-5) + 2.25rem);
     /* The rule is drawn only while the body scrolls (below); a short confirmation has nothing to
        separate from. The border keeps its width so the header does not move when it appears. */
-    border-block-end: 1px solid;
+    border-block-end: var(--cinder-border-width) solid;
     border-block-end-color: transparent;
     background: var(--cinder-surface-raised);
     flex-shrink: 0;
@@ -385,7 +385,7 @@
     justify-content: flex-end;
     gap: var(--cinder-space-3);
     padding: var(--cinder-space-3) var(--cinder-space-5);
-    border-block-start: 1px solid;
+    border-block-start: var(--cinder-border-width) solid;
     border-block-start-color: transparent;
     background: var(--cinder-surface-raised);
     flex-shrink: 0;
@@ -456,7 +456,7 @@
    * part of the sheet rather than a raised strip under the footer. Black, not a theme colour,
    * because a shadow is darkness, not ink: it has to darken the page in both themes. */
   .cinder-modal[data-cinder-sheet='docked'] .cinder-modal__panel {
-    border-width: 1px 0 0;
+    border-width: var(--cinder-border-width) 0 0;
     border-radius: 1.25rem 1.25rem 0 0;
     background: var(--cinder-surface-raised);
     box-shadow: 0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);

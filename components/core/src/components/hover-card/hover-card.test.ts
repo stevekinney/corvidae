@@ -568,7 +568,11 @@ describe('HoverCard CSS — spacing token regression', () => {
       'utf8',
     );
     const arrowBlock = /\.cinder-hover-card__arrow\s*\{([\s\S]*?)\}/.exec(cssSource)?.[1];
-    expect(arrowBlock).toContain('border-inline-start: 1px solid var(--cinder-border);');
-    expect(arrowBlock).toContain('border-block-start: 1px solid var(--cinder-border);');
+    expect(arrowBlock).toContain(
+      'border-inline-start: var(--cinder-border-width) solid var(--cinder-border);',
+    );
+    expect(arrowBlock).toContain(
+      'border-block-start: var(--cinder-border-width) solid var(--cinder-border);',
+    );
   });
 });

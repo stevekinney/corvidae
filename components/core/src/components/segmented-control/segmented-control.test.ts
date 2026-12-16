@@ -205,10 +205,10 @@ describe('SegmentedControl — single mode', () => {
   test('group-level disabled: the track and the chosen segment take the disabled look', () => {
     const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
     expect(css).toMatch(
-      /\.cinder-segmented-control\[aria-disabled='true'\]:not\(\[data-cinder-variant='tablist'\]\):not\(\s*\[data-cinder-detached\]\s*\) \{\s*background: transparent;\s*box-shadow: inset 0 0 0 1px var\(--cinder-control-border-disabled\);/,
+      /\.cinder-segmented-control\[aria-disabled='true'\]:not\(\[data-cinder-variant='tablist'\]\):not\(\s*\[data-cinder-detached\]\s*\) \{\s*background: transparent;\s*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-control-border-disabled\);/,
     );
     expect(css).toMatch(
-      /\[data-cinder-pressed\]\s*\) \{\s*background: var\(--cinder-fill-disabled\);\s*box-shadow: inset 0 0 0 1px var\(--cinder-control-border-disabled\);/,
+      /\[data-cinder-pressed\]\s*\) \{\s*background: var\(--cinder-fill-disabled\);\s*box-shadow: inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-control-border-disabled\);/,
     );
   });
 

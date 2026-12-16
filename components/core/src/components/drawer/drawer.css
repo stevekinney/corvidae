@@ -127,7 +127,7 @@
     right: 0;
     left: auto;
     height: 100%;
-    border-inline-start: 1px solid var(--cinder-border);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border);
   }
 
   .cinder-drawer__panel[data-cinder-placement='left'] {
@@ -138,7 +138,7 @@
     left: 0;
     right: auto;
     height: 100%;
-    border-inline-end: 1px solid var(--cinder-border);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border);
   }
 
   /* Width tokens size the side placements. The bottom-placement block below
@@ -178,7 +178,7 @@
      on a short viewport the body scrolls inside the sheet instead of the sheet outgrowing the
      screen (row 05j). */
     max-height: calc(90dvh - var(--_cinder-keyboard-inset, 0px));
-    border-top: 1px solid var(--cinder-border);
+    border-top: var(--cinder-border-width) solid var(--cinder-border);
     border-top-left-radius: var(--cinder-radius-lg);
     border-top-right-radius: var(--cinder-radius-lg);
   }
@@ -236,7 +236,7 @@
     padding: var(--cinder-space-3) var(--cinder-space-5);
     /* The rule is drawn only while the body scrolls (below); a short confirmation has nothing to
      * separate from. The border keeps its width so the header does not move when it appears. */
-    border-block-end: 1px solid;
+    border-block-end: var(--cinder-border-width) solid;
     border-block-end-color: transparent;
     flex-shrink: 0;
     background: var(--cinder-surface-raised);
@@ -399,7 +399,7 @@
     justify-content: flex-end;
     gap: var(--cinder-space-3);
     padding: var(--cinder-space-3) var(--cinder-space-5);
-    border-block-start: 1px solid;
+    border-block-start: var(--cinder-border-width) solid;
     border-block-start-color: transparent;
     flex-shrink: 0;
     background: var(--cinder-surface-raised);

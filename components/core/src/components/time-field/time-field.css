@@ -66,7 +66,7 @@
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     background: var(--cinder-surface-raised);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     /* Long IANA identifiers (e.g. 'America/Argentina/ComodRivadavia', 33
        chars) exceed what the fixed 12-14rem box can show. This clips

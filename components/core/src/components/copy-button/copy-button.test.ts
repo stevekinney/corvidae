@@ -215,7 +215,7 @@ describe('CopyButton', () => {
 
     const source = await Bun.file(new URL('./copy-button.css', import.meta.url)).text();
     const css = source.replace(/\s+/g, ' ');
-    expect(css).toContain('border: 1px solid var(--cinder-border-control);');
+    expect(css).toContain('border: var(--cinder-border-width) solid var(--cinder-border-control);');
     expect(css).toContain('font-size: var(--cinder-text-xs);');
     expect(css).toMatch(
       /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*inline-size: 1em;[^}]*block-size: 1em;[^}]*border-width: 0;/s,

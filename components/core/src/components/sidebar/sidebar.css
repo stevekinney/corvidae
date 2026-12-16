@@ -109,7 +109,7 @@
     margin-block-start: auto;
     padding-block: var(--cinder-space-3);
     padding-inline: var(--cinder-space-3);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     flex-shrink: 0;
   }
 
@@ -201,7 +201,7 @@
     .cinder-side-navigation-group[data-cinder-static]:not([data-cinder-label-hidden]) {
     margin-block-start: var(--cinder-space-2);
     padding-block-start: var(--cinder-space-2);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-sidebar[data-cinder-collapsed]

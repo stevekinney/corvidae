@@ -16,7 +16,7 @@
   }
 
   .cinder-approval-group__surface {
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
     overflow: hidden;
@@ -35,7 +35,7 @@
 
   /* Each row stands one separator below the last, inset from the group's edges. */
   .cinder-approval-group__rows > * + * {
-    border-block-start: 1px solid var(--cinder-border-faint);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-faint);
   }
 
   .cinder-approval-group .cinder-approval-card--row {

@@ -18,7 +18,7 @@
     max-inline-size: 100%;
     overflow: auto;
     scrollbar-gutter: stable;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     /* A grid takes the fill of a card body, like Table, so it matches the cards beside it in light
      * and in dark. The header row, the rows and the pinned cells all read this one fill; the
@@ -139,8 +139,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    border-block-end: 1px solid var(--cinder-border-muted);
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: inherit;
     box-shadow: var(--_cinder-data-grid-pin-shadow);
   }

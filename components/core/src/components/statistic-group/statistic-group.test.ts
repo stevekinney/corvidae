@@ -35,7 +35,7 @@ function textSnippet(text: string) {
  * the unwrapped single-line form therefore fails only in CI, which is exactly what
  * happened. Collapsing whitespace runs and closing up the space inside parentheses makes
  * every selector assertion below indifferent to how the file is wrapped, while leaving
- * declarations (`border-inline-end: 1px solid ...`) readable.
+ * declarations (`border-inline-end: var(--cinder-border-width) solid ...`) readable.
  */
 function normalizeCss(css: string): string {
   return css.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
@@ -86,7 +86,7 @@ describe('StatisticGroup', () => {
         /\.cinder-statistic-group\[data-cinder-variant='cards'\]\s*>\s*\.cinder-statistic-group__grid\s*>\s*\.cinder-statistic\s*\{[^}]*\}/,
       )?.[0] ?? '';
 
-    expect(cardsBlock).toContain('border: 1px solid var(--cinder-border)');
+    expect(cardsBlock).toContain('border: var(--cinder-border-width) solid var(--cinder-border)');
     expect(cardsBlock).not.toContain('var(--cinder-border-muted)');
   });
 
@@ -120,7 +120,7 @@ describe('StatisticGroup', () => {
     );
     expect(singleColumnDividers).toBeDefined();
     expect(singleColumnDividers).toContain(
-      'border-block-end: 1px solid var(--cinder-border-muted)',
+      'border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted)',
     );
     expect(singleColumnDividers).not.toContain('border-inline-end:');
 
@@ -134,7 +134,9 @@ describe('StatisticGroup', () => {
         `[data-cinder-variant='default'][data-cinder-columns='${columnCount}'] > .cinder-statistic-group__grid > .cinder-statistic:not(:last-child)`,
       );
       expect(enabler, `columns=${columnCount} enabler`).toBeDefined();
-      expect(enabler).toContain('border-inline-end: 1px solid var(--cinder-border-muted)');
+      expect(enabler).toContain(
+        'border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted)',
+      );
     }
 
     // Row ends, one rule per fixed count.
@@ -171,7 +173,9 @@ describe('StatisticGroup', () => {
     // One-track band: the inline divider is removed and a block divider takes over.
     const oneTrack = dividers.slice(dividers.indexOf('(max-width: 18rem)'));
     expect(oneTrack).toContain('border-inline-end: none');
-    expect(oneTrack).toContain('border-block-end: 1px solid var(--cinder-border-muted)');
+    expect(oneTrack).toContain(
+      'border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted)',
+    );
   });
 
   test('a divider under a cell sits midway: the gap is split above and below the rule', async () => {
@@ -182,7 +186,8 @@ describe('StatisticGroup', () => {
     // rule is not left hugging the value with the whole gap below it.
     const stacked = rules.filter(
       (rule) =>
-        rule.includes("[data-cinder-variant='default']") && /border-block-end: 1px/.test(rule),
+        rule.includes("[data-cinder-variant='default']") &&
+        /border-block-end: var\(--cinder-border-width\)/.test(rule),
     );
     expect(stacked.length).toBeGreaterThanOrEqual(3);
     for (const rule of stacked) {
@@ -444,7 +449,7 @@ describe('StatisticGroup', () => {
       /\.cinder-statistic-group\[data-cinder-variant='cards'\] > \.cinder-statistic-group__grid > \.cinder-statistic \{([^}]*)\}/.exec(
         css,
       )?.[1];
-    expect(base).toContain('border: 1px solid var(--cinder-border);');
+    expect(base).toContain('border: var(--cinder-border-width) solid var(--cinder-border);');
     expect(base).not.toContain('box-shadow');
     expect(css).toMatch(
       /\.cinder-statistic-group\[data-cinder-variant='cards'\]\[data-cinder-edge='shadow'\] > \.cinder-statistic-group__grid > \.cinder-statistic \{ border-color: transparent; box-shadow: var\(--cinder-shadow-sm\); \}/,

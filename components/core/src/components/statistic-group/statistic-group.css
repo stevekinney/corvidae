@@ -220,7 +220,7 @@
   .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='4']
     > .cinder-statistic-group__grid
     > .cinder-statistic:not(:last-child) {
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='2']
@@ -240,7 +240,7 @@
   .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
     > .cinder-statistic-group__grid:has(> :nth-child(3):last-child)
     > .cinder-statistic:not(:last-child) {
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   /* --- Automatic, exactly four: the steps 1, 2, 4 are known, so they draw what `columns={4}`
@@ -252,7 +252,7 @@
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
       > .cinder-statistic-group__grid:has(> :nth-child(4):last-child)
       > .cinder-statistic:not(:last-child) {
-      border-block-end: 1px solid var(--cinder-border-muted);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
       /* @runtime-state */
       --_cinder-statistic-divider-space: calc(
         var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2
@@ -264,7 +264,7 @@
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
       > .cinder-statistic-group__grid:has(> :nth-child(4):last-child)
       > .cinder-statistic:not(:last-child) {
-      border-inline-end: 1px solid var(--cinder-border-muted);
+      border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
 
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
@@ -278,7 +278,7 @@
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
       > .cinder-statistic-group__grid:has(> :nth-child(4):last-child)
       > .cinder-statistic:not(:last-child) {
-      border-inline-end: 1px solid var(--cinder-border-muted);
+      border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
   }
 
@@ -287,7 +287,7 @@
   .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='1']
     > .cinder-statistic-group__grid
     > .cinder-statistic:not(:last-child) {
-    border-block-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     /* @runtime-state */
     --_cinder-statistic-divider-space: calc(
       var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2
@@ -303,7 +303,7 @@
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='4']
       > .cinder-statistic-group__grid
       > .cinder-statistic:not(:last-child) {
-      border-inline-end: 1px solid var(--cinder-border-muted);
+      border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
 
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='3']
@@ -326,7 +326,7 @@
       > .cinder-statistic-group__grid:has(> :nth-child(3):last-child)
       > .cinder-statistic:not(:last-child) {
       border-inline-end: none;
-      border-block-end: 1px solid var(--cinder-border-muted);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
       /* @runtime-state */
       --_cinder-statistic-divider-space: calc(
         var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2
@@ -347,7 +347,7 @@
       > .cinder-statistic-group__grid
       > .cinder-statistic:not(:last-child) {
       border-inline-end: none;
-      border-block-end: 1px solid var(--cinder-border-muted);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
       /* @runtime-state */
       --_cinder-statistic-divider-space: calc(
         var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2
@@ -370,7 +370,7 @@
     > .cinder-statistic {
     padding: var(--cinder-statistic-group-card-padding, var(--cinder-space-4, 1rem));
     background: var(--cinder-surface-raised);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -399,7 +399,7 @@
  */
   .cinder-statistic-group[data-cinder-variant='shared-borders'] {
     --cinder-statistic-group-gap: 1px;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
     background: var(--cinder-border-muted);

@@ -19,7 +19,7 @@
 
   .cinder-menu-bar__trigger {
     appearance: none;
-    border: 1px solid transparent;
+    border: var(--cinder-border-width) solid transparent;
     border-radius: var(--cinder-radius-sm);
     background: transparent;
     color: var(--cinder-text-default);

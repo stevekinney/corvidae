@@ -119,7 +119,7 @@ describe('Input appearance', () => {
     expect(inputCss).toContain(".cinder-input[data-cinder-appearance='filled'],");
     // The edge is still the 1px control border on the base rule, which is the 3:1 boundary.
     expect(ruleBody(inputCss, '.cinder-input')).toContain(
-      'border: 1px solid var(--cinder-control-border);',
+      'border: var(--cinder-border-width) solid var(--cinder-control-border);',
     );
   });
 
@@ -228,7 +228,7 @@ describe('Textarea appearance', () => {
     expect(body).toContain('background: var(--cinder-surface-inset);');
     expect(body).toContain('border-radius: var(--cinder-radius-lg);');
     expect(ruleBody(textareaCss, '.cinder-textarea')).toContain(
-      'border: 1px solid var(--cinder-control-border);',
+      'border: var(--cinder-border-width) solid var(--cinder-control-border);',
     );
   });
 
@@ -314,7 +314,7 @@ describe('Select appearance', () => {
     const height = ruleBody(selectCss, `${densityDefault('cinder-select')}.select-size-medium`);
     expect(height).toContain('min-height: var(--_cinder-painted-height-lg);');
     expect(ruleBody(selectCss, '.cinder-select')).toContain(
-      'border: 1px solid var(--cinder-control-border);',
+      'border: var(--cinder-border-width) solid var(--cinder-control-border);',
     );
   });
 

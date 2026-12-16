@@ -24,7 +24,7 @@
     grid-template-columns: 1fr auto;
     align-items: center;
     min-height: var(--cinder-control-height-md);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     background: var(--cinder-surface-raised);
   }
@@ -51,7 +51,7 @@
   .cinder-date-picker__trigger {
     appearance: none;
     border: 0;
-    border-inline-start: 1px solid var(--cinder-border-muted);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: transparent;
     color: var(--cinder-text-muted);
     block-size: 100%;
@@ -112,7 +112,7 @@
 
   .cinder-date-picker__time-input {
     min-height: var(--cinder-control-height-sm);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     background: var(--cinder-control-background);
     color: var(--cinder-text-default);

@@ -18,7 +18,7 @@
 
     background: var(--cinder-button-background);
     color: var(--cinder-button-foreground);
-    border: 1px solid var(--cinder-button-border);
+    border: var(--cinder-border-width) solid var(--cinder-button-border);
     border-radius: var(--cinder-button-radius);
 
     cursor: pointer;
@@ -110,7 +110,7 @@
  * is disproportionately thick and reads as a chunky ring. Drop to 1px for xs only.
  */
   .cinder-button.button-size-extra-small[data-cinder-loading]::after {
-    border-width: 1px;
+    border-width: var(--cinder-border-width);
   }
 
   @keyframes cinder-button-spin {

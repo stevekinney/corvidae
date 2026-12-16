@@ -85,7 +85,7 @@ describe('Sidebar surface', () => {
     // none, so the two never share an edge.
     expect(selected.has('box-shadow')).toBe(false);
     expect(buttonShadow).toBeUndefined();
-    expect(button).toContain('border: 1px solid var(--cinder-border);');
+    expect(button).toContain('border: var(--cinder-border-width) solid var(--cinder-border);');
     expect(selected.get('border')).toBeUndefined();
     expect(selected.get('border-bottom-color')).toBe('transparent');
   });

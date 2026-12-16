@@ -630,7 +630,9 @@ describe('Combobox loading and load error', () => {
     for (const sibling of ['.cinder-combobox__listbox:not([hidden])', '.cinder-combobox__empty']) {
       const followed = declarationsFor(css, `${selector}:has(~ ${sibling})`);
       expect(followed.get('margin-block-end')).toBe('var(--cinder-space-1)');
-      expect(followed.get('border-block-end')).toBe('1px solid var(--cinder-border-muted)');
+      expect(followed.get('border-block-end')).toBe(
+        'var(--cinder-border-width) solid var(--cinder-border-muted)',
+      );
     }
   });
 

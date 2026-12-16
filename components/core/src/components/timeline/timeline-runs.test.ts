@@ -99,7 +99,7 @@ describe('Timeline run entry (rows 72k and 73f)', () => {
 
   test('a run has a hairline under it except the last row', () => {
     expect(css).toMatch(
-      /\[data-cinder-kind='run'\]\s*\{[^}]*border-block-end: 1px solid var\(--cinder-border-faint\)/,
+      /\[data-cinder-kind='run'\]\s*\{[^}]*border-block-end: var\(--cinder-border-width\) solid var\(--cinder-border-faint\)/,
     );
     expect(css).toMatch(/\[data-cinder-kind='run'\]:last-child\s*\{\s*border-block-end: 0;/);
   });

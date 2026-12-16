@@ -377,7 +377,7 @@ describe('the current state of a button', () => {
 });
 
 // COR-2489: a quiet button that starts a line under text sat 13px inside the text edge (its 12px
-// padding and its 1px transparent border).
+// padding and its var(--cinder-border-width) transparent border).
 describe('Button flush', () => {
   test('marks only a quiet button with a label', () => {
     const marked = (props: Record<string, unknown>) => {
@@ -404,6 +404,6 @@ describe('Button flush', () => {
         `.cinder-button[data-cinder-flush].button-size-${CONTROL_SIZE_NAMES[size]} { margin-inline-start: calc(-1 * (var(--cinder-button-padding-x-${size}) + 1px)); }`,
       );
     }
-    expect(css).toContain('border: 1px solid var(--cinder-button-border);');
+    expect(css).toContain('border: var(--cinder-border-width) solid var(--cinder-button-border);');
   });
 });

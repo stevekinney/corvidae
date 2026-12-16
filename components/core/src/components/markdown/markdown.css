@@ -15,7 +15,7 @@
 
   /* One hairline frames a rendered code block. A host that streams can restyle the open fence. */
   [data-cinder-markdown-node='code-block'] .cinder-code-block {
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-markdown-table {
@@ -37,7 +37,7 @@
   .cinder-markdown-table-frame {
     position: relative;
     min-inline-size: 0;
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
   }

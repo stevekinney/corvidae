@@ -18,7 +18,7 @@
     font-weight: var(--cinder-font-medium);
     color: var(--cinder-text-muted);
     background: transparent;
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-sm);
     cursor: pointer;
     transition:

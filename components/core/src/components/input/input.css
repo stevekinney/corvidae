@@ -72,7 +72,7 @@
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     background: var(--cinder-control-background);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     appearance: none;
     /* A value wider than the field ends in an ellipsis instead of being cut mid-word, so a long
@@ -438,7 +438,7 @@
     position: relative;
     inline-size: 100%;
     background: var(--cinder-surface-raised);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     transition:
       border-color var(--cinder-duration-fast) var(--cinder-ease-standard),

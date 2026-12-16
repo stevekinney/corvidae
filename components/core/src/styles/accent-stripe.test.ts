@@ -99,7 +99,7 @@ describe('no accent stripe remains on the listed components', () => {
     const remaining = stripeRules(runStepTimeline);
     // The dashed compensation connector is a connector drawn on a pseudo-element, not a stripe.
     expect(remaining).toEqual([
-      '.cinder-run-step-timeline__item[data-cinder-compensation]::after { border-inline-start: 1px dashed var(--cinder-border-strong) }',
+      '.cinder-run-step-timeline__item[data-cinder-compensation]::after { border-inline-start: var(--cinder-border-width) dashed var(--cinder-border-strong) }',
     ]);
   });
 

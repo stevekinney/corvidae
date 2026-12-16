@@ -43,7 +43,7 @@
   white-space: normal;
   background: var(--cinder-surface, #fff);
   color: var(--cinder-text-default, #000);
-  border: 1px solid var(--cinder-border, currentColor);
+  border: var(--cinder-border-width) solid var(--cinder-border, currentColor);
   /* Fallback retained deliberately: every custom property in this rule that
      affects the PAINTED BOX carries one (--cinder-space-2, --cinder-space-3,
      --cinder-surface, --cinder-text-default, --cinder-border), because a skip link has to
@@ -243,7 +243,7 @@ svg.cinder-icon-lg {
   width: 1em;
   height: 1em;
   margin-block-start: 0.25em;
-  border: 1px solid var(--cinder-border-control);
+  border: var(--cinder-border-width) solid var(--cinder-border-control);
   border-radius: var(--cinder-radius-sm);
   background: var(--cinder-surface);
   content: '';
@@ -299,7 +299,7 @@ svg.cinder-icon-lg {
 
 .cinder-markdown-content :where(th, td) {
   padding: var(--cinder-space-2);
-  border: 1px solid var(--cinder-border-muted);
+  border: var(--cinder-border-width) solid var(--cinder-border-muted);
   vertical-align: top;
 }
 
