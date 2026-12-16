@@ -158,8 +158,10 @@ describe('TimeField', () => {
 
     const css = await Bun.file(new URL('./time-field.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-time-field__controls > \.cinder-input-field\s*\{[^}]*flex:\s*0 1 12rem;/,
+      /\.cinder-time-field__controls > \.cinder-input-field\s*\{[^}]*flex:\s*1 1 12rem;/,
     );
+    // The zone grows into the same basis, so a wrapped pair stacks at one width.
+    expect(css).toMatch(/\.cinder-time-field__timezone\s*\{[^}]*flex:\s*1 1 12rem;/);
   });
 
   test('keeps hidden serialization and timezone selection on native controls', () => {
