@@ -19,7 +19,9 @@
   ];
 </script>
 
-<div style="max-block-size: 20rem; overflow: auto; border: 1px solid var(--cinder-border);">
+<div
+  style="max-block-size: 20rem; overflow: auto; padding-inline: var(--cinder-space-1); border: var(--cinder-border-width) solid var(--cinder-border);"
+>
   <Form onSubmit={() => {}} novalidate>
     {#each fields as field (field)}
       <FormField label={field} id={`sticky-${field.toLowerCase()}`}>

@@ -53,6 +53,25 @@ describe('Form', () => {
     await pending;
   });
 
+  test('is a single reading column by default, and fills its container when asked', () => {
+    const column = render(Form, { props: { children: content } });
+    expect(column.container.querySelector('form')!.hasAttribute('data-cinder-reading-column')).toBe(
+      true,
+    );
+    column.unmount();
+    const wide = render(Form, { props: { readingColumn: false, children: content } });
+    expect(wide.container.querySelector('form')!.hasAttribute('data-cinder-reading-column')).toBe(
+      false,
+    );
+  });
+
+  test('spaces its children as a column, so stacked fields never touch', async () => {
+    const css = await Bun.file(new URL('./form.css', import.meta.url)).text();
+    const rule = /\.cinder-form\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('display: grid');
+    expect(rule).toContain('gap: var(--cinder-space-4)');
+  });
+
   test('preserves native submission when no handler is provided', () => {
     const { container } = render(Form, { props: { children: content } });
     const event = new Event('submit', { bubbles: true, cancelable: true });

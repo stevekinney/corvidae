@@ -54,7 +54,8 @@ describe('FormActions', () => {
     const many = render(FormActions, { props: { unsavedChanges: 2, summary, end: buttons } });
     const text = many.container.querySelector('.cinder-form-actions__summary')?.textContent ?? '';
     expect(text.replace(/\s+/g, ' ').trim()).toBe(
-      '2 unsaved changes, Saving raises the policy revision.',
+      // A full stop, not a comma: the summary is its own sentence and starts with a capital.
+      '2 unsaved changes. Saving raises the policy revision.',
     );
     cleanup();
     const one = render(FormActions, { props: { unsavedChanges: 1, end: buttons } });
@@ -115,6 +116,37 @@ describe('FormActions', () => {
     cleanup();
     const sticky = render(FormActions, { props: { sticky: true, end: buttons } });
     expect(bar(sticky.container).hasAttribute('data-cinder-sticky')).toBe(true);
+  });
+
+  test('a sticky bar reserves its height as scroll padding on its scroller, and gives it back', () => {
+    const scroller = document.createElement('div');
+    scroller.style.overflowY = 'auto';
+    scroller.style.setProperty('scroll-padding-block-end', '3px');
+    document.body.append(scroller);
+    const restoreRect = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      () => ({ height: 64, top: 0, bottom: 64 }) as DOMRect,
+    );
+    try {
+      const { unmount } = render(FormActions, {
+        props: { sticky: true, end: buttons },
+        target: scroller,
+      });
+      expect(scroller.style.getPropertyValue('scroll-padding-block-end')).toBe('64px');
+      unmount();
+      expect(scroller.style.getPropertyValue('scroll-padding-block-end')).toBe('3px');
+    } finally {
+      restoreRect();
+    }
+  });
+
+  test('a bar that is not sticky leaves its scroller alone', () => {
+    const scroller = document.createElement('div');
+    scroller.style.overflowY = 'auto';
+    document.body.append(scroller);
+    render(FormActions, { props: { end: buttons }, target: scroller });
+    expect(scroller.style.getPropertyValue('scroll-padding-block-end')).toBe('');
   });
 
   test('a sticky bar publishes its height for the toast region while it is mounted', () => {

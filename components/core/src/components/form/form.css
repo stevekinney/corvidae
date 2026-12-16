@@ -1,10 +1,20 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 
 @layer cinder.components {
+  /* A form lays its direct children out as one column, so a field never touches the field or
+     button above it. This is the gap between unrelated things, and it is always larger than the
+     gap between a label and its own control (FormField's own gap). */
   .cinder-form {
+    display: grid;
+    gap: var(--cinder-space-4);
     inline-size: 100%;
   }
-  /* A single reading column (row 68a: up to 720px, drawn at 640). */
+  /* A bare button keeps its own width instead of stretching across the column. */
+  .cinder-form > :where(.cinder-button, .cinder-button-group) {
+    justify-self: start;
+  }
+  /* A single reading column (row 68a: up to 720px, drawn at 640). It is the default, because a
+     name or a date never needs a 1200px line; `readingColumn={false}` removes the attribute. */
   .cinder-form[data-cinder-reading-column] {
     max-inline-size: var(--cinder-form-reading-column-width, 45rem);
   }

@@ -33,6 +33,14 @@ describe('Form focuses the first problem on submit (rows 68a, 42l)', () => {
     expect(button.disabled).toBe(false);
   });
 
+  test('a failed submit says how many fields have a problem, in a live region', async () => {
+    const { container } = render(Harness);
+    const region = requiredInstance(container.querySelector('form [role="status"]'), HTMLElement);
+    expect(region.textContent?.trim()).toBe('');
+    await fireEvent.submit(requiredInstance(container.querySelector('form'), HTMLFormElement));
+    await waitFor(() => expect(region.textContent?.trim()).toBe('2 problems to fix'));
+  });
+
   test('a disabled field is skipped, so the next problem takes focus', async () => {
     const { container } = render(Harness, { props: { nameDisabled: true } });
     await fireEvent.submit(requiredInstance(container.querySelector('form'), HTMLFormElement));
