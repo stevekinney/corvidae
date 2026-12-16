@@ -439,7 +439,7 @@ describe('the states', () => {
     expect(view.getByRole('search', { name: CHECKS_COPY.filtersLabel })).not.toBeNull();
     expect(
       view.getByRole('button', {
-        name: `Remove filter: ${CHECKS_COPY.facets.outcome}: Couldn't check`,
+        name: `Remove filter: ${CHECKS_COPY.facets.outcome}: Couldn’t check`,
       }),
     ).not.toBeNull();
 

@@ -111,7 +111,7 @@ describe('the outcome of a result', () => {
     expect(CHECK_OUTCOMES.map((outcome) => CHECK_OUTCOME_WORDS[outcome])).toEqual([
       'Check met',
       'Check not met',
-      "Couldn't check",
+      'Couldn’t check',
       'Unavailable',
       'Canceled',
       'No verdict',
