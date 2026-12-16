@@ -201,6 +201,19 @@
           line: parseProblem.line,
         };
       }
+      // A document that parses but has a line the caller marked is not "Valid JSON": the status
+      // names the first marked line, in the danger tone, and takes the caret to it.
+      const firstDiagnostic = diagnostics?.[0];
+      if (firstDiagnostic) {
+        return {
+          tone: 'danger',
+          text:
+            invalidStatusLabel ??
+            statusLabel ??
+            `Line ${firstDiagnostic.line}: ${firstDiagnostic.message}`,
+          line: firstDiagnostic.line,
+        };
+      }
       if (!validFeedbackVisible || consumerMarksInvalid) return undefined;
       return { tone: 'success', text: statusLabel ?? 'Valid JSON' };
     },
