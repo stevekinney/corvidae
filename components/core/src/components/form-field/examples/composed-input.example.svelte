@@ -18,11 +18,13 @@
   where "username-description" comes from the Input's own description prop
   and "username-error" comes from the FormField's context.errorId.
 -->
-<FormField id="username" label="Username" error="Username is already taken." required>
-  <Input
-    id="username"
-    bind:value={username}
-    description="Letters, numbers, and underscores only."
-    placeholder="cool_username"
-  />
-</FormField>
+<div style="max-inline-size: 30rem;">
+  <FormField id="username" label="Username" error="Username is already taken." required>
+    <Input
+      id="username"
+      bind:value={username}
+      description="Letters, numbers, and underscores only."
+      placeholder="cool_username"
+    />
+  </FormField>
+</div>

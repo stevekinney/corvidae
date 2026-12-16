@@ -660,7 +660,7 @@
     {:else if !readonly}
       <div class="cinder-jse-advanced-row">
         <Button
-          variant="ghost"
+          variant="secondary"
           size="xs"
           onclick={() => patch({ $ref: '' }, { label: 'add $ref' })}
         >

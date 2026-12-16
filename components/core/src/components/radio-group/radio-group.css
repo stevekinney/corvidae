@@ -18,8 +18,9 @@
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-1);
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-medium);
+    /* The question, so it is never smaller or lighter than its answers (sm regular). */
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
     padding: 0;
     margin: 0 0 var(--cinder-space-1) 0;
@@ -244,6 +245,8 @@
   .cinder-radio-row__label,
   .cinder-radio-row__label.cinder-form-field__label {
     font-size: var(--cinder-text-sm);
+    /* Regular weight, so the group's legend (semibold) always outranks the options it asks about. */
+    font-weight: var(--cinder-font-normal);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     cursor: pointer;

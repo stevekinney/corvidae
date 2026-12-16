@@ -89,6 +89,12 @@ describe('PhoneInput rendering', () => {
     expect(container.querySelectorAll('.cinder-select-field__chevron')).toHaveLength(1);
   });
 
+  test('the field is capped in width and the country column has a stable floor', () => {
+    const styles = readFileSync(new URL('./phone-input.css', import.meta.url), 'utf8');
+    expect(styles).toMatch(/:where\(\.cinder-phone-input-field\) \{\s*max-inline-size: 24rem;/);
+    expect(styles).toContain('grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr);');
+  });
+
   test('country defaults to US', () => {
     const { container } = render(PhoneInput, { props: { id: 'p', label: 'Phone' } });
     expect(countrySelect(container).value).toBe('US');

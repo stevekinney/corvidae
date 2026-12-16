@@ -13,6 +13,12 @@
     inline-size: 100%;
   }
 
+  /* A phone number is short: cap the field at about 24 characters instead of the full form width.
+     :where() keeps the specificity at zero so a consumer class can widen it. */
+  :where(.cinder-phone-input-field) {
+    max-inline-size: 24rem;
+  }
+
   .cinder-phone-input-field__label {
     display: inline-flex;
     align-items: center;
@@ -33,7 +39,9 @@
      keeps both on one line instead of stacking them. */
   .cinder-phone-input {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    /* The country column never narrows below 6.5rem, wide enough for "GB +44", so the divider and
+       the number sit at one x position whichever country a stacked field has chosen. */
+    grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr);
     align-items: stretch;
   }
 

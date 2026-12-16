@@ -53,7 +53,7 @@
       case 'valid':
         return `Valid (${editorState.activeDraft})`;
       case 'invalid':
-        return `Invalid${editorState.validationResult.errors.length > 0 ? ` — ${editorState.validationResult.errors.length} errors` : ''}`;
+        return `Invalid${editorState.validationResult.errors.length > 0 ? ` — ${editorState.validationResult.errors.length} ${editorState.validationResult.errors.length === 1 ? 'error' : 'errors'}` : ''}`;
       case 'pending':
         return 'Validating…';
     }
@@ -171,6 +171,17 @@
         >Compile warning</Badge
       >
     {/if}
+    {#if localValidationErrorCount === 0 && editorState.validationStatus === 'invalid' && editorState.validationResult.errors.length > 0}
+      <!-- The count alone never says what is wrong or where: each message is listed with its path. -->
+      <ul class="cinder-jse-toolbar__errors">
+        {#each editorState.validationResult.errors as validationError, errorIndex (errorIndex)}
+          <li>
+            <code>{validationError.path || '(root)'}</code>
+            {validationError.message}
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </div>
 
   <div
@@ -200,7 +211,7 @@
     </Button>
     <CopyButton value={editorState.copyValue} label="Copy JSON" />
     <Button
-      variant="secondary"
+      variant="ghost"
       size="sm"
       iconOnly
       label="Revert"

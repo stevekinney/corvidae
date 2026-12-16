@@ -505,7 +505,7 @@
               </span>
               <span class="cinder-jse-property-row__menu">
                 <Dropdown id={`${idPrefix}-${key}-actions`} placement="bottom-end">
-                  <Dropdown.Trigger caretVisible={false} variant="ghost" size="xs">
+                  <Dropdown.Trigger caretVisible={false} variant="ghost" size="sm">
                     <Ellipsis aria-hidden="true" size={16} />
                     <span class="cinder-sr-only">{`Actions for ${key}`}</span>
                   </Dropdown.Trigger>

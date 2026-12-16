@@ -32,3 +32,27 @@ test('policy details button has a 44px hit-area pseudo-element', async () => {
     /\.cinder-policy-lock__explanation::after\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/s,
   );
 });
+
+test('joins the reason and source with a full stop whatever the reason ends with', () => {
+  const descriptionOf = (reason: string) => {
+    const { container, unmount } = render(PolicyLock, {
+      props: { id: 'lock-join', reason, source: 'Security policy' },
+    });
+    const text = container.querySelector('#lock-join-description')?.textContent;
+    unmount();
+    return text;
+  };
+  expect(descriptionOf('Managed by your organization')).toBe(
+    'Managed by your organization. Source: Security policy.',
+  );
+  expect(descriptionOf('Managed by your organization.')).toBe(
+    'Managed by your organization. Source: Security policy.',
+  );
+});
+
+test('the icon button has a 24px box of its own', async () => {
+  const css = await Bun.file(new URL('./policy-lock.css', import.meta.url)).text();
+  expect(css).toMatch(
+    /\.cinder-policy-lock__explanation\s*\{[^}]*min-inline-size:\s*1\.5rem;[^}]*min-block-size:\s*1\.5rem;/s,
+  );
+});

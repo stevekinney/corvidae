@@ -396,3 +396,20 @@ describe('FormSection with no children', () => {
     expect(container.querySelector('.cinder-form-section__grid')).toBeNull();
   });
 });
+
+describe('FormSection heading spacing', () => {
+  test('a heading that leads straight into the fields gets the same gap a description does', () => {
+    expect(formSectionStyles).toMatch(
+      /\.cinder-form-section__heading:has\(\+ \.cinder-form-section__grid\)[^{]*\{\s*margin-block-end: var\(--cinder-space-3\);/,
+    );
+  });
+
+  test('the responsive grid example no longer shows a resize grip or a dashed frame', () => {
+    const example = readFileSync(
+      new URL('./examples/responsive-grid.example.svelte', import.meta.url),
+      'utf8',
+    );
+    expect(example).not.toContain('resize:');
+    expect(example).not.toContain('dashed');
+  });
+});
