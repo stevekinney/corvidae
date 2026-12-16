@@ -15,16 +15,6 @@
     gap: var(--cinder-space-2);
   }
 
-  /* A Toolbar is a size container on its inline axis, which gives it no intrinsic width. As an
-   * auto-sized item of the wrapping bar it collapsed to zero width, so every button wrapped onto its
-   * own line and the bar grew four buttons tall. The formatting row needs its content's width, so
-   * it is not a container here: it sits beside the mode control and, when the pair does not fit,
-   * the bar wraps it beneath. Its container query only stretches and wraps the row, which the bar
-   * already does. */
-  .cinder-markdown-field__bar > .cinder-markdown-field__toolbar {
-    container-type: normal;
-  }
-
   .cinder-markdown-field__textarea {
     inline-size: 100%;
     resize: vertical;
