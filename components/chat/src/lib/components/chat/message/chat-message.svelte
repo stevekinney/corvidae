@@ -2201,7 +2201,10 @@
     width: 100%;
     padding: var(--cinder-space-2);
     font-family: inherit;
-    font-size: var(--_cinder-chat-text-base, var(--cinder-text-base));
+    font-size: max(
+      var(--_cinder-chat-text-base, var(--cinder-text-base)),
+      var(--_cinder-field-text-floor)
+    );
     line-height: 1.6;
     color: var(--cinder-text-default);
     background: var(--cinder-control-background);

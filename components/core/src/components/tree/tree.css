@@ -45,6 +45,7 @@
     background: var(--cinder-control-background);
     color: var(--cinder-text-default);
     font: inherit;
+    font-size: max(1em, var(--_cinder-field-text-floor));
   }
 
   .cinder-tree__filter-input:focus-visible {
@@ -341,6 +342,7 @@
     background: var(--cinder-control-background);
     color: var(--cinder-text-default);
     font: inherit;
+    font-size: max(1em, var(--_cinder-field-text-floor));
   }
 
   .cinder-tree-item__rename-input:focus-visible {

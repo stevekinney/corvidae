@@ -134,6 +134,12 @@
   --_cinder-painted-height-sm: 1.75rem;
   --_cinder-painted-height-md: 2rem;
   --_cinder-painted-height-lg: 2.5rem;
+  /* The least a text-entry control types at. A fine pointer sets no floor; a coarse pointer sets
+     16px (the `(pointer: coarse)` block below), because iOS Safari zooms the page when a field
+     under 16px takes focus. Every field reads it as
+     `font-size: max(<its size>, var(--_cinder-field-text-floor))`, so its desktop size is
+     unchanged and a new field gets the floor by reading one property. */
+  --_cinder-field-text-floor: 0px;
   --_cinder-focus-ring-shadow:
     0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
     0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
@@ -234,6 +240,7 @@
     --cinder-control-height-md: var(--cinder-touch-target-min);
     --cinder-control-height-lg: var(--cinder-touch-target-min);
     --cinder-list-row-min-height: var(--cinder-touch-target-min);
+    --_cinder-field-text-floor: 1rem;
   }
 
   /* A comfortable page reads at 16px on a touch screen, and its controls keep the 44px touch

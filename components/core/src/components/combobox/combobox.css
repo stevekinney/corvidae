@@ -33,7 +33,7 @@
     padding-block: var(--cinder-space-1);
     /* 40px at the end clears the shared chevron (18px, 12px in from the end), as Select's does. */
     padding-inline: var(--cinder-space-3) var(--cinder-space-10);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     font-family: inherit;
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);

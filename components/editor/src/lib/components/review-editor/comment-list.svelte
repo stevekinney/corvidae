@@ -248,7 +248,7 @@
     min-height: 4rem;
     padding: var(--cinder-space-2);
     font-family: inherit;
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     background: var(--cinder-control-background);

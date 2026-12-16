@@ -131,7 +131,7 @@
   .cinder-multi-select__summary {
     flex: 1 1 auto;
     min-width: 0;
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
   }
 
   /* Laid out in the control's cell, one 4px icon gap before the chevron. A fine pointer hits its
@@ -208,7 +208,7 @@
 
   .cinder-multi-select__filter {
     min-height: var(--cinder-control-height-sm);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
   }
 
   .cinder-multi-select__listbox {

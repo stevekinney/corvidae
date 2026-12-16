@@ -22,6 +22,7 @@
     border: 1px solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-sm);
     cursor: text;
+    font-size: max(1em, var(--_cinder-field-text-floor));
   }
   .cinder-shortcut-field--disabled .cinder-shortcut-field__control {
     background: var(--cinder-surface-inset);

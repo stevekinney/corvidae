@@ -348,6 +348,7 @@
     box-shadow: none;
     background: var(--cinder-control-background);
     font: inherit;
+    font-size: max(1em, var(--_cinder-field-text-floor));
     color: inherit;
     padding-block: var(--cinder-space-2);
     padding-inline: var(--cinder-space-3);

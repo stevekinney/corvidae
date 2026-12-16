@@ -116,6 +116,7 @@
     background: transparent;
     color: var(--cinder-text-default);
     font: inherit;
+    font-size: max(1em, var(--_cinder-field-text-floor));
   }
 
   .cinder-grouped-list__add-input::placeholder {

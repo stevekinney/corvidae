@@ -52,7 +52,7 @@
     /* 40px at the end clears Cinder's chevron (18px, 12px in from the end) in every appearance. */
     padding-inline: var(--cinder-space-3) var(--cinder-space-10);
 
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
 
@@ -365,7 +365,7 @@
     min-height: var(--_cinder-painted-height-sm);
     padding-block: var(--cinder-space-0-5);
     font-family: inherit;
-    font-size: inherit;
+    font-size: max(1em, var(--_cinder-field-text-floor));
     font-weight: inherit;
   }
 

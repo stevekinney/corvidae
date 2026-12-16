@@ -62,7 +62,7 @@
        two boxes of matched height, border, and radius, but mismatched
        type, still don't read as a pair. */
     font-family: inherit;
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     background: var(--cinder-surface-raised);

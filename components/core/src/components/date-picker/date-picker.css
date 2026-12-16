@@ -39,7 +39,7 @@
     border: 0;
     background: transparent;
     color: var(--cinder-text-default);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     padding: var(--cinder-space-1-5) var(--cinder-space-2);
   }
 
@@ -101,6 +101,7 @@
     background: var(--cinder-control-background);
     color: var(--cinder-text-default);
     padding: var(--cinder-space-1) var(--cinder-space-2);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
   }
 
   .cinder-date-picker__description {

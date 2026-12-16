@@ -92,7 +92,7 @@
     padding-inline: var(--cinder-space-3)
       calc(var(--cinder-space-3) + 1.125rem + var(--cinder-space-1-5));
     color: var(--cinder-text-default);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
     line-height: 1;
     white-space: nowrap;
     pointer-events: none;
