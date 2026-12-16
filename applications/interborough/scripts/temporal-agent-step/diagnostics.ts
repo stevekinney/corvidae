@@ -10,6 +10,12 @@ const localShardInitialization =
 const lostShardDuringShutdown =
   /^time=\S+ level=ERROR msg="Queue reader unable to retrieve tasks" .* error="shard status unknown"$/m;
 
+// The development server logs this when an RPC's stream closes as its handler returns: the metrics
+// interceptor finds the context still open, then cannot attach its trailer. The handler's own
+// result is unaffected. No SDK process writes this log format.
+const abandonedMetricsTrailer =
+  /^time=\S+ level=ERROR msg="unable to add metrics baggage to gRPC trailer" error="rpc error: code = Internal desc = transport: SendHeader called multiple times"$/gm;
+
 /** Recognize the pinned Temporal tooling diagnostics at their expected phases. */
 export function temporalDiagnostics(stderr: string) {
   const startupParts = stderr.split(developmentServerReady);
@@ -19,7 +25,10 @@ export function temporalDiagnostics(stderr: string) {
   const [worker, teardown] = runtimeParts;
   return {
     startup: startup?.replace(generatedClusterId, '').replace(localShardInitialization, '').trim(),
-    worker: worker?.replace(temporalBundlerDeprecation, '').trim(),
+    worker: worker
+      ?.replace(temporalBundlerDeprecation, '')
+      .replace(abandonedMetricsTrailer, '')
+      .trim(),
     teardown: teardown?.replace(lostShardDuringShutdown, '').trim(),
   };
 }
