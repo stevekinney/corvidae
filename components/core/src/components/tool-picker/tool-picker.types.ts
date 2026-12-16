@@ -23,6 +23,11 @@ export type ToolPickerItem = {
    */
   meta?: string;
   /**
+   * How the `meta` word reads. `'danger'` draws it in the danger colour at a heavier weight, so the
+   * one risk that needs care does not look like the rest. Anything else draws it plain.
+   */
+  metaTone?: 'danger';
+  /**
    * Text in the trailing column at the row's edge, such as the level the tool starts at ("Never
    * (default)"). It is read-only: changing it happens wherever the chosen tools are listed.
    */
@@ -117,6 +122,17 @@ export type ToolPickerProps = {
    * @default "No risk word"
    */
   emptyMetaLabel?: string;
+  /**
+   * A visible heading over the first trailing column ("Risk"), so a bare word such as "Reads" says
+   * what it describes. Screen readers hear it before each value. Hidden on a narrow dialog, where
+   * the two trailing facts move under the name.
+   */
+  metaHeading?: string;
+  /**
+   * A visible heading over the last trailing column ("Approval"), so "Never (default)" cannot be
+   * read as "never run". Screen readers hear it before each value.
+   */
+  detailHeading?: string;
   /**
    * The line shown when there is nothing at all to choose from (no search involved).
    * @default "No tools to choose from."

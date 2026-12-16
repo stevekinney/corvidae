@@ -12,7 +12,9 @@
    * scrolls inside the dialog under sticky group headers.
    * ======================================== */
 
-  .cinder-modal.cinder-tool-picker {
+  /* The centred dialog's width. A docked sheet keeps Modal's full-width rule: capping it at 90vw
+     left a strip of page beside the sheet on a phone. */
+  .cinder-modal.cinder-tool-picker:not([data-cinder-sheet='docked']) {
     max-width: min(90vw, 39.25rem);
   }
 
@@ -218,11 +220,38 @@
   .cinder-tool-picker__meta,
   .cinder-tool-picker__detail {
     font-size: var(--cinder-text-xs);
+    /* The row is a label, which bolds its descendants; the supporting words read at regular
+       weight so only the tool's name stands out. */
+    font-weight: var(--cinder-font-normal);
     color: var(--cinder-text-muted);
   }
 
   .cinder-tool-picker__meta {
     inline-size: 5.5rem;
+  }
+
+  /* The one risk that needs care is not drawn like the rest. */
+  .cinder-tool-picker__meta[data-cinder-tone='danger'] {
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-status-danger-text);
+  }
+
+  /* The visible column names sit over the rows' trailing columns on the same grid. */
+  .cinder-tool-picker__columns {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr) auto auto;
+    column-gap: var(--cinder-space-3);
+    padding: var(--cinder-space-1) var(--cinder-space-4);
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-tool-picker__columns > .cinder-tool-picker__meta {
+    grid-column: 3;
+  }
+
+  .cinder-tool-picker__columns > .cinder-tool-picker__detail {
+    grid-column: 4;
   }
 
   .cinder-tool-picker__detail {
@@ -232,6 +261,10 @@
 
   /* On a narrow dialog the two trailing facts share a line under the name. */
   @container (max-width: 30rem) {
+    .cinder-tool-picker__columns {
+      display: none;
+    }
+
     .cinder-tool-picker__row {
       grid-template-columns: 1rem minmax(0, 1fr) auto;
       row-gap: var(--cinder-space-1);

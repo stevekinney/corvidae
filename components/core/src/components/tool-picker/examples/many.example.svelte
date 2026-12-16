@@ -24,6 +24,7 @@
       description: `Does one thing in ${name}`,
       group: name,
       meta: index % 5 === 0 ? 'Dangerous' : index % 2 === 0 ? 'Changes things' : 'Reads',
+      metaTone: index % 5 === 0 ? 'danger' : undefined,
       detail: index % 5 === 0 ? 'Always (default)' : 'On changes (default)',
     })),
   );
@@ -36,4 +37,4 @@
   <p style="margin: 0;">{selected.length} chosen.</p>
 </div>
 
-<ToolPicker bind:open bind:selected {items} />
+<ToolPicker bind:open bind:selected {items} metaHeading="Risk" detailHeading="Asks first" />
