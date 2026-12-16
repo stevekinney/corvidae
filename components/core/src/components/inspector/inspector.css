@@ -53,6 +53,14 @@
     }
   }
 
+  /* While one row is being edited the other rows' chevrons step aside (kept in layout, so nothing
+     moves), so the open editor is the only row that still asks to be used. */
+  .cinder-inspector__group:has(> [data-cinder-editing])
+    > .cinder-inspector-row:not([data-cinder-editing])
+    .cinder-inspector-row__chevron {
+    visibility: hidden;
+  }
+
   @media (forced-colors: active) {
     .cinder-inspector__group {
       border: 1px solid CanvasText;

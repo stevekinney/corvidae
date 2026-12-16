@@ -60,3 +60,12 @@ describe('Inspector', () => {
     expect(css).toMatch(/__group \{[^}]*overflow: hidden/);
   });
 });
+
+describe('Inspector while a row is being edited', () => {
+  test("the other rows' chevrons step aside but keep their room", () => {
+    const css = readFileSync(new URL('./inspector.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-inspector__group:has\(> \[data-cinder-editing\]\)[^{]*\.cinder-inspector-row__chevron \{[^}]*visibility: hidden/,
+    );
+  });
+});

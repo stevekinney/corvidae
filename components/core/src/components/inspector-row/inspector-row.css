@@ -217,8 +217,14 @@
   .cinder-inspector-row__field {
     flex: 1 1 auto;
     min-inline-size: 0;
-    min-block-size: 2rem;
+    /* A fixed height, 8px short of the row's 44px, so opening the editor never makes the row taller
+       and never moves the rows beneath it. */
+    box-sizing: border-box;
+    block-size: 2rem;
     margin-block: var(--cinder-space-1);
+    /* The field's own edge and padding sit outside the text of the value it replaces, so it is
+       pulled back by their width and the edited text starts where the read text did. */
+    margin-inline-start: calc(-1 * (var(--cinder-space-2) + var(--cinder-border-width)));
     margin-inline-end: var(--cinder-space-2);
     padding: var(--cinder-space-1) var(--cinder-space-2);
     font: inherit;
@@ -237,6 +243,7 @@
     flex: 1 1 auto;
     min-inline-size: 0;
     margin-block: var(--cinder-space-1);
+    margin-inline-start: calc(-1 * (var(--cinder-space-2) + var(--cinder-border-width)));
     margin-inline-end: var(--cinder-space-2);
   }
 
@@ -296,6 +303,13 @@
     .cinder-inspector-row__chevron {
       align-self: stretch;
       padding-block: var(--cinder-space-1) var(--cinder-space-2-5);
+    }
+
+    /* The stacked value line is 38px (4 above, 24 of text, 10 below), so the editor's 32px field
+       takes 2 above and 4 below and the row is the same height open and closed. */
+    .cinder-inspector-row__field,
+    .cinder-inspector-row__select {
+      margin-block: var(--cinder-space-0-5) var(--cinder-space-1);
     }
 
     /* Stacked under the label, the value is on a line of its own and needs no offset. */
