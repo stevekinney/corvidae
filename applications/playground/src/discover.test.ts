@@ -112,17 +112,17 @@ describe('discoverExamples', () => {
 
   it('returns standalone examples for navigation-item', async () => {
     const examples = await discoverExamples('navigation-item');
-    expect(examples).toEqual(['horizontal', 'vertical']);
+    expect(examples).toEqual(['horizontal', 'states', 'vertical']);
   });
 
   it('returns a standalone example for label', async () => {
     const examples = await discoverExamples('label');
-    expect(examples).toEqual(['basic']);
+    expect(examples).toEqual(['basic', 'with-controls']);
   });
 
   it('returns standalone examples for date-picker', async () => {
     const examples = await discoverExamples('date-picker');
-    expect(examples).toEqual(['basic', 'date-time']);
+    expect(examples).toEqual(['basic', 'date-time', 'states']);
   });
 
   it('returns names without the .example.svelte extension', async () => {
@@ -214,7 +214,7 @@ describe('discoverAll', () => {
   it('includes date-picker component metadata', async () => {
     const results = await discoverAll();
     const datePickerEntry = results.find((entry) => entry.name === 'date-picker');
-    expect(datePickerEntry?.exampleCount).toBe(2);
+    expect(datePickerEntry?.exampleCount).toBe(3);
   });
 });
 

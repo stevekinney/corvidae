@@ -335,7 +335,7 @@ async function loadNativeComponent(
     componentName,
     documentation,
     examples,
-    exampleOwner: exampleOwner === componentName ? undefined : exampleOwner,
+    ...(exampleOwner === componentName ? {} : { exampleOwner }),
     sidebarComponents,
     stylesheets: componentStylesheetUrls,
     head: documentHead(

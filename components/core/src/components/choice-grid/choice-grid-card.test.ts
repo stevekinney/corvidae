@@ -103,7 +103,7 @@ describe('ChoiceGrid card variant (row 33e)', () => {
     // No rule gives an unselected card the quiet hairline: it keeps the base control edge.
     expect(itemCss).not.toMatch(/data-cinder-variant='card'\][^{}]*:not\(:focus-visible\) \{/);
     expect(itemCss).toMatch(
-      /\.cinder-choice-grid-item\[data-cinder-variant='card'\] \{[^}]*border-width: 1px;/,
+      /\.cinder-choice-grid-item\[data-cinder-variant='card'\] \{[^}]*border-width: var\(--cinder-border-width\);/,
     );
     expect(itemCss).toMatch(
       /\.cinder-choice-grid-item \{[^}]*border: 2px solid var\(--cinder-border-control\);/,

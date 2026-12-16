@@ -880,6 +880,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       value: { optional: false, type_kind: 'TSUnionType', default: REQUIRED },
       status: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       statusLabel: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      caveatTone: { optional: true, type_kind: 'TSUnionType', default: L('warning') },
       class: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
     },
     snippets: {

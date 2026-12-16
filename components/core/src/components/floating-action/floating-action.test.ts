@@ -397,7 +397,7 @@ describe('FloatingAction — edge and touch size', () => {
 
   test('the small size grows to the touch minimum on a coarse pointer', () => {
     expect(css).toMatch(
-      /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-floating-action\[data-cinder-size='sm'\]\s*\{\s*block-size:\s*var\(--cinder-touch-target-min\)/,
+      /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-floating-action\[data-cinder-size='sm'\]\s*\{\s*min-block-size:\s*var\(--cinder-touch-target-min\)/,
     );
     expect(css).toMatch(
       /@media \(any-pointer: coarse\)[\s\S]*\[data-cinder-shape='filled'\]\s*\{\s*inline-size:\s*var\(--cinder-touch-target-min\)/,

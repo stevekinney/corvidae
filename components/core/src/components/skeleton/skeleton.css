@@ -375,7 +375,7 @@
   .cinder-skeleton-lines > .cinder-skeleton-heading {
     height: 1.25em;
     width: 40%;
-    font-size: var(--cinder-text-sm);
+    font-size: var(--cinder-text-base);
     margin-block: calc((1lh - 1.25em) / 2);
   }
 

@@ -23,17 +23,22 @@
     rendererFailed: () => undefined,
   };
 
-  let state = $state<TerminalState>('connecting');
+  let terminalState = $state<TerminalState>('connecting');
   let grid = $state('Measuring…');
 
   function handleGeometryChange(geometry: TerminalGeometry): void {
     // Create or resize the process with the grid the engine measured, never an estimate.
     grid = `${geometry.columns} columns by ${geometry.rows} rows`;
-    state = 'writable';
+    terminalState = 'writable';
   }
 </script>
 
 <p>{grid}</p>
 <div style="height: 24rem;">
-  <Terminal title="Build shell" {state} {controller} onGeometryChange={handleGeometryChange} />
+  <Terminal
+    title="Build shell"
+    state={terminalState}
+    {controller}
+    onGeometryChange={handleGeometryChange}
+  />
 </div>

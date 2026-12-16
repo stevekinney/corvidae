@@ -63,10 +63,10 @@ describe('Kbd text floor', () => {
     const css = source.replace(/\s+/g, ' ');
     expect(css).toMatch(/\.cinder-kbd \{[^}]*font-size: var\(--cinder-text-xs\);/);
     expect(css).toMatch(
-      /\.cinder-kbd\[data-cinder-size='sm'\] \{[^}]*height: 1\.25rem;[^}]*font-size: var\(--cinder-text-xs\);/,
+      /\.cinder-kbd\[data-cinder-size='sm'\] \{[^}]*min-block-size: 1\.25rem;[^}]*font-size: var\(--cinder-text-xs\);/,
     );
     expect(css).toMatch(
-      /\.cinder-kbd\[data-cinder-size='md'\] \{[^}]*height: 1\.5rem;[^}]*font-size: var\(--cinder-text-xs\);/,
+      /\.cinder-kbd\[data-cinder-size='md'\] \{[^}]*min-block-size: 1\.5rem;[^}]*font-size: var\(--cinder-text-xs\);/,
     );
     // The chip inside a Button keeps the quiet 2xs type.
     expect(css).toMatch(

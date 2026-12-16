@@ -16,14 +16,16 @@ Option group headings follow Cinder’s [group label pattern](../../../documenta
   ];
 </script>
 
-<Combobox
-  id="combobox-disabled"
-  label="Plan"
-  placeholder="Locked plan selection"
-  {options}
-  value="pro"
-  disabled
-/>
+<div style="max-inline-size: 24rem;">
+  <Combobox
+    id="combobox-disabled"
+    label="Plan"
+    placeholder="Locked plan selection"
+    {options}
+    value="pro"
+    disabled
+  />
+</div>
 ```
 
 ## Grouped options

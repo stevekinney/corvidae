@@ -94,22 +94,7 @@ export type AllowlistEntry = {
  * Be conservative: only allowlist controls that GENUINELY cannot use a Cinder
  * primitive.
  */
-const ALLOWLIST: AllowlistEntry[] = [
-  {
-    relativePath: 'popover/transformed-ancestor.example.svelte',
-    tagName: 'button',
-    occurrenceIndex: 0,
-    reason:
-      'This fixture tests low-level `triggerRef` anchoring with bind:this={triggerElement}. The Popover component needs a raw HTMLButtonElement reference — the example intentionally exercises the ref path rather than the trigger-slot path, so a raw <button> is the correct primitive here.',
-  },
-  {
-    relativePath: 'command-palette/search-recent-actions.example.svelte',
-    tagName: 'button',
-    occurrenceIndex: 0,
-    reason:
-      'CommandPalette requires a triggerRef (HTMLElement) for focus-return. The trigger button uses bind:this to capture the element reference for that purpose. It also applies heavy inline styles that exist to demo the styled-keyboard-shortcut pattern; until the example is rewritten with a styled Cinder Button, the raw element is intentional.',
-  },
-];
+const ALLOWLIST: AllowlistEntry[] = [];
 
 // ── Comment/String Stripping ───────────────────────────────────────────────────
 
