@@ -57,8 +57,18 @@
     min-inline-size: 0;
   }
 
+  /* On a narrow rule the name takes the whole row and the move and remove buttons sit beneath it,
+     so a name like "Security review for sensitive paths" is read whole, never cut beside three
+     buttons. A name longer than even the full row ends in an ellipsis (and its title). */
+  @container cinder-invocation-rule-builder-rule (max-inline-size: 28rem) {
+    .cinder-invocation-rule-builder__rule-label-field {
+      flex-basis: 100%;
+    }
+  }
+
   .cinder-invocation-rule-builder__rule-label-input {
     inline-size: 100%;
+    text-overflow: ellipsis;
     min-block-size: var(--cinder-control-height-sm, 1.75rem);
     padding-inline: var(--cinder-space-2);
     border: var(--cinder-border-width) solid var(--cinder-control-border);
@@ -179,11 +189,19 @@
     min-block-size: 1.5rem;
   }
 
-  /* A yes-or-no value has one comparison, so the operator column says it in plain text. */
+  /* A yes-or-no value has one comparison, so the operator column says it, in the field's own
+     height and on the inset surface of a read-only field, so the row lines up with the rows of
+     selects around it and "is" does not float as loose text between them. */
   .cinder-invocation-rule-builder__condition-fixed-operator {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
     flex: 1 1 8rem;
     min-inline-size: 0;
-    padding-inline-start: var(--cinder-space-2);
+    min-block-size: var(--cinder-control-height-sm, 1.75rem);
+    padding-inline: var(--cinder-space-2);
+    border-radius: var(--cinder-control-radius);
+    background: var(--cinder-surface-inset);
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
   }
@@ -220,7 +238,16 @@
   @container cinder-invocation-rule-builder-rule (max-inline-size: 36rem) {
     .cinder-invocation-rule-builder__conditions[data-cinder-columns] {
       grid-template-columns: minmax(0, 1fr) auto;
-      row-gap: var(--cinder-space-4);
+      row-gap: var(--cinder-space-3);
+    }
+
+    /* Stacked, every condition is the same three full-width controls, so a gap alone cannot say
+       where one ends and the next begins: a hairline does. */
+    .cinder-invocation-rule-builder__conditions
+      > .cinder-invocation-rule-builder__condition
+      + .cinder-invocation-rule-builder__condition {
+      padding-block-start: var(--cinder-space-3);
+      border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
 
     .cinder-invocation-rule-builder__conditions[data-cinder-columns]
@@ -343,6 +370,16 @@
      dark control. The X sets fill="none" on its own path, which still wins over this inherited value. */
   .cinder-invocation-rule-builder__icon-btn svg {
     fill: currentcolor;
+  }
+
+  /* Removing a whole rule is a labelled button, wider than the square arrows and condition X
+     beside it, so the largest destructive action does not look like the smallest. */
+  .cinder-invocation-rule-builder__icon-btn[data-irb-rule-remove] {
+    inline-size: auto;
+    gap: var(--cinder-space-1);
+    padding-inline: var(--cinder-space-2);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
   }
 
   /* The destructive button sits apart from the reorder pair. */
