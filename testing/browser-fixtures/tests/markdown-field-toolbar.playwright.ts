@@ -46,6 +46,8 @@ for (const theme of THEMES) {
         const frame = root.closest('.cinder-form-field');
         const label = frame?.querySelector('.cinder-form-field__label') ?? null;
         const probe = document.createElement('span');
+        // A block box: an inline span ignores block-size and would measure zero.
+        probe.style.display = 'block';
         probe.style.blockSize = 'var(--cinder-space-2)';
         root.append(probe);
         const gap = probe.getBoundingClientRect().height;
@@ -124,6 +126,8 @@ test("MarkdownField's toolbar wraps whole beneath the mode control in a narrow c
     const control = bar.firstElementChild;
     if (control === null) throw new Error('The bar renders no mode control.');
     const probe = document.createElement('span');
+    // A block box: an inline span ignores block-size and would measure zero.
+    probe.style.display = 'block';
     probe.style.blockSize = 'var(--cinder-space-2)';
     root.append(probe);
     const gap = probe.getBoundingClientRect().height;
