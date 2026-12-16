@@ -54,3 +54,32 @@ describe('Tree touch targets and label overflow', () => {
     expect(item?.getAttribute('aria-labelledby')).toBe(srLabel?.id);
   });
 });
+
+describe('Tree row controls', () => {
+  test('a checkbox carries the row label as its name, though it is hidden from the tree', () => {
+    const { container } = render(Tree, {
+      props: {
+        'aria-label': 'T',
+        selectionMode: 'multiple',
+        checkboxSelection: true,
+        children: treeItemsSnippet([{ id: 'a', label: 'Alpha' }]),
+      },
+    });
+    const item = treeItem(container, 'Alpha');
+    const checkbox = item?.querySelector<HTMLInputElement>('.cinder-tree-item__checkbox');
+    const labelId = checkbox?.getAttribute('aria-labelledby') ?? '';
+    expect(labelId).not.toBe('');
+    expect(container.querySelector(`[id="${labelId}"]`)?.textContent).toContain('Alpha');
+  });
+
+  test('the disclosure button is 24px square and a selectable row shows the pointer', async () => {
+    const css = await Bun.file(new URL('./tree.css', import.meta.url)).text();
+    const rule = css.slice(css.indexOf('.cinder-tree-item__disclosure,'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('inline-size: 1.5rem');
+    expect(body).toContain('block-size: 1.5rem');
+    expect(css).toMatch(
+      /\[data-cinder-disabled\]\) > \.cinder-tree-item__row \{\s*cursor: pointer/,
+    );
+  });
+});
