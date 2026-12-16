@@ -16,11 +16,29 @@
     color: var(--cinder-text-default);
   }
 
-  .cinder-schema-form__fields,
   .cinder-schema-form__fieldset,
   .cinder-schema-form__array {
     display: grid;
     gap: var(--cinder-space-3);
+  }
+
+  /* Stacked fields are one step apart on the spacing scale, wider than the label-to-control gap
+     inside a field (`--cinder-space-1-5`), so a label always reads as belonging to the control
+     under it and not to the control above it. */
+  .cinder-schema-form__fields {
+    display: grid;
+    gap: var(--cinder-space-5);
+  }
+
+  .cinder-schema-form[data-cinder-hosted] .cinder-schema-form__fields,
+  .cinder-schema-form[data-cinder-variant='setting-rows'] .cinder-schema-form__fields {
+    gap: var(--cinder-space-3);
+  }
+
+  /* A short answer (a name, a number, a choice) is held to a readable measure, so a one-word value
+     does not sit in a bar the width of the page. Wide kinds (a list, a group, JSON) carry no cap. */
+  .cinder-schema-form__field[data-cinder-measure='short'] {
+    max-inline-size: 32rem;
   }
 
   /* A large form puts short fields side by side; the grid collapses to one column on its own
