@@ -31,7 +31,7 @@
       "id": "with-error",
       "title": "Checkbox with error",
       "description": "Validation error message surfaces via aria-invalid and aria-describedby.",
-      "code": "<script lang=\"ts\">\n  import { Button, Checkbox } from '@lostgradient/cinder';\n  let accepted = $state(false);\n  let submitted = $state(false);\n  const showError = $derived(submitted && !accepted);\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start;\">\n  {#if showError}\n    <Checkbox\n      id=\"checkbox-error-terms\"\n      label=\"I accept the terms\"\n      description=\"Required to create your account.\"\n      bind:checked={accepted}\n      error=\"You must accept the terms to continue.\"\n    />\n  {:else}\n    <Checkbox\n      id=\"checkbox-error-terms\"\n      label=\"I accept the terms\"\n      description=\"Required to create your account.\"\n      bind:checked={accepted}\n    />\n  {/if}\n  <Button variant=\"secondary\" onclick={() => (submitted = true)}>Try to submit</Button>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, Checkbox } from '@lostgradient/cinder';\n  let accepted = $state(false);\n  let submitted = $state(false);\n  const showError = $derived(submitted && !accepted);\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start;\">\n  <Checkbox\n    id=\"checkbox-error-terms\"\n    label=\"I accept the terms\"\n    description=\"Required to create your account.\"\n    bind:checked={accepted}\n    error={showError ? 'You must accept the terms to continue.' : undefined}\n  />\n\n  <Button variant=\"secondary\" onclick={() => (submitted = true)}>Try to submit</Button>\n</div>\n"
     },
     {
       "id": "task-rows",

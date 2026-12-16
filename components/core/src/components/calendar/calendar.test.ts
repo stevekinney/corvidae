@@ -540,3 +540,14 @@ describe('Calendar navigation arrows (pinned CSS; layout cannot run here)', () =
     expect(rule).not.toMatch(/[^-]inline-size:\s*2rem|[^-]block-size:\s*2rem/);
   });
 });
+
+describe('Calendar selected day', () => {
+  test('keeps default text on the accent tint and a gapped focus ring', () => {
+    const selected = css.match(/\.cinder-calendar__day\[data-selected\]\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(selected).toContain('color: var(--cinder-text-default)');
+    expect(selected).not.toContain('--cinder-accent-text');
+    expect(css).toMatch(
+      /\.cinder-calendar__day\[data-selected\]:focus-visible\s*\{[^}]*--_cinder-focus-ring-filled-shadow/,
+    );
+  });
+});

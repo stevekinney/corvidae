@@ -89,6 +89,23 @@
     color: var(--cinder-accent-text);
   }
 
+  /* Hue alone never carries a choice (WCAG 1.4.1): a picked tile also takes an accent tint and an
+     inset ring that doubles its edge. Both are drawn inside the box, so the tile keeps its size. */
+  .cinder-choice-grid-item[data-cinder-selected]:not([data-cinder-state]):not(
+      [data-cinder-variant]
+    ) {
+    background: color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 92%);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-accent-solid);
+  }
+
+  .cinder-choice-grid-item[data-cinder-selected]:not([data-cinder-state]):not(
+      [data-cinder-variant]
+    ):focus-visible {
+    box-shadow:
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-accent-solid),
+      var(--_cinder-focus-ring-shadow);
+  }
+
   /* Forced colors flatten every border to the same system colour, which would leave the picked
      tile looking like the rest. An inset outline in the selection colour thickens its edge without
      changing the tile's size; a focused tile keeps the focus outline. */
@@ -156,6 +173,35 @@
     border-color: var(--cinder-status-warning-border);
     background: var(--cinder-status-warning-background);
     color: var(--cinder-status-warning-text);
+  }
+
+  /* A graded tile also draws a glyph (a check, a cross, a clock) in its corner, and the item
+     renders the matching word for assistive technology, so a result never rests on hue alone. The
+     glyph is absolutely placed: it takes no layout space, so a state change never reflows a tile. */
+  .cinder-choice-grid-item[data-cinder-state] {
+    position: relative;
+  }
+
+  .cinder-choice-grid-item[data-cinder-state]:not([data-cinder-variant='row'])::after {
+    --_cinder-choice-feedback-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5'/%3E%3C/svg%3E");
+
+    content: '';
+    position: absolute;
+    inset-block-start: var(--cinder-space-1);
+    inset-inline-end: var(--cinder-space-1);
+    inline-size: 1rem;
+    block-size: 1rem;
+    background: currentColor;
+    mask: var(--_cinder-choice-feedback-mark) center / contain no-repeat;
+    pointer-events: none;
+  }
+
+  .cinder-choice-grid-item[data-cinder-state='incorrect']:not([data-cinder-variant='row'])::after {
+    --_cinder-choice-feedback-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4 12 12M12 4 4 12'/%3E%3C/svg%3E");
+  }
+
+  .cinder-choice-grid-item[data-cinder-state='pending']:not([data-cinder-variant='row'])::after {
+    --_cinder-choice-feedback-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='5.5'/%3E%3Cpath d='M8 5v3l2 1.5'/%3E%3C/svg%3E");
   }
 
   /* ----------------------------------------

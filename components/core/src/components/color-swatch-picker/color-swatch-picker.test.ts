@@ -747,6 +747,11 @@ describe('ColorSwatchPicker CSS contract (layout cannot run here)', () => {
     expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\)/);
   });
 
+  test('the focus ring leaves a gap, since the ring offset is 0 and a ring on a solid swatch would touch it', () => {
+    const rule = /__swatch:focus-visible \{([^}]*)\}/.exec(swatchCss)?.[1] ?? '';
+    expect(rule).toContain('box-shadow: var(--_cinder-focus-ring-filled-shadow)');
+  });
+
   test('hover draws a ring that does not depend on motion', () => {
     expect(swatchCss).toMatch(
       /__swatch:hover:not\(\[data-cinder-disabled\]\):not\(:focus-visible\) \{[^}]*outline:/,

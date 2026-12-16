@@ -105,7 +105,17 @@
   .cinder-calendar__day[data-selected] {
     --_calendar-face-background: color-mix(in oklch, var(--cinder-accent-solid), transparent 84%);
     --_calendar-face-border: var(--cinder-accent-solid);
-    color: var(--cinder-accent-text);
+    /* Default text, not the accent hue, on the accent tint: the tint is 16% of the accent, so the
+       accent text on it falls under the contrast of the plain days around it. The border and the
+       tint carry the selection; the weight sets the number apart. */
+    color: var(--cinder-text-default);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  /* A selected day that holds focus gets the gapped ring a solid fill gets, so the ring reads as a
+     separate shape from the selection border and fill. */
+  .cinder-calendar__day[data-selected]:focus-visible {
+    --_calendar-face-shadow: var(--_cinder-focus-ring-filled-shadow);
   }
 
   .cinder-calendar__day[data-in-range],

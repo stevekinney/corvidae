@@ -12,21 +12,13 @@
 </script>
 
 <div style="display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start;">
-  {#if showError}
-    <Checkbox
-      id="checkbox-error-terms"
-      label="I accept the terms"
-      description="Required to create your account."
-      bind:checked={accepted}
-      error="You must accept the terms to continue."
-    />
-  {:else}
-    <Checkbox
-      id="checkbox-error-terms"
-      label="I accept the terms"
-      description="Required to create your account."
-      bind:checked={accepted}
-    />
-  {/if}
+  <Checkbox
+    id="checkbox-error-terms"
+    label="I accept the terms"
+    description="Required to create your account."
+    bind:checked={accepted}
+    error={showError ? 'You must accept the terms to continue.' : undefined}
+  />
+
   <Button variant="secondary" onclick={() => (submitted = true)}>Try to submit</Button>
 </div>

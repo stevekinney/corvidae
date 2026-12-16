@@ -14,7 +14,9 @@
     { value: 'hwb', label: 'hwb' },
     { value: 'oklch', label: 'oklch' },
   ];
-  let selectedFormat = $state<ColorPickerFormat>('oklch');
+  // The bound value starts in the syntax the select starts on, so what "Current" prints always
+  // matches the select; a switch re-emits the value in the new syntax.
+  let selectedFormat = $state<ColorPickerFormat>('hex');
   let current = $state('#22c55e');
 </script>
 

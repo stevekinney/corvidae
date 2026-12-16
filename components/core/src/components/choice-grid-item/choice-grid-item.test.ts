@@ -152,4 +152,26 @@ describe('ChoiceGridItem size CSS contract', () => {
       expect(rule).not.toMatch(/block-size:|padding:|font-size:/);
     }
   });
+
+  test('a graded tile renders its result as text, beside the glyph, so it never rests on hue', () => {
+    const { container } = render(Wrapper, {
+      ariaLabel: 'Pick one',
+      items: [
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B', state: 'correct' as const },
+        { value: 'c', label: 'C', state: 'incorrect' as const },
+      ],
+    });
+    const tiles = container.querySelectorAll('[role="radio"]');
+    expect(tiles[0]?.querySelector('.cinder-sr-only')).toBeNull();
+    expect(tiles[1]?.querySelector('.cinder-sr-only')?.textContent).toBe('Correct');
+    expect(tiles[2]?.querySelector('.cinder-sr-only')?.textContent).toBe('Incorrect');
+    expect(styles).toMatch(/\[data-cinder-state\]:not\(\[data-cinder-variant='row'\]\)::after/);
+  });
+
+  test('a selected pill takes a tint and an inset ring, not only an accent hue', () => {
+    expect(styles).toMatch(
+      /\[data-cinder-selected\]:not\(\[data-cinder-state\]\):not\(\s*\[data-cinder-variant\]\s*\)\s*\{[^}]*background:[^}]*box-shadow:\s*inset/,
+    );
+  });
 });
