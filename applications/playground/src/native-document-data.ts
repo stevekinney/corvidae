@@ -24,6 +24,11 @@ export type ComponentDocumentData = {
   componentName: string;
   documentation: ComponentDocumentationPayload | null;
   examples: { scenario: string; title: string; description?: string; featured?: boolean }[];
+  /**
+   * Set on a snapshot of a compound part that has no example of its own: the root whose examples
+   * `examples` lists, so the page shows the part in use.
+   */
+  exampleOwner?: string | undefined;
   sidebarComponents: string[];
   stylesheets: string[];
   head: ReturnType<typeof documentHead>;

@@ -18,6 +18,7 @@ import {
   discoverComponentDefinitions,
   discoverComponentFilePaths,
   discoverComponents,
+  discoverExampleOwner,
   discoverExamples,
   discoverSidebarComponents,
   invalidateDiscoveryCache,
@@ -109,14 +110,14 @@ describe('discoverExamples', () => {
     expect(examples).toEqual([]);
   });
 
-  it('returns no standalone examples for navigation-item', async () => {
+  it('returns standalone examples for navigation-item', async () => {
     const examples = await discoverExamples('navigation-item');
-    expect(examples).toEqual([]);
+    expect(examples).toEqual(['horizontal', 'vertical']);
   });
 
-  it('returns no standalone examples for label', async () => {
+  it('returns a standalone example for label', async () => {
     const examples = await discoverExamples('label');
-    expect(examples).toEqual([]);
+    expect(examples).toEqual(['basic']);
   });
 
   it('returns standalone examples for date-picker', async () => {
@@ -135,6 +136,36 @@ describe('discoverExamples', () => {
     const examples = await discoverExamples('button');
     const sorted = [...examples].toSorted();
     expect(examples).toEqual(sorted);
+  });
+});
+
+describe('discoverExampleOwner', () => {
+  it('keeps a component that has examples of its own', async () => {
+    expect(await discoverExampleOwner('button')).toBe('button');
+    // A compose-only part that carries an example of its own keeps it.
+    expect(await discoverExampleOwner('statistic')).toBe('statistic');
+    // The accordion-item example mounts through Accordion, so its page shows Accordion's.
+    expect(await discoverExampleOwner('accordion-item')).toBe('accordion');
+  });
+
+  it('points an example-less compound part at its root', async () => {
+    expect(await discoverExampleOwner('tab')).toBe('tabs');
+    expect(await discoverExampleOwner('table-cell')).toBe('table');
+    expect(await discoverExampleOwner('dropdown-item')).toBe('dropdown');
+  });
+
+  it('keeps an unknown component, which has no parent to borrow from', async () => {
+    expect(await discoverExampleOwner('nonexistent')).toBe('nonexistent');
+  });
+
+  it('gives every compose-only part something to show', async () => {
+    const empty: string[] = [];
+    for (const name of COMPOSE_ONLY_COMPONENTS) {
+      const owner = await discoverExampleOwner(name);
+      const examples = await discoverExamples(owner);
+      if (examples.length === 0) empty.push(name);
+    }
+    expect(empty).toEqual([]);
   });
 });
 
@@ -203,14 +234,10 @@ describe('discoverSidebarComponents', () => {
     expect(sidebar).toContain('button');
   });
 
-  it('excludes navigation-item because navigation-bar examples cover it', async () => {
+  it('includes navigation-item and label, which each carry an example of their own', async () => {
     const sidebar = await discoverSidebarComponents();
-    expect(sidebar).not.toContain('navigation-item');
-  });
-
-  it('excludes label because input and textarea examples cover it', async () => {
-    const sidebar = await discoverSidebarComponents();
-    expect(sidebar).not.toContain('label');
+    expect(sidebar).toContain('navigation-item');
+    expect(sidebar).toContain('label');
   });
 
   it('includes date-picker because it has standalone examples', async () => {
@@ -495,13 +522,15 @@ describe('COMPOSE_ONLY_COMPONENTS — drift guard', () => {
     }
   });
 
-  it('no entry has standalone playground examples (it is genuinely compose-only)', async () => {
+  it('no entry reaches the sidebar, even one that carries an example of its own', async () => {
+    // A compose-only part may ship an example (Statistic's trend cards), and its page shows it.
+    // What makes it compose-only is that its root's sidebar entry stands for it.
+    const sidebar = new Set(await discoverSidebarComponents());
     for (const slug of COMPOSE_ONLY_COMPONENTS) {
-      const examples = await discoverExamples(slug);
       expect(
-        examples,
-        `COMPOSE_ONLY_COMPONENTS lists "${slug}" but it has standalone examples — it is NOT compose-only`,
-      ).toEqual([]);
+        sidebar.has(slug),
+        `COMPOSE_ONLY_COMPONENTS lists "${slug}" but the sidebar lists it`,
+      ).toBe(false);
     }
   });
 });
