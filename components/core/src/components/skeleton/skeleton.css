@@ -76,6 +76,28 @@
     inline-size: min(60%, 10rem);
   }
 
+  /* The selection checkboxes in a loading table are placeholders, not controls: they are dimmed
+   * like a disabled checkbox so a live-looking box does not invite a click, and centred on the
+   * row's line instead of sitting on its baseline a few pixels high. */
+  .cinder-skeleton-group[data-cinder-variant='table'] .cinder-table__selection-checkbox {
+    opacity: var(--cinder-opacity-disabled);
+  }
+
+  .cinder-skeleton-group[data-cinder-variant='table']
+    :is(.cinder-table__cell--selection, .cinder-table__header-cell--selection)
+    > label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cinder-skeleton-group[data-cinder-variant='table']
+    :is(.cinder-table__cell--selection, .cinder-table__header-cell--selection)
+    > input {
+    display: block;
+    margin-inline: auto;
+  }
+
   .cinder-skeleton-table-bar {
     position: absolute;
     inset-block-start: 50%;

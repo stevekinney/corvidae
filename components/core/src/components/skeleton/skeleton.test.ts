@@ -259,6 +259,15 @@ describe('Skeleton lines and variant', () => {
   });
 });
 
+describe('Skeleton table selection placeholders', () => {
+  test('dims the selection checkboxes of a loading table like disabled ones', async () => {
+    const css = await Bun.file(new URL('./skeleton.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\[data-cinder-variant='table'\]\s*\.cinder-table__selection-checkbox\s*\{\s*opacity: var\(--cinder-opacity-disabled\)/,
+    );
+  });
+});
+
 describe('Skeleton loading timing', () => {
   function mountUnderFakeTimers(props: Record<string, unknown>) {
     jest.useFakeTimers();
