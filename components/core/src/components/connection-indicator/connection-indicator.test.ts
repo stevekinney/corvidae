@@ -291,6 +291,15 @@ describe('ConnectionIndicator', () => {
       );
     });
 
+    test('a glyph is a full 16px, and stale data takes the warning tone of its triangle', () => {
+      const icon = block('.cinder-connection-indicator__icon');
+      expect(icon).toContain('inline-size: 1rem');
+      expect(icon).toContain('block-size: 1rem');
+      expect(css).toMatch(
+        /\[data-cinder-status='stale'\] \.cinder-connection-indicator__icon \{\s*color: var\(--cinder-status-warning-text\)/,
+      );
+    });
+
     test('out of date is an 8px hollow ring in the pending colour, never green', () => {
       const ring = block('.cinder-connection-indicator__ring');
       expect(ring).toContain('inline-size: 0.5rem');

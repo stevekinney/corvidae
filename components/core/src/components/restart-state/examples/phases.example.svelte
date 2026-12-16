@@ -22,7 +22,7 @@
 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
   <Button label="Restarting" variant="secondary" onclick={() => (phase = 'restarting')} />
   <Button label="Reconnecting" variant="secondary" onclick={() => (phase = 'reconnecting')} />
-  <Button label="Failed" variant="secondary" onclick={() => (phase = 'failed')} />
+  <Button label="Failed" variant="soft-danger" onclick={() => (phase = 'failed')} />
 </div>
 
 <RestartState
