@@ -11,6 +11,8 @@
 import { THEMES, VIEWPORTS } from '@lostgradient/testing';
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
 import { fixtureEntry } from '@lostgradient/testing/playwright/editor-fixture';
+import { resolve } from 'node:path';
+import { chromiumLaunchEnvironment } from '../environment-configuration.ts';
 
 // A worker-scoped option: this file gets its own browser, launched with a bold-capable sans face.
 // The other behavioral suites keep the stock font their geometry tests are measured against.
