@@ -48,7 +48,7 @@ export const FINGERPRINT_SOURCE_FILES = [
  * lists their components, so an edit to one must invalidate the fingerprint like an edit inside
  * core. A repository with no core package lists none.
  */
-export function familySourceDirectories(repoRoot: string): string[] {
+function familySourceDirectories(repoRoot: string): string[] {
   const coreRoot = join(repoRoot, 'components', 'core');
   if (!existsSync(join(coreRoot, 'package.json'))) return [];
   return familyPackageRoots(coreRoot).map((root) =>

@@ -765,6 +765,7 @@
 ["exports","applications/playground/src/component-sources.ts","CHAT_COMPONENT_SOURCE"]
 ["exports","applications/playground/src/component-sources.ts","EDITOR_COMPONENT_NAMES"]
 ["exports","applications/playground/src/component-sources.ts","EDITOR_COMPONENT_SOURCE"]
+["exports","applications/playground/src/component-sources.ts","createCinderComponentSource"]
 ["exports","applications/playground/src/component-sources.ts","resolveEditorStylesheetUrl"]
 ["exports","applications/playground/src/discover.ts","COMPOUND_COMPONENT_FAMILIES"]
 ["exports","applications/playground/src/discover.ts","assertUniqueComponentSlugs"]

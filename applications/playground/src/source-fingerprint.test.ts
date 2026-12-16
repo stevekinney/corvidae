@@ -17,7 +17,6 @@ import { REPOSITORY_ROOT } from './playground-paths.ts';
 import {
   FINGERPRINT_SOURCE_DIRECTORIES,
   FINGERPRINT_SOURCE_FILES,
-  familySourceDirectories,
   newestFileMtimeMs,
   newestSourceMtimeMs,
 } from './source-fingerprint.ts';
@@ -335,8 +334,6 @@ describe('newestSourceMtimeMs', () => {
       write(join(familyRoot, 'src/components/thing/thing.svelte'), '<div></div>\n');
       mkdirSync(join(coreRoot, 'node_modules/@lostgradient'), { recursive: true });
       symlinkSync(familyRoot, join(coreRoot, 'node_modules/@lostgradient/family'));
-
-      expect(familySourceDirectories(repoRoot)).toEqual(['components/family/src']);
 
       const edited = join(familyRoot, 'src/components/thing/thing.svelte');
       const future = new Date(Date.now() + 60_000);

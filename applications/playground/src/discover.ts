@@ -124,9 +124,7 @@ export function assertUniqueComponentSlugs(components: readonly DiscoveredCompon
  * Every component of one source, found in each root the source keeps components in: for Cinder,
  * core's own root and the root of every family dependency its manifest lists a component from.
  */
-export async function discoverSourceDefinitions(
-  source: ComponentSource,
-): Promise<DiscoveredComponent[]> {
+async function discoverSourceDefinitions(source: ComponentSource): Promise<DiscoveredComponent[]> {
   const filePathsByRoot = await Promise.all(
     source.componentRoots().map((root) => discoverComponentFilePaths(root)),
   );

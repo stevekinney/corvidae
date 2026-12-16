@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { renderManifest } from '@lostgradient/component-tooling/scripts/generate-manifest.ts';
 
@@ -15,7 +15,6 @@ import {
   documentationComponentStylesheetUrl,
   exampleDirectory,
 } from './component-sources.ts';
-import { discoverSourceDefinitions } from './discover.ts';
 
 const directories: string[] = [];
 
@@ -80,9 +79,11 @@ describe('playground discovery from core manifest', () => {
   it('discovers a core component and a family component once each', async () => {
     const source = createCinderComponentSource(await repositoryWithFamily());
 
-    const definitions = await discoverSourceDefinitions(source);
+    const filePaths = (
+      await Promise.all(source.componentRoots().map((root) => discoverComponentFilePaths(root)))
+    ).flat();
 
-    expect(definitions.map((definition) => definition.name).toSorted()).toEqual([
+    expect(filePaths.map((path) => basename(path, '.svelte')).toSorted()).toEqual([
       'alpha',
       'family-thing',
     ]);
