@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import type { TreeItemProps } from './tree-item.types.ts';
   import { tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
@@ -542,7 +543,7 @@
         onclickcapture={dragHandlers.handleClick}
         onkeydown={dragHandlers.handleKeyboard}
       >
-        <span aria-hidden="true">::</span>
+        <GripVertical size={16} aria-hidden="true" />
       </button>
     {/if}
 
@@ -603,6 +604,7 @@
         {disabled}
         tabindex="-1"
         aria-hidden="true"
+        aria-labelledby={`${treeItemElementId}-label`}
         onclick={handleCheckboxActivation}
       />
       <!--

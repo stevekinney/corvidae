@@ -103,16 +103,18 @@
     grid-column: 2;
   }
 
-  .cinder-statistic__change[data-cinder-direction='up'] {
+  /* The colour says whether the change is good for this metric (`sentiment`); the arrow says which
+   * way it moved (`direction`). A falling churn rate is a down arrow in the good colour. */
+  .cinder-statistic__change {
+    color: var(--_cinder-chart-muted, currentColor);
+  }
+
+  .cinder-statistic__change[data-cinder-sentiment='good'] {
     color: var(--cinder-status-success-text);
   }
 
-  .cinder-statistic__change[data-cinder-direction='down'] {
+  .cinder-statistic__change[data-cinder-sentiment='bad'] {
     color: var(--cinder-status-danger-text);
-  }
-
-  .cinder-statistic__change[data-cinder-direction='neutral'] {
-    color: var(--_cinder-chart-muted, currentColor);
   }
 
   .cinder-statistic__change-description {
@@ -172,11 +174,11 @@
     block-size: var(--cinder-statistic-trend-height, 2rem);
   }
 
-  .cinder-statistic__trend[data-cinder-direction='up'] {
+  .cinder-statistic__trend[data-cinder-sentiment='good'] {
     --_cinder-statistic-trend-color: var(--cinder-status-success-text);
   }
 
-  .cinder-statistic__trend[data-cinder-direction='down'] {
+  .cinder-statistic__trend[data-cinder-sentiment='bad'] {
     --_cinder-statistic-trend-color: var(--cinder-status-danger-text);
   }
 

@@ -94,9 +94,8 @@
 
 <style>
   .audit {
+    /* ListDetail is the card: it draws its own frame and corners, so this wrapper only bounds the
+       height. A second border and radius here would not nest with the pane inside. */
     block-size: 24rem;
-    border: 1px solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-md);
-    overflow: hidden;
   }
 </style>

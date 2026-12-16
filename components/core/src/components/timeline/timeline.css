@@ -51,6 +51,50 @@
     padding-block-end: var(--cinder-space-2);
   }
 
+  /* A horizontal timeline that is wider than its box fades out at each edge that has more entries
+   * beyond it (`overflowFadeEdges` marks the edges), so a column cut at the edge reads as scrolling
+   * and not as the end. A mask, not a painted fade, so it works over any background; the focus
+   * ring is drawn inside, because a mask clips whatever is outside the box. */
+  .cinder-timeline[data-cinder-orientation='horizontal'] {
+    --_cinder-timeline-fade-direction: to right;
+  }
+
+  .cinder-timeline[data-cinder-orientation='horizontal'][data-cinder-overflows-inline-end] {
+    mask-image: linear-gradient(
+      var(--_cinder-timeline-fade-direction),
+      currentcolor calc(100% - 2.5rem),
+      transparent
+    );
+  }
+
+  .cinder-timeline[data-cinder-orientation='horizontal'][data-cinder-overflows-inline-start] {
+    mask-image: linear-gradient(
+      var(--_cinder-timeline-fade-direction),
+      transparent,
+      currentcolor 2.5rem
+    );
+  }
+
+  .cinder-timeline[data-cinder-orientation='horizontal'][data-cinder-overflows-inline-start][data-cinder-overflows-inline-end] {
+    mask-image: linear-gradient(
+      var(--_cinder-timeline-fade-direction),
+      transparent,
+      currentcolor 2.5rem,
+      currentcolor calc(100% - 2.5rem),
+      transparent
+    );
+  }
+
+  .cinder-timeline[data-cinder-orientation='horizontal']:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    --_cinder-timeline-fade-direction: to left;
+  }
+
+  .cinder-timeline[data-cinder-orientation='horizontal']:focus-visible {
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+  }
+
   .cinder-timeline-item {
     position: relative;
     padding-bottom: var(--_cinder-timeline-item-gap);
@@ -142,6 +186,36 @@
   .cinder-timeline-item[data-cinder-tone='pending'] .cinder-timeline-item__marker {
     border-color: var(--cinder-border-contrast);
     background: transparent;
+  }
+
+  /* A marker with no glyph of its own says its tone in the ring's colour alone, which a reader who
+     * cannot tell the colours apart loses. So the default marker draws a mark for the tones that
+     * mean something happened: a check for success, a cross for error, an exclamation for warning. */
+  .cinder-timeline-item__marker-glyph {
+    flex: none;
+  }
+
+  .cinder-timeline-item__marker-alert {
+    position: relative;
+    inline-size: 0.125rem;
+    block-size: 0.375rem;
+    margin-block-end: 0.125rem;
+    border-radius: var(--cinder-radius-full);
+    background: currentColor;
+  }
+
+  .cinder-timeline-item__marker-alert::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: calc(100% + 0.0625rem);
+    block-size: 0.125rem;
+    border-radius: var(--cinder-radius-full);
+    background: currentColor;
+  }
+
+  .cinder-timeline[data-cinder-variant='rows'] .cinder-timeline-item__marker-glyph {
+    display: none;
   }
 
   .cinder-timeline-item__header {

@@ -1701,3 +1701,26 @@ describe('DataTable — loading more by scrolling', () => {
     expect(container.querySelector('tfoot')).toBeNull();
   });
 });
+
+describe('DataTable row focus ring', () => {
+  test('is drawn inside the row so the scroll box never clips it', () => {
+    const css = readFileSync(new URL('./data-table.css', import.meta.url), 'utf8');
+    const rule = css.slice(css.indexOf('[data-cinder-row-opens]:focus-visible {'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('box-shadow: inset 0 0 0 var(--cinder-ring-width)');
+    expect(body).not.toContain('--_cinder-focus-ring-shadow');
+  });
+});
+
+describe('DataTable selection checkbox alignment', () => {
+  test('the checkbox field is a flex box, so it centres on the header label instead of the baseline', () => {
+    const css = readFileSync(new URL('./data-table.css', import.meta.url), 'utf8');
+    const start = css.indexOf(
+      '.cinder-data-table .cinder-table__header-cell--selection .cinder-checkbox-field {',
+    );
+    expect(start).toBeGreaterThan(-1);
+    const body = css.slice(start, css.indexOf('}', start));
+    expect(body).toContain('display: flex');
+    expect(body).not.toContain('inline-block');
+  });
+});

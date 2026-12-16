@@ -36,7 +36,8 @@
   {#snippet children(service)}
     <StackedListItem>
       {#snippet leading()}
-        <StatusDot status={service.status} label={service.statusLabel} />
+        <!-- Dot only, so every title starts on one edge; the label stays as its accessible name. -->
+        <StatusDot status={service.status} label={service.statusLabel} labelVisible={false} />
       {/snippet}
       {#snippet title()}{service.name}{/snippet}
       {#snippet description()}{service.detail}{/snippet}

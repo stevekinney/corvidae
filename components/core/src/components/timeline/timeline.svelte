@@ -15,6 +15,7 @@
 </script>
 
 <script lang="ts">
+  import { overflowFadeEdges } from '../../utilities/attachments.ts';
   import { classNames } from '../../utilities/class-names.ts';
   import TimelineItem from '../_timeline-item/timeline-item.svelte';
   import { buildTimelineRenderPlan } from './timeline-groups.ts';
@@ -54,6 +55,9 @@
     }),
   );
 
+  // Marks the edges a horizontal timeline has more entries past, which the CSS fades.
+  const scrollEdges = overflowFadeEdges('inline');
+
   const resolvedAriaLabel = $derived(
     ariaLabelledby === undefined && ariaLabel === undefined ? label : ariaLabel,
   );
@@ -66,6 +70,7 @@
   data-cinder-orientation={orientation}
   data-cinder-variant={variant}
   tabindex={orientation === 'horizontal' ? 0 : undefined}
+  {@attach orientation === 'horizontal' ? scrollEdges : undefined}
   aria-label={resolvedAriaLabel}
   aria-labelledby={ariaLabelledby}
 >

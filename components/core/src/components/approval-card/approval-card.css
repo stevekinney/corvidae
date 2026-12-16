@@ -289,7 +289,9 @@
   .cinder-approval-card__file .cinder-approval-card__file-copy {
     flex: 0 0 auto;
     margin-inline-start: auto;
-    padding: var(--cinder-space-1);
+    /* The icon-only copy button is a box of one em with no padding, so its glyph is the em. A
+     * padding here came out of that box and left a glyph of about 5px; 1rem is the icon size. */
+    font-size: 1rem;
     border: none;
   }
 
@@ -418,6 +420,13 @@
     justify-content: flex-end;
     gap: var(--cinder-space-2);
     margin-inline-start: auto;
+  }
+
+  /* Deny, Approve with edits and Approve are one row of one height. An irreversible Approve is an
+   * InlineConfirm, whose button is the small size, so without a shared floor it stood 4px shorter
+   * than the Deny beside it. */
+  .cinder-approval-card__action-buttons .cinder-button {
+    min-block-size: var(--cinder-control-height-md);
   }
 
   .cinder-approval-card__editor {

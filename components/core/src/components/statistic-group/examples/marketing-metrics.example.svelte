@@ -26,6 +26,7 @@
           change={{
             value: '+18%',
             direction: 'up',
+            sentiment: 'good',
             description: 'vs last quarter',
             label: 'Up 18% versus last quarter',
           }}
@@ -36,6 +37,7 @@
           change={{
             value: '-11%',
             direction: 'down',
+            sentiment: 'good',
             description: 'vs last quarter',
             label: 'Down 11% versus last quarter',
           }}

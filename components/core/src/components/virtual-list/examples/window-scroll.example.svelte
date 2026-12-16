@@ -12,7 +12,10 @@
     label: string;
   };
 
-  const events: EventRow[] = Array.from({ length: 5_000 }, (_, index) => ({
+  // Enough rows to scroll the page several screens; a window-scrolled list takes its whole virtual
+  // size in the page, so thousands of rows would make this example's page tens of thousands of
+  // pixels tall. The 10,000-row example above is the one that shows scale, inside a bounded box.
+  const events: EventRow[] = Array.from({ length: 150 }, (_, index) => ({
     id: `event-${index}`,
     label: `Event ${index.toLocaleString('en-US')}`,
   }));

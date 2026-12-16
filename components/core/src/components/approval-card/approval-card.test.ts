@@ -3243,3 +3243,18 @@ describe('ApprovalCard receipt details', () => {
     );
   });
 });
+
+describe('ApprovalCard sizing', () => {
+  test('the action buttons share one height floor, and the file copy glyph is a full icon', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-approval-card__action-buttons \.cinder-button \{\s*min-block-size: var\(--cinder-control-height-md\);/,
+    );
+    const copy = css.slice(
+      css.indexOf('.cinder-approval-card__file .cinder-approval-card__file-copy {'),
+    );
+    const body = copy.slice(0, copy.indexOf('}'));
+    expect(body).toContain('font-size: 1rem');
+    expect(body).not.toMatch(/\n\s*padding:/);
+  });
+});

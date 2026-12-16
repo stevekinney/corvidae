@@ -3,12 +3,20 @@ import type { HTMLAttributes } from 'svelte/elements';
 import type { ChartTheme, ChartThemeSchema } from '../chart.types.ts';
 /** Direction of a stat change indicator. */
 export type StatisticChangeDirection = 'up' | 'down' | 'neutral';
+/** Whether a change is good news, bad news or neither for the metric it measures. */
+export type StatisticChangeSentiment = 'good' | 'bad' | 'neutral';
 /** Data for the optional change indicator rendered below the stat value. */
 export type StatisticChange = {
   /** The change magnitude as a display string, e.g. "4.75%", "+$120", "12". */
   value: string;
-  /** Direction of change — drives icon + color. */
+  /** Direction of change. It sets the arrow glyph and the accessible wording, never the colour. */
   direction: StatisticChangeDirection;
+  /**
+   * Whether the change is good or bad for this metric, which sets the colour: `good` is green and
+   * `bad` is red. A falling churn rate is `direction: 'down'` with `sentiment: 'good'`. Defaults to
+   * `neutral` (muted), so a metric where down is better is never painted red by its arrow alone.
+   */
+  sentiment?: StatisticChangeSentiment;
   /** Optional visible description, e.g. "from last month". Rendered aria-hidden. */
   description?: string;
   /**
@@ -37,7 +45,7 @@ export type StatisticProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
   aligned?: boolean;
   /** Optional change indicator with direction and accessible wording. */
   change?: StatisticChange;
-  /** A short series drawn as a small decorative sparkline beside or under the value, coloured by the direction of `change`. It needs at least two finite points (other entries are dropped first) and draws nothing with fewer. It is hidden from assistive technology, so state the movement in `change` and `caption`. */
+  /** A short series drawn as a small decorative sparkline beside or under the value, coloured by the sentiment of `change`. It needs at least two finite points (other entries are dropped first) and draws nothing with fewer. It is hidden from assistive technology, so state the movement in `change` and `caption`. */
   trend?: number[];
   /** Partial visual theme override. Omitted fields inherit the surrounding application. */
   theme?: ChartTheme;
@@ -71,7 +79,7 @@ export interface StatisticSchemaProps {
   aligned?: boolean;
   /** Optional change indicator with direction and accessible wording. */
   change?: StatisticChange;
-  /** A short series drawn as a small decorative sparkline beside or under the value, coloured by the direction of `change`. It needs at least two finite points (other entries are dropped first) and draws nothing with fewer. It is hidden from assistive technology, so state the movement in `change` and `caption`. */
+  /** A short series drawn as a small decorative sparkline beside or under the value, coloured by the sentiment of `change`. It needs at least two finite points (other entries are dropped first) and draws nothing with fewer. It is hidden from assistive technology, so state the movement in `change` and `caption`. */
   trend?: number[];
   /** Partial visual theme override. Omitted fields inherit the surrounding application. */
   theme?: ChartThemeSchema;

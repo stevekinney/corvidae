@@ -157,11 +157,25 @@
     user-select: none;
   }
 
+  /* The chevron is drawn small but its button is 24px square, the least a pointer or a finger can
+   * reliably hit; the spacer takes the same width so a leaf's label lines up with a branch's. */
   .cinder-tree-item__disclosure,
   .cinder-tree-item__disclosure-spacer {
     flex: 0 0 auto;
-    inline-size: 1rem;
-    block-size: 1rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+  }
+
+  /* A row that can be selected or opened shows it: the pointer and a hover fill. */
+  .cinder-tree-item:not([data-cinder-disabled]) > .cinder-tree-item__row {
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .cinder-tree-item:not([data-cinder-disabled], [data-cinder-selected])
+      > .cinder-tree-item__row:hover {
+      background-color: var(--cinder-surface-hover);
+    }
   }
 
   .cinder-tree-item__disclosure {
@@ -225,6 +239,13 @@
     font: inherit;
     line-height: 1;
     padding: 0;
+  }
+
+  @media (hover: hover) {
+    .cinder-tree-item__drag-handle:hover {
+      background: var(--cinder-surface-hover);
+      color: var(--cinder-text-default);
+    }
   }
 
   .cinder-tree-item__drag-handle:active,

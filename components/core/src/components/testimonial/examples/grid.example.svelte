@@ -42,7 +42,8 @@
   title="Teams that stopped worrying about deploys"
   description="Hear from the people who run it every day."
 >
-  <Grid minItemWidth="17rem" gap="var(--cinder-space-6)">
+  <!-- 20rem cards: six of them divide into rows of three on a wide page, so no row is left with two. -->
+  <Grid minItemWidth="20rem" gap="var(--cinder-space-6)">
     <div style="grid-column: 1 / -1;">
       <Testimonial
         surface="card"
