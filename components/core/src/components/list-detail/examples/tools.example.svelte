@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { ListDetail, SearchField, SelectableRow, Toggle } from '@lostgradient/cinder';
+  import { ListDetail, SearchField, SelectableRow, Stack, Toggle } from '@lostgradient/cinder';
 
   type Tool = { id: string; name: string; source: string; summary: string };
 
@@ -69,8 +69,12 @@
     {/snippet}
     {#snippet listEmpty()}No tools match the filter.{/snippet}
     {#snippet detail(tool)}
-      <h3>{tool.name}</h3>
-      <p>{tool.summary}</p>
+      <div class="detail">
+        <Stack gap="var(--cinder-space-2)">
+          <h3>{tool.name}</h3>
+          <p>{tool.summary}</p>
+        </Stack>
+      </div>
     {/snippet}
   </ListDetail>
 </div>
@@ -78,9 +82,13 @@
 <style>
   .tools {
     block-size: 22rem;
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
+  }
+
+  .detail {
+    padding: var(--cinder-space-4);
   }
 
   .filter-row {
