@@ -8,9 +8,17 @@
   import { Button, ClickAwayListener } from '@lostgradient/cinder';
 
   let open = $state(false);
+
+  // ClickAwayListener does not manage focus. Closing from the keyboard or the Close button removes
+  // the region that held focus, so return it to the opener. A click away leaves focus where the
+  // person pressed.
+  function closeAndRestoreFocus() {
+    open = false;
+    document.getElementById('inline-editor-opener')?.focus();
+  }
 </script>
 
-<Button onclick={() => (open = true)}>Open inline editor</Button>
+<Button id="inline-editor-opener" onclick={() => (open = true)}>Open inline editor</Button>
 
 {#if open}
   <ClickAwayListener
@@ -27,6 +35,6 @@
     "
   >
     <p style="margin: 0;">Click outside this box to dismiss it.</p>
-    <Button variant="secondary" onclick={() => (open = false)}>Close</Button>
+    <Button variant="secondary" onclick={closeAndRestoreFocus}>Close</Button>
   </ClickAwayListener>
 {/if}

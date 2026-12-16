@@ -25,3 +25,12 @@ describe('Drawer examples', () => {
     expect(script.trim()).toBe(example.code.trim());
   });
 });
+
+describe('Drawer basic example', () => {
+  test('the opener hugs its label instead of stretching across the column', async () => {
+    const source = await Bun.file(
+      new URL('./examples/basic.example.svelte', import.meta.url),
+    ).text();
+    expect(source).toContain('align-items: flex-start');
+  });
+});

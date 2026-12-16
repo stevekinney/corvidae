@@ -10,12 +10,18 @@
   let open = $state(false);
 </script>
 
-<Button onclick={() => (open = !open)}>
+<Button id="focus-trap-opener" onclick={() => (open = !open)}>
   {open ? 'Close focus trap' : 'Open focus trap'}
 </Button>
 
 {#if open}
+  <!--
+    The trap returns focus to whatever held it when it opened. Safari does not focus a button when
+    it is clicked, so nothing would hold it: restoreFallback names the opener so focus always
+    comes back to it, in every browser and when the trap is closed from outside.
+  -->
   <FocusTrap
+    restoreFallback="#focus-trap-opener"
     style="
       display: inline-flex;
       gap: var(--cinder-space-3);

@@ -130,7 +130,13 @@
   );
 </script>
 
-<Button variant="secondary" onclick={() => (open = true)}>Add tools and skills</Button>
-<p>{labels.length === 0 ? 'No tools chosen.' : `Chosen: ${labels.join(', ')}.`}</p>
+<div
+  style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--cinder-space-2);"
+>
+  <Button variant="secondary" onclick={() => (open = true)}>Add grouped tools and skills</Button>
+  <p style="margin: 0;">
+    {labels.length === 0 ? 'No tools chosen.' : `Chosen: ${labels.join(', ')}.`}
+  </p>
+</div>
 
 <ToolPicker bind:open bind:selected {items} {groups} />

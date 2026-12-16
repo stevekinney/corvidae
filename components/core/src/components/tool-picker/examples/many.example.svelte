@@ -29,7 +29,11 @@
   );
 </script>
 
-<Button variant="secondary" onclick={() => (open = true)}>Add tools</Button>
-<p>{selected.length} chosen.</p>
+<div
+  style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--cinder-space-2);"
+>
+  <Button variant="secondary" onclick={() => (open = true)}>Add from forty or more tools</Button>
+  <p style="margin: 0;">{selected.length} chosen.</p>
+</div>
 
 <ToolPicker bind:open bind:selected {items} />

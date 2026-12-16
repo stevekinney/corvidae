@@ -130,9 +130,9 @@
   .cinder-dropdown-trigger__caret {
     display: block;
     flex: none;
-    inline-size: 0.75em;
-    block-size: 0.75em;
-    opacity: 0.65;
+    inline-size: 1em;
+    block-size: 1em;
+    opacity: 0.8;
   }
 
   /* ----------------------------------------

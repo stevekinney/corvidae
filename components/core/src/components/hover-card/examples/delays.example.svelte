@@ -9,7 +9,7 @@
 
 <HoverCard openDelay={100} closeDelay={300}>
   {#snippet trigger()}
-    <Button variant="ghost">CIN-42</Button>
+    <Button variant="soft">CIN-42</Button>
   {/snippet}
 
   <strong>CIN-42</strong>

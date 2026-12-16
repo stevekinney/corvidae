@@ -149,8 +149,9 @@
   }
 
   /* A row is one line that never wraps: name, key input, result and duration, with the marker
-     Timeline draws in the column before it. The row bleeds past the rail on both sides and back over
-     the marker column, so a selected row's tint and ring wrap the marker too. */
+     Timeline draws in the column before it. The row bleeds back over the marker column, so a selected
+     row's tint and ring wrap the marker too. It ends at the rail's end edge and does not bleed past
+     it: a row that did scrolled a 320px page sideways by the bleed. */
   .cinder-tool-call-rail__row {
     box-sizing: border-box;
     display: grid;
@@ -165,10 +166,10 @@
     column-gap: var(--cinder-space-2-5);
     align-items: center;
     inline-size: calc(
-      100% + var(--_cinder-tool-call-rail-indent) + 2 * var(--_cinder-tool-call-rail-bleed)
+      100% + var(--_cinder-tool-call-rail-indent) + var(--_cinder-tool-call-rail-bleed)
     );
     min-block-size: 1.625rem;
-    margin: 0 calc(-1 * var(--_cinder-tool-call-rail-bleed)) 0
+    margin: 0 0 0
       calc(-1 * (var(--_cinder-tool-call-rail-indent) + var(--_cinder-tool-call-rail-bleed)));
     padding: 0 var(--_cinder-tool-call-rail-bleed) 0
       calc(var(--_cinder-tool-call-rail-indent) + var(--_cinder-tool-call-rail-bleed));

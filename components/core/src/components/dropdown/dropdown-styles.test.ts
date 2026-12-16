@@ -57,3 +57,12 @@ describe('dropdown trigger sizing', () => {
     expect(declarations.get('min-inline-size')).toBe('var(--cinder-button-height-md)');
   });
 });
+
+describe('dropdown trigger caret', () => {
+  test('is as large as the label text and readable, not a faint speck beside it', () => {
+    const caret = ruleFor('.cinder-dropdown-trigger__caret');
+    expect(declaration(caret, 'inline-size')).toBe('1em');
+    expect(declaration(caret, 'block-size')).toBe('1em');
+    expect(declaration(caret, 'opacity')).toBe('0.8');
+  });
+});

@@ -1,11 +1,11 @@
 <script lang="ts" module>
   export const title = 'Search, recent, and keyed actions';
   export const description =
-    'Cmd+K opens the palette. Three sections: filtered search results, recent items, and keyed actions separated by visual group headers.';
+    'Cmd+K or Ctrl+K opens the palette, and the Search button is a Button that shows the shortcut. Three sections: filtered search results, recent items, and keyed actions separated by visual group headers.';
 </script>
 
 <script lang="ts">
-  import { CommandItem, CommandPalette } from '@lostgradient/cinder';
+  import { Button, CommandItem, CommandPalette } from '@lostgradient/cinder';
   // ── State ──────────────────────────────────────────────────────────────
   let open = $state(false);
   let query = $state('');
@@ -77,26 +77,16 @@
 <svelte:window onkeydown={handleGlobalKeydown} />
 
 <div style="display: flex; flex-direction: column; gap: 1rem; align-items: flex-start;">
-  <button
-    bind:this={triggerRef}
-    type="button"
-    onclick={() => (open = true)}
-    style="
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--cinder-border);
-      border-radius: var(--cinder-radius-md);
-      background: var(--cinder-surface);
-      color: var(--cinder-text-muted);
-      font-size: 0.875rem;
-      cursor: pointer;
-    "
+  <Button
+    variant="secondary"
+    shortcut={['Ctrl', 'K']}
+    onclick={(event) => {
+      triggerRef = event.currentTarget as HTMLElement;
+      open = true;
+    }}
   >
     Search…
-    <kbd style="font-size: 0.75rem; opacity: 0.7;">⌘K</kbd>
-  </button>
+  </Button>
 
   {#if lastSelected}
     <p style="font-size: 0.875rem; color: var(--cinder-text-muted);">

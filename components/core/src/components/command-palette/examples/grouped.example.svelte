@@ -39,7 +39,7 @@
 
 <div style="display: flex; flex-direction: column; gap: 1rem; align-items: flex-start;">
   <Button
-    label="Open palette"
+    label="Open grouped palette"
     onclick={(event) => {
       triggerRef = event.currentTarget as HTMLElement;
       open = true;
