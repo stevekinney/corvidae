@@ -265,6 +265,29 @@ describe('ScrollArea scrollFadeVisible', () => {
   });
 });
 
+describe('ScrollArea shows its bounds', () => {
+  test('draws a hairline inset edge while content lies past any edge', async () => {
+    const source = await Bun.file(new URL('./scroll-area.css', import.meta.url)).text();
+    for (const attribute of [
+      'data-cinder-overflows',
+      'data-cinder-overflows-start',
+      'data-cinder-overflows-inline-start',
+      'data-cinder-overflows-inline-end',
+    ]) {
+      expect(source).toContain(`[${attribute}]`);
+    }
+    expect(source).toMatch(
+      /box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-muted\)/,
+    );
+  });
+
+  test('keeps content off the box edge and caps the fade relative to the box', async () => {
+    const source = await Bun.file(new URL('./scroll-area.css', import.meta.url)).text();
+    expect(source).toMatch(/\.cinder-scroll-area\s*\{[^}]*padding:\s*var\(--cinder-space-1\)/);
+    expect(source).toMatch(/--_cinder-scroll-fade-size:\s*min\(var\(--cinder-space-8\), 12\.5%\)/);
+  });
+});
+
 describe('ScrollArea attribute precedence', () => {
   test('consumer-supplied role via rest props does not override the component-derived role', () => {
     // `role` is Omitted from ScrollAreaProps, so we cast to `any` to simulate

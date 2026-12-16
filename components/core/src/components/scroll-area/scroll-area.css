@@ -12,6 +12,9 @@
     display: block;
     min-block-size: 0;
     min-inline-size: 0;
+    /* Content never starts on the box edge: the focus ring and the overflow edge are drawn on that
+     * edge, and text touching them reads as cut. A consumer's own padding replaces this. */
+    padding: var(--cinder-space-1);
     /* Contain scroll momentum so reaching the end of this region does not
    * bleed into an ancestor scroller (rubber-band on iOS, page-scroll on
    * desktop). Matches the modal / command-palette body convention. */
@@ -42,7 +45,9 @@
    * from the scroll position by the component. ScrollArea paints no background of its own, which a
    * mask would fade along with the content. */
   .cinder-scroll-area[data-cinder-scroll-fade] {
-    --_cinder-scroll-fade-size: var(--cinder-space-8);
+    /* A short region would be mostly fade at 32px, so the fade is also capped at an eighth of the
+       box and never ghosts more than a line or two. */
+    --_cinder-scroll-fade-size: min(var(--cinder-space-8), 12.5%);
     --_cinder-scroll-fade-block-start: 0px;
     --_cinder-scroll-fade-block-end: 0px;
     --_cinder-scroll-fade-inline-start: 0px;
@@ -63,6 +68,20 @@
 
   .cinder-scroll-area[data-cinder-overflows-inline-end] {
     --_cinder-scroll-fade-inline-end: var(--_cinder-scroll-fade-size);
+  }
+
+  /* A region that scrolls shows where it ends. Without a box the fade alone leaves half a line of
+   * text hanging in the air and nothing says the region is a scroller. A hairline inset edge, drawn
+   * only while some content lies past an edge, bounds it. It is an inset shadow, so it adds no
+   * layout, and the focus ring replaces it while the region is focused. */
+  .cinder-scroll-area[data-cinder-scroll-fade]:is(
+      [data-cinder-overflows],
+      [data-cinder-overflows-start],
+      [data-cinder-overflows-inline-start],
+      [data-cinder-overflows-inline-end]
+    ) {
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);
+    border-radius: var(--cinder-radius-sm);
   }
 
   /* A focused item scrolls clear of the fade instead of sitting under it. */
