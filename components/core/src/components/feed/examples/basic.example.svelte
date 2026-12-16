@@ -5,19 +5,21 @@
 </script>
 
 <script lang="ts">
+  import GitPullRequest from '@lucide/svelte/icons/git-pull-request';
+  import Star from '@lucide/svelte/icons/star';
   import { Feed } from '@lostgradient/cinder';
 </script>
 
 <Feed aria-label="Project activity">
   <Feed.Event datetime="2025-05-12T15:30:00Z" timestamp="2m ago">
     {#snippet icon()}
-      <span aria-hidden="true">★</span>
+      <Star aria-hidden="true" />
     {/snippet}
     <p style="margin: 0;">Ada Lovelace starred the repository.</p>
   </Feed.Event>
   <Feed.Event datetime="2025-05-12T14:05:00Z" timestamp="1h ago">
     {#snippet icon()}
-      <span aria-hidden="true">✎</span>
+      <GitPullRequest aria-hidden="true" />
     {/snippet}
     <p style="margin: 0;">Grace Hopper opened a pull request.</p>
   </Feed.Event>

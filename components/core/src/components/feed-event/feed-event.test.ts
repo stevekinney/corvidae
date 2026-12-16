@@ -185,3 +185,23 @@ describe('FeedEvent', () => {
     expect(root?.getAttribute('data-cinder-variant')).toBe('icon');
   });
 });
+
+describe('FeedEvent marker', () => {
+  const stylesheet = Bun.file(new URL('./feed-event.css', import.meta.url)).text();
+
+  test('the marker sets the size of the glyph it holds, so an svg fills a 16px box', async () => {
+    const css = await stylesheet;
+    const rule = css.slice(css.indexOf('.cinder-feed-event-icon > :where(svg) {'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('inline-size: 1rem');
+    expect(body).toContain('block-size: 1rem');
+  });
+
+  test('the connector reads as a rule on the border colour and never as a raw pixel', async () => {
+    const css = await stylesheet;
+    const rule = css.slice(css.indexOf('.cinder-feed-event::after {'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('inline-size: var(--cinder-border-width)');
+    expect(body).toContain('background: var(--cinder-border)');
+  });
+});

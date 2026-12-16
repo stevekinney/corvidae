@@ -39,6 +39,13 @@
     opacity: 1;
   }
 
+  /* A source that fails to load, with no ratio or dimensions to hold its box open, would shrink to
+   * the browser's broken-image glyph. It keeps a 3:2 box instead; an inline `aspect-ratio` (from
+   * `ratio`, or from `width` and `height`) and a named `size` still win. */
+  .cinder-image[data-cinder-errored]:not([data-cinder-fallback], [data-cinder-size]) {
+    aspect-ratio: 3 / 2;
+  }
+
   /* Component clears the inline `style:background-image` after the image
  * resolves (via the `cssUrl` derivation), so transparent images don't show
  * the low-res layer through them and fallback snippets aren't painted over

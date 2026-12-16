@@ -6,10 +6,21 @@
   import { classNames } from '../../utilities/class-names.ts';
   import type { FeedBoundaryProps } from './feed-boundary.types.ts';
 
-  let { label, datetime, timestamp, class: className, ...rest }: FeedBoundaryProps = $props();
+  let {
+    label,
+    datetime,
+    timestamp,
+    tone = 'neutral',
+    class: className,
+    ...rest
+  }: FeedBoundaryProps = $props();
 </script>
 
-<li {...rest} class={classNames('cinder-feed-boundary', className)}>
+<li
+  {...rest}
+  class={classNames('cinder-feed-boundary', className)}
+  data-cinder-tone={tone === 'neutral' ? undefined : tone}
+>
   <div class="cinder-feed-boundary__content" role="separator" aria-label={label}>
     {#if datetime}
       <time class="cinder-feed-boundary__time" {datetime} title={datetime}>

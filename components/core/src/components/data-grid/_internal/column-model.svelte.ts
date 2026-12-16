@@ -40,7 +40,16 @@ type DataGridColumnModelOptions<TRow> = {
   columnOrder: () => readonly string[] | undefined;
   columnSizing: () => DataGridColumnSizing | undefined;
   columnPinning: () => DataGridColumnPinning | undefined;
+  /**
+   * The most width, in unscaled pixels, the pinned columns may take together. When they ask for
+   * more, none of them pins and every column scrolls, so the unpinned columns stay reachable on a
+   * narrow screen. `undefined` (no measurement yet) never releases a pin.
+   */
+  pinnedWidthBudget?: () => number | undefined;
 };
+
+/** The share of the grid's scrollport the pinned columns may fill together. */
+export const DATA_GRID_PINNED_WIDTH_SHARE = 0.5;
 
 export class DataGridColumnModel<TRow> {
   readonly columns: () => readonly DataGridColumnDef<TRow>[];
@@ -53,13 +62,24 @@ export class DataGridColumnModel<TRow> {
     this.columnOrder = options.columnOrder;
     this.columnSizing = options.columnSizing;
     this.columnPinning = options.columnPinning;
+    this.pinnedWidthBudget = options.pinnedWidthBudget ?? (() => undefined);
   }
 
-  readonly orderedColumns = $derived.by(() =>
-    orderColumns(this.columns(), this.columnOrder()).map((column, index) =>
+  readonly pinnedWidthBudget: () => number | undefined;
+
+  readonly orderedColumns = $derived.by((): ResolvedDataGridColumn<TRow>[] => {
+    const resolved = orderColumns(this.columns(), this.columnOrder()).map((column, index) =>
       resolveColumn(column, index, this.columnSizing(), this.columnPinning()),
-    ),
-  );
+    );
+    const budget = this.pinnedWidthBudget();
+    if (budget === undefined) return resolved;
+    const pinnedWidth = totalColumnWidth(resolved.filter((column) => column.pin !== undefined));
+    if (pinnedWidth <= budget) return resolved;
+    return resolved.map((column) => {
+      const { pin: _pin, ...unpinned } = column;
+      return unpinned;
+    });
+  });
 
   readonly leftPinnedColumns = $derived.by(() =>
     withPinOffsets(

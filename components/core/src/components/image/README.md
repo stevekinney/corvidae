@@ -39,7 +39,7 @@ Responsive image wrapper with aspect-ratio preservation, lazy loading, and fallb
 | `height` | `number` | no | — | Native pixel height. |
 | `loading` | `"lazy"` \| `"eager"` | no | — | Loading strategy. Default `lazy`. Override to `eager` for above-the-fold images. |
 | `placeholder` | `string` | no | — | Low-resolution image source (typically a base64 data URI) shown as a pixelated background while the main image loads. Fades out once the `<img>` fires `load`. |
-| `ratio` | `string` | no | — | CSS aspect-ratio applied to the wrapper (e.g. `'16 / 9'`) so layout is stable while the image loads. |
+| `ratio` | `string` | no | — | CSS aspect-ratio applied to the wrapper (e.g. `'16 / 9'`) so layout is stable while the image loads. Omitted, a `width` and `height` together set it to their proportions, so a source that fails to load keeps the box the image would have had. |
 | `size` | `"icon"` \| `"avatar"` \| `"small"` \| `"medium"` \| `"large"` \| `"header"` | no | — | Token-based dimensions. `icon` and `avatar` are squares; `small`, `medium`, and `large` set the width and let `ratio` or the image's own proportions set the height; `header` spans the container at a banner height. Omitted, the image keeps its natural, container-driven size. |
 | `src` | `string` | yes | — | Image source URL. |
 | `width` | `number` | no | — | Native pixel width. |

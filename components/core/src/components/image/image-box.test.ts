@@ -1,0 +1,51 @@
+/// <reference lib="dom" />
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { setupHappyDom } from '@lostgradient/testing';
+
+setupHappyDom();
+
+const { cleanup, render } = await import('@testing-library/svelte');
+const { default: Image } = await import('./image.svelte');
+
+afterEach(() => cleanup());
+
+const stylesheet = await Bun.file(new URL('./image.css', import.meta.url)).text();
+
+function wrapper(container: HTMLElement): HTMLElement {
+  return container.querySelector<HTMLElement>('.cinder-image')!;
+}
+
+describe('Image box', () => {
+  test('width and height hold the box open at the image proportions', () => {
+    const { container } = render(Image, {
+      props: { src: '/a.jpg', alt: 'A', width: 720, height: 460 },
+    });
+    expect(wrapper(container).style.aspectRatio).toBe('720 / 460');
+  });
+
+  test('an explicit ratio wins over the dimensions', () => {
+    const { container } = render(Image, {
+      props: { src: '/a.jpg', alt: 'A', width: 720, height: 460, ratio: '16 / 9' },
+    });
+    expect(wrapper(container).style.aspectRatio).toBe('16 / 9');
+  });
+
+  test('a named size keeps its own proportions, so dimensions never override them', () => {
+    const { container } = render(Image, {
+      props: { src: '/a.jpg', alt: 'A', width: 720, height: 460, size: 'avatar' },
+    });
+    expect(wrapper(container).style.aspectRatio).toBe('');
+  });
+
+  test('an image with no dimensions sets no inline ratio', () => {
+    const { container } = render(Image, { props: { src: '/a.jpg', alt: 'A' } });
+    expect(wrapper(container).style.aspectRatio).toBe('');
+  });
+
+  test('a source that fails to load keeps a 3:2 box unless a ratio or size says otherwise', () => {
+    expect(stylesheet).toContain(
+      '.cinder-image[data-cinder-errored]:not([data-cinder-fallback], [data-cinder-size]) {\n    aspect-ratio: 3 / 2;',
+    );
+  });
+});

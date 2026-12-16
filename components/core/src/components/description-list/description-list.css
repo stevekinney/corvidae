@@ -8,8 +8,12 @@
  * DESCRIPTION LIST
  * ======================================== */
 
+  /* The list fills the width it is given, so a striped band or a rule never shrinks to its content
+   * inside a centred or start-aligned parent. */
   .cinder-description-list {
     margin: 0;
+    inline-size: 100%;
+    min-inline-size: 0;
     display: flex;
     flex-direction: column;
   }
@@ -419,13 +423,19 @@
     cursor: help;
   }
 
+  /* The group shrinks with its row and the value breaks anywhere, so a long identifier wraps inside
+   * the list instead of bursting out of it. */
   .cinder-description-list__identifier-group {
     display: inline-flex;
     align-items: center;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     font-size: var(--cinder-text-xs);
   }
 
   .cinder-description-list__identifier {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-default);

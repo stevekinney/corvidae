@@ -36,6 +36,21 @@
     background: transparent;
   }
 
+  /* The marker sets the glyph's size, so an icon dropped into the slot is legible at any size it
+   * was authored at: an svg fills a 16px box and a text glyph takes the small text size. */
+  .cinder-feed-event-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--cinder-text-sm);
+    line-height: 1;
+  }
+
+  .cinder-feed-event-icon > :where(svg) {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
   .cinder-feed-event-dot {
     inline-size: var(--cinder-space-2);
     block-size: var(--cinder-space-2);
@@ -56,8 +71,8 @@
     inset-block-start: var(--cinder-feed-event-rail-size);
     inset-block-end: calc(-1 * var(--cinder-space-4));
     left: calc(var(--cinder-feed-event-rail-size) / 2);
-    inline-size: 1px;
-    background: var(--cinder-border-muted);
+    inline-size: var(--cinder-border-width);
+    background: var(--cinder-border);
     transform: translateX(-50%);
     pointer-events: none;
   }

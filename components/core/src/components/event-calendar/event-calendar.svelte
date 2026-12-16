@@ -478,7 +478,11 @@
   {#if entry.timeLabel}
     <time class="cinder-event-calendar__time" datetime={entry.event.start}>{entry.timeLabel}</time>
   {/if}
-  <span class="cinder-event-calendar__title">{entry.event.title}</span>
+  <span
+    class="cinder-event-calendar__title"
+    title={entry.timeLabel ? `${entry.timeLabel} ${entry.event.title}` : entry.event.title}
+    >{entry.event.title}</span
+  >
   {#if !entry.isStart}
     <span class="cinder-sr-only">(continues from previous day)</span>
   {/if}
@@ -496,30 +500,32 @@
   class={classNames('cinder-event-calendar', className)}
 >
   <div class="cinder-event-calendar__toolbar">
-    <Button
-      variant="ghost"
-      size="sm"
-      iconOnly
-      label={previousMonthLabel}
-      disabled={!canGoPrevious}
-      onclick={() => stepMonth(-1)}
-    >
-      {#snippet leadingIcon()}<ChevronLeft class="cinder-icon-sm" aria-hidden="true" />{/snippet}
-    </Button>
     <svelte:element this={titleTag} id={titleId} class="cinder-event-calendar__heading">
       {monthLabel}
     </svelte:element>
-    <Button
-      variant="ghost"
-      size="sm"
-      iconOnly
-      label={nextMonthLabel}
-      disabled={!canGoNext}
-      onclick={() => stepMonth(1)}
-    >
-      {#snippet leadingIcon()}<ChevronRight class="cinder-icon-sm" aria-hidden="true" />{/snippet}
-    </Button>
-    <Button variant="secondary" size="sm" label={todayLabel} onclick={goToToday} />
+    <div class="cinder-event-calendar__navigation">
+      <Button
+        variant="ghost"
+        size="sm"
+        iconOnly
+        label={previousMonthLabel}
+        disabled={!canGoPrevious}
+        onclick={() => stepMonth(-1)}
+      >
+        {#snippet leadingIcon()}<ChevronLeft class="cinder-icon-sm" aria-hidden="true" />{/snippet}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        iconOnly
+        label={nextMonthLabel}
+        disabled={!canGoNext}
+        onclick={() => stepMonth(1)}
+      >
+        {#snippet leadingIcon()}<ChevronRight class="cinder-icon-sm" aria-hidden="true" />{/snippet}
+      </Button>
+      <Button variant="secondary" size="sm" label={todayLabel} onclick={goToToday} />
+    </div>
   </div>
 
   <VisuallyHiddenLiveRegion message={announcement} priority="polite" />

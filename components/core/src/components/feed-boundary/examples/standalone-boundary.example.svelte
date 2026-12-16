@@ -15,6 +15,7 @@
   <li>09:14:20 — 4,182 records fetched</li>
   <FeedBoundary
     label="Connection lost — retrying"
+    tone="danger"
     datetime="2026-05-12T09:15:00Z"
     timestamp="09:15:00"
   />

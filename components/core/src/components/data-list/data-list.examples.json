@@ -18,8 +18,8 @@
     {
       "id": "empty",
       "title": "Empty state fallback",
-      "description": "When items is empty, the empty snippet renders inside a component-owned `<li class=\"cinder-data-list-empty\">` — centered, muted padding, no inline styles required.",
-      "code": "<script lang=\"ts\">\n  import { DataList } from '@lostgradient/cinder';\n  import { StackedListItem } from '@lostgradient/cinder';\n\n  const members: { id: string; name: string }[] = [];\n</script>\n\n<DataList items={members} key={(m) => m.id}>\n  {#snippet children(member)}\n    <StackedListItem>\n      {#snippet title()}{member.name}{/snippet}\n    </StackedListItem>\n  {/snippet}\n  {#snippet empty()}\n    No team members yet.\n  {/snippet}\n</DataList>\n"
+      "description": "When items is empty, the empty snippet renders inside a component-owned `<li class=\"cinder-data-list-empty\">`. Put an EmptyState there so the list says what is missing and offers the next step.",
+      "code": "<script lang=\"ts\">\n  import { DataList, EmptyState, StackedListItem } from '@lostgradient/cinder';\n\n  const members: { id: string; name: string }[] = [];\n</script>\n\n<DataList items={members} key={(m) => m.id}>\n  {#snippet children(member)}\n    <StackedListItem>\n      {#snippet title()}{member.name}{/snippet}\n    </StackedListItem>\n  {/snippet}\n  {#snippet empty()}\n    <EmptyState\n      kind=\"first-use\"\n      title=\"No team members yet\"\n      description=\"Invite a teammate and they will show up here.\"\n      actions={[{ label: 'Invite a teammate', href: '/team/invite' }]}\n    />\n  {/snippet}\n</DataList>\n"
     },
     {
       "id": "live-insertion",

@@ -1,11 +1,11 @@
 <script lang="ts" module>
   export const title = 'Empty state fallback';
   export const description =
-    'When items is empty, the empty snippet renders inside a component-owned `<li class="cinder-data-list-empty">` — centered, muted padding, no inline styles required.';
+    'When items is empty, the empty snippet renders inside a component-owned `<li class="cinder-data-list-empty">`. Put an EmptyState there so the list says what is missing and offers the next step.';
 </script>
 
 <script lang="ts">
-  import { DataList, StackedListItem } from '@lostgradient/cinder';
+  import { DataList, EmptyState, StackedListItem } from '@lostgradient/cinder';
 
   const members: { id: string; name: string }[] = [];
 </script>
@@ -17,6 +17,11 @@
     </StackedListItem>
   {/snippet}
   {#snippet empty()}
-    No team members yet.
+    <EmptyState
+      kind="first-use"
+      title="No team members yet"
+      description="Invite a teammate and they will show up here."
+      actions={[{ label: 'Invite a teammate', href: '/team/invite' }]}
+    />
   {/snippet}
 </DataList>

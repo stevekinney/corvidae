@@ -45,7 +45,7 @@
   align="center"
   eyebrow="FAQ"
   title="Frequently asked questions"
-  description="Can't find an answer here? Our support team replies within a day."
+  description="Can’t find an answer here? Our support team replies within a day."
 >
   <div style="max-inline-size: var(--cinder-content-width-prose); margin-inline: auto;">
     <Faq {items} headingLevel={3} />

@@ -624,3 +624,41 @@ describe('EventCalendar structure', () => {
     expect(first.container).not.toBe(second.container);
   });
 });
+
+describe('EventCalendar narrow cells and toolbar', () => {
+  const stylesheet = Bun.file(new URL('./event-calendar.css', import.meta.url)).text();
+
+  test('a chip title carries its full text, with the time, in a title attribute', () => {
+    const { container } = renderCalendar({
+      events: [
+        eventNamed('a', '2026-06-10T14:00:00', { title: 'Design review with the whole team' }),
+      ],
+    });
+    const title = cellFor(container, '2026-06-10').querySelector<HTMLElement>(
+      '.cinder-event-calendar__title',
+    )!;
+    expect(title.getAttribute('title')).toContain('Design review with the whole team');
+    expect(title.getAttribute('title')).not.toBe('Design review with the whole team');
+  });
+
+  test('a chip title wraps to two lines instead of one ellipsised line', async () => {
+    const css = await stylesheet;
+    const block = css.slice(css.indexOf('.cinder-event-calendar__title {'));
+    const rule = block.slice(0, block.indexOf('}'));
+    expect(rule).toContain('-webkit-line-clamp: 2');
+    expect(rule).not.toContain('white-space: nowrap');
+  });
+
+  test('the toolbar wraps and keeps previous, next and Today together after the heading', async () => {
+    const css = await stylesheet;
+    const rule = css.slice(
+      css.indexOf('.cinder-event-calendar__toolbar {'),
+      css.indexOf('.cinder-event-calendar__navigation {'),
+    );
+    expect(rule).toContain('flex-wrap: wrap');
+    const { container } = renderCalendar();
+    const toolbar = container.querySelector('.cinder-event-calendar__toolbar')!;
+    expect(toolbar.firstElementChild?.tagName).toBe('H2');
+    expect(toolbar.querySelectorAll('.cinder-event-calendar__navigation > button')).toHaveLength(3);
+  });
+});

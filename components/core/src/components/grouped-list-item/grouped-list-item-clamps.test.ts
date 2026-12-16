@@ -244,3 +244,28 @@ describe('GroupedListItem arriving', () => {
     );
   });
 });
+
+describe('GroupedListItem leading and trailing slots keep their content whole', () => {
+  test('the icon slot is a minimum height, never a fixed one, so a taller leading grows it', () => {
+    const rule = css.slice(
+      css.indexOf(".cinder-grouped-list-item__leading[data-cinder-leading='icon'] {"),
+    );
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('min-block-size:');
+    expect(body).not.toMatch(/(^|[ ;{])block-size:/);
+  });
+
+  test('an avatar or picture in the default slot centres on the row like an avatar slot', () => {
+    expect(css).toContain(
+      ".cinder-grouped-list-item__leading[data-cinder-leading='icon']:has( > :is(.cinder-avatar, img, picture) ) { align-self: stretch;",
+    );
+  });
+
+  test('a trailing value clips across the line only, so enlarged text is not cut off', () => {
+    const rule = css.slice(css.indexOf('.cinder-grouped-list-item__trailing { position'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('overflow-x: clip');
+    expect(body).toContain('overflow-y: visible');
+    expect(body).not.toContain('overflow: hidden');
+  });
+});

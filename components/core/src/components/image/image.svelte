@@ -65,6 +65,17 @@
   const fallbackLabel = $derived(showFallback && alt !== '' ? alt : undefined);
   const fallbackHidden = $derived(showFallback && alt === '' ? true : undefined);
 
+  // The wrapper's box comes from `ratio`; without one, from the native `width` and `height` when
+  // both are given (the image's own proportions, so nothing is cropped), so a source that fails to
+  // load keeps the box the image would have had instead of collapsing to the broken-image glyph.
+  // A named `size` owns its own proportions.
+  const wrapperRatio = $derived(
+    ratio ??
+      (size === undefined && width !== undefined && height !== undefined && width > 0 && height > 0
+        ? `${width} / ${height}`
+        : undefined),
+  );
+
   function buildCssUrl(value: string): string {
     // Quote and escape the URL so values containing parens, spaces, or quotes
     // remain valid CSS — works for both plain URLs and data: URIs.
@@ -83,7 +94,7 @@
   role={fallbackRole}
   aria-label={fallbackLabel}
   aria-hidden={fallbackHidden}
-  style:aspect-ratio={ratio}
+  style:aspect-ratio={wrapperRatio}
   style:background-image={cssUrl}
 >
   {#if showFallback}
