@@ -9,7 +9,7 @@
 </script>
 
 <GridList minColumnWidth="12rem" aria-label="Videos">
-  <GridList.Item subtitleLines={1} subtitleTooltip="Uploaded three days ago by the harbor team">
+  <GridList.Item subtitleLines={2} subtitleTooltip="Uploaded three days ago by the harbor team">
     {#snippet title()}
       <strong>Harbor at dusk</strong>
     {/snippet}

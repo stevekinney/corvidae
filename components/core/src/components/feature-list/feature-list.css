@@ -77,6 +77,14 @@
     font-size: var(--cinder-text-base);
   }
 
+  /* The link's focus ring is drawn around its box, which hugs the glyphs and crosses the
+     underline. A little padding, cancelled by an equal negative margin so layout does not move,
+     lets the ring clear the text. */
+  .cinder-feature-list__link .cinder-link {
+    padding: var(--cinder-space-0-5) var(--cinder-space-1);
+    margin: calc(-1 * var(--cinder-space-0-5)) calc(-1 * var(--cinder-space-1));
+  }
+
   /* List: compact, the title run in before the description on one line. */
   .cinder-feature-list[data-cinder-presentation='list'] .cinder-feature-list__list {
     gap: var(--cinder-space-6);
@@ -88,11 +96,20 @@
     gap: var(--cinder-space-4);
   }
 
+  /* The run-in text sets its own type size and line height, so the line box and the 1lh below are
+     the first line's own: the title and the description share one line height. */
+  .cinder-feature-list[data-cinder-presentation='list'] .cinder-feature-list__text {
+    font-size: var(--cinder-text-base);
+    line-height: var(--cinder-leading-relaxed);
+  }
+
   /* The tile is 40px tall and the text's first line is shorter, so the text drops by half the
-     difference: the first line is centred on the tile instead of riding above it. */
+     difference: the first line is centred on the tile instead of riding above it. The floor is a
+     length (0rem), because max() cannot compare a bare 0 with a length: the declaration was
+     invalid, so the padding never applied. */
   .cinder-feature-list[data-cinder-presentation='list']:not([data-cinder-icon-style='inline'])
     .cinder-feature-list__text {
-    padding-block-start: max(var(--cinder-space-0), calc((var(--cinder-space-10) - 1lh) / 2));
+    padding-block-start: max(0rem, calc((var(--cinder-space-10) - 1lh) / 2));
   }
 
   .cinder-feature-list[data-cinder-presentation='list'] .cinder-feature-list__title {

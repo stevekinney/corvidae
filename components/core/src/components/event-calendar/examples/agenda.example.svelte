@@ -23,7 +23,7 @@
 </script>
 
 <div style="display: grid; gap: 2rem;">
-  <div style="inline-size: 22rem;">
+  <div style="max-inline-size: 22rem;">
     <EventCalendar label="Narrow container" month="2026-06" today="2026-06-17" {events} />
   </div>
   <div style="max-inline-size: 60rem;">

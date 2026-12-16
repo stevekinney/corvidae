@@ -67,6 +67,12 @@ type DataGridBaseColumnDef<TRow> = {
    * value returned by `getRowId`.
    */
   rowHeader?: boolean;
+  /**
+   * Inline alignment of the header and the body cells. Set `'end'` for numbers, amounts and
+   * durations: the text aligns to the end edge and uses tabular figures, so digits line up by
+   * place. Defaults to `'start'`.
+   */
+  align?: 'start' | 'end';
   /** Enables header-click sorting for this column. */
   sortable?: boolean;
   /**

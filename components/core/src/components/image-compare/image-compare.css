@@ -58,15 +58,8 @@
     margin-inline: auto;
   }
 
-  /*
-   * The wipe is as wide as its frame, so the slider below spans the image it moves across.
-   * A frame wider than the container still scrolls in the viewport. It starts at the leading
-   * edge; a page that wants it centred centres it.
-   */
-  .cinder-image-compare[data-cinder-mode='wipe'] {
-    inline-size: fit-content;
-    max-inline-size: 100%;
-  }
+  /* The wipe fills its container, as wide as the side-by-side frames beside it; the frame centres
+     inside the viewport, and one wider than the container scrolls there. */
 
   /* `clip`, not `hidden`: the frame must not be a scroll container, so the labels stick to the viewport. */
   .cinder-image-compare__frame {
@@ -92,8 +85,15 @@
     pointer-events: none;
   }
 
+  /* The handle's centre stops half its width inside the frame, so at 0 or 100 the round handle is
+     whole instead of half clipped by the frame; the divider line still reaches the edge. */
   .cinder-image-compare__handle {
     position: absolute;
+    inset-inline-start: clamp(
+      0.9375rem,
+      var(--_cinder-image-compare-position, 50%),
+      calc(100% - 0.9375rem)
+    );
     inset-block-start: 50%;
     inline-size: 1.875rem;
     block-size: 1.875rem;

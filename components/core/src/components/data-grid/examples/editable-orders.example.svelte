@@ -21,7 +21,7 @@
 
   const columns: DataGridColumnDef<Order>[] = [
     { key: 'customer', header: 'Customer', width: 220, editable: true },
-    { key: 'total', header: 'Total', width: 120, editable: true },
+    { key: 'total', header: 'Total', width: 120, align: 'end', editable: true },
   ];
 
   function handleCellEdit(row: Order, columnKey: string, value: unknown): void {

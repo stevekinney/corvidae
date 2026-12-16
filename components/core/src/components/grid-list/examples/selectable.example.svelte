@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Selectable items';
   export const description =
-    'Select photos individually, or hold Shift to select a range. The action bar shows the selected count and can select or clear every item.';
+    'Select photos individually, or hold Shift to select a range. The action bar shows the selected count and can select or clear every item. The list and its bar share one scroll region, so the bar docks to that region and never covers a card; scroll padding keeps a focused card clear of it.';
 </script>
 
 <script lang="ts">
@@ -17,6 +17,7 @@
 </script>
 
 <div
+  style="display: flex; flex-direction: column; gap: var(--cinder-space-3); max-block-size: 24rem; overflow-y: auto; scroll-padding-block-end: 6rem;"
   onpointerdowncapture={(event) => (range = event.shiftKey)}
   onkeydowncapture={() => (range = false)}
 >

@@ -17,7 +17,10 @@
     inline-size: fit-content;
     max-inline-size: 100%;
     overflow: auto;
-    scrollbar-gutter: stable;
+    /* No reserved gutter: a stable one drew an empty strip beside the last column of every grid,
+     * including the ones with nothing to scroll. A grid that scrolls its rows (see below) keeps
+     * the gutter so its columns do not shift when the bar appears. */
+    scrollbar-gutter: auto;
     border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     /* A grid takes the fill of a card body, like Table, so it matches the cards beside it in light
@@ -38,10 +41,50 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  .cinder-data-grid[data-cinder-column-overflow] {
-    --_cinder-data-grid-overflow-shadow:
-      inset 1rem 0 1rem -1rem var(--cinder-scroll-shadow-color),
-      inset -1rem 0 1rem -1rem var(--cinder-scroll-shadow-color);
+  .cinder-data-grid[data-cinder-virtualized-rows] {
+    scrollbar-gutter: stable;
+  }
+
+  /* The cue that more columns wait past the end edge. Every row paints it itself, as a sticky strip
+   * pinned to the scrollport's inline-end edge, because an inset shadow on the grid would sit under
+   * the opaque cells and one on a row would scroll away with it. Cells and the strip share grid row
+   * 1, so the strip overlays the cells and takes no column. It fades out over the last stretch of
+   * scroll where scroll-driven animations exist, so the end of the data never looks like it has
+   * more. */
+  .cinder-data-grid[data-cinder-column-overflow]
+    :is(.cinder-data-grid__header-row, .cinder-data-grid__row)::after {
+    content: '';
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: end;
+    position: sticky;
+    inset-inline-end: 0;
+    inline-size: var(--cinder-space-4);
+    /* cinder-z-index-local: the end cue sits over pinned cells (z-index 2 to 4) in this grid. */
+    z-index: 5;
+    pointer-events: none;
+    background: linear-gradient(to left, var(--cinder-scroll-shadow-color), transparent);
+  }
+
+  .cinder-data-grid[data-cinder-column-overflow]
+    :is(.cinder-data-grid__header-row, .cinder-data-grid__row):where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after {
+    background: linear-gradient(to right, var(--cinder-scroll-shadow-color), transparent);
+  }
+
+  @keyframes cinder-data-grid-edge-cue {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .cinder-data-grid[data-cinder-column-overflow]
+      :is(.cinder-data-grid__header-row, .cinder-data-grid__row)::after {
+      animation: cinder-data-grid-edge-cue linear both;
+      animation-timeline: scroll(nearest inline);
+      animation-range: calc(100% - var(--cinder-space-6)) 100%;
+    }
   }
 
   .cinder-data-grid:focus-visible {
@@ -76,7 +119,6 @@
        still grow the row past it. */
     min-block-size: calc(2.3125rem * var(--_cinder-data-grid-zoom-scale));
     background: var(--_cinder-data-grid-fill);
-    box-shadow: var(--_cinder-data-grid-overflow-shadow, none);
   }
 
   .cinder-data-grid[data-cinder-sticky-header] .cinder-data-grid__header-row {
@@ -88,7 +130,6 @@
 
   .cinder-data-grid__row {
     background: var(--_cinder-data-grid-fill);
-    box-shadow: var(--_cinder-data-grid-overflow-shadow, none);
     transition: background var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
@@ -131,6 +172,9 @@
   .cinder-data-grid__cell {
     --_cinder-data-grid-pin-shadow: 0 0 0 0 transparent;
 
+    /* Every cell sits in row 1 of its row's grid (its column is set inline), so the end-edge cue,
+     * which shares that row, overlays the cells instead of pushing them down. */
+    grid-row: 1;
     box-sizing: border-box;
     min-inline-size: 0;
     inline-size: var(--_cinder-data-grid-column-width);
@@ -387,12 +431,32 @@
     padding-inline: var(--cinder-space-3);
   }
 
+  /* The input's opaque fill covers the editing cell's own inset ring, so the input draws the ring
+     itself, inside its box: editing reads as a stronger state than a focused cell, and the ring is
+     never cut by the grid's overflow edge. */
   .cinder-data-grid__cell-editor-input:focus-visible {
-    /* cinder-focus-ring-owner: parent — the editing cell is always the
-       active cell, so .cinder-data-grid__cell[data-cinder-active] already
-       paints the ring; the input's own ring would double it up. */
-    outline: none;
-    box-shadow: none;
+    outline: var(--cinder-ring-width) solid transparent;
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+    box-shadow: inset 0 0 0 max(2px, var(--cinder-ring-width)) var(--cinder-accent-solid);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-data-grid__cell-editor-input:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      box-shadow: none;
+    }
+  }
+
+  /* A column that sets align to end (numbers, amounts, durations) lines its digits up by place. */
+  .cinder-data-grid__header-cell[data-cinder-align='end'],
+  .cinder-data-grid__cell[data-cinder-align='end'] {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cinder-data-grid__header-cell[data-cinder-align='end'] .cinder-data-grid__sort-button {
+    justify-content: flex-end;
+    text-align: end;
   }
 
   .cinder-data-grid__header-cell[data-cinder-pin],

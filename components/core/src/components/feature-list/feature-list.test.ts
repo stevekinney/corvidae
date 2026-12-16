@@ -150,4 +150,30 @@ describe('FeatureList run-in list alignment', () => {
     expect(rule.slice(0, rule.indexOf('}'))).toContain('calc((var(--cinder-space-10) - 1lh) / 2)');
     expect(css).toContain(":not([data-cinder-icon-style='inline'])");
   });
+
+  test('the offset floor is a length: max() of a bare 0 and a length is invalid, so the padding was dropped', async () => {
+    const css = await Bun.file(new URL('./feature-list.css', import.meta.url)).text();
+    const rule = css.slice(css.indexOf('.cinder-feature-list__text {\n    padding-block-start'));
+    const declaration = rule.slice(0, rule.indexOf('}'));
+    expect(declaration).toContain('padding-block-start: max(0rem,');
+    expect(declaration).not.toContain('max(var(--cinder-space-0)');
+  });
+
+  test('the run-in text owns its type size and line height, so 1lh is the first line', async () => {
+    const css = await Bun.file(new URL('./feature-list.css', import.meta.url)).text();
+    const rule = css.slice(
+      css.indexOf("[data-cinder-presentation='list'] .cinder-feature-list__text {"),
+    );
+    const declaration = rule.slice(0, rule.indexOf('}'));
+    expect(declaration).toContain('font-size: var(--cinder-text-base)');
+    expect(declaration).toContain('line-height: var(--cinder-leading-relaxed)');
+  });
+
+  test('a link keeps room for its focus ring without moving layout', async () => {
+    const css = await Bun.file(new URL('./feature-list.css', import.meta.url)).text();
+    const rule = css.slice(css.indexOf('.cinder-feature-list__link .cinder-link {'));
+    const declaration = rule.slice(0, rule.indexOf('}'));
+    expect(declaration).toContain('padding:');
+    expect(declaration).toContain('margin: calc(-1 *');
+  });
 });

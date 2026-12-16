@@ -120,6 +120,17 @@
     font-weight: var(--cinder-font-semibold);
   }
 
+  /* The selected day keeps a ring and a tinted cell after the pointer leaves, so a click leaves a
+     visible mark in both themes: shape and fill together, never hue alone. */
+  .cinder-event-calendar__cell[data-selected] {
+    background: color-mix(in oklch, var(--cinder-surface-raised), var(--cinder-accent-solid) 8%);
+  }
+
+  :where(.cinder-event-calendar__cell[data-selected]) .cinder-event-calendar__day {
+    box-shadow: 0 0 0 var(--cinder-ring-width) var(--cinder-accent-solid);
+    font-weight: var(--cinder-font-semibold);
+  }
+
   .cinder-event-calendar__day:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
@@ -208,12 +219,17 @@
     color: var(--_event-tone);
   }
 
+  /* The dot, the time and the title share a row while they fit. When the title cannot sit beside
+     the time (a narrow day cell), the row wraps and the title takes its own line, so a word is
+     never split to make room. */
   .cinder-event-calendar__control {
     appearance: none;
     flex: 1;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--cinder-space-1);
+    column-gap: var(--cinder-space-1);
+    row-gap: 0;
     min-inline-size: 0;
     min-block-size: 1.5rem;
     padding: 0 var(--cinder-space-1);
@@ -274,15 +290,19 @@
   }
 
   /* A chip title wraps to two lines before it is clipped, and its title attribute carries the
-     full text, so a narrow cell never reduces an event to a few letters and an ellipsis. */
+     full text, so a narrow cell never reduces an event to a few letters and an ellipsis. Words
+     break only when a single word is wider than the whole chip (break-word), never to fit beside
+     the time. */
   .cinder-event-calendar__title {
+    flex: 1 1 auto;
     min-inline-size: 0;
+    max-inline-size: 100%;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .cinder-event-calendar__more {
@@ -290,6 +310,7 @@
   }
 
   .cinder-event-calendar__more-panel {
+    min-inline-size: 14rem;
     max-inline-size: 20rem;
     padding: var(--cinder-space-3);
   }

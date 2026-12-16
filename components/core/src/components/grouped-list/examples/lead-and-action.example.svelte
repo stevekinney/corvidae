@@ -13,12 +13,13 @@
     {#snippet lead()}45 min left{/snippet}
     {#snippet title()}Nightly backup{/snippet}
     {#snippet subtitle()}Running{/snippet}
-    {#snippet action()}<Button size="sm" variant="ghost" aria-label="Pause">Pause</Button>{/snippet}
+    {#snippet action()}<Button size="sm" variant="secondary">Pause</Button>{/snippet}
   </GroupedListItem>
   <GroupedListItem href="/runs/2">
     {#snippet lead()}9:30{/snippet}
     {#snippet title()}Index rebuild, which has a much longer name that wraps onto a second line{/snippet}
     {#snippet subtitle()}Scheduled{/snippet}
-    {#snippet action()}<Button size="sm" variant="ghost" aria-label="Run now">Run</Button>{/snippet}
+    {#snippet action()}<Button size="sm" variant="secondary" aria-label="Run now">Run</Button
+      >{/snippet}
   </GroupedListItem>
 </GroupedList>

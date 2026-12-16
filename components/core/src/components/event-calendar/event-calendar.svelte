@@ -134,6 +134,8 @@
   let focusedIso = $state(defaultFocusFor(initialMonth, initialToday));
   // The day whose event controls are currently reachable by Tab and the arrow keys.
   let actionableIso = $state<string | undefined>(undefined);
+  // The day the reader last chose, drawn with a ring and a tint so a click leaves a visible mark.
+  let selectedIso = $state<string | undefined>(undefined);
   let overflowIso = $state<string | undefined>(undefined);
   let overflowOpen = $state(false);
   let overflowAnchor = $state<HTMLElement | null>(null);
@@ -406,6 +408,7 @@
       case 'Enter':
       case ' ':
         event.preventDefault();
+        selectedIso = iso;
         onDaySelect?.(iso);
         if (cell.querySelector('[data-event-control]')) await enterCell(cell, iso);
         break;
@@ -506,7 +509,6 @@
     <div class="cinder-event-calendar__navigation">
       <Button
         variant="ghost"
-        size="sm"
         iconOnly
         label={previousMonthLabel}
         disabled={!canGoPrevious}
@@ -516,7 +518,6 @@
       </Button>
       <Button
         variant="ghost"
-        size="sm"
         iconOnly
         label={nextMonthLabel}
         disabled={!canGoNext}
@@ -524,7 +525,7 @@
       >
         {#snippet leadingIcon()}<ChevronRight class="cinder-icon-sm" aria-hidden="true" />{/snippet}
       </Button>
-      <Button variant="secondary" size="sm" label={todayLabel} onclick={goToToday} />
+      <Button variant="secondary" label={todayLabel} onclick={goToToday} />
     </div>
   </div>
 
@@ -557,6 +558,8 @@
                 data-cell-iso={cell.iso}
                 data-outside={cell.inMonth ? undefined : ''}
                 data-today={cell.iso === todayIso ? '' : undefined}
+                data-selected={cell.iso === selectedIso ? '' : undefined}
+                aria-selected={selectedIso === undefined ? undefined : cell.iso === selectedIso}
                 onfocusin={(event) => handleCellFocusIn(event, cell.iso)}
                 onfocusout={handleCellFocusOut}
               >
@@ -571,6 +574,7 @@
                   tabindex={cell.iso === focusedIso ? 0 : -1}
                   onclick={() => {
                     focusedIso = cell.iso;
+                    selectedIso = cell.iso;
                     onDaySelect?.(cell.iso);
                   }}
                 >

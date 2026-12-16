@@ -58,13 +58,9 @@ describe('ImageCompare', () => {
     expect(css).toContain("@import '../slider/slider.css';");
   });
 
-  test('the wipe root is as wide as its frame, starts at the leading edge, and scrolls a wider frame in the viewport', () => {
+  test('the wipe root fills its container like the side-by-side frames, and scrolls a wider frame in the viewport', () => {
     const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
-    const rule = /\.cinder-image-compare\[data-cinder-mode='wipe'\]\s*\{([^}]*)\}/.exec(css)?.[1];
-    expect(rule).toBeDefined();
-    expect(rule).toContain('inline-size: fit-content;');
-    expect(rule).toContain('max-inline-size: 100%;');
-    expect(rule).not.toContain('margin-inline');
+    expect(/\.cinder-image-compare\[data-cinder-mode='wipe'\]\s*\{/.test(css)).toBe(false);
     const viewport = /\.cinder-image-compare__viewport\s*\{([^}]*)\}/.exec(css)?.[1];
     expect(viewport).toContain('overflow: auto;');
   });
@@ -220,7 +216,9 @@ describe('ImageCompare', () => {
     expect(inlineStyle(dividers[0]!, 'inset-inline-start')).toBe('50%');
     const handles = frame.querySelectorAll<HTMLElement>('.cinder-image-compare__handle');
     expect(handles).toHaveLength(1);
-    expect(inlineStyle(handles[0]!, 'inset-inline-start')).toBe('50%');
+    expect(handles[0]!.style.getPropertyValue('--_cinder-image-compare-position')).toBe('50%');
+    const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
+    expect(/\.cinder-image-compare__handle\s*\{[^}]*clamp\(/.test(css)).toBe(true);
     expect(handles[0]!.getAttribute('aria-hidden')).toBe('true');
     const edgeLabels = [
       ...frame.querySelectorAll<HTMLElement>('.cinder-image-compare__edge-label'),

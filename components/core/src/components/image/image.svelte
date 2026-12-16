@@ -76,6 +76,13 @@
         : undefined),
   );
 
+  // The native `width` is the image's own size, so the box never grows past it: dropped into a wide
+  // column, a 600px image stays 600px instead of filling the column to a hero. It still shrinks to
+  // a narrower container (the wrapper's `max-width: 100%`). A named `size` owns its own width.
+  const wrapperMaximumWidth = $derived(
+    size === undefined && width !== undefined && width > 0 ? `${width}px` : undefined,
+  );
+
   function buildCssUrl(value: string): string {
     // Quote and escape the URL so values containing parens, spaces, or quotes
     // remain valid CSS — works for both plain URLs and data: URIs.
@@ -95,6 +102,7 @@
   aria-label={fallbackLabel}
   aria-hidden={fallbackHidden}
   style:aspect-ratio={wrapperRatio}
+  style:max-inline-size={wrapperMaximumWidth}
   style:background-image={cssUrl}
 >
   {#if showFallback}

@@ -24,7 +24,17 @@ ORD-1003,Alan Turing,Queued
   const rows: ImportedOrder[] = (parsed.rows as Omit<ImportedOrder, 'rowIdentity'>[]).map(
     (order, index) => ({ ...order, rowIdentity: String(index) }),
   );
-  const columns = parsed.columns as DataGridColumnDef<ImportedOrder>[];
+  // The CSV header row names the keys; the grid's headers are labels a reader sees, so give each
+  // one a readable name instead of showing the raw key.
+  const headerLabels: Record<string, string> = {
+    id: 'Order',
+    customer: 'Customer',
+    status: 'Status',
+  };
+  const columns = (parsed.columns as DataGridColumnDef<ImportedOrder>[]).map((column) => ({
+    ...column,
+    header: headerLabels[column.key] ?? column.header,
+  })) as DataGridColumnDef<ImportedOrder>[];
 </script>
 
 <DataGrid

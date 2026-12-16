@@ -11,6 +11,7 @@
   import { tick } from 'svelte';
   import {
     Button,
+    Callout,
     Checkbox,
     ContactMethods,
     Form,
@@ -31,7 +32,7 @@
   let email = $state('');
   let phone = $state('');
   let sent = $state(false);
-  let successElement: HTMLParagraphElement | undefined = $state();
+  let successElement: HTMLDivElement | undefined = $state();
 
   const items = [
     {
@@ -84,9 +85,11 @@
 >
   <Grid columns="repeat(auto-fit, minmax(min(20rem, 100%), 1fr))" gap="var(--cinder-space-8)">
     {#if sent}
-      <p bind:this={successElement} tabindex="-1">
-        Thanks. We have your message and will reply soon.
-      </p>
+      <div bind:this={successElement} tabindex="-1">
+        <Callout variant="success" title="Message sent">
+          Thanks. We have your message and will reply soon.
+        </Callout>
+      </div>
     {:else}
       <Form onSubmit={handleSubmit}>
         {#snippet children({ submitting })}

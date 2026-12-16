@@ -102,3 +102,16 @@ describe('GridList', () => {
     );
   });
 });
+
+describe('GridList selection checkbox', () => {
+  test('the checkbox is never hidden at rest, so a selectable card has no blank gutter', async () => {
+    const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
+    const rule = css.slice(css.indexOf('.cinder-grid-list__item .cinder-grid-list__select {'));
+    expect(rule.slice(0, rule.indexOf('}')).includes('opacity')).toBe(false);
+  });
+
+  test('the sidecar brings the checkbox styles the item draws', async () => {
+    const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
+    expect(css).toContain("@import '../checkbox/checkbox.css';");
+  });
+});

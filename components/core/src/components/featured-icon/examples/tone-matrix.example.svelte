@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Tone and appearance';
   export const description =
-    'Every tone in the soft, solid and outline appearances; the icons are decorative, so the captions carry the names.';
+    'Every tone in the soft, solid and outline appearances; the icons are decorative, so the captions carry the names. Each tone is a group that wraps, so the matrix fits a phone.';
 </script>
 
 <script lang="ts">
@@ -12,18 +12,21 @@
   const appearances = ['soft', 'solid', 'outline'] as const;
 </script>
 
-<Grid columns="auto repeat(3, auto)" gap="var(--cinder-space-4) var(--cinder-space-8)">
-  <span></span>
-  {#each appearances as appearance (appearance)}
-    <strong>{appearance}</strong>
-  {/each}
+<Stack gap="var(--cinder-space-5)">
   {#each tones as tone (tone)}
-    <strong>{tone}</strong>
-    {#each appearances as appearance (appearance)}
-      <Stack direction="row" align="center" gap="var(--cinder-space-2)">
-        <FeaturedIcon icon={Zap} {tone} {appearance} />
-        <span>{tone} {appearance}</span>
-      </Stack>
-    {/each}
+    <Stack gap="var(--cinder-space-2)">
+      <strong>{tone}</strong>
+      <Grid
+        columns="repeat(auto-fit, minmax(min(100%, 10rem), max-content))"
+        gap="var(--cinder-space-3) var(--cinder-space-6)"
+      >
+        {#each appearances as appearance (appearance)}
+          <Stack direction="row" align="center" gap="var(--cinder-space-2)">
+            <FeaturedIcon icon={Zap} {tone} {appearance} />
+            <span>{tone} {appearance}</span>
+          </Stack>
+        {/each}
+      </Grid>
+    </Stack>
   {/each}
-</Grid>
+</Stack>

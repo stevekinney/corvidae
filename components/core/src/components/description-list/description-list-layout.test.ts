@@ -22,4 +22,12 @@ describe('description list fills and contains its content', () => {
     expect(value).toContain('min-inline-size: 0');
     expect(value).toContain('overflow-wrap: anywhere');
   });
+
+  test('the inline copy glyph is full size and set apart from the identifier', () => {
+    const copy = declarations(
+      '.cinder-description-list__identifier-group .cinder-copy-button[data-cinder-icon-only]',
+    );
+    expect(copy).toContain('font-size: var(--cinder-text-lg)');
+    expect(copy).toContain('margin-inline-start: var(--cinder-space-1-5)');
+  });
 });

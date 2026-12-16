@@ -16,6 +16,7 @@ export const DEFAULT_DATA_GRID_COLUMN_MIN_WIDTH = 60;
 export type DataGridValueColumn<TRow> = {
   key: string;
   rowHeader?: boolean;
+  align?: 'start' | 'end';
   sortable?: boolean;
   resizable?: boolean;
   sortComparator?: DataGridSortComparator<TRow>;
@@ -178,6 +179,7 @@ function resolveColumn<TRow>(
   if (column.cell !== undefined) resolvedColumn.cell = column.cell;
   if (column.maxWidth !== undefined) resolvedColumn.maxWidth = column.maxWidth;
   if (column.rowHeader !== undefined) resolvedColumn.rowHeader = column.rowHeader;
+  if (column.align !== undefined) resolvedColumn.align = column.align;
   if (column.sortable !== undefined) resolvedColumn.sortable = column.sortable;
   if (column.resizable !== undefined) resolvedColumn.resizable = column.resizable;
   if (column.sortComparator !== undefined) resolvedColumn.sortComparator = column.sortComparator;

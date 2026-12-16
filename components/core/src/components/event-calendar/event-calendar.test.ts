@@ -649,6 +649,33 @@ describe('EventCalendar narrow cells and toolbar', () => {
     expect(rule).not.toContain('white-space: nowrap');
   });
 
+  test('a chip never splits a word to sit beside its time', async () => {
+    const css = await stylesheet;
+    const title = css.slice(css.indexOf('.cinder-event-calendar__title {'));
+    expect(title.slice(0, title.indexOf('}'))).toContain('overflow-wrap: break-word');
+    expect(title.slice(0, title.indexOf('}'))).not.toContain('overflow-wrap: anywhere');
+    const control = css.slice(css.indexOf('.cinder-event-calendar__control {'));
+    expect(control.slice(0, control.indexOf('}'))).toContain('flex-wrap: wrap');
+  });
+
+  test('the more panel keeps a readable minimum width', async () => {
+    const css = await stylesheet;
+    const panel = css.slice(css.indexOf('.cinder-event-calendar__more-panel {'));
+    expect(panel.slice(0, panel.indexOf('}'))).toContain('min-inline-size: 14rem');
+  });
+
+  test('clicking a day marks it selected, and only that day', async () => {
+    const { container } = renderCalendar();
+    const button = cellFor(container, '2026-06-18').querySelector<HTMLElement>('[data-day]')!;
+    expect(container.querySelector('[data-selected]')).toBeNull();
+    await fireEvent.click(button);
+    await tick();
+    const selected = [...container.querySelectorAll('[data-selected]')];
+    expect(selected).toEqual([cellFor(container, '2026-06-18')]);
+    expect(selected[0]!.getAttribute('aria-selected')).toBe('true');
+    expect(cellFor(container, '2026-06-17').getAttribute('aria-selected')).toBe('false');
+  });
+
   test('the toolbar wraps and keeps previous, next and Today together after the heading', async () => {
     const css = await stylesheet;
     const rule = css.slice(

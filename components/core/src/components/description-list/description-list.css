@@ -433,6 +433,14 @@
     font-size: var(--cinder-text-xs);
   }
 
+  /* The copy glyph is a full 16px (the inline button sizes its icon to its own font) with a gap
+   * from the identifier, so it reads as a control and not as a stray mark touching the text. The
+   * button's own pseudo-element supplies the 24px (fine) and 44px (coarse) hit target. */
+  .cinder-description-list__identifier-group .cinder-copy-button[data-cinder-icon-only] {
+    font-size: var(--cinder-text-lg);
+    margin-inline-start: var(--cinder-space-1-5);
+  }
+
   .cinder-description-list__identifier {
     min-inline-size: 0;
     overflow-wrap: anywhere;
