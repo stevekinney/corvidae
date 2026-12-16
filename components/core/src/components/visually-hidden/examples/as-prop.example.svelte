@@ -18,5 +18,6 @@
   <dd style="margin: 0;">March 15, 2025</dd>
 
   <VisuallyHidden as="dt">Author</VisuallyHidden>
-  <dd style="grid-column: 1 / -1; margin: 0;">By Alice Smith</dd>
+  <!-- The hidden term takes no grid cell, so its value is placed in the value column by hand. -->
+  <dd style="grid-column: 2; margin: 0;">By Alice Smith</dd>
 </dl>
