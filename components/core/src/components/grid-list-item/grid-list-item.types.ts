@@ -12,8 +12,8 @@ type GridListItemBase = Omit<
   /**
    * Draws a checkbox on the card, named "Select" and the `title`, so the item can be selected. It
    * sits in the image's top corner, or beside the title when there is no image. A press on the
-   * checkbox toggles selection and never follows `href`. The checkbox shows on hover, on focus,
-   * under a coarse pointer, and on every item while any item in the list is selected.
+   * checkbox toggles selection and never follows `href`. The checkbox is always visible, so a
+   * selectable card never shows a blank gutter.
    * @default false
    */
   selectable?: boolean;

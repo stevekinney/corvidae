@@ -1,5 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @import '../grid/grid.css';
+@import '../checkbox/checkbox.css';
 @layer cinder.components {
   /* ========================================
  * GRID LIST
@@ -167,9 +168,9 @@
   /* ----------------------------------------
  * Selection — a selectable item draws a corner checkbox and, once selected, an outline.
  * The checkbox wrapper carries `data-cinder-stretched-link-escape`, so a press on it
- * toggles selection instead of following the link. It is hidden at rest and shown on
- * hover, on focus, under a coarse pointer, and on every item while the list has a
- * selection (`data-cinder-selecting`, set by GridList).
+ * toggles selection instead of following the link. It is always drawn: a box hidden until
+ * hover left every card with a blank gutter and no sign it could be selected. (GridList still
+ * sets `data-cinder-selecting` while any item is selected, as a styling hook.)
  * ---------------------------------------- */
 
   /* Where the box sits follows what it overlays, so it never covers the title:
@@ -204,7 +205,6 @@
     inline-size: fit-content;
     margin-inline: var(--cinder-space-4) auto;
     z-index: 1;
-    opacity: 0;
   }
 
   /* A block-level field, so the wrapper's line box adds no strut above or below the box. */
@@ -241,19 +241,6 @@
     > .cinder-grid-list__title {
     /* The line height the box centres on, written here so the two cannot drift apart. */
     line-height: var(--cinder-leading-normal);
-  }
-
-  .cinder-grid-list__item:hover .cinder-grid-list__select,
-  .cinder-grid-list__item:focus-within .cinder-grid-list__select,
-  .cinder-grid-list__item[data-cinder-selected] .cinder-grid-list__select,
-  .cinder-grid-list[data-cinder-selecting] .cinder-grid-list__select {
-    opacity: 1;
-  }
-
-  @media (any-pointer: coarse) {
-    .cinder-grid-list__item .cinder-grid-list__select {
-      opacity: 1;
-    }
   }
 
   /* ----------------------------------------
