@@ -183,11 +183,19 @@ describe('AvatarGroup', () => {
   test('overlap is a capped share of the avatar size and each avatar is ringed', async () => {
     const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
     expect(css).toContain(
-      'var(--cinder-avatar-group-overlap, calc(var(--_cinder-avatar-group-size) * 0.25))',
+      'var(--cinder-avatar-group-overlap, calc(var(--_cinder-avatar-group-size) * 0.15))',
     );
-    expect(css).toContain('var(--_cinder-avatar-group-size) * 0.4');
+    expect(css).toContain('var(--_cinder-avatar-group-size) * 0.25');
     expect(css).toMatch(
       /\.cinder-avatar-group \.cinder-avatar,\s*\.cinder-avatar-group__overflow \{\s*box-shadow: 0 0 0 var\(--cinder-space-0-5\) var\(--cinder-surface\);/,
+    );
+  });
+
+  // A child's box-shadow paints over its parent's, so the focus ring must live on the avatar.
+  test('the focus ring replaces the avatar surface ring instead of hiding under it', async () => {
+    const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-avatar-group \.cinder-avatar-group__trigger:focus-visible \.cinder-avatar \{\s*box-shadow: var\(--_cinder-focus-ring-filled-shadow\);/,
     );
   });
 
