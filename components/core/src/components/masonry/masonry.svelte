@@ -8,6 +8,7 @@
 
   let {
     columns,
+    minColumnWidth,
     gap,
     as = 'div',
     class: customClassName,
@@ -21,6 +22,7 @@
   {...rest}
   class={classNames('cinder-masonry', customClassName)}
   style:--cinder-masonry-columns={columns}
+  style:--cinder-masonry-column-width={minColumnWidth}
   style:--cinder-masonry-gap={gap}
 >
   {@render children?.()}

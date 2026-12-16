@@ -12,8 +12,18 @@ export type MasonryElement =
 
 /** Props for the Masonry component. */
 export type MasonryProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
-  /** CSS column count value. */
+  /**
+   * The most columns there will be. The count falls on a narrow container so no column is
+   * narrower than `minColumnWidth`.
+   * @default "3"
+   */
   columns?: string;
+  /**
+   * The narrowest a column may be, as a CSS length. A container too narrow for `columns` of this
+   * width gets fewer columns, so text never wraps a word to a line.
+   * @default "16rem"
+   */
+  minColumnWidth?: string;
   /** Gap between columns and between direct children. */
   gap?: string;
   /**
