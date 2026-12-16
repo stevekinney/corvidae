@@ -7,19 +7,33 @@
  * ======================================== */
 
   .cinder-feed-boundary {
+    --_cinder-feed-boundary-rule: var(--cinder-border);
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-xs);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+  }
+
+  /* A fault says so: the rules and the words take the status colour. The label still carries the
+   * meaning, so the tone is never the only signal. */
+  .cinder-feed-boundary[data-cinder-tone='warning'] {
+    --_cinder-feed-boundary-rule: var(--cinder-status-warning-border);
+    color: var(--cinder-status-warning-text);
+  }
+
+  .cinder-feed-boundary[data-cinder-tone='danger'] {
+    --_cinder-feed-boundary-rule: var(--cinder-status-danger-border);
+    color: var(--cinder-status-danger-text);
   }
 
   .cinder-feed-boundary::before,
   .cinder-feed-boundary::after {
     content: '';
     flex: 1;
-    block-size: 1px;
-    background: var(--cinder-border-muted);
+    block-size: var(--cinder-border-width);
+    background: var(--_cinder-feed-boundary-rule);
   }
 
   .cinder-feed-boundary__content {
@@ -30,5 +44,6 @@
 
   .cinder-feed-boundary__time {
     color: var(--cinder-text-subtle);
+    font-weight: var(--cinder-font-normal);
   }
 }
