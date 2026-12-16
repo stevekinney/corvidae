@@ -147,7 +147,9 @@ export function statusDotStatus(status: RunStepStatus): StatusDotStatus {
     case 'timed-out':
       return 'danger';
     case 'running':
-      return 'online';
+      // StatusDot's `info` is the in-flight dot (a halo around a solid dot); `online` is the green
+      // of a finished success, so a running step is never drawn as one.
+      return 'info';
     case 'retrying':
       return 'warning';
     case 'waiting_approval':

@@ -249,7 +249,7 @@ A narrative timeline of many entries folds its middle with `fold`: the first 3 a
 />
 ```
 
-A `note` can carry `label` ("Your note") to read as somebody's words: "Your note, The customer already got a replacement."
+A `note` can carry `label` ("Your note") to read as somebody's words: "Your note: The customer already got a replacement."
 
 ## Step states
 
@@ -321,7 +321,7 @@ languageLabelVisible boolean optional  Whether the CodeBlock language label is v
 
 ```
 title     string                  optional  Bold first line of the block.
-label     string                  optional  A muted word before the first line, joined by a comma ("Your note").
+label     string                  optional  A muted word before the first line, joined by a colon ("Your note").
 lines     string[]                required  The lines of the block, one per line.
 tone      "neutral" | "danger"    optional  Danger tints the block for a failure. Defaults to neutral.
 streaming boolean                 optional  Follows the last line with a text cursor while lines are still arriving.

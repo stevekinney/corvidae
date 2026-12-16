@@ -243,8 +243,10 @@
     overflow-wrap: anywhere;
   }
 
-  .cinder-run-step-timeline__header > .cinder-run-step-timeline__label {
-    min-inline-size: min(8rem, 100%);
+  /* A badge in a step's header keeps its label inside its box at a large text size: its line height
+     follows the text instead of staying at a fixed rem. */
+  .cinder-run-step-timeline__header .cinder-badge[data-cinder-size='xs'] {
+    line-height: 1.25;
   }
 
   /* Running step: label highlighted */
@@ -349,6 +351,10 @@
     padding-inline: var(--cinder-space-2);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
+    /* A long detail title wraps inside the trigger at a large text size instead of overflowing. */
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
   }
 
   .cinder-run-step-timeline__detail-content {
@@ -485,6 +491,9 @@
   /* Winner: emphasized border + full-strength text. */
   .cinder-run-step-timeline__lane[data-cinder-outcome='won'] {
     border-color: var(--cinder-status-success-border);
+    /* The border alone is faint beside a neutral one; the second edge makes the winner read at
+       every width, and the word "Won" is still what carries it for assistive technology. */
+    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-status-success-border);
   }
 
   /* Loser: muted via a muted border and lane label — not a blanket opacity, so
@@ -662,10 +671,19 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  /* Hover and press change more than the underline, so the action answers the pointer on a screen
+     that has no hover underline to notice. */
   @media (hover: hover) {
     .cinder-run-step-timeline__fold-action:hover {
+      color: var(--cinder-accent-text-hover);
       text-decoration: underline;
     }
+  }
+
+  .cinder-run-step-timeline__fold-action:active {
+    color: var(--cinder-accent-text-hover);
+    text-decoration: underline;
+    background: var(--cinder-surface-hover);
   }
 
   /* What has not run, or has not started, reads quieter than what has. */
