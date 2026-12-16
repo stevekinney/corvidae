@@ -204,6 +204,46 @@ test.describe('on a phone', () => {
     await expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('the editor sheet keeps its body and grabber focus outlines inside the panel', async ({
+    page,
+  }) => {
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+    await page.locator(`[data-token-path="accent.solid"]`).click();
+    await expect(page.locator('.cinder-drawer__body')).toBeVisible();
+    // A key press first, so programmatic focus matches :focus-visible as a keyboard user's would.
+    await page.keyboard.press('Shift');
+    const reaches = await page.evaluate(() => {
+      const panel = document.querySelector('.cinder-drawer__panel')!.getBoundingClientRect();
+      const found: Record<string, number> = {};
+      for (const selector of [
+        '.cinder-drawer__body',
+        '.cinder-drawer__drag-handle[data-cinder-resizable]',
+      ]) {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (!element) continue;
+        element.tabIndex = element.tabIndex < 0 ? 0 : element.tabIndex;
+        element.focus({ preventScroll: true });
+        const style = getComputedStyle(element);
+        const reach =
+          style.outlineStyle === 'none'
+            ? 0
+            : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset || '0');
+        const box = element.getBoundingClientRect();
+        found[selector] = Math.max(
+          panel.left - (box.left - reach),
+          box.right + reach - panel.right,
+          box.bottom + reach - panel.bottom,
+        );
+      }
+      return found;
+    });
+    expect(Object.keys(reaches)).toContain('.cinder-drawer__body');
+    for (const [selector, past] of Object.entries(reaches)) {
+      expect(past, selector).toBeLessThanOrEqual(0);
+    }
+  });
+
   test('tabbing through the editor sheet never leaves a control under the pinned Apply row', async ({
     page,
   }) => {

@@ -2303,9 +2303,11 @@
 
   /* Focus-ring policy: transparent outline + a ring shadow, so forced-colors mode can still
      paint a real outline. See docs/focus-ring-policy.md. A link spans the scrolling sidebar
-     edge to edge, which clips an outset ring's sides, so the ring is drawn inside the link. */
+     edge to edge, which clips an outset ring's sides, so the ring and the outline are drawn
+     inside the link. */
   .dx-nav__link:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
+    outline-offset: calc(var(--cinder-ring-width) * -1);
     box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 

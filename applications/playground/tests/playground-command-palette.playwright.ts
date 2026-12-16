@@ -171,7 +171,8 @@ test.describe('1440px viewport', () => {
       const link = document.activeElement as HTMLElement;
       const style = getComputedStyle(link);
       // An inset ring paints inside the link's box; an outset one reaches past it by its spread.
-      const outset = style.boxShadow.includes('inset')
+      // The outline, transparent until forced-colors mode paints it, reaches its width plus offset.
+      const shadowReach = style.boxShadow.includes('inset')
         ? 0
         : Math.max(
             0,
@@ -180,6 +181,11 @@ test.describe('1440px viewport', () => {
               return lengths[3] ?? 0;
             }),
           );
+      const outlineReach =
+        style.outlineStyle === 'none'
+          ? 0
+          : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset || '0');
+      const outset = Math.max(shadowReach, outlineReach);
       let clipper: HTMLElement | null = link.parentElement;
       while (clipper && getComputedStyle(clipper).overflowX === 'visible')
         clipper = clipper.parentElement;
