@@ -25,8 +25,13 @@
     min-inline-size: 0;
   }
 
+  /* The legend sits beside the graphic while the pair fits and wraps beneath it when it does not,
+     so a large ring never pushes its legend past the container. */
   .cinder-ring-chart__body--legend-end {
     flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-inline-size: 100%;
   }
 
   .cinder-ring-chart__description {
@@ -121,12 +126,6 @@
     block-size: 0.75rem;
     flex: 0 0 auto;
     border-radius: var(--cinder-radius-full);
-  }
-
-  @container (inline-size < 22rem) {
-    .cinder-ring-chart__body--legend-end {
-      flex-direction: column;
-    }
   }
 
   @media (forced-colors: active) {
