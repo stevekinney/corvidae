@@ -134,6 +134,7 @@
       "dependencies": {
         "@lostgradient/chat": "workspace:*",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/editor": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
         "@lostgradient/markdown": "workspace:*",
@@ -148,7 +149,6 @@
       },
       "devDependencies": {
         "@axe-core/playwright": "catalog:",
-        "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@playwright/test": "catalog:",
         "@testing-library/svelte": "catalog:",
