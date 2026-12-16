@@ -64,6 +64,21 @@ describe('DropdownTrigger', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
+  test('ArrowDown on the closed trigger opens the menu', async () => {
+    const { container } = render(Fixture);
+    const trigger = requiredInstance(
+      container.querySelector('.cinder-dropdown-trigger'),
+      HTMLElement,
+    );
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    await fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+
+    await waitFor(() => {
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    });
+  });
+
   test('a consumer onclick without preventDefault still opens the dropdown and is invoked', async () => {
     const handleClick = mock((_event: MouseEvent) => {});
     const { container } = render(OnclickFixture, { onclick: handleClick });
