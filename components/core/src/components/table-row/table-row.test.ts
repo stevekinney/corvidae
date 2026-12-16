@@ -35,6 +35,18 @@ describe('TableRow', () => {
     expect(checkbox?.getAttribute('aria-label')).toBe('Select Alice');
   });
 
+  test('selection boxes are Cinder Checkboxes, never the browser default, in the header and the rows', () => {
+    const { container } = render(Wrapper, { columns, rows, selectable: true });
+    const boxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(boxes.length).toBeGreaterThan(1);
+    for (const box of boxes) {
+      expect(box.classList.contains('cinder-checkbox')).toBe(true);
+      expect(box.classList.contains('cinder-table__selection-checkbox')).toBe(true);
+    }
+    // The Checkbox forwards a press on its own hit area, so a wrapping label would toggle twice.
+    expect(container.querySelector('label.cinder-table__selection-hit')).toBeNull();
+  });
+
   test('a selection-disabled row renders a disabled checkbox cell instead of an active control', () => {
     const { container } = render(Wrapper, {
       columns,

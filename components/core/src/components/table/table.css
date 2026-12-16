@@ -353,6 +353,22 @@
     vertical-align: middle;
   }
 
+  /* The box is centred on the cell by flex, not by the line box around an inline-block, whose
+   * baseline and descender room lifted every box 2 to 3px above the row's text. */
+  .cinder-table[data-cinder-selectable] .cinder-table__cell--selection > .cinder-checkbox-row,
+  .cinder-table[data-cinder-selectable] .cinder-table__cell--selection > .cinder-checkbox-field,
+  .cinder-table[data-cinder-selectable]
+    .cinder-table__header-cell--selection
+    > .cinder-checkbox-row,
+  .cinder-table[data-cinder-selectable]
+    .cinder-table__header-cell--selection
+    > .cinder-checkbox-field,
+  .cinder-table[data-cinder-selectable] .cinder-table__selection-hit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
   /* A framed table's outer cells inset their text by a GroupedList row's 16px, so the first and
    * last words of every row sit on the edges a list's rows use; the columns between keep their
    * own padding (2026-11-28 review). A frameless table sits on the page with no surface to inset
@@ -495,7 +511,19 @@
 
   .cinder-table__sort-indicator[data-cinder-direction='ascending'] .cinder-table__sort-chevron-down,
   .cinder-table__sort-indicator[data-cinder-direction='descending'] .cinder-table__sort-chevron-up {
-    opacity: 0.4;
+    /* The direction is one chevron at full strength; the other half of the unsorted double chevron
+     * is gone, not dimmed to a 0.4 that read the same at 16px. */
+    opacity: 0;
+  }
+
+  /* The lone chevron moves to the middle of the 16-unit glyph, so it sits level with the label. */
+  .cinder-table__sort-indicator[data-cinder-direction='ascending'] .cinder-table__sort-chevron-up {
+    translate: 0 5px;
+  }
+
+  .cinder-table__sort-indicator[data-cinder-direction='descending']
+    .cinder-table__sort-chevron-down {
+    translate: 0 -5px;
   }
 
   /* ----------------------------------------

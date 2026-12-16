@@ -1120,12 +1120,14 @@ describe('CSS rule assertions — sort indicator and focus ring', () => {
     );
   });
 
-  test('inactive sort chevron remains visible', () => {
+  test('a sorted column shows one chevron: the direction, with the other half of the glyph gone', () => {
+    // A 0.4 opacity on the idle half read the same as the unsorted double chevron at 16px, so the
+    // sorted direction was a 4px difference nobody saw.
     const rule = injectTableCssAndFindContaining(
       ".cinder-table__sort-indicator[data-cinder-direction='ascending'] .cinder-table__sort-chevron-down",
       ".cinder-table__sort-indicator[data-cinder-direction='descending'] .cinder-table__sort-chevron-up",
     );
-    expect(rule?.style.opacity).toBe('0.4');
+    expect(rule?.style.opacity).toBe('0');
   });
 
   test('.cinder-table__sort-button declares position: relative', () => {
