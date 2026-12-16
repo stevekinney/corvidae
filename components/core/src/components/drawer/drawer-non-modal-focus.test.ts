@@ -191,4 +191,34 @@ describe('Drawer', () => {
   });
 
   // ---- Additional: footer renders when provided ----
+
+  test('modal=false leaves focus on the trigger by default and moves it to the body with focusOnOpen', async () => {
+    for (const focusOnOpen of [false, true]) {
+      const trigger = document.createElement('button');
+      trigger.textContent = 'Open checks';
+      document.body.appendChild(trigger);
+      trigger.focus();
+
+      const { container, unmount } = render(Drawer, {
+        props: {
+          modal: false,
+          open: true,
+          focusOnOpen,
+          triggerRef: trigger,
+          title: 'Checks',
+          children: emptySnippet,
+        },
+      });
+      await tick();
+      await tick();
+
+      const body = requiredInstance(
+        container.querySelector('aside.cinder-drawer .cinder-drawer__body'),
+        HTMLElement,
+      );
+      expect(document.activeElement).toBe(focusOnOpen ? body : trigger);
+      unmount();
+      trigger.remove();
+    }
+  });
 });

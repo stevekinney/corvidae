@@ -47,7 +47,7 @@ export type RemediationAction =
   'replace-oklch' | 'detach-and-repair' | 'restore-overrides' | 'restore-last-valid';
 
 export const ACTION_LABELS: Record<RemediationAction, string> = {
-  'replace-oklch': 'Replace value with OKLCH',
+  'replace-oklch': 'Adjust the color',
   'detach-and-repair': 'Detach and repair',
   'restore-overrides': 'Restore affected overrides',
   'restore-last-valid': 'Restore last valid value',
@@ -247,8 +247,16 @@ export async function proposeContrastFix(
     components: [search.candidate.l, search.candidate.c, search.candidate.h],
     ...(search.candidate.alpha === 1 ? {} : { alpha: search.candidate.alpha }),
   };
+  // The first note is the plain summary shown beside Apply; the rest are the details.
   const notes = [
-    `Replaces ${fix.path} in the ${context.colorMode} color mode with an OKLCH literal. Hue and alpha are kept; the background, other color modes and locked tokens are not changed.`,
+    `Makes ${fix.path} ${search.deltaLightness >= 0 ? 'lighter' : 'darker'} in ${context.colorMode} mode so it reads clearly. It keeps its hue, and nothing else changes.${
+      fix.mode === 'alias'
+        ? ' It is a linked alias, so the fix unlinks it first.'
+        : fix.mode === 'recipe'
+          ? ' It is a recipe, so the fix replaces it with a plain color first.'
+          : ''
+    }`,
+    `The fix writes an OKLCH value. Hue and alpha are kept; the background, other color modes and locked tokens are not changed.`,
     `Lightness moves ${search.deltaLightness >= 0 ? '+' : ''}${search.deltaLightness} and chroma is reduced on the 101-step grid (step ${search.chromaStep} of 100) to stay inside ${gamut === 'srgb' ? 'sRGB' : 'Display P3'} without clipping.`,
     'The same override applies to every motion setting of this color mode.',
   ];
@@ -262,7 +270,9 @@ export async function proposeContrastFix(
     if (!applied.ok) return failure('The detached theme exceeds a size limit.');
     base = applied.draft;
     edits.push(replace);
-    notes.unshift(
+    notes.splice(
+      1,
+      0,
       `${fix.path} is a ${fix.mode === 'alias' ? 'linked alias' : 'recipe'}. Detaching it replaces the link with its literal value first, as one visible change; Undo restores the link.`,
     );
   }
@@ -276,7 +286,7 @@ export async function proposeContrastFix(
   const proposal: RemediationProposal = {
     action: fix.action,
     label: ACTION_LABELS[fix.action],
-    title: `${ACTION_LABELS[fix.action]}: ${fix.path} in ${context.colorMode}`,
+    title: `${ACTION_LABELS[fix.action]}: ${fix.path} in ${context.colorMode} mode`,
     binding: bindingFor(draft, record, fix.path),
     gamut,
     algorithmVersion: REMEDIATION_ALGORITHM_VERSION,

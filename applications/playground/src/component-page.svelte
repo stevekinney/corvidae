@@ -287,6 +287,9 @@
   // mount, which needs a module namespace the server never has) so both sides
   // render the same tree on first pass.
   let isHydrated = $state(false);
+  // The phone's bottom bar wraps onto more rows at a large text size, so the page reserves
+  // exactly the room the bar takes rather than a fixed 4rem.
+  let navBarHeight = $state(0);
 
   /*
    * Adopt the real theme and flip the hydration flag once the client is live.
@@ -1022,6 +1025,7 @@
       ]}
       data-component-page
       data-page-hydrated={isHydrated ? '' : undefined}
+      style:--dx-nav-bar-height={navBarHeight > 0 ? `${navBarHeight}px` : undefined}
     >
       <!-- ===== Top bar ===== -->
 
@@ -1985,7 +1989,12 @@
         every time and the reader lost their place.
 
 -->
-      <nav class="dx-nav" aria-label="Components" {@attach persistScrollPosition}>
+      <nav
+        class="dx-nav"
+        aria-label="Components"
+        bind:offsetHeight={navBarHeight}
+        {@attach persistScrollPosition}
+      >
         <a class="dx-nav__brand" href="/">CINDER</a>
         <ComponentSearch components={sidebarComponents} />
         <div class="dx-nav__filter">
@@ -2157,6 +2166,8 @@
     z-index: 20;
     width: 220px;
     overflow-y: auto;
+    /* Scrolling past the end of the component list stops there instead of scrolling the page. */
+    overscroll-behavior: contain;
     padding: var(--cinder-space-4) 0 0;
     border-inline-end: 1px solid var(--cinder-border);
     background: var(--cinder-surface-raised);
@@ -2233,9 +2244,24 @@
     font-weight: var(--cinder-font-medium);
     text-decoration: none;
   }
+  /* A long label wraps beside the icon; it never squeezes the icon. */
+  .dx-nav__action :global(svg) {
+    flex: none;
+  }
+
+  /* The brand and the action span the scrolling sidebar edge to edge, which clips an outset
+     ring's sides, so their ring and outline are drawn inside them. */
+  .dx-nav__brand:focus-visible,
   .dx-nav__action:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
+    outline-offset: calc(var(--cinder-ring-width) * -1);
     box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .dx-nav__brand:focus-visible {
+      outline-color: ButtonText;
+    }
   }
   @media (hover: hover) {
     .dx-nav__action:hover {
@@ -2292,11 +2318,14 @@
     font-weight: var(--cinder-font-medium);
   }
 
-  /* Focus-ring policy: transparent outline + the shared ring shadow, so forced-
-     colors mode can still paint a real outline. See docs/focus-ring-policy.md. */
+  /* Focus-ring policy: transparent outline + a ring shadow, so forced-colors mode can still
+     paint a real outline. See docs/focus-ring-policy.md. A link spans the scrolling sidebar
+     edge to edge, which clips an outset ring's sides, so the ring and the outline are drawn
+     inside the link. */
   .dx-nav__link:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    outline-offset: calc(var(--cinder-ring-width) * -1);
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
   @media (forced-colors: active) {
@@ -2325,6 +2354,9 @@
       inset-inline: 0;
       width: auto;
       flex-direction: row;
+      /* At a large text size the controls no longer fit one row; they wrap onto more rows
+         instead of squeezing the search button's label to a column of single letters. */
+      flex-wrap: wrap;
       align-items: center;
       gap: var(--cinder-space-2);
       overflow: visible;
@@ -2339,7 +2371,7 @@
     }
 
     .dx-nav :global(.dx-nav__search) {
-      flex: 1;
+      flex: 1 1 5rem;
       min-width: 0;
       padding: 0;
     }
@@ -2392,7 +2424,21 @@
 
     .dx--with-sidebar {
       margin-inline-start: 0;
-      padding-block-end: calc(4rem + env(safe-area-inset-bottom));
+      padding-block-end: calc(
+        max(4rem, var(--dx-nav-bar-height, 0px)) + env(safe-area-inset-bottom)
+      );
+    }
+
+    /* Focus scrolls a control into view above the bar, not under it. The root scroller cannot
+       read the bar's measured height, so each control keeps the margin itself. */
+    .dx--with-sidebar
+      :global(
+        :is(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1']))
+      ) {
+      scroll-margin-block-end: calc(
+        max(4rem, var(--dx-nav-bar-height, 0px)) + env(safe-area-inset-bottom) +
+          var(--cinder-space-2)
+      );
     }
   }
 
@@ -3000,7 +3046,10 @@
   .dx-prose > :global(p),
   .dx-prose > :global(ul),
   .dx-prose > :global(ol) {
-    max-inline-size: 70ch;
+    /* A `ch` is the width of a zero, wider than this face's average letter: 70ch held about 94
+       characters a line, and up to 1.5 letters fit a `ch` in plain lowercase. 50ch keeps every
+       line within 75 characters, the longest comfortable line. */
+    max-inline-size: 50ch;
   }
 
   /* README prose */
@@ -3149,7 +3198,7 @@
    * invisible against a white page. */
   .readme-content :global(code) {
     font-family: var(--cinder-font-mono);
-    font-size: 0.95em;
+    font-size: var(--cinder-text-code);
     background: var(--cinder-surface-inset);
     padding-inline: 0.2em;
     border-radius: var(--cinder-radius-sm);

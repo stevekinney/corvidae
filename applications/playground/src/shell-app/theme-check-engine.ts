@@ -189,7 +189,13 @@ export function recordForPairing(
     ...base,
     outcome: passes ? 'pass' : 'fail',
     severity,
-    message: `${pairing.description} measures ${measurement.ratio.toFixed(3)}:1; ${required}:1 is required.`,
+    // Plain words first; the exact measurement stays in the finding's details.
+    message:
+      required === null
+        ? `${pairing.description} has a contrast of ${measurement.ratio.toFixed(2)}:1; no minimum applies.`
+        : passes
+          ? `${pairing.description} reads clearly: its contrast is ${measurement.ratio.toFixed(2)}:1 and it needs ${required}:1.`
+          : `${pairing.description} is too faint: its contrast is ${measurement.ratio.toFixed(2)}:1 and it needs at least ${required}:1.`,
     measured: measurement.ratio,
   };
 }

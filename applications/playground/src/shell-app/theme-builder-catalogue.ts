@@ -269,3 +269,22 @@ export function sectionsOf(rows: readonly CatalogueRow[]): readonly CatalogueSec
 export function catalogueRowByPath(path: string | null): CatalogueRow | undefined {
   return path === null ? undefined : catalogueRows.find((row) => row.path === path);
 }
+
+const ROW_BY_PROPERTY = new Map(catalogueRows.map((row) => [row.cssProperty, row]));
+
+/**
+ * The list's short form of a color that reads other properties, which the list cannot draw
+ * (it would resolve against this page's tokens, not the theme's): the tokens it is made from,
+ * named as the list names them. A literal color is returned as it is.
+ */
+export function describeColorValue(value: string): string {
+  const properties = [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]!);
+  if (properties.length === 0) return value;
+  const names = [...new Set(properties)].map(
+    (property) => ROW_BY_PROPERTY.get(property)?.path ?? property.replace(/^--cinder-/, ''),
+  );
+  const expression = value.trim();
+  if (expression.startsWith('var(') && names.length === 1) return `same as ${names[0]}`;
+  if (expression.startsWith('color-mix(') && names.length > 1) return names.join(' + ');
+  return `from ${names.join(' + ')}`;
+}

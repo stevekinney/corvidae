@@ -17,17 +17,12 @@
  * The quick tier uses `--fast-only` to keep the serial isolated lanes (`test:slow`,
  * `test:self:slow`) out even when the change edits a `*.slow.test.ts` or `*.integration.test.ts`.
  * A direct invocation without `--fast-only` runs those lanes, narrowed to the selection, with
- * `--isolated` or when a changed file is itself an isolated test. `--isolated-chef` can add the
- * root isolated lane for a Chef change (below).
- *
- * `--isolated-chef` is the one exception pull request CI makes: when a changed file is under
- * `scripts/chef/`, it also runs the root isolated lane (`test:self:slow`), narrowed to the files the
- * change reaches. Chef's delivery rules are enforced in its integration tests, so a change to a
- * rule that only those tests exercise otherwise merges untested and breaks the nightly (the
- * `deliver` landing test, after #1435).
+ * `--isolated` or when a changed file is itself an isolated test. Pull request CI runs the whole
+ * root isolated lane (`test:self:slow`) as a step of its own, outside this selector: those tests
+ * read files, so no import graph says which change reaches them.
  *
  * Usage:
- *   bun scripts/affected-tests.ts run [--isolated | --fast-only] [--isolated-chef] [--exclude <test file>]... [--base <rev>] [--changed <path>...]
+ *   bun scripts/affected-tests.ts run [--isolated | --fast-only] [--exclude <test file>]... [--base <rev>] [--changed <path>...]
  *   bun scripts/affected-tests.ts --explain [--base <rev>] [--changed <path>...]
  *   bun scripts/affected-tests.ts --json [--base <rev>] [--changed <path>...]
  *
@@ -428,11 +423,6 @@ export function excludeTests(selection: Selection, excluded: readonly string[]):
   };
 }
 
-/** Whether `--isolated-chef` adds the root isolated lane: a changed file is under `scripts/chef/`. */
-export function touchesChef(changed: readonly string[]): boolean {
-  return changed.some((path) => path.startsWith('scripts/chef/'));
-}
-
 /** Explicit lane selection takes precedence over detecting a changed isolated test. */
 export function shouldRunIsolatedTests(changed: readonly string[], isolated?: boolean): boolean {
   return (
@@ -442,8 +432,7 @@ export function shouldRunIsolatedTests(changed: readonly string[], isolated?: bo
 
 /**
  * The turbo invocations that run a selection: the fast lanes, then, with `isolated`, the serial
- * isolated lanes. With `isolatedRoot` and not `isolated`, only the root isolated lane follows the
- * fast lanes.
+ * isolated lanes.
  *
  * Workspaces selected whole run their whole `test` lane; workspaces selected in part run `test`
  * narrowed by the manifest. Neither measures coverage. The root lanes (`test:self`, and the browser
@@ -452,7 +441,7 @@ export function shouldRunIsolatedTests(changed: readonly string[], isolated?: bo
  */
 export function planInvocations(
   selection: Selection,
-  options: { isolated?: boolean; isolatedRoot?: boolean } = {},
+  options: { isolated?: boolean } = {},
 ): Invocation[] {
   const isolated = options.isolated === true;
   const packages = selection.workspaces.filter(
@@ -513,15 +502,10 @@ export function planInvocations(
         },
       ]
     : [];
-  if (isolated) return [...fast, ...slow, ...rootSlow];
-  return options.isolatedRoot === true ? [...fast, ...rootSlow] : fast;
+  return isolated ? [...fast, ...slow, ...rootSlow] : fast;
 }
 
-function run(
-  root: string,
-  selection: Selection,
-  options: { isolated: boolean; isolatedRoot: boolean },
-): number {
+function run(root: string, selection: Selection, options: { isolated: boolean }): number {
   const plan = planInvocations(selection, options);
   if (plan.length === 0) {
     console.log(
@@ -552,7 +536,6 @@ function parseArguments(argumentsList: readonly string[]) {
     base: null as string | null,
     changed: null as string[] | null,
     isolated: undefined as boolean | undefined,
-    isolatedChef: false,
     exclude: [] as string[],
   };
   let mode: string | null = null;
@@ -563,7 +546,6 @@ function parseArguments(argumentsList: readonly string[]) {
     else if (token === '--json') mode = 'json';
     else if (token === '--isolated') options.isolated = true;
     else if (token === '--fast-only') options.isolated = false;
-    else if (token === '--isolated-chef') options.isolatedChef = true;
     else if (token === '--exclude') options.exclude.push(argumentsList[++index] ?? '');
     else if (token === '--base') options.base = argumentsList[++index] ?? null;
     else if (token === '--changed') {
@@ -609,16 +591,13 @@ async function main(): Promise<number> {
     return 0;
   }
   const isolated = shouldRunIsolatedTests(changed, options.isolated);
-  const isolatedRoot = !isolated && options.isolatedChef && touchesChef(changed);
   console.log(explain(selection, changed));
   console.log(
     isolated
       ? '\naffected-tests: running the isolated lanes too (--isolated, or a changed file is a slow or integration test).'
-      : isolatedRoot
-        ? '\naffected-tests: quick tier, plus the reached root slow and integration tests (--isolated-chef, and a changed file is under scripts/chef/).'
-        : '\naffected-tests: quick tier; the isolated lanes (*.slow.test.ts, *.integration.test.ts) run in bun run validate, or here with --isolated.',
+      : '\naffected-tests: quick tier; the isolated lanes (*.slow.test.ts, *.integration.test.ts) run in bun run validate, or here with --isolated.',
   );
-  return run(root, selection, { isolated, isolatedRoot });
+  return run(root, selection, { isolated });
 }
 
 if (import.meta.main) process.exitCode = await main();
