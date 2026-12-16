@@ -906,7 +906,7 @@ test.describe('the top bar’s popovers on the sample world', () => {
     // Then the schedule that missed runs, at the time its newest miss was due.
     const missed = rows.nth(2);
     await expect(missed).toHaveAttribute('data-kind', 'missed');
-    await expect(missed).toContainText('Daily summary missed its 3:00 AM run');
+    await expect(missed).toContainText('Daily summary missed its 3:00\u00a0AM run');
     await expect(missed).toContainText('4 missed since Oct 30, Assistant');
     await expect(missed.locator('.weft-notification-panel__item-time')).toHaveText('7 h');
 

@@ -338,8 +338,8 @@ test.describe('the sample world', () => {
       );
       // The last three lines are older than today: yesterday's, and the Oct 29 run's day.
       const times = main.locator('[data-activity] .ib-recent-activity__time');
-      await expect(times.nth(6)).toHaveText('Yesterday, 4:12 PM');
-      await expect(times.nth(7)).toHaveText('Yesterday, 4:12 PM');
+      await expect(times.nth(6)).toHaveText('Yesterday, 4:12\u00a0PM');
+      await expect(times.nth(7)).toHaveText('Yesterday, 4:12\u00a0PM');
       await expect(times.nth(8)).toHaveText('Oct 29');
 
       // 76n: three cards.

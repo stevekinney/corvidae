@@ -8,10 +8,13 @@ async function chooseAttribute(page: Page, hasTouch: boolean) {
   if (hasTouch) {
     await option.tap();
   } else {
-    await expect(option).toBeVisible();
-    const box = await option.boundingBox();
-    if (!box) throw new Error('Status option has no bounding box');
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    // The modal panel is still sliding in (a `translate` transition) while the list opens, so a
+    // bounding box read right after `toBeVisible()` can be stale and the press then lands off the
+    // option, blurs the field and collapses the list with an empty input. `hover()` waits until
+    // the option is visible, stable (same box over two animation frames) and receives pointer
+    // events at its centre before it moves the mouse there.
+    await expect(attribute).toHaveAttribute('aria-expanded', 'true');
+    await option.hover();
     await page.mouse.down();
     await expect(attribute).toHaveValue('Status');
     await page.mouse.up();
