@@ -3,10 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { resolve } from 'node:path';
 import { TEST_TIMEOUT_MILLISECONDS } from '../../scripts/test-deadlines.ts';
 import { HANG_GUARD_MILLISECONDS } from '../../testing/testing/src/hang-guard.ts';
-import {
-  chromiumLaunchEnvironment,
-  environmentConfiguration,
-} from './environment-configuration.ts';
+import { environmentConfiguration } from './environment-configuration.ts';
 
 // Playwright forces color in its workers and web servers. Remove the conflicting
 // inherited opt-out in this test process before those children are created.
@@ -29,9 +26,6 @@ export default defineConfig({
   use: {
     baseURL: FIXTURE_ORIGIN,
     trace: 'retain-on-failure',
-    launchOptions: {
-      env: chromiumLaunchEnvironment(resolve(import.meta.dirname, 'fontconfig', 'fonts.conf')),
-    },
   },
   webServer: {
     command: isPreview

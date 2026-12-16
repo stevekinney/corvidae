@@ -12,6 +12,14 @@ import { THEMES, VIEWPORTS } from '@lostgradient/testing';
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
 import { fixtureEntry } from '@lostgradient/testing/playwright/editor-fixture';
 
+// A worker-scoped option: this file gets its own browser, launched with a bold-capable sans face.
+// The other behavioral suites keep the stock font their geometry tests are measured against.
+test.use({
+  launchOptions: {
+    env: chromiumLaunchEnvironment(resolve(import.meta.dirname, '..', 'fontconfig', 'fonts.conf')),
+  },
+});
+
 const entry = fixtureEntry('markdown');
 const desktop = VIEWPORTS.find((viewport) => viewport.name === 'desktop')!;
 
