@@ -91,6 +91,27 @@ describe('Kbd spokenLabel', () => {
   });
 });
 
+describe('Kbd arrow keys', () => {
+  test('an arrow label is drawn as an icon at a fixed size, never a fallback-font glyph', () => {
+    for (const [label, direction] of [
+      ['←', 'left'],
+      ['→', 'right'],
+      ['↑', 'up'],
+      ['↓', 'down'],
+    ] as const) {
+      const { container, unmount } = render(Kbd, { label, spokenLabel: `${direction} arrow` });
+      const key = container.querySelector('kbd');
+      expect(key?.getAttribute('data-cinder-arrow')).toBe(direction);
+      expect(key?.querySelector('svg.cinder-kbd__arrow')?.getAttribute('aria-hidden')).toBe('true');
+      expect(key?.querySelector('.cinder-sr-only')?.textContent).toBe(`${direction} arrow`);
+      expect(key?.textContent).not.toContain(label);
+      unmount();
+    }
+    const { container } = render(Kbd, { label: '⌘' });
+    expect(container.querySelector('svg')).toBeNull();
+  });
+});
+
 describe('Kbd symbol keys', () => {
   test('a one-character non-ASCII label is marked as a symbol key; letters and words are not', () => {
     for (const label of ['←', '⌘', '⇧']) {
