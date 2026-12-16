@@ -137,6 +137,31 @@ describe('Timeline', () => {
     expect(container.querySelector('ol.cinder-timeline')?.getAttribute('tabindex')).toBe('0');
   });
 
+  test('a horizontal timeline that fits is no tab stop, and one that scrolls is', async () => {
+    const { stubCutLayout } = await import('../../_internal/cut-layout-stub.ts');
+    const restoreFits = stubCutLayout(false);
+    try {
+      const { container } = render(Wrapper, { items, orientation: 'horizontal' });
+      expect(container.querySelector('ol.cinder-timeline')?.hasAttribute('tabindex')).toBe(false);
+    } finally {
+      restoreFits();
+    }
+    const restoreCut = stubCutLayout(true);
+    try {
+      const { container } = render(Wrapper, { items, orientation: 'horizontal' });
+      expect(container.querySelector('ol.cinder-timeline')?.getAttribute('tabindex')).toBe('0');
+    } finally {
+      restoreCut();
+    }
+  });
+
+  test('the horizontal list pads its inline edges and fades wide enough to read at 375px', () => {
+    const css = readFileSync(new URL('./timeline.css', import.meta.url), 'utf8');
+    const rule = declarationsFor(css, ".cinder-timeline[data-cinder-orientation='horizontal']");
+    expect(rule.get('padding-inline')).toBe('var(--cinder-space-2)');
+    expect(css).toContain('--_cinder-timeline-fade-size: var(--cinder-space-12);');
+  });
+
   test('vertical timeline ol does not carry a tabindex', () => {
     const { container } = render(Wrapper, { items, orientation: 'vertical' });
     expect(container.querySelector('ol.cinder-timeline')?.hasAttribute('tabindex')).toBe(false);

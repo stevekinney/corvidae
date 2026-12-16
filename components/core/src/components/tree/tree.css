@@ -127,15 +127,16 @@
    the entire subtree that the outer .cinder-tree-item div also wraps. The
    tabindex/role attributes stay on the outer .cinder-tree-item. */
   .cinder-tree-item:focus-visible > .cinder-tree-item__row,
-  .cinder-tree-item[data-cinder-focused] > .cinder-tree-item__row {
+  .cinder-tree:focus-within .cinder-tree-item[data-cinder-focused] > .cinder-tree-item__row {
     outline: var(--cinder-ring-width) solid transparent;
+    outline-offset: calc(-1 * var(--cinder-ring-width));
     box-shadow: inset 0 0 0 var(--cinder-ring-width)
       var(--_cinder-tree-item-ring, var(--cinder-ring-color));
   }
 
   @media (forced-colors: active) {
     .cinder-tree-item:focus-visible > .cinder-tree-item__row,
-    .cinder-tree-item[data-cinder-focused] > .cinder-tree-item__row {
+    .cinder-tree:focus-within .cinder-tree-item[data-cinder-focused] > .cinder-tree-item__row {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
       box-shadow: none;
@@ -152,7 +153,10 @@
      * comfortable margin while staying compact in dense trees. */
     min-block-size: 2.25rem;
     padding-block: var(--cinder-space-1, 0.25rem);
-    padding-inline: var(--cinder-space-2, 0.5rem);
+    padding-inline-end: var(--cinder-space-2, 0.5rem);
+    padding-inline-start: calc(
+      var(--cinder-space-2, 0.5rem) + var(--_cinder-tree-depth, 0) * var(--cinder-space-4, 1rem)
+    );
     border-radius: var(--cinder-radius-sm);
     user-select: none;
   }
@@ -201,6 +205,16 @@
 
   .cinder-tree-item__disclosure[aria-expanded='true'] > span {
     transform: rotate(45deg);
+  }
+
+  @media (hover: hover) {
+    .cinder-tree-item__disclosure:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  .cinder-tree-item__disclosure:active {
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-tree-item__disclosure:focus-visible {
@@ -386,7 +400,9 @@
   .cinder-tree-item__children {
     display: flex;
     flex-direction: column;
-    padding-inline-start: var(--cinder-space-4, 1rem);
+    /* No indent here: each row indents its own content by its depth, so a selected, hovered or
+     * focused row fills the tree's full width and every depth's highlight shares one left edge. */
+    padding-inline-start: 0;
   }
 
   .cinder-tree__empty {

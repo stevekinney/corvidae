@@ -219,9 +219,14 @@
             Approve with edits
           </Button>
         {/if}
-        {#if irreversible}
+        <!-- While the edit panel is open, "Confirm edited approval" is the one way to approve: a second
+             Approve beside it would send the original arguments the person is editing away. -->
+        {#if editingArguments}
+          <!-- Approve waits for the edit panel to close. -->
+        {:else if irreversible}
           <InlineConfirm
             presentation="two-press"
+            destructive
             bind:armed={approvalArmed}
             confirmLabel="Approve"
             armedFace={armedFaceOf('Approve')}

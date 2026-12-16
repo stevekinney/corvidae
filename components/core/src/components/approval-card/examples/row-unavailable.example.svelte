@@ -19,5 +19,5 @@
   policyVersion="policy-2026-06"
   idempotencyKey="approval-row-03"
   state="unavailable"
-  unavailableReason="Release helper is unavailable, so this can't be answered now. It returns when the Demo plugin is enabled."
+  unavailableReason="Release helper is unavailable, so this can’t be answered now. It returns when the Demo plugin is enabled."
 />

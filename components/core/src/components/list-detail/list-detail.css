@@ -432,6 +432,13 @@
   .cinder-list-detail:is([data-cinder-layout='stacked'], [data-cinder-layout='below']) {
     block-size: auto;
     min-block-size: 0;
+    /* Growing with the content is the default, but a parent that gives the list a height (a box 24rem
+     * tall on a phone) bounds it: the cap resolves only against a definite parent height, and the
+     * panes then scroll inside the box instead of spilling over whatever follows it. Without a
+     * definite parent height the cap is none and the page scrolls as before. */
+    max-block-size: 100%;
+    overflow-y: auto;
+    overscroll-behavior-block: contain;
   }
 
   .cinder-list-detail:is([data-cinder-layout='stacked'], [data-cinder-layout='below'])

@@ -368,9 +368,18 @@ describe('StackedListItem band row', () => {
 
   test('the reason wraps instead of ending in an ellipsis', () => {
     const rule = declarationsOf('.cinder-stacked-list-item__band-meta');
-    expect(rule).toContain('overflow-wrap: anywhere');
+    expect(rule).toContain('overflow-wrap: break-word');
     expect(rule).not.toContain('text-overflow');
     expect(rule).not.toContain('nowrap');
+  });
+
+  test('the reason keeps a real width and the band wraps rather than squeezing it to a sliver', () => {
+    // A zero flex basis beside a nowrap title shrank "Interborough was off" to one letter a line.
+    const meta = declarationsOf('.cinder-stacked-list-item__band-meta');
+    expect(meta).toContain('flex: 1 1 12ch');
+    expect(meta).not.toMatch(/flex:\s*1 1 0[;\s]/);
+    expect(meta).toContain('min-inline-size: min(12ch, 100%)');
+    expect(declarationsOf('.cinder-stacked-list-item__band-toggle')).toContain('flex-wrap: wrap');
   });
 
   test('the chevron never shrinks and the band answers hover and press', () => {

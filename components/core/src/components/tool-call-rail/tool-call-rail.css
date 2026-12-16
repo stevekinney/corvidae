@@ -71,11 +71,33 @@
   }
 
   button.cinder-tool-call-rail__summary:focus-visible,
-  .cinder-tool-call-rail__row:focus-visible,
   .cinder-tool-call-rail__more:focus-visible,
   .cinder-tool-call-rail__link:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  /* A row (and the hit area over a linked one) is flush with the rail's edge, which clips what
+   * paints outside it, so its ring is drawn inside the row, and so is the transparent outline the
+   * forced-colors ring stands on. */
+  .cinder-tool-call-rail__row:focus-visible,
+  .cinder-tool-call-rail__hit:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  /* The summary toggle answers a pointer like every other control: a hover fill, and a deeper one
+   * while pressed. */
+  @media (hover: hover) {
+    button.cinder-tool-call-rail__summary:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  button.cinder-tool-call-rail__summary:active,
+  button.cinder-tool-call-rail__row:active {
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-tool-call-rail__summary-marker {
@@ -155,14 +177,19 @@
   .cinder-tool-call-rail__row {
     box-sizing: border-box;
     display: grid;
+    /* Every track may shrink to nothing, so a rail narrowed by text zoom or a small pane gives its
+       columns less room (their text ends in an ellipsis) instead of overflowing the rail. */
     grid-template-columns:
-      var(--cinder-tool-call-rail-name-width, 7.75rem)
-      var(
-        --cinder-tool-call-rail-input-width,
-        min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 15rem)
+      minmax(0, var(--cinder-tool-call-rail-name-width, 7.75rem))
+      minmax(
+        0,
+        var(
+          --cinder-tool-call-rail-input-width,
+          min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 15rem)
+        )
       )
       minmax(0, 1fr)
-      var(--cinder-tool-call-rail-duration-width, 3rem);
+      minmax(0, var(--cinder-tool-call-rail-duration-width, 3rem));
     column-gap: var(--cinder-space-2-5);
     align-items: center;
     inline-size: calc(
@@ -194,7 +221,7 @@
   /* The row whose panel is open: tinted, and it keeps the quiet ring while focus is elsewhere. */
   .cinder-tool-call-rail__item[data-cinder-selected] > .cinder-tool-call-rail__row {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
-    box-shadow: var(--_cinder-focus-ring-shadow);
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
   .cinder-tool-call-rail__marker {
@@ -358,11 +385,6 @@
     cursor: pointer;
   }
 
-  .cinder-tool-call-rail__hit:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    box-shadow: var(--_cinder-focus-ring-shadow);
-  }
-
   @media (hover: hover) {
     .cinder-tool-call-rail__row[data-cinder-linked]:hover {
       background: var(--cinder-surface-hover);
@@ -398,6 +420,12 @@
     align-items: flex-start;
     gap: var(--cinder-space-1-5);
     min-inline-size: 0;
+  }
+
+  /* The step and the diagnostic line up with the failure's words, not its glyph, as the links do. */
+  .cinder-tool-call-rail__failure-step,
+  .cinder-tool-call-rail__failure-diagnostic {
+    padding-inline-start: calc(0.875rem + var(--cinder-space-1-5));
   }
 
   .cinder-tool-call-rail__failure-step {
@@ -556,8 +584,7 @@
 
   @container cinder-tool-call-rail (max-width: 28rem) {
     .cinder-tool-call-rail .cinder-timeline-item__event::before,
-    .cinder-tool-call-rail__summary-duration,
-    .cinder-tool-call-rail__failure {
+    .cinder-tool-call-rail__summary-duration {
       display: none;
     }
 

@@ -15,6 +15,7 @@
 </script>
 
 <script lang="ts">
+  import type { Attachment } from 'svelte/attachments';
   import { overflowFadeEdges } from '../../utilities/attachments.ts';
   import { classNames } from '../../utilities/class-names.ts';
   import TimelineItem from '../_timeline-item/timeline-item.svelte';
@@ -55,8 +56,32 @@
     }),
   );
 
-  // Marks the edges a horizontal timeline has more entries past, which the CSS fades.
-  const scrollEdges = overflowFadeEdges('inline');
+  // Marks the edges a horizontal timeline has more entries past, which the CSS fades. It is also a
+  // keyboard stop only while there is something to scroll to: a timeline that fits (a wide box)
+  // would otherwise be a tab stop with a focus ring around nothing. Without layout (the server, a
+  // test DOM) it stays a stop, so a keyboard user is never locked out of a list that scrolls.
+  const markEdges = overflowFadeEdges('inline');
+  const scrollEdges: Attachment<HTMLElement> = (node) => {
+    const stopMarking = markEdges(node);
+    const syncStop = (): void => {
+      const measurable = node.clientWidth > 0;
+      const overflows = node.scrollWidth - node.clientWidth > 1;
+      if (measurable && !overflows) node.removeAttribute('tabindex');
+      else node.setAttribute('tabindex', '0');
+    };
+    syncStop();
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(syncStop);
+    resizeObserver?.observe(node);
+    const mutationObserver =
+      typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(syncStop);
+    mutationObserver?.observe(node, { childList: true, subtree: true, characterData: true });
+    return () => {
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+      stopMarking?.();
+    };
+  };
 
   const resolvedAriaLabel = $derived(
     ariaLabelledby === undefined && ariaLabel === undefined ? label : ariaLabel,

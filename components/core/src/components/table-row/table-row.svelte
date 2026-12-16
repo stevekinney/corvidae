@@ -14,6 +14,7 @@
     tryGetTableSectionContext,
   } from '../table/table.context.ts';
   import { classNames } from '../../utilities/class-names.ts';
+  import Checkbox from '../checkbox/checkbox.svelte';
   import { devWarn } from '../../utilities/dev-warn.ts';
 
   let {
@@ -129,17 +130,14 @@
 >
   {#if shouldRenderHeaderSelectionCell && headerSelection}
     <th scope="col" class="cinder-table__header-cell cinder-table__header-cell--selection">
-      <input
-        type="checkbox"
+      <!-- The Cinder Checkbox, so a selection box has the size, the corners, the hit area and the
+           disabled look of every other box instead of the browser's own. -->
+      <Checkbox
         class="cinder-table__selection-checkbox"
         checked={headerSelection.allSelected}
+        indeterminate={headerSelection.someSelected && !headerSelection.allSelected}
         aria-label={headerSelection.selectAllLabel}
         onchange={handleSelectAllChange}
-        {@attach (node: HTMLInputElement) => {
-          $effect(() => {
-            node.indeterminate = headerSelection.someSelected && !headerSelection.allSelected;
-          });
-        }}
       />
     </th>
   {/if}
@@ -148,8 +146,7 @@
       <td
         class="cinder-table__cell cinder-table__cell--selection cinder-table__cell--selection-disabled"
       >
-        <input
-          type="checkbox"
+        <Checkbox
           class="cinder-table__selection-checkbox"
           disabled
           aria-label={selectionLabel ?? 'Selection not allowed for this row'}
@@ -157,15 +154,14 @@
       </td>
     {:else}
       <td class="cinder-table__cell cinder-table__cell--selection">
-        <label class="cinder-table__selection-hit">
-          <input
-            type="checkbox"
+        <span class="cinder-table__selection-hit">
+          <Checkbox
             class="cinder-table__selection-checkbox"
-            checked={selected}
+            checked={selected ?? false}
             aria-label={selectionLabel}
             onchange={handleRowChange}
           />
-        </label>
+        </span>
       </td>
     {/if}
   {/if}

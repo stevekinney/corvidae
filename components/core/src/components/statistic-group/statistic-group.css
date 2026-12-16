@@ -24,6 +24,13 @@
     gap: var(--cinder-statistic-group-gap, var(--cinder-space-4, 1rem));
   }
 
+  /* The attention dot follows the label's words, so every label in a group starts on the one left
+     edge its value shares; a dot before the words pushed that one label (and left the dot hanging
+     in the gutter beside its neighbours). */
+  .cinder-statistic-group .cinder-statistic__attention {
+    order: 1;
+  }
+
   /* The stats in one row share their rows: each stat's label, value, caption and change sit in
      the group's own row tracks (a subgrid), so a label that wraps makes its whole row of labels
      taller and every value stays on one line with its neighbours' (2026-11-28 review). The

@@ -66,6 +66,7 @@
       <span
         class="cinder-diff-statistics__stat cinder-diff-statistics__stat--added"
         aria-label={addedLabel}
+        title={variant === 'compact' ? addedLabel : undefined}
       >
         <span class="cinder-diff-statistics__prefix" aria-hidden="true">+</span>
         <span class="cinder-diff-statistics__value">{added}</span>
@@ -79,6 +80,7 @@
       <span
         class="cinder-diff-statistics__stat cinder-diff-statistics__stat--removed"
         aria-label={removedLabel}
+        title={variant === 'compact' ? removedLabel : undefined}
       >
         <span class="cinder-diff-statistics__prefix" aria-hidden="true">-</span>
         <span class="cinder-diff-statistics__value">{removed}</span>
@@ -92,6 +94,7 @@
       <span
         class="cinder-diff-statistics__stat cinder-diff-statistics__stat--modified"
         aria-label={modifiedLabel}
+        title={variant === 'compact' ? modifiedLabel : undefined}
       >
         <span class="cinder-diff-statistics__prefix" aria-hidden="true">~</span>
         <span class="cinder-diff-statistics__value">{modified}</span>

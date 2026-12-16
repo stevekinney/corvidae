@@ -233,8 +233,12 @@
   .cinder-approval-card__file-list {
     display: flex;
     flex-direction: column;
+    min-inline-size: 0;
     max-block-size: 14rem;
     overflow-y: auto;
+    /* Only the list scrolls down. A path or a copy button wider than the card wraps and shrinks
+     * inside it, so a long path never makes the list scroll sideways at 320px or 200% text. */
+    overflow-x: clip;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -244,6 +248,7 @@
    * border; the glyph is what marks the line as a file. */
   .cinder-approval-card__file {
     display: flex;
+    min-inline-size: 0;
     align-items: flex-start;
     gap: var(--cinder-space-2);
     padding-block: var(--cinder-space-0-5);
@@ -771,6 +776,21 @@
   .cinder-approval-card__input-toggle:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  /* The disclosures answer a pointer: the words step up to the default text colour, and sink a
+   * little further while pressed. */
+  @media (hover: hover) {
+    .cinder-approval-card__input-toggle:hover,
+    .cinder-approval-card__said-toggle:hover {
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-approval-card__input-toggle:active,
+  .cinder-approval-card__said-toggle:active {
+    color: var(--cinder-text-default);
+    background: var(--cinder-surface-pressed);
   }
 
   .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger) svg {
@@ -1436,6 +1456,15 @@
     text-align: start;
   }
 
+  /* A command is read, so it wraps; one unbroken token (a path, a hash, a URL) wraps inside the
+   * block too, and never widens the card to the length of the line. */
+  .cinder-approval-card__command,
+  .cinder-approval-card__command .cinder-code-block {
+    min-inline-size: 0;
+    max-inline-size: calc(100% + 2 * var(--_cinder-approval-card-command-padding));
+    overflow-wrap: anywhere;
+  }
+
   /* A receipt's details name the command ("Command", as they name the note and the result), and
    * the name stands on the card's text edge like those labels; only the code well hangs past it. */
   .cinder-approval-card__receipt-details .cinder-approval-card__command {
@@ -1930,6 +1959,9 @@
         .button-size-medium,
         .button-size-large
       ) {
+      /* The row layout's Deny and Approve (a group's rows) take the same 44px height as the card
+       * layout's, not the 28px of a desktop row, in a card this narrow. */
+      min-block-size: var(--cinder-touch-target-min);
       min-inline-size: var(--cinder-touch-target-min);
       max-inline-size: none;
       white-space: nowrap;
