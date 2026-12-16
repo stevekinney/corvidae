@@ -213,6 +213,10 @@
     .cinder-setting-row__retry:hover {
       color: var(--cinder-accent-text-hover);
       text-decoration-thickness: 0.12em;
+      /* A wash behind the words, so the change reads even where the colour step is small. */
+      background: var(--cinder-surface-hover);
+      box-shadow: 0 0 0 var(--cinder-space-0-5) var(--cinder-surface-hover);
+      border-radius: var(--cinder-radius-sm);
     }
   }
 

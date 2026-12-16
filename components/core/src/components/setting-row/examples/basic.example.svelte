@@ -11,13 +11,16 @@
   let displayNameId = $derived(`${mountIdPrefix ?? uid}-display-name`);
 </script>
 
-<SettingRow
-  id={displayNameId}
-  label="Display name"
-  description="Shown to collaborators."
-  controlAlign="stretch"
->
-  {#snippet control()}
-    <Input id={displayNameId} value="" placeholder="Ada Lovelace" />
-  {/snippet}
-</SettingRow>
+<!-- The same 44rem column as the other example, so every row's control starts on one edge. -->
+<div style="max-inline-size: 44rem;">
+  <SettingRow
+    id={displayNameId}
+    label="Display name"
+    description="Shown to collaborators."
+    controlAlign="stretch"
+  >
+    {#snippet control()}
+      <Input id={displayNameId} value="" placeholder="Ada Lovelace" />
+    {/snippet}
+  </SettingRow>
+</div>

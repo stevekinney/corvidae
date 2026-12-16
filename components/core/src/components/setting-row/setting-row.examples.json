@@ -7,7 +7,7 @@
       "id": "basic",
       "title": "Settings row",
       "description": "Compose a labelled setting control with guidance.",
-      "code": "<script lang=\"ts\">\n  import { Input, SettingRow } from '@lostgradient/cinder';\n\n</script>\n\n<SettingRow\n  id=\"display-name\"\n  label=\"Display name\"\n  description=\"Shown to collaborators.\"\n  controlAlign=\"stretch\"\n>\n  {#snippet control()}\n    <Input id=\"display-name\" value=\"\" placeholder=\"Ada Lovelace\" />\n  {/snippet}\n</SettingRow>\n"
+      "code": "<script lang=\"ts\">\n  import { Input, SettingRow } from '@lostgradient/cinder';\n\n</script>\n\n<!-- The same 44rem column as the other example, so every row's control starts on one edge. -->\n<div style=\"max-inline-size: 44rem;\">\n  <SettingRow\n    id=\"display-name\"\n    label=\"Display name\"\n    description=\"Shown to collaborators.\"\n    controlAlign=\"stretch\"\n  >\n    {#snippet control()}\n      <Input id=\"display-name\" value=\"\" placeholder=\"Ada Lovelace\" />\n    {/snippet}\n  </SettingRow>\n</div>\n"
     },
     {
       "id": "states",
