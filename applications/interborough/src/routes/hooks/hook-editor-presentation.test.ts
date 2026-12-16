@@ -265,7 +265,9 @@ describe('a moment in the header', () => {
     expect(deliveryMoment(at, at)).toBe(clockTime(at));
     const later = Date.UTC(2026, 10, 11, 12, 0);
     expect(deliveryMoment(at, later)).toBe(`${dayLabel(at)}, ${clockTime(at)}`);
-    expect(deliveryMoment(at, later)).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM)$/);
+    expect(deliveryMoment(at, later)).toMatch(
+      /^[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\u00a0(AM|PM)$/,
+    );
   });
 });
 

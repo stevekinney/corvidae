@@ -215,6 +215,13 @@ export type ListDetailProps<T> = Omit<HTMLAttributes<HTMLDivElement>, 'children'
    */
   flushList?: boolean;
   /**
+   * Squares the frame's corners and changes nothing else: the padding, the header and the hairlines
+   * stay as they are. For a list-with-detail that fills its page edge to edge but keeps the default
+   * list inset (a flush list also drops that inset).
+   * @default false
+   */
+  squareFrame?: boolean;
+  /**
    * Width in pixels of the list pane before the divider is moved.
    * @default 280
    */

@@ -169,7 +169,7 @@ describe('ToolApprovalPart receipt', () => {
     expect(card?.getAttribute('data-cinder-state')).toBe('approved');
     expect(card?.querySelector('.cinder-badge')).toBeNull();
     expect(card?.querySelector('.cinder-approval-card__settled-note')?.textContent?.trim()).toBe(
-      'Approved by you, 10:46 AM',
+      'Approved by you, 10:46\u00a0AM',
     );
     expect(container.querySelector('.chat-approval-time')).toBeNull();
   });
@@ -187,7 +187,7 @@ describe('ToolApprovalPart receipt', () => {
 
     expect(
       container.querySelector('.cinder-approval-card__settled-note')?.textContent?.trim(),
-    ).toBe('Denied by you, 10:46 AM');
+    ).toBe('Denied by you, 10:46\u00a0AM');
     expect(
       container.querySelector('.cinder-approval-card__decision-quote')?.textContent?.trim(),
     ).toBe(
@@ -208,7 +208,7 @@ describe('ToolApprovalPart receipt', () => {
 
     expect(card?.getAttribute('data-cinder-layout')).toBe('decision');
     expect(card?.querySelector('.cinder-approval-card__settled-note')?.textContent?.trim()).toBe(
-      'Denied by you, 10:46 AM',
+      'Denied by you, 10:46\u00a0AM',
     );
     expect(card?.querySelector('.cinder-approval-card__decision-quote')?.textContent).toContain(
       'Not today',
@@ -225,6 +225,6 @@ describe('ToolApprovalPart receipt', () => {
 
     const time = container.querySelector('.chat-approval-time time');
     expect(time?.getAttribute('datetime')).toBe(new Date(decidedAt).toISOString());
-    expect(time?.textContent?.trim()).toMatch(/\d{1,2}:\d{2} [AP]M$/);
+    expect(time?.textContent?.trim()).toMatch(/\d{1,2}:\d{2}\u00a0[AP]M$/);
   });
 });

@@ -357,11 +357,11 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
         result.checks.slice(0, 5).map(({ timestamp }) => timestamp),
       );
       expect(samples.map(([text]) => text)).toEqual([
-        '10:15 AM',
-        '10:07 AM',
-        '9:30 AM',
-        '9:12 AM',
-        '8:40 AM',
+        '10:15\u00a0AM',
+        '10:07\u00a0AM',
+        '9:30\u00a0AM',
+        '9:12\u00a0AM',
+        '8:40\u00a0AM',
       ]);
       const clock = new Intl.DateTimeFormat('en-US', {
         timeStyle: 'short',
@@ -371,7 +371,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
       expect(maximumTrailingGap).toBeLessThanOrEqual(1);
       for (const time of observations) {
         expect(time.visible).toBe(true);
-        expect(time.text).toBe(clock.format(new Date(time.datetime)));
+        expect(time.text).toBe(clock.format(new Date(time.datetime)).replace(/\s/g, '\u00a0'));
       }
       const outletOverflow = await page
         .locator('.weft-shell-outlet')

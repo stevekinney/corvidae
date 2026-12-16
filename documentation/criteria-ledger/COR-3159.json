@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3159",
+  "branch": "cor-3159",
+  "checkedAt": "0e07c6f11327f1d5c46b8e8fc9b9ba9963ceee00",
+  "briefVersion": "7a72635c6333",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "verification-plan.test.ts new case passes; failed before regex change"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "callers only filter; test:self exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "focused-checks exit 0; main.yml on pushed head is coordinator-owned, pending"
+    }
+  ]
+}

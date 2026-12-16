@@ -356,6 +356,8 @@ export type {
 export { default as DescriptionList } from './components/description-list/index.ts';
 export type {
   DescriptionListDefinition,
+  DescriptionListEditable,
+  DescriptionListEditorContext,
   DescriptionListFormattedValue,
   DescriptionListIdentifier,
   DescriptionListItem,
@@ -1542,6 +1544,9 @@ export type {
 
 export { default as ZoomPanViewer } from './components/zoom-pan-viewer/index.ts';
 export type { ZoomPanViewerProps } from './components/zoom-pan-viewer/index.ts';
+
+export { default as MarkdownField } from './components/markdown-field/index.ts';
+export type { MarkdownFieldMode, MarkdownFieldProps } from './components/markdown-field/index.ts';
 // </generated:component-exports>
 
 // Hand-authored root exports: everything that is not a component barrel.
@@ -1600,6 +1605,7 @@ export {
   formatTimeOfDay,
   formatTimeZoneLabel,
   formatTimestamp,
+  keepMeridiemAttached,
 } from './utilities/format-date.ts';
 export type {
   DateFormatOptions,

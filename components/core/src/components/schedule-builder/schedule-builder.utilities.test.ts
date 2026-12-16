@@ -286,18 +286,26 @@ describe('schedule-builder utilities', () => {
       cron: string;
       readBack: string;
     }[] = [
-      { repeats: 'daily', cron: '0 9 * * *', readBack: 'Every day at 9:00 AM Pacific time' },
-      { repeats: 'weekdays', cron: '0 9 * * 1-5', readBack: 'Weekdays at 9:00 AM Pacific time' },
-      { repeats: 'weekends', cron: '0 9 * * 0,6', readBack: 'Weekends at 9:00 AM Pacific time' },
+      { repeats: 'daily', cron: '0 9 * * *', readBack: 'Every day at 9:00\u00a0AM Pacific time' },
+      {
+        repeats: 'weekdays',
+        cron: '0 9 * * 1-5',
+        readBack: 'Weekdays at 9:00\u00a0AM Pacific time',
+      },
+      {
+        repeats: 'weekends',
+        cron: '0 9 * * 0,6',
+        readBack: 'Weekends at 9:00\u00a0AM Pacific time',
+      },
       {
         repeats: 'custom-days',
         cron: '0 9 * * 1,3,5',
-        readBack: 'Monday, Wednesday and Friday at 9:00 AM Pacific time',
+        readBack: 'Monday, Wednesday and Friday at 9:00\u00a0AM Pacific time',
       },
       {
         repeats: 'monthly',
         cron: '0 9 1 * *',
-        readBack: 'Monthly on the 1st at 9:00 AM Pacific time',
+        readBack: 'Monthly on the 1st at 9:00\u00a0AM Pacific time',
       },
     ];
 
@@ -437,10 +445,10 @@ describe('schedule-builder utilities', () => {
     );
 
     test('formatClockTime reads a 24-hour time on a 12-hour clock', () => {
-      expect(formatClockTime('00:00')).toBe('12:00 AM');
-      expect(formatClockTime('09:05')).toBe('9:05 AM');
-      expect(formatClockTime('12:30')).toBe('12:30 PM');
-      expect(formatClockTime('23:59')).toBe('11:59 PM');
+      expect(formatClockTime('00:00')).toBe('12:00\u00a0AM');
+      expect(formatClockTime('09:05')).toBe('9:05\u00a0AM');
+      expect(formatClockTime('12:30')).toBe('12:30\u00a0PM');
+      expect(formatClockTime('23:59')).toBe('11:59\u00a0PM');
     });
 
     test('timeZoneDisplayName names a zone the way a person reads it', () => {
@@ -451,10 +459,10 @@ describe('schedule-builder utilities', () => {
 
     test('a single custom day and two custom days read naturally', () => {
       expect(describeSchedule({ cron: '0 9 * * 1', timeZone: 'UTC' })).toBe(
-        'Mondays at 9:00 AM UTC',
+        'Mondays at 9:00\u00a0AM UTC',
       );
       expect(describeSchedule({ cron: '0 9 * * 0,1', timeZone: 'UTC' })).toBe(
-        'Monday and Sunday at 9:00 AM UTC',
+        'Monday and Sunday at 9:00\u00a0AM UTC',
       );
     });
 
@@ -641,7 +649,7 @@ describe('describeScheduleFields', () => {
   test('a daily schedule is Repeats, At and Time zone in the builder’s words', () => {
     expect(describeScheduleFields({ cron: '0 9 * * *', timeZone: 'UTC' })).toEqual([
       { label: 'Repeats', value: 'Every day' },
-      { label: 'At', value: '9:00 AM' },
+      { label: 'At', value: '9:00\u00a0AM' },
       { label: 'Time zone', value: 'UTC' },
     ]);
   });
@@ -649,7 +657,7 @@ describe('describeScheduleFields', () => {
   test('weekdays and weekends keep At and name the zone as the builder does', () => {
     expect(describeScheduleFields({ cron: '30 14 * * 1-5', timeZone: 'America/Chicago' })).toEqual([
       { label: 'Repeats', value: 'Weekdays' },
-      { label: 'At', value: '2:30 PM' },
+      { label: 'At', value: '2:30\u00a0PM' },
       { label: 'Time zone', value: 'Central time' },
     ]);
     expect(describeScheduleFields({ cron: '0 8 * * 0,6', timeZone: 'UTC' })[0]?.value).toBe(
@@ -673,19 +681,19 @@ describe('describeScheduleFields', () => {
     // One weekday is Repeats' own words (COR-2432, row 65q); several are listed under Days.
     expect(describeScheduleFields({ cron: '0 11 * * 5', timeZone: 'UTC' })).toEqual([
       { label: 'Repeats', value: 'Every Friday' },
-      { label: 'At', value: '11:00 AM' },
+      { label: 'At', value: '11:00\u00a0AM' },
       { label: 'Time zone', value: 'UTC' },
     ]);
     expect(describeScheduleFields({ cron: '0 11 * * 2,4', timeZone: 'UTC' })).toEqual([
       { label: 'Repeats', value: 'Custom days' },
       { label: 'Days', value: 'Tuesday and Thursday' },
-      { label: 'At', value: '11:00 AM' },
+      { label: 'At', value: '11:00\u00a0AM' },
       { label: 'Time zone', value: 'UTC' },
     ]);
     expect(describeScheduleFields({ cron: '0 9 15 * *', timeZone: 'UTC' })).toEqual([
       { label: 'Repeats', value: 'Monthly on a day' },
       { label: 'Day of month', value: '15' },
-      { label: 'At', value: '9:00 AM' },
+      { label: 'At', value: '9:00\u00a0AM' },
       { label: 'Time zone', value: 'UTC' },
     ]);
   });

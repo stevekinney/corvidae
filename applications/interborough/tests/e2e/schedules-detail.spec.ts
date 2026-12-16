@@ -1177,7 +1177,7 @@ test('Daily summary shown stale: the summary drops "in 16 hours", the runs are a
   await expect(summary).toHaveText('Next Tue Nov 3, 3:00 AM (in 16 hours), Last ran Oct 29, done');
   const upcoming = runsList(page).locator('li[data-cinder-tone="pending"]');
   const rows = await upcoming.count();
-  const skip = main.getByRole('button', { name: /^Skip Tue Nov 3, 3:00 AM/ });
+  const skip = main.getByRole('button', { name: /^Skip Tue Nov 3, 3:00\sAM/ });
   await expect(skip).toBeEnabled();
 
   await page.route(/\/(v1|bureau|api)\/|\/jsonrpc$/, (route) => route.abort('connectionrefused'));

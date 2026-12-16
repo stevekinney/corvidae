@@ -67,7 +67,7 @@ describe('queueTaskRows', () => {
       line: 'On the reports queue, waiting for a reports worker',
       failed: false,
     });
-    expect(row?.time).toMatch(/^\d{1,2}:\d{2} [AP]M$/u);
+    expect(row?.time).toMatch(/^\d{1,2}:\d{2}\u00a0[AP]M$/u);
   });
 
   test('a task put back reads as waiting on its next try, with the day it failed at the right', () => {

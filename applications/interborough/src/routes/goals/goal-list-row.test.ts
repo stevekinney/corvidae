@@ -61,7 +61,7 @@ describe('a goal’s row', () => {
       '/goals/goal-1',
     );
     // 10:05 AM in Chicago on Oct 30, on a twelve-hour clock.
-    expect(container.querySelector('time')?.textContent).toBe('10:05 AM');
+    expect(container.querySelector('time')?.textContent).toBe('10:05\u00a0AM');
     expect(container.querySelector('time')?.getAttribute('datetime')).toBe(
       '2026-10-30T15:05:00.000Z',
     );

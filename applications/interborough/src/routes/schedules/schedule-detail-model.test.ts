@@ -18,6 +18,7 @@ import {
   sentenceCadence,
   startedAgo,
   triggerInput,
+  viewerClockNote,
   whenRows,
 } from './schedule-detail-model.ts';
 
@@ -113,7 +114,7 @@ describe('runNowOffReason', () => {
 
 describe('the cadence in the sentence and the card', () => {
   test('is lower case after Runs, and says the time of day', () => {
-    expect(sentenceCadence(schedule(), NOW)).toMatch(/^every day at \d{1,2}:\d{2} [AP]M/);
+    expect(sentenceCadence(schedule(), NOW)).toMatch(/^every day at \d{1,2}:\d{2}\u00a0[AP]M/);
   });
 
   test('says a cadence with no clock time as a cron, as it always has', () => {
@@ -125,7 +126,7 @@ describe('the cadence in the sentence and the card', () => {
   test('When rows are the New schedule form’s own', () => {
     expect(whenRows(schedule())).toEqual([
       { label: 'Repeats', value: 'Every day' },
-      { label: 'At', value: '9:00 AM' },
+      { label: 'At', value: '9:00\u00a0AM' },
       { label: 'Time zone', value: 'UTC' },
     ]);
   });
@@ -232,5 +233,20 @@ describe('where a workflow file stopped parsing', () => {
   test('says the file and the line, or the type alone when no line is known', () => {
     expect(problemLocation('order-refund', 12)).toBe('order-refund.json, line 12');
     expect(problemLocation('order-refund', undefined)).toBe('order-refund');
+  });
+});
+
+describe('viewerClockNote', () => {
+  test('reads the schedule’s clock in the viewer’s zone, whose cadence puts a no-break space before AM or PM', () => {
+    const note = viewerClockNote(
+      schedule({ cronExpression: '0 9 * * *', timeZone: 'Pacific/Kiritimati' }),
+      NOW,
+    );
+
+    expect(note).toMatch(/^That is \d{1,2}:\d{2}\s[AP]M in /);
+  });
+
+  test('says nothing for a schedule with no clock time', () => {
+    expect(viewerClockNote(schedule({ cronExpression: '*/15 * * * *' }), NOW)).toBeNull();
   });
 });

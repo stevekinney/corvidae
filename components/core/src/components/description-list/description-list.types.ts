@@ -76,8 +76,34 @@ export type DescriptionListEmpty = {
   label: string;
 };
 
-/** A definition the list formats itself: a timestamp, an identifier, a tag list, code or an empty field. */
+/** What an editable definition's editor snippet receives. */
+export type DescriptionListEditorContext = {
+  /** Closes the editor and returns focus to the value that opened it. Call it once a value is chosen. */
+  close: () => void;
+};
+
+/**
+ * An editable definition: the value is a quiet button that opens its own control in place, in the
+ * same column. Give it the compact control (a `Select`, a `DatePicker`, a `DurationField`) as the
+ * `editor` snippet. A row with no value shows `emptyLabel` in the same place. Works in any variant;
+ * `fields` is the one made for a detail page's property group.
+ */
+export type DescriptionListEditable = {
+  /** Marks the definition as editable. */
+  type: 'editable';
+  /** The value as text. Empty or omitted reads as `emptyLabel`. */
+  value?: string | undefined;
+  /** The quiet words for no value, such as `Not set` or `Add`. @default "Not set" */
+  emptyLabel?: string;
+  /** The control that opens in place of the value. It receives `close`. */
+  editor: Snippet<[DescriptionListEditorContext]>;
+  /** Called when the editor closes, whether by `close`, Escape or the value button. */
+  onClose?: () => void;
+};
+
+/** A definition the list formats itself: a timestamp, an identifier, a tag list, code, an empty field or an editable value. */
 export type DescriptionListFormattedValue =
+  | DescriptionListEditable
   | DescriptionListTimestamp
   | DescriptionListIdentifier
   | DescriptionListTags
