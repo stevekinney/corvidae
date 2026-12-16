@@ -3198,7 +3198,7 @@
    * invisible against a white page. */
   .readme-content :global(code) {
     font-family: var(--cinder-font-mono);
-    font-size: 0.95em;
+    font-size: var(--cinder-text-code);
     background: var(--cinder-surface-inset);
     padding-inline: 0.2em;
     border-radius: var(--cinder-radius-sm);

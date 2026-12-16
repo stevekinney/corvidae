@@ -205,6 +205,10 @@ import './{artifact.files[0].filename}';</code
 </Modal>
 
 <style>
+  /* The foundation's 0.9em would put file names between two steps of the type scale. */
+  code {
+    font-size: var(--cinder-text-code);
+  }
   .export {
     display: grid;
     gap: 12px;

@@ -163,6 +163,10 @@
 </section>
 
 <style>
+  /* The foundation's 0.9em would put code between two steps of the type scale. */
+  code {
+    font-size: var(--cinder-text-code);
+  }
   .proposal {
     container: proposal / inline-size;
     display: grid;

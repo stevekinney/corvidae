@@ -126,7 +126,7 @@
     >
       Checks
       {#if issues > 0}
-        <Badge variant={exportBlocked ? 'danger' : 'warning'} size="xs" data-testid="findings-count"
+        <Badge variant={exportBlocked ? 'danger' : 'warning'} size="md" data-testid="findings-count"
           >{issues}<span class="sr-only">&nbsp;{issues === 1 ? 'issue' : 'issues'}</span></Badge
         >
       {/if}

@@ -1,6 +1,8 @@
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
+import { offScaleText } from './support/type-scale.ts';
+
 /** Documentation pages on a phone: nothing an example does may take the page away from its reader. */
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -255,4 +257,12 @@ test('a long badge never squeezes a timeline step name', async ({ page }) => {
         ),
     )
     .toBeLessThanOrEqual(0.5);
+});
+
+test('inline code in the README sits on the type scale', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto('/');
+  const readme = page.locator('.readme-content');
+  await expect(readme.locator('p code').first()).toBeVisible();
+  expect(await offScaleText(readme)).toEqual([]);
 });

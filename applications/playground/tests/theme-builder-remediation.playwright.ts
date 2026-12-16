@@ -6,6 +6,7 @@ import {
   trackConsoleProblems,
   waitForPreviewApplied,
 } from './support/theme-builder.ts';
+import { offScaleText } from './support/type-scale.ts';
 
 /**
  * Remediation and checks navigation in a real browser (COR-487), operated with the keyboard
@@ -65,6 +66,14 @@ async function tabTo(page: Page, name: RegExp) {
 
 const focusedFinding = (page: Page) =>
   page.locator('[data-testid="finding"][data-severity="accessibility-error"]:focus');
+
+test('the fix proposal sets its values on the type scale', async ({ page }) => {
+  await openFailingDraft(page);
+  await page.getByRole('button', { name: 'Review a fix' }).first().click();
+  const proposal = page.getByTestId('remediation-proposal');
+  await expect(proposal.locator('code').first()).toBeVisible();
+  expect(await offScaleText(proposal)).toEqual([]);
+});
 
 test('a keyboard-only fix: summary to finding to proposal to Apply, then Undo', async ({
   page,
