@@ -743,11 +743,4 @@
   .cinder-dropdown-menu[data-cinder-sheet='docked'] .cinder-dropdown-item {
     min-block-size: var(--cinder-touch-target-min);
   }
-
-  /* A menu that fits has no scrollbar, so it reserves no gutter: the shared floating surface
-   * reserves one for lists (`scrollbar-gutter: stable`), which on a classic-scrollbar platform
-   * pushed the menu's rows and separators 15px short of its right edge. */
-  .cinder-_floating-surface.cinder-dropdown-menu:where([role='menu']) {
-    scrollbar-gutter: auto;
-  }
 }

@@ -17,6 +17,13 @@
 
   .cinder-_floating-surface:where([role='listbox'], [role='menu']) {
     overflow: auto;
+  }
+
+  /* A listbox reserves its scrollbar gutter so options do not shift when a filter changes how many
+     there are. A menu is a short, fixed list: reserving a gutter beside every item pushed its
+     text off-centre and added dead space to menus that never scroll (Loupe audit round two,
+     2026-12-16). */
+  .cinder-_floating-surface:where([role='listbox']) {
     scrollbar-gutter: stable;
   }
 

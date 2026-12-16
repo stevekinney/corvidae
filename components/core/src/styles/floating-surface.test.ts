@@ -6,8 +6,14 @@ describe('floating surface shared recipe', () => {
 
     expect(css).toMatch(/\.cinder-_floating-surface\s*\{[\s\S]*?overflow:\s*visible;/);
     expect(css).toMatch(
-      /\.cinder-_floating-surface:where\(\[role='listbox'\], \[role='menu'\]\)\s*\{[\s\S]*?overflow:\s*auto;[\s\S]*?scrollbar-gutter:\s*stable;/,
+      /\.cinder-_floating-surface:where\(\[role='listbox'\], \[role='menu'\]\)\s*\{[^}]*overflow:\s*auto;/,
     );
+    // Only a listbox reserves the scrollbar gutter; a menu is short and fixed (Loupe audit round
+    // two, 2026-12-16).
+    expect(css).toMatch(
+      /\.cinder-_floating-surface:where\(\[role='listbox'\]\)\s*\{[^}]*scrollbar-gutter:\s*stable;/,
+    );
+    expect(css).not.toMatch(/\[role='menu'\]\)\s*\{[^}]*scrollbar-gutter/);
   });
 
   test('preserves a usable docked sheet without covering an ordinary bottom bar', async () => {
