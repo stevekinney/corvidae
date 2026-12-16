@@ -86,6 +86,19 @@ describe('AttemptsIndicator', () => {
     expect(filledCount(container)).toBe(50);
   });
 
+  test('the inline bar grows with its segments and keeps clear of the label', () => {
+    const stylesheet = readFileSync(new URL('./attempts-indicator.css', import.meta.url), 'utf8');
+    const root = stylesheet.slice(
+      stylesheet.indexOf('.cinder-attempts-indicator {'),
+      stylesheet.indexOf('}', stylesheet.indexOf('.cinder-attempts-indicator {')),
+    );
+    expect(root).not.toMatch(/\n\s*inline-size:/);
+    expect(root).toContain('margin-inline: var(--cinder-space-1)');
+    expect(stylesheet).toMatch(
+      /__segment \{[^}]*flex: 0 1 0\.625rem;[^}]*min-inline-size: 0\.25rem;/,
+    );
+  });
+
   test('the stylesheet draws neutral by default with a forced-colors fallback', () => {
     const stylesheet = readFileSync(new URL('./attempts-indicator.css', import.meta.url), 'utf8');
     expect(stylesheet).toContain(
