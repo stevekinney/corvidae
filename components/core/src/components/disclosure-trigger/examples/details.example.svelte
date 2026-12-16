@@ -6,10 +6,11 @@
 <script lang="ts">
   import { DisclosureTrigger } from '@lostgradient/cinder';
 
+  const detailsId = $props.id();
   let open = $state(false);
 </script>
 
-<DisclosureTrigger {open} controls="details" onclick={() => (open = !open)}
+<DisclosureTrigger {open} controls={detailsId} onclick={() => (open = !open)}
   >Details</DisclosureTrigger
 >
-{#if open}<p id="details">More detail.</p>{/if}
+<p id={detailsId} hidden={!open}>More detail.</p>

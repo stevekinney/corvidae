@@ -27,3 +27,11 @@ test('the trigger shows a hover and a pressed state, not only a focus ring', asy
     /\.cinder-disclosure-trigger:active\s*\{[^}]*color:\s*var\(--cinder-text-muted\)/s,
   );
 });
+
+test('the focus ring has room around the words: inline padding handed back by a negative margin', async () => {
+  const css = await Bun.file(new URL('./disclosure-trigger.css', import.meta.url)).text();
+  const rule = css.match(/\.cinder-disclosure-trigger\s*\{([^}]*)\}/s)?.[1] ?? '';
+
+  expect(rule).toMatch(/padding-inline:\s*var\(--cinder-space-1\)/);
+  expect(rule).toMatch(/margin-inline:\s*calc\(-1 \* var\(--cinder-space-1\)\)/);
+});
