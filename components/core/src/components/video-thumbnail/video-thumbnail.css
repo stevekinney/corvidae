@@ -5,12 +5,20 @@
     position: relative;
     overflow: hidden;
     max-width: 100%;
+    /* A rounded frame by default, so a poster is never a square-cornered picture beside rounded
+       cards and buttons. A card that clips the picture to its own corners sets the variable. */
+    border-radius: var(--cinder-video-thumbnail-radius, var(--cinder-radius-md));
     background-color: var(--cinder-surface-inset);
     /* A frame whose dark end is near the page colour (a dark theme on an inset page) would
        dissolve into it. The edge is drawn over the picture, inside the box, so it never changes
        the frame's size. */
     outline: var(--cinder-border-width) solid var(--cinder-border-muted);
     outline-offset: calc(-1 * var(--cinder-border-width));
+  }
+
+  /* A card that bleeds the picture to its edge clips it to the card's own corners. */
+  .cinder-grid-list__item[data-cinder-media-bleed] .cinder-video-thumbnail {
+    border-radius: 0;
   }
 
   /* The play mark: a centred inverse chip, so it reads on a bright or a dark frame in either theme.

@@ -13,7 +13,7 @@
       "id": "grid-list-item",
       "title": "Preview on hover in a grid card",
       "description": "In a GridListItem's image snippet the whole card is the hover host, because the card's stretched link takes the pointer over the thumbnail. Hover or focus plays the video; leaving pauses it and returns to the chosen frame.",
-      "code": "<script lang=\"ts\">\n  import { GridList, VideoThumbnail } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"16rem\" aria-label=\"Recordings\">\n  <GridList.Item href=\"/recordings/intro\">\n    {#snippet image()}\n      <VideoThumbnail\n        src=\"/media/intro.mp4\"\n        label=\"\"\n        posterTime={1}\n        ratio=\"16 / 9\"\n        previewOnHover\n      />\n    {/snippet}\n    {#snippet title()}\n      Product introduction\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
+      "code": "<script lang=\"ts\">\n  import { GridList, VideoThumbnail } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"16rem\" aria-label=\"Recordings\">\n  <GridList.Item href=\"/recordings/intro\">\n    {#snippet image()}\n      <VideoThumbnail\n        src=\"/media/intro.mp4\"\n        label=\"\"\n        posterTime={1}\n        ratio=\"16 / 9\"\n        duration=\"3:20\"\n        previewOnHover\n      />\n    {/snippet}\n    {#snippet title()}\n      Product introduction\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
     }
   ]
 }

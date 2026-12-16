@@ -732,4 +732,14 @@ describe('VideoThumbnail reads as a video with a stable frame', () => {
       /\.cinder-video-thumbnail \{[^}]*outline: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);[^}]*outline-offset: calc\(-1 \* var\(--cinder-border-width\)\);/s,
     );
   });
+
+  test('the frame is rounded by default, overridable by a card, and square where a card bleeds it to its edge', async () => {
+    const css = await Bun.file(new URL('./video-thumbnail.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-video-thumbnail \{[^}]*border-radius: var\(--cinder-video-thumbnail-radius, var\(--cinder-radius-md\)\);/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-grid-list__item\[data-cinder-media-bleed\] \.cinder-video-thumbnail \{[^}]*border-radius: 0;/s,
+    );
+  });
 });
