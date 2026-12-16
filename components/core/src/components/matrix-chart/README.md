@@ -64,6 +64,7 @@ MatrixChart uses SVG and derives its plot margins from the category labels inste
 | `description` | `string` | no | — | Optional description rendered below the label. |
 | `height` | `number` | no | `280` | Pixel height of the chart viewport. Default `280`. |
 | `label` | `string` | yes | — | Accessible label for the chart. Required for screen readers. |
+| `legend` | `boolean` | no | — | Whether to show the colour key (the ramp with its lowest and highest value) under the chart. Default `true`. |
 | `loading` | `boolean` | no | `false` | Whether the chart is in a loading state. Default `false`. |
 | `theme` | { background?: `string`; foreground?: `string`; grid?: `string`; muted?: `string`; palette?: `string`[] } | no | — | Partial visual theme override. |
 | `valueField` | `string` | yes | — | Key on each datum used for the numeric cell value. |
