@@ -21,9 +21,15 @@ describe('required marker', () => {
     expect(spellers).toEqual(['_internal/required-marker.svelte']);
   });
 
-  test('the shared component pairs a hidden asterisk with the visually hidden word', async () => {
+  // The control's own required state is what a screen reader announces; a word in the label said it
+  // twice and changed the field's name (Loupe audit round two, 2026-12-16).
+  test('the shared component is a visible asterisk hidden from assistive technology', async () => {
     const markup = await Bun.file(`${source}_internal/required-marker.svelte`).text();
-    expect(markup).toMatch(/aria-hidden="true">\*<\/span/);
-    expect(markup).toMatch(/cinder-sr-only">required</);
+    expect(markup).toMatch(/class="cinder-_required-marker" aria-hidden="true"/);
+    expect(markup).not.toContain('cinder-sr-only');
+    // The asterisk is generated content with empty alternative text, so it is no part of the label.
+    expect(markup).toContain('<span class="cinder-_required-marker__glyph"></span>');
+    const css = await Bun.file(`${source}styles/components/_field-label.css`).text();
+    expect(css).toContain("content: '*' / '';");
   });
 });

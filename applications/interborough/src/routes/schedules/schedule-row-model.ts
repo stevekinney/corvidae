@@ -74,7 +74,7 @@ export type ScheduleRow = {
   readonly kind: ScheduleKind;
   readonly title: string;
   /**
-   * The status word as the row shows it: `Missed runs`, `Active`, `Paused`, `Can't find workflow`.
+   * The status word as the row shows it: `Missed runs`, `Active`, `Paused`, `Can’t find workflow`.
    * `Missed runs` is drawn with `missedCount` as the StatusDot's `qualifier` (no comma between them).
    */
   readonly statusWord: StatusDotWordLabel;
@@ -283,7 +283,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
         : 'active';
   const statusWord: StatusDotWordLabel =
     statusKey === 'cannot-find'
-      ? "Can't find workflow"
+      ? 'Can’t find workflow'
       : statusKey === 'paused'
         ? 'Paused'
         : statusKey === 'missed'

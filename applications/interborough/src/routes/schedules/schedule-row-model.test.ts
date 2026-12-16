@@ -361,7 +361,7 @@ describe('a schedule whose workflow was deleted', () => {
         workflowAgents: new Map([['weekly-cleanup', ['tool-runner']]]),
       }),
     );
-    expect(row.statusWord).toBe("Can't find workflow");
+    expect(row.statusWord).toBe('Can’t find workflow');
     expect(row.statusKey).toBe('cannot-find');
     expect(row.status).toBe('paused');
     expect(row.lineTwo[1]).toEqual([

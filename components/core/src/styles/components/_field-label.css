@@ -6,12 +6,14 @@
 
      An asterisk in the label's own color, never the error color: red already
      means "this value is wrong", and a form full of untouched required fields
-     must not read as a form full of errors. The asterisk is `aria-hidden`; the
-     word "required" follows it as visually hidden text so a screen reader
-     hears the word rather than "star", and it joins the label's accessible
-     name the way "Optional" does. The marker is `nowrap` and sits inline with
-     the label text, so it stays on the label's line. It is `relative` so the
-     hidden word is anchored to the marker, not to the page. */
+     must not read as a form full of errors. The asterisk is generated content
+     with empty alternative text, inside an `aria-hidden` marker: it is no part
+     of the label's text or the field's accessible name, because the control's
+     own `required` or `aria-required` is what a screen reader announces. A
+     spoken word as well said "required" twice and turned a field named "URL"
+     into "URL required" (Loupe audit round two, 2026-12-16). The marker is
+     `nowrap` and sits inline with the label text, so it stays on the label's
+     line. */
   .cinder-_required-marker {
     position: relative;
     display: inline-block;
@@ -25,6 +27,11 @@
   /* A bare asterisk at label size reads as a dot, so a required field looked unmarked. The glyph is
      set larger and heavier than the label, still in the label's own color (Loupe audit round two,
      2026-12-16). Its line height is zero-extra so the larger glyph never grows the label's line. */
+  .cinder-_required-marker__glyph::before {
+    content: '*';
+    content: '*' / '';
+  }
+
   .cinder-_required-marker__glyph {
     font-size: 1.25em;
     font-weight: var(--cinder-font-semibold);

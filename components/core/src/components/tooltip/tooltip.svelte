@@ -460,8 +460,7 @@
       style={resolvedPositionStyle}
       {@attach tooltipPortalAttachment}
     >
-      {text}
-      <span
+      {text}<span
         bind:this={arrowElement}
         class="cinder-tooltip__arrow"
         aria-hidden="true"
@@ -496,8 +495,7 @@
         style={resolvedPositionStyle}
         {@attach tooltipPortalAttachment}
       >
-        {text}
-        <span
+        {text}<span
           bind:this={arrowElement}
           class="cinder-tooltip__arrow"
           aria-hidden="true"

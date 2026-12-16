@@ -538,7 +538,7 @@ describe('Chat approval decision surface', () => {
 
     expect(card.getAttribute('data-cinder-layout')).toBe('decision');
     expect(card.querySelector('.cinder-approval-card__irreversible')?.textContent?.trim()).toBe(
-      "Can't be undone",
+      'Can’t be undone',
     );
     expect(card.querySelector('.cinder-approval-card__pause')?.textContent?.trim()).not.toBe(
       'The agent is paused until you decide.',

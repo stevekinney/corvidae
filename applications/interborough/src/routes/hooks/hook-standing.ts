@@ -121,7 +121,7 @@ export function hookStanding(hook: StandingHook, context: StandingContext): Hook
   if (hook.problems?.some((problem) => problem.code === 'workflow-unavailable') === true) {
     return {
       state: 'workflow-unavailable',
-      word: "Can't load",
+      word: 'Can’t load',
       sentence: undefined,
     };
   }

@@ -819,9 +819,9 @@ describe('an invalid file', () => {
     expect(testId(root, 'workflow-issues')?.textContent).toContain('trigger.spec');
     expect(testId(root, 'workflow-definition')).toBeNull();
     expect(testId(root, 'workflow-schemas')).toBeNull();
-    // The title is its identifier, and a red "Can't load" beside it.
+    // The title is its identifier, and a red "Can’t load" beside it.
     expect(root.querySelector('h1')?.textContent).toContain('broken');
-    expect(testId(root, 'workflow-state')?.textContent).toContain("Can't load");
+    expect(testId(root, 'workflow-state')?.textContent).toContain('Can’t load');
     // It keeps all four tabs: its runs, its history, and its source are still there to read.
     expect(tabNames(root)).toEqual([TABS.overview, TABS.code, TABS.runs, TABS.history]);
     expect(queryByRole('button', { name: WORKFLOW_COPY.pauseAction })).toBeNull();

@@ -62,7 +62,7 @@ export const WORKFLOW_COPY = {
       scheduleOnly: 'None of your workflows start on a schedule. Try another filter.',
     },
     /** The words in the status column: only a workflow that is paused or cannot load has one. */
-    statusCantLoad: "Can't load",
+    statusCantLoad: 'Can’t load',
     statusPaused: 'Paused',
     /** A workflow whose latest run failed, with no newer run underway. */
     statusFailed: 'Failed',

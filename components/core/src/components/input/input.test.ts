@@ -14,7 +14,7 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 // so we register happy-dom's globals first and then dynamic-import testing-library below.
 setupHappyDom();
 
-const { render, fireEvent, waitFor, cleanup } = await import('@testing-library/svelte');
+const { render, fireEvent, waitFor, cleanup, within } = await import('@testing-library/svelte');
 
 // Unmount renders between tests; the shared document.body otherwise leaks
 // activeElement and nodes into later files (check:test-cleanup).
@@ -1094,8 +1094,14 @@ describe('Input — required marker', () => {
     });
     const marker = container.querySelector('.cinder-_required-marker');
     expect(marker).not.toBeNull();
-    expect(marker?.querySelector('[aria-hidden="true"]')?.textContent).toBe('*');
-    expect(marker?.textContent).toBe('*required');
+    expect(marker?.getAttribute('aria-hidden')).toBe('true');
+    // The asterisk is generated content, so the marker adds nothing to the label's text or the
+    // field's name: a consumer finds the field by its label alone, and the control's own required
+    // state is what a screen reader announces.
+    expect(marker?.textContent).toBe('');
+    expect(container.querySelector('input')?.required).toBe(true);
+    expect(within(container).getByRole('textbox', { name: 'Name' })).not.toBeNull();
+    expect(within(container).getByLabelText('Name')).not.toBeNull();
   });
 
   test('omits the marker when not required', () => {
