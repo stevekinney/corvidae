@@ -1,5 +1,7 @@
 export {
+  ArrowDownWideNarrow,
   ArrowUp,
+  ArrowUpDown,
   Ban,
   Bold,
   Bookmark,

@@ -95,7 +95,7 @@ group('apply and undo', () => {
         label: proposal.title,
       });
       expect(controller.draft!.envelope.overrides.light).toEqual(proposal.state.overrides.light);
-      expect(controller.announcement).toContain('Replace value with OKLCH applied');
+      expect(controller.announcement).toContain('Adjust the color applied');
       expect(snapshot(controller)).not.toBe(before);
 
       // All affected findings are recomputed: the report for the new source is clean.

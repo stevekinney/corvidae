@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
+import type { ToastApi, ToastOptions } from '@lostgradient/cinder';
 import { buildThemeSources, evaluateThemeProperties } from '@lostgradient/cinder/tokens/runtime';
 import { setupHappyDom } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -175,12 +176,73 @@ describe('the Create palette panel', () => {
     expect(controller.history!.entries[0]!.label).toBe('Apply Accent palette (light)');
     expect(controller.draft!.envelope.overrides.dark).toEqual({});
     expect(Object.keys(controller.draft!.envelope.overrides.light)).toEqual(['accent']);
-    expect(controller.announcement).toContain('Accessibility checks have not been run');
+    expect(controller.announcement).toContain('fitted to the contrast checks');
     // Counted before the commit: afterwards every applied role already holds its value.
     expect(controller.announcement).toContain('to 2 roles in light mode');
     expect(closed()).toBe(1);
     await controller.undo();
     expect(controller.draft!.envelope.overrides).toEqual(before);
+  });
+
+  /*
+   * The toast's Undo once called the controller's undo, which acts on whatever theme is active
+   * and whatever transaction is latest when it is pressed: switching theme or editing before the
+   * toast closed made it revert the wrong change, and that history was saved.
+   */
+  describe("the toast's Undo belongs to the palette's transaction", () => {
+    async function applyWithToast() {
+      const opened = await open();
+      const actions: Array<() => void> = [];
+      opened.workbench.toaster = {
+        show: (_message: string, options?: ToastOptions) => {
+          if (options?.undo !== undefined) actions.push(options.undo);
+          return `toast-${actions.length}`;
+        },
+        dismiss: () => undefined,
+        dismissAll: () => undefined,
+        dismissUndo: () => undefined,
+      } as unknown as ToastApi;
+      await seedWith('#0ea5e9');
+      await press('Apply palette');
+      expect(actions).toHaveLength(1);
+      const palette = opened.controller.history!.entries[0]!.state;
+      return { ...opened, undoFromToast: actions[0]!, palette };
+    }
+
+    test('pressed at once, it undoes the palette', async () => {
+      const { controller, workbench, undoFromToast } = await applyWithToast();
+      expect(workbench.undoOffer?.isCurrent()).toBe(true);
+      undoFromToast();
+      await settle();
+      expect(controller.history!.cursor).toBe(0);
+    });
+
+    test('after a switch to another theme, it leaves that theme alone', async () => {
+      const { controller, workbench, undoFromToast, palette } = await applyWithToast();
+      const first = controller.draft!.envelope.id;
+      const created = await controller.createTheme('Other');
+      expect(created.ok).toBe(true);
+      await controller.commit({ kind: 'edit', label: 'Edit the other theme', state: palette });
+      const other = controller.draft!.envelope.overrides;
+      expect(workbench.undoOffer?.isCurrent()).toBe(false);
+      undoFromToast();
+      await settle();
+      expect(controller.history!.cursor).toBe(1);
+      expect(controller.draft!.envelope.overrides).toEqual(other);
+      await controller.switchTheme(first);
+      expect(controller.history!.cursor).toBe(1);
+    });
+
+    test('after a later edit, it undoes nothing', async () => {
+      const { controller, workbench, undoFromToast } = await applyWithToast();
+      const baseline = controller.history!.baseline;
+      await controller.commit({ kind: 'edit', label: 'A later edit', state: baseline });
+      expect(controller.history!.cursor).toBe(2);
+      expect(workbench.undoOffer?.isCurrent()).toBe(false);
+      undoFromToast();
+      await settle();
+      expect(controller.history!.cursor).toBe(2);
+    });
   });
 
   test('locked roles are preserved and not written', async () => {

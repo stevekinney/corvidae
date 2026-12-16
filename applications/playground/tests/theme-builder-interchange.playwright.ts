@@ -9,6 +9,7 @@ import {
   trackConsoleProblems,
   waitForPreviewApplied,
 } from './support/theme-builder.ts';
+import { offScaleText } from './support/type-scale.ts';
 
 /**
  * Export and import in a real browser (COR-486): the lossless round trip through the
@@ -126,6 +127,13 @@ test.describe('export and re-import', () => {
     const again = JSON.parse(await downloadSource(page)) as Record<string, any>;
     expect(again['overrides']).toEqual(envelope['overrides']);
     expect(again['cssOverrides']).toEqual(envelope['cssOverrides']);
+  });
+
+  test('file names and the usage sample sit on the type scale', async ({ page }) => {
+    await openReady(page);
+    const dialog = await openExport(page);
+    await expect(dialog.getByTestId('export-css-usage')).toBeVisible();
+    expect(await offScaleText(dialog)).toEqual([]);
   });
 
   test('every export is labeled and the complete portable export is blocked with a reason', async ({
@@ -309,6 +317,8 @@ test.describe('clipboard', () => {
     const dialog = await openExport(page);
     await dialog.getByRole('button', { name: /^Copy .*\.validation-report\.json$/ }).click();
     await expect(dialog.getByTestId('export-status')).toContainText('Copied');
+    // The report is far down the list; its confirmation is still where the person is looking.
+    await expect(dialog.getByTestId('export-status')).toBeInViewport();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(JSON.parse(text).format).toBe('com.lostgradient.cinder.theme-report');
   });

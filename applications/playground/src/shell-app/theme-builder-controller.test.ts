@@ -386,6 +386,43 @@ describe('context changes made before the previous one has landed', () => {
     expect(workbench.properties[0]?.value).toBe('6px');
   });
 
+  // A value typed the moment the builder became ready previewed through the gate and superseded
+  // the first render, the only path that set the draft's values: the catalogue showed no values
+  // and the inspector said "Draft: Not evaluated yet" until the next commit.
+  test("a typed preview that supersedes the first render still loads the draft's values", async () => {
+    const workbench = new ThemeWorkbenchState();
+    let holding = true;
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const held: ThemeEvaluator = {
+      async evaluate(source, revision, context) {
+        if (holding && source.id !== 'shipped') {
+          holding = false;
+          began.resolve();
+          await release.promise;
+        }
+        return evaluator.evaluate(source, revision, context);
+      },
+    };
+    const controller = new ThemeBuilderController({
+      workbench,
+      evaluator: held,
+      persistence: null,
+      newId: () => 'theme-early',
+      now: () => '2026-10-14T00:00:00.000Z',
+    });
+    const starting = controller.start();
+    await began.promise;
+    const previewing = controller.previewEdit(setRadius(9).edit);
+    release.resolve();
+    await starting;
+    expect(await previewing).toBe(true);
+    await waitUntil(() => controller.draftValues.size > 0, { message: "the draft's values" });
+    expect(controller.draftValues.has('--cinder-radius-md')).toBe(true);
+    // The typed value is still what the preview shows; the draft's values do not repaint it.
+    expect(workbench.livePreview).toBe(true);
+  });
+
   // An edit made the moment the builder became ready superseded the first render, which was the
   // only path that read the shipped values: the inspector said "Shipped: Not evaluated yet".
   test('an edit that supersedes the first render still loads the shipped values', async () => {

@@ -1,5 +1,9 @@
 # Cinder changelog
 
+## Unreleased
+
+- The icon set exports `ArrowDownWideNarrow` and `ArrowUpDown`, for a control that opens a sort menu and a sort whose direction is not chosen yet.
+
 ## 0.33.0
 
 - `SettingRow` accepts `labelAsCaption` for read-only values and controls that supply their own accessible name.
