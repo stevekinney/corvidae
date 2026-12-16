@@ -51,6 +51,28 @@ for (const theme of THEMES) {
     expect(weights.heading).toBe(weights.semibold);
     expect(weights.strong).toBeGreaterThan(weights.paragraph);
     expect(weights.heading).toBeGreaterThan(weights.paragraph);
+
+    // Computed weight is only what the stylesheet asked for. A face with no bold draws the same
+    // glyphs either way, so the strong text must also lay out wider than the same text at regular
+    // weight in the same element.
+    const widths = await markdown.evaluate((root) => {
+      const strong = root.querySelector('strong');
+      if (strong === null) throw new Error('The Markdown fixture renders no strong.');
+      const measure = (element: Element): number => element.getBoundingClientRect().width;
+      const probe = document.createElement('span');
+      probe.textContent = strong.textContent;
+      probe.style.fontWeight = 'var(--cinder-font-normal, 400)';
+      probe.style.whiteSpace = 'nowrap';
+      strong.after(probe);
+      const clone = strong.cloneNode(true) as HTMLElement;
+      clone.style.whiteSpace = 'nowrap';
+      strong.after(clone);
+      const result = { regular: measure(probe), bold: measure(clone) };
+      probe.remove();
+      clone.remove();
+      return result;
+    });
+    expect(widths.bold).toBeGreaterThan(widths.regular);
   });
 
   test(`A bare Markdown link uses the accent text token in ${theme}`, async ({ componentPage }) => {
