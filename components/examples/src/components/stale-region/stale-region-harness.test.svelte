@@ -5,7 +5,7 @@
   import DropdownItem from '@lostgradient/cinder/components/dropdown-item/dropdown-item.svelte';
   import DropdownMenu from '@lostgradient/cinder/components/dropdown-menu/dropdown-menu.svelte';
   import DropdownTrigger from '@lostgradient/cinder/components/dropdown-trigger/dropdown-trigger.svelte';
-  import Link from '@lostgradient/cinder/components/link/link.svelte';
+  import Link from '@lostgradient/link/components/link/link.svelte';
   import Select from '@lostgradient/cinder/components/select/select.svelte';
   import Toggle from '@lostgradient/cinder/components/toggle/toggle.svelte';
   import StaleRegion from '@lostgradient/cinder/components/stale-region/stale-region.svelte';

@@ -137,6 +137,17 @@ describe('findDanglingAlternatives — avoidWhen referential integrity', () => {
     ]);
   });
 
+  it('accepts an alternative another Cinder package holds', () => {
+    // A family workspace's `avoidWhen` names a component in core or a sibling family.
+    const components = [
+      { id: 'masonry', avoidWhen: [{ reason: 'A uniform grid.', alternative: 'grid-list' }] },
+    ];
+    expect(findDanglingAlternatives(components)).toEqual([
+      { componentId: 'masonry', alternative: 'grid-list' },
+    ]);
+    expect(findDanglingAlternatives(components, ['grid-list'])).toEqual([]);
+  });
+
   it('ignores entries with no alternative', () => {
     const components = [{ id: 'accordion', avoidWhen: [{ reason: 'Reason only.' }] }];
     expect(findDanglingAlternatives(components)).toEqual([]);

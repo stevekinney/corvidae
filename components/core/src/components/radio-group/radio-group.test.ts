@@ -583,8 +583,6 @@ describe('RadioGroup — missing-label dev warning', () => {
  * slim RadioGroup consumer needs today, rather than reaching it transitively.
  */
 describe('RadioGroup — row-direction cascade (COR-452)', () => {
-  const cinderSource = join(import.meta.dir, '..', '..');
-
   type FlatCssRule = { selector: string; declarations: string };
 
   function resolveCssImportTarget(fromFile: string, params: string): string | null {
@@ -659,16 +657,20 @@ describe('RadioGroup — row-direction cascade (COR-452)', () => {
     expect(describedGridIndex).toBeGreaterThanOrEqual(0);
   }
 
+  // Each path is one literal join from this file's directory, the form the package extraction
+  // rewrites when a component it names moves to a family workspace.
   test('RadioGroup all-styles row direction', () => {
-    const rules = flattenCssRules(join(cinderSource, 'styles/all.css'));
+    const rules = flattenCssRules(join(import.meta.dir, '..', '..', 'styles', 'all.css'));
     expectRowDirectionCascade(rules);
   });
 
   test('RadioGroup slim-styles row direction', () => {
     const rules = [
-      ...flattenCssRules(join(cinderSource, 'styles/index.css')),
-      ...flattenCssRules(join(cinderSource, 'components/form-field/form-field.css')),
-      ...flattenCssRules(join(cinderSource, 'components/radio-group/radio-group.css')),
+      ...flattenCssRules(join(import.meta.dir, '..', '..', 'styles', 'index.css')),
+      ...flattenCssRules(
+        join(import.meta.dir, '../../../../form-field/src/components/form-field/form-field.css'),
+      ),
+      ...flattenCssRules(join(import.meta.dir, 'radio-group.css')),
     ];
     expectRowDirectionCascade(rules);
   });

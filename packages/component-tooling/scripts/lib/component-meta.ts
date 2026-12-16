@@ -21,9 +21,31 @@ export type { CategoryId, StatusLevel };
 
 const cinderRoot = join(import.meta.dir, '../../../../components/core');
 
-/** The four packages whose components carry a `<name>.meta.json`. */
+/**
+ * Cinder's family workspaces, by directory name: core's `workspace:` dependencies under
+ * `components/` that hold components. (`component-families.ts` finds the same set through the
+ * resolver; it imports this module, so this one reads the manifest itself.)
+ */
+function cinderFamilyNames(): string[] {
+  const manifest = JSON.parse(readFileSync(join(cinderRoot, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+  };
+  return Object.entries(manifest.dependencies ?? {})
+    .filter(([name, range]) => range.startsWith('workspace:') && name.startsWith('@lostgradient/'))
+    .map(([name]) => name.slice('@lostgradient/'.length))
+    .filter(
+      (name) =>
+        name !== 'foundation' &&
+        name !== 'tokens' &&
+        existsSync(join(cinderRoot, '..', name, 'src', 'components')),
+    )
+    .toSorted();
+}
+
+/** The packages whose components carry a `<name>.meta.json`: core first, then its families. */
 export const COMPONENT_PACKAGE_ROOTS: readonly string[] = [
   'core',
+  ...cinderFamilyNames(),
   'chat',
   'editor',
   'terminal',

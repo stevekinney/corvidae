@@ -11,10 +11,15 @@ import {
   TEST_FILE_PATTERN,
   type DependencyViolation,
 } from './check-virtual-list-dependency-free-policy.ts';
+import { cinderPackageRoots } from './lib/component-families.ts';
 import { readJsonFile } from './lib/read-json-file.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const packageRoot = resolve(scriptDirectory, '../../../components/core');
+/** The Cinder package that holds `virtual-list`: core, or the family workspace it moved to. */
+const packageRoot =
+  cinderPackageRoots().find((root) =>
+    existsSync(join(root, 'src', 'components', 'virtual-list')),
+  ) ?? resolve(scriptDirectory, '../../../components/core');
 const packageJsonPath = join(packageRoot, 'package.json');
 const virtualListRoot = join(packageRoot, 'src', 'components', 'virtual-list');
 const foundationRoot = resolve(scriptDirectory, '../../../components/foundation');
@@ -29,7 +34,7 @@ function isRelativeSpecifier(specifier: string): boolean {
 
 type PackageManifest = { dependencies?: Record<string, string> };
 
-/** Reads `components/core/package.json`'s `dependencies` keys. */
+/** Reads the `dependencies` keys of the manifest of the package that holds `virtual-list`. */
 export async function loadDeclaredDependencyNames(
   manifestPath: string = packageJsonPath,
 ): Promise<Set<string>> {

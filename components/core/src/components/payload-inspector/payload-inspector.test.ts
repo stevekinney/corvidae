@@ -7,6 +7,8 @@ import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import Ajv2020 from 'ajv/dist/2020';
 
+import { componentStylesheetImportIndex } from '../../test/cinder-source.test-support.ts';
+
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
 // reads `globalThis.document` / `window` at module-init (top-level, not inside test bodies),
 // so we register happy-dom's globals first and then dynamic-import testing-library below.
@@ -1268,7 +1270,7 @@ describe('PayloadInspector', () => {
         'table',
         'tooltip',
       ]) {
-        expect(css).toContain(`@import '../${sheet}/${sheet}.css';`);
+        expect(componentStylesheetImportIndex(css, sheet), sheet).toBeGreaterThan(-1);
       }
     });
 

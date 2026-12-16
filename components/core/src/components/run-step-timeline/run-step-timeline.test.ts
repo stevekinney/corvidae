@@ -2100,8 +2100,10 @@ describe('CSS snapshot', () => {
     ) as string;
 
     expect(css).toContain("@import '../badge/badge.css';");
-    expect(css).toContain("@import '../collapsible/collapsible.css';");
-    expect(css).toContain("@import '../link/link.css';");
+    expect(css).toContain(
+      "@import '@lostgradient/collapsible/components/collapsible/collapsible.css';",
+    );
+    expect(css).toContain("@import '@lostgradient/link/components/link/link.css';");
     expect(css).toContain("@import '../progress/progress.css';");
     expect(css).toContain("@import '../status-dot/status-dot.css';");
   });

@@ -9,7 +9,6 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 
@@ -17,10 +16,10 @@ import { parse as parsePostcss, type Rule } from 'postcss';
 
 import { isUnderForcedColors } from '@lostgradient/component-tooling/test/focus-ring-helpers.ts';
 import { DEFAULT_CHART_FOCUS_RING_STROKE_PADDING } from '../_internal/chart/chart-focus-ring.ts';
+import { cinderPath } from './cinder-source.test-support.ts';
 
 function loadCss(relativePath: string): string {
-  const fullPath = fileURLToPath(new URL(relativePath, import.meta.url));
-  return readFileSync(fullPath, 'utf8');
+  return readFileSync(cinderPath(relativePath, import.meta.url), 'utf8');
 }
 
 const dropdownCss = loadCss('../components/dropdown/dropdown.css');

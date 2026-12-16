@@ -6,7 +6,7 @@ import {
   assignComponentFamilies,
   deriveFamilies,
   FamilyDerivationError,
-  readPackageTree,
+  readCinderTree,
   readRules,
   readWorkspaceTrees,
   REPOSITORY_ROOT,
@@ -264,11 +264,11 @@ describe('family-rules.json', () => {
   const fixture = JSON.parse(
     readFileSync(join(TOOLING_ROOT, 'family-rules.fixture.json'), 'utf8'),
   ) as FamilyRules;
-  const tree = readPackageTree(join(REPOSITORY_ROOT, rules.packageRoot));
+  const { files: tree, familyPackages } = readCinderTree(rules);
   const workspaceTrees = readWorkspaceTrees(rules);
 
   test('derives a map of Cinder with no package cycle, tokens and tooling at the bottom', () => {
-    const derived = deriveFamilies(tree, rules, workspaceTrees);
+    const derived = deriveFamilies(tree, rules, workspaceTrees, familyPackages);
     expectNoPackageCycle(derived);
     // The tokens workspace is read from components/tokens: it depends on no Cinder package, and
     // the packages that import @lostgradient/tokens depend on it.
@@ -300,7 +300,7 @@ describe('family-rules.json', () => {
     // A wildcard export names a component directory's files, which their families own.
     const named = targets.filter((target) => target.startsWith('src/') && !target.includes('*'));
     expect(named).toContain('src/styles/token-utilities-entry.css');
-    const derived = deriveFamilies(tree, rules, workspaceTrees);
+    const derived = deriveFamilies(tree, rules, workspaceTrees, familyPackages);
     const core = new Set(derived.packages['core']?.modules);
     expect(named.filter((target) => !core.has(target))).toEqual([]);
   });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button } from '@lostgradient/cinder/components/button/index.ts';
-  import { Card } from '@lostgradient/cinder/components/card/index.ts';
+  import { Card } from '@lostgradient/card/components/card/index.ts';
 </script>
 
 <div class="card-footer-fixture">

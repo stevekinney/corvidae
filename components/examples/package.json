@@ -19,8 +19,16 @@
     "svelte": "catalog:"
   },
   "devDependencies": {
+    "@lostgradient/access-gate": "workspace:*",
+    "@lostgradient/capability-gate": "workspace:*",
+    "@lostgradient/card": "workspace:*",
+    "@lostgradient/checkbox-group": "workspace:*",
     "@lostgradient/component-tooling": "workspace:*",
+    "@lostgradient/disclosure-trigger": "workspace:*",
+    "@lostgradient/form": "workspace:*",
+    "@lostgradient/form-field": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
+    "@lostgradient/link": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@testing-library/svelte": "catalog:",

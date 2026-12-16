@@ -25,6 +25,8 @@ import { dirname, join, posix, resolve } from 'node:path';
 
 import { format } from 'prettier';
 
+import { familyPackageRoots } from './lib/component-families.ts';
+
 export interface FamilyRule {
   name: string;
   components: string[];
@@ -134,7 +136,14 @@ function resolveImport(
   files: ReadonlyMap<string, string>,
   from: string,
   specifier: string,
+  familyPackages: readonly string[] = [],
 ): string | undefined {
+  const family = familyPackages.find((name) => specifier.startsWith(`${name}/`));
+  if (family !== undefined) {
+    // An extracted family's files sit at the paths they had in core (see `readCinderTree`).
+    const path = `src/${specifier.slice(family.length + 1).split('?')[0] ?? ''}`;
+    return files.has(path) ? path : undefined;
+  }
   if (!specifier.startsWith('.')) return undefined;
   const base = posix.normalize(posix.join(posix.dirname(from), specifier.split('?')[0] ?? ''));
   const candidates = [
@@ -482,13 +491,16 @@ function packagesNeeded(
   return needed;
 }
 
-function buildImports(files: ReadonlyMap<string, string>): Map<string, string[]> {
+function buildImports(
+  files: ReadonlyMap<string, string>,
+  familyPackages: readonly string[],
+): Map<string, string[]> {
   const imports = new Map<string, string[]>();
   for (const [path, content] of files) {
     if (!CODE_FILE.test(path)) continue;
     const targets = new Set<string>();
     for (const specifier of importSpecifiers(content)) {
-      const target = resolveImport(files, path, specifier);
+      const target = resolveImport(files, path, specifier, familyPackages);
       if (target !== undefined && target !== path) targets.add(target);
     }
     imports.set(path, [...targets]);
@@ -690,6 +702,7 @@ export function deriveFamilies(
   packageFiles: ReadonlyMap<string, string>,
   rules: FamilyRules,
   workspaceTrees: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map(),
+  familyPackages: readonly string[] = [],
 ): DerivedFamilies {
   const files = new Map(packageFiles);
   const workspaces = rules.workspaces ?? [];
@@ -699,7 +712,7 @@ export function deriveFamilies(
   const context: Context = {
     files,
     rules,
-    imports: buildImports(files),
+    imports: buildImports(files, familyPackages),
     workspaceImports: new Map(),
     componentOf: new Map(),
     problems: [],
@@ -866,12 +879,46 @@ export function readWorkspaceTrees(rules: FamilyRules): Map<string, Map<string, 
   );
 }
 
+/** The files of a family workspace that it writes for itself and core has no counterpart of. */
+const FAMILY_OWN_FILES = new Set([
+  'src/index.ts',
+  'src/index.test.ts',
+  'src/styles/index.css',
+  'src/ambient.d.ts',
+]);
+
+/**
+ * Cinder's tree as the derivation sees it: core's files, and each extracted family's
+ * (`familyPackageRoots`) at the path it had in core, with the family package names a
+ * `@lostgradient/<family>/...` specifier resolves through. The derivation is of the code, not of
+ * where it is on disk, so it reads the same with a family in core or in its own workspace. A
+ * family's own barrel, stylesheet entry and ambient declarations are left out; a path in both
+ * throws.
+ */
+export function readCinderTree(rules: FamilyRules): {
+  files: Map<string, string>;
+  familyPackages: string[];
+} {
+  const coreRoot = join(REPOSITORY_ROOT, rules.packageRoot);
+  const files = readPackageTree(coreRoot);
+  const familyPackages: string[] = [];
+  for (const root of familyPackageRoots(coreRoot)) {
+    const { name } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+      name: string;
+    };
+    familyPackages.push(name);
+    for (const [path, content] of readPackageTree(root)) {
+      if (FAMILY_OWN_FILES.has(path)) continue;
+      if (files.has(path)) throw new Error(`${path} is in both core and ${name}.`);
+      files.set(path, content);
+    }
+  }
+  return { files, familyPackages };
+}
+
 export function deriveFromRepository(rules = readRules()): DerivedFamilies {
-  return deriveFamilies(
-    readPackageTree(join(REPOSITORY_ROOT, rules.packageRoot)),
-    rules,
-    readWorkspaceTrees(rules),
-  );
+  const { files, familyPackages } = readCinderTree(rules);
+  return deriveFamilies(files, rules, readWorkspaceTrees(rules), familyPackages);
 }
 
 async function main(argv: readonly string[]): Promise<number> {

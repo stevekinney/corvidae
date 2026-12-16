@@ -22,7 +22,7 @@
 </script>
 
 <script lang="ts">
-  import FormField from '../../components/form-field/form-field.svelte';
+  import FormField from '@lostgradient/form-field/components/form-field/form-field.svelte';
   import FormFieldContextProbe from './form-field-context-probe.svelte';
 
   let { id, label, description, warning, error, managed, required, disabled }: FormFieldProbeProps =

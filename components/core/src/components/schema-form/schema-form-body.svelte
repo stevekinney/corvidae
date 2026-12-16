@@ -13,7 +13,7 @@
   import { normalizeDateValue } from '@lostgradient/foundation/_internal/date-value.ts';
   import Button from '../button/button.svelte';
   import Checkbox from '../checkbox/checkbox.svelte';
-  import Collapsible from '../collapsible/collapsible.svelte';
+  import Collapsible from '@lostgradient/collapsible/components/collapsible/collapsible.svelte';
   import Input from '../input/input.svelte';
   import JsonEditor from '../json-editor/json-editor.svelte';
   import NumberInput from '../number-input/number-input.svelte';
@@ -49,7 +49,7 @@
   import SchemaFormReadOnly from './schema-form-read-only.svelte';
   import SchemaFormSecret from './schema-form-secret.svelte';
   import DurationField from '../duration-field/duration-field.svelte';
-  import { focusFirstProblem } from '../form/focus-first-problem.ts';
+  import { focusFirstProblem } from '@lostgradient/form/components/form/focus-first-problem.ts';
   import SchemaFormJsonPanel from './schema-form-json-panel.svelte';
   import SchemaFormRecord from './schema-form-record.svelte';
   import { createSchemaFormState } from './schema-form-state.svelte.ts';

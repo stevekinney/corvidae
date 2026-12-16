@@ -8,7 +8,7 @@ setupHappyDom();
 const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/svelte');
 const { default: Harness } = await import('./form-problems-harness.test.svelte');
 const { focusFirstProblem } =
-  await import('@lostgradient/cinder/components/form/focus-first-problem.ts');
+  await import('@lostgradient/form/components/form/focus-first-problem.ts');
 
 afterEach(() => {
   cleanup();

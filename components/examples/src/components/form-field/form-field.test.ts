@@ -9,7 +9,7 @@ setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
 const { default: FormField } =
-  await import('@lostgradient/cinder/components/form-field/form-field.svelte');
+  await import('@lostgradient/form-field/components/form-field/form-field.svelte');
 const { default: FormFieldSupportingTextControlsFixture } =
   await import('@lostgradient/cinder/test/fixtures/form-field-supporting-text-controls-fixture.svelte');
 const { default: FormFieldProbe } =
@@ -46,7 +46,7 @@ describe('FormField rendering', () => {
 
   test('the errorless live region has no layout footprint (shared _form-field-error.css, CIN-315 follow-up)', async () => {
     const formFieldCss = await Bun.file(
-      new URL('../../../../core/src/components/form-field/form-field.css', import.meta.url),
+      new URL('../../../../form-field/src/components/form-field/form-field.css', import.meta.url),
     ).text();
     const sharedErrorCss = await Bun.file(
       new URL(import.meta.resolve('@lostgradient/foundation/components/_form-field-error.css')),

@@ -8,7 +8,7 @@ setupHappyDom();
 const { render } = await import('@testing-library/svelte');
 const { createRawSnippet } = await import('svelte');
 const { default: CheckboxGroup } =
-  await import('@lostgradient/cinder/components/checkbox-group/checkbox-group.svelte');
+  await import('@lostgradient/checkbox-group/components/checkbox-group/checkbox-group.svelte');
 const { default: Wrapper } =
   await import('@lostgradient/cinder/test/fixtures/checkbox-group-fixture.svelte');
 

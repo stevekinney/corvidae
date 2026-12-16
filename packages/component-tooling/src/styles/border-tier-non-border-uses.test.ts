@@ -59,6 +59,8 @@ import { join, relative } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
+import { cinderFamilyDirectories } from '../../scripts/lib/component-families.ts';
+
 type Category = 'hairline' | 'area' | 'mix' | 'occlusion' | 'alias';
 
 /**
@@ -152,11 +154,13 @@ export const REPOSITORY_ROOT = join(import.meta.dirname, '..', '..', '..', '..')
 /**
  * Every place cinder styles are authored. `components/core/src/styles`
  * carries the shared partials; the sibling workspaces render with the same
- * tokens, so a tier used as a fill there changed rendering just as much.
+ * tokens, so a tier used as a fill there changed rendering just as much. Each
+ * family workspace (COR-2087) holds components that were core's.
  */
-const SCAN_ROOTS = [
+const SCAN_ROOTS: ReadonlyArray<readonly [string, string]> = [
   ['components/core/src/components', 'components/core/src/components'],
   ['components/core/src/styles', 'components/core/src/styles'],
+  ...cinderFamilyDirectories().map((family) => [`${family}/src`, `${family}/src`] as const),
   ['components/foundation/src/components', 'components/foundation/src/components'],
   ['components/foundation/src/styles', 'components/foundation/src/styles'],
   ['components/chat/src', 'components/chat/src'],
@@ -165,7 +169,7 @@ const SCAN_ROOTS = [
   ['packages/components/src/styles', 'components/core/src/styles'],
   ['packages/chat/src', 'components/chat/src'],
   ['packages/editor/src', 'components/editor/src'],
-] as const;
+];
 
 /** `tokens-base.css` is generated from the corpus, where the aliases are already gated. */
 const GENERATED = 'tokens-base.css';
@@ -186,7 +190,7 @@ const BORDER_PROPERTY = /^(?:border|outline)(?:-[a-z-]+)?$/;
  * unlisted site is an unlisted site, whatever it is spelled like.
  */
 export const CLASSIFIED: Record<string, readonly Classification[]> = {
-  'components/core/src/components/calendar/calendar.css': [
+  'components/calendar/src/components/calendar/calendar.css': [
     { declaration: '--_calendar-face-border: var(--cinder-border);', category: 'alias' },
   ],
   'components/chat/src/lib/components/chat/message/chat-date-separator.svelte': [
@@ -265,7 +269,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     // `border-color` on the row, a 1px edge, so it is no fill (COR-2534).
     { declaration: '--_cinder-error-state-edge: var(--cinder-border-muted);', category: 'alias' },
   ],
-  'components/core/src/components/divider/divider.css': [
+  'components/divider/src/components/divider/divider.css': [
     { declaration: 'background-color: var(--cinder-border-muted);', category: 'hairline' },
     { declaration: 'background-color: var(--cinder-border-strong);', category: 'hairline' },
   ],
@@ -304,7 +308,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'feed-event',
     },
   ],
-  'components/core/src/components/kbd/kbd.css': [
+  'components/kbd/src/components/kbd/kbd.css': [
     { declaration: 'box-shadow: inset 0 -1px 0 var(--cinder-border-muted);', category: 'hairline' },
   ],
   'components/core/src/components/_internal/media-controls.css': [
@@ -314,7 +318,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'media-controls',
     },
   ],
-  'components/core/src/components/mega-menu/mega-menu.css': [
+  'components/mega-menu/src/components/mega-menu/mega-menu.css': [
     // CIN-603 moved this from `border.muted` to the 3:1 tier, now `border.contrast`.
     {
       declaration: 'background: var(--cinder-border-contrast);',
@@ -357,14 +361,14 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       audit: 'run-step-timeline',
     },
   ],
-  'components/core/src/components/attempts-indicator/attempts-indicator.css': [
+  'components/attempts-indicator/src/components/attempts-indicator/attempts-indicator.css': [
     {
       declaration: '--_cinder-attempts-indicator-fill: var(--cinder-border-contrast);',
       category: 'area',
       audit: 'attempts-indicator',
     },
   ],
-  'components/core/src/components/connection-indicator/connection-indicator.css': [
+  'components/connection-indicator/src/components/connection-indicator/connection-indicator.css': [
     {
       declaration: '--_cinder-connection-indicator-dot-color: var(--cinder-border-contrast);',
       category: 'area',

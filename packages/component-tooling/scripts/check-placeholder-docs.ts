@@ -10,8 +10,16 @@ import { Glob } from 'bun';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { cinderPackageRoots } from './lib/component-families.ts';
+
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const componentsRoot = resolve(scriptDirectory, '../../../components/core/src/components');
+
+/** Cinder's `src/components` and each Cinder family's. */
+function componentsRoots(): string[] {
+  return cinderPackageRoots(resolve(scriptDirectory, '../../../components/core')).map((root) =>
+    join(root, 'src', 'components'),
+  );
+}
 
 /**
  * Phrases whose presence in a README indicates placeholder or stale documentation.
@@ -343,32 +351,33 @@ async function main(): Promise<void> {
   const globs = [new Glob('**/README.md'), new Glob('**/*.a11y.md')];
   const readmes = new Map<string, string>();
   const contents = new Map<string, string>();
-  for (const glob of globs)
-    for await (const relative of glob.scan({ cwd: componentsRoot })) {
-      const filePath = join(componentsRoot, relative);
-      const content = await Bun.file(filePath).text();
-      contents.set(filePath, content);
-      if (relative.endsWith('/README.md') || relative === 'README.md')
-        readmes.set(relative.split('/').at(-2) ?? '', filePath);
-      const siblingReadmePath = join(dirname(filePath), 'README.md');
-      const readmeContent = contents.get(siblingReadmePath) ?? '';
-      const requiresRecord =
-        relative.endsWith('.a11y.md') && readmeContent.includes('generated:a11y-record:required');
-      violations.push(...findPlaceholderViolations(content, filePath, requiresRecord));
-      if (hasRequiredAccessibilityRecord(content)) {
-        const directory = dirname(filePath);
-        const name = relative.split('/').at(-2) ?? '';
-        const accessibilityPath = join(directory, `${name}.a11y.md`);
-        if (!(await Bun.file(accessibilityPath).exists())) {
-          violations.push({
-            filePath: accessibilityPath,
-            lineNumber: 1,
-            line: 'Generated component is missing its accessibility review record.',
-            phrase: 'accessibility record',
-          });
+  for (const componentsRoot of componentsRoots())
+    for (const glob of globs)
+      for await (const relative of glob.scan({ cwd: componentsRoot })) {
+        const filePath = join(componentsRoot, relative);
+        const content = await Bun.file(filePath).text();
+        contents.set(filePath, content);
+        if (relative.endsWith('/README.md') || relative === 'README.md')
+          readmes.set(relative.split('/').at(-2) ?? '', filePath);
+        const siblingReadmePath = join(dirname(filePath), 'README.md');
+        const readmeContent = contents.get(siblingReadmePath) ?? '';
+        const requiresRecord =
+          relative.endsWith('.a11y.md') && readmeContent.includes('generated:a11y-record:required');
+        violations.push(...findPlaceholderViolations(content, filePath, requiresRecord));
+        if (hasRequiredAccessibilityRecord(content)) {
+          const directory = dirname(filePath);
+          const name = relative.split('/').at(-2) ?? '';
+          const accessibilityPath = join(directory, `${name}.a11y.md`);
+          if (!(await Bun.file(accessibilityPath).exists())) {
+            violations.push({
+              filePath: accessibilityPath,
+              lineNumber: 1,
+              line: 'Generated component is missing its accessibility review record.',
+              phrase: 'accessibility record',
+            });
+          }
         }
       }
-    }
 
   for (const component of inventoryComponents) {
     if (!component.id || !component.a11y) continue;
@@ -376,7 +385,7 @@ async function main(): Promise<void> {
     if (!readmePath) continue;
     const directory = dirname(readmePath);
     const adjacent = join(directory, `${component.id}.a11y.md`);
-    const flat = join(componentsRoot, `${component.id}.a11y.md`);
+    const flat = join(dirname(directory), `${component.id}.a11y.md`);
     if (!(await Bun.file(adjacent).exists()) && !(await Bun.file(flat).exists()))
       violations.push({
         filePath: adjacent,

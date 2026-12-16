@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button, SectionHeading } from '../../../../core/src/index.ts';
-  import DisclosureTrigger from '@lostgradient/cinder/components/disclosure-trigger/index.ts';
+  import DisclosureTrigger from '@lostgradient/disclosure-trigger/components/disclosure-trigger/index.ts';
 
   let inputOpen = $state(false);
   let edited = $state(false);

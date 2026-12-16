@@ -69,7 +69,7 @@ const CODE_FILE = /\.(?:ts|js|mjs|svelte|css)$/;
 const TEXT_FILE =
   /\.(?:ts|js|mjs|cjs|svelte|css|json|jsonc|md|toml|ya?ml|html|txt)$|(?:^|\/)\.[a-z]+ignore$/;
 const SPECIFIER =
-  /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\bexport\s*\*\s*from\s*|@import\s+(?:url\(\s*)?|\bmock\.module\(\s*)(['"])([^'"\n]+)\2/g;
+  /(\bfrom\s*|\bimport\s*\(\s*|\bimport\.meta\.resolve\(\s*|\bimport\s+|\bexport\s*\*\s*from\s*|@import\s+(?:url\(\s*)?|\bmock\.module\(\s*)(['"])([^'"\n]+)\2/g;
 const ALLOWLIST = 'inherited-key-reads-allowlist.json';
 /** Files this script never rewrites: the map it reads, the rules, the move scripts. */
 const UNREWRITTEN = new Set([
@@ -85,11 +85,24 @@ export type Stage =
 
 /** One workspace of the split: core, the examples, or a family. */
 interface Workspace {
-  /** `core`, `examples`, or the family name. */
+  /** `core`, `examples`, `tooling`, or the family name. */
   name: string;
   directory: string;
   packageName: string;
+  /**
+   * The tooling's manifest names each exported file (`./test/css.ts`) instead of a `./<dir>/*`
+   * pattern, and this script writes only those entries to it, never its dependencies.
+   */
+  exactExports?: true;
 }
+
+/** `packages/component-tooling`, where `families.json`'s tooling modules live. */
+const TOOLING: Workspace = {
+  name: 'tooling',
+  directory: 'packages/component-tooling',
+  packageName: '@lostgradient/component-tooling',
+  exactExports: true,
+};
 
 interface Plan {
   root: string;
@@ -109,6 +122,8 @@ interface Plan {
   touched: Set<string>;
   /** Subpath patterns each workspace must export (`./components/*`), by workspace name. */
   exportPatterns: Map<string, Set<string>>;
+  /** The files (`test/x.ts`, below `src/`) other packages now import from the tooling by name. */
+  exactExports: Set<string>;
   log: string[];
 }
 
@@ -149,6 +164,7 @@ function halfOf(families: DerivedFamilies, family: string): 1 | 2 {
 function readWorkspaces(root: string, families: DerivedFamilies): Map<string, Workspace> {
   const workspaces = new Map<string, Workspace>([
     ['core', { name: 'core', directory: CORE, packageName: CORE_PACKAGE }],
+    ['tooling', TOOLING],
   ]);
   if (existsSync(join(root, EXAMPLES, 'package.json'))) {
     workspaces.set('examples', {
@@ -246,6 +262,10 @@ function packageSpecifier(plan: Plan, workspace: Workspace, target: string): str
   const rest = local.slice('src/'.length);
   const directory = rest.split('/')[0] ?? '';
   if (!rest.includes('/')) return undefined;
+  if (workspace.exactExports === true) {
+    plan.exactExports.add(rest);
+    return `${workspace.packageName}/${rest}`;
+  }
   const patterns = plan.exportPatterns.get(workspace.name) ?? new Set<string>();
   patterns.add(directory);
   plan.exportPatterns.set(workspace.name, patterns);
@@ -579,11 +599,21 @@ function planExamples(plan: Plan, layer: number): void {
 /** The families stage's moves: each selected family's component directories and modules. */
 function planFamilies(plan: Plan): void {
   const { families } = plan;
+  // A file the derivation sends to core stays in core, so a component directory holding one
+  // cannot move whole: the examples stage takes those first.
+  const toCore = new Set(
+    families.testMoves.filter((move) => move.to === 'core').map((move) => move.file),
+  );
   for (const name of plan.selected) {
     const entry = families.packages[name];
     if (entry === undefined) throw new Error(`families.json has no package "${name}".`);
     for (const component of entry.components) {
       for (const path of filesUnder(plan, `${CORE}/src/components/${component}`)) {
+        if (toCore.has(coreLocal(path))) {
+          throw new Error(
+            `${path} belongs to core (families.json testMoves), but its component moves to ${name}; run the examples stage first.`,
+          );
+        }
         plan.moves.set(path, `components/${name}/${coreLocal(path)}`);
       }
     }
@@ -591,6 +621,12 @@ function planFamilies(plan: Plan): void {
       const from = `${CORE}/${module}`;
       if (plan.before.has(from)) plan.moves.set(from, `components/${name}/${module}`);
     }
+  }
+  // A module `families.json` gives the tooling that is still in core (one written after the
+  // tooling moved, COR-2079) would make a family's test import core, a cycle; it joins the tooling.
+  for (const module of families.packages['tooling']?.modules ?? []) {
+    const from = `${CORE}/${module}`;
+    if (plan.before.has(from)) plan.moves.set(from, `${TOOLING.directory}/${module}`);
   }
 }
 
@@ -686,10 +722,26 @@ function examplesManifest(): Manifest {
   };
 }
 
-/** A family's manifest: `create-package`'s, with the metadata task and the checks core ran. */
-function familyManifest(name: string): Manifest {
+/** Whether the files this run moves into `directory` include a fast test and a slow one. */
+function testLanes(plan: Plan, directory: string): { fast: boolean; slow: boolean } {
+  const tests = [...plan.moves.values()].filter(
+    (path) => path.startsWith(`${directory}/`) && path.endsWith('.test.ts'),
+  );
+  const isSlow = (path: string) => /\.(?:slow|integration)\.test\.ts$/.test(path);
+  return { fast: tests.some((path) => !isSlow(path)), slow: tests.some(isSlow) };
+}
+
+/**
+ * A family's manifest: `create-package`'s, with the metadata task and the checks core ran. A test
+ * lane the family has no test for gets no script, since `bun test` fails when it finds none.
+ */
+function familyManifest(name: string, lanes: { fast: boolean; slow: boolean }): Manifest {
   const manifest = packageManifest(name) as Manifest;
   const scripts = manifest.scripts ?? {};
+  const testScripts: Record<string, string> = {
+    ...(lanes.fast ? { test: scripts['test'] ?? '' } : {}),
+    ...(lanes.slow ? { 'test:slow': scripts['test:slow'] ?? '' } : {}),
+  };
   return {
     ...manifest,
     exports: {
@@ -705,8 +757,7 @@ function familyManifest(name: string): Manifest {
       lint: `${scripts['lint']} && bun ${TOOLING_SCRIPTS}/generate-component-artifacts.ts --package-root . --check`,
       typecheck:
         'svelte-check --workspace . --tsconfig ./tsconfig.browser.json --fail-on-warnings && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings',
-      test: scripts['test'] ?? '',
-      'test:slow': scripts['test:slow'] ?? '',
+      ...testScripts,
       'lint:fix': scripts['lint:fix'] ?? '',
     },
   };
@@ -716,7 +767,9 @@ function scaffold(plan: Plan, workspace: Workspace): void {
   const { directory } = workspace;
   if (!existsSync(join(plan.root, directory, 'package.json'))) {
     const manifest =
-      workspace.name === 'examples' ? examplesManifest() : familyManifest(workspace.name);
+      workspace.name === 'examples'
+        ? examplesManifest()
+        : familyManifest(workspace.name, testLanes(plan, directory));
     writeText(plan, `${directory}/package.json`, `${JSON.stringify(manifest, null, 2)}\n`);
   }
   writeText(plan, `${directory}/tsconfig.json`, TSCONFIG);
@@ -728,12 +781,26 @@ function scaffold(plan: Plan, workspace: Workspace): void {
     `${directory}/README.md`,
     workspace.name === 'examples'
       ? EXAMPLES_README
-      : familyReadme(workspace, plan.families.packages[workspace.name]?.components ?? []),
+      : familyReadme(
+          workspace,
+          plan.families.packages[workspace.name]?.components ?? [],
+          testLanes(plan, directory),
+        ),
   );
 }
 
-const README_COMMANDS =
-  '## Commands\n\n```bash\nbun run lint\nbun run typecheck\nbun run test\nbun run test:slow\n```\n';
+/** The README's command list: the scripts the workspace has. */
+function readmeCommands(lanes: { fast: boolean; slow: boolean } = { fast: true, slow: true }) {
+  const commands = [
+    'lint',
+    'typecheck',
+    ...(lanes.fast ? ['test'] : []),
+    ...(lanes.slow ? ['test:slow'] : []),
+  ];
+  return `## Commands\n\n\`\`\`bash\n${commands.map((name) => `bun run ${name}`).join('\n')}\n\`\`\`\n`;
+}
+
+const README_COMMANDS = readmeCommands();
 
 const EXAMPLES_README = `# @lostgradient/examples
 
@@ -748,13 +815,17 @@ The playground, the design-system build, the browser-fixture manifest and Cinder
 
 ${README_COMMANDS}`;
 
-function familyReadme(workspace: Workspace, members: readonly string[]): string {
+function familyReadme(
+  workspace: Workspace,
+  members: readonly string[],
+  lanes: { fast: boolean; slow: boolean },
+): string {
   const components = members.map((name) => `\`${name}\``).join(', ');
   return `# @lostgradient/${workspace.name}
 
 The Cinder \`${workspace.name}\` family: ${components}. \`@lostgradient/cinder\` depends on this private workspace and re-exports its components; a release of Cinder vendors these sources into its own \`src\`, so the published paths are unchanged. \`packages/component-tooling/scripts/extract-families.ts\` wrote it from \`packages/component-tooling/families.json\`.
 
-${README_COMMANDS}`;
+${readmeCommands(lanes)}`;
 }
 
 const BUILTIN = /^(?:node:|bun:|bun$|\$)/;
@@ -764,8 +835,12 @@ function packageNameOf(specifier: string): string | undefined {
     return undefined;
   if (specifier.startsWith('#') || specifier.includes(':')) return undefined;
   const parts = specifier.split('/');
-  return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+  const name = specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+  // Prose a comment quotes after "from" (`from "too large"`) is no package.
+  return name !== undefined && PACKAGE_NAME.test(name) ? name : undefined;
 }
+
+const PACKAGE_NAME = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/;
 
 /** The bare packages a workspace's files import, split by source and test files. */
 function importedPackages(
@@ -882,11 +957,24 @@ function writeCoreManifest(plan: Plan): void {
   const manifest = readJson<Manifest>(plan.root, path);
   const dependencies = { ...manifest.dependencies };
   for (const workspace of plan.workspaces.values()) {
-    if (workspace.name === 'core' || workspace.name === 'examples') continue;
+    if (['core', 'examples', 'tooling'].includes(workspace.name)) continue;
     dependencies[workspace.packageName] = 'workspace:*';
   }
   manifest.dependencies = sortRecord(dependencies);
   addExportPatterns(plan, plan.workspaces.get('core') as Workspace, manifest);
+  writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+/** Adds the tooling's export entries for the files other packages now import from it by name. */
+function writeToolingExports(plan: Plan): void {
+  if (plan.exactExports.size === 0) return;
+  const path = `${TOOLING.directory}/package.json`;
+  const manifest = readJson<Manifest>(plan.root, path);
+  const exports = { ...manifest.exports };
+  for (const rest of plan.exactExports) exports[`./${rest}`] = `./src/${rest}`;
+  manifest.exports = Object.fromEntries(
+    Object.entries(exports).toSorted(([a], [b]) => a.localeCompare(b)),
+  );
   writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
@@ -919,6 +1007,149 @@ function shardAllowlists(plan: Plan): void {
       `${JSON.stringify({ description: core.description, entries: [...existing, ...entries] }, null, 2)}\n`,
     );
   }
+}
+
+const CSS_ORDER = `${CORE}/src/styles/components-css-order.json`;
+const CSS_REGION =
+  /\/\* <generated:component-imports>[\s\S]*?\*\/([\s\S]*?)\/\* <\/generated:component-imports> \*\//;
+
+/**
+ * Records the cascade order of core's generated `components.css` region in
+ * `src/styles/components-css-order.json`, by each stylesheet's path from `src/styles` in core, the
+ * first time a family leaves core: from then on the registry generator follows that list, wherever
+ * a stylesheet's family keeps it.
+ */
+function recordCssOrder(plan: Plan): void {
+  if (existsSync(join(plan.root, CSS_ORDER))) return;
+  const css = readFileSync(join(plan.root, CORE, 'src/styles/components.css'), 'utf8');
+  const region = CSS_REGION.exec(css)?.[1];
+  if (region === undefined) throw new Error('components.css has no generated import region.');
+  const order = [...region.matchAll(/@import '([^']+)';/g)].map((match) => match[1] ?? '');
+  writeText(plan, CSS_ORDER, `${JSON.stringify(order, null, 2)}\n`);
+}
+
+function pascalName(directory: string): string {
+  return directory
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
+}
+
+/**
+ * A new family's own entry points: `src/index.ts` exports each public component (a directory with
+ * a barrel and no leading underscore) under its name, and `src/styles/index.css` imports the
+ * family's stylesheets in core's cascade order.
+ */
+function writeFamilyEntries(plan: Plan, workspace: Workspace): void {
+  const components = (plan.families.packages[workspace.name]?.components ?? []).toSorted();
+  const exported = components.filter(
+    (name) =>
+      !name.startsWith('_') &&
+      existsSync(join(plan.root, workspace.directory, 'src/components', name, 'index.ts')),
+  );
+  writeText(
+    plan,
+    `${workspace.directory}/src/index.ts`,
+    `/** The components of \`${workspace.packageName}\`, which \`${CORE_PACKAGE}\` re-exports from its root. */\n${exported
+      .map(
+        (name) => `export { default as ${pascalName(name)} } from './components/${name}/index.ts';`,
+      )
+      .join('\n')}\n`,
+  );
+  const order = readJson<string[]>(plan.root, CSS_ORDER);
+  const own = order.filter((path) =>
+    components.some((name) => path.startsWith(`../components/${name}/`)),
+  );
+  writeText(
+    plan,
+    `${workspace.directory}/src/styles/index.css`,
+    `/* The stylesheets of \`${workspace.packageName}\`, in Cinder's cascade order. */\n${own
+      .map((path) => `@import '${path}';`)
+      .join('\n')}\n`,
+  );
+}
+
+/**
+ * The workspace dependencies a rewrite added: each workspace outside this run's own (and not core,
+ * whose manifest lists every family) whose files now import an extracted package by specifier gets
+ * that package, as a dependency for a source file and a development dependency for a test.
+ */
+function addRewrittenDependencies(plan: Plan, skipped: ReadonlySet<string>): void {
+  const packages = new Set(
+    [...plan.workspaces.values()]
+      .filter((workspace) => workspace.name !== 'core' && workspace.name !== 'examples')
+      .map((workspace) => workspace.packageName),
+  );
+  const additions = new Map<string, { runtime: Set<string>; development: Set<string> }>();
+  for (const file of plan.touched) {
+    if (!CODE_FILE.test(file) || !existsSync(join(plan.root, file))) continue;
+    const directory = manifestDirectory(plan.root, file);
+    if (directory === undefined || skipped.has(directory)) continue;
+    const own = readJson<Manifest>(plan.root, `${directory}/package.json`).name;
+    const entry = additions.get(directory) ?? { runtime: new Set(), development: new Set() };
+    for (const match of readFileSync(join(plan.root, file), 'utf8').matchAll(SPECIFIER)) {
+      const name = packageNameOf(match[3] ?? '');
+      if (name === undefined || name === own || !packages.has(name)) continue;
+      (isTestFile(file) ? entry.development : entry.runtime).add(name);
+    }
+    additions.set(directory, entry);
+  }
+  for (const [directory, { runtime, development }] of additions) {
+    if (runtime.size === 0 && development.size === 0) continue;
+    const path = `${directory}/package.json`;
+    const manifest = readJson<Manifest>(plan.root, path);
+    const dependencies = { ...manifest.dependencies };
+    const devDependencies = { ...manifest.devDependencies };
+    for (const name of runtime) {
+      dependencies[name] = 'workspace:*';
+      delete devDependencies[name];
+    }
+    for (const name of development) {
+      if (!Object.hasOwn(dependencies, name)) devDependencies[name] = 'workspace:*';
+    }
+    manifest.dependencies = sortRecord(dependencies);
+    if (Object.keys(devDependencies).length > 0)
+      manifest.devDependencies = sortRecord(devDependencies);
+    writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);
+  }
+}
+
+const OWNER_RULES = 'documentation/repository/owner-rules.json';
+
+/**
+ * Brings each owner rule's `scans` in line with its guard's `SCANNED_DIRECTORIES`, which name each
+ * Cinder family workspace (`cinderFamilyDirectories`) and so grow with every extraction.
+ */
+async function syncOwnerRuleScans(plan: Plan): Promise<void> {
+  if (!existsSync(join(plan.root, OWNER_RULES))) return;
+  const register = readJson<{ rules: { guard: { script: string } | null; scans?: string[] }[] }>(
+    plan.root,
+    OWNER_RULES,
+  );
+  let changed = false;
+  for (const rule of register.rules) {
+    if (rule.guard === null || rule.scans === undefined) continue;
+    const guard = (await import(join(plan.root, rule.guard.script))) as {
+      SCANNED_DIRECTORIES?: string[];
+    };
+    const scans = guard.SCANNED_DIRECTORIES;
+    if (scans === undefined || JSON.stringify(scans) === JSON.stringify(rule.scans)) continue;
+    rule.scans = [...scans];
+    changed = true;
+  }
+  if (changed) writeText(plan, OWNER_RULES, `${JSON.stringify(register, null, 2)}\n`);
+}
+
+/** The directory of the nearest `package.json` above a repository path. */
+function manifestDirectory(root: string, file: string): string | undefined {
+  for (
+    let directory = posix.dirname(file);
+    directory !== '.';
+    directory = posix.dirname(directory)
+  ) {
+    if (existsSync(join(root, directory, 'package.json'))) return directory;
+  }
+  return undefined;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -981,6 +1212,7 @@ export async function extract(
     workspaces: readWorkspaces(root, families),
     touched: new Set(),
     exportPatterns: new Map(),
+    exactExports: new Set(),
     log: [],
   };
   if (stage.kind === 'examples') {
@@ -1007,6 +1239,7 @@ export async function extract(
   }
 
   const created = stage.kind === 'examples' ? ['examples'] : plan.selected;
+  if (stage.kind === 'families') recordCssOrder(plan);
   for (const name of created) scaffold(plan, plan.workspaces.get(name) as Workspace);
   applyMoves(plan);
 
@@ -1022,11 +1255,12 @@ export async function extract(
 
   const ranges = knownRanges(plan);
   for (const workspace of plan.workspaces.values()) {
-    if (workspace.name === 'core') continue;
+    if (workspace.name === 'core' || workspace.exactExports === true) continue;
     if (!created.includes(workspace.name) && !plan.exportPatterns.has(workspace.name)) continue;
     writeManifest(plan, workspace, ranges);
   }
   writeCoreManifest(plan);
+  writeToolingExports(plan);
   shardAllowlists(plan);
   for (const name of created) {
     const workspace = plan.workspaces.get(name) as Workspace;
@@ -1036,9 +1270,24 @@ export async function extract(
         `${workspace.directory}/src/index.ts`,
         `/**\n * \`${EXAMPLES_PACKAGE}\` holds Cinder's examples and the tests that mount them, and no source\n * module imports it. Its root names the directory that holds each component's \`examples/\` folder.\n */\nexport const examplesComponentsDirectory = new URL('./components/', import.meta.url);\n`,
       );
+    } else {
+      writeFamilyEntries(plan, workspace);
     }
   }
+  addRewrittenDependencies(
+    plan,
+    new Set([CORE, ...created.map((name) => (plan.workspaces.get(name) as Workspace).directory)]),
+  );
   if (options.install !== false) run(root, ['bun', 'install']);
+  if (stage.kind === 'families') {
+    // Core's root barrel and `components.css` name each moved component by its family's package.
+    const registries = posix.relative(root, join(import.meta.dir, 'generate-root-registries.ts'));
+    run(root, ['bun', registries]);
+    for (const path of ['src/index.ts', 'src/styles/components.css']) {
+      plan.touched.add(`${CORE}/${path}`);
+    }
+    await syncOwnerRuleScans(plan);
+  }
   // The moved files are new paths to the derivation, so the family map is derived again from the
   // tree this run left; then every file the run wrote or rewrote is formatted. The derivation lists
   // the tokens workspace's generated outputs among its modules, so they are generated first, as

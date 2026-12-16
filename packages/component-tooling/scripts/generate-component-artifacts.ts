@@ -23,7 +23,15 @@
  * registries). It generates in memory, so it needs no `metadata` run first.
  */
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 import { componentPackage, type ComponentPackage } from './lib/component-package.ts';
@@ -76,6 +84,7 @@ async function runMetadataMode(pkg: ComponentPackage): Promise<void> {
       );
     }
   }
+  if (pkg.isCinder) await copyFamilyMetadata(pkg.root);
   const { writeManifest } = await import('./generate-manifest.ts');
   await writeManifest(pkg.root);
   if (pkg.isCinder) {
@@ -83,6 +92,30 @@ async function runMetadataMode(pkg: ComponentPackage): Promise<void> {
     await writeA2uiCatalogMetadata();
   }
   process.stdout.write(`metadata — ${pkg.name}: ${components.length} component(s)\n`);
+}
+
+/**
+ * Cinder publishes every component's metadata under its own `.metadata/<id>/`, wherever the
+ * component lives, so the core's `metadata` task (which runs after each family's, `^metadata`)
+ * copies each family's per-component directories in. A family whose metadata is missing stops it.
+ */
+async function copyFamilyMetadata(coreRoot: string): Promise<void> {
+  const { familyPackageRoots } = await import('./lib/component-families.ts');
+  const { metadataRoot } = await import('./lib/metadata-files.ts');
+  const target = metadataRoot(coreRoot);
+  for (const root of familyPackageRoots(coreRoot)) {
+    const source = metadataRoot(root);
+    if (!existsSync(join(source, 'components.json'))) {
+      throw new Error(`${root} has no .metadata; run its metadata task before core's.`);
+    }
+    for (const entry of readdirSync(source, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (existsSync(join(target, entry.name))) {
+        throw new Error(`.metadata/${entry.name} comes from both core and ${root}.`);
+      }
+      cpSync(join(source, entry.name), join(target, entry.name), { recursive: true });
+    }
+  }
 }
 
 /** The commands that make what `--check` compares current again. */

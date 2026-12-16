@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 
 import { parse, type Declaration, type Rule } from 'postcss';
 
+import { cinderPath } from '../../test/cinder-source.test-support.ts';
+
 function loadCss(relativePath: string): string {
-  const fullPath = fileURLToPath(new URL(relativePath, import.meta.url));
-  return readFileSync(fullPath, 'utf8');
+  return readFileSync(cinderPath(relativePath, import.meta.url), 'utf8');
 }
 
 function declarationValue(source: string, property: string): string {
@@ -103,7 +103,9 @@ test('composed color controls aggregate their dependency styles for à-la-carte 
   expect(colorFieldCss).not.toContain("@import '../button/button.css'");
   expect(colorFieldCss).toContain("@import '../color-picker/color-picker.css'");
   expect(colorFieldCss).toContain("@import '../popover/popover.css'");
-  expect(colorPickerCss).toContain("@import '../color-swatch-picker/color-swatch-picker.css'");
+  expect(colorPickerCss).toContain(
+    "@import '@lostgradient/color-swatch-picker/components/color-swatch-picker/color-swatch-picker.css'",
+  );
   expect(colorPickerCss).toContain("@import '../copy-button/copy-button.css'");
 });
 const colorSwatchPickerCss = loadCss('../color-swatch-picker/color-swatch-picker.css');

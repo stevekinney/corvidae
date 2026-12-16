@@ -7,6 +7,8 @@ import { setupHappyDom } from '@lostgradient/testing';
 
 import { injectStrippedStyles } from '@lostgradient/component-tooling/test/css.ts';
 
+import { cinderSource } from '../test/cinder-source.test-support.ts';
+
 setupHappyDom();
 
 const { render, cleanup } = await import('@testing-library/svelte');
@@ -18,7 +20,7 @@ afterEach(() => {
 });
 
 const component = (name: string) =>
-  readFileSync(new URL(`../components/${name}/${name}.css`, import.meta.url), 'utf8');
+  readFileSync(cinderSource('components', name, `${name}.css`), 'utf8');
 
 describe('header actions never grow the header', () => {
   for (const kind of ['card', 'section-heading'] as const) {

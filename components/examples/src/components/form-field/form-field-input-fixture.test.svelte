@@ -1,5 +1,5 @@
 <script lang="ts">
-  import FormField from '@lostgradient/cinder/components/form-field/form-field.svelte';
+  import FormField from '@lostgradient/form-field/components/form-field/form-field.svelte';
   import Input from '@lostgradient/cinder/components/input/input.svelte';
 
   let { error, description, note }: { error?: string; description?: string; note?: string } =

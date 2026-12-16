@@ -22,13 +22,14 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 import { parse as parsePostcss, type Rule } from 'postcss';
 
+import { cinderPath } from '../test/cinder-source.test-support.ts';
+
 function loadCss(relativePath: string): string {
-  return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
+  return readFileSync(cinderPath(relativePath, import.meta.url), 'utf8');
 }
 
 /** Find the first rule whose selector contains every one of the given fragments. */

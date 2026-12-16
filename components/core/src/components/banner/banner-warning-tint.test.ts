@@ -9,14 +9,15 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 
-const COMPONENTS = join(import.meta.dir, '..');
-const read = (path: string): string => readFileSync(join(COMPONENTS, path), 'utf8');
+import { cinderSource } from '../../test/cinder-source.test-support.ts';
+
+/** A component's file, in core or the family workspace that holds it. */
+const read = (path: string): string => readFileSync(cinderSource('components', path), 'utf8');
 
 const badge = read('badge/badge.css');
 const stackedListItem = read('stacked-list-item/stacked-list-item.css');

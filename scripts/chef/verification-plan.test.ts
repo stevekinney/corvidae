@@ -240,7 +240,7 @@ describe('evidence plan: the tokens landing that left 61 dark baselines stale (d
 
   test('without a token change only the changed components are selected', () => {
     const plan = computeEvidencePlan(
-      ['components/core/src/components/card/card.svelte'],
+      ['components/card/src/components/card/card.svelte'],
       standIn({ slugs: manifest }),
     );
     expect(plan.fixture_slugs).toEqual(['card']);

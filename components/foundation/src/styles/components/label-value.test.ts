@@ -4,8 +4,6 @@ import { resolve } from 'node:path';
 
 import { cinderSource } from '../cinder-source.test-support.ts';
 
-const componentsRoot = cinderSource('components');
-
 describe('shared label/value hierarchy', () => {
   test('defines every axis of the shared hierarchy', () => {
     const css = readFileSync(resolve(import.meta.dir, '_label-value.css'), 'utf8');
@@ -26,7 +24,7 @@ describe('shared label/value hierarchy', () => {
     ['description-list/description-list.svelte', 'cinder-_label-text', 'cinder-_value-text'],
     ['footer/footer.svelte', 'cinder-_label-text', 'cinder-_value-text'],
   ])('%s composes the shared label and value roles', (relativePath, labelClass, valueClass) => {
-    const source = readFileSync(resolve(componentsRoot, relativePath), 'utf8');
+    const source = readFileSync(cinderSource('components', relativePath), 'utf8');
 
     expect(source).toContain(labelClass);
     expect(source).toContain(valueClass);

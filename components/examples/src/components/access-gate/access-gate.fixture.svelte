@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button } from '@lostgradient/cinder/components/button/index.ts';
 
-  import { AccessGate } from '@lostgradient/cinder/components/access-gate/index.ts';
+  import { AccessGate } from '@lostgradient/access-gate/components/access-gate/index.ts';
 
   type Props = {
     variant?: 'inline' | 'inline-granted' | 'inline-toggle' | 'section' | 'page';

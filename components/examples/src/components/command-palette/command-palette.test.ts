@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { expectSharedGroupLabelTypography } from '@lostgradient/cinder/test/group-label-typography.test-support.ts';
+import { expectSharedGroupLabelTypography } from '@lostgradient/component-tooling/test/group-label-typography.test-support.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet, flushSync, tick } from 'svelte';
 

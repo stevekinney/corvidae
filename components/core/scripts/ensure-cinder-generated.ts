@@ -5,8 +5,9 @@
 // Cinder folder) has to make sure the files exist itself. They call `ensureCinderGenerated()`.
 //
 // It does nothing while every output exists and none is older than an input, and otherwise runs
-// the tokens workspace's `metadata` script (the token seed and the token generator) and then
-// Cinder's own (the component artifacts) once, under a lock, so parallel test workers do not each
+// the tokens workspace's `metadata` script (the token seed and the token generator), each Cinder
+// family workspace's (`findFamilyDirectories`), and then Cinder's own (the component artifacts,
+// with the families' copied in) once, under a lock, so parallel test workers do not each
 // regenerate.
 //
 // Cinder owns this file: it lives beside the component generator it watches. The repository-wide
@@ -44,21 +45,31 @@ function readManifest(path: string): Record<string, unknown> | undefined {
   }
 }
 
+/** Each workspace the root `package.json` lists, by package name. */
+function workspaceDirectories(root: string): Map<string, string> {
+  const listed = readManifest(join(root, 'package.json'))?.['workspaces'];
+  const patterns = Array.isArray(listed)
+    ? listed.filter((pattern): pattern is string => typeof pattern === 'string')
+    : [];
+  const directories = new Map<string, string>();
+  for (const pattern of patterns) {
+    for (const manifest of new Bun.Glob(`${pattern}/package.json`).scanSync({ cwd: root })) {
+      const name = readManifest(join(root, manifest))?.['name'];
+      if (typeof name === 'string' && !directories.has(name)) {
+        directories.set(name, dirname(join(root, manifest)));
+      }
+    }
+  }
+  return directories;
+}
+
 /**
  * The directory of the workspace named `packageName` below `root`: the workspaces are the ones the
  * root `package.json` lists, and the one with that package name is the one.
  */
 function findWorkspaceDirectory(root: string, packageName: string): string {
-  const listed = readManifest(join(root, 'package.json'))?.['workspaces'];
-  const patterns = Array.isArray(listed)
-    ? listed.filter((pattern): pattern is string => typeof pattern === 'string')
-    : [];
-  for (const pattern of patterns) {
-    for (const manifest of new Bun.Glob(`${pattern}/package.json`).scanSync({ cwd: root })) {
-      const name = readManifest(join(root, manifest))?.['name'];
-      if (name === packageName) return dirname(join(root, manifest));
-    }
-  }
+  const directory = workspaceDirectories(root).get(packageName);
+  if (directory !== undefined) return directory;
   throw new Error(
     `No workspace named ${packageName} is listed in the workspaces of ${join(root, 'package.json')}.`,
   );
@@ -72,6 +83,31 @@ export function findCinderDirectory(root: string): string {
 /** The directory of the workspace named `@lostgradient/tokens`. */
 function findTokensDirectory(root: string): string {
   return findWorkspaceDirectory(root, TOKENS_PACKAGE_NAME);
+}
+
+/**
+ * The directories of Cinder's family workspaces: each workspace Cinder depends on whose `metadata`
+ * script generates component artifacts. Cinder's own metadata copies theirs, so they generate first.
+ */
+function findFamilyDirectories(root: string, cinder: string): string[] {
+  const dependencies = readManifest(join(cinder, 'package.json'))?.['dependencies'];
+  const names = Object.entries(
+    typeof dependencies === 'object' && dependencies !== null ? dependencies : {},
+  )
+    .filter(([, range]) => typeof range === 'string' && range.startsWith('workspace:'))
+    .map(([name]) => name);
+  const workspaces = workspaceDirectories(root);
+  return names
+    .flatMap((name) => workspaces.get(name) ?? [])
+    .filter((directory) => {
+      const scripts = readManifest(join(directory, 'package.json'))?.['scripts'];
+      const metadata =
+        typeof scripts === 'object' && scripts !== null
+          ? (scripts as Record<string, unknown>)['metadata']
+          : undefined;
+      return typeof metadata === 'string' && metadata.includes('generate-component-artifacts');
+    })
+    .toSorted();
 }
 
 /** The generated outputs, relative to the Cinder package. The tokens workspace's outputs are `TOKENS_GENERATED_OUTPUTS`. */
@@ -114,8 +150,10 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
   const root = resolve(cinder, '..', '..');
   const tooling = join(root, 'packages/component-tooling');
   const tokens = findTokensDirectory(root);
+  const families = findFamilyDirectories(root, cinder);
   const outputs = [
     ...TOKENS_GENERATED_OUTPUTS.map((path) => join(tokens, path)),
+    ...families.flatMap((family) => CINDER_GENERATED_OUTPUTS.map((path) => join(family, path))),
     ...CINDER_GENERATED_OUTPUTS.map((path) => join(cinder, path)),
   ];
   const missing = outputs.find((path) => !existsSync(path));
@@ -129,9 +167,11 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
     newestInput(join(cinder, 'scripts'), absolute),
     newestInput(join(tooling, 'scripts'), absolute),
     newestInput(join(tooling, 'src'), absolute),
+    ...families.map((family) => newestInput(join(family, 'src'), absolute)),
     ...[
       join(tokens, 'package.json'),
       join(cinder, 'package.json'),
+      ...families.map((family) => join(family, 'package.json')),
       join(tooling, 'package.json'),
       join(root, 'package.json'),
       join(root, 'bun.lock'),
@@ -161,7 +201,11 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
     // Cinder's component artifacts read the token registry, so the tokens workspace generates first.
     let code = 0;
     if (generate === undefined) {
-      for (const directory of [findTokensDirectory(root), cinder]) {
+      for (const directory of [
+        findTokensDirectory(root),
+        ...findFamilyDirectories(root, cinder),
+        cinder,
+      ]) {
         code = await runOwnedProcessGroup({
           command: [process.execPath, 'run', 'metadata'],
           cwd: directory,

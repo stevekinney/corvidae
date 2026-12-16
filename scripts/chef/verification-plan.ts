@@ -388,13 +388,19 @@ export interface VisualEvidencePlan {
   missing_captures: MissingCapture[];
 }
 
+/**
+ * Cinder's source: core's, the examples workspace's, and each family workspace's extracted from
+ * core (COR-2087), which is every `components/*` workspace but those named here.
+ */
+const CINDER_WORKSPACE = String.raw`components\/(?!(?:chat|editor|terminal|tokens|foundation)\/)[\w-]+\/src\/`;
+
 const COMPONENT_DIRECTORIES = [
-  /^components\/core\/src\/components\/([\w-]+)\//,
+  new RegExp(String.raw`^${CINDER_WORKSPACE}components\/([\w-]+)\/`),
   /^components\/chat\/src\/lib\/components\/([\w-]+)\//,
   /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
 ];
 
-const CINDER_SOURCE = 'components/core/src/';
+const CINDER_SOURCE = new RegExp(`^${CINDER_WORKSPACE}`);
 const TOKENS_SOURCE = 'components/tokens/src/';
 const FOUNDATION_SOURCE = 'components/foundation/src/';
 const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
@@ -741,7 +747,7 @@ export function wholeSuiteMatches(changed: readonly string[]): FullRunRule[] {
   const matches: FullRunRule[] = [];
   const shared = changed.find(
     (path) =>
-      (path.startsWith(CINDER_SOURCE) ||
+      (CINDER_SOURCE.test(path) ||
         path.startsWith(TOKENS_SOURCE) ||
         path.startsWith(FOUNDATION_SOURCE)) &&
       !TEST_FILE.test(path) &&

@@ -98,10 +98,10 @@
   import Button from '../button/button.svelte';
   import Checkbox from '../checkbox/checkbox.svelte';
   import CodeBlock from '../code-block/code-block.svelte';
-  import Link from '../link/link.svelte';
+  import Link from '@lostgradient/link/components/link/link.svelte';
   import InlineConfirm from '../inline-confirm/inline-confirm.svelte';
   import Textarea from '../textarea/textarea.svelte';
-  import DisclosureTrigger from '../disclosure-trigger/disclosure-trigger.svelte';
+  import DisclosureTrigger from '@lostgradient/disclosure-trigger/components/disclosure-trigger/disclosure-trigger.svelte';
   import ApprovalCardSettled from './approval-card-settled.svelte';
   import ApprovalCardFactsLine from './approval-card-facts-line.svelte';
   import { fitNoteLabel } from './approval-card-note-fit.ts';

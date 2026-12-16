@@ -8,8 +8,9 @@ import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
 
 const COMPONENTS_DIR = CINDER_COMPONENT_SOURCE.componentsRoot;
 
+/** A component's Svelte source, in core or the family workspace that holds it. */
 function componentPath(name: string): string {
-  return join(COMPONENTS_DIR, name, `${name}.svelte`);
+  return join(CINDER_COMPONENT_SOURCE.componentDirectory(name), `${name}.svelte`);
 }
 
 // ---------------------------------------------------------------------------

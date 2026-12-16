@@ -21,10 +21,13 @@
  * Runs from the root `lint:guards` script.
  */
 
+import { cinderFamilyDirectories } from '../packages/component-tooling/scripts/lib/component-families.ts';
 import { lineOf, repositoryRoot, runCountGuard, shorten } from './owner-rule-guard-support';
 
 export const SCANNED_DIRECTORIES = [
   'components/core/src',
+  // Each Cinder family workspace, which holds components that were core's.
+  ...cinderFamilyDirectories().map((directory) => `${directory}/src`),
   'components/foundation/src',
   'components/examples/src',
   'components/chat/src',

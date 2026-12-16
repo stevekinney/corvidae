@@ -405,12 +405,17 @@ function inferControlKindFromRelativeTypeAlias(
 }
 
 /**
- * Whether the alias is read from source: a relative module, or the foundation workspace, whose
- * modules were relative siblings of the components before they moved there. Other packages keep
- * resolving through the compiler.
+ * Whether the alias is read from source: a relative module, the foundation workspace, or a Cinder
+ * family's component (`@lostgradient/<family>/components/...`), whose modules were relative
+ * siblings of the components before they moved there. Other packages keep resolving through the
+ * compiler.
  */
 function isSourceTypeModule(moduleSpecifier: string): boolean {
-  return moduleSpecifier.startsWith('.') || moduleSpecifier.startsWith('@lostgradient/foundation/');
+  return (
+    moduleSpecifier.startsWith('.') ||
+    moduleSpecifier.startsWith('@lostgradient/foundation/') ||
+    /^@lostgradient\/[^/]+\/components\//.test(moduleSpecifier)
+  );
 }
 
 function resolveRelativeTypeModule(

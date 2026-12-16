@@ -16,6 +16,7 @@ import {
   requiredConstraints,
   statusLevels,
 } from '@lostgradient/component-tooling/manifest.meta';
+import { discoverCinderComponentDirectories } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 import type {
   ComponentMetadata,
   ExtractError,
@@ -27,15 +28,22 @@ import { discoverComponents } from '@lostgradient/component-tooling/scripts/lib/
 let allMetadata: ComponentMetadata[] = [];
 let allErrors: ExtractError[] = [];
 let discoveredIds: Set<string> = new Set();
+/**
+ * Every Cinder component id, in core or a family workspace (COR-2087): a related id, a family
+ * member or an alternative may name a component that moved out of core.
+ */
+let cinderIds: Set<string> = new Set();
 
 beforeAll(async () => {
-  const [{ metadata, errors }, discovered] = await Promise.all([
+  const [{ metadata, errors }, discovered, cinder] = await Promise.all([
     extractAllComponentMetadata(),
     discoverComponents(),
+    discoverCinderComponentDirectories(),
   ]);
   allMetadata = metadata;
   allErrors = errors;
   discoveredIds = new Set(discovered.map((c) => c.name));
+  cinderIds = new Set([...discoveredIds, ...cinder.map((c) => c.name)]);
 });
 
 /** Format the first N extraction errors into a human-readable string. */
@@ -117,7 +125,7 @@ describe('related ids', () => {
     const violations: string[] = [];
     for (const meta of allMetadata) {
       for (const relatedId of meta.related) {
-        if (!discoveredIds.has(relatedId)) {
+        if (!cinderIds.has(relatedId)) {
           violations.push(`${meta.id} → '${relatedId}' (not a known component id)`);
         }
       }
@@ -175,7 +183,7 @@ describe('overlap families', () => {
     const violations: string[] = [];
     for (const [familyName, members] of Object.entries(overlapFamilies)) {
       for (const memberId of members) {
-        if (!discoveredIds.has(memberId)) {
+        if (!cinderIds.has(memberId)) {
           violations.push(`family '${familyName}': member '${memberId}' is not a known component`);
         }
       }
@@ -249,11 +257,10 @@ describe('length budgets', () => {
   });
 
   test('each avoidWhen alternative is a known kebab-case component id', () => {
-    const knownIds = new Set(allMetadata.map((m) => m.id));
     const violations: string[] = [];
     for (const meta of allMetadata) {
       for (const entry of meta.avoidWhen) {
-        if (entry.alternative !== undefined && !knownIds.has(entry.alternative)) {
+        if (entry.alternative !== undefined && !cinderIds.has(entry.alternative)) {
           violations.push(
             `${meta.id}: avoidWhen alternative '${entry.alternative}' is not a known component`,
           );
