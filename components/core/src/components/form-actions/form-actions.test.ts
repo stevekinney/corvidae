@@ -170,3 +170,11 @@ describe('FormActions', () => {
     }
   });
 });
+
+describe('FormActions sticky cue (layout cannot run here)', () => {
+  test('a sticky bar casts a shadow upward so it reads as floating over the form', async () => {
+    const css = await Bun.file(new URL('./form-actions.css', import.meta.url)).text();
+    const rule = /\.cinder-form-actions\[data-cinder-sticky\] \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toMatch(/box-shadow:\s*0 calc\(-1 \* var\(--cinder-space-1\)\)/);
+  });
+});

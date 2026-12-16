@@ -1143,8 +1143,18 @@ const dateRangeFieldCss = await Bun.file(new URL('./date-range-field.css', impor
 
 describe('DateRangeField CSS contract (layout cannot run here)', () => {
   test('each date input holds a date, not the width of its container', () => {
-    const rule = /__input-group \{([^}]*)\}/.exec(dateRangeFieldCss)?.[1] ?? '';
+    // The cap must sit on an element the markup renders: the Input field, a child of the row.
+    const rule = /__inputs > \.cinder-input-field \{([^}]*)\}/.exec(dateRangeFieldCss)?.[1] ?? '';
     expect(rule).toMatch(/max-inline-size:\s*14rem/);
+    const { container } = render(DateRangeField, { id: 'drf' });
+    const row = container.querySelector('.cinder-date-range-field__inputs');
+    expect(row?.querySelectorAll(':scope > .cinder-input-field').length).toBe(2);
+  });
+
+  test('the applied preset is a solid accent chip that hover does not wash out', () => {
+    expect(dateRangeFieldCss).toMatch(
+      /__preset-btn\[aria-pressed='true'\],\s*\.cinder-date-range-field__preset-btn\[aria-pressed='true'\]:hover:not\(:disabled\) \{[^}]*background: var\(--cinder-accent-solid\)/,
+    );
   });
 
   test('the calendar button and the preset chips answer a hover and a press', () => {

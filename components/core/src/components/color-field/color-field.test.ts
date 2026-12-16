@@ -245,6 +245,14 @@ describe('ColorField — invalid input', () => {
     );
   });
 
+  test('the swatch shows the hatched empty mark while the text does not parse', async () => {
+    const { container } = render(ColorField, { id: 'color', value: '#22c55e' });
+    const swatch = q<HTMLElement>(container, '.cinder-color-field__swatch');
+    expect(swatch.hasAttribute('data-cinder-empty')).toBe(false);
+    await typeAndBlur(getInput(container), 'not-a-color');
+    expect(swatch.hasAttribute('data-cinder-empty')).toBe(true);
+  });
+
   test('custom errorMessage overrides default text', async () => {
     const { container } = render(ColorField, {
       id: 'color',

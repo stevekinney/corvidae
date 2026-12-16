@@ -193,6 +193,10 @@
     >
       <span class="cinder-color-picker__format-label">HEX</span>
       <span class="cinder-color-picker__hex-value">{hexValue || '—'}</span>
+      {#snippet confirmation()}
+        <span class="cinder-color-picker__format-label">HEX</span>
+        <span class="cinder-color-picker__hex-value">{hexValue || '—'}</span>
+      {/snippet}
     </CopyButton>
     <CopyButton
       value={formatRgb}
@@ -203,6 +207,10 @@
     >
       <span class="cinder-color-picker__format-label">RGB</span>
       <span class="cinder-color-picker__format-value">{formatRgb}</span>
+      {#snippet confirmation()}
+        <span class="cinder-color-picker__format-label">RGB</span>
+        <span class="cinder-color-picker__format-value">{formatRgb}</span>
+      {/snippet}
     </CopyButton>
     <CopyButton
       value={formatHsl}
@@ -213,6 +221,10 @@
     >
       <span class="cinder-color-picker__format-label">HSL</span>
       <span class="cinder-color-picker__format-value">{formatHsl}</span>
+      {#snippet confirmation()}
+        <span class="cinder-color-picker__format-label">HSL</span>
+        <span class="cinder-color-picker__format-value">{formatHsl}</span>
+      {/snippet}
     </CopyButton>
   </div>
 </div>

@@ -17,7 +17,7 @@
   novalidate
   onSubmit={() => {
     nameError = name ? undefined : 'Enter a name.';
-    checkError = check ? undefined : 'Choose what decides the goal is done.';
+    checkError = check ? undefined : 'Enter the check that decides the goal is done.';
   }}
 >
   <FormField id="goal-name" label="Name" required error={nameError}>

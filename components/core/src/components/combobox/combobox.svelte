@@ -48,7 +48,7 @@
     customValueAllowed = false as AllowCustom,
     size = 'md',
     appearance,
-    sheetBelow = PHONE_VIEWPORT_BREAKPOINT,
+    sheetBelow: sheetBelowProp,
     presentation = 'input',
     searchPlaceholder = 'Search',
     loading = false,
@@ -120,6 +120,10 @@
   // ungrouped-first, group-by-group ordering so which options survive it is
   // predictable.
   const isPicker = $derived(presentation === 'picker');
+  // A typed field keeps its list anchored under the input at every width: the field stays in view
+  // and the list stays attached to it. Only a picker, whose search field lives in the panel, docks
+  // to the bottom edge on a phone. An explicit `sheetBelow` wins for either.
+  const sheetBelow = $derived(sheetBelowProp ?? (isPicker ? PHONE_VIEWPORT_BREAKPOINT : false));
   const panelLabel = $derived(label ?? (ariaLabel?.trim() || undefined));
   // A picker has no text of its own: what is typed in the panel's search field narrows the list
   // and nothing else, so the committed value's label is never disturbed by searching.
@@ -1023,7 +1027,7 @@
       <span class="cinder-combobox__load-error-inline-text">{loadError.title}</span>
       {#if onRetry}
         <Button
-          variant="ghost"
+          variant="secondary"
           size="sm"
           label={loadError.retryLabel ?? 'Try again'}
           onclick={() => onRetry()}

@@ -11,10 +11,13 @@
   const suggestions = [{ value: 'Denver' }, { value: 'Detroit' }];
 </script>
 
-<Autocomplete
-  id="city"
-  label="City"
-  appearance="filled"
-  suggestionSource={(query: string) => suggestions.filter((item) => item.value.startsWith(query))}
-  bind:value
-/>
+<div style="max-inline-size: 24rem;">
+  <Autocomplete
+    id="city"
+    label="City"
+    placeholder="Start typing a city"
+    appearance="filled"
+    suggestionSource={(query: string) => suggestions.filter((item) => item.value.startsWith(query))}
+    bind:value
+  />
+</div>

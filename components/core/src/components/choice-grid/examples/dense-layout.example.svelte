@@ -10,7 +10,7 @@
   let selected = $state<string | null>('medium');
 </script>
 
-<div style="max-width: 20rem; margin: 0 auto;">
+<div style="max-width: 20rem;">
   <ChoiceGrid ariaLabel="Choose a difficulty" bind:value={selected} columns={2}>
     <ChoiceGrid.Item value="easy">Easy</ChoiceGrid.Item>
     <ChoiceGrid.Item value="medium">Medium</ChoiceGrid.Item>

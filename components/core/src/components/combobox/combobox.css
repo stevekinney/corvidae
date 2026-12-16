@@ -86,6 +86,11 @@
     gap: 0;
     text-align: start;
     cursor: pointer;
+    /* The value is clipped inside the button, never drawn past its edge, whatever the text size:
+       a long label at 200% text truncates (its full text is the accessible name and the option
+       list) instead of overflowing the field (WCAG 1.4.4). */
+    min-inline-size: 0;
+    overflow: hidden;
   }
 
   /* Two lines when the chosen option has a description: its name, then the sentence. */
@@ -93,7 +98,9 @@
     display: flex;
     align-items: baseline;
     gap: var(--cinder-space-2);
+    inline-size: 100%;
     min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .cinder-combobox__trigger-value {

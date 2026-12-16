@@ -189,7 +189,7 @@ describe('sheetBelow in the pickers', () => {
     { value: 'banana', label: 'Banana' },
   ];
 
-  test('Combobox docks its listbox and keeps focus in the input', async () => {
+  test('a typed Combobox keeps its listbox anchored under the input at phone width', async () => {
     setTestViewportWidth(375);
     render(Combobox, { id: 'fruit', options: fruits, label: 'Fruit' });
     const input = document.getElementById('fruit') as HTMLInputElement;
@@ -200,8 +200,38 @@ describe('sheetBelow in the pickers', () => {
       if (!document.body.querySelector('[role="listbox"]')) throw new Error('listbox closed');
     });
     const panel = document.body.querySelector<HTMLElement>('.cinder-combobox__panel');
+    expect(panel?.hasAttribute('data-cinder-sheet')).toBe(false);
+    expect(document.activeElement).toBe(input);
+  });
+
+  test('a typed Combobox still docks when sheetBelow asks for it', async () => {
+    setTestViewportWidth(375);
+    render(Combobox, { id: 'fruit', options: fruits, label: 'Fruit', sheetBelow: '640px' });
+    const input = document.getElementById('fruit') as HTMLInputElement;
+    input.focus();
+    await fireEvent.focus(input);
+
+    await waitFor(() => {
+      if (!document.body.querySelector('[role="listbox"]')) throw new Error('listbox closed');
+    });
+    const panel = document.body.querySelector<HTMLElement>('.cinder-combobox__panel');
     expect(panel?.getAttribute('data-cinder-sheet')).toBe('docked');
     expect(document.activeElement).toBe(input);
+  });
+
+  test('a picker Combobox docks its panel at phone width', async () => {
+    setTestViewportWidth(375);
+    render(Combobox, { id: 'fruit', options: fruits, label: 'Fruit', presentation: 'picker' });
+    await fireEvent.click(document.getElementById('fruit')!);
+
+    await waitFor(() => {
+      if (!document.body.querySelector('.cinder-combobox__panel')) throw new Error('panel closed');
+    });
+    expect(
+      document.body
+        .querySelector<HTMLElement>('.cinder-combobox__panel')
+        ?.getAttribute('data-cinder-sheet'),
+    ).toBe('docked');
   });
 
   test('MultiSelect docks its options panel', async () => {

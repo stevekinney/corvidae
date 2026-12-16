@@ -14,6 +14,10 @@
     flex-direction: column;
     gap: var(--cinder-space-2);
     inline-size: 100%;
+    /* A floor, so a picker inside a shrink-to-fit host (a popover that sizes to its content) never
+       collapses to its narrowest word and wraps every readout; below the floor the host's own
+       width wins. */
+    min-inline-size: min(16rem, 100%);
     max-inline-size: 20rem;
 
     /* structural-pattern: the thumb sits over arbitrary picked colors, so the
@@ -203,7 +207,9 @@
 
   .cinder-color-picker .cinder-color-picker__format {
     display: flex;
-    align-items: center;
+    /* The icon sits on the first line of a value that wraps, not on the middle of the block; the
+       icon and the words pad themselves to centre a single line in the row's minimum height. */
+    align-items: flex-start;
     justify-content: flex-start;
     gap: var(--cinder-space-2);
     min-width: 0;
@@ -231,11 +237,15 @@
      inside its column instead of being cut off, so what is copied can always be read. */
   .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__icon {
     flex-shrink: 0;
+    margin-block-start: calc((var(--_cinder-color-picker-row-height) - 1rem) / 2);
   }
 
   .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__words {
     flex: 1 1 0;
     min-inline-size: 0;
+    padding-block: calc(
+      (var(--_cinder-color-picker-row-height) - 1em * var(--cinder-leading-snug)) / 2
+    );
   }
 
   .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__word {

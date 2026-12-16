@@ -129,6 +129,25 @@ describe('ColorPicker structure', () => {
     expect(writeText).toHaveBeenCalledWith('hsl(0, 0%, 0.39%)');
   });
 
+  test('a copied row keeps its label and value on screen beside the check', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: mock(async (_value: string) => {}) },
+    });
+    const { container } = render(ColorPicker, { value: '#010101' });
+    const button = q<HTMLButtonElement>(
+      container,
+      '.cinder-color-picker__format[aria-label="Copy HSL format"]',
+    );
+    expect(shownWords(button)).toContain('HSL');
+    await fireEvent.click(button);
+    await tick();
+    expect(button.hasAttribute('data-cinder-copied')).toBe(true);
+    expect(shownWords(button)).toContain('HSL');
+    expect(shownWords(button)).toContain('hsl(0, 0%, 0.39%)');
+    expect(shownWords(button)).not.toContain('Copied');
+  });
+
   test('preserves enough alpha precision to round-trip 8-bit colors', async () => {
     const writeText = mock(async (_value: string) => {});
     Object.defineProperty(navigator, 'clipboard', {

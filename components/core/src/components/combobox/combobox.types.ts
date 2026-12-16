@@ -187,7 +187,8 @@ export type ComboboxProps<T extends string = string, AllowCustom extends boolean
    * Viewport width below which the options panel docks to the bottom edge as
    * a sheet (Popover's `sheetBelow`, with focus kept in the input), instead of
    * anchoring to the input. A simple CSS length such as `'640px'`, or `false`
-   * to always anchor. Default `'640px'`.
+   * to always anchor. Default `'640px'` for `presentation="picker"` and `false` for a typed
+   * `input`, whose list stays anchored under the field at every width.
    */
   sheetBelow?: string | false;
   /**

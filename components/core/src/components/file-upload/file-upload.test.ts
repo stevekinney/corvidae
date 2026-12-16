@@ -1415,11 +1415,26 @@ describe('FileUpload drag state and accessibility', () => {
     });
   });
 
-  test('the input remains keyboard-focusable', () => {
+  test('the input stays focusable by script but is not a second tab stop beside Browse', () => {
     const { container } = render(FileUpload, { props: { id: 'upload' } });
     const input = requiredInstance(container.querySelector('#upload'), HTMLInputElement);
+    expect(input.getAttribute('tabindex')).toBe('-1');
     input.focus();
     expect(document.activeElement).toBe(input);
+    const button = requiredInstance(
+      container.querySelector('.cinder-file-upload__button'),
+      HTMLButtonElement,
+    );
+    expect(button.hasAttribute('tabindex')).toBe(false);
+  });
+
+  test('a size in the description keeps its number and unit together', () => {
+    const { container } = render(FileUpload, {
+      props: { id: 'upload', description: 'PDF, up to 5 MB each' },
+    });
+    expect(container.querySelector('.cinder-file-upload__description')?.textContent).toContain(
+      '5 MB',
+    );
   });
 
   test('native input activation clears the previous selected file value', async () => {

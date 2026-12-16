@@ -20,7 +20,7 @@
       "id": "filled",
       "title": "Filled appearance",
       "description": "Autocomplete passes the shared Input appearance through to its editable field.",
-      "code": "<script lang=\"ts\">\n  import { Autocomplete } from '@lostgradient/cinder';\n\n  let value = $state('');\n  const suggestions = [{ value: 'Denver' }, { value: 'Detroit' }];\n</script>\n\n<Autocomplete\n  id=\"city\"\n  label=\"City\"\n  appearance=\"filled\"\n  suggestionSource={(query: string) => suggestions.filter((item) => item.value.startsWith(query))}\n  bind:value\n/>\n"
+      "code": "<script lang=\"ts\">\n  import { Autocomplete } from '@lostgradient/cinder';\n\n  let value = $state('');\n  const suggestions = [{ value: 'Denver' }, { value: 'Detroit' }];\n</script>\n\n<div style=\"max-inline-size: 24rem;\">\n  <Autocomplete\n    id=\"city\"\n    label=\"City\"\n    placeholder=\"Start typing a city\"\n    appearance=\"filled\"\n    suggestionSource={(query: string) => suggestions.filter((item) => item.value.startsWith(query))}\n    bind:value\n  />\n</div>\n"
     },
     {
       "id": "inside-form-field",

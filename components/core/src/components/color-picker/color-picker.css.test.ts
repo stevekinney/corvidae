@@ -257,3 +257,28 @@ describe('color picker format rows', () => {
     ).toBe('pointer');
   });
 });
+
+test('the picker keeps a width floor so a shrink-to-fit popover does not wrap every readout', () => {
+  expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker', 'min-inline-size')).toBe(
+    'min(16rem, 100%)',
+  );
+});
+
+test('the copy icon sits on the first line of a readout that wraps', () => {
+  expect(
+    ruleDeclarationValue(
+      colorPickerCss,
+      '.cinder-color-picker .cinder-color-picker__format',
+      'align-items',
+    ),
+  ).toBe('flex-start');
+});
+
+test('the colour field swatch answers a pointer and a press', () => {
+  expect(colorFieldCss).toContain(
+    '.cinder-color-field__swatch-button:not(:disabled):hover .cinder-color-field__swatch',
+  );
+  expect(colorFieldCss).toContain(
+    '.cinder-color-field__swatch-button:not(:disabled):active .cinder-color-field__swatch',
+  );
+});
