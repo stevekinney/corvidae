@@ -1129,7 +1129,12 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
   await expect(loadMore).toBeEnabled();
   await expect.poll(visibleRunIds).toEqual(savedRunIds);
-  await loadMore.click();
+  // Playwright's click scrolls the button into view first, which also fires Load more's own
+  // intersection sentinel: it loads the last page itself, replaces the button with "End of list"
+  // and leaves the click retrying against a detached element until the test deadline (nightly
+  // 49838806598, shard 8). The button's own click handler is what this step presses, so press it
+  // without moving the page.
+  await loadMore.evaluate((button) => (button as HTMLButtonElement).click());
   await expect.poll(() => rows.count()).toBeGreaterThan(savedRunIds.length);
 
   const reason = 'the test took the page’s network away on purpose';

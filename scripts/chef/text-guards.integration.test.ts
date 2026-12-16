@@ -143,7 +143,7 @@ const sameAsNormalCheckout = await outcomeOf(() => {
     expect(failure.findings.join('\n')).not.toContain('does not resolve');
 });
 
-// A failure seeded in the fifth guard is reported under that guard's name, and under no other.
+// A failure seeded in a guard that is not first is reported under that guard's name, and under no other.
 const seededName = await outcomeOf(() => {
   const seeded = commitOfHeadTree({
     path: SEEDED_FILE,
@@ -160,7 +160,9 @@ const seededName = await outcomeOf(() => {
   expect(names(result).filter((name) => name !== SEEDED_GUARD)).toEqual(
     names(baseline).filter((name) => name !== SEEDED_GUARD),
   );
-  expect(guardNames().indexOf(SEEDED_GUARD)).toBe(4);
+  // The seed sits in a guard that is not first, so a failure cannot be attributed by position alone.
+  // Its place is read from the list, never written down, so a new guard cannot shift it.
+  expect(guardNames().indexOf(SEEDED_GUARD)).toBeGreaterThan(0);
 });
 
 // Why the guards cannot run in a `git archive`: a tree with no `.git` has no `origin/main` to compare
@@ -187,7 +189,7 @@ describe('runTextGuards on real commits', () => {
     rethrow(sameAsNormalCheckout);
   });
 
-  test('reports a failure seeded in the fifth guard under that guard, not another', () => {
+  test('reports a failure seeded in a guard that is not first under that guard, not another', () => {
     rethrow(seededName);
   });
 
