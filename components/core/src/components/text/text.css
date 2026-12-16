@@ -172,10 +172,26 @@
     font-weight: var(--cinder-font-normal);
   }
 
+  /* A Link inside the actions pulls its ring room back out with a negative inline margin, so its
+   * border box ended 2px past the span's content (the probe measured scrollWidth 114 in a 112px
+   * box). The span keeps that room itself, so nothing it holds overruns it. */
+  .cinder-text__actions {
+    min-inline-size: 0;
+    padding-inline-end: var(--cinder-space-0-5);
+  }
+
   /* The tooltip's wrapper fills the line and may shrink, so the head can give way inside it. */
   .cinder-tooltip-wrapper.cinder-text__tooltip {
     display: block;
     min-inline-size: 0;
+  }
+
+  /* A truncated run is focusable, and its ring hugged the first and last glyph. It keeps ring room
+   * in its own padding, pulled back out with a negative margin (as Link does), so the text stays
+   * on the surrounding edge and the ring has air at rest and in focus alike. */
+  .cinder-text[data-cinder-truncate] {
+    padding-inline: var(--cinder-space-1);
+    margin-inline: calc(-1 * var(--cinder-space-1));
   }
 
   .cinder-text[data-cinder-truncate]:focus-visible {
@@ -188,7 +204,7 @@
   .cinder-text[data-cinder-truncate='end'] {
     display: block;
     min-inline-size: 0;
-    max-inline-size: 100%;
+    max-inline-size: calc(100% + 2 * var(--cinder-space-1));
     overflow: hidden;
     font: inherit;
     letter-spacing: inherit;

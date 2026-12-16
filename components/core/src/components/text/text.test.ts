@@ -577,3 +577,20 @@ describe('Text toggle press feedback', () => {
     );
   });
 });
+
+// Loupe audit round three: the focus ring of a truncated run hugged its first and last glyph, and
+// the Link in the actions slot overran its span by the 2px it pulls back out for its own ring.
+describe('Text ring room', () => {
+  test('a truncated run keeps ring room in its own padding, pulled back out by a negative margin', () => {
+    expect(textCss).toMatch(
+      /\.cinder-text\[data-cinder-truncate\] \{\s*padding-inline: var\(--cinder-space-1\);\s*margin-inline: calc\(-1 \* var\(--cinder-space-1\)\);/,
+    );
+    expect(textCss).toContain('max-inline-size: calc(100% + 2 * var(--cinder-space-1));');
+  });
+
+  test('the actions span holds the ring room its Link pulls out', () => {
+    expect(textCss).toMatch(
+      /\.cinder-text__actions \{\s*min-inline-size: 0;\s*padding-inline-end: var\(--cinder-space-0-5\);/,
+    );
+  });
+});
