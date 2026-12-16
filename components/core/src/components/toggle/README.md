@@ -32,6 +32,7 @@ The switch has no text, so its off track is the whole of its visible shape. The 
 | --- | --- | --- | --- | --- |
 | `checked` | `boolean` | no | — | Whether the toggle is currently checked. Bindable — defaults to false. |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-toggle` on the switch button. |
+| `controlHeight` | `"sm"` | no | — | The height of the controls the switch shares a row with. `sm` pads the switch's box to the small control height (28px with a fine pointer), so it lines up with small buttons and fields beside it, and centres its label on that box. The track it draws keeps its size, and a coarse pointer keeps the 44px box. Leave it unset for a switch with its own 24px box. |
 | `description` | `string` | no | — | Short visible text beside the label that describes the switch, such as the file that defines it ("Defined in workflows/release-notes.json"). It is wired into `aria-describedby`. |
 | `descriptionPlacement` | `"inline"` \| `"below"` | no | `"inline"` | Where `description` sits. `inline` is on the label's line, for a few words ("Defined in workflows/release-notes.json"). `below` stacks it under the label, with the switch beside both, for a sentence that explains what the switch does. |
 | `descriptionVisible` | `boolean` | no | `true` | Whether `description` is drawn. Set `false` for a description that only a screen reader needs, such as the consequence of flipping a switch whose reason the page already says in words: it stays wired into `aria-describedby` and is visually hidden. |

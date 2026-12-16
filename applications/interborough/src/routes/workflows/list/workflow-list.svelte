@@ -436,7 +436,9 @@
   <!-- One switch named Live updates, as the phone's Filter sheet names its row (owner decision,
        2026-12-16). The switch says whether it is on, so the indicator draws only while it is: a
        "Live off" beside an off switch would say the same fact twice. In the sheet the row already
-       says Live updates, so the switch keeps the name for a screen reader and hides it. -->
+       says Live updates, so the switch keeps the name for a screen reader and hides it. Its label is
+       visible only in the filter row, which holds small controls, so there it takes their height
+       (COR-3171). -->
   {#if showConnectionIndicator && liveController.enabled}
     <ConnectionIndicator status={liveController.status} />
   {/if}
@@ -444,6 +446,7 @@
     id="workflow-list-live-updates"
     label="Live updates"
     {labelVisible}
+    {...labelVisible ? { controlHeight: 'sm' as const } : {}}
     checked={liveController.enabled}
     onValueChange={(next) => (next ? liveController.enable() : liveController.disable())}
   />
