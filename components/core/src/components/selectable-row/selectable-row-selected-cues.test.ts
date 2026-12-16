@@ -6,7 +6,7 @@ const css = source.replace(/\/\*.*?\*\//gs, '').replace(/\s+/g, ' ');
 describe('SelectableRow selected and title cues', () => {
   test('a selected row is told apart by a bar at the inline start, not by tint alone', () => {
     expect(css).toMatch(
-      /\.cinder-selectable-row\[data-cinder-selected\]::before \{[^}]*inset-inline-start: 0;[^}]*background: var\(--cinder-accent-solid\);/,
+      /\.cinder-selectable-row\[data-cinder-selected\]::before \{[^}]*inset-inline: 0;[^}]*margin-inline-end: auto;[^}]*background: var\(--cinder-accent-solid\);/,
     );
     expect(css).toMatch(
       /\.cinder-selectable-row\[data-cinder-selected\] \{[^}]*background: var\(--cinder-accent-soft-background\);/,
