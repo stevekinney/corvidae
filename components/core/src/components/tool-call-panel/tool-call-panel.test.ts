@@ -156,7 +156,11 @@ describe('ToolCallPanel sections', () => {
     const onRetry = mock(() => undefined);
     const { container, getByRole } = render(ToolCallPanel, { props: { ...failed, onRetry } });
     expect(text(container.querySelector('.cinder-tool-call-panel__note'))).toContain(
-      'Failures aren’t retried automatically. Ask the agent to retry sends “Please retry Send email to maya@example.com” as your message',
+      'Failures aren’t retried automatically. Asking the agent to retry sends “Please retry Send email to maya@example.com” as your message.',
+    );
+    // The default names this panel's own retry only, not another component's composer wording.
+    expect(text(container.querySelector('.cinder-tool-call-panel__note'))).not.toContain(
+      'composer',
     );
     const retry = getByRole('button', { name: 'Ask the agent to retry' });
     expect(retry.classList.contains('button-variant-secondary')).toBe(true);
@@ -554,5 +558,15 @@ describe('ToolCallPanel stylesheet', () => {
     for (const status of ['approved', 'failed', 'waiting']) {
       expect(cssText).toContain(`data-cinder-status='${status}'`);
     }
+  });
+});
+
+describe('ToolCallPanel action row', () => {
+  test('the copy buttons and the retry share the Button corner, and a long retry label wraps', async () => {
+    const css = await Bun.file(new URL('./tool-call-panel.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__copy,[^{]*__retry,[^{]*__retry \{\s*border-radius: var\(--cinder-button-radius-md\);/,
+    );
+    expect(css).toMatch(/__retry \{\s*min-inline-size: 0;\s*white-space: normal;/);
   });
 });
