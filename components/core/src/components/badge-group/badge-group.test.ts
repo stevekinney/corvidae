@@ -137,3 +137,16 @@ describe('BadgeGroup', () => {
     expect(required(own.container, 'a').getAttribute('rel')).toBe('author noopener noreferrer');
   });
 });
+
+describe('BadgeGroup stylesheet: the badge inside the pill', () => {
+  // Paint cannot run here, so the rules are pinned.
+  test('is fully round and keeps a neutral fill distinct from the pill', async () => {
+    const css = await Bun.file(new URL('./badge-group.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-badge-group > \.cinder-badge \{\s*border-radius: var\(--cinder-radius-full\);/,
+    );
+    expect(css).toMatch(
+      /\[data-cinder-variant='neutral'\],\s*\.cinder-badge-group > \.cinder-badge\[data-cinder-variant='info'\] \{\s*background: var\(--cinder-surface\);/,
+    );
+  });
+});
