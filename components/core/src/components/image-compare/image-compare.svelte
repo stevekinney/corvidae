@@ -143,7 +143,7 @@
         <span
           class="cinder-image-compare__handle"
           data-cinder-dragging={dragging ? '' : undefined}
-          style:inset-inline-start={`${beforeShare}%`}
+          style:--_cinder-image-compare-position={`${beforeShare}%`}
           aria-hidden="true"
           onpointerdown={handlePointerDown}
           onpointermove={handlePointerMove}

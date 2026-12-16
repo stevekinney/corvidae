@@ -11,6 +11,16 @@
     background-repeat: no-repeat;
   }
 
+  /* A hairline over the picture's edge, so an image whose colours match the page (a dark picture on
+   * a dark page) keeps its bounds on either theme. It is an overlay, so it takes no layout. */
+  .cinder-image:not([data-cinder-size='icon'])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    pointer-events: none;
+  }
+
   /* Pixelated placeholder only while the real image hasn't resolved.
  * Exclude the errored state too — a broken-image icon should render at the
  * browser's native fidelity, not pixel-snapped. */
