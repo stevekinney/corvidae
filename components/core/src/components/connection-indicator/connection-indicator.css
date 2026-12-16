@@ -74,8 +74,9 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    inline-size: 0.8125rem;
-    block-size: 0.8125rem;
+    /* A full 16px beside 14px text, not a 13px glyph that reads as a speck next to the word. */
+    inline-size: 1rem;
+    block-size: 1rem;
     color: currentColor;
   }
 
@@ -135,7 +136,9 @@
     font-weight: var(--cinder-font-normal);
   }
 
+  /* Stale data is a caution, so its warning triangle takes the warning tone: a triangle in the
+     info teal said two things at once. */
   .cinder-connection-indicator[data-cinder-status='stale'] .cinder-connection-indicator__icon {
-    color: var(--cinder-status-info-text);
+    color: var(--cinder-status-warning-text);
   }
 }

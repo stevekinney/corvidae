@@ -10,7 +10,7 @@
 </script>
 
 <ErrorState
-  title="Could not load runs"
+  title="Couldn’t load runs"
   description="The server did not respond in time."
   detail="E_TIMEOUT"
   onRetry={() => (attempts += 1)}

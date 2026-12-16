@@ -181,6 +181,45 @@ describe('CapabilityGate', () => {
     expect(contentBody).not.toContain('font-weight:');
   });
 
+  test.each([
+    ['permission-denied', true],
+    ['unsupported', true],
+    ['permission-needed', true],
+    ['permission-limited', true],
+    ['supported', true],
+    ['unavailable', true],
+    ['loading', false],
+  ] as const)('a %s gate draws a glyph beside its word: %s', (state, hasGlyph) => {
+    const { container } = render(CapabilityGate, { feature: 'Camera', state });
+    const glyph = container.querySelector('.cinder-capability-gate__status svg');
+    expect(glyph !== null).toBe(hasGlyph);
+  });
+
+  test('denied and limited gates draw different shapes, so the tint is not the only cue', () => {
+    const shapes = (['permission-denied', 'permission-limited', 'supported'] as const).map(
+      (state) => {
+        const { container } = render(CapabilityGate, { feature: 'Camera', state });
+        const markup = container.querySelector('.cinder-capability-gate__glyph svg')?.innerHTML;
+        cleanup();
+        return markup;
+      },
+    );
+    expect(new Set(shapes).size).toBe(3);
+  });
+
+  test('a banner puts its body under the status row and its actions at the trailing edge', () => {
+    expect(
+      cssRuleBody(
+        ".cinder-capability-gate[data-cinder-presentation='banner'] > .cinder-capability-gate__content",
+      ),
+    ).toContain('flex: 1 1 100%');
+    expect(
+      cssRuleBody(
+        ".cinder-capability-gate[data-cinder-presentation='banner'] > .cinder-capability-gate__actions",
+      ),
+    ).toContain('margin-inline-start: auto');
+  });
+
   test('omits the content wrapper entirely when no children are passed', () => {
     const { container } = render(CapabilityGate, {
       feature: 'MIDI',

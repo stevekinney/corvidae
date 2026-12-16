@@ -15,9 +15,13 @@
   <AccessGate
     granted={false}
     variant="section"
-    reason="Requires scope: storage:admin"
+    reason="Ask an administrator for access."
     requirement="storage:admin"
-  />
+  >
+    {#snippet actions()}
+      <Button label="See your scopes" />
+    {/snippet}
+  </AccessGate>
 {:else if variant === 'page'}
   <AccessGate
     granted={false}

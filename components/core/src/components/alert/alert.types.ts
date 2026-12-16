@@ -34,12 +34,17 @@ export type AlertProps = Omit<
   onDismiss?: () => void;
   class?: string;
   /**
-   * A bold first line in the status colour. With a heading, the alert draws its variant's glyph
-   * when no `icon` is given, and `children` read in the default text colour as the body.
+   * A bold first line in the status colour, with `children` reading in the default text colour as
+   * the body.
    */
   heading?: string;
   children: Snippet;
-  icon?: Snippet;
+  /**
+   * The glyph at the start of the alert. Every variant draws its own by default (info, check,
+   * triangle, octagon), so severity reaches a reader through a shape as well as a tint. Pass a
+   * snippet to draw another, or `false` to draw none.
+   */
+  icon?: Snippet | false;
   /**
    * Buttons or links that act on the message, such as "Export again" after a failed export. They
    * sit at the alert's trailing edge beside the message, and drop under it where the alert is too
@@ -68,9 +73,8 @@ export interface AlertSchemaProps {
   dismissible?: boolean;
   /** Custom class merged with `.cinder-alert`. */
   class?: string;
-  /**
-   * A bold first line in the status colour. With a heading, the alert draws its variant's glyph
-   * when no `icon` is given, and its body reads in the default text colour.
-   */
+  /** A bold first line in the status colour, with the body reading in the default text colour. */
   heading?: string;
+  /** Draws its variant's glyph by default; pass `false` to draw none. */
+  icon?: false;
 }

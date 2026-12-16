@@ -8,7 +8,7 @@
   import { Meter, Text } from '@lostgradient/cinder';
 </script>
 
-<div style="display: grid; gap: 0.5rem; max-inline-size: 20rem;">
+<div style="display: grid; gap: 0.5rem;">
   <Text as="h4" variant="h5">76K of 200K tokens</Text>
   <Meter
     max={200_000}

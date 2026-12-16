@@ -6,8 +6,8 @@
     {
       "id": "basic",
       "title": "Basic meter",
-      "description": "Bounded measurement for a fluctuating value.",
-      "code": "<script lang=\"ts\">\n  import { Meter } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 0.5rem;\">\n  <Meter value={32} ariaLabel=\"Battery level\" />\n  <Meter value={68} ariaLabel=\"Memory usage\" />\n  <Meter verdict={{ level: 'unknown', label: 'Awaiting estimate' }} ariaLabel=\"Cost estimate\" />\n</div>\n"
+      "description": "Bounded measurement for a fluctuating value. Each bar is named by a visible label and reads its value beside it, so a column of bars can be told apart.",
+      "code": "<script lang=\"ts\">\n  import { Meter, Text } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 1rem;\">\n  <div style=\"display: grid; gap: 0.25rem;\">\n    <div style=\"display: flex; justify-content: space-between; gap: 1rem;\">\n      <Text variant=\"caption\" id=\"meter-basic-battery\">Battery level</Text>\n      <Text variant=\"caption\">32%</Text>\n    </div>\n    <Meter value={32} ariaLabelledby=\"meter-basic-battery\" ariaValueText=\"32 percent\" />\n  </div>\n  <div style=\"display: grid; gap: 0.25rem;\">\n    <div style=\"display: flex; justify-content: space-between; gap: 1rem;\">\n      <Text variant=\"caption\" id=\"meter-basic-memory\">Memory usage</Text>\n      <Text variant=\"caption\">68%</Text>\n    </div>\n    <Meter value={68} ariaLabelledby=\"meter-basic-memory\" ariaValueText=\"68 percent\" />\n  </div>\n  <div style=\"display: grid; gap: 0.25rem;\">\n    <Text variant=\"caption\" id=\"meter-basic-cost\">Cost estimate</Text>\n    <Meter\n      verdict={{ level: 'unknown', label: 'Awaiting estimate' }}\n      ariaLabelledby=\"meter-basic-cost\"\n    />\n  </div>\n</div>\n"
     },
     {
       "id": "custom-range",
@@ -25,7 +25,7 @@
       "id": "segments",
       "title": "Stacked shares with a legend",
       "description": "Break one reading into named shares, such as what fills a context window, with the room that is left.",
-      "code": "<script lang=\"ts\">\n  import { Meter } from '@lostgradient/cinder';\n</script>\n\n<div style=\"max-inline-size: 20rem;\">\n  <Meter\n    max={200_000}\n    segments={[\n      { label: 'Instructions and tools', value: 28_000, valueLabel: '28K' },\n      { label: 'Conversation', value: 33_000, valueLabel: '33K' },\n      { label: 'Tool results', value: 15_000, valueLabel: '15K' },\n    ]}\n    remainder={{ label: 'Free', valueLabel: '124K' }}\n    ariaLabel=\"Context\"\n    ariaValueText=\"76K of 200K tokens\"\n  />\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Meter, Text } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: grid; gap: 0.5rem;\">\n  <Text as=\"h4\" variant=\"h5\">76K of 200K tokens</Text>\n  <Meter\n    max={200_000}\n    segments={[\n      { label: 'Instructions and tools', value: 28_000, valueLabel: '28K' },\n      { label: 'Conversation', value: 33_000, valueLabel: '33K' },\n      { label: 'Tool results', value: 15_000, valueLabel: '15K' },\n    ]}\n    remainder={{ label: 'Free', valueLabel: '124K' }}\n    ariaLabel=\"Context\"\n    ariaValueText=\"76K of 200K tokens\"\n  />\n  <Text variant=\"caption\">Used in total: 118,400 tokens, $0.31</Text>\n</div>\n"
     }
   ]
 }

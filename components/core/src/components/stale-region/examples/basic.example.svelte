@@ -21,7 +21,7 @@
       onRetry={() => (stale = false)}
     />
   {/if}
-  <div style="display: grid; gap: 0.75rem; margin-block-start: 0.75rem;">
+  <div style="display: grid; gap: 0.75rem; margin-block-start: 1.5rem;">
     <div style="display: flex; align-items: center; justify-content: space-between;">
       <strong>Agents</strong>
       <Button mutating iconOnly aria-label="New agent">+</Button>
@@ -33,7 +33,7 @@
       <Link href="#assistant">Assistant</Link>, Available
     </div>
     <div>
-      <Button variant="ghost" onclick={() => (stale = !stale)}>
+      <Button variant="secondary" onclick={() => (stale = !stale)}>
         {stale ? 'Pretend the server is back' : 'Pretend the server is gone'}
       </Button>
     </div>

@@ -29,6 +29,7 @@ const forbidden = {
   title: 'Your sign-in can’t open Hooks',
   reason: 'Settings › API reference › Your scopes shows what it can do.',
   requirement: 'hooks:read',
+  actions,
 } as const;
 
 describe('AccessGate section content', () => {
@@ -54,6 +55,7 @@ describe('AccessGate section content', () => {
       variant: 'section',
       reason: 'Requires scope: storage:admin',
       headingLevel: 1,
+      actions,
     });
     expect(getByRole('heading', { level: 1, name: 'Section locked' })).not.toBeNull();
   });
@@ -66,11 +68,46 @@ describe('AccessGate section content', () => {
     expect(container.querySelector('.cinder-access-gate__section-title')?.tagName).toBe('H6');
   });
 
+  test('prints a scope once: no requirement line when the reason already names it', () => {
+    const { container } = render(AccessGate, {
+      granted: false,
+      variant: 'section',
+      reason: 'Requires scope: storage:admin',
+      requirement: 'storage:admin',
+      actions,
+    });
+    expect(container.querySelector('.cinder-access-gate__requirement')).toBeNull();
+    expect(
+      container.querySelector('section.cinder-access-gate')?.getAttribute('aria-describedby'),
+    ).toBe(container.querySelector('.cinder-access-gate__section-reason')?.id);
+  });
+
+  test('a denied section with no actions warns in development; one with actions does not', async () => {
+    const originalWarn = console.warn;
+    const warnings: string[] = [];
+    console.warn = (message?: unknown) => {
+      warnings.push(String(message));
+    };
+    try {
+      render(AccessGate, { granted: false, variant: 'section', reason: 'Requires admin.' });
+      await Promise.resolve();
+      expect(warnings.some((message) => message.includes('has no `actions`'))).toBe(true);
+      warnings.length = 0;
+      cleanup();
+      render(AccessGate, { ...forbidden, actions });
+      await Promise.resolve();
+      expect(warnings).toEqual([]);
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
   test('renders no requirement line without a requirement', () => {
     const { container } = render(AccessGate, {
       granted: false,
       variant: 'section',
       reason: 'Requires admin.',
+      actions,
     });
     expect(container.querySelector('.cinder-access-gate__requirement')).toBeNull();
   });
@@ -98,7 +135,7 @@ describe('AccessGate section content', () => {
   });
 
   test('renders no actions row without an actions snippet', () => {
-    const { container } = render(AccessGate, forbidden);
+    const { container } = render(AccessGate, { ...forbidden, actions: undefined });
     expect(container.querySelector('.cinder-access-gate__actions')).toBeNull();
   });
 

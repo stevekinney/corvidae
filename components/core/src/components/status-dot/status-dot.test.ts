@@ -452,3 +452,30 @@ describe('StatusDot CSS contract', () => {
     expect(neutralBlock).not.toContain('--cinder-text-muted');
   });
 });
+
+describe('StatusDot legibility next to other things', () => {
+  const css = Bun.file(new URL('./status-dot.css', import.meta.url)).text();
+
+  test('the two sizes are four pixels apart, so the size prop is visible', async () => {
+    const source = await css;
+    expect(source).toMatch(/data-cinder-size='sm'\] \{\s*--cinder-status-dot-size: 0\.375rem/);
+    expect(source).toMatch(/data-cinder-size='md'\] \{\s*--cinder-status-dot-size: 0\.625rem/);
+  });
+
+  test('the word sets the baseline, so the row sits on the line of the text beside it', async () => {
+    const source = await css;
+    const root = source.match(/\.cinder-status-dot \{([^}]*)\}/)?.[1] ?? '';
+    expect(root).toContain('align-items: baseline');
+    expect(root).toContain('vertical-align: baseline');
+    expect(root).not.toContain('vertical-align: middle');
+    const dot = source.match(/\.cinder-status-dot__indicator \{([^}]*)\}/)?.[1] ?? '';
+    expect(dot).toContain('align-self: center');
+  });
+
+  test('an in-progress dot wears a halo, so Running is not the same dot as Canceled', async () => {
+    const source = await css;
+    expect(source).toMatch(
+      /data-cinder-status='info'\] \.cinder-status-dot__indicator \{\s*box-shadow:/,
+    );
+  });
+});

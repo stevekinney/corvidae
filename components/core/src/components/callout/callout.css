@@ -219,6 +219,8 @@
     min-width: 0;
     /* A line of words stays readable: the message never runs wider than 68 characters. */
     max-inline-size: 68ch;
+    /* The last line is never a lone word, as in Banner: a wrapped message reads as deliberate. */
+    text-wrap: pretty;
   }
 
   /* ----------------------------------------
@@ -308,6 +310,9 @@
   }
 
   .cinder-callout__dismiss {
+    /* A 24px box at least, wider than the shared 20px reset; the 16px glyph is unchanged. */
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
     grid-column: 3;
     grid-row: 1;
     align-self: start;
@@ -365,6 +370,7 @@
   .cinder-callout__message > .cinder-callout__content {
     flex: 0 1 auto;
     max-inline-size: 68ch;
+    text-wrap: pretty;
   }
 
   .cinder-callout__body > .cinder-callout__action {

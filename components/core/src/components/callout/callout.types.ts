@@ -96,15 +96,18 @@ export type CalloutProps = Omit<
       } & ({ titleText: string } | { 'aria-label': string } | { 'aria-labelledby': string }))
   ) & {
     /**
-     * Optional decorative icon rendered inside an `aria-hidden` wrapper.
+     * Decorative icon rendered inside an `aria-hidden` wrapper.
      *
      * The icon is a second visual channel alongside variant color — it
      * helps satisfy WCAG 1.4.1 (Use of Color) by ensuring the variant is
-     * conveyed by more than color alone. The accessible meaning still
+     * conveyed by more than color alone. Every status variant (`info`,
+     * `success`, `warning`, `danger`) draws its own glyph by default: pass a
+     * snippet to draw another, or `false` to draw none. A `neutral` callout
+     * draws an icon only when given one. The accessible meaning still
      * lives in `title` and/or `children`; the icon must not be the only
      * carrier of information.
      */
-    icon?: Snippet;
+    icon?: Snippet | false;
     /**
      * Optional action rendered under the message, usually one `Link` or `Button`, such as "Open
      * attempt 5". Several actions sit in a row that wraps, and a button label never wraps. It is

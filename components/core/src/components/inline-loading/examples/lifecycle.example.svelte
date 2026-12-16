@@ -45,8 +45,8 @@
 
 <div class="example-preview-column" style="align-items: flex-start; gap: 0.75rem;">
   <div class="example-preview-row" style="align-items: center; gap: 0.75rem;">
-    <Button type="button" onclick={startSuccess}>Save (success)</Button>
-    <Button type="button" variant="secondary" onclick={startError}>Save (error)</Button>
+    <Button type="button" variant="secondary" onclick={startSuccess}>Save</Button>
+    <Button type="button" variant="secondary" onclick={startError}>Save and fail</Button>
     <InlineLoading bind:status description={message} />
   </div>
 </div>

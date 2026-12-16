@@ -25,7 +25,7 @@
   };
 </script>
 
-<div class="example-preview-column" style="gap: var(--cinder-space-3)">
+<div class="example-preview-column" style="gap: var(--cinder-space-6)">
   <Banner
     preset="offline"
     dataUpdatedAt={loadedAt}

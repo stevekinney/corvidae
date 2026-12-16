@@ -722,6 +722,41 @@ describe('ErrorState row variant', () => {
   });
 });
 
+describe('family with the empty state', () => {
+  test('the default state has the empty state’s block padding, so stacked states do not hug', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-error-state').get('padding-block')).toBe(
+      'var(--cinder-space-8) var(--cinder-space-20)',
+    );
+    expect(
+      declarationsFor(css, '.cinder-error-state[data-cinder-phone]').get('padding-block'),
+    ).toBe('var(--cinder-space-6) var(--cinder-space-12)');
+  });
+
+  test('the disc has the empty state’s halo, and a compact disc keeps the state’s tone', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-error-state-icon').get('outline')).toBe(
+      'var(--cinder-space-2) solid color-mix(in srgb, currentColor 7%, transparent)',
+    );
+    const compactDisc = declarationsFor(
+      css,
+      ".cinder-error-state[data-cinder-size='compact'] .cinder-error-state-icon",
+    );
+    expect(compactDisc.has('background')).toBe(false);
+    expect(compactDisc.has('color')).toBe(false);
+  });
+
+  test('an action button wraps a long label inside itself', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    expect(
+      declarationsFor(css, '.cinder-error-state-action .cinder-button__label').get('white-space'),
+    ).toBe('normal');
+    expect(
+      declarationsFor(css, '.cinder-error-state-action .cinder-button').get('max-inline-size'),
+    ).toBe('100%');
+  });
+});
+
 describe('compact size', () => {
   test('a compact state keeps the disc and the alert, and its retry is a small secondary button with no glyph', async () => {
     const onRetry = mock(() => undefined);
