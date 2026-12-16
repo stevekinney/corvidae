@@ -185,6 +185,8 @@ describe('KeyValueEditor', () => {
     expect(remove.classList).toContain('cinder-button');
     expect(remove.hasAttribute('data-cinder-icon-only')).toBe(true);
     expect(remove.textContent?.trim()).toBe('');
+    // It rests with its own fill and rule, so a person can see where to press.
+    expect(remove.hasAttribute('data-cinder-quiet')).toBe(false);
     // Three grid cells, key field, value field, Remove: the narrow layout places them by position.
     expect(remove.parentElement?.children).toHaveLength(3);
     expect(remove.parentElement?.lastElementChild).toBe(remove);

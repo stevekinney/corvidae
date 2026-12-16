@@ -39,11 +39,12 @@
   }
 
   /* Remove takes the field's own height (the control step, which a coarse pointer raises) rather
-     than the button's painted size, so it never sits shorter than the boxes beside it. */
+     than the button's painted size, so it never sits shorter than the boxes beside it. It rests as
+     a bordered ghost button in the default ink, not a bare faint glyph, so it reads as a control. */
   .cinder-key-value-editor .cinder-button.cinder-key-value-editor__remove {
     min-block-size: var(--cinder-control-height-md);
     min-inline-size: var(--cinder-control-height-md);
-    color: var(--cinder-text-muted);
+    color: var(--cinder-text-default);
   }
 
   .cinder-key-value-editor__description {
