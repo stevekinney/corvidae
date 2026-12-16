@@ -46,8 +46,9 @@
     { key: 'timestamp', header: 'Timestamp', width: 220, pin: 'left' },
     { key: 'source', header: 'Source', width: 140 },
     { key: 'severity', header: 'Severity', width: 120 },
-    { key: 'region', header: 'Region', width: 120 },
-    { key: 'shard', header: 'Shard', width: 120 },
+    // The end-aligned numbers come first, and left-aligned text columns follow: where the scrolled
+    // columns meet the pinned Message column, a text column cut at the edge still reads from its
+    // start, while a cut number column would show nothing at all.
     {
       key: 'durationMs',
       header: 'Duration',
@@ -56,8 +57,6 @@
       getValue: (entry) => `${entry.durationMs}ms`,
     },
     { key: 'retries', header: 'Retries', width: 110, align: 'end' },
-    { key: 'queue', header: 'Queue', width: 140 },
-    { key: 'tenant', header: 'Tenant', width: 160 },
     {
       key: 'bytes',
       header: 'Bytes',
@@ -66,6 +65,10 @@
       getValue: (entry) => entry.bytes.toLocaleString('en-US'),
     },
     { key: 'httpStatus', header: 'HTTP', width: 100 },
+    { key: 'region', header: 'Region', width: 120 },
+    { key: 'shard', header: 'Shard', width: 120 },
+    { key: 'queue', header: 'Queue', width: 140 },
+    { key: 'tenant', header: 'Tenant', width: 160 },
     { key: 'traceId', header: 'Trace', width: 180 },
     { key: 'message', header: 'Message', width: 320, pin: 'right' },
   ];
