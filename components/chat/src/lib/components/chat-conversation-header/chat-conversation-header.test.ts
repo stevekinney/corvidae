@@ -89,7 +89,7 @@ describe('ChatConversationHeader', () => {
     });
 
     expect(container.querySelector('.cinder-chat-conversation-header__actions')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Export conversation"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Copy conversation"]')).not.toBeNull();
   });
 
   test('gives export controls unique IDs for two headers of the same conversation', () => {
@@ -186,6 +186,24 @@ describe('ChatConversationHeader', () => {
     const action = container.querySelector<HTMLButtonElement>('[data-summary-id]');
     expect(action?.dataset['summaryId']).toBe('conversation-header');
     expect(action?.textContent).toBe('Pin');
-    expect(container.querySelector('[aria-label="Export conversation"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Copy conversation"]')).toBeNull();
+  });
+});
+
+describe('ChatConversationHeader narrow layout', () => {
+  test('lets a long title wrap to two lines and the header and meta line wrap instead of clipping', async () => {
+    const stylesheet = await Bun.file(
+      new URL('./chat-conversation-header.css', import.meta.url),
+    ).text();
+    const rule = (selector: string): string =>
+      stylesheet.slice(
+        stylesheet.indexOf(`${selector} {`),
+        stylesheet.indexOf('}', stylesheet.indexOf(`${selector} {`)),
+      );
+    expect(rule('.cinder-chat-conversation-header__title')).toContain('line-clamp: 2');
+    expect(rule('.cinder-chat-conversation-header__title')).not.toContain('white-space: nowrap');
+    expect(rule('.cinder-chat-conversation-header')).toContain('flex-wrap: wrap');
+    expect(rule('.cinder-chat-conversation-header__meta')).toContain('flex-wrap: wrap');
+    expect(rule('.cinder-chat-conversation-header__meta')).not.toContain('overflow: hidden');
   });
 });

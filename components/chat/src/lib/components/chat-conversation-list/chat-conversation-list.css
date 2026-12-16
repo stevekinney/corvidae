@@ -8,13 +8,11 @@
      so the host bounds its height and the list scrolls inside it. It stays one
      after the last page, when the control itself is gone, so the rows do not
      stop scrolling. The inline padding keeps a row's focus ring from being
-     clipped at the scrollport edge, on every side so the first and last rows' rings fit too; the
-     negative inline margin takes the inline padding back, so a row sits where it does in a list
-     that does not scroll. */
+     clipped at the scrollport edge, on every side so the first and last rows' rings fit too. It is
+     padding only: a negative margin would push the list's content past its parent's box. */
   .cinder-chat-conversation-list[data-cinder-conversation-list-scrolls] {
     overflow-y: auto;
     padding: var(--cinder-ring-width);
-    margin-inline: calc(var(--cinder-ring-width) * -1);
   }
 
   /* The stacked list fills the pane the host scrolls, so a state that centres itself in a region of
@@ -48,7 +46,7 @@
     text-align: start;
     color: var(--cinder-text-default);
     background: transparent;
-    border: 1px solid transparent;
+    border: var(--cinder-border-width) solid transparent;
     border-radius: 0;
   }
 
@@ -157,7 +155,10 @@
     max-inline-size: max-content;
     padding-inline: var(--cinder-space-1);
     color: var(--cinder-accent-text);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+    /* A tint of the accent alone vanished on near-black; the accent fill plus a hairline of the
+     * accent border keeps the circle visible in both themes. */
+    background: var(--cinder-accent-background);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-accent-border);
     border-radius: var(--cinder-radius-full);
     font-size: var(--_cinder-chat-text-xs, var(--cinder-text-xs));
     font-weight: var(--cinder-font-medium);

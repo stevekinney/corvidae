@@ -207,7 +207,18 @@ describe('ChatConversationList load more', () => {
     ).text();
     const rule = /\[data-cinder-conversation-list-scrolls\] \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
     expect(rule).toContain('padding: var(--cinder-ring-width);');
-    expect(rule).toContain('margin-inline: calc(var(--cinder-ring-width) * -1);');
+    // A negative margin pushed the list's content past its parent's box at narrow widths.
+    expect(rule).not.toContain('margin-inline');
+  });
+
+  test('draws the unread badge with a fill and a hairline that stay visible on near-black', async () => {
+    const stylesheet = await Bun.file(
+      new URL('./chat-conversation-list.css', import.meta.url),
+    ).text();
+    const rule = /__badge \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
+    expect(rule).toContain('background: var(--cinder-accent-background);');
+    expect(rule).toContain('var(--cinder-accent-border)');
+    expect(rule).not.toContain('color-mix');
   });
 
   test('stays a scroll container after the last page, once hasMore is false', async () => {
