@@ -25,6 +25,12 @@ export type SelectionPopoverProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'
    */
   label?: string;
   /**
+   * The element that opened the popover, such as the button that set `open`. Focus returns to it
+   * when the popover closes if nothing held focus when it opened, which is what happens in Safari,
+   * where a click does not focus a button. Without it, focus would land on `<body>`.
+   */
+  triggerRef?: HTMLElement | null;
+  /**
    * Caller-supplied actions that replace the built-in comment button and inline composer.
    * Called with `{ close }`; `close` dismisses the popover through the same path as Escape
    * and an outside click, so `onClose` fires. When given, `onCommentSubmit` and `onExpand`

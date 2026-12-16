@@ -10,6 +10,11 @@
   let open = $state(false);
 </script>
 
+<p style="margin-block: 0 var(--cinder-space-3); color: var(--cinder-text-muted);">
+  Open the trap, then press Tab: focus cycles between Cancel and Save changes until either one
+  closes it and returns focus to the opener.
+</p>
+
 <Button id="focus-trap-opener" onclick={() => (open = !open)}>
   {open ? 'Close focus trap' : 'Open focus trap'}
 </Button>
@@ -27,12 +32,12 @@
       gap: var(--cinder-space-3);
       margin-block-start: var(--cinder-space-4);
       padding: var(--cinder-space-4);
-      border: 1px solid var(--cinder-border);
+      border: var(--cinder-border-width) solid var(--cinder-border);
       border-radius: var(--cinder-radius-lg);
       background: var(--cinder-surface-raised);
     "
   >
-    <Button variant="secondary">Cancel</Button>
-    <Button>Save changes</Button>
+    <Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
+    <Button variant="primary" onclick={() => (open = false)}>Save changes</Button>
   </FocusTrap>
 {/if}

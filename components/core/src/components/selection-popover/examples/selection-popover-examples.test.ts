@@ -279,3 +279,20 @@ describe('selection-popover examples — source analysis helpers (unit)', () => 
     ).toBe(false);
   });
 });
+
+describe('existing-comments highlights', () => {
+  // Round two found persisted highlights drawn two ways: an outlined one beside a tint-only one.
+  // Every highlight is drawn the same way; the active one is stronger, not differently shaped.
+  it('draws the resting and the active highlight both with a tint and an outline', async () => {
+    const source = await readExample('existing-comments.example.svelte');
+    const match = /function getAnchorStyle[\s\S]*?\n  }/.exec(source)?.[0] ?? '';
+    expect(match.match(/outline: var\(--cinder-border-width\) solid/g)).toHaveLength(2);
+  });
+});
+
+describe('viewport-clamping triggerRef', () => {
+  it('hands the opening button to every popover so focus returns to it on close', async () => {
+    const source = await readExample('viewport-clamping.example.svelte');
+    expect(source.match(/\{triggerRef\}/g)).toHaveLength(3);
+  });
+});

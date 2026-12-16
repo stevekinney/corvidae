@@ -8,6 +8,7 @@
   import { Button, SelectionPopover } from '@lostgradient/cinder';
 
   let showClamping = $state(false);
+  let triggerRef: HTMLElement | null = $state(null);
 </script>
 
 <div style="max-width: 36rem;">
@@ -20,7 +21,8 @@
   <Button
     label={showClamping ? 'Hide clamping test popovers' : 'Show clamping test popovers'}
     aria-expanded={showClamping}
-    onclick={() => {
+    onclick={(event) => {
+      triggerRef = event.currentTarget;
       showClamping = !showClamping;
     }}
   />
@@ -39,14 +41,17 @@
   id="viewport-clamp-negative-x"
   open={showClamping}
   position={{ x: -100, y: 300 }}
+  {triggerRef}
 />
 <SelectionPopover
   id="viewport-clamp-overflow-x"
   open={showClamping}
   position={{ x: 99999, y: 340 }}
+  {triggerRef}
 />
 <SelectionPopover
   id="viewport-clamp-negative-y"
   open={showClamping}
   position={{ x: 480, y: -50 }}
+  {triggerRef}
 />
