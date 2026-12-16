@@ -108,7 +108,8 @@
      * flex: 1) is omitted. */
     margin-block-start: auto;
     padding-block: var(--cinder-space-3);
-    padding-inline: var(--cinder-space-3);
+    /* The same inset as the navigation above it, so the footer's rows start on the same edge. */
+    padding-inline: var(--cinder-space-2);
     border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     flex-shrink: 0;
   }
@@ -296,18 +297,33 @@
     font-size: var(--cinder-text-sm);
   }
 
-  /* A row with no icon has nothing to fold to, so folding it would leave an empty pill. It keeps
-   * its label on the rail instead, small and centred, wrapping rather than clipping. The row names
-   * itself, so the rail never holds a control with nothing to say what it is. */
+  /* A row with no icon has nothing to fold to, so folding it would leave an empty pill. It shows
+   * the first letter of its label instead, as a chip like a group's monogram, and the rest of the
+   * words stay in the accessible name and the tooltip. A word is never split across lines in a
+   * column too narrow for it. */
   .cinder-sidebar[data-cinder-collapsed]:not([data-cinder-rail-labels])
     :is(.cinder-side-navigation, .cinder-sidebar__footer)
     :is(a, button).cinder-navigation-item:not([data-cinder-has-icon]):not(:has(> svg, > img)) {
+    display: block;
     padding-inline: var(--cinder-space-1);
-    font-size: 0.6875rem;
-    line-height: 0.875rem;
+    font-size: 0;
+    line-height: 1.25rem;
     text-align: center;
-    text-wrap: balance;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .cinder-sidebar[data-cinder-collapsed]:not([data-cinder-rail-labels])
+    :is(.cinder-side-navigation, .cinder-sidebar__footer)
+    :is(a, button).cinder-navigation-item:not([data-cinder-has-icon]):not(
+      :has(> svg, > img)
+    )::first-letter {
+    padding-inline: var(--cinder-space-2);
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface-inset);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-semibold);
+    text-transform: uppercase;
   }
 
   /* ----------------------------------------

@@ -114,7 +114,7 @@
       type="button"
       id={headerId}
       class="cinder-side-navigation-group__trigger"
-      aria-expanded={expanded}
+      aria-expanded={expanded && !sidebar?.collapsed}
       aria-controls={panelId}
       {disabled}
       onclick={toggle}
