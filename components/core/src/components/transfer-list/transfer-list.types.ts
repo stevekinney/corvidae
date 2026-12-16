@@ -27,9 +27,9 @@ export type TransferListProps = Omit<
    */
   leftLabel?: string;
   /**
-   * A noun phrase naming the chosen set, used in the selection count ("1 item in Granted
-   * permissions") and in transfer announcements ("added to Granted permissions"). The default
-   * reads "1 item selected".
+   * A noun phrase naming the chosen set, used in the announcement after a change ("Read added to
+   * Granted permissions"). The visible count always describes the one list drawn ("1 item
+   * selected").
    * @default "Selected"
    */
   rightLabel?: string;
@@ -51,9 +51,9 @@ export interface TransferListSchemaProps {
    */
   leftLabel?: string;
   /**
-   * A noun phrase naming the chosen set, used in the selection count ("1 item in Granted
-   * permissions") and in transfer announcements ("added to Granted permissions"). The default
-   * reads "1 item selected".
+   * A noun phrase naming the chosen set, used in the announcement after a change ("Read added to
+   * Granted permissions"). The visible count always describes the one list drawn ("1 item
+   * selected").
    * @default "Selected"
    */
   rightLabel?: string;

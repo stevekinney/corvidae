@@ -63,7 +63,10 @@ describe('TransferList', () => {
       props: { items, value: ['read'], rightLabel: 'Granted Permissions' },
     });
 
-    expect(screen.getByText('1 item in Granted Permissions')).toBeTruthy();
+    // The count describes the one list on screen. Naming a second set ("in Granted Permissions")
+    // promised a pane that is not drawn.
+    expect(screen.getByText('1 item selected')).toBeTruthy();
+    expect(screen.queryByText(/Granted Permissions/)).toBeNull();
   });
 
   test('selecting an option updates value and count', async () => {
@@ -197,5 +200,15 @@ describe('TransferList layout', () => {
     expect(/\.cinder-transfer-list__list \{([^}]*)\}/.exec(css)?.[1]).toContain(
       'min-block-size: 6rem',
     );
+  });
+
+  test('with an option active the list draws no ring of its own, so keyboard focus is one indicator', async () => {
+    const css = await Bun.file(new URL('./transfer-list.css', import.meta.url)).text();
+    const rule =
+      /\.cinder-transfer-list__list:focus-visible:has\(> \[data-cinder-active\]\) \{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? '';
+    expect(rule).toContain('box-shadow: var(--_cinder-transfer-list-scroll-shadow, none)');
+    expect(rule).toContain('outline-color: transparent');
   });
 });

@@ -49,6 +49,15 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  /* Focus lives on the list, but the cursor is the active option, which draws its own ring. With an
+     option active the list draws none of its own, so keyboard focus is one indicator and not a
+     ring around a ring. */
+  .cinder-transfer-list__list:focus-visible:has(> [data-cinder-active]) {
+    outline-color: transparent;
+    border-color: var(--cinder-border);
+    box-shadow: var(--_cinder-transfer-list-scroll-shadow, none);
+  }
+
   @media (forced-colors: active) {
     .cinder-transfer-list__list:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
