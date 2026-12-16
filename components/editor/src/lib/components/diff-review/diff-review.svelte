@@ -193,6 +193,8 @@
     resetToken += 1;
   }
 
+  let saveAnnouncement = $state('');
+
   function saveComposer(): void {
     if (!activeDraftId) return;
     const outcome = dispatchDiffReviewAction(
@@ -201,7 +203,13 @@
       onStateChange,
       { readonly },
     );
-    if (outcome.ok) closeComposer();
+    if (outcome.ok) {
+      closeComposer();
+      // The composer closes on save, so a screen reader would otherwise hear nothing. The words
+      // alternate with a no-break space so saving twice in a row announces again.
+      saveAnnouncement =
+        saveAnnouncement === 'Comment saved' ? 'Comment saved\u00A0' : 'Comment saved';
+    }
   }
 
   /**
@@ -336,6 +344,10 @@
     </p>
   {/if}
 
+  <div class="cinder-sr-only" role="status" aria-live="polite" aria-atomic="true">
+    {saveAnnouncement}
+  </div>
+
   <DiffReviewToolbar
     {filterQuery}
     onfilterchange={(query) => (filterQuery = query)}
@@ -418,7 +430,7 @@
             >
               Save
             </Button>
-            <Button variant="ghost" size="sm" onclick={closeComposer}>
+            <Button variant="secondary" size="sm" onclick={closeComposer}>
               {readonly ? 'Close' : 'Cancel'}
             </Button>
           </div>

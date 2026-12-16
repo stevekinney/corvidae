@@ -354,11 +354,13 @@
     min-inline-size: 0;
   }
 
-  /* The add-comment control is a fixed 24px gutter cell at the row's end. It is drawn while the
-   * row is hovered or holds focus, and always on a touch screen, which has no hover; a row at rest
-   * shows only its text. It stays in the tab order, and is not display:none, so a keyboard user
-   * and `focusAnchor` always reach it. */
+  /* The add-comment control is a fixed 24px gutter cell at the row's start, beside the +/- marker
+   * and next to the code it comments on (at the row's end it sat over 1000px from the line at
+   * desktop width). It is drawn while the row is hovered or holds focus, and always on a touch
+   * screen, which has no hover; a row at rest shows only its text. It stays in the tab order, and
+   * is not display:none, so a keyboard user and `focusAnchor` always reach it. */
   .diff-annotation-control {
+    order: -1;
     flex: 0 0 auto;
     inline-size: 1.5rem;
     min-block-size: 1.5rem;
@@ -369,6 +371,33 @@
     cursor: pointer;
     font-family: var(--cinder-font-mono);
     opacity: 0;
+  }
+
+  /* The cell carries its row's tint, so a changed row's band runs the whole width of the viewer
+   * instead of ending a cell short of its edge. */
+  .diff-line-added > .diff-annotation-control,
+  .diff-row:has(> .diff-line-added) > .diff-annotation-control,
+  .diff-line-modified-final > .diff-annotation-control,
+  .diff-row:has(> .diff-line-modified-final) > .diff-annotation-control {
+    background: var(--cinder-status-success-background);
+  }
+
+  .diff-line-removed > .diff-annotation-control,
+  .diff-row:has(> .diff-line-removed) > .diff-annotation-control,
+  .diff-line-removed-original > .diff-annotation-control,
+  .diff-row:has(> .diff-line-removed-original) > .diff-annotation-control,
+  .diff-line-modified-original > .diff-annotation-control,
+  .diff-row:has(> .diff-line-modified-original) > .diff-annotation-control {
+    background: var(--cinder-status-danger-background);
+  }
+
+  /* A button face on hover and focus: a bare glyph on a tinted row did not read as pressable. */
+  .diff-line:hover > .diff-annotation-control:not(:disabled),
+  .diff-row:hover > .diff-annotation-control:not(:disabled),
+  .diff-annotation-control:focus-visible {
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface-raised);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);
   }
 
   .diff-line:hover > .diff-annotation-control:not(:disabled),
@@ -533,13 +562,14 @@
     opacity: 0.8;
   }
 
-  /* Removed lines in original view: render as plain text (baseline content) */
+  /* Removed lines in the original view take the same red as in the unified view: with no tint,
+   * the removals read as near-white rows next to a coloured modified one. */
   .diff-line-removed-original .diff-text {
-    background: transparent;
+    background: var(--cinder-status-danger-background);
   }
 
   .diff-line-removed-original .diff-gutter {
-    color: var(--cinder-text-muted);
+    color: var(--cinder-status-danger-text);
   }
 
   /* Modified lines (unified view) */
@@ -560,13 +590,14 @@
     color: var(--cinder-status-info-text);
   }
 
-  /* Modified in original view (highlight subtly) */
+  /* A modified line in the original view is the removed side of the change, so it takes the removed
+   * red like every other removal there, not a lavender of its own. */
   .diff-line-modified-original .diff-text {
-    background: color-mix(in oklch, var(--cinder-status-info-background), transparent 85%);
+    background: var(--cinder-status-danger-background);
   }
 
   .diff-line-modified-original .diff-gutter {
-    color: var(--cinder-status-info-text);
+    color: var(--cinder-status-danger-text);
   }
 
   /* A modified line in the unified view is drawn as a removed row and an added row, and each also

@@ -29,3 +29,13 @@ describe('the file list stays inside its column and reads as controls', () => {
     );
   });
 });
+
+describe('the toolbar controls never stretch across the review', () => {
+  test('the filter caps at 24rem and the export scope at 14rem', () => {
+    expect(stylesheet).toContain('.diff-review-toolbar > .diff-review-toolbar-filter {');
+    expect(rule('.diff-review-toolbar > .diff-review-toolbar-filter')).toContain(
+      'max-inline-size: 24rem;',
+    );
+    expect(rule('.diff-review-toolbar > .diff-review-toolbar-scope')).toContain('flex: 0 1 14rem;');
+  });
+});

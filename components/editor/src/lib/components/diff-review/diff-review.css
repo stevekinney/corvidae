@@ -22,6 +22,19 @@
     gap: var(--cinder-space-2);
   }
 
+  /* The filter and the export scope are short controls: they never stretch across the whole review
+   * (1232px wide above a 160px file column), but still shrink to a narrow container. */
+  .diff-review-toolbar > .diff-review-toolbar-filter {
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+    max-inline-size: 24rem;
+  }
+
+  .diff-review-toolbar > .diff-review-toolbar-scope {
+    flex: 0 1 14rem;
+    min-inline-size: 0;
+  }
+
   .diff-review-readonly-caption {
     margin: 0;
     font-size: var(--cinder-text-sm);
