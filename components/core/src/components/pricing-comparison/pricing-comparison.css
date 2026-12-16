@@ -9,9 +9,10 @@
   .cinder-pricing-comparison {
     /* The featured column's tint, dropped under more contrast. */
     /* @runtime-state */
-    --_cinder-pricing-comparison-tint: light-dark(
-      color-mix(in oklch, var(--cinder-accent-solid) 6%, var(--cinder-surface-canvas)),
-      color-mix(in oklch, var(--cinder-accent-solid) 14%, var(--cinder-surface-canvas))
+    --_cinder-pricing-comparison-tint: color-mix(
+      in oklch,
+      var(--cinder-accent-solid) 10%,
+      var(--cinder-surface-canvas)
     );
 
     container-type: inline-size;
