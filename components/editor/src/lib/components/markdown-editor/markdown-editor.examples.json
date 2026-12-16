@@ -13,13 +13,13 @@
       "id": "empty",
       "title": "Empty markdown editor",
       "description": "An empty document, showing the placeholder prop.",
-      "code": "<script lang=\"ts\">\n  import { MarkdownEditor } from '@lostgradient/editor';\n\n  let value = $state('');\n</script>\n\n<div style=\"display: grid; gap: 0.75rem;\">\n  <MarkdownEditor\n    id=\"editor\"\n    label=\"Release notes\"\n    labelVisible\n    bind:value\n    toolbarEnabled={false}\n    placeholder=\"Start writing your release notes…\"\n  />\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { MarkdownEditor } from '@lostgradient/editor';\n\n  let value = $state('');\n</script>\n\n<div style=\"display: grid; gap: 0.75rem;\">\n  <MarkdownEditor\n    id=\"editor\"\n    label=\"Release notes\"\n    labelVisible\n    bind:value\n    placeholder=\"Start writing your release notes…\"\n  />\n</div>\n"
     },
     {
       "id": "settings-card",
       "title": "Settings card prompt editor",
       "description": "MarkdownEditor embedded in a constrained settings card, with the toolbar and Rich/Raw toggle sharing one editor header.",
-      "code": "<script lang=\"ts\">\n  import { Card } from '@lostgradient/cinder';\n  import { type EditorMode, MarkdownEditor } from '@lostgradient/editor';\n\n  let mode = $state<EditorMode>('source');\n  let prompt = $state(`You are a careful review agent.\n\n## Instructions\n\n- Read the patch before commenting.\n- Prefer specific line-level feedback.\n- Separate blocking issues from suggestions.`);\n</script>\n\n<div data-testid=\"markdown-editor-settings-card\" style=\"max-width: 46rem; margin-inline: auto;\">\n  <Card\n    title=\"Agent prompt\"\n    description=\"The prompt is stored as Markdown and shown in a constrained settings column.\"\n  >\n    <MarkdownEditor\n      id=\"agent-prompt\"\n      bind:value={prompt}\n      bind:mode\n      label=\"Agent prompt\"\n      toolbarEnabled\n      modeToggleVisible\n    />\n  </Card>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { type EditorMode, MarkdownEditor } from '@lostgradient/editor';\n\n  let mode = $state<EditorMode>('source');\n  let prompt = $state(`You are a careful review agent.\n\n## Instructions\n\n- Read the patch before commenting.\n- Prefer specific line-level feedback.\n- Separate blocking issues from suggestions.`);\n</script>\n\n<div\n  data-testid=\"markdown-editor-settings-card\"\n  style=\"max-width: 46rem; margin-inline: auto; display: grid; gap: 0.5rem;\"\n>\n  <p style=\"margin: 0; color: var(--cinder-text-muted);\">\n    The prompt is stored as Markdown and shown in a constrained settings column.\n  </p>\n  <MarkdownEditor\n    id=\"agent-prompt\"\n    bind:value={prompt}\n    bind:mode\n    label=\"Agent prompt\"\n    labelVisible\n    toolbarEnabled\n    modeToggleVisible\n  />\n</div>\n"
     },
     {
       "id": "template-placeholders",

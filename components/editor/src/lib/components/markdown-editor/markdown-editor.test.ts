@@ -97,6 +97,14 @@ describe('MarkdownEditor — LinkPopover closing and focus restoration (COR-463)
     expect(source).toContain('onclose={handleLinkPopoverClose}');
   });
 
+  test('closing without a change returns focus to the control that opened the popover (UI-171)', async () => {
+    const source = await Bun.file(new URL('./markdown-editor.svelte', import.meta.url)).text();
+    expect(source).toContain('linkPopoverOpener = triggerElement;');
+    const closeHandler = source.match(/function handleLinkPopoverClose\(\)\s*\{([^}]*)\}/);
+    expect(closeHandler![1]).toContain('opener?.isConnected');
+    expect(closeHandler![1]).toContain('opener.focus()');
+  });
+
   test('outside-click dismissal is wired separately and does not steal focus into the editor', async () => {
     const source = await Bun.file(new URL('./markdown-editor.svelte', import.meta.url)).text();
 

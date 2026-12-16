@@ -19,7 +19,6 @@
     label="Release notes"
     labelVisible
     bind:value
-    toolbarEnabled={false}
     placeholder="Start writing your release notes…"
   />
 </div>
