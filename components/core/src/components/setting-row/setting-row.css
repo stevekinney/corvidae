@@ -20,6 +20,11 @@
     justify-content: center;
     gap: var(--cinder-space-2);
     min-block-size: 2.75rem;
+    /* A row never stretches across a wide page. Its label sits at one edge and its control at the
+       other, so on a 1200px page the two were 700px apart and the eye lost the link between them.
+       Capped at the reading width, every row in a list shares one control column wherever the
+       container is wide; a page that wants a wider row sets the custom property. */
+    max-inline-size: var(--cinder-setting-row-max-inline-size, var(--cinder-content-width-reading));
   }
 
   /* Doubled with the form field's own class, so the grid wins over `.cinder-form-field`'s flex
@@ -128,8 +133,10 @@
     margin-block-start: var(--cinder-space-1-5);
   }
 
+  /* The managed line is a status line like the others: muted, at the description's measure. */
   .cinder-setting-row__field .cinder-form-field__managed {
-    color: var(--cinder-text-default);
+    color: var(--cinder-text-muted);
+    max-inline-size: var(--cinder-content-width-prose);
   }
 
   .cinder-setting-row__status {
@@ -146,10 +153,6 @@
 
   .cinder-setting-row__status-line[data-cinder-status='saved'] {
     color: var(--cinder-status-success-text);
-  }
-
-  .cinder-setting-row__status-line[data-cinder-status='saved-restart'] {
-    font-weight: var(--cinder-font-medium);
   }
 
   .cinder-setting-row__glyph {
@@ -199,17 +202,22 @@
     text-decoration: underline;
     text-underline-offset: 0.15em;
     cursor: pointer;
+    /* Air before the action, so its focus ring (2px outline offset 2px) never touches the failure
+       message it follows. */
+    margin-inline-start: var(--cinder-space-1-5);
   }
 
   /* The action answers a pointer: the underline thickens on hover and thickens again while it is
      pressed, so it never reads as plain text. */
   @media (hover: hover) {
     .cinder-setting-row__retry:hover {
+      color: var(--cinder-accent-text-hover);
       text-decoration-thickness: 0.12em;
     }
   }
 
   .cinder-setting-row__retry:active {
+    color: var(--cinder-text-default);
     text-decoration-thickness: 0.2em;
   }
 
