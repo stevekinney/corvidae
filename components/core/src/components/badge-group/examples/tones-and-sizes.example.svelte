@@ -14,7 +14,13 @@
 <Stack align="start" gap="var(--cinder-space-3)">
   {#each sizes as size (size)}
     {#each tones as tone (tone)}
-      <BadgeGroup badge={tone} message={`A ${tone} badge, ${size}`} {tone} {size} href="#tones" />
+      <BadgeGroup
+        badge={tone}
+        message={`${tone.charAt(0).toUpperCase()}${tone.slice(1)} badge, ${size}`}
+        {tone}
+        {size}
+        href="#tones"
+      />
     {/each}
   {/each}
 </Stack>

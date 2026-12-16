@@ -138,7 +138,16 @@ describe('BadgeGroup', () => {
   });
 });
 
-describe('BadgeGroup stylesheet: the badge inside the pill', () => {
+describe('BadgeGroup stylesheet: the pill and the badge inside it', () => {
+  // Loupe audit round three: the grey pill sat within a few percent of the tone fills and, in the
+  // dark scheme, of the page, so the group had no visible edge.
+  test('the pill has a muted hairline rather than a transparent edge', async () => {
+    const css = await Bun.file(new URL('./badge-group.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-badge-group \{[^}]*border: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);/,
+    );
+  });
+
   // Paint cannot run here, so the rules are pinned.
   test('is fully round and keeps a neutral fill distinct from the pill', async () => {
     const css = await Bun.file(new URL('./badge-group.css', import.meta.url)).text();
