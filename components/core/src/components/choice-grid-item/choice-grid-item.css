@@ -148,6 +148,16 @@
     cursor: not-allowed;
   }
 
+  /* Dimmed text alone left a disabled option looking like an enabled one, so the tile itself takes
+   * the disabled fill and a quiet border. A selected tile keeps its own face: it is the answer
+   * already given. */
+  .cinder-choice-grid-item[data-cinder-disabled]:not([data-cinder-selected]):not(
+      [data-cinder-state]
+    ) {
+    background: var(--cinder-fill-disabled);
+    border-color: var(--cinder-border-muted);
+  }
+
   /* ----------------------------------------
    * Feedback states — correct / incorrect / pending
    * Dimensions are IDENTICAL to the neutral state (stable cell sizing guarantee).
