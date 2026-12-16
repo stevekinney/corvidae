@@ -209,6 +209,17 @@
     color: var(--cinder-text-muted);
   }
 
+  /* Sticky-hover suppression: a touch tap must not leave the fill behind. */
+  @media (hover: hover) {
+    .cinder-breadcrumbs__trigger:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+
+  .cinder-breadcrumbs__trigger:active {
+    background: var(--cinder-surface-pressed);
+  }
+
   .cinder-breadcrumbs__trigger:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
@@ -382,7 +393,7 @@
   /* In a narrow trail (a phone's top bar) the switcher is the only place the page is named, so its
      title takes a second line before it is cut: it wraps at spaces and ends in an ellipsis on the
      second line. */
-  @container cinder-breadcrumbs (max-width: 20rem) {
+  @container cinder-breadcrumbs (max-width: 30rem) {
     .cinder-breadcrumbs__trigger {
       align-items: center;
     }

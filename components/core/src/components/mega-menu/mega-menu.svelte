@@ -11,6 +11,7 @@
 </script>
 
 <script lang="ts">
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import { tick } from 'svelte';
   import { getLocaleContext } from '../../_internal/locale-context.ts';
   import {
@@ -464,6 +465,7 @@
           onkeydown={(event) => onTriggerKeydown(event, index)}
         >
           {item.label}
+          <ChevronDown class="cinder-mega-menu__chevron" aria-hidden="true" />
         </button>
       </li>
     {/each}

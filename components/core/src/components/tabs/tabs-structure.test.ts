@@ -124,12 +124,18 @@ describe('Tabs responsive CSS', () => {
     expect(tabsCss).toMatch(/\.cinder-tab\s*\{[^}]*white-space:\s*nowrap;/);
   });
 
-  test('vertical tab layout collapses through a component container query', () => {
+  test('a vertical rail wraps its panel below instead of clipping, because the root is its own container', () => {
     expect(tabsCss).toContain('container-name: cinder-tabs;');
-    expect(tabsCss).toContain('@container cinder-tabs (max-width: 30rem)');
     expect(tabsCss).not.toContain('@media (max-width: 30rem)');
+    // A container query cannot restyle its own container, so the root wraps by itself.
     expect(tabsCss).toMatch(
-      /@container cinder-tabs \(max-width: 30rem\)[\s\S]*?\.cinder-tabs\[data-cinder-orientation='vertical'\][\s\S]*?flex-direction:\s*column;/,
+      /\.cinder-tabs\[data-cinder-orientation='vertical'\]\s*\{[^}]*flex-wrap:\s*wrap;/,
+    );
+    expect(tabsCss).toMatch(
+      /\.cinder-tabs\[data-cinder-orientation='vertical'\] > \.cinder-tab-panel\s*\{[^}]*flex:\s*1 1 14rem;/,
+    );
+    expect(tabsCss).toMatch(
+      /\.cinder-tab-list\[data-cinder-orientation='vertical'\]\s*\{[^}]*flex:\s*0 0 auto;/,
     );
   });
 

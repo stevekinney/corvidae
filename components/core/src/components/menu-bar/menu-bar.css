@@ -64,7 +64,9 @@
     }
   }
 
-  .cinder-menu-bar__access-key {
+  /* The mnemonic is underlined only while the person is using the keyboard on the bar, as menu bars
+   * do: always-on underlines read as a stray link style on every menu name. */
+  .cinder-menu-bar:focus-within .cinder-menu-bar__access-key {
     text-decoration: underline;
     text-underline-offset: 0.125em;
   }

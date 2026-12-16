@@ -121,6 +121,12 @@
     >
       {#if icon}
         <span class="cinder-side-navigation-group__icon" aria-hidden="true">{@render icon()}</span>
+      {:else}
+        <!-- Drawn only on an icon rail (sidebar.css), where a header with no icon would otherwise
+             be a blank square. -->
+        <span class="cinder-side-navigation-group__monogram" aria-hidden="true"
+          >{Array.from((validatedLabel ?? '').trim())[0]?.toUpperCase() ?? ''}</span
+        >
       {/if}
       <span class="cinder-side-navigation-group__label">{validatedLabel}</span>
       {#if badge}

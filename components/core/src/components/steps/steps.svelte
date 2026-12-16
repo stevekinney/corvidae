@@ -15,6 +15,7 @@
   import type { StepItemState, StepsProps } from './steps.types.ts';
   import { classNames } from '../../utilities/class-names.ts';
   import Check from '@lucide/svelte/icons/check';
+  import Minus from '@lucide/svelte/icons/minus';
 
   let {
     steps,
@@ -139,6 +140,9 @@
         <span class="cinder-steps__marker" aria-hidden="true">
           {#if isComplete}
             <Check class="cinder-steps__check" />
+          {:else if state === 'skipped'}
+            <!-- A dash, so a skipped step is told from a pending one by shape and not by dimming. -->
+            <Minus class="cinder-steps__skip-mark" />
           {:else if state === 'unknown'}
             <span class="cinder-steps__unknown"></span>
           {:else if isStatus}

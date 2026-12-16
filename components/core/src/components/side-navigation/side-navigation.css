@@ -15,6 +15,9 @@
 
   .cinder-side-navigation {
     display: block;
+    /* A sidebar is a column, not a page: unbounded it stretches its active row across a whole
+     * container. A Sidebar or a drawer that wants more sets its own width on its own element. */
+    max-inline-size: 20rem;
   }
 
   .cinder-side-navigation__list {

@@ -34,8 +34,19 @@
     inline-size: 100%;
   }
 
+  /* A vertical rail sits beside its panel while the panel keeps a readable measure. When the root
+   * is too narrow for both, the panel wraps below the rail instead of squeezing, so a phone never
+   * gets a clipped rail. The root is its own container, so a container query could not restyle it;
+   * wrapping needs no query. */
   .cinder-tabs[data-cinder-orientation='vertical'] {
     flex-direction: row;
+    flex-wrap: wrap;
+    inline-size: 100%;
+  }
+
+  .cinder-tabs[data-cinder-orientation='vertical'] > .cinder-tab-panel {
+    flex: 1 1 14rem;
+    min-inline-size: 0;
   }
 
   /* The narrow form's select, drawn in place of the hidden tab bar: one full-width control above
@@ -79,6 +90,8 @@
 
   .cinder-tab-list[data-cinder-orientation='vertical'] {
     flex-direction: column;
+    flex: 0 0 auto;
+    max-inline-size: 100%;
     border-bottom: none;
     border-inline-end: 1px solid var(--cinder-border-muted);
     align-self: stretch;
@@ -268,17 +281,6 @@
        needs: the panel adds no top padding of its own on top of the gap. */
     .cinder-tabs > .cinder-tab-panel {
       padding-block-start: 0;
-    }
-
-    .cinder-tabs[data-cinder-orientation='vertical'] {
-      flex-direction: column;
-    }
-
-    .cinder-tabs[data-cinder-orientation='vertical'] .cinder-tab-list {
-      flex-direction: row;
-      border-inline-end: none;
-      border-bottom: 1px solid var(--cinder-border-muted);
-      align-self: stretch;
     }
   }
 

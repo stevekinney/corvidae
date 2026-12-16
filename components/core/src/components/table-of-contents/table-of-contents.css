@@ -18,9 +18,20 @@
     gap: var(--cinder-space-1);
   }
 
+  /* A nested list is indented by its links' padding, not by its own margin, so an active link's
+   * fill always spans the full row and never starts at the indent. */
   .cinder-table-of-contents__list--nested {
     margin-top: var(--cinder-space-1);
-    margin-inline-start: var(--cinder-table-of-contents-link-indent-step);
+  }
+
+  .cinder-table-of-contents__list--nested .cinder-table-of-contents__link {
+    padding-inline-start: calc(0.75rem + var(--cinder-table-of-contents-link-indent-step));
+  }
+
+  .cinder-table-of-contents__list--nested
+    .cinder-table-of-contents__list--nested
+    .cinder-table-of-contents__link {
+    padding-inline-start: calc(0.75rem + 2 * var(--cinder-table-of-contents-link-indent-step));
   }
 
   .cinder-table-of-contents__item {

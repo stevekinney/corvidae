@@ -218,4 +218,12 @@ describe('FindBar', () => {
     expect(css).toContain("@import '../form-field/form-field.css';");
     expect(css).toContain("@import '../input/input.css';");
   });
+
+  test('the search field is capped so a wide container cannot strand the match count', () => {
+    const css = readFileSync(new URL('./find-bar.css', import.meta.url), 'utf8');
+
+    expect(css).toMatch(
+      /\.cinder-find-bar > \.cinder-form-field\s*\{[^}]*max-inline-size:\s*24rem;/,
+    );
+  });
 });

@@ -17,12 +17,19 @@
   let deploymentId = $derived(`${mountIdPrefix ?? uid}-deployment`);
 </script>
 
-<div style="display: grid; grid-template-columns: 16rem 1fr; gap: 1.5rem; align-items: start;">
-  <aside style="position: sticky; top: 1rem;">
+<!-- Two columns where the container is wide enough for both, one stacked column where it is not: the
+     article never drops below 18rem, so a phone gets the outline above its text. -->
+<div style="display: flex; flex-wrap: wrap; gap: var(--cinder-space-6); align-items: flex-start;">
+  <aside
+    style="position: sticky; top: var(--cinder-space-4); flex: 0 0 16rem; max-inline-size: 100%;"
+  >
     <TableOfContents target={`#${articleId}`} />
   </aside>
 
-  <article id={articleId} style="display: flex; flex-direction: column; gap: 2rem;">
+  <article
+    id={articleId}
+    style="display: flex; flex-direction: column; gap: var(--cinder-space-8); flex: 1 1 18rem; min-inline-size: 0;"
+  >
     <section>
       <h2 id={overviewId}>Overview</h2>
       <p style="margin: 0.5rem 0 0;">A quick summary of what this page covers.</p>
@@ -30,9 +37,13 @@
     <section>
       <h2 id={setupId}>Setup</h2>
       <p style="margin: 0.5rem 0 0;">Install dependencies and configure your environment.</p>
-      <h3 id={setupInstallId}>Install packages</h3>
+      <h3 id={setupInstallId} style="margin-block-start: var(--cinder-space-4);">
+        Install packages
+      </h3>
       <p style="margin: 0.5rem 0 0;">Install the dependencies needed for your project.</p>
-      <h3 id={setupConfigureId}>Configure project</h3>
+      <h3 id={setupConfigureId} style="margin-block-start: var(--cinder-space-4);">
+        Configure project
+      </h3>
       <p style="margin: 0.5rem 0 0;">Add and tune configuration values.</p>
     </section>
     <section>

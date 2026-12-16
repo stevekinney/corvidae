@@ -240,6 +240,34 @@ describe('SideNavigationItem badge (COR-2213)', () => {
   });
 });
 
+describe('SideNavigationItem rail monogram', () => {
+  test('a collapsed row with no icon draws its initial, hidden from assistive technology', () => {
+    const { container } = render(SideNavigationItem, {
+      props: { href: '/x', label: 'reports', collapsed: true, children: labelSnippet('Reports') },
+    });
+    const monogram = container.querySelector('.cinder-side-navigation-item__monogram');
+    expect(monogram?.textContent).toBe('R');
+    expect(monogram?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('an expanded row, and a row with an icon, draw none', () => {
+    const expanded = render(SideNavigationItem, {
+      props: { href: '/x', label: 'Reports', children: labelSnippet('Reports') },
+    });
+    expect(expanded.container.querySelector('.cinder-side-navigation-item__monogram')).toBeNull();
+    const withIcon = render(SideNavigationItem, {
+      props: {
+        href: '/x',
+        label: 'Reports',
+        collapsed: true,
+        icon: createRawSnippet(() => ({ render: () => '<svg></svg>', setup: () => {} })),
+        children: labelSnippet('Reports'),
+      },
+    });
+    expect(withIcon.container.querySelector('.cinder-side-navigation-item__monogram')).toBeNull();
+  });
+});
+
 describe('SideNavigationItem accessible name (rows 02q and 03b)', () => {
   test('a count names the row: "Health, 3 need attention"', () => {
     const { container } = render(SideNavigationItem, {

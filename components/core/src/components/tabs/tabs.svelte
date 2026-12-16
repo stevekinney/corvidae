@@ -200,9 +200,13 @@
     void version;
     return [...buttons].map(([registeredValue, entry]) => ({
       value: registeredValue,
-      label: entry.label ?? registeredValue,
+      // A count reads inside the label, so the closed select and every option carry the signal the
+      // tab's badge gives on a wide screen.
+      label:
+        entry.note === undefined
+          ? (entry.label ?? registeredValue)
+          : `${entry.label ?? registeredValue} (${entry.note})`,
       disabled: entry.disabled,
-      ...(entry.note === undefined ? {} : { note: entry.note }),
     }));
   });
 

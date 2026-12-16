@@ -25,6 +25,8 @@
   .cinder-find-bar > .cinder-form-field {
     flex: 1 1 12rem;
     min-inline-size: min(12rem, 100%);
+    /* A find field that spans a wide container strands its match count far from it. */
+    max-inline-size: 24rem;
   }
   .cinder-find-bar__status {
     min-inline-size: 5rem;

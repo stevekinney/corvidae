@@ -116,6 +116,9 @@
 
   .cinder-navigation-item[aria-disabled='true'] {
     color: var(--cinder-text-disabled);
+    /* The regular weight sets a disabled item apart from its medium-weight neighbours by more than
+       colour, as a disabled sidebar row is. */
+    font-weight: var(--cinder-font-normal);
     cursor: not-allowed;
   }
 
@@ -173,7 +176,8 @@
     padding-inline: var(--cinder-space-2);
     padding-block: 0;
     font-weight: var(--cinder-font-medium);
-    line-height: 1.25rem;
+    /* Unitless, so the line grows with the text: 20px for 13px, and a larger size is never clipped. */
+    line-height: 1.5385;
     border-bottom: none;
     border-radius: var(--cinder-radius-sm);
   }

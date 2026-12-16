@@ -1,11 +1,14 @@
 <script lang="ts" module>
   export const title = 'Bottom mobile tabs';
   export const description =
-    'NavigationBar can render a bottom tab-bar composition while links keep aria-current semantics.';
+    'NavigationBar can render a bottom tab-bar composition while links keep aria-current semantics. Every tab shows an icon and its label, so no tab is a bare glyph.';
 </script>
 
 <script lang="ts">
   import { NavigationBar, NavigationItem } from '@lostgradient/cinder';
+  import House from '@lucide/svelte/icons/house';
+  import Search from '@lucide/svelte/icons/search';
+  import Settings from '@lucide/svelte/icons/settings';
 
   let active = $state('home');
 </script>
@@ -14,23 +17,23 @@
   <main style="min-height: 10rem; padding: var(--cinder-space-4);">
     <strong>{active}</strong>
   </main>
-  <NavigationBar placement="bottom" labelsVisible="active" label="Mobile primary navigation">
+  <NavigationBar placement="bottom" label="Mobile primary navigation">
     {#snippet items({ variant })}
       <NavigationItem {variant} onclick={() => (active = 'home')} active={active === 'home'}>
-        <span aria-hidden="true">H</span>
-        <span data-cinder-navigation-label>Home</span>
+        {#snippet icon()}<House />{/snippet}
+        Home
       </NavigationItem>
       <NavigationItem {variant} onclick={() => (active = 'search')} active={active === 'search'}>
-        <span aria-hidden="true">S</span>
-        <span data-cinder-navigation-label>Search</span>
+        {#snippet icon()}<Search />{/snippet}
+        Search
       </NavigationItem>
       <NavigationItem
         {variant}
         onclick={() => (active = 'settings')}
         active={active === 'settings'}
       >
-        <span aria-hidden="true">G</span>
-        <span data-cinder-navigation-label>Settings</span>
+        {#snippet icon()}<Settings />{/snippet}
+        Settings
       </NavigationItem>
     {/snippet}
   </NavigationBar>

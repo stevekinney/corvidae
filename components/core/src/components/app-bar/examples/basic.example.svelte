@@ -23,12 +23,13 @@
       { label: 'Save', icon: saveIcon, onclick: () => {} },
     ]}
   />
-  <p style="padding: 1rem;">
-    Cocktail bar in LoDo. Happy hour runs from four to six on weekdays, with half-price classics and
-    a short bar menu. Scroll to see the content pass under the bar.
-  </p>
-  <p style="padding: 1rem;">
-    The bar stays pinned at the top of the scrolling area while the page moves under it.
-  </p>
-  <p style="padding: 1rem;">It is opaque when the person asks for less transparency.</p>
+  {#each ['Hours', 'Menu', 'Happy hour', 'Getting there', 'Reservations', 'Reviews'] as heading (heading)}
+    <section style="padding: 1rem;">
+      <h3 style="margin: 0 0 0.5rem;">{heading}</h3>
+      <p style="margin: 0;">
+        Cocktail bar in LoDo. Happy hour runs from four to six on weekdays, with half-price classics
+        and a short bar menu. The bar below the title stays pinned while this page moves under it.
+      </p>
+    </section>
+  {/each}
 </div>
