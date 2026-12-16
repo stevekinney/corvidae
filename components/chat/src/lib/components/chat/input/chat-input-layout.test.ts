@@ -142,4 +142,12 @@ describe('ChatInput layout CSS', () => {
     expect(attach).toBeDefined();
     expectDeclaration(attach ?? '', 'flex', '0 0 1.75rem');
   });
+
+  test('holds a composer on its own to the transcript measure, centred', async () => {
+    const chatInputSource = stripCssComments(await Bun.file(chatInputPath).text());
+    const shell = cssBlocks(chatInputSource, '.chat-input-shell {')[0] ?? '';
+
+    expectDeclaration(shell, 'max-inline-size', 'var(--cinder-chat-message-max-width, 48rem)');
+    expectDeclaration(shell, 'margin-inline', 'auto');
+  });
 });

@@ -146,6 +146,14 @@ describe('chat attachment chip', () => {
     unmount(instance);
   });
 
+  test('stands the remove control 8px from the name so it reads as its own target', async () => {
+    const preview = await Bun.file(
+      new URL('./chat-attachment-preview.svelte', import.meta.url),
+    ).text();
+    const actions = preview.match(/\.chat-attachment-preview-actions\s*\{[^}]*\}/)?.[0];
+    expect(actions).toMatch(/margin-inline-start: var\(--cinder-space-2\);/);
+  });
+
   test('is one height and one line, with the stem shortening at its end and the extension whole', async () => {
     const preview = await Bun.file(
       new URL('./chat-attachment-preview.svelte', import.meta.url),

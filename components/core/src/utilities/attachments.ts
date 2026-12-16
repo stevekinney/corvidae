@@ -398,9 +398,20 @@ export function overflowFadeEdges(axis: OverflowFadeEdgesAxis): Attachment<HTMLE
 
     const resizeObserver = new ResizeObserver(scheduleUpdate);
     resizeObserver.observe(node);
+    // A scroller keeps its own size while its content grows (a late font, a chip's name settling),
+    // so the scroller's box alone would leave the fade stale: each child is measured too.
+    const observeChildren = () => {
+      for (const child of node.children) resizeObserver.observe(child);
+    };
+    observeChildren();
 
     const mutationObserver =
-      typeof MutationObserver === 'undefined' ? null : new MutationObserver(scheduleUpdate);
+      typeof MutationObserver === 'undefined'
+        ? null
+        : new MutationObserver(() => {
+            observeChildren();
+            scheduleUpdate();
+          });
 
     mutationObserver?.observe(node, {
       childList: true,

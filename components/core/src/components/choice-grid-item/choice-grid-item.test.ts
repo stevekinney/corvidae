@@ -169,6 +169,12 @@ describe('ChoiceGridItem size CSS contract', () => {
     expect(styles).toMatch(/\[data-cinder-state\]:not\(\[data-cinder-variant='row'\]\)::after/);
   });
 
+  test('a disabled unselected tile takes the disabled fill, not only dimmer text', () => {
+    expect(styles).toMatch(
+      /\[data-cinder-disabled\]:not\(\[data-cinder-selected\]\):not\(\s*\[data-cinder-state\]\s*\)\s*\{[^}]*background:\s*var\(--cinder-fill-disabled\)/,
+    );
+  });
+
   test('a selected pill takes a tint and an inset ring, not only an accent hue', () => {
     expect(styles).toMatch(
       /\[data-cinder-selected\]:not\(\[data-cinder-state\]\):not\(\s*\[data-cinder-variant\]\s*\)\s*\{[^}]*background:[^}]*box-shadow:\s*inset/,

@@ -2794,6 +2794,10 @@
     flex-direction: column;
     gap: var(--cinder-space-2);
     min-inline-size: 0;
+    /* A composer on its own is held to the transcript's measure and centred, so it is the same width
+     * wherever it is placed. Inside Chat the area that holds it sets its own width. */
+    max-inline-size: var(--cinder-chat-message-max-width, 48rem);
+    margin-inline: auto;
   }
 
   /* The line under the box: a status reads from the box's left edge, the hint is centred. */

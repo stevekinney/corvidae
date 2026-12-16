@@ -1610,7 +1610,11 @@
 
   .chat-message-wrapper[data-role='assistant'] .chat-message {
     box-sizing: border-box;
-    inline-size: min(100%, var(--cinder-chat-message-max-width, 48rem));
+    /* The card hugs its text up to the message cap. A fixed cap-wide card sat wider than the prose
+     * measure inside it, which left a dead strip along its inline end. */
+    inline-size: fit-content;
+    max-inline-size: min(100%, var(--cinder-chat-message-max-width, 48rem));
+    align-self: flex-start;
     background: var(--cinder-surface);
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) var(--cinder-radius-lg)

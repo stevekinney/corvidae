@@ -12,4 +12,13 @@ describe('chat message layout', () => {
     expect(rule).toContain('align-self: flex-end');
     expect(rule).toContain('max-inline-size: 100%');
   });
+
+  test('an assistant card hugs its text up to the message cap instead of being cap-wide', () => {
+    const rule = /\.chat-message-wrapper\[data-role='assistant'\] \.chat-message \{[^}]*\}/.exec(
+      source,
+    )?.[0];
+    // The prose inside is capped at its own measure, so a cap-wide card left a dead strip.
+    expect(rule).toContain('inline-size: fit-content');
+    expect(rule).toContain('max-inline-size: min(100%, var(--cinder-chat-message-max-width');
+  });
 });
