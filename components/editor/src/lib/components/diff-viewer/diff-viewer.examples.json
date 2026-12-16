@@ -19,7 +19,7 @@
       "id": "large-diff",
       "title": "Large diff",
       "description": "A larger document exercises hunk navigation and size gating.",
-      "code": "<script lang=\"ts\">\n  import { DiffViewer } from '@lostgradient/editor';\n  const original = Array.from(\n    { length: 140 },\n    (_, index) => `- Item ${index + 1}: keep existing behavior stable.`,\n  ).join('\\n');\n\n  const current = Array.from({ length: 140 }, (_, index) => {\n    if (index % 17 === 0) return `- Item ${index + 1}: add focused regression coverage.`;\n    if (index % 29 === 0) return `- Item ${index + 1}: document the public contract.`;\n    return `- Item ${index + 1}: keep existing behavior stable.`;\n  }).join('\\n');\n</script>\n\n<DiffViewer {original} {current} readonly />\n"
+      "code": "<script lang=\"ts\">\n  import { DiffViewer } from '@lostgradient/editor';\n  const original = Array.from(\n    { length: 140 },\n    (_, index) => `- Item ${index + 1}: keep existing behavior stable.`,\n  ).join('\\n');\n\n  const current = Array.from({ length: 140 }, (_, index) => {\n    if (index % 17 === 0) return `- Item ${index + 1}: add focused regression coverage.`;\n    if (index % 29 === 0) return `- Item ${index + 1}: document the public contract.`;\n    return `- Item ${index + 1}: keep existing behavior stable.`;\n  }).join('\\n');\n</script>\n\n<!-- The viewer fills the height it is given and scrolls inside it, so a long diff gets a bounded\n     pane rather than growing to thousands of pixels. -->\n<div style=\"block-size: 28rem;\">\n  <DiffViewer {original} {current} readonly />\n</div>\n"
     },
     {
       "id": "with-front-matter",
