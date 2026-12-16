@@ -37,6 +37,25 @@ describe('slidesPerView', () => {
     expectActiveSlide(container, 0);
   });
 
+  test('a slide never shrinks below 16rem, so a phone shows fewer slides rather than cut-off words', () => {
+    const { container } = render(Carousel, { slides: fiveSlides, slidesPerView: 2.5 });
+    const size = container
+      .querySelector<HTMLElement>('.cinder-carousel')
+      ?.style.getPropertyValue('--cinder-carousel-slide-size');
+
+    expect(size).toContain('max(calc(');
+    expect(size).toContain('min(100%, 16rem)');
+  });
+
+  test('a single slide, or a fraction below one, keeps the plain share', () => {
+    const { container } = render(Carousel, { slides: fiveSlides, slidesPerView: 0.8 });
+    const size = container
+      .querySelector<HTMLElement>('.cinder-carousel')
+      ?.style.getPropertyValue('--cinder-carousel-slide-size');
+
+    expect(size).not.toContain('max(');
+  });
+
   test('makes a fixed number of slides active and non-inert at once', () => {
     const { container } = render(Carousel, { slides: fiveSlides, slidesPerView: 2 });
     const articles = [...container.querySelectorAll<HTMLElement>('article.cinder-carousel__slide')];
