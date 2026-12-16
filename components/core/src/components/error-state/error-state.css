@@ -16,8 +16,17 @@
        ignored and the padding alone spaces it. */
     min-block-size: 100%;
     box-sizing: border-box;
-    padding-block: var(--cinder-space-2) var(--cinder-space-4);
+    /* The same block padding as the empty state, so the two read as one family and a state placed
+       in a page body does not hug its neighbours: 32px above, 80px below, lifting the stack a
+       little above the true middle. */
+    padding-block: var(--cinder-space-8) var(--cinder-space-20);
     padding-inline: var(--cinder-space-6);
+  }
+
+  /* A phone has less height to spare, so the padding is shallower, as the empty state's is. The
+   * mark is set by the component from the shared `phoneViewport`. Later variants override it. */
+  .cinder-error-state[data-cinder-phone] {
+    padding-block: var(--cinder-space-6) var(--cinder-space-12);
   }
 
   /* An opt-in readable width: the state stops at about 70 characters, so a row in a wide column
@@ -68,6 +77,10 @@
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-status-danger-background);
     color: var(--cinder-status-danger-text);
+    /* The same faint halo in the glyph's own colour as the empty state's disc, so the two read as
+       one family of emblems. */
+    outline: var(--cinder-space-2) solid color-mix(in srgb, currentColor 7%, transparent);
+    outline-offset: 0;
   }
 
   .cinder-error-state-icon > svg {
@@ -85,7 +98,8 @@
     color: var(--cinder-status-warning-text);
   }
 
-  /* Compact fits a list pane: less padding, a smaller neutral disc, and quieter type. */
+  /* Compact fits a list pane: less padding, a smaller disc, and quieter type. The disc keeps the
+   * state's own tone (red for a failure), so a failure in a list pane does not read as a note. */
   .cinder-error-state[data-cinder-size='compact'] {
     padding-block: var(--cinder-space-6);
     padding-inline: var(--cinder-space-4);
@@ -94,8 +108,6 @@
   .cinder-error-state[data-cinder-size='compact'] .cinder-error-state-icon {
     inline-size: var(--cinder-space-10);
     block-size: var(--cinder-space-10);
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-muted);
   }
 
   .cinder-error-state[data-cinder-size='compact'] .cinder-error-state-icon > svg {
@@ -164,7 +176,9 @@
     margin-block-start: var(--cinder-space-2);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
-    color: var(--cinder-text-subtle);
+    /* What happens next sits in the same muted tone as the sentence above it, not the quietest
+       one: it is the line that says whether the page is trying again. */
+    color: var(--cinder-text-muted);
     font-variant-numeric: tabular-nums;
   }
 
@@ -175,6 +189,23 @@
     justify-content: center;
     gap: var(--cinder-space-2);
     margin-block-start: var(--cinder-space-4);
+  }
+
+  /* A button label here is words the page wrote, and a long one at a large text size wraps inside
+   * its button instead of running past the button and the screen, as in the empty state. */
+  .cinder-error-state-action .cinder-button {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: var(--cinder-leading-tight);
+  }
+
+  .cinder-error-state-action .cinder-button__label {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
   }
 
   /* The flat state reads from the start, but its action row spans the state and ends at the
