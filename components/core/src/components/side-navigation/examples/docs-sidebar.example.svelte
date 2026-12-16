@@ -38,19 +38,31 @@
       {#snippet navigation()}
         <SideNavigation ariaLabel="Documentation sections">
           <SideNavigation.Group label="Getting Started" collapsible={false}>
-            <SideNavigation.Item href="#introduction" label="Introduction" active>Introduction</SideNavigation.Item>
-            <SideNavigation.Item href="#installation" label="Installation">Installation</SideNavigation.Item>
-            <SideNavigation.Item href="#quick-start" label="Quick start">Quick start</SideNavigation.Item>
+            <SideNavigation.Item href="#introduction" label="Introduction" active
+              >Introduction</SideNavigation.Item
+            >
+            <SideNavigation.Item href="#installation" label="Installation"
+              >Installation</SideNavigation.Item
+            >
+            <SideNavigation.Item href="#quick-start" label="Quick start"
+              >Quick start</SideNavigation.Item
+            >
           </SideNavigation.Group>
           <SideNavigation.Group label="Components" collapsible={false}>
             <SideNavigation.Item href="#button" label="Button">Button</SideNavigation.Item>
-            <SideNavigation.Item href="#form-section" label="FormSection">FormSection</SideNavigation.Item>
-            <SideNavigation.Item href="#side-navigation" label="SideNavigation">SideNavigation</SideNavigation.Item>
+            <SideNavigation.Item href="#form-section" label="FormSection"
+              >FormSection</SideNavigation.Item
+            >
+            <SideNavigation.Item href="#side-navigation" label="SideNavigation"
+              >SideNavigation</SideNavigation.Item
+            >
           </SideNavigation.Group>
           <SideNavigation.Group label="API Reference" collapsible={false}>
             <SideNavigation.Item href="#props" label="Props">Props</SideNavigation.Item>
             <SideNavigation.Item href="#types" label="Types">Types</SideNavigation.Item>
-            <SideNavigation.Item href="#css-variables" label="CSS variables">CSS variables</SideNavigation.Item>
+            <SideNavigation.Item href="#css-variables" label="CSS variables"
+              >CSS variables</SideNavigation.Item
+            >
           </SideNavigation.Group>
         </SideNavigation>
       {/snippet}

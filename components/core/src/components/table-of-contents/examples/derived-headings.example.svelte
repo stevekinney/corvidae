@@ -37,9 +37,13 @@
     <section>
       <h2 id={setupId}>Setup</h2>
       <p style="margin: 0.5rem 0 0;">Install dependencies and configure your environment.</p>
-      <h3 id={setupInstallId} style="margin-block-start: var(--cinder-space-4);">Install packages</h3>
+      <h3 id={setupInstallId} style="margin-block-start: var(--cinder-space-4);">
+        Install packages
+      </h3>
       <p style="margin: 0.5rem 0 0;">Install the dependencies needed for your project.</p>
-      <h3 id={setupConfigureId} style="margin-block-start: var(--cinder-space-4);">Configure project</h3>
+      <h3 id={setupConfigureId} style="margin-block-start: var(--cinder-space-4);">
+        Configure project
+      </h3>
       <p style="margin: 0.5rem 0 0;">Add and tune configuration values.</p>
     </section>
     <section>
