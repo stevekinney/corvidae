@@ -307,7 +307,8 @@
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
     margin: 0;
-    padding-inline-start: calc(1.125rem + var(--cinder-space-2));
+    /* The box, then the field's own gap (space-1-5): the description starts where the label does. */
+    padding-inline-start: calc(1.125rem + var(--cinder-space-1-5));
   }
 
   .cinder-checkbox-field__error,
@@ -316,7 +317,7 @@
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-status-danger-text);
     margin: 0;
-    padding-inline-start: calc(1.125rem + var(--cinder-space-2));
+    padding-inline-start: calc(1.125rem + var(--cinder-space-1-5));
   }
 
   /* The task variant's box is 20px, so supporting text indents by that. */
@@ -324,6 +325,6 @@
   .cinder-checkbox-field--task .cinder-form-field__description,
   .cinder-checkbox-field--task .cinder-checkbox-field__error,
   .cinder-checkbox-field--task .cinder-form-field__error {
-    padding-inline-start: calc(1.25rem + var(--cinder-space-2));
+    padding-inline-start: calc(1.25rem + var(--cinder-space-1-5));
   }
 }
