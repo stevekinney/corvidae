@@ -65,9 +65,16 @@ describe('Link rendering', () => {
 });
 
 describe('Link underline prop', () => {
-  test('defaults to data-underline="hover"', () => {
+  test('defaults to data-underline="always": colour alone never marks a link', () => {
     const { container } = render(Link, {
       props: { href: '/about', children: textSnippet('About') },
+    });
+    expect(container.querySelector('[data-underline="always"]')).not.toBeNull();
+  });
+
+  test('the more variant keeps underline-on-hover by default, its chevron being the cue', () => {
+    const { container } = render(Link, {
+      props: { href: '/about', variant: 'more', children: textSnippet('Open') },
     });
     expect(container.querySelector('[data-underline="hover"]')).not.toBeNull();
   });
@@ -112,7 +119,7 @@ describe('Link variant prop (COR-2329)', () => {
       props: { href: '/a', children: textSnippet('LoDo') },
     });
     expect(container.querySelector('a')?.outerHTML).toBe(
-      '<a href="/a" class="cinder-link" data-cinder-link="true" data-underline="hover" data-color="primary"><span>LoDo</span><!----></a>',
+      '<a href="/a" class="cinder-link" data-cinder-link="true" data-underline="always" data-color="primary"><span>LoDo</span><!----></a>',
     );
   });
 
@@ -536,8 +543,8 @@ describe('Link focus ring room and inline code', () => {
   test('the ring has room around the words, handed back by a negative margin', async () => {
     const css = await Bun.file(new URL('./link.css', import.meta.url)).text();
     const rule = declarationsFor(css, '.cinder-link');
-    expect(rule.get('padding-inline')).toBe('var(--cinder-space-0-5)');
-    expect(rule.get('margin-inline')).toBe('calc(-1 * var(--cinder-space-0-5))');
+    expect(rule.get('padding-inline')).toBe('var(--cinder-space-1)');
+    expect(rule.get('margin-inline')).toBe('calc(-1 * var(--cinder-space-1))');
   });
 
   test('inline code in a link takes the link size', async () => {
