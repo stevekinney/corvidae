@@ -2,11 +2,14 @@
 export type DurationUnit = {
   /** The value the unit select reports, such as `s`. */
   value: string;
-  /** The short label shown in the unit select, such as `s`. */
+  /** The short label, such as `s`, shown in the unit select when `name` is not set. */
   label: string;
   /** Milliseconds in one of this unit. */
   milliseconds: number;
-  /** The word shown beside the number when the unit is fixed, such as `seconds`. Defaults to `label`. */
+  /**
+   * The word shown in the unit select and beside the number when the unit is fixed, such as
+   * `seconds`, so the two faces of the field read alike. Defaults to `label`.
+   */
   name?: string;
 };
 
