@@ -180,15 +180,16 @@ describe('FormField error presentation (rows 42l, 34d, 34m, 34t)', () => {
     ]);
   });
 
-  test('a required field carries the small dot after the label, never the word (row 41d)', () => {
+  test('a required field carries an asterisk after the label and says "required" to assistive technology', () => {
     const { container } = render(FormField, {
       props: { id: 'server-url', label: 'Name', required: true, children: control },
     });
     const label = requiredInstance(container.querySelector('label'), HTMLElement);
-    expect(label.querySelector('.cinder-_required-marker')?.getAttribute('aria-hidden')).toBe(
-      'true',
-    );
-    expect(label.textContent?.toLowerCase()).not.toContain('required');
+    const marker = requiredInstance(label.querySelector('.cinder-_required-marker'), HTMLElement);
+    expect(marker.querySelector('[aria-hidden="true"]')?.textContent).toBe('*');
+    expect(marker.querySelector('.cinder-sr-only')?.textContent).toBe('required');
+    // The marker sits inside the label, on its line, after the label text.
+    expect(label.firstChild?.textContent?.trim()).toBe('Name');
   });
 
   test('a managed line leads with a lock glyph and may carry a whole message (row 47l)', () => {

@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import RequiredMarker from '../../_internal/required-marker.svelte';
   import type { LabelProps } from './label.types.ts';
   import { classNames } from '../../utilities/class-names.ts';
 
@@ -25,10 +26,9 @@
 >
   {@render children()}
   {#if required}
-    <!-- An empty red dot after the label (_field-label.css). aria-hidden so
-         the accessible name stays clean: the field's own
-         `required`/`aria-required` attribute is the single AT signal. -->
-    <span class="cinder-_required-marker" aria-hidden="true"></span>
+    <!-- An asterisk with the word "required" for assistive technology
+         (_field-label.css). -->
+    <RequiredMarker />
   {:else if optional}
     <span class="cinder-_optional-marker">Optional</span>
   {/if}

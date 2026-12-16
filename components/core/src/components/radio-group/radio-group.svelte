@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import RequiredMarker from '../../_internal/required-marker.svelte';
   import type { RadioGroupProps } from './radio-group.types.ts';
   import { setRadioGroupContext } from './radio-group-context.ts';
 
@@ -92,7 +93,7 @@
     <legend class="cinder-radio-group__legend">
       {legend}
       {#if required}
-        <span class="cinder-_required-marker" aria-hidden="true"></span>
+        <RequiredMarker />
       {/if}
     </legend>
   {/if}

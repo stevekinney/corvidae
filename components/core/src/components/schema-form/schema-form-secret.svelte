@@ -5,6 +5,7 @@
   value can neither be shown nor typed. Not part of the public API.
 -->
 <script lang="ts">
+  import RequiredMarker from '../../_internal/required-marker.svelte';
   import Button from '../button/button.svelte';
   import ErrorState from '../error-state/error-state.svelte';
   import Link from '../link/link.svelte';
@@ -88,11 +89,11 @@
   data-cinder-secret-state={failed ? 'failed' : empty ? 'empty' : 'ready'}
 >
   {#if failed}
-    <!-- The field's label as every other state draws it, required dot included. -->
+    <!-- The field's label as every other state draws it, required marker included. -->
     <p class="cinder-form-field__label cinder-schema-form__secret-label">
       {label}
       {#if required}
-        <span class="cinder-_required-marker" aria-hidden="true"></span>
+        <RequiredMarker />
       {/if}
     </p>
     <!-- The keys failed to load: Cinder's one-row failure, its glyph, the words and its own retry. -->

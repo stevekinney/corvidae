@@ -1,21 +1,24 @@
 @layer cinder.components {
   /* Shared required-field marker. One definition consumed by every form
      control's inline label, by FormField, and by the standalone Label so the
-     indicator can never drift between surfaces.
+     indicator can never drift between surfaces. The markup is the internal
+     `required-marker.svelte`.
 
-     A small red dot after the label (COR-1814, revision 24d), replacing the
-     asterisk. The span is empty and `aria-hidden` in markup: the field's
-     native `required`/`aria-required` attribute is the single signal exposed
-     to assistive technology, so screen readers announce "required" exactly
-     as they did with the asterisk. The dot sits in the label's line, so its
-     position, not only its color, sets it apart. */
+     An asterisk in the label's own color, never the error color: red already
+     means "this value is wrong", and a form full of untouched required fields
+     must not read as a form full of errors. The asterisk is `aria-hidden`; the
+     word "required" follows it as visually hidden text so a screen reader
+     hears the word rather than "star", and it joins the label's accessible
+     name the way "Optional" does. The marker is `nowrap` and sits inline with
+     the label text, so it stays on the label's line. It is `relative` so the
+     hidden word is anchored to the marker, not to the page. */
   .cinder-_required-marker {
+    position: relative;
     display: inline-block;
-    align-self: center;
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
-    border-radius: var(--cinder-radius-full);
-    background: var(--cinder-status-danger-solid);
+    align-self: baseline;
+    white-space: nowrap;
+    color: inherit;
+    font-weight: var(--cinder-font-medium);
     flex-shrink: 0;
   }
 
@@ -24,13 +27,5 @@
   .cinder-_optional-marker {
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-normal);
-  }
-
-  /* Forced colors drop the background, so draw the dot with a border in the
-     system text color instead. */
-  @media (forced-colors: active) {
-    .cinder-_required-marker {
-      border: 0.25rem solid CanvasText;
-    }
   }
 }
