@@ -158,50 +158,53 @@ test.afterEach(({ page }) => {
 test.describe('1440px viewport', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test('a sidebar link focused by keyboard shows its whole ring inside the scrolling sidebar', async ({
+  test('the sidebar brand, action and links show their whole ring inside the scrolling sidebar', async ({
     page,
   }) => {
     await openDocumentation(page, '/page/action-row');
-    await page
-      .getByRole('navigation', { name: 'Components' })
-      .getByRole('searchbox', { name: 'Filter components' })
-      .focus();
-    await page.keyboard.press('Tab');
-    const ring = await page.evaluate(() => {
-      const link = document.activeElement as HTMLElement;
-      const style = getComputedStyle(link);
-      // An inset ring paints inside the link's box; an outset one reaches past it by its spread.
-      // The outline, transparent until forced-colors mode paints it, reaches its width plus offset.
-      const shadowReach = style.boxShadow.includes('inset')
-        ? 0
-        : Math.max(
-            0,
-            ...style.boxShadow.split(/,(?![^(]*\))/).map((layer) => {
-              const lengths = [...layer.matchAll(/(-?[\d.]+)px/g)].map((match) => Number(match[1]));
-              return lengths[3] ?? 0;
-            }),
-          );
-      const outlineReach =
-        style.outlineStyle === 'none'
+    // A key press first, so programmatic focus matches :focus-visible as a keyboard user's would.
+    await page.keyboard.press('Shift');
+    const rings = await page.evaluate(() =>
+      ['.dx-nav__brand', '.dx-nav__action', '.dx-nav__link'].map((selector) => {
+        const link = document.querySelector<HTMLElement>(`nav.dx-nav ${selector}`)!;
+        link.focus({ preventScroll: true });
+        const style = getComputedStyle(link);
+        // An inset ring paints inside the link's box; an outset one reaches past it by its spread.
+        // The outline, transparent until forced-colors mode paints it, reaches its width plus offset.
+        const shadowReach = style.boxShadow.includes('inset')
           ? 0
-          : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset || '0');
-      const outset = Math.max(shadowReach, outlineReach);
-      let clipper: HTMLElement | null = link.parentElement;
-      while (clipper && getComputedStyle(clipper).overflowX === 'visible')
-        clipper = clipper.parentElement;
-      const box = link.getBoundingClientRect();
-      const clip = clipper!.getBoundingClientRect();
-      return {
-        link: link.className,
-        painted: style.boxShadow !== 'none',
-        left: clip.left - (box.left - outset),
-        right: box.right + outset - clip.right,
-      };
-    });
-    expect(ring.link).toContain('dx-nav__link');
-    expect(ring.painted).toBe(true);
-    expect(ring.left).toBeLessThanOrEqual(0);
-    expect(ring.right).toBeLessThanOrEqual(0);
+          : Math.max(
+              0,
+              ...style.boxShadow.split(/,(?![^(]*\))/).map((layer) => {
+                const lengths = [...layer.matchAll(/(-?[\d.]+)px/g)].map((match) =>
+                  Number(match[1]),
+                );
+                return lengths[3] ?? 0;
+              }),
+            );
+        const outlineReach =
+          style.outlineStyle === 'none'
+            ? 0
+            : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset || '0');
+        const outset = Math.max(shadowReach, outlineReach);
+        let clipper: HTMLElement | null = link.parentElement;
+        while (clipper && getComputedStyle(clipper).overflowX === 'visible')
+          clipper = clipper.parentElement;
+        const box = link.getBoundingClientRect();
+        const clip = clipper!.getBoundingClientRect();
+        return {
+          selector,
+          focused: document.activeElement === link,
+          painted: style.boxShadow !== 'none' || style.outlineColor !== 'rgba(0, 0, 0, 0)',
+          past: Math.max(clip.left - (box.left - outset), box.right + outset - clip.right),
+        };
+      }),
+    );
+    for (const ring of rings) {
+      expect(ring.focused, ring.selector).toBe(true);
+      expect(ring.painted, ring.selector).toBe(true);
+      expect(ring.past, ring.selector).toBeLessThanOrEqual(0);
+    }
   });
 
   test('the trigger sits below the brand and above the sidebar filter', async ({ page }) => {

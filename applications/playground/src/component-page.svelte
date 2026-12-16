@@ -2242,9 +2242,19 @@
     font-weight: var(--cinder-font-medium);
     text-decoration: none;
   }
+  /* The brand and the action span the scrolling sidebar edge to edge, which clips an outset
+     ring's sides, so their ring and outline are drawn inside them. */
+  .dx-nav__brand:focus-visible,
   .dx-nav__action:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
+    outline-offset: calc(var(--cinder-ring-width) * -1);
     box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .dx-nav__brand:focus-visible {
+      outline-color: ButtonText;
+    }
   }
   @media (hover: hover) {
     .dx-nav__action:hover {
