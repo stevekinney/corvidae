@@ -73,6 +73,15 @@ describe('PreviewPanel', () => {
     );
   });
 
+  test('draws the status as a dot and a capitalised word, never bare lowercase text', () => {
+    const { container } = render(PreviewPanel, {
+      props: { title: 'Run preview', status: 'ready', children: textSnippet('Preview body') },
+    });
+    const status = container.querySelector('.cinder-preview-panel__status');
+    expect(status?.querySelector('.cinder-status-dot')).not.toBeNull();
+    expect(status?.textContent?.trim()).toBe('Ready');
+  });
+
   test('css preserves nested overflow by setting min-height zero on body and panel', async () => {
     const css = await Bun.file(new URL('./preview-panel.css', import.meta.url)).text();
 
