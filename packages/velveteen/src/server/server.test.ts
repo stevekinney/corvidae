@@ -154,6 +154,36 @@ describe("server application", () => {
     }
   });
 
+  test("keeps the bare 404 fallback for a URL no route matches when there is no root +error.svelte", async () => {
+    const rendered: unknown[] = [];
+    const app = await createApplication({
+      generation: generation(),
+      registry: {
+        ...registry([]),
+        render: (_component: unknown, input: { props: unknown }) => {
+          rendered.push(input.props);
+          return { body: "", head: "" };
+        },
+      } as never,
+    });
+    try {
+      const response = await app.fetch(
+        new Request("https://example.test/no-such-page", {
+          headers: { accept: "text/html" },
+        }),
+      );
+      expect(response.status).toBe(404);
+      const props = rendered[0] as {
+        state: { page: { branch: { node: number | null; role: string }[] } };
+      };
+      expect(
+        props.state.page.branch.map(({ node, role }) => ({ node, role })),
+      ).toEqual([{ node: null, role: "error" }]);
+    } finally {
+      await app.dispose();
+    }
+  });
+
   test("preserves the rendered body when transforming the document head", async () => {
     const rendered = new (class {
       get body() {
