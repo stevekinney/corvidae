@@ -132,6 +132,70 @@
     font-variant-ligatures: none;
   }
 
+  /* A line's annotation control sits at the end of the same row, never on a row of its own. Extra
+     items flow into new columns beside the code, so the line keeps its height. */
+  .cinder-source-diff-viewer__line {
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
+  }
+
+  .cinder-source-diff-viewer__annotation-control {
+    align-self: center;
+    box-sizing: border-box;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    /* A 24px target on a line about 21px tall: the margin takes the overshoot back, so the control
+       never makes its row taller. */
+    margin-block: -0.25rem;
+    margin-inline: var(--cinder-space-1);
+    padding: 0;
+    border: 0;
+    border-radius: var(--cinder-radius-sm);
+    background: transparent;
+    color: var(--cinder-text-muted);
+    cursor: pointer;
+    font: inherit;
+    line-height: 1;
+    opacity: 0;
+  }
+
+  /* Quiet until the line is pointed at or focused; on a screen that cannot hover it is always shown. */
+  .cinder-source-diff-viewer__line:hover .cinder-source-diff-viewer__annotation-control,
+  .cinder-source-diff-viewer__line:focus-within .cinder-source-diff-viewer__annotation-control,
+  .cinder-source-diff-viewer__annotation-control:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .cinder-source-diff-viewer__annotation-control {
+      opacity: 1;
+    }
+  }
+
+  @media (hover: hover) {
+    .cinder-source-diff-viewer__annotation-control:hover {
+      background: var(--cinder-surface-hover);
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-source-diff-viewer__annotation-control:active {
+    background: var(--cinder-surface-pressed);
+  }
+
+  .cinder-source-diff-viewer__annotation-control:focus-visible {
+    /* The viewer clips its content, so the ring is drawn inside the control. */
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-source-diff-viewer__annotation-control:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: calc(var(--cinder-ring-width) * -1);
+    }
+  }
+
   .cinder-source-diff-viewer__line:first-child {
     border-top: 0;
   }

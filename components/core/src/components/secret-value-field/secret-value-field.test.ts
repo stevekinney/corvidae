@@ -95,6 +95,36 @@ describe('SecretValueField', () => {
       expect(prefix?.textContent).toBe('example_live_');
     });
 
+    test('a revealed value that already carries the prefix and suffix does not repeat them', () => {
+      const { container } = render(SecretValueField, {
+        value: 'example_live_abc123k1l2',
+        prefix: 'example_live_',
+        suffix: 'k1l2',
+        initiallyRevealed: true,
+      });
+      expect(container.querySelector('.cinder-secret-value-field__prefix')).toBeNull();
+      expect(container.querySelector('.cinder-secret-value-field__suffix')).toBeNull();
+    });
+
+    test('a revealed value that lacks the prefix still shows it', () => {
+      const { container } = render(SecretValueField, {
+        value: 'abc123',
+        prefix: 'example_live_',
+        initiallyRevealed: true,
+      });
+      expect(container.querySelector('.cinder-secret-value-field__prefix')?.textContent).toBe(
+        'example_live_',
+      );
+    });
+
+    test('keeps the suffix beside the mask and lets prefix and suffix shrink', async () => {
+      const { readFileSync } = await import('node:fs');
+      const css = readFileSync(new URL('./secret-value-field.css', import.meta.url), 'utf8');
+      expect(css).toMatch(/__value \{[^}]*flex: 0 1 auto/s);
+      expect(css).toMatch(/__actions \{[^}]*margin-inline-start: auto/s);
+      expect(css).toMatch(/__prefix,\s*\.cinder-secret-value-field__suffix \{[^}]*flex: 0 1 auto/s);
+    });
+
     test('renders suffix when provided', () => {
       const { container } = render(SecretValueField, {
         value: 'abc123',
