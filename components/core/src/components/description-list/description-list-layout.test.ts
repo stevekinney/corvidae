@@ -30,4 +30,20 @@ describe('description list fills and contains its content', () => {
     expect(copy).toContain('font-size: var(--cinder-text-lg)');
     expect(copy).toContain('margin-inline-start: var(--cinder-space-1-5)');
   });
+
+  test('the inline copy button keeps a 24px box the inline appearance would drop', () => {
+    const copy = declarations(
+      '.cinder-description-list__identifier-group .cinder-copy-button[data-cinder-icon-only]',
+    );
+    expect(copy).toContain('min-inline-size: 1.5rem');
+    expect(copy).toContain('min-block-size: 1.5rem');
+  });
+
+  test('every two-column list shares one label column width instead of sizing to its labels', () => {
+    const row = declarations(
+      ".cinder-description-list[data-cinder-variant='two-column'] .cinder-description-list__row",
+    );
+    expect(row).toContain('var(--cinder-description-list-label-size, 10rem)');
+    expect(row).not.toContain('minmax(8rem');
+  });
 });

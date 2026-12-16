@@ -81,13 +81,14 @@
     container-type: inline-size;
   }
 
-  /* The label column holds a label and no more: about 10rem at most, so a wide list gives the
-   * value the rest of the width and the two never drift apart. The list draws no frame, fill or
+  /* The label column is one fixed width (10rem, or `--cinder-description-list-label-size`), not
+   * sized to the longest label, so sibling lists on a page share one value column and a long label
+   * wraps inside it. A wide list gives the value the rest of the width. The list draws no frame, fill or
    * divider of its own, so its rows take no inset at the start: the term sits on the text edge of
    * what surrounds the list. */
   .cinder-description-list[data-cinder-variant='two-column'] .cinder-description-list__row {
     display: grid;
-    grid-template-columns: minmax(8rem, 10rem) 1fr;
+    grid-template-columns: var(--cinder-description-list-label-size, 10rem) minmax(0, 1fr);
     align-items: baseline;
     gap: var(--cinder-space-3);
     padding-inline: 0;
@@ -96,7 +97,7 @@
   @supports (grid-template-columns: subgrid) {
     .cinder-description-list[data-cinder-variant='two-column'] {
       display: grid;
-      grid-template-columns: minmax(8rem, 10rem) 1fr;
+      grid-template-columns: var(--cinder-description-list-label-size, 10rem) minmax(0, 1fr);
     }
 
     .cinder-description-list[data-cinder-variant='two-column'] .cinder-description-list__row {
@@ -435,8 +436,12 @@
 
   /* The copy glyph is a full 16px (the inline button sizes its icon to its own font) with a gap
    * from the identifier, so it reads as a control and not as a stray mark touching the text. The
-   * button's own pseudo-element supplies the 24px (fine) and 44px (coarse) hit target. */
+   * button's box is a real 24px square (the inline appearance drops the button's own floor, which
+   * left a 16px box), and the coarse-pointer target grows from its pseudo-element. */
   .cinder-description-list__identifier-group .cinder-copy-button[data-cinder-icon-only] {
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    justify-content: center;
     font-size: var(--cinder-text-lg);
     margin-inline-start: var(--cinder-space-1-5);
   }
