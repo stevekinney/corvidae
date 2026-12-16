@@ -17,6 +17,9 @@ globalThis.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserv
 
 const { cleanup, render } = await import('@testing-library/svelte');
 const { default: SpectrumChart } = await import('./spectrum-chart.svelte');
+const chartStateCss = await Bun.file(
+  new URL('../_internal/chart-state.css', import.meta.url),
+).text();
 const spectrumChartCss = await Bun.file(new URL('./spectrum-chart.css', import.meta.url)).text();
 
 afterEach(() => cleanup());
@@ -63,8 +66,8 @@ describe('SpectrumChart', () => {
     expect(
       container.querySelector('.cinder-spectrum-chart__grid-line')?.getAttribute('stroke'),
     ).toBe('silver');
-    expect(spectrumChartCss).toMatch(
-      /\.cinder-spectrum-chart__state\s*\{[^}]*color:\s*var\(--_cinder-chart-muted, currentColor\)/,
+    expect(chartStateCss).toMatch(
+      /\.cinder-chart-state\s*\{[^}]*color:\s*var\(--_cinder-chart-muted, var\(--cinder-text-muted\)\)/,
     );
     expect(spectrumChartCss).toMatch(
       /\.cinder-spectrum-chart\s*\{[^}]*background:\s*var\(--_cinder-chart-background, transparent\)/,
