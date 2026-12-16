@@ -353,6 +353,19 @@
     right: unset;
   }
 
+  /* A vertical tablist is a column of labels beside an indicator bar: every row spans the column
+     and starts its label at the same inline edge, instead of centring each label in a box of its
+     own width, so the labels and the bar share one edge. */
+  .cinder-segmented-control[data-cinder-variant='tablist'][data-cinder-orientation='vertical'] {
+    align-items: stretch;
+  }
+
+  .cinder-segmented-control[data-cinder-variant='tablist'][data-cinder-orientation='vertical']
+    .cinder-segmented-control-option {
+    justify-content: flex-start;
+    text-align: start;
+  }
+
   /* ── Size variants ──────────────────────────────────────────────────────── */
 
   /* The control's outer box is a Button's painted height for its size, so a
@@ -616,6 +629,32 @@
     z-index: 1;
   }
 
+  /* Forced-colors drops every background and box-shadow, so the raised pill and its contrast ring
+     vanish and a chosen segment would look like an unchosen one. The chosen segment keeps its
+     fill in the system selection colours, and an idle segment keeps an edge of its own, so
+     choice and option stay legible in the Windows contrast themes. The tablist marks its choice
+     with its own bar, so it takes neither. */
+  @media (forced-colors: active) {
+    .cinder-segmented-control:not([data-cinder-variant='tablist'])
+      .cinder-segmented-control-option:where(
+        :not([data-cinder-selected], [data-cinder-pressed], [data-cinder-current])
+      ) {
+      outline: 1px solid ButtonText;
+      outline-offset: -1px;
+    }
+
+    .cinder-segmented-control:not([data-cinder-variant='tablist'])
+      .cinder-segmented-control-option:is(
+        [data-cinder-selected],
+        [data-cinder-pressed],
+        [data-cinder-current]
+      ) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+
   /* Forced-colors: selected/pressed segments also need outline fallback. Selection
    * semantics apply (the segment represents a chosen option) → Highlight. */
   @media (forced-colors: active) {
@@ -776,14 +815,16 @@
     color: var(--cinder-text-disabled);
   }
 
-  /* A flat face distinguishes an unavailable idle choice on touch screens, too. */
+  /* An unavailable idle choice drops to regular weight, a cue that does not depend on colour and
+     works on touch screens. It paints no fill: a filled chip beside the raised pill read as a
+     second selected or hovered segment, so the raised surface belongs to the selected state alone. */
   .cinder-segmented-control:not([aria-disabled='true']):not([data-cinder-variant='tablist']):not(
       [data-cinder-variant='navigation']
     )[data-cinder-orientation='horizontal']
     .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):not(
       [data-cinder-selected]
     ):not([data-cinder-current]):not([data-cinder-pressed]) {
-    background: var(--cinder-fill-disabled);
+    font-weight: var(--cinder-font-normal);
   }
 
   /* A disabled control reads as disabled at a glance (s2#15): the inset track loses its fill for

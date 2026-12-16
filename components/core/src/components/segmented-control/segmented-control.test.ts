@@ -1477,11 +1477,12 @@ describe('SegmentedControl — spacing', () => {
 describe('SegmentedControl — disabled option face', () => {
   const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
 
-  test('only idle disabled options in horizontal radio and toggle controls use the disabled fill', () => {
+  test('only idle disabled options in horizontal radio and toggle controls drop to regular weight, with no chip fill', () => {
     const selector =
       ".cinder-segmented-control:not([aria-disabled='true']):not([data-cinder-variant='tablist']):not( [data-cinder-variant='navigation'] )[data-cinder-orientation='horizontal'] .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):not( [data-cinder-selected] ):not([data-cinder-current]):not([data-cinder-pressed])";
 
-    expect(declarationsFor(css, selector).get('background')).toBe('var(--cinder-fill-disabled)');
+    expect(declarationsFor(css, selector).get('font-weight')).toBe('var(--cinder-font-normal)');
+    expect(declarationsFor(css, selector).has('background')).toBe(false);
     expect(declarationsFor(css, '.cinder-segmented-control-option').get('background')).toBe(
       'transparent',
     );
@@ -1580,5 +1581,27 @@ describe('SegmentedControl — the stacked rows keep RadioGroup’s rhythm', () 
     );
     expect(block).toContain('@media (pointer: coarse)');
     expect(block).toContain('block-size: max(100%, 44px);');
+  });
+});
+
+describe('SegmentedControl — forced colors and vertical tablist alignment', () => {
+  const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+
+  test('forced colors give the chosen segment a system fill and an idle segment an edge', () => {
+    const block = css.match(
+      /@media \(forced-colors: active\) \{\s*\.cinder-segmented-control:not\(\[data-cinder-variant='tablist'\]\)[\s\S]*?\n  \}\n/,
+    );
+    expect(block?.[0]).toContain('background: Highlight');
+    expect(block?.[0]).toContain('color: HighlightText');
+    expect(block?.[0]).toContain('outline: 1px solid ButtonText');
+  });
+
+  test('a vertical tablist stretches its rows and starts every label at the same edge', () => {
+    const rows = declarationsFor(
+      css,
+      ".cinder-segmented-control[data-cinder-variant='tablist'][data-cinder-orientation='vertical'] .cinder-segmented-control-option",
+    );
+    expect(rows.get('justify-content')).toBe('flex-start');
+    expect(rows.get('text-align')).toBe('start');
   });
 });
