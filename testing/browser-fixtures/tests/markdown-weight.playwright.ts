@@ -9,17 +9,21 @@
  */
 
 import { THEMES, VIEWPORTS } from '@lostgradient/testing';
-import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
+import { test as base, expect } from '@lostgradient/testing/playwright/component-page-fixture';
 import { fixtureEntry } from '@lostgradient/testing/playwright/editor-fixture';
-import { resolve } from 'node:path';
-import { chromiumLaunchEnvironment } from '../environment-configuration.ts';
+import { withBoldCapableFont } from '../environment-configuration.ts';
 
-// A worker-scoped option: this file gets its own browser, launched with a bold-capable sans face.
-// The other behavioral suites keep the stock font their geometry tests are measured against.
-test.use({
-  launchOptions: {
-    env: chromiumLaunchEnvironment(resolve(import.meta.dirname, '..', 'fontconfig', 'fonts.conf')),
-  },
+// A worker-scoped option: this file gets its own browser, launched with a bold-capable sans face in
+// every run, because the width check below needs a real bold. It extends the configured options, so a
+// capture run keeps its rasterizer argument (COR-3198). The other behavioral suites keep the stock
+// font their geometry tests are measured against.
+const test = base.extend({
+  launchOptions: [
+    async ({ launchOptions }, use) => {
+      await use(withBoldCapableFont(launchOptions));
+    },
+    { scope: 'worker' },
+  ],
 });
 
 const entry = fixtureEntry('markdown');

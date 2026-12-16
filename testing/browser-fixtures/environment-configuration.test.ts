@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { withCaptureFont } from './environment-configuration.ts';
+import { withBoldCapableFont, withCaptureFont } from './environment-configuration.ts';
 import { interactionCaptures } from './src/capture-inventory.ts';
 
 const originalVisualDiff = process.env['CINDER_VISUAL_DIFF'];
@@ -52,5 +52,28 @@ describe('the bold-capable font reaches only the screenshot tests (COR-3198)', (
       expect(source(name)).toContain("from './capture-font-test.ts'");
     for (const name of ['mega-menu.playwright.ts', 'overlay-positioning.playwright.ts'])
       expect(source(name)).not.toContain('capture-font-test');
+  });
+
+  it('gives a spec that always needs the bold face the font in every run, keeping every argument', () => {
+    delete process.env['CINDER_VISUAL_DIFF'];
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    const merged = withBoldCapableFont(configured);
+    expect(merged.args).toEqual(['--disable-skia-runtime-opts']);
+    expect(merged.env?.['KEEP']).toBe('1');
+    expect(merged.env?.['FONTCONFIG_FILE']).toEndWith('fonts.conf');
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    expect(withBoldCapableFont(configured)).toBe(configured);
+  });
+
+  it('lets no spec replace the configured launch options with test.use', () => {
+    const directory = join(import.meta.dirname, 'tests');
+    const replacing = readdirSync(directory)
+      .filter((name) => name.endsWith('.ts'))
+      .filter((name) =>
+        /\btest\.use\(\s*\{[^}]*\blaunchOptions\b/s.test(
+          readFileSync(join(directory, name), 'utf8'),
+        ),
+      );
+    expect(replacing).toEqual([]);
   });
 });
