@@ -452,7 +452,8 @@ describe('Citation', () => {
       '.cinder-popover__sheet:has(.cinder-citation__panel) .cinder-drawer__body',
     );
     expect(css).not.toContain('.cinder-popover__sheet .cinder-drawer__header');
-    expect(css).toContain('padding: var(--cinder-space-2) var(--cinder-space-3);');
+    // The sheet body keeps the 12px edge for the words: 2px of padding plus the row's own 10px.
+    expect(css).toContain('calc(var(--cinder-space-3) - (var(--cinder-space-2) + 2px))');
   });
 
   test('composes Popover styles through the citation entry point', () => {
@@ -473,5 +474,16 @@ describe('Citation marker states and size', () => {
     const marker = css.slice(start, css.indexOf('}', start));
     expect(marker).toContain('min-inline-size: 1.25rem');
     expect(marker).toContain('padding: 0 var(--cinder-space-0-5)');
+  });
+});
+
+describe('Citation sheet', () => {
+  // Layout cannot run here: pin that the sheet never pulls the panel out by a negative margin.
+  test('the sheet panel has no negative margin; the body gives up its padding instead', async () => {
+    const css = await Bun.file(new URL('./citation.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-popover__sheet \.cinder-citation__panel \{\s*margin-inline: 0;/);
+    expect(css).toMatch(
+      /\.cinder-drawer__body \{\s*padding: var\(--cinder-space-2\)\s*calc\(var\(--cinder-space-3\) - \(var\(--cinder-space-2\) \+ 2px\)\);/,
+    );
   });
 });

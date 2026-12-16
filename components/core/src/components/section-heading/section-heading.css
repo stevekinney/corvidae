@@ -38,8 +38,10 @@
     color: var(--cinder-text-muted);
   }
 
+  /* The levels step down 18, 14 and 13px, so a level-two title stands clearly above the level-three
+     * card headings under it (16 over 14 read as nearly the same size). */
   .cinder-section-heading__title {
-    font-size: var(--cinder-text-lg);
+    font-size: var(--cinder-text-xl);
     font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
     margin: 0;

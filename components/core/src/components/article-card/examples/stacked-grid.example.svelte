@@ -22,8 +22,8 @@
       readingTime: '6 min read',
       author: { name: 'Priya Raman', role: 'Staff engineer' },
       image: {
-        src: cover('#dfe6f5', "<circle cx='320' cy='180' r='96' fill='#4537c9' opacity='0.8'/>"),
-        alt: 'A large violet circle on a pale blue field',
+        src: cover('#8fa3dd', "<circle cx='320' cy='180' r='96' fill='#4537c9' opacity='0.8'/>"),
+        alt: 'A large violet circle on a blue field',
         width: 640,
         height: 360,
       },
@@ -37,10 +37,10 @@
       author: { name: 'Marcus Webb', role: 'Engineering manager' },
       image: {
         src: cover(
-          '#e7f3ec',
+          '#8cc5a6',
           "<rect x='200' y='110' width='240' height='140' rx='20' fill='#2f9e6b'/>",
         ),
-        alt: 'A green rounded rectangle on a pale green field',
+        alt: 'A green rounded rectangle on a green field',
         width: 640,
         height: 360,
       },
@@ -53,8 +53,8 @@
       readingTime: '8 min read',
       author: { name: 'Hana Sato', role: 'Product designer' },
       image: {
-        src: cover('#f6ece3', "<path d='M120 260 L320 90 L520 260 Z' fill='#d9822b'/>"),
-        alt: 'An orange triangle on a pale orange field',
+        src: cover('#e8bf95', "<path d='M120 260 L320 90 L520 260 Z' fill='#d9822b'/>"),
+        alt: 'An orange triangle on a sand field',
         width: 640,
         height: 360,
       },

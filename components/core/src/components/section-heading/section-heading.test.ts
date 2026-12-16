@@ -330,3 +330,13 @@ describe('SectionHeading badge', () => {
     expect(root?.querySelector('hgroup .cinder-section-heading__label')).not.toBeNull();
   });
 });
+
+describe('SectionHeading title scale', () => {
+  test('a level-two title is a full step above a level-three title', async () => {
+    const css = await Bun.file(new URL('./section-heading.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-section-heading__title \{\s*font-size: var\(--cinder-text-xl\);/);
+    expect(css).toMatch(
+      /h3\.cinder-section-heading__title \{\s*font-size: var\(--cinder-text-base\);/,
+    );
+  });
+});

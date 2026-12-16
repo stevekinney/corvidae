@@ -59,6 +59,9 @@
    * label, not a control, and keeps its compact text height. */
   button.cinder-chip {
     font: inherit;
+    /* `font: inherit` resets the chip's medium weight to the page's regular one, so a toggle read
+     * lighter than the display chip beside it. */
+    font-weight: var(--cinder-font-medium);
     cursor: pointer;
     appearance: none;
     box-sizing: border-box;
@@ -117,6 +120,17 @@
     background: var(--cinder-status-neutral-background);
     color: var(--cinder-status-neutral-text);
     border-color: transparent;
+  }
+
+  /* Pressing any toggle chip darkens it a step further than hover, so a tap or click answers. */
+  button.cinder-chip:active:not(:disabled) {
+    /* cinder-allow-raw-color: structural-pattern — neutral pressed overlay tint, not a themeable surface */
+    --_cinder-chip-hover-overlay: light-dark(oklch(0% 0 0 / 0.16), oklch(100% 0 0 / 0.2));
+
+    background-image: linear-gradient(
+      var(--_cinder-chip-hover-overlay),
+      var(--_cinder-chip-hover-overlay)
+    );
   }
 
   .cinder-chip[data-cinder-variant='success'] {
@@ -422,8 +436,12 @@
    * and nearly invisible. 12px fills most of the 16px button with a stroke that stays visible. */
   .cinder-chip__remove-icon {
     display: block;
-    inline-size: 0.75rem;
-    block-size: 0.75rem;
+    /* The cross spans half of its icon box, so an 18px box paints a 9px cross in the 16px button,
+     * centred, the box overhanging by one pixel a side. A 12px box painted a 6px cross. */
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    flex: none;
+    overflow: visible;
     stroke-width: 2.25;
   }
 

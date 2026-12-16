@@ -28,8 +28,9 @@
   }
 
   /* Overlap is a share of the avatar, not a fixed length, so a stack reads at every size and shape:
-   * by default a quarter of the avatar hides behind its neighbour, and a caller's `overlap` is
-   * capped at two fifths so the centred initials of every avatar but the top one stay legible. */
+   * by default 15% of the avatar hides behind its neighbour, and a caller's `overlap` is capped at
+   * 25%. Two centred initials leave about 17% of the width free on each side once the 2px surface
+   * ring is counted, so these bounds keep the initials of every avatar but the top one legible. */
   .cinder-avatar-group {
     --_cinder-avatar-group-size: 2.5rem;
   }
@@ -57,8 +58,8 @@
   .cinder-avatar-group__item + .cinder-avatar-group__item {
     margin-inline-start: calc(
       min(
-          var(--cinder-avatar-group-overlap, calc(var(--_cinder-avatar-group-size) * 0.25)),
-          var(--_cinder-avatar-group-size) * 0.4
+          var(--cinder-avatar-group-overlap, calc(var(--_cinder-avatar-group-size) * 0.15)),
+          var(--_cinder-avatar-group-size) * 0.25
         ) *
         -1
     );
@@ -82,13 +83,17 @@
     border-radius: var(--cinder-radius-md);
   }
 
+  /* The avatar inside the trigger paints its own surface ring, and a child's shadow is painted over
+   * its parent's, so a ring drawn on the trigger would be hidden. The focus ring therefore replaces
+   * the avatar's surface ring on the avatar itself, at full width. */
   .cinder-avatar-group__trigger:focus-visible {
-    /* cinder-focus-ring-owner: parent — the trigger self-owns its box-shadow
-       ring; the outline is intentionally suppressed. */
+    /* cinder-focus-ring-owner: parent — the trigger's avatar paints the ring; the outline is
+       intentionally suppressed. */
     outline: none;
-    box-shadow:
-      0 0 0 var(--cinder-ring-offset, 1px) var(--cinder-ring-offset-color),
-      0 0 0 calc(var(--cinder-ring-offset, 1px) + var(--cinder-ring-width)) var(--cinder-ring-color);
+  }
+
+  .cinder-avatar-group .cinder-avatar-group__trigger:focus-visible .cinder-avatar {
+    box-shadow: var(--_cinder-focus-ring-filled-shadow);
   }
 
   /* The count chip wears the avatar's own chrome (inset fill, muted edge) so it reads as one more

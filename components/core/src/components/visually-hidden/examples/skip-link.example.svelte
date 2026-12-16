@@ -5,18 +5,20 @@
 </script>
 
 <script lang="ts">
-  import { VisuallyHidden } from '@lostgradient/cinder';
+  import { Link, VisuallyHidden } from '@lostgradient/cinder';
 </script>
 
+<!-- `contain: layout` makes the box the containing block of the revealed (fixed) skip link, so it
+     appears inside the example, in the band the top padding keeps clear, not over the page. -->
 <div
-  style="position: relative; min-height: 80px; border: 1px dashed var(--cinder-border); border-radius: 4px; padding: 1rem;"
+  style="position: relative; contain: layout; min-height: 80px; border: var(--cinder-border-width) dashed var(--cinder-border-strong); border-radius: var(--cinder-radius-md); padding: 3rem 1rem 1rem;"
 >
   <VisuallyHidden as="a" href="#example-main" focusable>Skip to main content</VisuallyHidden>
 
-  <nav aria-label="Example navigation">
-    <a href="#example-main" style="margin-right: 1rem;">Home</a>
-    <a href="#example-main" style="margin-right: 1rem;">About</a>
-    <a href="#example-main">Contact</a>
+  <nav aria-label="Example navigation" style="display: flex; gap: var(--cinder-space-4);">
+    <Link href="#example-main">Home</Link>
+    <Link href="#example-main">About</Link>
+    <Link href="#example-main">Contact</Link>
   </nav>
 
   <!-- tabindex="-1" lets the browser move focus to this landmark on activation -->

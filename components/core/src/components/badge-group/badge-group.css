@@ -39,6 +39,19 @@
     order: 1;
   }
 
+  /* The badge inside the pill is as round as the pill (a squarer badge in a full pill leaves ugly
+     corner gaps), and a neutral or info badge, whose fill is the same grey as the pill's, takes the
+     page surface so it stays a visible shape in the light scheme. */
+  .cinder-badge-group > .cinder-badge {
+    border-radius: var(--cinder-radius-full);
+  }
+
+  .cinder-badge-group > .cinder-badge[data-cinder-variant='neutral'],
+  .cinder-badge-group > .cinder-badge[data-cinder-variant='info'] {
+    background: var(--cinder-surface);
+    border-color: var(--cinder-border-muted);
+  }
+
   .cinder-badge-group__message {
     display: inline-flex;
     align-items: center;

@@ -289,3 +289,16 @@ describe('CopyableValue', () => {
     expect(root?.classList.contains('mine')).toBe(true);
   });
 });
+
+describe('CopyableValue copy control feedback', () => {
+  // Paint cannot run here, so the rules that fix the round-two findings are pinned.
+  test('the inline copy face tints on hover and press, and turns success-coloured once copied', () => {
+    expect(css).toMatch(
+      /> \.cinder-copy-button\[data-cinder-appearance='inline'\]:hover \{[^}]*background: var\(--cinder-surface-hover\);/s,
+    );
+    expect(css).toMatch(
+      /> \.cinder-copy-button\[data-cinder-appearance='inline'\]:active \{[^}]*background: var\(--cinder-surface-pressed\);/s,
+    );
+    expect(css).toMatch(/\[data-cinder-copied\] \{\s*color: var\(--cinder-status-success-text\);/);
+  });
+});

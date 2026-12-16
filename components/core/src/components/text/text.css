@@ -156,6 +156,12 @@
     }
   }
 
+  /* Pressing answers on touch and mouse alike: the label darkens a step and keeps its underline. */
+  .cinder-text__toggle:active {
+    color: var(--cinder-accent-text-hover);
+    text-decoration: underline;
+  }
+
   /* The page's own action sits after "Show more" with a space and a weight and colour step ("Show
      more" is medium weight in the accent colour, the action is regular weight in the text's own
      colour, unless it brings its own, as a link does), and no glyph between them: no comma and no

@@ -19,7 +19,7 @@
       "id": "untrusted",
       "title": "Untrusted content",
       "description": "With `images` and `links` off, each image renders as its alt text and each link as its text, so the content loads and navigates nothing.",
-      "code": "<script lang=\"ts\">\n  import { Markdown } from '@lostgradient/cinder';\n\n  const content = `See [the docs](https://example.com) and ![a chart](https://example.com/chart.png).`;\n</script>\n\n<Markdown {content} images={false} links={false} />\n"
+      "code": "<script lang=\"ts\">\n  import { Markdown } from '@lostgradient/cinder';\n\n  const content = `The next line contains a link and an image. Both are removed on purpose, so only their text remains:\\n\\nSee [the docs](https://example.com) and ![a chart](https://example.com/chart.png).`;\n</script>\n\n<Markdown {content} images={false} links={false} />\n"
     }
   ]
 }
