@@ -136,7 +136,7 @@
     <Textarea
       id={reviewNoteId}
       label="Review note"
-      description={readonly ? 'Read only: turn editing on to change the review note.' : undefined}
+      {...readonly ? { description: 'Read only: turn editing on to change the review note.' } : {}}
       value={reviewState.reviewNote}
       disabled={readonly}
       onchange={(event) => setReviewNote(event.currentTarget.value)}
