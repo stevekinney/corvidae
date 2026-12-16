@@ -56,8 +56,23 @@ export type WorkerOptions = {
    * `wrangler.jsonc`. Values are strings only; secrets and JSON values are not supported.
    */
   bindings?: Readonly<Record<string, string>>;
-  /** Extra compatibility flags. `nodejs_compat` is always on. */
+  /**
+   * The compatibility date the Worker runs on. Defaults to {@link WORKERD_COMPATIBILITY_DATE}. Set
+   * it to the date a deployment declares, so the test runs the Worker the way it deploys. A
+   * `wrangler` file's `compatibility_date` must equal it.
+   */
+  compatibilityDate?: string;
+  /**
+   * Extra compatibility flags. `nodejs_compat` is always on unless `exactCompatibilityFlags` is
+   * set.
+   */
   compatibilityFlags?: readonly string[];
+  /**
+   * Run with exactly the `compatibilityFlags` given, without the `nodejs_compat` default. For a
+   * test of a Worker whose deployment declares its own flags, so a flag the code needs and the
+   * deployment lacks fails the test.
+   */
+  exactCompatibilityFlags?: boolean;
   /** KV namespace bindings, by binding name. */
   kvNamespaces?: readonly string[];
   /** Queue producer bindings, keyed by binding name. */
@@ -129,12 +144,21 @@ export type RunningWorker = WorkerBindings & {
 export type BundleOptions = {
   plugins?: Bun.BunPlugin[];
   sourcemap?: 'inline';
+  /**
+   * Whether the Worker runs with `nodejs_compat`, which the `require` banner needs to import
+   * `node:module`. Defaults to true; a Worker that runs without the flag gets no banner.
+   */
+  nodeCompatibility?: boolean;
 };
+
+/** The banner that gives a bundle a `require`; it imports `node:module`, so it needs `nodejs_compat`. */
+const REQUIRE_BANNER =
+  'import { createRequire as __workerdCreateRequire } from "node:module"; const require = __workerdCreateRequire("/worker.js");';
 
 /** Bundle an entry for workerd and return the script. */
 export async function bundleWorker(
   entry: string,
-  { plugins, sourcemap }: BundleOptions = {},
+  { plugins, sourcemap, nodeCompatibility = true }: BundleOptions = {},
 ): Promise<string> {
   const build = await Bun.build({
     entrypoints: [entry],
@@ -146,8 +170,7 @@ export async function bundleWorker(
     // Bun emits dynamic CommonJS requires for pg. workerd's nodejs_compat loader
     // supplies those builtins through createRequire; a fixed filename is necessary
     // because this runtime does not populate import.meta.url for bundled modules.
-    banner:
-      'import { createRequire as __workerdCreateRequire } from "node:module"; const require = __workerdCreateRequire("/worker.js");',
+    ...(nodeCompatibility ? { banner: REQUIRE_BANNER } : {}),
     ...(plugins === undefined ? {} : { plugins }),
     ...(sourcemap === undefined ? {} : { sourcemap }),
   });
@@ -182,7 +205,11 @@ export async function resolveWranglerOptions<Options extends { wrangler?: string
 ): Promise<Omit<Options, 'wrangler'>> {
   const { wrangler, ...explicit } = options;
   if (wrangler === undefined) return explicit;
-  const fromFile = await readWranglerOptions(wrangler, WORKERD_COMPATIBILITY_DATE);
+  const { compatibilityDate } = explicit as { compatibilityDate?: string };
+  const fromFile = await readWranglerOptions(
+    wrangler,
+    compatibilityDate ?? WORKERD_COMPATIBILITY_DATE,
+  );
   const defined = Object.fromEntries(
     Object.entries(explicit).filter(([, value]) => value !== undefined),
   );
@@ -209,11 +236,19 @@ function consumersOf(
 
 type WorkerScript = { moduleName: string; script: string };
 
+/** The flags a Worker runs with: `nodejs_compat` and the given ones, or only the given ones when exact. */
+function compatibilityFlagsOf(options: ResolvedWorkerOptions): string[] {
+  const flags = options.compatibilityFlags ?? [];
+  return [
+    ...new Set(options.exactCompatibilityFlags === true ? flags : ['nodejs_compat', ...flags]),
+  ];
+}
+
 /** The Miniflare options every Worker takes from `options`, apart from its code and name. */
 function sharedWorkerOptions(options: ResolvedWorkerOptions) {
   return {
-    compatibilityDate: WORKERD_COMPATIBILITY_DATE,
-    compatibilityFlags: [...new Set(['nodejs_compat', ...(options.compatibilityFlags ?? [])])],
+    compatibilityDate: options.compatibilityDate ?? WORKERD_COMPATIBILITY_DATE,
+    compatibilityFlags: compatibilityFlagsOf(options),
     ...(options.outboundService === undefined ? {} : { outboundService: options.outboundService }),
   };
 }
@@ -358,8 +393,11 @@ export function startBundledWorker(
 export async function startWorker(options: WorkerOptions): Promise<RunningWorker> {
   const { entry, ...rest } = options;
   const resolved = await resolveWranglerOptions(rest);
-  const script = await bundleWorker(entry);
-  const auxiliaryScripts = await bundleAuxiliaryWorkers(resolved.auxiliaryWorkers);
+  const bundleOptions = {
+    nodeCompatibility: compatibilityFlagsOf(resolved).includes('nodejs_compat'),
+  };
+  const script = await bundleWorker(entry, bundleOptions);
+  const auxiliaryScripts = await bundleAuxiliaryWorkers(resolved.auxiliaryWorkers, bundleOptions);
   return startBundledWorker(resolved, entry, script, auxiliaryScripts);
 }
 
