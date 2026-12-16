@@ -212,7 +212,11 @@ describe('Timeline', () => {
       'bottom: calc( -1 * ( var(--_cinder-timeline-item-gap) + var(--_cinder-timeline-marker-offset) + var(--_cinder-timeline-marker-center-y) ) )',
     );
     expect(flat).toContain('--_cinder-timeline-item-gap: var(--cinder-space-4)');
-    expect(flat).toContain('--_cinder-timeline-marker-offset: var(--cinder-space-1)');
+    // The marker is centred on the title's first line, not parked a fixed 4px below the top: a 14px
+    // marker beside a 19.5px line sat 1.25px low.
+    expect(flat).toContain(
+      '--_cinder-timeline-marker-offset: calc( (var(--cinder-text-sm) * var(--cinder-leading-normal) - var(--_cinder-timeline-marker-size)) / 2 )',
+    );
     expect(css).not.toContain('.cinder-timeline-item::before {');
   });
 

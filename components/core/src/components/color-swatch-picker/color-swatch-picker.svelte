@@ -181,7 +181,12 @@
       onclick={() => handleClick(index)}
     >
       {#if isSelected}
-        <span class="cinder-color-swatch-picker__indicator" style="color: {contrastColor}">
+        <span
+          class="cinder-color-swatch-picker__indicator"
+          style="color: {contrastColor}; --_cinder-swatch-halo: {contrastColor === 'black'
+            ? 'white'
+            : 'black'}"
+        >
           {#if indicator}
             {@render indicator({ swatch, contrastColor })}
           {:else}

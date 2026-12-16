@@ -15,7 +15,10 @@
     /* The three spacings the connector is measured from: how far a marker sits below the top of its
        entry, how far apart two entries are, and the gap between the marker column and the content.
        The rows variant sets them from its two public properties. */
-    --_cinder-timeline-marker-offset: var(--cinder-space-1);
+    --_cinder-timeline-marker-offset: calc(
+      (var(--cinder-text-sm) * var(--cinder-leading-normal) - var(--_cinder-timeline-marker-size)) /
+        2
+    );
     --_cinder-timeline-item-gap: var(--cinder-space-4);
     --_cinder-timeline-column-gap: var(--cinder-space-3);
     /* The marker is an inline-flex box of --_cinder-timeline-marker-size, laid out at
@@ -247,6 +250,9 @@
 
   .cinder-timeline-item__title {
     font-size: var(--cinder-text-sm);
+    /* The marker offset centres the marker on this first line, so the line height is pinned to the
+       value the offset is computed from. */
+    line-height: var(--cinder-leading-normal);
     font-weight: var(--cinder-font-medium);
     color: var(--cinder-text-default);
   }

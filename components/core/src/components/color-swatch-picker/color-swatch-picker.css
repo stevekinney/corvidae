@@ -168,6 +168,14 @@
     height: max(12px, calc(var(--swatch-size, 32px) * 0.6));
   }
 
+  /* A translucent swatch has no single backdrop, so the tick is picked against its solid colour and
+     an opposite-coloured halo keeps it legible over whichever checkerboard square or page colour
+     shows through. */
+  .cinder-color-swatch-picker__swatch[data-cinder-alpha] .cinder-color-swatch-picker__indicator {
+    filter: drop-shadow(0 0 1px var(--_cinder-swatch-halo, transparent))
+      drop-shadow(0 0 1px var(--_cinder-swatch-halo, transparent));
+  }
+
   /* ── Hover / focus scale — respects prefers-reduced-motion ─────────────── */
 
   @media (prefers-reduced-motion: no-preference) {
