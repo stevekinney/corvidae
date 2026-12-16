@@ -2,6 +2,7 @@ import { describe, expect, spyOn, test } from 'bun:test';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/min';
 
 import {
+  capNationalDigits,
   computeNationalResult,
   digitsOnly,
   displayNameForCountry,
@@ -18,6 +19,21 @@ describe('phone-input-formatting helpers', () => {
 
   test('stripFormatting keeps leading plus', () => {
     expect(stripFormatting('+1 (415) 555-0132')).toBe('+14155550132');
+  });
+});
+
+describe('capNationalDigits', () => {
+  test('cuts a US number that runs past its last possible digit', () => {
+    expect(capNationalDigits('US', '2025550123456789').length).toBeLessThan(16);
+    expect(
+      computeNationalResult('US', capNationalDigits('US', '2025550123456789')).isPossible,
+    ).toBe(true);
+  });
+
+  test('leaves a number within the limit unchanged', () => {
+    expect(capNationalDigits('US', '2025550123')).toBe('2025550123');
+    expect(capNationalDigits('US', '202')).toBe('202');
+    expect(capNationalDigits('US', '')).toBe('');
   });
 });
 

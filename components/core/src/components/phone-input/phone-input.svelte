@@ -14,6 +14,7 @@
     PhoneInputCountryOption,
     PhoneInputProps,
   } from './phone-input.types.ts';
+  import { CircleAlert } from '../icons/index.ts';
   import { default as Input } from '../input/index.ts';
   import { default as Select } from '../select/index.ts';
   import { devWarn } from '../../utilities/dev-warn.ts';
@@ -467,11 +468,12 @@
   {#if error}
     <p
       id={ownErrorId}
-      class="cinder-phone-input-field__error"
+      class="cinder-form-field__error cinder-phone-input-field__error"
       aria-live="polite"
       aria-atomic="true"
     >
-      {error}
+      <CircleAlert size={14} aria-hidden="true" class="cinder-form-field__glyph" />
+      <span class="cinder-form-field__error-body">{error}</span>
     </p>
   {/if}
 </div>

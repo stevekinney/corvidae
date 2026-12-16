@@ -4,6 +4,7 @@ import {
   getCountries,
   getCountryCallingCode,
   parsePhoneNumberFromString,
+  validatePhoneNumberLength,
 } from 'libphonenumber-js/min';
 
 /**
@@ -49,6 +50,19 @@ export function formatNationalAsYouType(country: CountryCode, national: string):
   const formatter = new AsYouType(country);
   const formatted = formatter.input(digits);
   return formatted.length > 0 ? formatted : digits;
+}
+
+/**
+ * Cut typed national `digits` to the longest length `country` allows, so a number can never run
+ * past its last possible digit and sit in the field with no error and no value. Digits within the
+ * limit are returned unchanged.
+ */
+export function capNationalDigits(country: CountryCode, digits: string): string {
+  let capped = digitsOnly(digits);
+  while (capped.length > 0 && validatePhoneNumberLength(capped, country) === 'TOO_LONG') {
+    capped = capped.slice(0, -1);
+  }
+  return capped;
 }
 
 /**

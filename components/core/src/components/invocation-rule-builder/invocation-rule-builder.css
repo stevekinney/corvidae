@@ -35,6 +35,7 @@
   /* Rule header row: label + move/remove controls */
   .cinder-invocation-rule-builder__rule-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-2);
   }
@@ -49,8 +50,10 @@
     overflow-wrap: anywhere;
   }
 
+  /* The name keeps the room it needs to be read: when the move and remove buttons would squeeze it
+     below that, they wrap under it instead of clipping the name. */
   .cinder-invocation-rule-builder__rule-label-field {
-    flex: 1 1 auto;
+    flex: 1 1 12rem;
     min-inline-size: 0;
   }
 
@@ -389,7 +392,17 @@
 
   .cinder-invocation-rule-builder__icon-btn:disabled {
     color: var(--cinder-text-disabled);
+    background: var(--cinder-control-background-disabled);
+    border-color: var(--cinder-control-border-disabled);
     cursor: not-allowed;
+  }
+
+  /* Remove is destructive, so it reads that way at rest, not only under the pointer: a slip aimed
+     at the move arrows beside it does not look like the same button. */
+  .cinder-invocation-rule-builder__icon-btn[data-irb-rule-remove]:not(:disabled),
+  .cinder-invocation-rule-builder__icon-btn[data-irb-condition-remove]:not(:disabled),
+  .cinder-invocation-rule-builder__icon-btn[data-irb-action-remove]:not(:disabled) {
+    color: var(--cinder-status-danger-text);
   }
 
   /* The glyphs are filled paths: without this they take the SVG default (black) and vanish on a

@@ -444,6 +444,25 @@ describe('InvocationRuleBuilder', () => {
       expect(actions?.querySelectorAll('[role="listitem"]').length).toBe(1);
     });
 
+    test('a rule card lays its conditions on the same column grid as the conditions-only list', () => {
+      const rule = makeRule({ conditions: [makeCondition({ field: 'label' })] });
+      const { container } = renderBuilder([rule]);
+      expect(
+        container
+          .querySelector('.cinder-invocation-rule-builder__conditions')
+          ?.hasAttribute('data-cinder-columns'),
+      ).toBe(true);
+    });
+
+    test('remove reads as destructive at rest and a disabled move button reads as disabled', () => {
+      expect(stylesheet).toMatch(
+        /\[data-irb-rule-remove\]:not\(:disabled\),[^{]*\{\s*color: var\(--cinder-status-danger-text\);/,
+      );
+      expect(stylesheet).toMatch(
+        /__icon-btn:disabled \{[^}]*background: var\(--cinder-control-background-disabled\);/,
+      );
+    });
+
     test('condition field select reflects the current field value from props', () => {
       // Verifies that <select value={condition.field}> correctly pre-selects the option
       // matching the incoming prop — not just that options are rendered.
