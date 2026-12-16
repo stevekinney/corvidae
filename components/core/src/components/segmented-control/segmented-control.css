@@ -328,6 +328,13 @@
     opacity: 0;
   }
 
+  /* Several options can be pressed at once, and a pressed one hides the separators beside it, so two
+     pressed neighbours would sit edge to edge and fuse into one outlined block. A 2px gap keeps
+     each pressed option a pill of its own. */
+  .cinder-segmented-control[data-cinder-selection-mode='multiple']:not([data-cinder-detached]) {
+    gap: var(--cinder-space-0-5);
+  }
+
   .cinder-segmented-control[data-cinder-orientation='vertical']
     .cinder-segmented-control-option:not(:first-child)::before {
     inset-block-start: 0;
@@ -621,8 +628,11 @@
     .cinder-segmented-control-option[data-cinder-pressed]:focus-visible,
   .cinder-segmented-control:not([data-cinder-variant='tablist'])
     .cinder-segmented-control-option[data-cinder-current]:focus-visible {
-    /* The pill is a surface shift, not a fill (focus-ring-policy.md), so it keeps the tight ring. */
+    /* The pill is a surface shift, not a fill (focus-ring-policy.md), so it keeps the tight ring.
+       The inset contrast edge of the resting pill stays under the ring, so focusing a chosen
+       segment never makes it look like a different state. */
     box-shadow:
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast),
       0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
       0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
         var(--_cinder-segmented-control-ring, var(--cinder-ring-color));

@@ -38,26 +38,6 @@ type CommonProps<T extends string> = Omit<HTMLAttributes<HTMLElement>, Component
   /** Disable the whole control. */
   disabled?: boolean | undefined;
   /**
-   * Requested visual size of the control. Defaults to `"md"`. The control's
-   * outer height is the shared `--cinder-control-height-*` step for the size
-   * (`sm` 28px, `md` 32px, `lg` 40px), the same as a Button or Input of that
-   * size. The resolved size is reflected as `data-cinder-size` on the root; when
-   * `density="toolbar"` is set, the resolved size is forced to `"sm"` and any
-   * explicit `size` value is ignored. `size="md"` option text uses
-   * `--cinder-text-sm`; `size="sm"` and `density="toolbar"` use
-   * `--cinder-text-xs`; `size="lg"` uses `--cinder-text-sm`.
-   */
-  size?: 'sm' | 'md' | 'lg' | undefined;
-  /**
-   * Opt the control into compact toolbar sizing so it lines up cleanly with
-   * sibling `Button` (size="sm"), `Chip` (density="toolbar"), and other
-   * toolbar elements. Toolbar density resolves to the compact `"sm"` font and
-   * padding scale — when set, any explicit `size` value is ignored and the
-   * resolved size (`data-cinder-size`) is `"sm"`, so the control's outer
-   * height is `--cinder-control-height-sm` and matches sibling toolbar controls.
-   */
-  density?: 'toolbar' | undefined;
-  /**
    * Inline padding of each option in an attached horizontal control (COR-2794). `default` keeps
    * `--cinder-space-3` (12px) at `sm` and `md`, which holds a label off the separator between
    * options. `compact` pads `--cinder-space-2` (8px) so a few short labels, such as six tabs, fit
@@ -117,4 +97,34 @@ type MultipleProps<T extends string> = CommonProps<T> & {
   variant?: 'radiogroup' | undefined;
 };
 
-export type SegmentedControlProps<T extends string = string> = SingleProps<T> | MultipleProps<T>;
+/**
+ * The size of the control, as a size or as a density, never both. `density="toolbar"` fixes the
+ * control at the compact `sm` step, so a `size` beside it could only be ignored: the type refuses
+ * the pair instead of accepting a prop that silently does nothing.
+ */
+type SizingProps =
+  | {
+      /**
+       * Requested visual size of the control. Defaults to `"md"`. The control's outer height is the
+       * shared `--cinder-control-height-*` step for the size (`sm` 28px, `md` 32px, `lg` 40px), the
+       * same as a Button or Input of that size. The resolved size is reflected as
+       * `data-cinder-size` on the root. `size="md"` option text uses `--cinder-text-sm`;
+       * `size="sm"` uses `--cinder-text-xs`; `size="lg"` uses `--cinder-text-sm`.
+       */
+      size?: 'sm' | 'md' | 'lg' | undefined;
+      density?: undefined;
+    }
+  | {
+      /**
+       * Opt the control into compact toolbar sizing so it lines up cleanly with sibling `Button`
+       * (size="sm"), `Chip` (density="toolbar"), and other toolbar elements. Toolbar density is the
+       * compact `"sm"` font and padding scale, so the resolved size (`data-cinder-size`) is `"sm"`
+       * and the control's outer height is `--cinder-control-height-sm`. It cannot be combined with
+       * `size`.
+       */
+      density: 'toolbar';
+      size?: never;
+    };
+
+export type SegmentedControlProps<T extends string = string> = (SingleProps<T> | MultipleProps<T>) &
+  SizingProps;
