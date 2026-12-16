@@ -35,7 +35,7 @@ function cssRuleBody(selector: string) {
 }
 
 describe('Chip surface and CSS contracts', () => {
-  test('resting display, toggle, and removable roots share the same computed surface', () => {
+  test('resting display and removable roots share a surface; a toggle shares its fill and radius', () => {
     const removeChipStyles = appendChipStyles();
     try {
       const display = render(Chip, { label: 'Display chip' });
@@ -49,14 +49,24 @@ describe('Chip surface and CSS contracts', () => {
       });
       const surfaces = chips.map(rootSurface);
 
-      expect(surfaces[1]).toEqual(surfaces[0]);
+      // A toggle is a control: it keeps the label's fill and radius and adds the control edge.
+      expect(surfaces[1]!.backgroundColor).toEqual(surfaces[0]!.backgroundColor);
+      expect(surfaces[1]!.borderRadius).toEqual(surfaces[0]!.borderRadius);
       expect(surfaces[2]).toEqual(surfaces[0]);
     } finally {
       removeChipStyles();
     }
   });
 
-  test('an unselected chip is filled with no edge (COR-2312)', () => {
+  // Loupe audit round three: a resting toggle drawn exactly like the static chip beside it gave no
+  // sign it could be pressed, so a toggle carries the control edge and a label does not.
+  test('a resting toggle chip carries the control edge and a display chip does not', () => {
+    expect(chipCss).toMatch(
+      /button\.cinder-chip\[data-cinder-variant='neutral'\]:not\(\[aria-pressed='true'\], :disabled\):not\(\s*:focus-visible\s*\) \{\s*border-color: var\(--cinder-border-control\);/,
+    );
+  });
+
+  test('an unselected display chip is filled with no edge (COR-2312)', () => {
     expect(cssRuleBody('.cinder-chip')).toContain(
       'border: var(--cinder-border-width) solid transparent',
     );
@@ -68,14 +78,15 @@ describe('Chip surface and CSS contracts', () => {
   });
 
   test.each(['neutral', 'accent'])(
-    'a selected %s chip is the accent tint with an accent ring, never a solid accent fill',
+    'a selected %s chip is the accent tint with an accent edge and no ring, never a solid accent fill',
     (variant) => {
       const body = cssRuleBody(
         `.cinder-chip[aria-pressed='true'][data-cinder-variant='${variant}']`,
       );
       expect(body).toContain('background: var(--cinder-accent-background)');
       expect(body).toContain('color: var(--cinder-accent-text)');
-      expect(body).toContain('box-shadow: inset 0 0 0 1.5px var(--cinder-accent-solid)');
+      expect(body).toContain('border-color: var(--cinder-accent-border)');
+      expect(body).not.toContain('box-shadow');
       expect(body).not.toContain('background: var(--cinder-accent-solid)');
       expect(body).not.toContain('var(--cinder-surface-pressed)');
     },
@@ -104,6 +115,13 @@ describe('Chip surface and CSS contracts', () => {
     const body = cssRuleBody('.cinder-chip');
     expect(body).toContain('min-block-size: var(--_cinder-compact-control-height)');
     expect(body).toContain('box-sizing: border-box');
+  });
+
+  test('the remove button is a 24px target that takes its extra size back out of the chip', () => {
+    const body = chipCss.match(/\n {2}\.cinder-chip__remove \{([^}]*)\}/)?.[1] ?? '';
+    expect(body).toContain('inline-size: 1.5rem');
+    expect(body).toContain('block-size: 1.5rem');
+    expect(body).toContain('margin-block: calc(-1 * var(--cinder-space-1))');
   });
 
   test('the remove cross paints about 9px: an 18px icon box, half of which is the cross', () => {
