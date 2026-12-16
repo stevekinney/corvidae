@@ -41,7 +41,7 @@
     flex: 0 1 2.5rem;
     min-inline-size: 1.5rem;
     inline-size: 2.5rem;
-    block-size: 3rem;
+    min-block-size: 3rem;
     padding: 0;
     font-family: var(--cinder-font-mono, ui-monospace, monospace);
     font-size: var(--cinder-text-lg);

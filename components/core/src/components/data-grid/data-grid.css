@@ -298,7 +298,7 @@
     display: inline-grid;
     place-items: center;
     min-inline-size: 1.25em;
-    block-size: 1.25em;
+    min-block-size: 1.25em;
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface-raised);
   }

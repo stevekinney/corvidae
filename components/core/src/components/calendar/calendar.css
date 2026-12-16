@@ -82,7 +82,7 @@
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
     inline-size: 100%;
-    block-size: 2rem;
+    min-block-size: 2rem;
     cursor: pointer;
   }
 
@@ -154,7 +154,7 @@
     }
 
     .cinder-calendar__header {
-      block-size: 2rem;
+      min-block-size: 2rem;
     }
 
     .cinder-calendar__grid {
@@ -168,7 +168,7 @@
     }
 
     .cinder-calendar__day {
-      block-size: var(--cinder-touch-target-min);
+      min-block-size: var(--cinder-touch-target-min);
     }
 
     .cinder-calendar__nav,

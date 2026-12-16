@@ -180,10 +180,10 @@
    * ---------------------------------------- */
 
   .cinder-choice-grid-item[data-cinder-size='sm'] {
-    min-block-size: 0;
     /* A floor, not the button's 28px: a compact tile still has to be a comfortable target and its
-       text a readable size, however dense the grid. */
-    block-size: max(var(--cinder-button-height-sm), 2.25rem);
+       text a readable size, however dense the grid. A minimum, so enlarged text grows the tile
+       instead of clipping. */
+    min-block-size: max(var(--cinder-button-height-sm), 2.25rem);
     padding: var(--cinder-button-padding-y-sm) var(--cinder-button-padding-x-sm);
   }
 
