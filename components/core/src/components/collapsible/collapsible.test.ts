@@ -514,3 +514,17 @@ describe('Collapsible variant', () => {
     expect(trigger(container).getAttribute('aria-expanded')).toBe('true');
   });
 });
+
+describe('Collapsible disabled trigger', () => {
+  test('the disabled label takes the trigger colour instead of the shared label colour', async () => {
+    const css = await Bun.file(new URL('./collapsible.css', import.meta.url)).text();
+    const rule = declarationsFor(
+      css,
+      '.cinder-collapsible__trigger:disabled > .cinder-collapsible__label',
+    );
+    expect(rule.get('color')).toBe('inherit');
+    expect(declarationsFor(css, '.cinder-collapsible__trigger:disabled').get('color')).toBe(
+      'var(--cinder-text-disabled)',
+    );
+  });
+});

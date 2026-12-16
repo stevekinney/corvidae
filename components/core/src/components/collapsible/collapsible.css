@@ -7,7 +7,7 @@
   .cinder-collapsible {
     display: block;
     background: var(--cinder-surface);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
 
@@ -81,6 +81,13 @@
   .cinder-collapsible__trigger:disabled {
     cursor: not-allowed;
     color: var(--cinder-text-disabled);
+  }
+
+  /* The label carries the shared `.cinder-_label-text` colour, which beats the colour a disabled
+   * trigger sets and left a locked section looking exactly like an open one. The label takes the
+   * trigger's colour, so the disabled one always wins. */
+  .cinder-collapsible__trigger:disabled > .cinder-collapsible__label {
+    color: inherit;
   }
 
   /* ----------------------------------------
