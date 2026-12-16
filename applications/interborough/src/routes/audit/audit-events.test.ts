@@ -423,9 +423,11 @@ describe('time', () => {
   });
 
   test('reads a moment with its seconds under a day word or a date', () => {
-    expect(whenOf(at('2026-11-02T16:45:12.000Z'), now)).toMatch(/^Today at \d{1,2}:45:12 [AP]M$/);
+    expect(whenOf(at('2026-11-02T16:45:12.000Z'), now)).toMatch(
+      /^Today at \d{1,2}:45:12\u00a0[AP]M$/,
+    );
     expect(whenOf(at('2026-10-29T12:40:12.000Z'), now)).toMatch(
-      /^[A-Z][a-z]{2} Oct 29 at \d{1,2}:40:12 [AP]M$/,
+      /^[A-Z][a-z]{2} Oct 29 at \d{1,2}:40:12\u00a0[AP]M$/,
     );
   });
 

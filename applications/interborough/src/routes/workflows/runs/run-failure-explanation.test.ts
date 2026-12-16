@@ -276,7 +276,9 @@ describe('a failed agent run’s longer explanation, written by a model on reque
     });
     const label = part(container, 'model-name')?.textContent?.trim() ?? '';
     // A phrase, never "on Today, 4:00 AM": the day and the clock are joined by "at".
-    expect(label).toMatch(/^Written by anthropic\/claude-haiku-5-5 .+ at \d{1,2}:\d{2} [AP]M$/);
+    expect(label).toMatch(
+      /^Written by anthropic\/claude-haiku-5-5 .+ at \d{1,2}:\d{2}\u00a0[AP]M$/,
+    );
     expect(label).not.toContain(' on ');
     // The note is for the first explanation only: the answer already shows what it cost.
     expect(part(container, 'further-note')).toBeNull();

@@ -1,4 +1,5 @@
 import type { ToolResult } from '@lostgradient/chat';
+import { keepMeridiemAttached } from '@lostgradient/cinder';
 import { z } from 'zod';
 
 const toolArguments = z.object({
@@ -67,6 +68,8 @@ export function codexDecisionLine(
   if (decision === undefined) return undefined;
   const outcome = decision.outcome === 'approve' ? 'Approved' : 'Denied';
   const place = decision.surface === 'reviews' ? ' in Reviews' : '';
-  const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(decision.at);
+  const time = keepMeridiemAttached(
+    new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(decision.at),
+  );
   return `${outcome} by you${place} ${time}`;
 }

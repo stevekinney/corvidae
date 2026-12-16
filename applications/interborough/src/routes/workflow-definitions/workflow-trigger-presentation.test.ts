@@ -103,7 +103,7 @@ describe('triggerStatus', () => {
   test('says when a run last started, as its own sentence', () => {
     expect(read({}).lastStarted).toBeNull();
     expect(read({ lastFiredAt: new Date(NOW).toISOString() }).lastStarted).toMatch(
-      /^Last started a run at \d{1,2}:\d{2} [AP]M\.$/,
+      /^Last started a run at \d{1,2}:\d{2}\u00a0[AP]M\.$/,
     );
   });
 });

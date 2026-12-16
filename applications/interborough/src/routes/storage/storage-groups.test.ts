@@ -83,9 +83,9 @@ describe('updatedPhrase', () => {
   const options = { now, timeZone: 'America/Chicago' };
 
   test('says today with the time, yesterday alone, and an older day with its date', () => {
-    expect(updatedPhrase(Date.UTC(2026, 10, 2, 16, 44), options)).toBe('today, 10:44 AM');
+    expect(updatedPhrase(Date.UTC(2026, 10, 2, 16, 44), options)).toBe('today, 10:44\u00a0AM');
     expect(updatedPhrase(Date.UTC(2026, 10, 1, 22, 12), options)).toBe('yesterday');
-    expect(updatedPhrase(Date.UTC(2026, 9, 29, 12, 0), options)).toBe('Thu Oct 29, 7:00 AM');
+    expect(updatedPhrase(Date.UTC(2026, 9, 29, 12, 0), options)).toBe('Thu Oct 29, 7:00\u00a0AM');
   });
 
   test('has no phrase for a backend that records no write time', () => {

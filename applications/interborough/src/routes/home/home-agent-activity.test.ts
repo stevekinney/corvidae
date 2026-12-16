@@ -160,9 +160,9 @@ describe('Agent activity (AC1, AC5)', () => {
     ).toBe('icon');
     // The time is a time element worded as Recent chats words its times.
     const time = warning?.querySelector('.cinder-grouped-list-item__trailing time');
-    expect(time?.textContent).toBe('10:42 AM');
+    expect(time?.textContent).toBe('10:42\u00a0AM');
     expect(time?.getAttribute('datetime')).toBe(new Date(TODAY).toISOString());
-    expect(critical?.querySelector('time')?.textContent).toBe('Yesterday, 4:13 PM');
+    expect(critical?.querySelector('time')?.textContent).toBe('Yesterday, 4:13\u00a0PM');
     // The formatter's link, or the run the event names.
     expect(warning?.querySelector('a')?.getAttribute('href')).toBe('/reviews');
     expect(critical?.querySelector('a')?.getAttribute('href')).toBe('/runs/run-7');

@@ -135,7 +135,7 @@ describe('a worker that went away', () => {
   test('is Disconnected, last heard from an hour ago at the clock time, with Forget alone', async () => {
     const { view, handlers } = renderDetail(gone());
     expect(view.getByTestId('worker-status-line').textContent).toMatch(
-      /^Last heard from an hour ago, at \d{1,2}:41 [AP]M$/u,
+      /^Last heard from an hour ago, at \d{1,2}:41\u00a0[AP]M$/u,
     );
     expect(view.queryByRole('button', { name: 'Drain this worker' })).toBeNull();
     await fireEvent.click(view.getByRole('button', { name: 'Forget this worker' }));
