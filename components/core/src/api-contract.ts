@@ -823,6 +823,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       groups: { optional: true, type_kind: 'TSTypeOperator', default: NO_DEFAULT },
       readonly: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       mutating: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      // A loading select is disabled, with a spinner, until its options arrive.
+      loading: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       onValueChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       onValueChangeRequest: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       sheetBelow: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },

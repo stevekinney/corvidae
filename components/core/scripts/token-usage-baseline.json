@@ -5,18 +5,13 @@
     "allowedCount": 1
   },
   {
-    "filePath": "src/components/select/select.css",
-    "name": "--cinder-control-height",
+    "filePath": "src/components/schema-form/schema-form.css",
+    "name": "--cinder-setting-row-max-inline-size",
     "allowedCount": 1
   },
   {
-    "filePath": "src/components/toast-region/toast-region.css",
-    "name": "--cinder-spinner-size-sm",
+    "filePath": "src/components/table/table.css",
+    "name": "--cinder-scroll-fade-size",
     "allowedCount": 2
-  },
-  {
-    "filePath": "src/styles/components/_control-item.css",
-    "name": "--cinder-control-height-md",
-    "allowedCount": 1
   }
 ]

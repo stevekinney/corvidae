@@ -716,11 +716,11 @@
                       options={fieldEnumOptions(condition.field)}
                       size="sm"
                       aria-label={`Value for condition ${conditionIndex + 1} of ${rule.label}`}
-                      value={fieldEnumOptions(condition.field).some(
+                      {...fieldEnumOptions(condition.field).some(
                         (option) => option.value === condition.value,
                       )
-                        ? condition.value
-                        : undefined}
+                        ? { value: condition.value }
+                        : {}}
                       onchange={(event) =>
                         handleUpdateCondition(
                           rule.id,

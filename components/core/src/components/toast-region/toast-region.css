@@ -189,8 +189,10 @@
   .cinder-toast__spinner {
     display: inline-block;
     flex-shrink: 0;
-    width: var(--cinder-spinner-size-sm, 1rem);
-    height: var(--cinder-spinner-size-sm, 1rem);
+    /* One line of the toast's text: the 1rem a never-declared spinner-size-sm token always fell
+       back to. */
+    width: var(--cinder-space-4);
+    height: var(--cinder-space-4);
     border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent);
     border-top-color: currentColor;
     border-radius: 50%;
