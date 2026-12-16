@@ -72,6 +72,7 @@
   labelVisible={false}
   presentation="listbox"
   variant="ghost"
+  flush
   size="sm"
   options={agents}
   groups={[{ name: 'unavailable', heading: 'Unavailable', divided: true }]}
