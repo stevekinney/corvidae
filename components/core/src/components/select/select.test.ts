@@ -828,3 +828,12 @@ describe('Select — width', () => {
     expect(widthOf({ presentation: 'listbox', width: 'auto' })).toBe('auto');
   });
 });
+
+describe('Select listbox trigger overflow', () => {
+  test('the trigger text row clips so a long value ends in its ellipsis at a large text size', () => {
+    const css = readSelectStyles();
+    const rule = /\.cinder-select__text \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('min-inline-size: 0');
+    expect(rule).toContain('overflow: hidden');
+  });
+});

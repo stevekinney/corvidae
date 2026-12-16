@@ -453,6 +453,10 @@
     align-items: center;
     column-gap: var(--cinder-space-1-5);
     min-inline-size: 0;
+    /* The prefix, leading mark and suffix never shrink, so at a large text size they can be wider
+       than the room the trigger has. Clipping here keeps the whole row inside the trigger, and the
+       value inside it ends in its ellipsis, instead of the content running past the border. */
+    overflow: hidden;
   }
 
   .cinder-select__prefix {

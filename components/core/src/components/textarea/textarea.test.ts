@@ -506,3 +506,16 @@ describe('Textarea — required marker', () => {
     expect(container.querySelector('.cinder-_optional-marker')?.textContent).toBe('Optional');
   });
 });
+
+describe('Textarea counter placement', () => {
+  test('the counter shares the helper-text row at the inline end', async () => {
+    const css = await Bun.file(new URL('./textarea.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-form-field\.cinder-textarea-field \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) auto;/,
+    );
+    expect(css).toMatch(/\.cinder-textarea-field > \.cinder-textarea-count \{\s*grid-column: 2;/);
+    expect(css).toMatch(
+      /\.cinder-textarea-field > \.cinder-form-field__description \{\s*grid-column: 1;/,
+    );
+  });
+});

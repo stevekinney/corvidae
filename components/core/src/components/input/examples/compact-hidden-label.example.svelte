@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  export const title = 'Compact field with hidden label';
+  export const title = 'Placeholder as a hint beside a visible label';
   export const description =
-    'Keep the accessible name from label while visually hiding it for compact auth/token layouts.';
+    'A placeholder shows an example value only; the visible label names the field, so it still has a name once someone has typed into it.';
 </script>
 
 <script lang="ts">
@@ -14,7 +14,6 @@
   id="demo-token"
   bind:value={token}
   label="Demo token"
-  labelVisible={false}
   autocomplete="off"
-  placeholder="Enter demo token"
+  placeholder="demo_1234abcd"
 />

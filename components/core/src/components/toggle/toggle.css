@@ -297,6 +297,16 @@
     cursor: default;
   }
 
+  /* A small lock in the thumb sets a read-only switch apart from a disabled one, which is only a
+     dimmed copy of an ordinary switch: the lock says the value is shown and cannot be changed
+     here, where a muted track alone read as disabled. */
+  .cinder-toggle__lock {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    color: var(--cinder-text-muted);
+  }
+
   .cinder-toggle[data-cinder-readonly]:hover:not(:disabled):not([aria-disabled='true']) {
     background-color: var(--cinder-toggle-track-off, var(--cinder-toggle-track-off-resting));
   }

@@ -253,6 +253,12 @@ describe('ThemeSwitch — quiet sky and night track', () => {
     expect(arms.join('\n')).toContain('var(--cinder-surface-raised)');
   });
 
+  test('the chosen System thumb draws a contrast ring so it reads against the track in dark', () => {
+    expect(themeSwitchCss).toMatch(
+      /\.cinder-theme-switch\[data-cinder-value='system'\] \.cinder-theme-switch__thumb \{[^}]*inset 0 0 0 1px var\(--cinder-border-contrast\)/,
+    );
+  });
+
   test('each position is 34px by 26px with a 15px icon, in a 32px track', () => {
     expect(themeSwitchCss).toContain('--_cinder-theme-switch-segment-inline: 2.125rem;');
     expect(themeSwitchCss).toContain('--_cinder-theme-switch-segment-block: 1.625rem;');

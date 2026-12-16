@@ -13,7 +13,7 @@
       "id": "disabled",
       "title": "Disabled tag input",
       "description": "Mirror a locked field that can be read but not changed.",
-      "code": "<script lang=\"ts\">\n  import { FormField, TagInput } from '@lostgradient/cinder';\n</script>\n\n<FormField\n  id=\"disabled-tag-input\"\n  label=\"Protected labels\"\n  description=\"This field is disabled while the record is syncing.\"\n  disabled={true}\n>\n  <TagInput value={['Synced', 'Locked']} disabled={true} placeholder=\"Unavailable\" />\n</FormField>\n"
+      "code": "<script lang=\"ts\">\n  import { FormField, TagInput } from '@lostgradient/cinder';\n</script>\n\n<FormField\n  id=\"disabled-tag-input\"\n  label=\"Protected labels\"\n  description=\"This field is disabled while the record is syncing.\"\n  disabled={true}\n>\n  <TagInput value={['Synced', 'Locked']} disabled={true} />\n</FormField>\n"
     },
     {
       "id": "max",

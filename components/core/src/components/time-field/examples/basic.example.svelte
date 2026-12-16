@@ -23,7 +23,9 @@
   description="Stored as a canonical 24-hour time string."
 />
 
-<p style="margin-block: 0; color: var(--cinder-text-muted);">
+<p
+  style="margin-block: var(--cinder-space-3) 0; font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);"
+>
   Value: {time}
   {timezone}
 </p>

@@ -1,16 +1,11 @@
 <script lang="ts" module>
-  export const title = 'Compact field with hidden label';
+  export const title = 'Second shortcut with its own label';
   export const description =
-    'Keep the accessible name from label while visually hiding it, for a compact toolbar-adjacent layout.';
+    'Each field keeps its own visible label, so a page with several shortcut fields can tell them apart. Hide a label only where the control sits next to visible text that already names it.';
 </script>
 
 <script lang="ts">
   import { ShortcutField } from '@lostgradient/cinder';
 </script>
 
-<ShortcutField
-  id="toolbar-shortcut"
-  label="Toolbar shortcut"
-  labelVisible={false}
-  value={['Control', 'B']}
-/>
+<ShortcutField id="toolbar-shortcut" label="Toolbar shortcut" value={['Control', 'B']} />

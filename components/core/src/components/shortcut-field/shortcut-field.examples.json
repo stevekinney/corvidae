@@ -11,9 +11,9 @@
     },
     {
       "id": "hidden-label",
-      "title": "Compact field with hidden label",
-      "description": "Keep the accessible name from label while visually hiding it, for a compact toolbar-adjacent layout.",
-      "code": "<script lang=\"ts\">\n  import { ShortcutField } from '@lostgradient/cinder';\n</script>\n\n<ShortcutField id=\"toolbar-shortcut\" label=\"Toolbar shortcut\" labelVisible={false} value={['Control', 'B']} />\n"
+      "title": "Second shortcut with its own label",
+      "description": "Each field keeps its own visible label, so a page with several shortcut fields can tell them apart. Hide a label only where the control sits next to visible text that already names it.",
+      "code": "<script lang=\"ts\">\n  import { ShortcutField } from '@lostgradient/cinder';\n</script>\n\n<ShortcutField id=\"toolbar-shortcut\" label=\"Toolbar shortcut\" value={['Control', 'B']} />\n"
     },
     {
       "id": "validation-and-disabled",

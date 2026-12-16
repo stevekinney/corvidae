@@ -1292,3 +1292,43 @@ describe('Input keeps its native element across addon toggles', () => {
     });
   });
 });
+
+describe('Input accessible name', () => {
+  test('warns in development when a placeholder is the only name', () => {
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(Input, { props: { id: 'unnamed', value: '', placeholder: 'Enter a token' } });
+      expect(warnSpy.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
+        'id="unnamed" has a placeholder but no accessible name',
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  test('stays quiet for a label, an aria-label or an aria-labelledby', () => {
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(Input, { props: { id: 'labelled', value: '', label: 'Token', placeholder: 'x' } });
+      render(Input, {
+        props: { id: 'aria-labelled', value: '', 'aria-label': 'Token', placeholder: 'x' },
+      });
+      render(Input, {
+        props: { id: 'aria-by', value: '', 'aria-labelledby': 'somewhere', placeholder: 'x' },
+      });
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+});
+
+describe('Input bare variant resting edge', () => {
+  test('an editable bare input keeps a quiet underline at rest', async () => {
+    const css = await Bun.file(new URL('./input.css', import.meta.url)).text();
+    const rule = css.match(
+      /\.cinder-input\[data-cinder-variant='bare'\]:not\(:disabled\):not\(\[readonly\]\)[^{]*\{([^}]*)\}/,
+    );
+    expect(rule?.[1]).toContain('border-block-end-color: var(--cinder-border-control-quiet)');
+  });
+});

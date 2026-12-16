@@ -1149,3 +1149,34 @@ describe('TagInput flat', () => {
     ).toBe(false);
   });
 });
+
+describe('TagInput remove target, empty list and read-only treatment', () => {
+  test('the remove button is at least 24px and grows with the text size', async () => {
+    const css = await Bun.file(new URL('./tag-input.css', import.meta.url)).text();
+    const remove = declarationsFor(css, '.cinder-tag-input__remove');
+    expect(remove.get('inline-size')).toBe('max(1.5rem, 1.5em)');
+    expect(remove.get('block-size')).toBe('max(1.5rem, 1.5em)');
+    expect(remove.get('flex')).toBe('none');
+  });
+
+  test('an empty chip list takes no room, so the placeholder starts at the field inset', async () => {
+    const css = await Bun.file(new URL('./tag-input.css', import.meta.url)).text();
+    expect(
+      declarationsFor(css, '.cinder-tag-input__listbox:not(:has(> .cinder-tag-input__chip))').get(
+        'display',
+      ),
+    ).toBe('none');
+  });
+
+  test('a read-only field is marked and drawn without a box', async () => {
+    const { container } = render(TagInput, { value: ['One'], readonly: true });
+    expect(container.querySelector('.cinder-tag-input')?.hasAttribute('data-readonly')).toBe(true);
+    const css = await Bun.file(new URL('./tag-input.css', import.meta.url)).text();
+    const readonly = declarationsFor(
+      css,
+      '.cinder-tag-input[data-readonly] .cinder-tag-input__control',
+    );
+    expect(readonly.get('background')).toBe('transparent');
+    expect(readonly.get('border-color')).toBe('transparent');
+  });
+});

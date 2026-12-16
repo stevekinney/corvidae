@@ -17,11 +17,13 @@
   let value = $state(['read']);
 </script>
 
-<TransferList
-  {items}
-  bind:value
-  leftLabel="Available permissions"
-  rightLabel="granted permissions"
-/>
+<div style="display: grid; gap: var(--cinder-space-3);">
+  <TransferList
+    {items}
+    bind:value
+    leftLabel="Available permissions"
+    rightLabel="Granted permissions"
+  />
 
-<p>Granted: {value.join(', ') || 'None'}</p>
+  <p style="margin: 0;">Granted: {value.join(', ') || 'None'}</p>
+</div>

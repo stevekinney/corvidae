@@ -308,6 +308,14 @@
     }
   }
 
+  /* An editable title keeps a resting underline, so a person can tell it is a field and not a
+     heading. Read-only, disabled, invalid and focused states draw their own edge instead. */
+  .cinder-input[data-cinder-variant='bare']:not(:disabled):not([readonly]):not(
+      [aria-invalid='true']
+    ):not(:focus-visible) {
+    border-block-end-color: var(--cinder-border-control-quiet);
+  }
+
   @media (hover: hover) {
     .cinder-input[data-cinder-variant='bare']:hover:not(:disabled):not(:focus-visible) {
       background: var(--cinder-surface-hover);

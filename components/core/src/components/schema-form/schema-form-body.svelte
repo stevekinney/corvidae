@@ -882,6 +882,7 @@
     </div>
   {:else if field.kind === 'tags'}
     <TagInput
+      {id}
       aria-label={rowLabel(field)}
       value={stringArrayValue(field)}
       placeholder={field.nullable && holdsNull(field) ? 'Not set' : 'Add a value'}
@@ -1156,6 +1157,7 @@
     <div
       class="cinder-schema-form__field"
       data-cinder-span={span}
+      data-cinder-measure={WIDE_KINDS.has(field.kind) ? undefined : 'short'}
       oninput={(event) => formState.handleFieldInput(field, event)}
     >
       {#if field.kind === 'string'}
