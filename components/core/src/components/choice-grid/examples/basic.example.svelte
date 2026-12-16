@@ -10,7 +10,13 @@
   let selected = $state<string | null>(null);
 </script>
 
-<ChoiceGrid ariaLabel="What is the capital of France?" bind:value={selected}>
+<p
+  id="choice-grid-basic-label"
+  style="margin: 0 0 var(--cinder-space-2); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
+>
+  What is the capital of France?
+</p>
+<ChoiceGrid ariaLabelledby="choice-grid-basic-label" bind:value={selected}>
   <ChoiceGrid.Item value="london">London</ChoiceGrid.Item>
   <ChoiceGrid.Item value="berlin">Berlin</ChoiceGrid.Item>
   <ChoiceGrid.Item value="paris">Paris</ChoiceGrid.Item>

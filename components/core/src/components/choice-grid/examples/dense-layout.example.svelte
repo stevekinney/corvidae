@@ -11,7 +11,13 @@
 </script>
 
 <div style="max-width: 20rem;">
-  <ChoiceGrid ariaLabel="Choose a difficulty" bind:value={selected} columns={2}>
+  <p
+    id="choice-grid-difficulty-label"
+    style="margin: 0 0 var(--cinder-space-2); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
+  >
+    Choose a difficulty
+  </p>
+  <ChoiceGrid ariaLabelledby="choice-grid-difficulty-label" bind:value={selected} columns={2}>
     <ChoiceGrid.Item value="easy">Easy</ChoiceGrid.Item>
     <ChoiceGrid.Item value="medium">Medium</ChoiceGrid.Item>
     <ChoiceGrid.Item value="hard">Hard</ChoiceGrid.Item>
