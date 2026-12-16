@@ -111,7 +111,9 @@ describe('scoped theme tokens', () => {
 
     expect(sidebarCss).toContain('background: var(--cinder-surface);');
     expect(sidebarCss).toContain('border-inline-end: none;');
-    expect(sidebarCss).toContain('border-block-start: 1px solid var(--cinder-border-muted);');
+    expect(sidebarCss).toContain(
+      'border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);',
+    );
     expect(navigationItemCss).toContain('color: var(--cinder-text-muted);');
     expect(navigationItemCss).toContain('color: var(--cinder-text-default);');
     expect(navigationItemCss).toContain('background-color: var(--cinder-surface-hover);');
@@ -128,8 +130,12 @@ describe('scoped theme tokens', () => {
 
     expect(drawerCss).toContain('background-color: var(--cinder-overlay-backdrop);');
     expect(drawerCss).toContain('background: var(--cinder-surface-raised);');
-    expect(drawerCss).toContain('border-inline-start: 1px solid var(--cinder-border);');
-    expect(drawerCss).toContain('border-inline-end: 1px solid var(--cinder-border);');
+    expect(drawerCss).toContain(
+      'border-inline-start: var(--cinder-border-width) solid var(--cinder-border);',
+    );
+    expect(drawerCss).toContain(
+      'border-inline-end: var(--cinder-border-width) solid var(--cinder-border);',
+    );
     // The header and footer rules take the muted border only while the body scrolls (COR-2448 AC4).
     expect(drawerCss).toContain('border-block-end-color: var(--cinder-border-muted);');
     expect(drawerCss).toContain('border-block-start-color: var(--cinder-border-muted);');

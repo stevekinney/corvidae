@@ -108,7 +108,7 @@
     box-sizing: border-box;
     /* Room at the right and left for half the end dot and half the stroke. */
     margin-inline: 0.25rem;
-    border-block-end: 1px solid var(--cinder-border-faint);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-faint);
   }
 
   .cinder-sparkbar[data-cinder-size='sm'] .cinder-sparkbar__plot {

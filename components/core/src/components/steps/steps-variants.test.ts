@@ -270,7 +270,9 @@ describe('Steps checklist variant', () => {
       stepsCss,
       ".cinder-steps[data-cinder-variant='checklist'] .cinder-steps__item:not(:last-child)::after",
     );
-    expect(separator.get('border-block-end')).toBe('1px solid var(--cinder-border-faint)');
+    expect(separator.get('border-block-end')).toBe(
+      'var(--cinder-border-width) solid var(--cinder-border-faint)',
+    );
     expect(separator.get('margin-inline-start')).toBe(
       'calc(var(--cinder-space-4) + var(--_marker-size) + var(--cinder-space-3))',
     );
@@ -299,7 +301,9 @@ describe('Steps checklist variant', () => {
       stepsCss,
       ".cinder-steps[data-cinder-variant='checklist'] [data-cinder-state='upcoming'] .cinder-steps__marker",
     );
-    expect(upcoming.get('box-shadow')).toBe('inset 0 0 0 1px var(--cinder-border-control)');
+    expect(upcoming.get('box-shadow')).toBe(
+      'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control)',
+    );
     const { container } = render(Steps, { steps: checklistSteps, variant: 'checklist' });
     const markers = itemsOf(container).map((item) => item.querySelector('.cinder-steps__marker'));
     expect(

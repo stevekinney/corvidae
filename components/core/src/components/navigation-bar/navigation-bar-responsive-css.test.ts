@@ -96,7 +96,7 @@ describe('NavigationBar responsive CSS', () => {
 
   test('bottom placement owns tab-bar geometry and label visibility without a new component directory', () => {
     expect(navigationBarCss).toMatch(
-      /\.cinder-navigation-bar\[data-cinder-placement='bottom'\][\s\S]*?border-top:\s*1px solid var\(--cinder-border-muted\)/,
+      /\.cinder-navigation-bar\[data-cinder-placement='bottom'\][\s\S]*?border-top:\s*var\(--cinder-border-width\) solid var\(--cinder-border-muted\)/,
     );
     expect(navigationBarCss).toMatch(
       /\.cinder-navigation-bar\[data-cinder-placement='bottom'\][\s\S]*?\.cinder-navigation-item\[data-variant='mobile'\][\s\S]*?flex-direction:\s*column;/,

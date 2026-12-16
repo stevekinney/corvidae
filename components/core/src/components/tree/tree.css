@@ -40,7 +40,7 @@
     min-block-size: var(--cinder-control-height-md);
     padding-block: var(--cinder-space-1, 0.25rem);
     padding-inline: var(--cinder-space-2, 0.5rem);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     background: var(--cinder-control-background);
     color: var(--cinder-text-default);
@@ -89,7 +89,7 @@
     min-block-size: 2rem;
     padding-block: var(--cinder-space-1, 0.25rem);
     padding-inline: var(--cinder-space-2, 0.5rem);
-    border: 1px solid var(--cinder-border-control, currentColor);
+    border: var(--cinder-border-width) solid var(--cinder-border-control, currentColor);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface, transparent);
     color: var(--cinder-text-default, currentColor);
@@ -358,7 +358,7 @@
     min-block-size: var(--cinder-control-height-sm);
     padding-block: var(--cinder-space-1, 0.25rem);
     padding-inline: var(--cinder-space-2, 0.5rem);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     background: var(--cinder-control-background);
     color: var(--cinder-text-default);

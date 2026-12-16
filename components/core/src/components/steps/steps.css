@@ -237,7 +237,7 @@
 
   [data-cinder-state='skipped'] .cinder-steps__marker {
     background: var(--cinder-surface);
-    box-shadow: inset 0 0 0 1px var(--cinder-border-muted);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);
     color: var(--cinder-text-muted);
   }
 
@@ -466,7 +466,7 @@
     content: '';
     position: absolute;
     inset-block-end: 0;
-    border-block-end: 1px solid var(--cinder-border-faint);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-faint);
     margin-inline-start: calc(var(--cinder-space-4) + var(--_marker-size) + var(--cinder-space-3));
     inset-inline: 0;
   }
@@ -521,7 +521,7 @@
   .cinder-steps[data-cinder-variant='checklist']
     [data-cinder-state='upcoming']
     .cinder-steps__marker {
-    box-shadow: inset 0 0 0 1px var(--cinder-border-control);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);
   }
 
   .cinder-steps[data-cinder-variant='checklist'] .cinder-steps__index {

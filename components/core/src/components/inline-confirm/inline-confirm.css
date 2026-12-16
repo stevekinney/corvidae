@@ -20,7 +20,7 @@
       var(--cinder-status-neutral-background) 60%,
       var(--cinder-surface-raised)
     );
-    border-block: 1px solid var(--cinder-status-neutral-border);
+    border-block: var(--cinder-border-width) solid var(--cinder-status-neutral-border);
   }
   /*
    * `flush`: the strip sits inside a bordered container, where its own rule at

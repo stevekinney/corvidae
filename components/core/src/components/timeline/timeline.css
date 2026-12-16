@@ -354,7 +354,7 @@
   /* A run is a status-first row of its own, with its own hairline under it, in a list of its own. */
   .cinder-timeline-item[data-cinder-kind='run'] {
     padding-block: 0;
-    border-block-end: 1px solid var(--cinder-border-faint);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-faint);
   }
 
   .cinder-timeline-item[data-cinder-kind='run']:last-child {
@@ -523,7 +523,7 @@
     align-items: center;
     min-block-size: 2.5rem;
     padding-block: var(--cinder-space-1);
-    border-block-end: 1px solid var(--cinder-border-faint);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-faint);
   }
 
   .cinder-timeline[data-cinder-variant='list']

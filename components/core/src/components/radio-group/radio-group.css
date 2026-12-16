@@ -102,7 +102,7 @@
     margin: 0;
     /* An unselected ring is only its edge, so it is the 3:1 contrast tier, not the quiet control
      edge a text field draws (owner decision, 2026-11-11). */
-    border: 1px solid var(--cinder-border-contrast);
+    border: var(--cinder-border-width) solid var(--cinder-border-contrast);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-control-background);
     cursor: pointer;
@@ -302,7 +302,7 @@
   }
 
   .cinder-radio-group[data-variant='card'] .cinder-radio-row {
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);
     background: var(--cinder-surface-raised);

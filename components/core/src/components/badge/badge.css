@@ -16,7 +16,7 @@
     font-weight: var(--cinder-font-medium);
     line-height: 1.25;
     border-radius: var(--cinder-radius-sm);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     white-space: nowrap;
 
     background: var(--cinder-surface-inset);

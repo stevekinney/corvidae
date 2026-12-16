@@ -20,7 +20,7 @@
     border-radius: var(--cinder-radius-full);
     /* Filled, never outlined (COR-2312): the chip is a tone step on the surface, and the 1px
        transparent edge only keeps the box the same size in every state. */
-    border: 1px solid transparent;
+    border: var(--cinder-border-width) solid transparent;
     white-space: nowrap;
     background: var(--cinder-surface-inset);
     color: var(--cinder-text-default);

@@ -32,7 +32,7 @@
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface);
     /* Same inset-shadow affordance as data-grid's
@@ -69,7 +69,7 @@
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-medium);
     text-align: left;
-    border-block-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-permission-matrix__corner,
@@ -125,13 +125,13 @@
     padding-block: var(--cinder-space-2);
     padding-inline: var(--cinder-space-3);
     white-space: nowrap;
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-permission-matrix__cell {
     padding: 0;
-    border-block-end: 1px solid var(--cinder-border-muted);
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     text-align: center;
     background: var(--cinder-surface);
   }
@@ -215,7 +215,7 @@
     place-items: center;
     color: var(--cinder-text-muted);
     background: var(--cinder-surface-inset);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
 }

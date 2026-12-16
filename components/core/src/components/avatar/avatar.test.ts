@@ -109,7 +109,9 @@ describe('Avatar', () => {
     const placeholderBlock = css.match(/\.cinder-avatar__placeholder\s*\{[^}]*\}/)?.[0] ?? '';
     expect(placeholderBlock).not.toContain('linear-gradient');
     expect(placeholderBlock).not.toContain('background: var(--cinder-surface-inset)');
-    expect(placeholderBlock).not.toContain('border: 1px solid var(--cinder-border-muted)');
+    expect(placeholderBlock).not.toContain(
+      'border: var(--cinder-border-width) solid var(--cinder-border-muted)',
+    );
   });
 
   test('falls back to initials when the image fails to load', async () => {

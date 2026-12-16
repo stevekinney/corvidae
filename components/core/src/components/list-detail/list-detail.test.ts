@@ -1103,7 +1103,7 @@ describe('ListDetail', () => {
       await Bun.file(new URL('./list-detail.css', import.meta.url)).text(),
     );
     expect(css).toMatch(
-      /\.cinder-resizable-panels__handle::before \{[^}]*inset-block: 0;[^}]*inline-size: 0;[^}]*border-inline-start: 1px solid var\(--cinder-border-muted\);/,
+      /\.cinder-resizable-panels__handle::before \{[^}]*inset-block: 0;[^}]*inline-size: 0;[^}]*border-inline-start: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);/,
     );
     expect(css).toMatch(
       /\.cinder-resizable-panels__handle\s+\.cinder-resizable-panels__handle-line \{\s*opacity: 0;/,

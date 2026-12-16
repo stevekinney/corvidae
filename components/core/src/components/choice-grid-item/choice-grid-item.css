@@ -180,10 +180,10 @@
    * ---------------------------------------- */
 
   .cinder-choice-grid-item[data-cinder-size='sm'] {
-    min-block-size: 0;
     /* A floor, not the button's 28px: a compact tile still has to be a comfortable target and its
-       text a readable size, however dense the grid. */
-    block-size: max(var(--cinder-button-height-sm), 2.25rem);
+       text a readable size, however dense the grid. A minimum, so enlarged text grows the tile
+       instead of clipping. */
+    min-block-size: max(var(--cinder-button-height-sm), 2.25rem);
     padding: var(--cinder-button-padding-y-sm) var(--cinder-button-padding-x-sm);
   }
 
@@ -225,7 +225,7 @@
      * the variable on the grid or any ancestor; the default is the height of the content. */
     min-block-size: var(--_cinder-choice-card-min-block-size, 0);
     padding: var(--cinder-space-2-5) var(--cinder-space-3);
-    border-width: 1px;
+    border-width: var(--cinder-border-width);
     border-radius: var(--cinder-radius-md);
     text-align: start;
   }
@@ -284,7 +284,7 @@
     position: absolute;
     inset-block-start: 0;
     inset-inline: var(--cinder-space-2);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     pointer-events: none;
   }
 
@@ -310,7 +310,7 @@
     inline-size: var(--_cinder-choice-card-indicator-size, 1rem);
     block-size: var(--_cinder-choice-card-indicator-size, 1rem);
     margin-block-start: 0.125rem;
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-control-background);
     transition:

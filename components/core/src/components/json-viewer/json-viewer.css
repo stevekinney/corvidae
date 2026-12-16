@@ -125,7 +125,7 @@
     list-style: none;
     margin: 0;
     padding-inline-start: var(--cinder-space-4);
-    border-inline-start: 1px dashed var(--cinder-border-muted);
+    border-inline-start: var(--cinder-border-width) dashed var(--cinder-border-muted);
   }
 
   /* The line after a previewed array's items: how many more the stored array holds. */

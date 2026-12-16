@@ -331,7 +331,7 @@
   /* The one hairline between the required fields and the rest, as the table draws it. */
   .cinder-schema-view__item[data-cinder-group-start] {
     padding-block-start: var(--cinder-space-3);
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-schema-view__name-line {

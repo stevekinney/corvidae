@@ -13,7 +13,7 @@
        "Esc" from "Fsc") on a normal screen. Only the chip inside a Button, which sits beside a
        label of the button's own small size, keeps the smaller type (below). */
     min-width: 1.5rem;
-    height: 1.5rem;
+    min-block-size: 1.5rem;
     padding: 0 var(--cinder-space-1-5);
     font-family: var(--cinder-font-sans);
     font-size: var(--cinder-text-xs);
@@ -23,7 +23,7 @@
     background: var(--cinder-surface-raised);
     border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-sm);
-    box-shadow: inset 0 -1px 0 var(--cinder-border-muted);
+    box-shadow: inset 0 calc(var(--cinder-border-width) * -1) 0 var(--cinder-border-muted);
     vertical-align: middle;
   }
 
@@ -39,14 +39,14 @@
   /* Small differs from medium in the box, not the text: both keep the 12px floor. */
   .cinder-kbd[data-cinder-size='sm'] {
     min-width: 1.25rem;
-    height: 1.25rem;
+    min-block-size: 1.25rem;
     padding: 0 var(--cinder-space-1);
     font-size: var(--cinder-text-xs);
   }
 
   .cinder-kbd[data-cinder-size='md'] {
     min-width: 1.5rem;
-    height: 1.5rem;
+    min-block-size: 1.5rem;
     padding: 0 var(--cinder-space-1-5);
     font-size: var(--cinder-text-xs);
   }
@@ -62,7 +62,7 @@
   .cinder-button .cinder-kbd,
   .cinder-button .cinder-kbd[data-cinder-size] {
     min-width: 1.6em;
-    height: 1.6em;
+    min-block-size: 1.6em;
     padding: 0 0.4em;
     font-family: inherit;
     font-size: var(--cinder-text-2xs);
@@ -79,7 +79,7 @@
   @media (forced-colors: active) {
     .cinder-button .cinder-kbd,
     .cinder-button .cinder-kbd[data-cinder-size] {
-      border: 1px solid currentColor;
+      border: var(--cinder-border-width) solid currentColor;
     }
   }
 

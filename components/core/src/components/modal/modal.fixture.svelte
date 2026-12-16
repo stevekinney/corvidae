@@ -135,7 +135,7 @@
   }
 
   .modal-fixture__trigger {
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface);
     color: var(--cinder-text-default);
@@ -144,7 +144,7 @@
   }
 
   .modal-fixture__action {
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface);
     color: var(--cinder-text-default);

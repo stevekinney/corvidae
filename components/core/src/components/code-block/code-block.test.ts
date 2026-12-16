@@ -789,7 +789,9 @@ describe('CodeBlock — static structure', () => {
     // One surface: the root (and so the bar) takes the code's own fill, the inset well, and its
     // edge token is transparent unless a consumer sets it.
     expect(css).not.toContain('background: var(--cinder-surface-inset);');
-    expect(css).toContain('box-shadow: inset 0 0 0 1px var(--cinder-code-block-edge);');
+    expect(css).toContain(
+      'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-code-block-edge);',
+    );
     expect(css).toContain('background: var(--cinder-code-block-background);');
     expect(css).toContain('background: var(--cinder-code-block-background) !important;');
   });

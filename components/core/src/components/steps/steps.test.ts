@@ -607,7 +607,7 @@ describe('Steps — horizontal layout geometry (CSS contract)', () => {
     );
     expect(skippedMarkerBody).toMatch(/background:\s*var\(--cinder-surface\);/);
     expect(skippedMarkerBody).toMatch(
-      /box-shadow:\s*inset 0 0 0 1px var\(--cinder-border-muted\);/,
+      /box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-muted\);/,
     );
 
     expect(stepsCss).toMatch(
@@ -617,7 +617,7 @@ describe('Steps — horizontal layout geometry (CSS contract)', () => {
 });
 
 // COR-2489: at 320 the checklist's wrapped action row started its quiet "Use Assistant" 13px inside
-// the text edge above it (12px of Button padding and a 1px transparent border).
+// the text edge above it (12px of Button padding and a var(--cinder-border-width) transparent border).
 describe('Steps checklist — a quiet action leading a wrapped row (CSS contract)', () => {
   const narrow = stepsCss.slice(stepsCss.indexOf('@container cinder-steps (max-width: 28rem)'));
 
@@ -655,7 +655,9 @@ describe('Steps checklist — a quiet action leading a wrapped row (CSS contract
     }
     // The Button's own face: a 1px border, transparent on the quiet variants.
     const buttonCss = readFileSync(new URL('../button/button.css', import.meta.url), 'utf8');
-    expect(buttonCss).toContain('border: 1px solid var(--cinder-button-border);');
+    expect(buttonCss).toContain(
+      'border: var(--cinder-border-width) solid var(--cinder-button-border);',
+    );
     expect(buttonCss).toMatch(
       /\.cinder-button\.button-size-small \{[^}]*padding: var\(--cinder-button-padding-y-sm\) var\(--cinder-button-padding-x-sm\);/,
     );

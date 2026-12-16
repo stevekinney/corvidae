@@ -97,7 +97,7 @@
     display: inline-grid;
     place-items: center;
     min-inline-size: 1.75rem;
-    block-size: 1.75rem;
+    min-block-size: 1.75rem;
     padding: 0 var(--cinder-space-1);
     border: 0;
     border-radius: var(--cinder-radius-full);

@@ -65,7 +65,7 @@
     flex-direction: column;
     gap: var(--cinder-space-3);
     padding: var(--cinder-space-4);
-    border-block-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   /* A flush list is the page itself: its header keeps no inline padding and a tighter block step,
@@ -253,7 +253,7 @@
   .cinder-list-detail__rail {
     flex: none;
     inline-size: calc(var(--cinder-button-height-sm) + 2 * var(--cinder-space-2));
-    border-inline-end: 1px solid var(--cinder-border-muted);
+    border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-list-detail[data-cinder-list-collapsed]
@@ -273,7 +273,7 @@
     inline-size: auto;
     block-size: calc(var(--cinder-button-height-sm) + 2 * var(--cinder-space-3-5));
     border-inline-end: 0;
-    border-block-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   @media (forced-colors: active) {
@@ -365,7 +365,7 @@
 
   .cinder-list-detail__back {
     padding: var(--cinder-space-2) var(--cinder-space-3);
-    border-block-end: 1px solid var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   /* One pane at a time: the Back button's arrow starts on the list's own inline inset, the edge the
@@ -459,7 +459,7 @@
   }
 
   .cinder-list-detail__below > .cinder-list-detail__detail {
-    border-block-start: 1px solid var(--cinder-border-muted);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   /* A flush detail (an open conversation) keeps the height it is given when it is the one pane
@@ -491,7 +491,7 @@
     left: 50%;
     inline-size: 0;
     transform: translateX(-50%);
-    border-inline-start: 1px solid var(--cinder-border-muted);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-list-detail__panels

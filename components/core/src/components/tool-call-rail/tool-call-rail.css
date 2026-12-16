@@ -572,7 +572,7 @@
     }
 
     .cinder-tool-call-rail .cinder-timeline-item {
-      border-block-end: 1px solid var(--cinder-border-muted);
+      border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
 
     .cinder-tool-call-rail .cinder-timeline-item:last-child {

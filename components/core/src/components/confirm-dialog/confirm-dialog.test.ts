@@ -226,7 +226,9 @@ describe('ConfirmDialog', () => {
     expect(list).toContain('list-style: none');
     expect(list).not.toMatch(/background|box-shadow|border-radius/u);
     const row = css.match(/\.cinder-confirm-dialog__options > ul > li \{[^}]*\}/u)?.[0] ?? '';
-    expect(row).toContain('border-block-start: 1px solid var(--cinder-border-muted)');
+    expect(row).toContain(
+      'border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted)',
+    );
     expect(row).toContain('overflow-wrap: anywhere');
     // Rows are small text a space-1 apart, so a list of ids does not push the field below the fold.
     expect(row).toContain('font-size: var(--cinder-text-sm)');

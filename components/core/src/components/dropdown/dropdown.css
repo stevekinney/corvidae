@@ -26,7 +26,7 @@
     min-block-size: var(--cinder-button-height-md);
     padding-block: var(--cinder-button-padding-y-md);
     padding-inline: var(--cinder-button-padding-x-md);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-button-radius-md);
     background: var(--cinder-surface);
     color: var(--cinder-text-default);
@@ -154,7 +154,7 @@
     /* The check mark's column (COR-2681): only as wide as the mark, so a checkable item's text
        starts one mark and one row gap past the shared 8px inset. */
     --_cinder-dropdown-check-size: 0.875rem;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
@@ -711,7 +711,7 @@
     margin: 0;
     overflow-y: auto;
     padding-bottom: max(var(--cinder-space-1), env(safe-area-inset-bottom));
-    border-width: 1px 0 0;
+    border-width: var(--cinder-border-width) 0 0;
     border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) 0 0;
     translate: none;
   }

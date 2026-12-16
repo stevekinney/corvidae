@@ -57,7 +57,9 @@ describe('Chip surface and CSS contracts', () => {
   });
 
   test('an unselected chip is filled with no edge (COR-2312)', () => {
-    expect(cssRuleBody('.cinder-chip')).toContain('border: 1px solid transparent');
+    expect(cssRuleBody('.cinder-chip')).toContain(
+      'border: var(--cinder-border-width) solid transparent',
+    );
     expect(cssRuleBody('.cinder-chip')).toContain('background: var(--cinder-surface-inset)');
     const neutral = cssRuleBody(".cinder-chip[data-cinder-variant='neutral']");
     expect(neutral).toContain('background: var(--cinder-status-neutral-background)');

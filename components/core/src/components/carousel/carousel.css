@@ -14,7 +14,7 @@
     scroll-snap-type: x mandatory;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
   }
@@ -143,7 +143,7 @@
     inline-size: 2rem;
     block-size: 2rem;
     padding: 0;
-    border: 1px solid var(--cinder-border-control);
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-surface-raised);
     color: inherit;

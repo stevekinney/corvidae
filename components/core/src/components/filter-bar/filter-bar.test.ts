@@ -483,7 +483,7 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     expect(chip).toContain('var(--cinder-accent-background)');
     expect(chip).not.toContain('order:');
     const base = filterBarCss.match(/\.cinder-filter-bar__chip \{[^}]*\}/)?.[0] ?? '';
-    expect(base).toContain('1px dashed');
+    expect(base).toContain('var(--cinder-border-width) dashed');
   });
 
   test('an applied chip follows the add chips whatever order the facets are listed in (row 53i)', () => {

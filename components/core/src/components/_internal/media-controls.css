@@ -16,7 +16,7 @@
     gap: var(--cinder-space-1);
     padding: var(--cinder-space-1) var(--cinder-space-3);
     /* Transparent at rest; forced-colors mode paints it as ButtonBorder. */
-    border: 1px solid transparent;
+    border: var(--cinder-border-width) solid transparent;
     border-radius: var(--cinder-radius-full, 9999px);
     background-color: var(--cinder-accent-solid);
     color: var(--cinder-accent-contrast);

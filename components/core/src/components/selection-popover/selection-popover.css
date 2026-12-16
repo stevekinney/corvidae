@@ -100,7 +100,7 @@
     gap: var(--cinder-space-2);
     width: 17.5rem;
     padding: var(--cinder-space-2);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
     box-shadow: var(--cinder-shadow-lg);
@@ -112,7 +112,7 @@
     align-items: center;
     gap: var(--cinder-space-1);
     padding: var(--cinder-space-1);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
     box-shadow: var(--cinder-shadow-lg);
@@ -122,7 +122,7 @@
     width: 100%;
     min-height: 3.75rem;
     padding: var(--cinder-space-2);
-    border: 1px solid var(--cinder-control-border);
+    border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
     background: var(--cinder-control-background);
     color: var(--cinder-text-default);

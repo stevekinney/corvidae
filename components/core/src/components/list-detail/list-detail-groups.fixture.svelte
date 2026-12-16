@@ -60,7 +60,7 @@
 <style>
   .list-detail-groups-fixture-frame {
     block-size: 22rem;
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
   }

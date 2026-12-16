@@ -130,7 +130,7 @@ describe('AppBar (COR-2321)', () => {
     expect(bar.get('--_cinder-app-bar-mix')).toBe('82%');
     expect(bar.get('--_cinder-app-bar-blur')).toBe('16px');
     expect(bar.get('border')).toBe('0');
-    expect(stylesheet).not.toMatch(/border-block-end:\s*1px solid var/);
+    expect(stylesheet).not.toMatch(/border-block-end:\s*var\(--cinder-border-width\) solid var/);
     expect(stylesheet).toMatch(
       /@supports \(backdrop-filter: blur\(1px\)\) \{\s*\.cinder-app-bar \{[^}]*color-mix\(\s*in oklch,\s*var\(--cinder-surface-canvas\) var\(--_cinder-app-bar-mix\),\s*transparent\s*\);\s*backdrop-filter: blur\(var\(--_cinder-app-bar-blur\)\);/,
     );

@@ -126,7 +126,7 @@
     line-height: 1;
     color: var(--cinder-text-muted);
     background: var(--cinder-surface-inset);
-    border: 1px solid var(--cinder-border-muted);
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-sm);
   }
 }

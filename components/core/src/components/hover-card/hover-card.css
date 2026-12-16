@@ -11,7 +11,7 @@
     /* --cinder-space-4 (1rem) gives a card-like inset — one step above popover's
        --cinder-space-3 (0.75rem) to reflect the richer preview-card surface. */
     padding: var(--cinder-space-4);
-    border: 1px solid var(--cinder-border);
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
@@ -56,8 +56,8 @@
     width: 0.625rem;
     height: 0.625rem;
     background: inherit;
-    border-inline-start: 1px solid var(--cinder-border);
-    border-block-start: 1px solid var(--cinder-border);
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border);
   }
 
   /* The arrow is a square rotated onto its corner (a "diamond") with a

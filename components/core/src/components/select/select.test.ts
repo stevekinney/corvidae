@@ -693,7 +693,7 @@ describe('Select — ghost variant', () => {
   });
 
   // COR-2489: on Home's Start a chat the quiet Select's text started 11px inside the field edge (its
-  // 10px inline padding and a 1px transparent border), out of line with the text above it.
+  // 10px inline padding and a var(--cinder-border-width) transparent border), out of line with the text above it.
   test('a ghost select that leads its row has a zero text inset: the pull-back is its padding and border', () => {
     const styles = readSelectStyles();
     const rest = styles.slice(styles.indexOf('.cinder-select.select-variant-ghost {'));
@@ -703,7 +703,7 @@ describe('Select — ghost variant', () => {
     // Every select is drawn inside a 1px border, transparent on the ghost.
     const base = styles.slice(styles.indexOf('.cinder-select {'));
     expect(base.slice(0, base.indexOf('}'))).toContain(
-      'border: 1px solid var(--cinder-control-border)',
+      'border: var(--cinder-border-width) solid var(--cinder-control-border)',
     );
 
     const flush =
