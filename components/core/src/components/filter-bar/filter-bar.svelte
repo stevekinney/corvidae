@@ -703,7 +703,10 @@
             </div>
           {:else}
             {@const facet = item}
-            {@const summary = facetSummary(facet)}
+            {@const summary =
+              facet.type === 'custom' && facet.summary !== undefined
+                ? facet.summary
+                : facetSummary(facet)}
             {@const open = menuSection === facet.key}
             {@const applied = appliedFilterFor(facet.key)}
             <div class="cinder-filter-bar__menu-heading">
