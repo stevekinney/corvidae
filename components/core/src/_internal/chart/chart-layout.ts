@@ -11,7 +11,7 @@ const CHART_AXIS_TITLE_GAP = 12;
  * their plots at the same edge unless a longer last tick label ("Month 3" against "Mar") pushes one
  * in, so the floor is sized for a typical short label and only a genuinely wider one grows it.
  */
-export const CHART_END_GUTTER = 40;
+const CHART_END_GUTTER = 40;
 /** Space left under an x-axis title: the title already sits clear of the ticks above it. */
 const CHART_AXIS_TITLE_BOTTOM_PADDING = 4;
 export const HORIZONTAL_CATEGORY_LABEL_GAP = 8;

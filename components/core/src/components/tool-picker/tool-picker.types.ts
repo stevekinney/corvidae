@@ -26,7 +26,7 @@ export type ToolPickerItem = {
    * How the `meta` word reads. `'danger'` draws it in the danger colour at a heavier weight, so the
    * one risk that needs care does not look like the rest. Anything else draws it plain.
    */
-  metaTone?: 'danger';
+  metaTone?: 'danger' | undefined;
   /**
    * Text in the trailing column at the row's edge, such as the level the tool starts at ("Never
    * (default)"). It is read-only: changing it happens wherever the chosen tools are listed.
