@@ -337,6 +337,9 @@
    * line and the button its height. A single word too long for the room breaks inside itself.
    * The icons and the shortcut hint keep their room (`flex-shrink: 0`). Content passed as
    * children is laid out by the caller and is not wrapped, so the cap is not applied to it.
+   * This reverses COR-2339, which kept the label on one line and cut it with an ellipsis: Loupe's
+   * UI-002 probe found labels cut short at 200% text, and WCAG 1.4.4 needs the whole action
+   * readable there, so the owner chose wrapping over a truncated label.
    * ---------------------------------------- */
 
   .cinder-button:has(> .cinder-button__label) {
