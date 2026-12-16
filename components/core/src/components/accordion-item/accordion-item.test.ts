@@ -507,4 +507,13 @@ describe('AccordionItem focus treatment inside the accordion clip', () => {
     expect(block).toContain('outline-offset: calc(var(--cinder-ring-width) * -1)');
     expect(block).toContain('box-shadow: inset');
   });
+
+  // Loupe audit round three: a caller compacting the public padding variables got a 36px header on
+  // a phone, under the 44px touch target.
+  test('a touch screen keeps a full-height header row however tightly the caller compacts it', async () => {
+    const css = await Bun.file(new URL('./accordion-item.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(any-pointer: coarse\) \{\s*\.cinder-accordion-item__trigger \{\s*min-block-size: var\(--cinder-touch-target-min\);/,
+    );
+  });
 });

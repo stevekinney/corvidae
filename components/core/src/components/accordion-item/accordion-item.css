@@ -61,6 +61,15 @@
     }
   }
 
+  /* However tightly a caller compacts the padding and type (the public trigger variables), a touch
+   * screen keeps a full 44px header row: the whole row is the target, and a dense inspector
+   * measured 36px. */
+  @media (any-pointer: coarse) {
+    .cinder-accordion-item__trigger {
+      min-block-size: var(--cinder-touch-target-min);
+    }
+  }
+
   /* Sticky-hover suppression on touch. */
   @media (hover: hover) {
     .cinder-accordion-item__trigger:hover:not(:disabled) {
