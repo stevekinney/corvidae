@@ -17,9 +17,9 @@
     },
     {
       "id": "compact-hidden-label",
-      "title": "Compact field with hidden label",
-      "description": "Keep the accessible name from label while visually hiding it for compact auth/token layouts.",
-      "code": "<script lang=\"ts\">\n  import { Input } from '@lostgradient/cinder';\n\n  let token = $state('');\n</script>\n\n<Input\n  id=\"demo-token\"\n  bind:value={token}\n  label=\"Demo token\"\n  labelVisible={false}\n  autocomplete=\"off\"\n  placeholder=\"Enter demo token\"\n/>\n"
+      "title": "Placeholder as a hint beside a visible label",
+      "description": "A placeholder shows an example value only; the visible label names the field, so it still has a name once someone has typed into it.",
+      "code": "<script lang=\"ts\">\n  import { Input } from '@lostgradient/cinder';\n\n  let token = $state('');\n</script>\n\n<Input\n  id=\"demo-token\"\n  bind:value={token}\n  label=\"Demo token\"\n  autocomplete=\"off\"\n  placeholder=\"demo_1234abcd\"\n/>\n"
     },
     {
       "id": "newsletter-signup",
@@ -48,7 +48,7 @@
     {
       "id": "editable-title",
       "title": "Editable title",
-      "description": "variant=\"bare\" is text that looks like a 600-weight title and is edited in place: no border at rest, a hover tint, and the control fill under the focus ring.",
+      "description": "variant=\"bare\" is text that looks like a 600-weight title and is edited in place: a quiet underline at rest so it reads as a field, a hover tint, and the control fill under the focus ring.",
       "code": "<script lang=\"ts\">\n  import { Input } from '@lostgradient/cinder';\n\n  let name = $state('Spring menu launch');\n</script>\n\n<Input\n  id=\"project-title\"\n  bind:value={name}\n  label=\"Project title\"\n  labelVisible={false}\n  variant=\"bare\"\n/>\n"
     }
   ]

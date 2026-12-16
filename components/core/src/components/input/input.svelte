@@ -53,6 +53,26 @@
     }
   });
 
+  // A field with only a placeholder loses its name once typed into, so the dev build says so
+  // when a placeholder is the only thing naming it: no label, no wrapping FormField, no
+  // aria-label, no aria-labelledby. A field without a placeholder is left alone, because a
+  // SettingRow or a surrounding fieldset may name it from outside.
+  const isNamedByPlaceholderOnly = $derived(
+    !!rest.placeholder &&
+      !label &&
+      !context &&
+      !(rest['aria-label'] as string | undefined) &&
+      !(rest['aria-labelledby'] as string | undefined),
+  );
+
+  $effect(() => {
+    if (isNamedByPlaceholderOnly) {
+      devWarn(
+        `[cinder/Input] id="${id}" has a placeholder but no accessible name. Provide a label, aria-label, aria-labelledby, or wrap it in a FormField; a placeholder is not a name.`,
+      );
+    }
+  });
+
   const field = $derived(
     resolveFieldControl({
       id,
