@@ -57,8 +57,7 @@
     flex-shrink: 0;
     /* A hairline ring drawn over the colour, so a white swatch on a light page, or a near-black one
        on a dark page, still has an edge whatever colour the consumer supplies. */
-    box-shadow: inset 0 0 0 var(--cinder-border-width)
-      color-mix(in oklch, var(--cinder-text-default), transparent 80%);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   /* On a touch screen the painted swatch keeps its size and the hit area grows to 44px, which

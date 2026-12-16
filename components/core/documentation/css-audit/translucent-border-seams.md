@@ -126,6 +126,9 @@ Seventeen sites (eighteen declarations: the ColorField hatch has two stops) are 
 | `entry-frame` busy dot (Chat) | `border.contrast` | 8 × 8px |
 | `attempts-indicator` filled segment, through `--_cinder-attempts-indicator-fill` | `border.contrast` | a 6px tall segment, one per allowed attempt, over the row or the dialog surface (the empty ones are `surface.inset`) |
 | `connection-indicator` reconnecting dot, through `--_cinder-connection-indicator-dot-color` | `border.contrast` | 8 × 8px, still, beside the word "Reconnecting"; the same neutral dot a `status-dot` draws, over the page surface |
+| `slider track` | `border.control` | the full unfilled track, a few pixels thick, with the thumb and the filled range drawn over it; the control's own resting boundary, so it reads like a field edge rather than an indicator |
+| `carousel inactive dot` | `border.control` | the inactive page dot, a circle of `--_cinder-carousel-dot-size`, beside the active one that is drawn in the accent |
+| `map-legend cluster dot` | `border.control` | 0.375rem circle inside a swatch that already has its own border, so the dot is decoration of a labelled row, never the only cue |
 | `inspector-row` switch off track | `border.contrast` | the full 32 × 18px track; it read the control tier through `--cinder-control-border` until the control edge went quiet (2026-11-11) |
 
 The Spinner track was on `border.control` for a few hours on 2026-11-12 and measured 2.88:1 against the dark page surface (white at 32% over `oklch(18.5% 0.012 265)`), so it moved to `border.contrast`: 4.03:1 in the dark theme (the opaque `oklch(56% 0.05 248)` over the same surface) and 3.18:1 in the light theme (20% ink at 48% over `oklch(97.6% 0.007 272)`), computed from the token values.

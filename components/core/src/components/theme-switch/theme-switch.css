@@ -99,7 +99,7 @@
   .cinder-theme-switch[data-cinder-value='system'] .cinder-theme-switch__thumb {
     box-shadow:
       0 1px 2px var(--cinder-theme-switch-thumb-shadow-color),
-      inset 0 0 0 1px var(--cinder-border-contrast);
+      inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   /* ----------------------------------------

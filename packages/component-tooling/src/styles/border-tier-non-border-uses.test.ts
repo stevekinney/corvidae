@@ -228,15 +228,6 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       category: 'area',
       audit: 'spinner',
     },
-    {
-      // Under reduced motion the still indicator takes the track colour, undimmed, so the ring
-      // keeps the track's measured contrast (a media query and an explicit attribute).
-      declaration:
-        '--cinder-spinner-indicator: var(--cinder-spinner-track, var(--cinder-border-contrast));',
-      category: 'area',
-      audit: 'spinner',
-      occurrences: 2,
-    },
   ],
   'components/core/src/components/chip/chip.css': [
     { declaration: 'var(--cinder-border-strong) 65%', category: 'mix' },
@@ -244,6 +235,20 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/core/src/components/color-field/color-field.css': [
     { declaration: 'var(--cinder-border) 45%,', category: 'area', audit: 'color-field' },
     { declaration: 'var(--cinder-border) 55%,', category: 'area', audit: 'color-field' },
+    // The ring drawn over the swatch colour, one border-width wide.
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
+  ],
+  'components/core/src/components/color-swatch-picker/color-swatch-picker.css': [
+    // The ring drawn over each swatch colour, one border-width wide.
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
   ],
   'components/core/src/components/data-grid/data-grid.css': [
     {
@@ -301,10 +306,41 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/core/src/components/feed-boundary/feed-boundary.css': [
-    { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
+    // The rule's colour is carried in a custom property that a tone can override; the painted
+    // line is one border-width tall.
+    { declaration: '--_cinder-feed-boundary-rule: var(--cinder-border);', category: 'hairline' },
+  ],
+  'components/core/src/components/map-legend/map-legend.css': [
+    {
+      declaration: 'background: var(--cinder-border-control);',
+      category: 'area',
+      audit: 'map-legend cluster dot',
+    },
+  ],
+  'components/core/src/components/qr-code/qr-code.css': [
+    // The tile's outer edge: a ring one border-width wide outside the box.
+    {
+      declaration: 'box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);',
+      category: 'hairline',
+    },
+  ],
+  'components/core/src/components/theme-switch/theme-switch.css': [
+    // The selected system thumb's inner ring, one border-width wide.
+    {
+      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
+  ],
+  'components/core/src/components/carousel/carousel.css': [
+    {
+      declaration: 'background: var(--cinder-border-control);',
+      category: 'area',
+      audit: 'carousel inactive dot',
+    },
   ],
   'components/core/src/components/feed-event/feed-event.css': [
-    { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
+    // The rail joining one event's dot to the next: one border-width wide.
+    { declaration: 'background: var(--cinder-border);', category: 'hairline' },
     {
       declaration: 'background: var(--cinder-border-contrast);',
       category: 'area',
@@ -345,6 +381,8 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/core/src/components/resizable-panels/resizable-panels.css': [
+    // The divider line the whole length of the handle, one border-width thick.
+    { declaration: 'background: var(--cinder-border);', category: 'hairline' },
     {
       declaration: 'color: var(--cinder-border-contrast);',
       category: 'area',
@@ -388,6 +426,11 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/core/src/components/slider/slider.css': [
+    {
+      declaration: 'background: var(--cinder-border-control);',
+      category: 'area',
+      audit: 'slider track',
+    },
     {
       declaration: 'background: var(--cinder-border-contrast, currentColor);',
       category: 'area',

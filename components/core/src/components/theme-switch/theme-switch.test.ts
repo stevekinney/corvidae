@@ -255,7 +255,7 @@ describe('ThemeSwitch — quiet sky and night track', () => {
 
   test('the chosen System thumb draws a contrast ring so it reads against the track in dark', () => {
     expect(themeSwitchCss).toMatch(
-      /\.cinder-theme-switch\[data-cinder-value='system'\] \.cinder-theme-switch__thumb \{[^}]*inset 0 0 0 1px var\(--cinder-border-contrast\)/,
+      /\.cinder-theme-switch\[data-cinder-value='system'\] \.cinder-theme-switch__thumb \{[^}]*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-contrast\)/,
     );
   });
 

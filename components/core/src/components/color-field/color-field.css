@@ -59,8 +59,7 @@
     background-color: var(--cinder-color-field-swatch, transparent);
     /* A hairline ring drawn over the colour, so a white swatch on a light field, or a near-black
        one on a dark field, still has an edge whatever value the field holds. */
-    box-shadow: inset 0 0 0 var(--cinder-border-width)
-      color-mix(in oklch, var(--cinder-text-default), transparent 80%);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
     pointer-events: none;
   }
 
