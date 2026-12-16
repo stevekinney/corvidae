@@ -1,8 +1,8 @@
 /**
  * COR-2339: a long label never widens a Button past its container. The button caps at the
- * container's inline size, the label truncates with an ellipsis, and the full words stay the
+ * container's inline size, the label wraps onto a second line, and the full words stay the
  * accessible name. happy-dom has no layout engine, so the "no horizontal overflow" half pins the
- * CSS that produces it (the cap, the shrinkable label box and the ellipsis) and the narrow
+ * CSS that produces it (the cap and the wrapping, with no clipping or ellipsis) and the narrow
  * container half checks the rendered structure and name.
  */
 import { setupHappyDom } from '@lostgradient/testing';
@@ -23,19 +23,24 @@ const css = readFileSync(new URL('./button.css', import.meta.url), 'utf8');
 const LONG_LABEL = 'Schedule the weekly review for every Friday afternoon at four';
 
 describe('a long Button label is bounded by its container', () => {
-  test('the button caps at its container and its label truncates with an ellipsis', () => {
-    expect(declarationsFor(css, '.cinder-button').get('white-space')).toBe('nowrap');
-    // A button holding a label caps at its container and may shrink below its words inside a
-    // flex or grid row.
-    const bounded = declarationsFor(css, '.cinder-button:has(> .cinder-button__label)');
-    expect(bounded.get('max-inline-size')).toBe('100%');
-    expect(bounded.get('min-inline-size')).toBe('0');
+  test('the button caps at its container and its words wrap instead of being clipped', () => {
+    // Every button, whether its words come from `label` or from children, wraps and stays inside
+    // its container; a second line grows the button rather than cutting the label.
+    const root = declarationsFor(css, '.cinder-button');
+    expect(root.get('white-space')).toBe('normal');
+    expect(root.get('overflow-wrap')).toBe('break-word');
+    expect(root.get('max-inline-size')).toBe('100%');
 
     const label = declarationsFor(css, '.cinder-button__label');
-    expect(label.get('min-inline-size')).toBe('0');
-    expect(label.get('overflow')).toBe('hidden');
-    expect(label.get('text-overflow')).toBe('ellipsis');
-    expect(label.get('white-space')).toBe('nowrap');
+    expect(label.has('overflow')).toBe(false);
+    expect(label.has('text-overflow')).toBe(false);
+    expect(label.has('white-space')).toBe(false);
+  });
+
+  test('a loading button keeps its words on one line inside the pinned width', () => {
+    expect(declarationsFor(css, '.cinder-button[data-cinder-loading]').get('white-space')).toBe(
+      'nowrap',
+    );
   });
 
   test('the icons and the shortcut hint keep their room while the label gives it up', () => {
