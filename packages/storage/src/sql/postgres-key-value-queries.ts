@@ -191,6 +191,14 @@ export type PostgresKeyValueQueries = {
   /** One-statement condition read for `conditionalBatch`: `key = ANY($1)`. */
   readonly selectValuesByKeys: string;
   /**
+   * The table lock a `conditionalBatch` transaction takes before anything else. `SHARE UPDATE
+   * EXCLUSIVE` conflicts only with itself (and maintenance such as `VACUUM`), so compare-and-swap
+   * transactions on one table queue instead of aborting each other, while plain reads and writes
+   * proceed. It must be the transaction's first statement: a `SERIALIZABLE` snapshot is taken at
+   * the first query, and `LOCK TABLE` does not take one, so the snapshot is read after the wait.
+   */
+  readonly lockTableForConditionalBatch: string;
+  /**
    * One-statement multi-row upsert for `batch`: `unnest($1::text[], $2::bytea[])`, every row
    * stamped with the one write time `$3`.
    */
@@ -259,6 +267,7 @@ export function buildPostgresKeyValueQueries(tableReference: string): PostgresKe
       return { parameters, sql: `DELETE FROM ${tableReference} WHERE ${condition}` };
     },
     selectValuesByKeys: `SELECT key, value FROM ${tableReference} WHERE key = ANY($1)`,
+    lockTableForConditionalBatch: `LOCK TABLE ${tableReference} IN SHARE UPDATE EXCLUSIVE MODE`,
     upsertValuesByKeys: `INSERT INTO ${tableReference} (key, value, updated_at) SELECT entry.key, entry.value, $3::bigint FROM unnest($1::text[], $2::bytea[]) AS entry(key, value) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at`,
     deleteValuesByKeys: `DELETE FROM ${tableReference} WHERE key = ANY($1)`,
     keyValueRangeSelect(prefix, options = {}) {

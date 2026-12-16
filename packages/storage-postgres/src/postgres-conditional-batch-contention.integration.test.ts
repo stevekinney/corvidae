@@ -54,6 +54,52 @@ describe.skipIf(database === null)('PostgresStorage conditionalBatch contention 
     }
   });
 
+  it('never aborts writers whose keys are disjoint (COR-3197)', async () => {
+    // Each writer reads and writes only its own keys, as concurrent runs' checkpoints do, yet
+    // under SERIALIZABLE alone Postgres aborts them with 40001: predicate locks are taken on
+    // index pages, and one page holds every key of a small table. Every abort is a retry, so a
+    // burst of disjoint writers could exhaust a writer's attempts (COR-3197). Taking the table's
+    // compare-and-swap lock first queues them instead, so no attempt needs a retry.
+    let retries = 0;
+    const storages = Array.from(
+      { length: WRITERS },
+      () =>
+        new PostgresStorage({
+          url: live().url,
+          table: 'weft_disjoint_kv',
+          serializationRetry: {
+            delay: async () => {
+              retries += 1;
+            },
+          },
+        }),
+    );
+    try {
+      await Promise.all(
+        storages.map(async (storage, index) => {
+          for (let round = 0; round < ROUNDS * 10; round += 1) {
+            const committed = await storage.conditionalBatch(
+              [
+                {
+                  key: `own:${index}`,
+                  expectedValue: round === 0 ? null : new Uint8Array([round]),
+                },
+              ],
+              [
+                { type: 'put', key: `own:${index}`, value: new Uint8Array([round + 1]) },
+                { type: 'put', key: `event:${index}:${round}`, value: new Uint8Array([1]) },
+              ],
+            );
+            expect(committed).toBe(true);
+          }
+        }),
+      );
+      expect(retries).toBe(0);
+    } finally {
+      await Promise.all(storages.map((storage) => storage[Symbol.asyncDispose]()));
+    }
+  });
+
   it('fails the condition of the losers when writers race to create one key', async () => {
     const storages = Array.from(
       { length: WRITERS },

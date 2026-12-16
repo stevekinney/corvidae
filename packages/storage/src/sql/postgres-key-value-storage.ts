@@ -384,7 +384,11 @@ export class PostgresKeyValueStorage implements Storage {
     // nonexistent row — two concurrent absent-checks would both pass. Under
     // SERIALIZABLE the conflicting transaction is aborted (40001, or 40P01 when
     // it deadlocks), so exactly one writer wins. Retry the whole transaction
-    // (re-reading every condition) on a retryable abort, waiting a jittered,
+    // (re-reading every condition) on a retryable abort. Each transaction first takes
+    // the table's compare-and-swap lock (see `lockTableForConditionalBatch`): SSI
+    // tracks reads by index page, so without it unrelated keys on one page abort
+    // each other and a burst of writers can exhaust a caller's attempts (COR-3197).
+    // The retry waits a jittered,
     // exponentially growing delay between attempts and bounded by the cap.
     let lastError: unknown;
     for (let attempt = 0; attempt < MAX_SERIALIZATION_RETRIES; attempt += 1) {
@@ -392,6 +396,8 @@ export class PostgresKeyValueStorage implements Storage {
         return await this.#withTransaction(
           PG_BEGIN_SERIALIZABLE,
           async (client) => {
+            // First statement of the transaction, so the snapshot is taken after the wait.
+            await client.query(this.#queries.lockTableForConditionalBatch);
             if (!(await conditionsHold(client, this.#queries, checkedConditions))) {
               return false;
             }
