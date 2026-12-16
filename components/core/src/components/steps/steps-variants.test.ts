@@ -468,3 +468,14 @@ test('the unknown ring matches the pending ring size and uses a static currentCo
     animation: 'cinder-steps-spin var(--cinder-duration-spin) linear infinite',
   });
 });
+
+describe('Steps horizontal width', () => {
+  test('a wide stepper stops growing each step, and the stacked layout lifts the cap', () => {
+    expect(stepsCss).toMatch(
+      /\.cinder-steps\[data-cinder-orientation='horizontal'\] \.cinder-steps__item\s*\{[^}]*max-inline-size:\s*14rem;/,
+    );
+    expect(stepsCss).toMatch(
+      /@container cinder-steps \(max-width: 32rem\)\s*\{[\s\S]*?\.cinder-steps__item\s*\{\s*flex:\s*none;\s*max-inline-size:\s*none;/,
+    );
+  });
+});

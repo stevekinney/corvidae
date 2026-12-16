@@ -61,6 +61,10 @@
 
   .cinder-steps[data-cinder-orientation='horizontal'] .cinder-steps__item {
     flex: 1 1 0;
+    /* A step stops growing at 14rem, so a stepper in a wide container keeps its markers near their
+       labels instead of spreading to the container's edges; the steps stay equal, so the connectors
+       still run centre to centre. */
+    max-inline-size: 14rem;
     /* Equal-width columns even when labels differ in length, so every marker
      sits at the horizontal center of its share of the track. */
     min-width: 0;
@@ -257,7 +261,8 @@
  * Check icon and step index number
  * ---------------------------------------- */
 
-  .cinder-steps__check {
+  .cinder-steps__check,
+  .cinder-steps__skip-mark {
     width: 0.875rem;
     height: 0.875rem;
   }
@@ -690,6 +695,7 @@
 
     .cinder-steps[data-cinder-orientation='horizontal'] .cinder-steps__item {
       flex: none;
+      max-inline-size: none;
       /* Re-establish the grid the wide layout replaced with a centered flex
        column. Narrow steps read like the vertical orientation: marker in
        column 1, body in column 2, connector running down column 1. */

@@ -151,7 +151,9 @@ describe('Steps', () => {
 
     const skipped = items[1];
     expect(skipped?.querySelector('.cinder-steps__check')).toBeNull();
-    expect(skipped?.querySelector('.cinder-steps__index')?.textContent).toBe('2');
+    // A dash marks it, so it is not mistaken for a pending step's number.
+    expect(skipped?.querySelector('.cinder-steps__index')).toBeNull();
+    expect(skipped?.querySelector('.cinder-steps__skip-mark')).not.toBeNull();
     expect(skipped?.textContent).not.toContain('Completed');
     expect(skipped?.textContent).toMatch(/Skipped\s+Optional profile/);
   });
