@@ -1,0 +1,64 @@
+{
+  "issue": "COR-2087",
+  "branch": "cor-2087",
+  "checkedAt": "03eb4288509d371473171d13b1e2f01f28ebcde1",
+  "briefVersion": "c99c751456e0",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-2087 AC1",
+      "status": "not-met",
+      "evidence": "No move made; blocked on the examples and fixture cycle decision."
+    },
+    {
+      "id": "COR-2087 AC2",
+      "status": "not-met",
+      "evidence": "Not run; no change."
+    },
+    {
+      "id": "COR-2087 AC3",
+      "status": "not-met",
+      "evidence": "Not run; no change."
+    },
+    {
+      "id": "COR-2087 AC4",
+      "status": "not-met",
+      "evidence": "Not run; no change."
+    },
+    {
+      "id": "COR-2087 AC5",
+      "status": "not-met",
+      "evidence": "Not run; no change."
+    },
+    {
+      "id": "COR-2087 AC6",
+      "status": "not-met",
+      "evidence": "Not run; no change."
+    },
+    {
+      "id": "COR-2087 AC7",
+      "status": "not-met",
+      "evidence": "Not run; no change."
+    },
+    {
+      "id": "COR-2087 AC8",
+      "status": "not-met",
+      "evidence": "Not run; no change."
+    },
+    {
+      "id": "COR-2087 AC9",
+      "status": "needs-decision",
+      "evidence": "derive-families does not model @lostgradient/cinder imports from examples and tests, so its map hides the cycle."
+    },
+    {
+      "id": "COR-2087 AC10",
+      "status": "not-met",
+      "evidence": "Not run; no change."
+    },
+    {
+      "id": "COR-2087 AC11",
+      "status": "not-met",
+      "evidence": "Not run; no change."
+    }
+  ]
+}
