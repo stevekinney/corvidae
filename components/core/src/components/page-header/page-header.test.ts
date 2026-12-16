@@ -165,11 +165,24 @@ describe('PageHeader', () => {
     ).toBe('true');
   });
 
-  test('clamps the title to two lines by default, and to one line that lets an inline status drop under it with titleLines 1 (COR-2438)', () => {
+  test('wraps the title in full by default, clamps it to two lines with titleLines 2, and to one line that lets an inline status drop under it with titleLines 1 (COR-2438)', () => {
     const plain = render(PageHeader, { props: { title: 'Runs' } });
     expect(
       plain.container.querySelector('.cinder-page-header')?.hasAttribute('data-cinder-title-lines'),
     ).toBe(false);
+    const baseTitle = stylesheet.match(/\.cinder-page-header__title\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(baseTitle).not.toContain('line-clamp');
+    expect(baseTitle).not.toContain('overflow: hidden');
+    cleanup();
+    const double = render(PageHeader, { props: { title: 'Runs', titleLines: 2 } });
+    expect(
+      double.container
+        .querySelector('.cinder-page-header')
+        ?.getAttribute('data-cinder-title-lines'),
+    ).toBe('2');
+    expect(stylesheet).toMatch(
+      /\.cinder-page-header\[data-cinder-title-lines='2'\] \.cinder-page-header__title\s*\{[^}]*line-clamp: 2;/,
+    );
     cleanup();
     const single = render(PageHeader, { props: { title: 'Runs', titleLines: 1 } });
     expect(
@@ -299,12 +312,9 @@ describe('PageHeader', () => {
     expect(primary?.classList.contains('button-size-extra-small')).toBe(true);
   });
 
-  test('a breadcrumb trail never sits flush on the title, and a touch title is not clamped', () => {
+  test('a breadcrumb trail never sits flush on the title', () => {
     expect(stylesheet).toMatch(
       /\.cinder-page-header__breadcrumbs \{[^}]*padding: var\(--cinder-space-3\) 0 var\(--cinder-space-2\);/,
-    );
-    expect(stylesheet).toMatch(
-      /@media \(hover: none\) \{\s*\.cinder-page-header:not\(\[data-cinder-title-lines='1'\]\) \.cinder-page-header__title \{[^}]*line-clamp: none;/,
     );
     expect(stylesheet).toMatch(
       /@container cinder-page-header \(width < 32rem\) \{\s*\.cinder-page-header__art \{\s*display: none;/,

@@ -58,7 +58,7 @@
     narrowActions = 'own-row',
     narrowTitle = 'visible',
     titleText,
-    titleLines = 2,
+    titleLines,
     class: className,
     ...rest
   }: PageHeaderProps = $props();
@@ -102,7 +102,7 @@
   const hasActionsNote = $derived(hasActions && actionsNote !== undefined && actionsNote !== '');
   const resolvedActionsNoteId = $derived(actionsNoteId ?? `${headerId}-actions-note`);
 
-  // The title keeps two lines and then ends in an ellipsis. Only a title that is actually cut
+  // A title clamped with `titleLines` ends in an ellipsis. Only a title that is actually cut
   // off gets the Cinder tooltip with all of it, and a stop of its own so the keyboard reaches it:
   // a native `title` attribute is neither, and would repeat every short title on hover.
   const fullTitle = $derived(typeof title === 'string' ? `${title}${titleSoft ?? ''}` : titleText);
@@ -348,7 +348,7 @@
   data-cinder-divider={divider ? 'true' : undefined}
   data-cinder-regular-actions={!useCompactActions && !hero ? '' : undefined}
   data-cinder-narrow-actions={narrowActions === 'beside-status' ? 'beside-status' : undefined}
-  data-cinder-title-lines={titleLines === 1 ? '1' : undefined}
+  data-cinder-title-lines={titleLines === 1 ? '1' : titleLines === 2 ? '2' : undefined}
   data-cinder-narrow-title={narrowTitle === 'visually-hidden' ? 'visually-hidden' : undefined}
   data-cinder-variant={resolvedVariant === 'default' ? undefined : resolvedVariant}
   data-cinder-tone={hero ? resolvedTone : undefined}

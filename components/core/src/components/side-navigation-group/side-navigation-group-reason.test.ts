@@ -91,6 +91,22 @@ describe('SideNavigation.Group disabledReason', () => {
     expect(reason.hidden).toBe(true);
   });
 
+  test('a group trigger in a collapsed rail reports collapsed, since its list is hidden there', () => {
+    const rail = render(RailHarness);
+    expect(
+      rail.container
+        .querySelector('.cinder-side-navigation-group__trigger')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('false');
+    rail.unmount();
+    const open = render(RailHarness, { props: { collapsed: false } });
+    expect(
+      open.container
+        .querySelector('.cinder-side-navigation-group__trigger')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
+
   test('in a collapsed rail the group reason stays for its rows and is marked collapsed', () => {
     const { container } = render(RailHarness);
     const reason = container.querySelector<HTMLElement>('.cinder-side-navigation-group__reason')!;

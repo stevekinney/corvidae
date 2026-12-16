@@ -127,6 +127,13 @@ describe('Hero', () => {
     expect(section.id).toBe('top');
   });
 
+  test('the glow fades out before it reaches the hero edge, so it never shows as a tinted rectangle', async () => {
+    const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-hero__glow \{[^}]*mask-image: linear-gradient\(to bottom, transparent, canvas 35%, canvas 65%, transparent\)/,
+    );
+  });
+
   test('a badge inside the announcement pill is fully rounded like the pill', async () => {
     const css = await Bun.file(new URL('./hero.css', import.meta.url)).text();
     expect(css).toMatch(

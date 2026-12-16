@@ -9,15 +9,25 @@
     Button,
     NavigationItem,
     Sidebar,
+    SIDEBAR_MOBILE_MEDIA_QUERY,
     SideNavigation,
     SideNavigationItem,
   } from '@lostgradient/cinder';
+  import { MediaQuery } from 'svelte/reactivity';
 
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
 
   const uid = $props.id();
   const sidebarId = $derived(`${mountIdPrefix ?? uid}-workspace-sidebar`);
-  let collapsed = $state(true);
+  // The trigger belongs to the drawer, which exists only below the Sidebar's breakpoint. Above it
+  // the sidebar is the inline column, so there is nothing for the trigger to open.
+  const mobile = new MediaQuery(SIDEBAR_MOBILE_MEDIA_QUERY, false);
+  let collapsed = $state(mobile.current);
+
+  // Crossing the breakpoint resets the sidebar: closed as a drawer, open as the inline column.
+  $effect(() => {
+    collapsed = mobile.current;
+  });
 
   // One name for the control and `aria-expanded` for its state: a label that also flipped between
   // "open" and "close" would announce the state twice.
@@ -45,12 +55,14 @@
     <div
       style="display: flex; align-items: center; gap: var(--cinder-space-3); padding: var(--cinder-space-3) var(--cinder-space-4); border-bottom: var(--cinder-border-width) solid var(--cinder-border);"
     >
-      <Button
-        label={triggerLabel}
-        aria-controls={sidebarId}
-        aria-expanded={!collapsed}
-        onclick={() => (collapsed = !collapsed)}
-      />
+      {#if mobile.current}
+        <Button
+          label={triggerLabel}
+          aria-controls={sidebarId}
+          aria-expanded={!collapsed}
+          onclick={() => (collapsed = !collapsed)}
+        />
+      {/if}
       <strong>Workspace</strong>
     </div>
 

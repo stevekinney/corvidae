@@ -9,7 +9,7 @@
 </script>
 
 <div
-  style="display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--cinder-space-4);"
+  style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--cinder-space-4);"
 >
   <LocaleProvider locale="en-US">
     <Card>

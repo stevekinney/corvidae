@@ -11,7 +11,7 @@
     /* @runtime-state */
     --_cinder-pricing-comparison-tint: color-mix(
       in oklch,
-      var(--cinder-accent-solid) 6%,
+      var(--cinder-accent-solid) 10%,
       var(--cinder-surface-canvas)
     );
 
@@ -55,6 +55,20 @@
 
   .cinder-pricing-comparison__tier-header > .cinder-pricing-comparison__name {
     margin: 0;
+  }
+
+  /* A plan's call to action is the conversion control, so in the stacked block it spans the card
+     and keeps a touch-sized height instead of a small pill under the price. */
+  .cinder-pricing-comparison__tier-header > :is(a, button) {
+    justify-self: stretch;
+    justify-content: center;
+    min-block-size: var(--cinder-touch-target-min);
+  }
+
+  /* A row that states a value rather than a tick or a dash starts where the words of the ticked
+     rows start, so the list keeps one left edge. */
+  .cinder-pricing-comparison__included > li:not(:has(> .cinder-pricing-comparison__mark)) {
+    padding-inline-start: calc(var(--cinder-space-5) + var(--cinder-space-2));
   }
 
   .cinder-pricing-comparison__group {
@@ -145,7 +159,10 @@
 
     .cinder-pricing-comparison__table {
       display: table;
-      inline-size: 100%;
+      /* A table of two plans is not stretched across a wide page, where a reader would have to
+         trace half a metre from a feature to its value: each plan takes at most 16rem beside the
+         feature column. */
+      inline-size: min(100%, calc(14rem + var(--_cinder-pricing-comparison-plans, 5) * 16rem));
       table-layout: fixed;
       border-collapse: separate;
       border-spacing: 0;
@@ -206,8 +223,11 @@
       padding-block: var(--cinder-space-2);
     }
 
-    /* Holds the badge row's height in every plan that is not featured. */
+    /* Holds the badge row's height in every plan that is not featured. A flex box, like the real
+       badge it copies: a plain inline wrapper adds a line box around the badge, three pixels taller
+       than the badge, which left the featured plan's name and button that much higher. */
     .cinder-pricing-comparison__badge-spacer {
+      display: inline-flex;
       visibility: hidden;
     }
 

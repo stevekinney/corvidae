@@ -161,7 +161,11 @@
 {/snippet}
 
 {#if renderableTiers.length > 0}
-  <div {...rest} class={classNames('cinder-pricing-comparison', customClassName)}>
+  <div
+    {...rest}
+    class={classNames('cinder-pricing-comparison', customClassName)}
+    style:--_cinder-pricing-comparison-plans={renderableTiers.length}
+  >
     <table class="cinder-pricing-comparison__table">
       <caption
         class="cinder-pricing-comparison__caption"

@@ -31,6 +31,10 @@
   .cinder-page-header__breadcrumbs {
     /* The trail sits one step above the title, never flush on it. */
     padding: var(--cinder-space-3) 0 var(--cinder-space-2);
+    /* A long trail wraps inside the header instead of running past it. */
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-tight);
@@ -61,8 +65,8 @@
     min-width: 0;
   }
 
-  /* A long title wraps to two lines and then ends in an ellipsis; the full text is in its
-     tooltip. */
+  /* A title wraps in full by default: text that is hidden behind a tooltip is out of reach on a
+     touch screen, so a clamp is something a header opts into with `titleLines`. */
   .cinder-page-header__title {
     flex: 0 1 auto;
     min-width: 0;
@@ -72,24 +76,17 @@
     font-weight: var(--cinder-font-semibold);
     letter-spacing: var(--cinder-tracking-display);
     line-height: var(--cinder-leading-tight);
+    overflow-wrap: anywhere;
+  }
+
+  /* `titleLines={2}`: a long title wraps to two lines and then ends in an ellipsis; the full text is
+     in its tooltip. */
+  .cinder-page-header[data-cinder-title-lines='2'] .cinder-page-header__title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    overflow-wrap: anywhere;
-  }
-
-  /* The full title is in a tooltip, which a touch screen cannot open, so there the title wraps in
-     full instead of ending in an ellipsis. `titleLines={1}` is a deliberate one-line header and
-     keeps its ellipsis. */
-  @media (hover: none) {
-    .cinder-page-header:not([data-cinder-title-lines='1']) .cinder-page-header__title {
-      display: block;
-      -webkit-line-clamp: none;
-      line-clamp: none;
-      overflow: visible;
-    }
   }
 
   /* The default heading uses the compact size in a short measure. Both title sizes are rem

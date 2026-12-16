@@ -189,6 +189,10 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
+    /* Both glows are centred on the box's top and bottom edges, so without this they stop at the
+       edge at full strength and show as a tinted rectangle against the next block. The mask fades
+       them to nothing before they reach it. */
+    mask-image: linear-gradient(to bottom, transparent, canvas 35%, canvas 65%, transparent);
     background:
       radial-gradient(
         ellipse 50% 60% at 15% 0%,

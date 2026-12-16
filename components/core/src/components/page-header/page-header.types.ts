@@ -240,10 +240,10 @@ export type PageHeaderProps = Omit<
    */
   titleText?: string;
   /**
-   * How many lines the title may take before it ends in an ellipsis. With `1` the title keeps one
-   * line and takes the free space first: an inline `status` that no longer fits beside it moves under
-   * it, for a narrow pane such as a chat's conversation.
-   * @default 2
+   * How many lines the title may take before it ends in an ellipsis. Left unset the title wraps in
+   * full, so no words are hidden on a touch screen. With `1` the title keeps one line and takes the
+   * free space first: an inline `status` that no longer fits beside it moves under it, for a narrow
+   * pane such as a chat's conversation.
    */
   titleLines?: 1 | 2;
   /** Additional class names merged with `.cinder-page-header`. */
@@ -344,9 +344,8 @@ export interface PageHeaderSchemaProps {
   /** The title's plain text, for the full-title tooltip when `title` is a snippet. */
   titleText?: string;
   /**
-   * How many lines the title may take before it ends in an ellipsis; with `1` an inline status that
-   * no longer fits beside the title moves under it.
-   * @default 2
+   * How many lines the title may take before it ends in an ellipsis; left unset the title wraps in
+   * full. With `1` an inline status that no longer fits beside the title moves under it.
    */
   titleLines?: 1 | 2;
   /** Additional class names merged with `.cinder-page-header`. */

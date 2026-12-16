@@ -19,6 +19,17 @@ describe('Card CSS contract', () => {
     expect(css).not.toContain(".cinder-card[data-cinder-padding='none']");
   });
 
+  test('a body under a header on the same fill does not stack its padding on the header gap', async () => {
+    const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
+    const rule = parse(css)
+      .toString()
+      .match(/\+\s*\.cinder-card__body:not\([^)]*\)\s*\{([^}]*)\}/)?.[1];
+
+    expect(rule).toContain('padding-block-start: 0');
+    // A divider or a muted header draws an edge between them, so the body keeps its padding there.
+    expect(css).toMatch(/__header:not\(\[data-cinder-divider\], \[data-cinder-tone='muted'\]\)/);
+  });
+
   test('title uses the primary text token', async () => {
     const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
     const titleBlock = css.match(/\.cinder-card__title\s*\{[^}]*\}/)?.[0] ?? '';

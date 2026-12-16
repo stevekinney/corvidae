@@ -11,7 +11,7 @@
       id: 'navigation',
       label: 'Navigation',
       defaultSize: { value: 22, unit: 'percent' },
-      minSize: { value: 160, unit: 'px' },
+      minSize: { value: 120, unit: 'px' },
     },
     { id: 'workspace', label: 'Workspace', defaultSize: { value: 78, unit: 'percent' } },
   ] satisfies ResizablePanelDefinition[];
@@ -22,7 +22,7 @@
       id: 'inspector',
       label: 'Inspector',
       defaultSize: { value: 30, unit: 'percent' },
-      minSize: { value: 220, unit: 'px' },
+      minSize: { value: 160, unit: 'px' },
     },
   ] satisfies ResizablePanelDefinition[];
 </script>

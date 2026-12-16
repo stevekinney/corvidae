@@ -43,13 +43,13 @@
     <div style="display: grid; gap: var(--cinder-space-6);">
       <header style="display: grid; gap: var(--cinder-space-2); max-inline-size: 60ch;">
         <h2 style="margin: 0;">Latest from the Cinder blog</h2>
-        <p style="margin: 0; color: var(--cinder-text-muted);">
+        <p style="margin: 0; color: var(--cinder-text-muted); text-wrap: balance;">
           Guides, launch lessons, and design-system practices from our product team.
         </p>
       </header>
 
       <ul
-        style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--cinder-space-4);"
+        style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--cinder-space-4);"
       >
         {#each posts as post (post.title)}
           <li>
