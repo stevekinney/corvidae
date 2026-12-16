@@ -21,6 +21,8 @@
     hexValue: string;
     formatRgb: string;
     formatHsl: string;
+    /** The HSL readout, rounded to whole degrees and percents so it fits on one line. */
+    displayHsl: string;
     handlePosition: { x: number; y: number };
     hueAriaValue: number;
     alphaAriaValue: number;
@@ -62,6 +64,7 @@
     hexValue,
     formatRgb,
     formatHsl,
+    displayHsl,
     handlePosition,
     hueAriaValue,
     alphaAriaValue,
@@ -220,10 +223,10 @@
       disabled={!internalValue || disabled}
     >
       <span class="cinder-color-picker__format-label">HSL</span>
-      <span class="cinder-color-picker__format-value">{formatHsl}</span>
+      <span class="cinder-color-picker__format-value">{displayHsl}</span>
       {#snippet confirmation()}
         <span class="cinder-color-picker__format-label">HSL</span>
-        <span class="cinder-color-picker__format-value">{formatHsl}</span>
+        <span class="cinder-color-picker__format-value">{displayHsl}</span>
       {/snippet}
     </CopyButton>
   </div>
