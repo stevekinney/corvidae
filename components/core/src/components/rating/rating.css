@@ -36,20 +36,21 @@
     --_cinder-rating-size: 1.75rem;
   }
 
-  /* Half-step mode splits each star into two targets, so its stars are larger. */
+  /* Half-step mode splits each star into two targets, each half the star's width. A half must be
+     at least 24px wide (WCAG 2.5.8), so the star is 3rem (48px) for every pointer, and the choice
+     of half-step is the choice of a larger star. */
   .cinder-rating--half {
-    --_cinder-rating-size: 2rem;
+    --_cinder-rating-size: 3rem;
   }
 
-  /* A star is split into two halves in half-step mode, so each half-star is half the star's width.
-     A coarse pointer gets a larger star so a fingertip can pick one half. */
+  /* A coarse pointer gets a larger whole star so a fingertip can pick it. */
   @media (any-pointer: coarse) {
     .cinder-rating {
       --_cinder-rating-size: 2.25rem;
     }
 
     .cinder-rating--half {
-      --_cinder-rating-size: 2.5rem;
+      --_cinder-rating-size: 3rem;
     }
   }
 
