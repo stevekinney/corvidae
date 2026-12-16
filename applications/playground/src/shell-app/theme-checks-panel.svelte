@@ -11,7 +11,8 @@
   import { Button, Select } from '@lostgradient/cinder';
   import { tick, untrack } from 'svelte';
 
-  import { groupAcrossMotion } from './theme-check-grouping.ts';
+  import { describeContexts, groupAcrossMotion } from './theme-check-grouping.ts';
+  import { themePreviewSceneById } from './theme-preview-scenes.ts';
   import type { OutputGamut } from './theme-chroma-grid.ts';
   import {
     countReport,
@@ -151,7 +152,10 @@
     const scene = record.scenes[0];
     if (scene !== undefined) workbench.selectScene(scene.sceneId);
     // The button keeps focus; the selection is reported once, politely.
-    session.announcement = `Showing ${record.tokenPaths[0] ?? 'the affected tokens'} in the editor, ${record.context}${scene === undefined ? '' : `, scene ${scene.sceneId}`}.`;
+    // Said in words, as the list names them: never a raw context or scene id.
+    const sceneTitle =
+      scene === undefined ? undefined : themePreviewSceneById(scene.sceneId)?.title;
+    session.announcement = `Showing ${record.tokenPaths[0] ?? 'the affected tokens'} in the editor, ${describeContexts([record.context])}${sceneTitle === undefined ? '' : `, previewing ${sceneTitle}`}.`;
   }
 
   // --- navigation and focus ---------------------------------------------------------------

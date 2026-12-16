@@ -32,7 +32,27 @@ test('the documentation shell links its color entry point to the filtered builde
   const colors = page.getByRole('button', { name: 'Colors only', exact: true });
   await expect(colors).toHaveAttribute('aria-pressed', 'true');
   const count = page.getByTestId('catalogue-count');
-  await expect(count).toHaveText(/^\d+ color tokens from every category$/);
+  await expect(count).toHaveText(/^\d+ colors, every category$/);
+  // The count shares the filters' row instead of wrapping onto one of its own.
+  const recipes = page.getByRole('button', { name: 'Recipes', exact: true });
+  const [countBox, recipesBox] = [(await count.boundingBox())!, (await recipes.boundingBox())!];
+  expect(
+    Math.abs(countBox.y + countBox.height / 2 - (recipesBox.y + recipesBox.height / 2)),
+  ).toBeLessThanOrEqual(2);
+  // The list opens on the selected token's family, with no row half hidden under a sticky
+  // family heading.
+  const covered = await page.locator('.tokens__list').evaluate((list) => {
+    const top = list.getBoundingClientRect().top;
+    const headings = [...list.querySelectorAll<HTMLElement>('.family > h3')].map((heading) =>
+      heading.getBoundingClientRect(),
+    );
+    const stuck = headings.filter((box) => Math.abs(box.top - top) < 1);
+    const bottom = Math.max(top, ...stuck.map((box) => box.bottom));
+    return [...list.querySelectorAll<HTMLElement>('[data-token-path]')]
+      .map((row) => row.getBoundingClientRect())
+      .filter((box) => box.top < bottom - 1 && box.bottom > top + 1).length;
+  });
+  expect(covered).toBe(0);
   // Colors from every category can still start a palette.
   await expect(page.getByRole('button', { name: 'Create palette' })).toBeVisible();
   const total = Number((await count.textContent())!.split(' ')[0]);

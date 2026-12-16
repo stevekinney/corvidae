@@ -7,7 +7,9 @@
    */
   import { Button } from '@lostgradient/cinder';
 
+  import { describeContextsByMode } from './theme-check-grouping.ts';
   import type { RemediationProposal } from './theme-remediation-proposal.ts';
+  import type { ThemeContextId } from './theme-draft-types.ts';
 
   type Props = {
     proposal: RemediationProposal;
@@ -34,7 +36,7 @@
   const grouped = $derived.by(() => {
     const byChange = new Map<
       string,
-      { path: string; role: string; before: string; after: string; contexts: string[] }
+      { path: string; role: string; before: string; after: string; contexts: ThemeContextId[] }
     >();
     for (const change of proposal.changes) {
       const key = JSON.stringify([change.path, change.role, change.before, change.after]);
@@ -105,7 +107,7 @@
       <thead>
         <tr>
           <th scope="col">Token</th>
-          <th scope="col">Context</th>
+          <th scope="col">Applies in</th>
           <th scope="col">Before</th>
           <th scope="col">After</th>
         </tr>
@@ -114,9 +116,7 @@
         {#each rows as row (`${row.path}@${row.contexts.join(',')}`)}
           <tr data-role={row.role}>
             <th scope="row"><code>{row.path}</code></th>
-            <td data-label={row.contexts.length === 1 ? 'Context' : 'Contexts'}>
-              {row.contexts.join(', ')}
-            </td>
+            <td data-label="Applies in">{describeContextsByMode(row.contexts)}</td>
             <td data-label="Before"><code>{row.before}</code></td>
             <td data-label="After"><code>{row.after}</code></td>
           </tr>

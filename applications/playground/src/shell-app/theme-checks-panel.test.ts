@@ -132,7 +132,11 @@ group('navigating from the summary', () => {
       flushSync();
       expect(workbench.selectedTokenPath).toBe('text.default');
       expect(workbench.context.colorMode).toBe('light');
-      expect(announcer()).toContain('Showing text.default in the editor, light/default');
+      expect(announcer()).toContain(
+        'Showing text.default in the editor, light mode, default motion',
+      );
+      // Words, never a raw context or scene id.
+      expect(announcer()).not.toMatch(/light\/|scene [a-z]+\//);
       // The button keeps focus; opening the editor state never steals it.
       // Compared as booleans: a failed DOM-node `toBe` pretty-prints the whole document.
       expect(document.activeElement === buttonNamed('Show in editor', firstError())).toBe(true);
@@ -160,7 +164,9 @@ group('the proposal', () => {
     ].map((row) => [...row.children].map((cell) => cell.textContent?.trim()));
     const changes = changeRows.map(([path, , before, after]) => `${path} ${before} ${after}`);
     expect(new Set(changes).size).toBe(changes.length);
-    expect(changeRows.some(([, contexts]) => (contexts ?? '').includes(','))).toBe(true);
+    // Named in words, as the checks list names them, never as raw context ids.
+    expect(changeRows.some(([, where]) => where === 'light mode, every motion setting')).toBe(true);
+    expect(changeRows.every(([, where]) => !(where ?? '').includes('/'))).toBe(true);
     expect(
       proposal.querySelectorAll('[data-testid="remediation-measurements"] tbody tr').length,
     ).toBeGreaterThan(0);

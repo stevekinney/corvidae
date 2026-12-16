@@ -191,6 +191,7 @@
               {workbench}
               scale={family.scale}
               label={family.label === 'spacing' ? 'Spacing' : 'Radius'}
+              {inSheet}
             />
           {/if}
           {#if family.label === 'typography'}

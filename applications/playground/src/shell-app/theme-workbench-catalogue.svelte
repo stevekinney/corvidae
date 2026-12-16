@@ -110,10 +110,11 @@
   }
 
   // Colors only lists the colors of every category together, which is why its tabs are gone and
-  // its count is larger than the Colors tab's; the count says so.
+  // its count is larger than the Colors tab's; the count says so, briefly enough to stay on the
+  // filters' row.
   const countText = $derived(
     workbench.filters.color
-      ? `${rows.length} color ${rows.length === 1 ? 'token' : 'tokens'} from every category`
+      ? `${rows.length} ${rows.length === 1 ? 'color' : 'colors'}, every category`
       : `${rows.length} ${rows.length === 1 ? 'token' : 'tokens'}`,
   );
 
@@ -166,11 +167,22 @@
       row.scrollIntoView({ block });
       return;
     }
-    // Centre within the list's own scroll box only. On a phone the list is not one, and
-    // scrolling the page there would carry the app bar out of view on arrival.
+    // Within the list's own scroll box only. On a phone the list is not one, and scrolling the
+    // page there would carry the app bar out of view on arrival.
     if (container.scrollHeight <= container.clientHeight) return;
-    const offset =
-      row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    const top = container.getBoundingClientRect().top - container.scrollTop;
+    const offset = row.getBoundingClientRect().top - top;
+    // Open on the row's family, its heading at the top, when the row then shows; a centred row
+    // would leave the row above it half under the sticky heading.
+    const family = row.closest<HTMLElement>('.family');
+    const familyOffset = family === null ? undefined : family.getBoundingClientRect().top - top;
+    if (
+      familyOffset !== undefined &&
+      offset + row.offsetHeight - familyOffset <= container.clientHeight
+    ) {
+      container.scrollTop = familyOffset;
+      return;
+    }
     container.scrollTop = offset - (container.clientHeight - row.offsetHeight) / 2;
   }
 

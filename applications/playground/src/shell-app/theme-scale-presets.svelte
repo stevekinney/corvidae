@@ -32,8 +32,10 @@
     workbench: ThemeWorkbenchState;
     scale: string;
     label: string;
+    /** In the phone's sheet, itself a surface: the proposal is not boxed a second time. */
+    inSheet?: boolean;
   };
-  let { controller, workbench, scale, label }: Props = $props();
+  let { controller, workbench, scale, label, inSheet = false }: Props = $props();
 
   let scopeChoice = $state<EditScope>('shared');
   let custom = $state('');
@@ -240,6 +242,7 @@
     {@const current = proposal}
     <div
       class="proposal"
+      data-in-sheet={inSheet || undefined}
       {@attach reveal(current)}
       role="region"
       aria-label={`${label} proposal`}
@@ -375,6 +378,10 @@
     padding: 8px;
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
+  }
+  .proposal[data-in-sheet] {
+    padding: 0;
+    border: 0;
   }
   table {
     border-collapse: collapse;

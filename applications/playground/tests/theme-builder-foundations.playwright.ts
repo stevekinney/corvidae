@@ -285,6 +285,8 @@ test.describe('scale presets', () => {
     // The chosen preset shows in the preview before Apply, and Cancel puts it back.
     await expect.poll(() => frameVar(page, '--cinder-radius-md')).toBe('0.625rem');
     await expect(page.getByTestId('proposal-preview-note')).toBeVisible();
+    // Beside the preview, the proposal is its own box in the editor column.
+    await expect(page.getByTestId('proposal-radius')).toHaveCSS('border-top-width', '1px');
     // The proposal's hidden table heads stay inside the editor column: the page itself never
     // grows taller than the screen and scrolls the app bar away.
     expect(
@@ -426,5 +428,17 @@ test.describe('labels and layout', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test('390px: a scale proposal in the editor sheet is not boxed inside the sheet', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 390, height: 800 });
+    await select(page, 'radius.medium');
+    const radius = page.getByTestId('presets-radius');
+    await radius.getByRole('button', { name: 'Comfortable (1.25)' }).click();
+    const radiusProposal = page.getByTestId('proposal-radius');
+    await expect(radiusProposal).toBeVisible();
+    await expect(radiusProposal).toHaveCSS('border-top-width', '0px');
   });
 });
