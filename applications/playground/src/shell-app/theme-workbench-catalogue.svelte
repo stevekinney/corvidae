@@ -110,6 +110,14 @@
     workbench.selectGroup(target.id);
   }
 
+  // Only the `?filter=color` link turns Colors only on. Once it has been on, its chip stays, unpressed
+  // after it is turned off: removing the chip would drop keyboard focus to the page, and the chip is
+  // the only way to turn the filter back on.
+  let colorsOnlyOffered = $state(false);
+  $effect.pre(() => {
+    if (workbench.filters.color) colorsOnlyOffered = true;
+  });
+
   // Colors only lists the colors of every category together, which is why its tabs are gone and
   // its count is larger than the Colors tab's; the count says so, briefly enough to stay on the
   // filters' row.
@@ -265,11 +273,11 @@
             workbench.setFilters({ ...workbench.filters, [filter.id]: pressed })}
         />
       {/each}
-      {#if workbench.filters.color}
+      {#if colorsOnlyOffered}
         <Chip
           mode="toggle"
           label="Colors only"
-          pressed
+          pressed={workbench.filters.color}
           onPressedChange={(pressed) =>
             workbench.setFilters({ ...workbench.filters, color: pressed })}
         />

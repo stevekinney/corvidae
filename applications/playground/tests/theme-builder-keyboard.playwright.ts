@@ -279,3 +279,25 @@ test('trash and permanent delete: nested dialogs return focus one level at a tim
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(trash).toBeFocused();
 });
+
+test('turning Colors only off by keyboard keeps focus on its chip, which can turn it back on', async ({
+  page,
+}) => {
+  await page.goto('/theme-builder?filter=color');
+  await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+  const filters = page.getByRole('group', { name: 'Filters' });
+  const colorsOnly = filters.getByRole('button', { name: 'Colors only' });
+  await expect(colorsOnly).toHaveAttribute('aria-pressed', 'true');
+
+  await colorsOnly.focus();
+  await page.keyboard.press('Enter');
+  // The categories come back, and focus stays on the chip that brought them back.
+  await expect(page.getByRole('radiogroup', { name: 'Token categories' })).toBeVisible();
+  await expect(colorsOnly).toHaveAttribute('aria-pressed', 'false');
+  await expect(colorsOnly).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(colorsOnly).toHaveAttribute('aria-pressed', 'true');
+  await expect(colorsOnly).toBeFocused();
+  await expect(page.getByTestId('catalogue-count')).toContainText('every category');
+});
