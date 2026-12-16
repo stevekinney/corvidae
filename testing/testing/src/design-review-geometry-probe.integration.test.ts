@@ -268,6 +268,19 @@ describe('design-review geometry probe', () => {
       `);
       expect(await mismatches()).toEqual([]);
 
+      // A header laid over a scrolling timeline shares its flex parent with the timeline's controls,
+      // but where they land beside each other is the scroll position and not a row.
+      await page.setContent(`${styles}
+        <section style="position: relative; display: flex; flex-direction: column">
+          <header style="position: absolute; top: 0"><button class="cinder-button" style="height: 24px">Menu</button></header>
+          <div style="overflow-y: auto; height: 120px; display: block">
+            <button class="cinder-button" style="height: 36px; margin-top: 4px">Earlier</button>
+            <div style="height: 300px"></div>
+          </div>
+        </section>
+      `);
+      expect(await mismatches()).toEqual([]);
+
       // Two real controls of different heights in one line are still reported.
       await page.setContent(`${styles}
         <div>
