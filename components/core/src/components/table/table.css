@@ -664,6 +664,19 @@
     text-align: right;
   }
 
+  /* `verticalAlign` (cinder#1633): a `top` table puts every body cell's first line at the top of its
+   * row, so cells of different heights share one line across it, and a cell's own value overrides
+   * the table's. Declared after the selection and `controls="fit"` cells' `middle`, which a `top`
+   * table overrides too, so a row's checkbox sits on that first line with the rest. */
+  .cinder-table[data-cinder-vertical-align='top'] .cinder-table__cell,
+  .cinder-table .cinder-table__cell[data-cinder-vertical-align='top'] {
+    vertical-align: top;
+  }
+
+  .cinder-table .cinder-table__cell[data-cinder-vertical-align='middle'] {
+    vertical-align: middle;
+  }
+
   /* ----------------------------------------
    * Stacking (COR-2771) — a table whose cells hold controls, or a `fit` table, never scrolls
    * sideways on a narrow container: below its stack width each body row becomes a card. CSS

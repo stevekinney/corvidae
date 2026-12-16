@@ -3,6 +3,7 @@
     TableSort,
     TableDensity,
     TableScrollContainerProps,
+    TableVerticalAlign,
   } from '../../components/table/table.types.ts';
   import type { TableCellProps } from '../../components/table-cell/table-cell.types.ts';
   import type { TableHeaderCellProps } from '../../components/table-header-cell/table-header-cell.types.ts';
@@ -12,6 +13,7 @@
     caption?: string;
     stickyHeader?: boolean;
     density?: TableDensity;
+    verticalAlign?: TableVerticalAlign;
     selectable?: boolean;
     scrollable?: boolean;
     frameless?: boolean;
@@ -54,6 +56,7 @@
     caption,
     stickyHeader = false,
     density,
+    verticalAlign,
     selectable = false,
     scrollable = true,
     frameless = false,
@@ -101,6 +104,7 @@
   bind:sort
   {...caption !== undefined ? { caption } : {}}
   {...density !== undefined ? { density } : {}}
+  {...verticalAlign !== undefined ? { verticalAlign } : {}}
   {stickyHeader}
   {selectable}
   {scrollable}

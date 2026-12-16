@@ -69,6 +69,9 @@
   // COR-2808: a `fit` table whose `content` cells hold a control. Cinder draws the touch reach of
   // a control outside its box, and the cell's text wrapper and the cell itself both clip.
   const cellControls = new URLSearchParams(globalThis.location.search).has('cellControls');
+  // cinder#1633: rows whose cells differ in height, top-aligned and in the default (middle) form.
+  const verticalAlign = new URLSearchParams(globalThis.location.search).has('verticalAlign');
+  const verticalAlignForms = ['top', 'middle'] as const;
   const cellControlRows = ['first', 'controls', 'last'] as const;
   const emptyControls = new URLSearchParams(globalThis.location.search).has('emptyControls');
   const emptyControlRows = ['absent', 'empty', 'populated'] as const;
@@ -362,6 +365,47 @@
       </TableBody>
     </Table>
   </div>
+{/if}
+
+{#if verticalAlign}
+  <!-- cinder#1633: a name over its provider, a figure with a note under it, and a list of price
+       versions sit in one row. The `top` table keeps their first lines on one line; the default
+       (`middle`) one centres each cell. -->
+  {#each verticalAlignForms as form (form)}
+    <div data-testid={`vertical-align-${form}`}>
+      <Table
+        caption={`Models, ${form}`}
+        {...form === 'top' ? { verticalAlign: 'top' as const } : {}}
+      >
+        <TableHeader>
+          <TableRow>
+            <TableHeaderCell label="Model">Model</TableHeaderCell>
+            <TableHeaderCell label="Failed calls" align="right">Failed calls</TableHeaderCell>
+            <TableHeaderCell label="Price versions">Price versions</TableHeaderCell>
+            <TableHeaderCell label="Status">Status</TableHeaderCell>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell>
+              claude-sonnet-5-5
+              {#snippet detail()}<div>Anthropic</div>{/snippet}
+            </TableCell>
+            <TableCell align="right">
+              1,204
+              {#snippet detail()}<div>Partial data</div>{/snippet}
+            </TableCell>
+            <TableCell>
+              <div>pv-2026-07</div>
+              <div>pv-2026-09</div>
+              <div>pv-2026-11</div>
+            </TableCell>
+            <TableCell>Failing</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  {/each}
 {/if}
 
 {#if cellControls}
