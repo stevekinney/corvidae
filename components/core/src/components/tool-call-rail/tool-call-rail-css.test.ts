@@ -32,3 +32,36 @@ describe('tool call rail row width', () => {
     expect(margin?.startsWith('0 0 0 ')).toBe(true);
   });
 });
+
+describe('tool call rail round two', () => {
+  const flat = css.replaceAll(/\s+/g, ' ');
+
+  test('a row and its selected state draw the ring inside the row, not past the rail clip', () => {
+    expect(flat).toMatch(
+      /\.cinder-tool-call-rail__row:focus-visible, \.cinder-tool-call-rail__hit:focus-visible \{[^}]*outline-offset: calc\(-1 \* var\(--cinder-ring-width\)\);[^}]*box-shadow: inset 0 0 0 var\(--cinder-ring-width\)/,
+    );
+    expect(flat).toMatch(
+      /\[data-cinder-selected\] > \.cinder-tool-call-rail__row \{[^}]*box-shadow: inset 0 0 0 var\(--cinder-ring-width\)/,
+    );
+  });
+
+  test('a narrow rail keeps the failure detail and its actions instead of hiding them', () => {
+    const narrow = /@container cinder-tool-call-rail \(max-width: 28rem\) \{(.*)\n {2}\}\n/s.exec(
+      css,
+    )?.[1];
+    expect(narrow).toBeDefined();
+    expect(narrow).not.toContain('.cinder-tool-call-rail__failure');
+  });
+
+  test('every column track of a row may shrink, so zoomed text cannot overflow the rail', () => {
+    const row = /\n {2}\.cinder-tool-call-rail__row \{[^}]*\}/.exec(css)?.[0] ?? '';
+    const columns = /grid-template-columns:([^;]*);/.exec(row)?.[1]?.replaceAll(/\s+/g, ' ').trim();
+    expect(columns).toMatch(/^minmax\(0, var\(--cinder-tool-call-rail-name-width/);
+    expect(columns).toMatch(/minmax\(0, var\(--cinder-tool-call-rail-duration-width[^)]*\)\)$/);
+  });
+
+  test('the summary toggle answers hover and press', () => {
+    expect(flat).toContain('button.cinder-tool-call-rail__summary:hover');
+    expect(flat).toContain('button.cinder-tool-call-rail__summary:active');
+  });
+});

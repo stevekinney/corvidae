@@ -100,6 +100,31 @@
     pointer-events: none;
   }
 
+  /* The scroll cue rides on this same pinned edge. A table wider than its box shows the columns
+   * hard against the frame, so while there is more to scroll to, the edge fades the last visible
+   * column into the surface. The edge is the one overlay proven to stay put as the columns scroll
+   * (the shared `::after` fade is a second sticky box that one 375px capture never drew), so the cue
+   * does not depend on it. The overflow attribute is the scroll box's own measure, set and cleared
+   * as the columns scroll. */
+  .cinder-table-scroll:not([data-cinder-frameless])[data-cinder-overflows-inline-end]::before {
+    background: linear-gradient(
+      to right,
+      transparent calc(100% - var(--cinder-scroll-fade-size, var(--cinder-space-6))),
+      var(--_cinder-scroll-fade-color)
+    );
+  }
+
+  .cinder-table-scroll:not([data-cinder-frameless])[data-cinder-overflows-inline-end]:is(
+      [dir='rtl'],
+      [dir='rtl'] *
+    )::before {
+    background: linear-gradient(
+      to left,
+      transparent calc(100% - var(--cinder-scroll-fade-size, var(--cinder-space-6))),
+      var(--_cinder-scroll-fade-color)
+    );
+  }
+
   .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
     position: relative;
   }
@@ -424,6 +449,8 @@
 
   .cinder-table__sort-button:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
+    /* Inside the button, so the invisible outline never reaches past a clipping scroll box. */
+    outline-offset: calc(-1 * var(--cinder-ring-width));
     box-shadow: var(--_cinder-focus-ring-shadow);
     /* Lift above sticky thead stacking context only while focused */
     /* cinder-z-index-local: focused cell ring paints above the table's sticky header. */
