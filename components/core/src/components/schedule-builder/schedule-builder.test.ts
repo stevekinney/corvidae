@@ -1165,7 +1165,7 @@ describe('ScheduleBuilder', () => {
         /\.cinder-schedule-builder__weekday-group \{[^}]*flex-wrap: nowrap;[^}]*max-inline-size: 100%;/,
       );
       expect(css).toMatch(
-        /\.cinder-schedule-builder__weekday-group > \.cinder-chip \{[^}]*inline-size: 3rem;[^}]*flex: 0 1 auto;[^}]*min-inline-size: 0;/,
+        /\.cinder-schedule-builder__weekday-group > \.cinder-chip \{[^}]*flex: 0 1 3rem;[^}]*min-inline-size: min-content;/,
       );
     });
 
@@ -1256,5 +1256,19 @@ describe('ScheduleBuilder layout rules (audit)', () => {
       );
       expect(example).not.toContain('Fire ${');
     }
+  });
+});
+
+describe('layout rules that keep the form from breaking', () => {
+  test('five cron fields never wrap four over one, and a day never shrinks below its label', async () => {
+    const css = await Bun.file(new URL('./schedule-builder.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__cron-fields \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/s,
+    );
+    expect(css).toMatch(
+      /__cron-fields \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/s,
+    );
+    expect(css).toMatch(/__weekday-group > \.cinder-chip \{[^}]*min-inline-size: min-content;/s);
+    expect(css).toMatch(/\.cinder-schedule-builder \{[^}]*max-inline-size: 40rem;/s);
   });
 });

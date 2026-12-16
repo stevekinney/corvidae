@@ -108,7 +108,7 @@ The Format button and `Shift+Alt+F` rewrite the document as JSON indented by two
 | `validFeedbackVisible` | `boolean` | no | `true` | Whether valid JSON should render an announced success message. Defaults to true. |
 | `value` | `string` | yes | — | Controlled JSON source text. |
 | `wrap` | `"soft"` \| `"hard"` \| `"off"` | no | — | How a line longer than the editor is shown. Left unset, it scrolls sideways inside the editor with the line-number gutter fixed, and wraps below 640px, where sideways scrolling is hard to use. `'off'` always scrolls; `'soft'` and `'hard'` always wrap. |
-| `diagnostics` | `(opaque)` | no | — | Problems the caller found at specific lines of a document that parses. Each line is marked and shows its message under it. Not expressible in JSON Schema; see the component types for the signature. |
+| `diagnostics` | `(opaque)` | no | — | Problems the caller found at specific lines of a document that parses. Each line is marked and shows its message under it, and the status names the first one in the danger tone instead of reading "Valid JSON". Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueChange` | `(opaque)` | no | — | Called with the proposed JSON source whenever the user edits the field. Not expressible in JSON Schema; see the component types for the signature. |
 | `schema` | `(opaque)` | no | — | A JSON Schema that drives property-name and value completion. Without one the editor offers no completions. Not expressible in JSON Schema; see the component types for the signature. |
 

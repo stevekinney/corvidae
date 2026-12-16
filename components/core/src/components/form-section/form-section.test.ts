@@ -413,3 +413,17 @@ describe('FormSection heading spacing', () => {
     expect(example).not.toContain('dashed');
   });
 });
+
+describe('FormSection orphan field', () => {
+  test('a last field alone on its row spans the row in the two and three column states', () => {
+    expect(formSectionStyles).toMatch(
+      /\(min-width: 40rem\) \{[^@]*> :last-child:nth-child\(odd\) \{\s*grid-column: 1 \/ -1;/,
+    );
+    expect(formSectionStyles).toMatch(
+      /> :last-child:nth-child\(3n \+ 1\) \{\s*grid-column: 1 \/ -1;/,
+    );
+    expect(formSectionStyles).toMatch(
+      /> :last-child:nth-child\(3n \+ 2\) \{\s*grid-column: span 2;/,
+    );
+  });
+});

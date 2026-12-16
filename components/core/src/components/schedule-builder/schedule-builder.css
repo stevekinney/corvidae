@@ -19,6 +19,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-4);
+    /* A schedule is a few short fields: it never stretches across a wide page. */
+    max-inline-size: 40rem;
   }
 
   /* ----------------------------------------
@@ -126,11 +128,12 @@
   .cinder-schedule-builder__weekday-group > .cinder-chip {
     box-sizing: border-box;
     min-block-size: var(--cinder-control-height-md);
-    inline-size: 3rem;
-    flex: 0 1 auto;
+    /* Three rem is the room a short day name wants, and the day never shrinks below its own label,
+       so large text widens a segment and does not clip it. */
+    flex: 0 1 3rem;
     border-radius: 0;
     justify-content: center;
-    min-inline-size: 0;
+    min-inline-size: min-content;
     padding-inline: var(--cinder-space-1);
     font-size: var(--cinder-text-sm);
   }
@@ -222,9 +225,16 @@
 
   .cinder-schedule-builder__cron-fields {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+    /* Five fields: all in one row where they fit, otherwise three over two, never four over one. */
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--cinder-space-3);
     min-inline-size: 0;
+  }
+
+  @container cinder-schedule-builder (max-width: 34rem) {
+    .cinder-schedule-builder__cron-fields {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 
   /* The error is the form field's own error line, so it reads the same as any other. With no
@@ -286,11 +296,6 @@
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
-  }
-
-  /* The compact block has no panel, so its Next runs list reads as quiet text. */
-  .cinder-schedule-builder[data-cinder-variant='compact'] .cinder-schedule-builder__section-label {
-    font-weight: var(--cinder-font-normal);
   }
 
   /* ----------------------------------------

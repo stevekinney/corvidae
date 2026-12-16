@@ -622,7 +622,7 @@
         {:else}
           <div
             class="cinder-invocation-rule-builder__conditions"
-            data-cinder-columns={conditionsOnly ? '' : undefined}
+            data-cinder-columns=""
             role="list"
             aria-labelledby={`${baseId}-rule-${ruleIndex}-conditions-label`}
           >

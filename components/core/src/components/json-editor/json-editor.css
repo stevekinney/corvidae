@@ -76,6 +76,7 @@
      fade: the highlighted code keeps its own contrast, and the status stays readable. */
   .cinder-json-editor__input--disabled {
     --_cinder-json-editor-surface: var(--cinder-control-background-disabled);
+    --_cinder-json-editor-gutter: var(--cinder-control-background-disabled);
     filter: grayscale(0.8);
   }
 

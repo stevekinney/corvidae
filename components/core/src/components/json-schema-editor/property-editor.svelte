@@ -309,6 +309,18 @@
     { value: 'multiple', label: 'Multiple types' },
   ];
 
+  // A schema can name a type that is none of the above (a typo, a newer draft). Naming it in the
+  // list keeps the select from showing a blank, so the value that is there can be read, and
+  // choosing another type replaces it.
+  const typeSelectOptionsWithCurrent = $derived(
+    typeSelectOptions.some((option) => option.value === typeSelectValue)
+      ? typeSelectOptions
+      : [
+          ...typeSelectOptions,
+          { value: typeSelectValue, label: `${typeSelectValue} (not a JSON Schema type)` },
+        ],
+  );
+
   function setTypeFromSelect(next: string) {
     if (readonly || next === typeSelectValue) return;
     if (next === 'multiple') {
@@ -484,7 +496,7 @@
         label={`${propertyKey ?? 'Value'} type`}
         labelVisible={false}
         value={typeSelectValue}
-        options={typeSelectOptions}
+        options={typeSelectOptionsWithCurrent}
         disabled={readonly}
         onchange={(event: Event) => setTypeFromSelect((event.target as HTMLSelectElement).value)}
       />

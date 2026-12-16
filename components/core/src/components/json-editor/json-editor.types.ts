@@ -82,7 +82,7 @@ export type JsonEditorProps = Omit<
   invalidStatusLabel?: string;
   /** Include the parser's stop line in the marked diagnostic when it follows the line to fix. @default false */
   parserStopVisible?: boolean;
-  /** Problems the caller found at specific lines of a document that parses. Each line is marked and shows its message under it. */
+  /** Problems the caller found at specific lines of a document that parses. Each line is marked and shows its message under it, and the status names the first one in the danger tone instead of reading "Valid JSON". */
   diagnostics?: readonly JsonEditorDiagnostic[];
   /** The sample that shows muted, after "e.g.", while the editor is empty, such as `{ "timeoutSeconds": 300 }`. Defaults to `{ "key": "value" }`. A `placeholder` replaces the whole text. */
   example?: string;

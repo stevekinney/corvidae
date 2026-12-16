@@ -278,15 +278,32 @@
     overflow-wrap: break-word;
   }
 
-  /* Type, Required and the actions are as narrow as what they hold. */
+  /* Fixed column tracks: Type, Required and the actions have set widths and Field and Description
+     share the rest, so the columns start at the same place in every schema and a longer value in
+     one property never moves another table's headings. */
+  .cinder-table.cinder-jse-property-table {
+    table-layout: fixed;
+  }
+
   .cinder-jse-property-table__type-heading,
   .cinder-jse-property-row__type,
   .cinder-jse-property-table__required-heading,
   .cinder-jse-property-row__required,
   .cinder-jse-property-table__actions-heading,
   .cinder-jse-property-row__actions {
-    inline-size: 1%;
     white-space: nowrap;
+  }
+
+  .cinder-jse-property-table__type-heading {
+    inline-size: 7rem;
+  }
+
+  .cinder-jse-property-table__required-heading {
+    inline-size: 6rem;
+  }
+
+  .cinder-jse-property-table__actions-heading {
+    inline-size: 8.5rem;
   }
 
   .cinder-jse-property-row__actions {
@@ -340,6 +357,18 @@
 
     .cinder-jse-property-row__menu {
       display: inline-flex;
+    }
+
+    /* The menu and the Required box line up with the name's first line, not with the middle of a
+       row the type and description have made taller. */
+    .cinder-jse-property-row__actions,
+    .cinder-jse-property-row__required {
+      vertical-align: top;
+    }
+
+    /* One icon menu is all the actions column holds here. */
+    .cinder-jse-property-table__actions-heading {
+      inline-size: 3.5rem;
     }
 
     .cinder-jse-property-row__key {

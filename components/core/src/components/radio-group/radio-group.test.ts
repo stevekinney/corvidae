@@ -686,3 +686,16 @@ describe('RadioGroup legend outranks its options', () => {
     );
   });
 });
+
+describe('radio row target size', () => {
+  const stylesheet = readFileSync(new URL('./radio-group.css', import.meta.url), 'utf8');
+
+  test('the row is at least a small control tall and its label pads to fill it', () => {
+    expect(stylesheet).toMatch(
+      /--_cinder-radio-row-min: var\(--cinder-control-height-sm\);[^}]*min-block-size: var\(--_cinder-radio-row-min\);/s,
+    );
+    expect(stylesheet).toMatch(
+      /\.cinder-radio-row > \.cinder-radio-row__label \{[^}]*padding-block: calc\(/s,
+    );
+  });
+});

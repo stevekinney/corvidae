@@ -75,20 +75,26 @@
        wraps (COR-2360). The control offsets itself by half of what the line has over the box. */
     --_cinder-radio-line: calc(var(--cinder-text-sm) * var(--cinder-leading-normal));
 
+    /* The row is the target, not the 18px ring: it is at least a small control tall (44px under a
+       coarse pointer), and the label and ring centre in that height. */
+    --_cinder-radio-row-min: var(--cinder-control-height-sm);
+
     display: inline-flex;
     flex-direction: row;
     align-items: flex-start;
     gap: var(--cinder-space-2);
     inline-size: auto;
+    min-block-size: var(--_cinder-radio-row-min);
   }
 
   .cinder-radio-row > .cinder-radio-row__control {
     order: 1;
-    margin-block-start: calc((var(--_cinder-radio-line) - 1.125rem) / 2);
+    margin-block-start: calc((var(--_cinder-radio-row-min) - 1.125rem) / 2);
   }
 
   .cinder-radio-row > .cinder-radio-row__label {
     order: 2;
+    padding-block: calc((var(--_cinder-radio-row-min) - var(--_cinder-radio-line)) / 2);
   }
 
   .cinder-radio-row > .cinder-radio-row__description {
@@ -302,6 +308,9 @@
   }
 
   .cinder-radio-group[data-variant='card'] .cinder-radio-row {
+    /* The card's padding already makes the row a large target. */
+    --_cinder-radio-row-min: var(--_cinder-radio-line);
+
     border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);

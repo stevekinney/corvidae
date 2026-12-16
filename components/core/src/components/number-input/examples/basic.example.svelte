@@ -25,6 +25,6 @@
   max={99}
   onValueChange={handleChange}
 />
-<p style="margin-top: 0.5rem; color: var(--cinder-text-muted);">
+<p style="margin: 0.5rem 0 0; font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);">
   Value: {quantity ?? 'empty'}
 </p>

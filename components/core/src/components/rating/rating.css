@@ -33,7 +33,12 @@
     gap: var(--cinder-space-1);
     --_cinder-rating-color: var(--cinder-status-warning-solid, oklch(80% 0.18 80));
     --_cinder-rating-empty: var(--cinder-border-contrast);
-    --_cinder-rating-size: 1.5rem;
+    --_cinder-rating-size: 1.75rem;
+  }
+
+  /* Half-step mode splits each star into two targets, so its stars are larger. */
+  .cinder-rating--half {
+    --_cinder-rating-size: 2rem;
   }
 
   /* A star is split into two halves in half-step mode, so each half-star is half the star's width.
@@ -42,19 +47,37 @@
     .cinder-rating {
       --_cinder-rating-size: 2.25rem;
     }
+
+    .cinder-rating--half {
+      --_cinder-rating-size: 2.5rem;
+    }
   }
 
+  /* An empty star is a pale body with a darker outline, so "empty" reads as an outline and not as a
+     heavy grey star that looks filled. The filled portion paints over the body and the outline. */
   .cinder-rating__star {
     position: relative;
     inline-size: var(--_cinder-rating-size);
     block-size: var(--_cinder-rating-size);
-    background: var(--_cinder-rating-empty);
+    background: var(--cinder-surface-recessed);
     -webkit-mask: var(--_cinder-rating-mask) center / contain no-repeat;
     mask: var(--_cinder-rating-mask) center / contain no-repeat;
     --_cinder-rating-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l2.99 6.06 6.69.97-4.84 4.72 1.14 6.66L12 17.27l-5.98 3.14 1.14-6.66L2.32 9.03l6.69-.97L12 2z'/></svg>");
+    --_cinder-rating-outline: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-width='3' stroke-linejoin='round' d='M12 2l2.99 6.06 6.69.97-4.84 4.72 1.14 6.66L12 17.27l-5.98 3.14 1.14-6.66L2.32 9.03l6.69-.97L12 2z'/></svg>");
+  }
+
+  .cinder-rating__star::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--_cinder-rating-empty);
+    -webkit-mask: var(--_cinder-rating-outline) center / contain no-repeat;
+    mask: var(--_cinder-rating-outline) center / contain no-repeat;
   }
 
   .cinder-rating__star-fill {
+    position: relative;
+    z-index: 1;
     display: block;
     block-size: 100%;
     inline-size: var(--_cinder-rating-fill, 0%);
@@ -79,6 +102,17 @@
     cursor: pointer;
     color: inherit;
     font: inherit;
+  }
+
+  /* A star changes on hover and press so the target announces itself. */
+  @media (hover: hover) {
+    .cinder-rating__option:hover {
+      background: color-mix(in oklab, var(--_cinder-rating-color) 14%, transparent);
+    }
+  }
+
+  .cinder-rating__option:active {
+    background: color-mix(in oklab, var(--_cinder-rating-color) 28%, transparent);
   }
 
   .cinder-rating__option:focus-visible {
@@ -110,6 +144,14 @@
   @media (forced-colors: active) {
     .cinder-rating__star-fill {
       background: Highlight;
+    }
+
+    .cinder-rating__star {
+      background: Canvas;
+    }
+
+    .cinder-rating__star::before {
+      background: ButtonText;
     }
   }
 

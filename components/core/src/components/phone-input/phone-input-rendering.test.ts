@@ -166,6 +166,23 @@ describe('PhoneInput country allow-list behavior', () => {
     expect(countrySelect(container).getAttribute('aria-invalid')).toBe('true');
   });
 
+  test('the error shows the shared field-error glyph beside its message', () => {
+    const { container } = render(PhoneInput, {
+      props: { id: 'p', label: 'Phone', error: 'Enter a complete phone number.' },
+    });
+    const error = container.querySelector('.cinder-phone-input-field__error')!;
+    expect(error.classList.contains('cinder-form-field__error')).toBe(true);
+    expect(error.querySelector('svg.cinder-form-field__glyph')).not.toBeNull();
+    expect(error.textContent).toContain('Enter a complete phone number.');
+  });
+
+  test('digits typed past the longest possible number are not kept', async () => {
+    const { container } = render(PhoneInput, { props: { id: 'p', label: 'Phone' } });
+    const input = nationalInput(container);
+    await fireEvent.input(input, { target: { value: '2025550123456789' } });
+    expect(input.value.replace(/\D/g, '').length).toBeLessThan(16);
+  });
+
   test('typing a `+`-prefixed E.164 string re-detects the country', async () => {
     const onValueChange = mock((_detail: any) => {});
     const { container } = render(PhoneInput, {

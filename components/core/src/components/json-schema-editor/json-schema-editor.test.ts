@@ -1491,3 +1491,19 @@ describe('JsonSchemaEditor — the fields form (COR-2432, row 65s)', () => {
     expect(narrow).toContain('.cinder-jse-property-row__type,');
   });
 });
+
+describe('JsonSchemaEditor — unknown type and column tracks', () => {
+  test('a schema naming a type that is not a JSON Schema type shows it, not a blank select', () => {
+    const { container } = render(JsonSchemaEditorImplementation, {
+      props: { id: 'unknown-type', defaultSchema: { type: 'not-a-real-type' } as never },
+    });
+    const select = container.querySelector<HTMLSelectElement>('select[id$="-type-select"]');
+    expect(select?.selectedOptions[0]?.textContent).toContain('not-a-real-type');
+  });
+
+  test('the property table has fixed column tracks so its headings never shift between schemas', async () => {
+    const css = await Bun.file(new URL('./json-schema-editor.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-table\.cinder-jse-property-table \{\s*table-layout: fixed;/);
+    expect(css).toMatch(/__type-heading \{\s*inline-size: 7rem;/);
+  });
+});

@@ -70,5 +70,25 @@
     cursor: pointer;
     font: inherit;
     font-size: var(--cinder-text-sm);
+    /* A 24px target that still reads as a text link. */
+    min-block-size: 1.5rem;
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  /* The reset answers hover and press, so it reads as the button it is. */
+  @media (hover: hover) {
+    .cinder-parameter-field__reset:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .cinder-parameter-field__reset:active {
+    text-decoration: underline;
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-parameter-field__reset:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
   }
 }

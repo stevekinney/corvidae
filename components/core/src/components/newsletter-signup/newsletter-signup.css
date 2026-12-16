@@ -8,8 +8,11 @@
     align-items: stretch;
     gap: var(--cinder-space-2);
     box-sizing: border-box;
-    inline-size: 100%;
-    max-inline-size: 26rem;
+    /* A definite width capped by the room there is, not a percentage: inside a shrink-to-fit parent
+       (a call to action's actions) a percentage collapses to the form's own content width and
+       leaves the field short of the edge the rest of the section ends at. */
+    inline-size: 26rem;
+    max-inline-size: 100%;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-sans);
   }
@@ -17,8 +20,14 @@
   .cinder-newsletter-signup__form {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    /* The button lines up with the field's bottom edge, not with its label. */
+    align-items: flex-end;
     gap: var(--cinder-space-2);
+  }
+
+  /* A stacked button sits under the field and starts where it does. */
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__form {
+    align-items: flex-start;
   }
 
   /* Inline: the field takes the room the button leaves, and the button drops below it when the
@@ -48,10 +57,20 @@
     color: var(--cinder-status-danger-text);
   }
 
+  /* The outcome is a success: a check and the success text colour, not neutral body copy. */
   .cinder-newsletter-signup__success {
-    color: var(--cinder-text-default);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cinder-space-2);
+    color: var(--cinder-status-success-text);
     font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-newsletter-signup__success-icon {
+    flex-shrink: 0;
+    /* Centre the icon on the first line of the message. */
+    margin-block-start: calc((var(--cinder-text-base) * var(--cinder-leading-normal) - 1rem) / 2);
   }
 
   /* The live region draws nothing until the form succeeds. */

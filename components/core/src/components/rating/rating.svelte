@@ -307,7 +307,7 @@
     </div>
   {:else}
     <div
-      class="cinder-rating"
+      class={classNames('cinder-rating', precision === 'half' && 'cinder-rating--half')}
       role="radiogroup"
       tabindex="-1"
       aria-labelledby={resolvedGroupLabelledBy}

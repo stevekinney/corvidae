@@ -92,3 +92,15 @@ describe('ParameterField', () => {
     expect(container.querySelector('output')).toHaveAccessibleName('Temperature');
   });
 });
+
+describe('ParameterField reset button', () => {
+  test('answers hover, press and keyboard focus, and is at least 24px tall', async () => {
+    const css = await Bun.file(new URL('./parameter-field.css', import.meta.url)).text();
+    expect(css).toMatch(/__reset:hover \{\s*text-decoration: underline;/);
+    expect(css).toMatch(/__reset:active \{/);
+    expect(css).toMatch(
+      /__reset:focus-visible \{[^}]*box-shadow: var\(--_cinder-focus-ring-shadow\);/s,
+    );
+    expect(css).toMatch(/__reset \{[^}]*min-block-size: 1\.5rem;/s);
+  });
+});
