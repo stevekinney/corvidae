@@ -13,6 +13,7 @@
     box-sizing: border-box;
     min-inline-size: 0;
     overflow: clip;
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
     box-shadow: var(--cinder-shadow-sm);
@@ -34,6 +35,17 @@
 
   .cinder-article-card__media :where(.cinder-image) {
     inline-size: 100%;
+  }
+
+  /* In the dark scheme a scrim dims the picture, so a pale cover never glares against a dark card.
+     `light-dark()` follows whichever way the colour scheme is set; in light it is transparent. */
+  .cinder-article-card__media::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    /* cinder-allow-raw-color: structural-pattern — neutral black scrim over a picture, not a themeable surface */
+    background: light-dark(transparent, oklch(0% 0 0 / 0.28));
+    pointer-events: none;
   }
 
   .cinder-article-card__body {
@@ -79,9 +91,12 @@
     inset: 0;
   }
 
-  .cinder-article-card__link:focus-visible {
+  /* The card paints the one ring, so the nested Link's own ring (a box-shadow) is cleared too:
+     otherwise a second box hugs the title inside the card's ring. */
+  .cinder-article-card .cinder-article-card__title .cinder-article-card__link:focus-visible {
     /* cinder-focus-ring-owner: parent */
     outline: none;
+    box-shadow: none;
   }
 
   .cinder-article-card[data-cinder-interactive]:has(.cinder-article-card__link:focus-visible) {
@@ -135,6 +150,14 @@
     align-items: center;
     gap: var(--cinder-space-2);
     min-inline-size: 0;
+  }
+
+  /* The author's initials disc sits on a raised card, where the avatar's inset fill is nearly the
+     card colour in the dark scheme: it takes the track fill and the full border so its edge reads. */
+  .cinder-article-card__author :where(.cinder-avatar) {
+    border-color: var(--cinder-border);
+    background: var(--cinder-fill-track);
+    color: var(--cinder-text-default);
   }
 
   .cinder-article-card__identity {

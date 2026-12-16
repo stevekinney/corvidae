@@ -242,3 +242,22 @@ describe('ArticleCard footer facts', () => {
     expect(container.querySelector('.cinder-article-card__facts')).toBeNull();
   });
 });
+
+describe('ArticleCard stylesheet contract', () => {
+  // Layout and paint cannot run here, so the rules that fix the round-two findings are pinned.
+  test('one focus ring: the nested link clears its own box-shadow ring', async () => {
+    const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
+    expect(css).toMatch(/__link:focus-visible \{[^}]*box-shadow: none;/);
+  });
+
+  test('the card has a hairline border, the media a dark scrim, the author avatar a visible fill', async () => {
+    const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-article-card \{[^}]*border: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);/,
+    );
+    expect(css).toMatch(/__media::after \{[^}]*light-dark\(transparent,/);
+    expect(css).toMatch(
+      /__author :where\(\.cinder-avatar\) \{[^}]*background: var\(--cinder-fill-track\);/,
+    );
+  });
+});

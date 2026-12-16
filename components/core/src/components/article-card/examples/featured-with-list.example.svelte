@@ -13,8 +13,8 @@
     )}`;
 
   const featured = {
-    src: cover('#dfe6f5', "<circle cx='320' cy='180' r='110' fill='#4537c9' opacity='0.8'/>"),
-    alt: 'A large violet circle on a pale blue field',
+    src: cover('#8fa3dd', "<circle cx='320' cy='180' r='110' fill='#4537c9' opacity='0.8'/>"),
+    alt: 'A large violet circle on a blue field',
     width: 640,
     height: 360,
   };
@@ -25,26 +25,26 @@
       date: '2026-02-27',
       readingTime: '4 min read',
       shape: "<rect x='220' y='120' width='200' height='120' rx='18' fill='#2f9e6b'/>",
-      hue: '#e7f3ec',
+      hue: '#8cc5a6',
     },
     {
       title: 'Reading a dashboard at three in the morning',
       date: '2026-02-09',
       readingTime: '8 min read',
       shape: "<path d='M140 250 L320 100 L500 250 Z' fill='#d9822b'/>",
-      hue: '#f6ece3',
+      hue: '#e8bf95',
     },
     {
       title: 'What our status page learned from the incident',
       date: '2026-01-21',
       readingTime: '5 min read',
       shape: "<rect x='200' y='100' width='240' height='160' rx='80' fill='#d14343'/>",
-      hue: '#f7e6e6',
+      hue: '#e8a5a5',
     },
   ];
 </script>
 
-<Container maxWidth="wide">
+<Container maxWidth="wide" padded={false}>
   <Grid columns="repeat(auto-fit, minmax(min(26rem, 100%), 1fr))" gap="var(--cinder-space-6)">
     <ArticleCard
       layout="featured"
@@ -58,9 +58,10 @@
       author={{ name: 'Priya Raman', role: 'Staff engineer' }}
       image={featured}
     />
-    <Stack gap="var(--cinder-space-4)">
+    <Stack gap="var(--cinder-space-4)" style="block-size: 100%">
       {#each recent as post (post.title)}
         <ArticleCard
+          style="flex: 1"
           layout="horizontal"
           href="#post"
           title={post.title}
