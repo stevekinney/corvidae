@@ -45,4 +45,4 @@ LIMIT 10;`;
   }
 </script>
 
-<CodeBlock {code} language="sql" {highlighter} />
+<CodeBlock {code} language="sql" copyable {highlighter} />

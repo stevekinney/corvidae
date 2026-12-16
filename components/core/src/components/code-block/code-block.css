@@ -14,6 +14,9 @@
      * inset reads as sunk into it. Shiki's `github-light` colors were picked against white, so the
      * few that fall under AA on the light inset are lifted to Cinder text roles below. */
     position: relative;
+    /* In a flex or grid parent the automatic minimum size is the longest line, so one long line
+     * would widen the block and the page with it. The block may shrink below its code instead. */
+    min-inline-size: 0;
     /* One surface: the bar and the code share the code's own fill, so nothing divides them. */
     background: var(--cinder-code-block-background);
     /* A code block is a block-level PANEL, not a control: it takes the surface
@@ -85,6 +88,10 @@
     display: block;
     block-size: var(--cinder-code-block-height);
     overflow: auto;
+    /* The viewport is the width an annotation measures itself against (`100cqi`). Its width comes
+     * from the block around it, never from the code inside it, so a 200-character line scrolls
+     * here instead of widening the block and its ancestors. */
+    container-type: inline-size;
     /* The scroller paints its own fill, so it takes the shell's corners: the shell's radius shows
      * through only where the viewport is not square. */
     border-radius: inherit;
@@ -496,12 +503,15 @@
   /* A note sits under its line in the same tint, so the pair reads as one marked row. It lines up
    * with the code, not the number, and breaks onto further lines when it is long. */
   .cinder-code-block__annotation {
-    /* Zero width with a full-width minimum (the block's content width, plus the padding the
-     * negative margin takes back), so a long note wraps inside the block instead of widening the
-     * scrolling code to fit it on one line. */
+    /* The note is as wide as the viewport you see, not the code behind it, and it stays at the
+     * viewport's start edge while the code scrolls. A long line makes the code far wider than the
+     * viewport; a note as wide as the code would wrap there, past the edge, and be cut at "The
+     * parser sto". `100cqi` is the viewport's own width (it is the size container, below), so the
+     * message wraps inside what is on screen and never widens the scrolling code. */
     box-sizing: border-box;
-    inline-size: 0;
-    min-inline-size: calc(100% + 2 * var(--cinder-code-block-padding));
+    position: sticky;
+    inset-inline-start: 0;
+    inline-size: 100cqi;
     display: flex;
     align-items: flex-start;
     gap: var(--cinder-space-1-5);
