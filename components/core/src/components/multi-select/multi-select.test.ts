@@ -78,6 +78,13 @@ describe('MultiSelect', () => {
     );
   });
 
+  test('the filter input has the field inline padding so typed text clears the edge', async () => {
+    const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-multi-select__filter \{[^}]*padding-inline: var\(--cinder-space-3\);/s,
+    );
+  });
+
   test('owns checkbox box styles so a standalone import stays visible', async () => {
     const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
 

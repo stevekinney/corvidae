@@ -20,6 +20,20 @@
     max-inline-size: 14rem;
   }
 
+  /* The cap is for the control, not for what is said about it: a hint or an error message is as
+     wide as its text, up to a reading width, so it never wraps to three words a line under a
+     narrow field. */
+  .cinder-number-input-field
+    :is(
+      .cinder-form-field__description,
+      .cinder-form-field__error,
+      .cinder-input-field__description,
+      .cinder-input-field__error
+    ) {
+    inline-size: max-content;
+    max-inline-size: min(20rem, 100vw - 2rem);
+  }
+
   /* What the field is besides its text: both steppers (each stepper's 1px rule is inside its
    * width), the group's two 1px borders and the text slot's padding. A parent that sizes the
    * number to its content (DurationField) adds this to the text the slot must show. */
@@ -131,8 +145,11 @@
     }
   }
 
+  /* A stepper at its bound, or in a disabled field, is plainly off: its glyph and its surface both
+     take the disabled colours, so it never reads as a muted but live button. */
   .cinder-number-input__stepper:disabled {
     color: var(--cinder-text-disabled);
+    background: var(--cinder-control-background-disabled);
     cursor: not-allowed;
   }
 

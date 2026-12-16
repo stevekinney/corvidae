@@ -120,6 +120,41 @@
     }
   }
 
+  /* A last field that would sit alone on a row takes the row, so a grid of three never ends in a
+     lone half-width field beside empty space. The span follows the columns the grid has at that
+     width: two columns from 40rem, three from 60rem. */
+  @container cinder-form-section (min-width: 40rem) {
+    .cinder-form-section:not([data-grouped='true']):is(
+        [data-columns='2'],
+        [data-columns='3'],
+        [data-columns='4']
+      )
+      .cinder-form-section__grid
+      > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @container cinder-form-section (min-width: 60rem) {
+    .cinder-form-section:not([data-grouped='true']):is([data-columns='3'], [data-columns='4'])
+      .cinder-form-section__grid
+      > :last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+
+    .cinder-form-section:not([data-grouped='true']):is([data-columns='3'], [data-columns='4'])
+      .cinder-form-section__grid
+      > :last-child:nth-child(3n + 1) {
+      grid-column: 1 / -1;
+    }
+
+    .cinder-form-section:not([data-grouped='true']):is([data-columns='3'], [data-columns='4'])
+      .cinder-form-section__grid
+      > :last-child:nth-child(3n + 2) {
+      grid-column: span 2;
+    }
+  }
+
   /* ----------------------------------------
  * Grouped: one bordered card of rows (settings pages)
  * ---------------------------------------- */

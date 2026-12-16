@@ -8,4 +8,10 @@
   import { NumberInput } from '@lostgradient/cinder';
 </script>
 
-<NumberInput id="retention" label="Keep for" value={30} adornment="days" appearance="filled" />
+<NumberInput
+  id="retention"
+  label="Keep for (filled)"
+  value={30}
+  adornment="days"
+  appearance="filled"
+/>
