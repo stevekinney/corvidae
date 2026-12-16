@@ -29,9 +29,9 @@ describe('JsonDiffViewer stylesheet', () => {
   });
 
   test('the viewer scrolls inside a capped height instead of growing the page', () => {
-    expect(declarationsFor(stylesheet, '.cinder-json-diff-viewer').get('max-block-size')).toBe(
-      '40rem',
-    );
+    expect(
+      declarationsFor(stylesheet, '.cinder-json-diff-viewer__scroller').get('max-block-size'),
+    ).toBe('40rem');
   });
 
   test('a long key stacks its value beneath it', () => {
@@ -63,6 +63,35 @@ describe('JsonDiffViewer long keys and focus', () => {
 
   test('the scrolling viewer is keyboard focusable', () => {
     const { container } = render(JsonDiffViewer, { before: { a: 1 }, after: { a: 2 } });
-    expect(container.querySelector('.cinder-json-diff-viewer')?.getAttribute('tabindex')).toBe('0');
+    const scroller = container.querySelector('.cinder-json-diff-viewer__scroller');
+    expect(scroller?.getAttribute('tabindex')).toBe('0');
+    expect(scroller?.getAttribute('role')).toBe('group');
+  });
+
+  test('the capped scroller fades the edge that has more rows past it, and paints no surface', () => {
+    const { container } = render(JsonDiffViewer, { before: { a: 1 }, after: { a: 2 } });
+    // The edge-fade attachment marks the scroller; the stylesheet's mask would fade a surface too,
+    // so the scroller paints none and the frame around it does.
+    expect(
+      container
+        .querySelector('.cinder-json-diff-viewer__scroller')
+        ?.getAttribute('data-cinder-edge-fade'),
+    ).toBe('block');
+    expect(
+      declarationsFor(stylesheet, '.cinder-json-diff-viewer__scroller').has('background'),
+    ).toBe(false);
+    expect(declarationsFor(stylesheet, '.cinder-json-diff-viewer').get('background')).toBe(
+      'var(--cinder-surface-inset)',
+    );
+  });
+});
+
+describe('JsonDiffViewer disclosure controls', () => {
+  test('a Show unchanged control answers a press with a tint', () => {
+    const pressed = declarationsFor(
+      stylesheet,
+      '.cinder-json-diff-viewer .cinder-json-diff-viewer__button.cinder-button:active',
+    );
+    expect(pressed.get('background')).toBe('var(--cinder-surface-pressed)');
   });
 });
