@@ -396,8 +396,8 @@ describe('the border-ink editor previews every tier it drives', () => {
       { path: 'modal.edge', alpha: 0.05 },
       { path: 'border.muted', alpha: 0.09 },
       { path: 'border', alpha: 0.16 },
-      { path: 'skeleton.background', alpha: 0.16 },
       { path: 'control.border.disabled', alpha: 0.16 },
+      { path: 'skeleton.background', alpha: 0.16 },
       { path: 'border.strong', alpha: 0.24 },
       { path: 'border.control.quiet', alpha: 0.48 },
       { path: 'border.control', alpha: 0.5 },
@@ -406,7 +406,11 @@ describe('the border-ink editor previews every tier it drives', () => {
       { path: 'border.contrast.hover', alpha: 0.76 },
     ]);
     // Not border-specific: any alpha step over the edited color is previewed.
+    // The soft accent fills are steps of the solid accent too (Loupe audit round two, 2026-12-16).
     expect(alphaStepsOf(summaryEnvelope, 'accent.solid')).toEqual([
+      { path: 'accent.soft.background', alpha: 0.16 },
+      { path: 'accent.soft.background.hover', alpha: 0.2 },
+      { path: 'accent.soft.background.active', alpha: 0.26 },
       { path: 'accent.border', alpha: 0.4 },
     ]);
     expect(alphaStepsOf(summaryEnvelope, 'surface.raised')).toEqual([]);
@@ -456,8 +460,8 @@ describe('the border-ink editor previews every tier it drives', () => {
       'modal.edge',
       'border.muted',
       'border',
-      'skeleton.background',
       'control.border.disabled',
+      'skeleton.background',
       'border.strong',
       'border.control.quiet',
       'border.control',

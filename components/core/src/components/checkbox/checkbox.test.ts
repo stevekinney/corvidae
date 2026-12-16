@@ -544,8 +544,8 @@ describe('Checkbox — required marker', () => {
     });
     const marker = container.querySelector('.cinder-_required-marker');
     expect(marker).not.toBeNull();
-    expect(marker?.querySelector('[aria-hidden="true"]')?.textContent).toBe('*');
-    expect(marker?.textContent).toBe('*required');
+    expect(marker?.getAttribute('aria-hidden')).toBe('true');
+    expect(marker?.textContent).toBe('');
   });
 });
 

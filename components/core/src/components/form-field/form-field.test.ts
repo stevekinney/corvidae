@@ -128,14 +128,14 @@ describe('FormField rendering', () => {
     expect(container.querySelector('[id$="-error"]')).toBeNull();
   });
 
-  test('renders an asterisk with the word "required" for assistive technology when required is set', () => {
+  test('renders an asterisk, hidden from assistive technology, when required is set', () => {
     const { container } = render(FormField, {
       props: { id: 'name', label: 'Name', required: true, children: emptySnippet },
     });
     const marker = container.querySelector('.cinder-_required-marker');
     expect(marker).not.toBeNull();
-    expect(marker?.querySelector('[aria-hidden="true"]')?.textContent).toBe('*');
-    expect(marker?.querySelector('.cinder-sr-only')?.textContent).toBe('required');
+    expect(marker?.getAttribute('aria-hidden')).toBe('true');
+    expect(marker?.textContent).toBe('');
   });
 
   test('does not render required marker when required is false', () => {

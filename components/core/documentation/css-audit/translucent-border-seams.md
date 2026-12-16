@@ -104,19 +104,21 @@ y=19  rgb(141,144,148)   the control border as measured then, 48% ink (now the `
 
 A stacked pair would have produced a single row at their combined weight. The edge is 2px of two different weights, which is what it was before the tiers were composed — both layers simply track the surface now.
 
-Seventeen sites (eighteen declarations: the ColorField hatch has two stops) are a real area rather than a hairline. All of them carry their tier's alpha over whatever surface is behind them, and each of the three times this list was wrong, it was wrong the same way — the sweep only found sites shaped like the ones it had already found. One is outside `@lostgradient/cinder` (Chat's busy dot), and two never appear in a stylesheet at all: the Toggle track pair reaches the page as a corpus alias, through the generated token stylesheet. Every one of them is the only visible shape of an indicator, so since the two-job split every one is on a control tier.
+Nineteen sites (twenty declarations: the ColorField hatch has two stops) are a real area rather than a hairline. All of them carry their tier's alpha over whatever surface is behind them, and each of the three times this list was wrong, it was wrong the same way — the sweep only found sites shaped like the ones it had already found. One is outside `@lostgradient/cinder` (Chat's busy dot), and two never appear in a stylesheet at all: the Toggle track pair reaches the page as a corpus alias, through the generated token stylesheet. Every one of them is the only visible shape of an indicator, so since the two-job split every one is on a control tier.
 
 | site | tier | how it is painted |
 | --- | --- | --- |
 | `toggle` track (light arm) | `border.contrast` (was `border.muted`) | the full track |
 | `toggle` track hover (light arm) | `border.contrast.hover` | the full track |
 | `parameter-field` rail | `border.contrast` (was `border.muted`, [CIN-603](https://linear.app/lost-gradient/issue/CIN-603)) | 3px wide, full body height |
-| `mega-menu` indicator track | `border.contrast` (was `border.muted`, [CIN-603](https://linear.app/lost-gradient/issue/CIN-603)) | 2px tall |
+| `mega-menu` indicator track | `border.muted` (was `border.contrast` after [CIN-603](https://linear.app/lost-gradient/issue/CIN-603); the resting bar read as a heavy dark rule, Loupe audit round two) | 2px tall, under the accent indicator that runs along it |
 | `media-controls` progress track | `border.contrast` | 4px tall |
 | `spinner` arc track (the SVG arc variant; the ring variant paints it as a border) | `border.contrast` (was `border.control`, 2.88:1 in the dark theme) | a 2px stroke around the full circle, under the arc |
 | `drawer` drag-handle pill | `border.contrast` | 36 × 4px |
 | `command-palette` sheet grabber | `border.contrast` | 36 × 4px, the same pill the bottom drawer draws |
 | `modal` sheet grabber | `border.contrast` | 36 × 4px, the same pill the bottom drawer draws |
+| `dropdown sheet grabber` | `border.contrast` | 36 × 4px, the same pill, on a Dropdown docked as a phone sheet |
+| `popover sheet grabber` | `border.contrast` | 36 × 4px, the same pill, on a Popover docked as a phone sheet |
 | `slider` tick | `border.contrast` | 2 × 8px, undiluted — the redundant `opacity: 0.6` was removed ([CIN-603](https://linear.app/lost-gradient/issue/CIN-603)) |
 | `color-field` empty hatch | `border.contrast` | a 6px `linear-gradient` repeat across the swatch |
 | `feed-event` dot | `border.contrast` (was `border.strong`) | 8 × 8px |
