@@ -8,16 +8,16 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { cleanup, fireEvent, render, screen } = await import('@testing-library/svelte');
-const { default: Toolbar } = await import('@lostgradient/cinder/components/toolbar/index.ts');
+const { default: Toolbar } = await import('@lostgradient/toolbar/components/toolbar/index.ts');
 const { default: ToolbarGroup } =
-  await import('@lostgradient/cinder/components/toolbar/toolbar-group.svelte');
+  await import('@lostgradient/toolbar/components/toolbar/toolbar-group.svelte');
 const { default: ToolbarSpacer } =
-  await import('@lostgradient/cinder/components/toolbar/toolbar-spacer.svelte');
+  await import('@lostgradient/toolbar/components/toolbar/toolbar-spacer.svelte');
 const { default: ToolbarCompositionFixture } =
   await import('@lostgradient/cinder/test/fixtures/toolbar-composition-fixture.svelte');
 
 const toolbarCss = readFileSync(
-  new URL('../../../../core/src/components/toolbar/toolbar.css', import.meta.url),
+  new URL('../../../../toolbar/src/components/toolbar/toolbar.css', import.meta.url),
   'utf8',
 );
 
@@ -515,7 +515,7 @@ describe('Toolbar', () => {
 
   test('separator spacing relies on flex gap without horizontal separators or extra margins', async () => {
     const styleSheet = await Bun.file(
-      new URL('../../../../core/src/components/toolbar/toolbar.css', import.meta.url),
+      new URL('../../../../toolbar/src/components/toolbar/toolbar.css', import.meta.url),
     ).text();
 
     expect(styleSheet).not.toMatch(

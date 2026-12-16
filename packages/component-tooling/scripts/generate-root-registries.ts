@@ -261,6 +261,17 @@ function defaultFamilyRoots(packageRoot: string): string[] {
 /** A component directory and the package that holds it: core, or a family core depends on. */
 type DirectoryOwner = { componentsRoot: string; packageName: string | undefined };
 
+/** Core's components root and each family dependency's, with the package name a family has. */
+function packageOwners(packageRoot: string, families: readonly string[]): DirectoryOwner[] {
+  return [packageRoot, ...families].map((root) => ({
+    componentsRoot: join(root, 'src', 'components'),
+    packageName:
+      root === packageRoot
+        ? undefined
+        : (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name: string }).name,
+  }));
+}
+
 /**
  * Where each component directory lives: core's `src/components` and each family dependency's (see
  * `familyPackageRoots`), keyed by directory name. A family's directory keeps the name it had in
@@ -273,15 +284,11 @@ export function componentDirectoryOwners(
   families: readonly string[] = defaultFamilyRoots(packageRoot),
 ): Map<string, DirectoryOwner> {
   const owners = new Map<string, DirectoryOwner>();
-  for (const root of [packageRoot, ...families]) {
-    const componentsRoot = join(root, 'src', 'components');
+  for (const { componentsRoot, packageName } of packageOwners(packageRoot, families)) {
     if (!existsSync(componentsRoot)) continue;
-    const packageName =
-      root === packageRoot
-        ? undefined
-        : (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name: string }).name;
     for (const entry of readdirSync(componentsRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
+      // A private directory (`_internal`) is no component: several packages may each keep one.
+      if (!entry.isDirectory() || entry.name.startsWith('_')) continue;
       const existing = owners.get(entry.name);
       if (existing !== undefined) {
         throw new Error(
@@ -351,14 +358,25 @@ export function componentStylesheets(
 ): Map<string, string> {
   const skipped = new Set(CSS_REACHED_THROUGH_IMPORTS);
   const stylesheets = new Map<string, string>();
-  for (const [directory, owner] of componentDirectoryOwners(packageRoot, families)) {
+  // Component directories by their one owner, and private ones (`_radio`) in every package that
+  // keeps one, since several may: a stylesheet path two packages hold throws.
+  const owners = [...componentDirectoryOwners(packageRoot, families)];
+  for (const owner of packageOwners(packageRoot, families)) {
+    if (!existsSync(owner.componentsRoot)) continue;
+    for (const entry of readdirSync(owner.componentsRoot, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.startsWith('_')) owners.push([entry.name, owner]);
+    }
+  }
+  for (const [directory, owner] of owners) {
     if (directory === 'icons' || directory === '_internal') continue;
     for (const name of readdirSync(join(owner.componentsRoot, directory))) {
       if (!name.endsWith('.css')) continue;
       const path = `../components/${directory}/${name}`;
-      if (!skipped.has(path)) {
-        stylesheets.set(path, directorySpecifier(owner, true, `${directory}/${name}`));
+      if (skipped.has(path)) continue;
+      if (stylesheets.has(path)) {
+        throw new Error(`${path} is in more than one package: ${owner.packageName ?? 'core'}.`);
       }
+      stylesheets.set(path, directorySpecifier(owner, true, `${directory}/${name}`));
     }
   }
   return stylesheets;

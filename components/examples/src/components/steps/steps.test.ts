@@ -8,13 +8,13 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render } = await import('@testing-library/svelte');
-const { default: Steps } = await import('@lostgradient/cinder/components/steps/steps.svelte');
+const { default: Steps } = await import('@lostgradient/steps/components/steps/steps.svelte');
 const { Steps: ExportedSteps } = await import('@lostgradient/cinder');
 
 // Read once at module load — `describe` callbacks are synchronous, so the
 // CSS-contract tests below reference this constant instead of awaiting inside them.
 const stepsCss = await Bun.file(
-  new URL('../../../../core/src/components/steps/steps.css', import.meta.url),
+  new URL('../../../../steps/src/components/steps/steps.css', import.meta.url),
 ).text();
 
 const defaultSteps = [

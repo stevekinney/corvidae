@@ -7,6 +7,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
+
 const foundation = await Bun.file(
   new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')),
 ).text();
@@ -74,7 +76,7 @@ describe('control heights keyed to the pointer', () => {
  */
 describe('filled controls size from the control-height steps', () => {
   const component = (name: string) =>
-    Bun.file(new URL(`../components/${name}/${name}.css`, import.meta.url)).text();
+    Bun.file(cinderSource('components', name, `${name}.css`)).text();
   // A control's height, not a rule's thickness: the tablist underline is a 2px `block-size`.
   const HEIGHT_LITERAL = /(?:^|[;{\s])(?:min-height|height|min-block-size):\s*[\d.]+px\b/m;
 

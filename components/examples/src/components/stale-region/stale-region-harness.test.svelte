@@ -7,8 +7,8 @@
   import DropdownTrigger from '@lostgradient/cinder/components/dropdown-trigger/dropdown-trigger.svelte';
   import Link from '@lostgradient/link/components/link/link.svelte';
   import Select from '@lostgradient/cinder/components/select/select.svelte';
-  import Toggle from '@lostgradient/cinder/components/toggle/toggle.svelte';
-  import StaleRegion from '@lostgradient/cinder/components/stale-region/stale-region.svelte';
+  import Toggle from '@lostgradient/toggle/components/toggle/toggle.svelte';
+  import StaleRegion from '@lostgradient/stale-region/components/stale-region/stale-region.svelte';
 
   let {
     describedBy,

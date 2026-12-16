@@ -1,6 +1,6 @@
 import type { Snippet } from 'svelte';
 
-import type { SectionLevel } from '../section/section.types.ts';
+import type { SectionLevel } from '@lostgradient/section/components/section/section.types.ts';
 
 /** Shape of the context object provided to AccordionItem children. */
 export type AccordionContext = {

@@ -899,7 +899,8 @@ test('requires review witnesses for component interfaces only', () => {
     ),
   ).toEqual({
     comparisons: [],
-    review_paths: [chat, cinder, editor],
+    // Sorted, wherever Button's workspace sorts among the others.
+    review_paths: [chat, cinder, editor].toSorted(),
     missing_captures: [],
   });
 });
@@ -913,11 +914,11 @@ test('a documentation example needs no witness, and any other file beside it sti
 });
 
 test('unit-test-only Svelte files are not interface paths, and component sources still are', () => {
-  const probe = 'components/core/src/test/fixtures/toast-probe.svelte';
+  const probe = 'components/toast-region/src/test/fixtures/toast-probe.svelte';
   const helper = 'components/core/src/test/support/render-harness.ts';
   const harness = 'components/core/src/_internal/header-actions-harness.test.svelte';
   const component = 'components/core/src/components/button/button.svelte';
-  const context = 'components/core/src/_internal/tree-context.ts';
+  const context = 'components/tree/src/_internal/tree-context.ts';
   expect(interfacePaths([probe, helper, harness, component, context])).toEqual([
     component,
     context,

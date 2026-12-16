@@ -1,6 +1,6 @@
 import type { Snippet } from 'svelte';
 
-import type { SectionLevel } from '../section/section.types.ts';
+import type { SectionLevel } from '@lostgradient/section/components/section/section.types.ts';
 
 /** Props for the AccordionItem component. */
 export type AccordionItemProps = {

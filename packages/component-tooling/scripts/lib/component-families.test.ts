@@ -184,6 +184,17 @@ describe('core component enumeration', () => {
     );
   });
 
+  it('lets core and a family each keep a private _internal directory', () => {
+    const { repositoryRoot, coreRoot } = repository(['fixture']);
+    write(join(coreRoot, 'src', 'components', '_internal', 'core-helper.ts'), 'export {};\n');
+    write(
+      join(repositoryRoot, 'components', 'fixture', 'src', 'components', '_internal', 'helper.ts'),
+      'export {};\n',
+    );
+
+    expect(componentDirectoryOwners(coreRoot).has('_internal')).toBe(false);
+  });
+
   it('refuses a component id that core and a family both own', () => {
     const { repositoryRoot, coreRoot } = repository(['fixture']);
     writeComponent(join(repositoryRoot, 'components', 'fixture', 'src', 'components'), 'alpha');

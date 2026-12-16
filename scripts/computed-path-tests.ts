@@ -43,6 +43,15 @@ export interface ComputedPathRule {
  */
 const cinder = (subpath = ''): RegExp =>
   new RegExp(`^components/(?!(?:chat|editor|terminal|tokens|foundation)/)[^/]+/${subpath}`);
+/**
+ * The workspace directory that holds a repository path. A Cinder test's rule takes its workspace
+ * from the test's path, so the path stays the one place that says where the test lives as
+ * components move from core into family workspaces.
+ */
+const workspaceOf = (path: string): string => path.split('/').slice(0, 2).join('/');
+const SOURCE_STYLE_IMPORTS = 'components/core/src/styles/source-style-imports.test.ts';
+const BANNER_WARNING_TINT = 'components/core/src/components/banner/banner-warning-tint.test.ts';
+const SKELETON_FOOTPRINT = 'components/core/src/components/skeleton/skeleton-footprint.test.ts';
 const TOKENS = 'components/tokens/';
 const FOUNDATION = 'components/foundation/';
 const CHAT = 'components/chat/';
@@ -79,11 +88,14 @@ export const computedPathRules: readonly ComputedPathRule[] = [
   },
   {
     changed: [cinder('src/'), `${FOUNDATION}src/`],
-    workspace: 'components/core',
-    tests: [
-      'components/core/src/styles/source-style-imports.test.ts',
-      'components/core/src/components/banner/banner-warning-tint.test.ts',
-    ],
+    workspace: workspaceOf(SOURCE_STYLE_IMPORTS),
+    tests: [SOURCE_STYLE_IMPORTS],
+    reads: 'Cinder component sources and stylesheets by a path it computes',
+  },
+  {
+    changed: [cinder('src/'), `${FOUNDATION}src/`],
+    workspace: workspaceOf(BANNER_WARNING_TINT),
+    tests: [BANNER_WARNING_TINT],
     reads: 'Cinder component sources and stylesheets by a path it computes',
   },
   {
@@ -194,8 +206,8 @@ export const computedPathRules: readonly ComputedPathRule[] = [
   },
   {
     changed: [cinder('src/components/'), cinder('src/styles/'), `${FOUNDATION}src/styles/`],
-    workspace: 'components/core',
-    tests: ['components/core/src/components/skeleton/skeleton-footprint.test.ts'],
+    workspace: workspaceOf(SKELETON_FOOTPRINT),
+    tests: [SKELETON_FOOTPRINT],
     reads: 'the stylesheets of the rows its placeholders stand in for, by a relative URL',
   },
   {

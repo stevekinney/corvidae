@@ -13,7 +13,7 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render, fireEvent, screen, cleanup } = await import('@testing-library/svelte');
-const { default: Toggle } = await import('@lostgradient/cinder/components/toggle/toggle.svelte');
+const { default: Toggle } = await import('@lostgradient/toggle/components/toggle/toggle.svelte');
 
 // Unmount renders between tests; shared document.body otherwise leaks activeElement/nodes.
 afterEach(() => {
@@ -723,7 +723,7 @@ describe('Toggle — standalone and label position', () => {
 // assert only the values that hold whatever mechanism draws the track inside the hit area.
 describe('Toggle — size contract in the stylesheet (COR-1552)', () => {
   const css = readFileSync(
-    join(import.meta.dirname, '../../../../core/src/components/toggle/toggle.css'),
+    join(import.meta.dirname, '../../../../toggle/src/components/toggle/toggle.css'),
     'utf8',
   );
 
@@ -779,7 +779,7 @@ describe('Toggle — size contract in the stylesheet (COR-1552)', () => {
 describe('Toggle description placement', () => {
   test('leaves one small spacing step between the label and its stacked description', () => {
     const css = readFileSync(
-      join(import.meta.dirname, '../../../../core/src/components/toggle/toggle.css'),
+      join(import.meta.dirname, '../../../../toggle/src/components/toggle/toggle.css'),
       'utf8',
     );
     expect(declarationsFor(css, '.cinder-toggle-field__text').get('gap')).toBe(
@@ -862,7 +862,7 @@ describe('Toggle name detail and hidden description', () => {
 
 describe('Toggle — controlHeight', () => {
   const css = readFileSync(
-    join(import.meta.dirname, '../../../../core/src/components/toggle/toggle.css'),
+    join(import.meta.dirname, '../../../../toggle/src/components/toggle/toggle.css'),
     'utf8',
   );
 

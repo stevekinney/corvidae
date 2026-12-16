@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Toolbar } from '../../components/toolbar/index.ts';
+  import { Toolbar } from '@lostgradient/toolbar/components/toolbar/index.ts';
   import { Button } from '../../components/button/index.ts';
   import { NumberInput } from '../../components/number-input/index.ts';
   import { Segment } from '../../components/segment/index.ts';

@@ -5,10 +5,10 @@
 // Cinder folder) has to make sure the files exist itself. They call `ensureCinderGenerated()`.
 //
 // It does nothing while every output exists and none is older than an input, and otherwise runs
-// the tokens workspace's `metadata` script (the token seed and the token generator), each Cinder
-// family workspace's (`findFamilyDirectories`), and then Cinder's own (the component artifacts,
-// with the families' copied in) once, under a lock, so parallel test workers do not each
-// regenerate.
+// the tokens workspace's `metadata` script (the token seed and the token generator) and then
+// Cinder's own with `--families` (each Cinder family workspace's component artifacts, found by
+// `findFamilyDirectories`, then Cinder's with the families' copied in, in one process) once, under
+// a lock, so parallel test workers do not each regenerate.
 //
 // Cinder owns this file: it lives beside the component generator it watches. The repository-wide
 // pieces it uses (the process lease, the process group and the environment) stay at the repository
@@ -201,13 +201,13 @@ export async function ensureCinderGenerated(options: EnsureOptions = {}): Promis
     // Cinder's component artifacts read the token registry, so the tokens workspace generates first.
     let code = 0;
     if (generate === undefined) {
-      for (const directory of [
-        findTokensDirectory(root),
-        ...findFamilyDirectories(root, cinder),
-        cinder,
-      ]) {
+      // Cinder's run writes each family's metadata too (`--families`), in one process.
+      for (const [directory, command] of [
+        [findTokensDirectory(root), ['run', 'metadata']],
+        [cinder, ['run', 'metadata', '--families']],
+      ] as const) {
         code = await runOwnedProcessGroup({
-          command: [process.execPath, 'run', 'metadata'],
+          command: [process.execPath, ...command],
           cwd: directory,
           environment,
           token: lease.token,

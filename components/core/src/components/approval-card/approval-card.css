@@ -15,8 +15,8 @@
 @import '@lostgradient/json-viewer/components/json-viewer/json-viewer.css';
 @import '@lostgradient/link/components/link/link.css';
 @import '../payload-inspector/payload-inspector.css';
-@import '../status-dot/status-dot.css';
-@import '../textarea/textarea.css';
+@import '@lostgradient/status-dot/components/status-dot/status-dot.css';
+@import '@lostgradient/textarea/components/textarea/textarea.css';
 @import '../tooltip/tooltip.css';
 
 @layer cinder.components {

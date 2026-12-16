@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { injectStrippedStyles } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
-import { componentStylesheetImportIndex } from '../../test/cinder-source.test-support.ts';
+import { componentStylesheetImportIndex } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 setupHappyDom();
 

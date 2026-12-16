@@ -9,13 +9,13 @@ setupHappyDom();
 const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/svelte');
 const { tick } = await import('svelte');
 const { default: TagInput } =
-  await import('@lostgradient/cinder/components/tag-input/tag-input.svelte');
+  await import('@lostgradient/tag-input/components/tag-input/tag-input.svelte');
 const { default: FormFieldTagInputFixture } =
   await import('@lostgradient/cinder/test/fixtures/form-field-tag-input-fixture.svelte');
 const { default: TagInputFormFixture } =
-  await import('@lostgradient/cinder/test/fixtures/tag-input-form-fixture.svelte');
+  await import('@lostgradient/tag-input/test/fixtures/tag-input-form-fixture.svelte');
 const { default: TagInputControlledFormFixture } =
-  await import('@lostgradient/cinder/test/fixtures/tag-input-controlled-form-fixture.svelte');
+  await import('@lostgradient/tag-input/test/fixtures/tag-input-controlled-form-fixture.svelte');
 
 afterEach(() => cleanup());
 
@@ -79,7 +79,7 @@ function hiddenValues(container: HTMLElement, name: string): string[] {
 describe('TagInput rendering', () => {
   test('matches an empty medium Input height with even block inset', async () => {
     const css = await Bun.file(
-      new URL('../../../../core/src/components/tag-input/tag-input.css', import.meta.url),
+      new URL('../../../../tag-input/src/components/tag-input/tag-input.css', import.meta.url),
     ).text();
     const control = /\.cinder-tag-input__control\s*\{([^}]*)\}/.exec(css);
     expect(control?.[1]).toContain('min-block-size: var(--cinder-control-height-md)');
@@ -1115,7 +1115,7 @@ describe('TagInput controlled value reconciliation (chip focus identity)', () =>
 describe('TagInput CSS contract', () => {
   test('focus-within ring, invalid override, and forced-colors fallback stay encoded in the CSS', async () => {
     const css = await Bun.file(
-      new URL('../../../../core/src/components/tag-input/tag-input.css', import.meta.url),
+      new URL('../../../../tag-input/src/components/tag-input/tag-input.css', import.meta.url),
     ).text();
 
     expect(css).toContain('.cinder-tag-input__control:focus-within');
@@ -1128,7 +1128,7 @@ describe('TagInput CSS contract', () => {
 
   test('types at the size every other field types at, not the size of the page around it', async () => {
     const css = await Bun.file(
-      new URL('../../../../core/src/components/tag-input/tag-input.css', import.meta.url),
+      new URL('../../../../tag-input/src/components/tag-input/tag-input.css', import.meta.url),
     ).text();
     const inputCss = await Bun.file(
       new URL('../../../../core/src/components/input/input.css', import.meta.url),

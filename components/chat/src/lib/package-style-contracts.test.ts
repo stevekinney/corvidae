@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
+import { cinderComponentFile } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
+
 const componentsRoot = join(import.meta.dir, 'components');
 
 describe('Chat package style contracts', () => {
@@ -22,9 +24,8 @@ describe('Chat package style contracts', () => {
           `import\\s*\\{[^}]*\\b${dependency}\\b[^}]*\\}\\s*from\\s*['"]@lostgradient/cinder['"]`,
         ),
       );
-      const dependencyEntry = await Bun.file(
-        join(import.meta.dir, '../../../core/src/components', stylesheet, 'index.ts'),
-      ).text();
+      // Core's component directory, or the family workspace's that holds it now.
+      const dependencyEntry = await Bun.file(cinderComponentFile(`${stylesheet}/index.ts`)).text();
       expect(dependencyEntry).toContain(`import './${stylesheet}.css'`);
     });
   }

@@ -14,7 +14,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 
-import { cinderSource } from '../../test/cinder-source.test-support.ts';
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 /** A component's file, in core or the family workspace that holds it. */
 const read = (path: string): string => readFileSync(cinderSource('components', path), 'utf8');

@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'postcss';
 
-import { cinderPath } from '../../test/cinder-source.test-support.ts';
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 /**
  * COR-2449 (AC10): a placeholder takes the same space as the shape it stands in for, so nothing

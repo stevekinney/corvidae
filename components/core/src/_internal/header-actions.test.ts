@@ -7,7 +7,10 @@ import { setupHappyDom } from '@lostgradient/testing';
 
 import { injectStrippedStyles } from '@lostgradient/component-tooling/test/css.ts';
 
-import { cinderSource } from '../test/cinder-source.test-support.ts';
+import {
+  cinderPath,
+  cinderSource,
+} from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 setupHappyDom();
 
@@ -67,7 +70,7 @@ describe('header actions never grow the header', () => {
 });
 
 describe('coarse pointers get a real touch box without enlarging the painted control', () => {
-  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const read = (path: string) => readFileSync(cinderPath(path, import.meta.url), 'utf8');
   const tokens = read(import.meta.resolve('@lostgradient/tokens/tokens-base.css'));
   const foundation = read(import.meta.resolve('@lostgradient/foundation/foundation.css'));
   const buttonCss = read('../components/button/button.css');

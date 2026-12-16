@@ -2,6 +2,8 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
+
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import type {
   BarChartPlacedBar,
   BarChartSeries,
@@ -621,7 +623,7 @@ describe('BarChart', () => {
   test('chart legend buttons keep full-strength borders and local chart surfaces', async () => {
     const chartStylesheets = await Promise.all(
       ['../area-chart/area-chart.css', './bar-chart.css', '../line-chart/line-chart.css'].map(
-        (path) => Bun.file(new URL(path, import.meta.url)).text(),
+        (path) => Bun.file(cinderPath(path, import.meta.url)).text(),
       ),
     );
 

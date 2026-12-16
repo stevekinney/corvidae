@@ -4,8 +4,8 @@ import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { parse, type Rule } from 'postcss';
 
+import { componentStylesheetImportIndex } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
-import { componentStylesheetImportIndex } from '../../test/cinder-source.test-support.ts';
 import type { ScheduleFire, ScheduleValue } from './schedule-builder.types.ts';
 import { availableTimeZones } from './schedule-builder.utilities.ts';
 

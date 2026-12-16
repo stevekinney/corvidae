@@ -6,7 +6,13 @@ import { join } from 'node:path';
 import { analyzeAll, analyzeComponent, resetProject } from './analyze.ts';
 import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
 
-const COMPONENTS_DIR = CINDER_COMPONENT_SOURCE.componentsRoot;
+/** Every Cinder component's manifest, from core's components root and each family workspace's. */
+async function analyzeCinder() {
+  const perRoot = await Promise.all(
+    CINDER_COMPONENT_SOURCE.componentRoots().map((root) => analyzeAll(root)),
+  );
+  return perRoot.flat();
+}
 
 /** A component's Svelte source, in core or the family workspace that holds it. */
 function componentPath(name: string): string {
@@ -322,12 +328,12 @@ describe('analyzeComponent — accordion.svelte', () => {
 
 describe('analyzeAll', () => {
   it('returns at least 21 entries', async () => {
-    const manifests = await analyzeAll(COMPONENTS_DIR);
+    const manifests = await analyzeCinder();
     expect(manifests.length).toBeGreaterThanOrEqual(21);
   });
 
   it('all entries have a non-empty file path', async () => {
-    const manifests = await analyzeAll(COMPONENTS_DIR);
+    const manifests = await analyzeCinder();
     for (const manifest of manifests) {
       expect(typeof manifest.file).toBe('string');
       expect(manifest.file.length).toBeGreaterThan(0);
@@ -335,33 +341,35 @@ describe('analyzeAll', () => {
   });
 
   it('all entries have a props array', async () => {
-    const manifests = await analyzeAll(COMPONENTS_DIR);
+    const manifests = await analyzeCinder();
     for (const manifest of manifests) {
       expect(Array.isArray(manifest.props)).toBe(true);
     }
   });
 
   it('results are sorted by kebabName', async () => {
-    const manifests = await analyzeAll(COMPONENTS_DIR);
-    const names = manifests.map((m) => m.kebabName);
-    const sorted = [...names].toSorted((a, b) => a.localeCompare(b));
-    expect(names).toEqual(sorted);
+    for (const root of CINDER_COMPONENT_SOURCE.componentRoots()) {
+      const manifests = await analyzeAll(root);
+      const names = manifests.map((m) => m.kebabName);
+      const sorted = [...names].toSorted((a, b) => a.localeCompare(b));
+      expect(names).toEqual(sorted);
+    }
   });
 
   it('button appears in the results', async () => {
-    const manifests = await analyzeAll(COMPONENTS_DIR);
+    const manifests = await analyzeCinder();
     const button = manifests.find((m) => m.kebabName === 'button');
     expect(button).toBeDefined();
     expect(button?.name).toBe('Button');
   });
 
   it('date-picker appears in the results', async () => {
-    const manifests = await analyzeAll(COMPONENTS_DIR);
+    const manifests = await analyzeCinder();
     expect(manifests.map((manifest) => manifest.kebabName)).toContain('date-picker');
   });
 
   it('excludes files from _internal/', async () => {
-    const manifests = await analyzeAll(COMPONENTS_DIR);
+    const manifests = await analyzeCinder();
     for (const manifest of manifests) {
       expect(manifest.file).not.toContain('_internal');
     }

@@ -296,7 +296,11 @@ describe('discoverComponentFilePaths', () => {
   });
 
   it('yields the exact same Cinder name set as package-aware discovery', async () => {
-    const filePaths = await discoverComponentFilePaths(COMPONENTS_DIR);
+    // Over every root that holds Cinder components: core's and each family workspace's.
+    const filePathsByRoot = await Promise.all(
+      CINDER_COMPONENT_SOURCE.componentRoots().map((root) => discoverComponentFilePaths(root)),
+    );
+    const filePaths = filePathsByRoot.flat();
     const namesFromPaths = [...new Set(filePaths.map((p) => basename(p, '.svelte')))].toSorted();
     const definitions = await discoverComponentDefinitions();
     const components = definitions
@@ -486,7 +490,7 @@ describe('COMPOSE_ONLY_COMPONENTS — drift guard', () => {
 
   it('every entry is a real component directory with a <slug>.svelte file', async () => {
     for (const slug of COMPOSE_ONLY_COMPONENTS) {
-      const svelte = join(COMPONENTS_DIR, slug, `${slug}.svelte`);
+      const svelte = join(CINDER_COMPONENT_SOURCE.componentDirectory(slug), `${slug}.svelte`);
       const exists = await Bun.file(svelte).exists();
       expect(
         exists,

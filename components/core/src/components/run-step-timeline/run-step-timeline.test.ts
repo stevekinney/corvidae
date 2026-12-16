@@ -2104,8 +2104,10 @@ describe('CSS snapshot', () => {
       "@import '@lostgradient/collapsible/components/collapsible/collapsible.css';",
     );
     expect(css).toContain("@import '@lostgradient/link/components/link/link.css';");
-    expect(css).toContain("@import '../progress/progress.css';");
-    expect(css).toContain("@import '../status-dot/status-dot.css';");
+    expect(css).toContain("@import '@lostgradient/progress/components/progress/progress.css';");
+    expect(css).toContain(
+      "@import '@lostgradient/status-dot/components/status-dot/status-dot.css';",
+    );
   });
 });
 

@@ -12,7 +12,7 @@ setupHappyDom();
 const { fireEvent, render } = await import('@testing-library/svelte');
 const { default: StaleRegionHarness } = await import('./stale-region-harness.test.svelte');
 const { default: StaleRegion } =
-  await import('@lostgradient/cinder/components/stale-region/stale-region.svelte');
+  await import('@lostgradient/stale-region/components/stale-region/stale-region.svelte');
 const { createRawSnippet } = await import('svelte');
 
 function textSnippet(text: string) {
@@ -81,7 +81,10 @@ describe('StaleRegion', () => {
 
   test('leaves the data at full contrast: the stylesheet dims nothing', () => {
     const css = readFileSync(
-      new URL('../../../../core/src/components/stale-region/stale-region.css', import.meta.url),
+      new URL(
+        '../../../../stale-region/src/components/stale-region/stale-region.css',
+        import.meta.url,
+      ),
       'utf8',
     );
     // Strip comments: the header explains what the region must not do.

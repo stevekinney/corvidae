@@ -14,9 +14,9 @@ import { describe, expect, test } from 'bun:test';
 
 import { parse as parsePostcss, type Rule } from 'postcss';
 
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import { isUnderForcedColors } from '@lostgradient/component-tooling/test/focus-ring-helpers.ts';
 import { DEFAULT_CHART_FOCUS_RING_STROKE_PADDING } from '../_internal/chart/chart-focus-ring.ts';
-import { cinderPath } from './cinder-source.test-support.ts';
 
 function loadCss(relativePath: string): string {
   return readFileSync(cinderPath(relativePath, import.meta.url), 'utf8');

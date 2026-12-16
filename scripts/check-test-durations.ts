@@ -249,7 +249,7 @@ export function laneProblems(
     (script.includes('--path-ignore-patterns') && script.includes(SLOW_LANE_SUFFIX));
   problems.push(...integrationLaneProblems(workspace, test, scripts, slowScript, integrationFiles));
   if (!hasSlowFiles) return problems;
-  if (!ignoresSlowFiles(test)) {
+  if ((isRoot || test !== '') && !ignoresSlowFiles(test)) {
     problems.push(
       `${workspace}: has ${SLOW_LANE_SUFFIX} files but its test script does not ignore them with --path-ignore-patterns`,
     );
@@ -297,7 +297,10 @@ export function integrationLaneProblems(
   if (integrationFiles.length === 0) return [];
   const problems: string[] = [];
   const suffix = INTEGRATION_LANE_SUFFIX;
+  // A workspace whose every test is an integration test has no `test` script to keep them out of;
+  // the root always needs its `test:self`.
   if (
+    (workspace === '.' || test !== '') &&
     !test.includes(RUNNER_NAME) &&
     !(test.includes('--path-ignore-patterns') && test.includes(suffix))
   ) {

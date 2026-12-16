@@ -69,7 +69,7 @@ const CODE_FILE = /\.(?:ts|js|mjs|svelte|css)$/;
 const TEXT_FILE =
   /\.(?:ts|js|mjs|cjs|svelte|css|json|jsonc|md|toml|ya?ml|html|txt)$|(?:^|\/)\.[a-z]+ignore$/;
 const SPECIFIER =
-  /(\bfrom\s*|\bimport\s*\(\s*|\bimport\.meta\.resolve\(\s*|\bimport\s+|\bexport\s*\*\s*from\s*|@import\s+(?:url\(\s*)?|\bmock\.module\(\s*)(['"])([^'"\n]+)\2/g;
+  /(\bfrom\s*|\bimport\s*\(\s*|\bimport\.meta\.resolve\(\s*|\bBun\.resolveSync\(\s*|\bimport\s+|\bexport\s*\*\s*from\s*|@import\s+(?:url\(\s*)?|\bmock\.module\(\s*)(['"])([^'"\n]+)\2/g;
 const ALLOWLIST = 'inherited-key-reads-allowlist.json';
 /** Files this script never rewrites: the map it reads, the rules, the move scripts. */
 const UNREWRITTEN = new Set([
@@ -567,6 +567,19 @@ function planExamples(plan: Plan, layer: number): void {
     }
     if (needsLater) moving.add(local);
   }
+  // A test the derivation sends to core (families.json testMoves) whose component directory moves
+  // in this layer: the families stage cannot move the directory whole while it holds the test, so
+  // it comes here even when what it needs is reached only through a path it builds
+  // (`code-block.bundle.test.ts` bundles a fixture that imports Cinder's root).
+  const known = new Set(core);
+  for (const move of families.testMoves) {
+    if (move.to !== 'core' || !known.has(move.file)) continue;
+    const component = /^src\/components\/([^/]+)\//.exec(move.file)?.[1];
+    if (component === undefined) continue;
+    if (layerFamilies.has(ownerOf(`src/components/${component}/${component}.svelte`))) {
+      moving.add(move.file);
+    }
+  }
   // The tests that import or build a moving file move with it, to a fixpoint.
   let grew = true;
   while (grew) {
@@ -853,10 +866,11 @@ function importedPackages(
     ...new Bun.Glob('src/**/*.{ts,svelte,css}').scanSync({ cwd: join(plan.root, directory) }),
   ];
   for (const file of files) {
-    const text = readFileSync(join(plan.root, directory, file), 'utf8').replaceAll(
-      /\/\*[\s\S]*?\*\//g,
-      '',
-    );
+    // Comments name no import: a block comment, or a line comment's whole line ("the difference
+    // from 'stick-to-bottom'" would otherwise read as an import of a package of that name).
+    const text = readFileSync(join(plan.root, directory, file), 'utf8')
+      .replaceAll(/\/\*[\s\S]*?\*\//g, '')
+      .replaceAll(/^\s*\/\/.*$/gm, '');
     const target = isTestFile(file) ? development : runtime;
     for (const match of text.matchAll(SPECIFIER)) {
       const name = packageNameOf(match[3] ?? '');
@@ -906,6 +920,13 @@ const TOOL_DEPENDENCIES = [
   'typescript',
 ];
 
+/** The package names of the verification workspaces, `testing/*`. */
+function verificationWorkspaces(plan: Plan): string[] {
+  return [...new Bun.Glob('testing/*/package.json').scanSync({ cwd: plan.root })].map(
+    (path) => readJson<Manifest>(plan.root, path).name,
+  );
+}
+
 /** Writes a split workspace's dependencies from its imports, and its export patterns. */
 function writeManifest(
   plan: Plan,
@@ -917,12 +938,23 @@ function writeManifest(
   const { runtime, development } = importedPackages(plan, workspace.directory);
   runtime.delete(workspace.packageName);
   development.delete(workspace.packageName);
+  // A verification workspace (`testing/*`) is only ever a development dependency, even when a test
+  // helper not named as a test (`navigation-bar-test-helpers.ts`) is what imports it.
+  for (const name of verificationWorkspaces(plan)) {
+    if (runtime.delete(name)) development.add(name);
+  }
   if (workspace.name === 'examples') {
     // The examples mount components of every family, through core's root.
     runtime.add(CORE_PACKAGE);
   }
   runtime.add('svelte');
   for (const tool of TOOL_DEPENDENCIES) if (!runtime.has(tool)) development.add(tool);
+  // A package without its own types (`qrcode`) type-checks through the `@types/` package the
+  // workspace it came from declares.
+  for (const name of [...runtime, ...development]) {
+    const types = `@types/${name.replace(/^@([^/]+)\//, '$1__')}`;
+    if (ranges.has(types) && !runtime.has(types)) development.add(types);
+  }
   const range = (name: string) => {
     const value = ranges.get(name);
     if (value === undefined)
@@ -932,8 +964,13 @@ function writeManifest(
   manifest.dependencies = sortRecord(
     Object.fromEntries([...runtime].map((name) => [name, range(name)])),
   );
+  // A test may hold an import as text, the fixture of a check that reads source
+  // (`import('some-dev-only-package')`). Core declared every package its tests really import, so a
+  // test's specifier no workspace declares is such text, not a dependency.
   manifest.devDependencies = sortRecord(
-    Object.fromEntries([...development].map((name) => [name, range(name)])),
+    Object.fromEntries(
+      [...development].filter((name) => ranges.has(name)).map((name) => [name, range(name)]),
+    ),
   );
   addExportPatterns(plan, workspace, manifest);
   writeText(plan, path, `${JSON.stringify(manifest, null, 2)}\n`);

@@ -3,8 +3,8 @@
 @import '../code-block/code-block.css';
 @import '@lostgradient/collapsible/components/collapsible/collapsible.css';
 @import '@lostgradient/link/components/link/link.css';
-@import '../progress/progress.css';
-@import '../status-dot/status-dot.css';
+@import '@lostgradient/progress/components/progress/progress.css';
+@import '@lostgradient/status-dot/components/status-dot/status-dot.css';
 
 @layer cinder.components {
   /* ========================================

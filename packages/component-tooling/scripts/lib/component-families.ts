@@ -46,12 +46,16 @@ export function familyPackageRoots(coreRoot: string): string[] {
   };
   const roots: string[] = [];
   for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
-    if (!range.startsWith('workspace:')) continue;
-    // The package barrel is `<root>/src/index.ts`, so the root is two directories above it.
-    const entry = Bun.resolveSync(name, root);
-    const packageRoot = realpathSync(dirname(dirname(entry)));
-    if (dirname(packageRoot) !== dirname(root) || packageRoot === root) continue;
-    if (!existsSync(join(packageRoot, 'package.json'))) continue;
+    if (!range.startsWith('workspace:') || !name.startsWith('@lostgradient/')) continue;
+    // A family workspace sits beside core under its own name (`@lostgradient/card` in
+    // `components/card`). Found by name, never through `node_modules`, whose workspace links may
+    // lead to another checkout (a worktree that borrows this one's install).
+    const packageRoot = join(dirname(root), name.slice('@lostgradient/'.length));
+    if (packageRoot === root || !existsSync(join(packageRoot, 'package.json'))) continue;
+    const { name: packageName } = JSON.parse(
+      readFileSync(join(packageRoot, 'package.json'), 'utf8'),
+    ) as { name?: string };
+    if (packageName !== name) continue;
     if (discoverMetaComponents(packageRoot).length === 0) continue;
     roots.push(packageRoot);
   }

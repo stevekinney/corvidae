@@ -54,7 +54,7 @@ components/core/src/components/inspector-row/inspector-row.css
 components/core/src/components/inspector-row/inspector-row.schema.json
 components/core/src/components/inspector-row/inspector-row.schema.ts
 components/core/src/components/inspector-row/inspector-row.types.ts
-components/core/src/components/toggle/README.md
+components/toggle/src/components/toggle/README.md
 components/tokens/src/styles/check-token-contrast-borders.test.ts
 components/tokens/src/styles/check-token-contrast-test-fixtures.ts
 components/tokens/src/styles/token-contrast-test-readers.ts

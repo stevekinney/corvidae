@@ -9,7 +9,7 @@ setupHappyDom();
 const { fireEvent, render, cleanup } = await import('@testing-library/svelte');
 const { prepareSvelteServerSource, renderSvelteOnServer } = await import('@lostgradient/testing');
 const { tick } = await import('svelte');
-const { default: Slider } = await import('@lostgradient/cinder/components/slider/slider.svelte');
+const { default: Slider } = await import('@lostgradient/slider/components/slider/slider.svelte');
 const { default: SliderDirectionFixture } =
   await import('@lostgradient/cinder/test/fixtures/slider-direction-fixture.svelte');
 const SLIDER_DIRECTION_FIXTURE_SOURCE = `${import.meta.dir}/../../../../core/src/test/fixtures/slider-direction-fixture.svelte`;
@@ -301,7 +301,7 @@ describe('Slider (single)', () => {
 
   test('disabled state preserves text contrast and mutes only the track, without opacity', () => {
     const styles = readFileSync(
-      new URL('../../../../core/src/components/slider/slider.css', import.meta.url),
+      new URL('../../../../slider/src/components/slider/slider.css', import.meta.url),
       'utf8',
     );
 

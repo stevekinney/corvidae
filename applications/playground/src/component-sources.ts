@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { cinderExampleRoots } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
@@ -214,6 +214,9 @@ export const CINDER_COMPONENT_SOURCE: CinderComponentSource =
 const DOCUMENTATION_CINDER_COMPONENT_SET = new Set<string>(DOCUMENTATION_CINDER_COMPONENTS);
 const CINDER_ROOT_BARREL_IMPORT = /import\s*\{([^}]+)\}\s*from\s*['"]@lostgradient\/cinder['"]/gu;
 const RELATIVE_IMPLEMENTATION_IMPORT = /from\s+['"](\.{1,2}\/[^'"]+\.(?:svelte|ts))['"]/gu;
+/** A family workspace's component module, by package: `@lostgradient/<family>/components/<path>`. */
+const FAMILY_IMPLEMENTATION_IMPORT =
+  /from\s+['"]@lostgradient\/([\w-]+)\/components\/([^'"]+\.(?:svelte|ts))['"]/gu;
 /** A relative stylesheet imported for its side effect: `import './prosemirror.css';`. */
 const SIDE_EFFECT_STYLESHEET_IMPORT = /^[ \t]*import\s+['"](\.{1,2}\/[^'"]+\.css)['"]/gmu;
 
@@ -437,6 +440,21 @@ function implementationDependencies(
       componentRoots,
       recordsComponents,
       resolve(dirname(resolvedPath), match[1]!),
+      dependencies,
+      visitedPaths,
+    );
+  }
+  // A Cinder family imports a component another family holds by package
+  // (`@lostgradient/form-field/components/form-field/form-field.svelte`, COR-2087).
+  for (const match of source.matchAll(FAMILY_IMPLEMENTATION_IMPORT)) {
+    const root = componentRoots.find(
+      (candidate) => basename(dirname(dirname(resolve(candidate)))) === match[1],
+    );
+    if (root === undefined) continue;
+    implementationDependencies(
+      componentRoots,
+      recordsComponents,
+      join(root, match[2]!),
       dependencies,
       visitedPaths,
     );

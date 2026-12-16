@@ -26,7 +26,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'bun:test';
 import { parse as parsePostcss, type Rule } from 'postcss';
 
-import { cinderPath } from '../test/cinder-source.test-support.ts';
+import { cinderPath } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 
 function loadCss(relativePath: string): string {
   return readFileSync(cinderPath(relativePath, import.meta.url), 'utf8');

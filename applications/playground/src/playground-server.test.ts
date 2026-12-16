@@ -13,7 +13,7 @@
 
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { rm, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 import { resolveFixtureFilePath } from '@lostgradient/testing';
 import { dataMediaType } from '@lostgradient/velveteen/server';
@@ -84,7 +84,10 @@ describe('createSettledBuildCollector', () => {
 
 const FIXTURE_COMPONENT = 'button';
 const FIXTURE_SCENARIO = 'primary';
-const COMPONENTS_ROOT = CINDER_COMPONENT_SOURCE.componentsRoot;
+/** The directory that holds a component's directory: core's, or its family workspace's. */
+function componentsRootOf(componentName: string): string {
+  return dirname(CINDER_COMPONENT_SOURCE.componentDirectory(componentName));
+}
 const COMPOSE_ONLY_FIXTURE_COMPONENT = Array.from(COMPOSE_ONLY_COMPONENTS)[0]!;
 const FIXTURE_PATH = examplePath(CINDER_COMPONENT_SOURCE, FIXTURE_COMPONENT, FIXTURE_SCENARIO);
 
@@ -114,7 +117,9 @@ function req(path: string, options?: RequestInit): Request {
 }
 
 async function fixtureContentHash(componentName: string): Promise<string> {
-  const fixtureFile = await loadFixtureFile(resolveFixtureFilePath(componentName, COMPONENTS_ROOT));
+  const fixtureFile = await loadFixtureFile(
+    resolveFixtureFilePath(componentName, componentsRootOf(componentName)),
+  );
   if (fixtureFile === null) throw new Error(`Fixture file for ${componentName} is missing`);
   return fixtureFile.contentHash;
 }
@@ -778,7 +783,10 @@ describe('/page/:name', () => {
   });
 
   it('returns 500 for a malformed fixture file', async () => {
-    const malformedFixturePath = resolve(COMPONENTS_ROOT, 'avatar', 'avatar-fixtures.ts');
+    const malformedFixturePath = resolve(
+      CINDER_COMPONENT_SOURCE.componentDirectory('avatar'),
+      'avatar-fixtures.ts',
+    );
     await writeFile(
       malformedFixturePath,
       "export default [{ name: 'bad', props: { onclick: () => undefined } }];\n",

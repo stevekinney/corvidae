@@ -15,9 +15,9 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'svelte/compiler';
 
+import { cinderSource } from '@lostgradient/component-tooling/test/cinder-source.test-support.ts';
 import type { ComponentContract, PropSpec, SnippetSpec } from './api-contract.ts';
 import { CONTRACT } from './api-contract.ts';
-import { cinderSource } from './test/cinder-source.test-support.ts';
 
 const COMPONENTS_DIR = join(import.meta.dir, 'components');
 
