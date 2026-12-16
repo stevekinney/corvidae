@@ -93,6 +93,15 @@
     inset-inline: 0;
   }
 
+  /* On the neutral System track the raised thumb sits a hair from its track in dark, so the
+     chosen position also draws a 1px ring in the contrast tier inside its edge, the same mark a
+     selected SegmentedControl option carries. Sky and night keep their own tinted thumbs. */
+  .cinder-theme-switch[data-cinder-value='system'] .cinder-theme-switch__thumb {
+    box-shadow:
+      0 1px 2px var(--cinder-theme-switch-thumb-shadow-color),
+      inset 0 0 0 1px var(--cinder-border-contrast);
+  }
+
   /* ----------------------------------------
  * Positions
  * ---------------------------------------- */

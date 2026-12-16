@@ -13,7 +13,16 @@
 </script>
 
 <div class="example-preview-row">
-  <ThemeSwitch bind:value={light} label="Color theme, light" />
-  <ThemeSwitch bind:value={system} label="Color theme, system" />
-  <ThemeSwitch bind:value={dark} label="Color theme, dark" />
+  <div style="display: grid; gap: var(--cinder-space-1-5); justify-items: start;">
+    <ThemeSwitch bind:value={light} label="Color theme, light" />
+    <span style="font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);">Light</span>
+  </div>
+  <div style="display: grid; gap: var(--cinder-space-1-5); justify-items: start;">
+    <ThemeSwitch bind:value={system} label="Color theme, system" />
+    <span style="font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);">System</span>
+  </div>
+  <div style="display: grid; gap: var(--cinder-space-1-5); justify-items: start;">
+    <ThemeSwitch bind:value={dark} label="Color theme, dark" />
+    <span style="font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);">Dark</span>
+  </div>
 </div>
