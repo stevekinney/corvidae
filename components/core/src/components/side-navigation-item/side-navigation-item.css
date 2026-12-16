@@ -26,6 +26,22 @@
     align-items: center;
   }
 
+  /* The initial that stands in for an icon on a collapsed rail, in a row that has none: the size of
+   * an icon, so the row keeps its rail geometry. */
+  .cinder-side-navigation-item__monogram {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface-inset);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-semibold);
+    line-height: 1;
+  }
+
   /* The label never wraps, so a long name cannot make the row taller than 30px, and it gives up
    * room before the indicator does. It exists only on a row that passes `icon`; a legacy item that
    * puts its own icon inside `children` renders them as direct children of the link, as before. */

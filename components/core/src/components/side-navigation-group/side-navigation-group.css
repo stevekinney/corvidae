@@ -20,12 +20,13 @@
     align-items: center;
     gap: var(--cinder-space-2);
     min-height: 2rem;
-    padding-inline: var(--cinder-space-3);
+    /* The same inset as a row, so a group's label starts on the rows' edge. */
+    padding-inline: var(--cinder-space-2);
     padding-block: var(--cinder-space-1-5);
 
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-semibold);
-    line-height: var(--cinder-leading-none);
+    line-height: 1.5385;
     text-align: start;
 
     color: var(--cinder-text-muted);
@@ -104,6 +105,12 @@
   /* ----------------------------------------
  * Icon
  * ---------------------------------------- */
+
+  /* An initial that stands in for the icon of a header that has none; only an icon rail draws it
+   * (`sidebar.css`). */
+  .cinder-side-navigation-group__monogram {
+    display: none;
+  }
 
   .cinder-side-navigation-group__icon {
     display: flex;

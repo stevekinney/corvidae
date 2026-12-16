@@ -140,6 +140,20 @@
     padding-inline: var(--cinder-space-2);
   }
 
+  .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__monogram {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface-inset);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-semibold);
+    line-height: 1;
+  }
+
   .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__label,
   .cinder-sidebar[data-cinder-collapsed]
     .cinder-side-navigation

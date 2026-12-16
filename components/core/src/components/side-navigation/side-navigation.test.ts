@@ -223,4 +223,15 @@ describe('SideNavigation brand and primaryAction slots (COR-2315)', () => {
     expect(nav?.hasAttribute('brand')).toBe(false);
     expect(nav?.hasAttribute('primaryaction')).toBe(false);
   });
+
+  test('the column is bounded and a group label starts on its rows\' edge', async () => {
+    const css = await Bun.file(new URL('./side-navigation.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-side-navigation\s*\{[^}]*max-inline-size:\s*20rem;/);
+    const groupCss = await Bun.file(
+      new URL('../side-navigation-group/side-navigation-group.css', import.meta.url),
+    ).text();
+    expect(groupCss).toMatch(
+      /\.cinder-side-navigation-group__trigger\s*\{[^}]*padding-inline:\s*var\(--cinder-space-2\);/,
+    );
+  });
 });

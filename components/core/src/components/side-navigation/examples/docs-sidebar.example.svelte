@@ -37,20 +37,20 @@
     <Sidebar bind:collapsed label="Documentation">
       {#snippet navigation()}
         <SideNavigation ariaLabel="Documentation sections">
-          <SideNavigation.Group label="Getting Started">
-            <SideNavigation.Item href="#introduction" active>Introduction</SideNavigation.Item>
-            <SideNavigation.Item href="#installation">Installation</SideNavigation.Item>
-            <SideNavigation.Item href="#quick-start">Quick start</SideNavigation.Item>
+          <SideNavigation.Group label="Getting Started" collapsible={false}>
+            <SideNavigation.Item href="#introduction" label="Introduction" active>Introduction</SideNavigation.Item>
+            <SideNavigation.Item href="#installation" label="Installation">Installation</SideNavigation.Item>
+            <SideNavigation.Item href="#quick-start" label="Quick start">Quick start</SideNavigation.Item>
           </SideNavigation.Group>
-          <SideNavigation.Group label="Components">
-            <SideNavigation.Item href="#button">Button</SideNavigation.Item>
-            <SideNavigation.Item href="#form-section">FormSection</SideNavigation.Item>
-            <SideNavigation.Item href="#side-navigation">SideNavigation</SideNavigation.Item>
+          <SideNavigation.Group label="Components" collapsible={false}>
+            <SideNavigation.Item href="#button" label="Button">Button</SideNavigation.Item>
+            <SideNavigation.Item href="#form-section" label="FormSection">FormSection</SideNavigation.Item>
+            <SideNavigation.Item href="#side-navigation" label="SideNavigation">SideNavigation</SideNavigation.Item>
           </SideNavigation.Group>
-          <SideNavigation.Group label="API Reference">
-            <SideNavigation.Item href="#props">Props</SideNavigation.Item>
-            <SideNavigation.Item href="#types">Types</SideNavigation.Item>
-            <SideNavigation.Item href="#css-variables">CSS variables</SideNavigation.Item>
+          <SideNavigation.Group label="API Reference" collapsible={false}>
+            <SideNavigation.Item href="#props" label="Props">Props</SideNavigation.Item>
+            <SideNavigation.Item href="#types" label="Types">Types</SideNavigation.Item>
+            <SideNavigation.Item href="#css-variables" label="CSS variables">CSS variables</SideNavigation.Item>
           </SideNavigation.Group>
         </SideNavigation>
       {/snippet}
@@ -58,8 +58,9 @@
 
     <main style="flex: 1; padding: 1.5rem;">
       <p style="margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">
-        Main content area. Resize the browser viewport below 640px to see the navigation collapse
-        into a mobile drawer.
+        Main content area. Use the button above to fold the navigation to a rail: each row then
+        shows its initial and names itself in a tooltip. Below 640px the navigation is a drawer that
+        the same button opens.
       </p>
     </main>
   </div>

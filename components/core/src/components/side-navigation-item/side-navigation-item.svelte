@@ -128,6 +128,10 @@
         : composedName,
   );
   const hasIcon = $derived(props.icon !== undefined);
+  // The first letter of the label, drawn on an icon rail for a row that has no icon.
+  const monogram = $derived(
+    props.icon === undefined ? Array.from(props.label?.trim() ?? '')[0]?.toUpperCase() : undefined,
+  );
 
   // The tooltip anchors to the rendered link or button by reference, so its panel never sits
   // inside the list item and a count arriving later does not remount the row (which would drop
@@ -215,6 +219,11 @@
          nodes stay direct children of the link, so a shell that styles the link's children (the
          Interborough rail hides every direct child except an svg or an aria-hidden node when
          collapsed) keeps finding its icon where it always did. -->
+    {#if collapsed && monogram !== undefined}
+      <!-- A row with no icon would vanish from an icon rail, leaving a blank column. Its initial
+           stands in for the icon; the label still names the row and fills its tooltip. -->
+      <span class="cinder-side-navigation-item__monogram" aria-hidden="true">{monogram}</span>
+    {/if}
     {@render props.children()}
     {@render indicator()}
     {#if reasonText !== undefined}
