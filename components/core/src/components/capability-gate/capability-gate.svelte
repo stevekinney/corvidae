@@ -15,6 +15,15 @@
     loading: 'Checking availability…',
     unavailable: 'Not available',
   };
+
+  /**
+   * What a denied gate says when the page supplies no body of its own: a browser remembers a
+   * denial, so the only way back is its site settings. A denied gate with no way forward cannot
+   * be built by leaving the body out.
+   */
+  const DEFAULT_RECOVERY_TEXT: Record<string, string> = {
+    'permission-denied': 'Allow access in your browser’s site settings, then reload the page.',
+  };
 </script>
 
 <script lang="ts">
@@ -73,6 +82,9 @@
   });
 
   const statusText = $derived(DEFAULT_STATUS_TEXT[availabilityState] ?? availabilityState);
+  const recoveryText = $derived(
+    children || actions ? undefined : DEFAULT_RECOVERY_TEXT[availabilityState],
+  );
   const isLoading = $derived(availabilityState === 'loading');
   const isError = $derived(
     availabilityState === 'permission-denied' || availabilityState === 'unsupported',
@@ -132,6 +144,14 @@
     >
       {#if Glyph}
         <span class="cinder-capability-gate__glyph" aria-hidden="true"><Glyph /></span>
+      {:else if isLoading}
+        <!-- Decorative: the status region already says "Checking availability…" and carries
+             aria-busy, so this is a second, silent cue that something is in progress. -->
+        <span
+          class="cinder-capability-gate__progress cinder-spinner"
+          data-cinder-size="sm"
+          aria-hidden="true"
+        ></span>
       {/if}
       <span class="cinder-capability-gate__feature cinder-_label-text">{feature}</span>
       <span class="cinder-capability-gate__state-text cinder-_value-text">{statusText}</span>
@@ -141,6 +161,8 @@
       <div class="cinder-capability-gate__content">
         {@render children()}
       </div>
+    {:else if recoveryText}
+      <div class="cinder-capability-gate__content">{recoveryText}</div>
     {/if}
 
     {#if actions}
