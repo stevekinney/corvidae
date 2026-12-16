@@ -23,6 +23,7 @@ Inside a Button (its `shortcut` prop, or a `Kbd` nested by hand) a key is a quie
 | `class` | `string` | no | — | Additional class names merged with `.cinder-kbd`. |
 | `label` | `string` | no | — | Key label content. |
 | `size` | `"sm"` \| `"md"` | no | `"md"` | Keyboard key size. |
+| `spokenLabel` | `string` | no | — | The words a screen reader says for a symbol key such as `⌘`. |
 | `children` | `(opaque)` | no | — | Key label content. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
