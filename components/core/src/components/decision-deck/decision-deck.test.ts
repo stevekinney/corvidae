@@ -170,14 +170,21 @@ describe('DecisionDeck decisions by button', () => {
     });
   }
 
-  test('the progress bar counts decided cards', async () => {
+  test('the progress bar counts the same position as its label, never the decided count', async () => {
     const { container } = render(DecisionDeck, { items });
     const bar = requiredInstance(container.querySelector('[role="progressbar"]'), HTMLElement);
+    const fill = requiredInstance(
+      container.querySelector('.cinder-decision-deck__progress-fill'),
+      HTMLElement,
+    );
 
-    expect(bar.getAttribute('aria-valuenow')).toBe('0');
+    expect(progressText(container)).toBe('1 of 3');
+    expect(bar.getAttribute('aria-valuenow')).toBe('1');
     expect(bar.getAttribute('aria-valuemax')).toBe('3');
     await fireEvent.click(action(container, 'accept'));
-    expect(bar.getAttribute('aria-valuenow')).toBe('1');
+    expect(progressText(container)).toBe('2 of 3');
+    expect(bar.getAttribute('aria-valuenow')).toBe('2');
+    expect(fill.style.inlineSize).toBe(`${(2 / 3) * 100}%`);
   });
 
   test('a custom label, progress text and decision sentence replace the defaults', async () => {
@@ -559,7 +566,7 @@ describe('DecisionDeck stylesheet', () => {
   test('a deck of title-only cards drops the 12rem minimum so it does not leave an empty body', () => {
     expect(css).toMatch(/\.cinder-decision-card \{[^}]*min-block-size: 12rem/);
     expect(css).toMatch(
-      /\.cinder-decision-deck__stack:not\(:has\(\.cinder-decision-card__description\)\)\s*\.cinder-decision-card \{[^}]*min-block-size: 7rem/,
+      /\.cinder-decision-deck__stack:not\(:has\(\.cinder-decision-card__description\)\)\s*\.cinder-decision-card \{[^}]*min-block-size: 0;/,
     );
   });
 

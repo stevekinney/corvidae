@@ -48,8 +48,9 @@
   .cinder-decision-deck__progress-track {
     block-size: 4px;
     border-radius: var(--cinder-radius-full);
-    /* The same track fill as Progress: a border tier here would be a translucent area, not a rule. */
-    background: var(--cinder-surface-inset);
+    /* The same track fill as Progress, which holds its contrast against the page in both themes
+       (the inset surface it replaced was a near-invisible grey on a dark page). */
+    background: var(--cinder-fill-track);
     overflow: hidden;
   }
 
@@ -97,7 +98,7 @@
      from the tallest card, so the full minimum stays for any deck with a description and the card
      follows its content for a deck without one (about 150px of empty card otherwise). */
   .cinder-decision-deck__stack:not(:has(.cinder-decision-card__description)) .cinder-decision-card {
-    min-block-size: 7rem;
+    min-block-size: 0;
   }
 
   .cinder-decision-card[data-depth='0'] {
@@ -340,7 +341,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-3);
-    padding-inline: var(--cinder-space-1);
   }
 
   .cinder-decision-deck__undo-text {

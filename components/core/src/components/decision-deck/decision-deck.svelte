@@ -343,11 +343,13 @@
         aria-labelledby={progressId}
         aria-valuemin={0}
         aria-valuemax={total}
-        aria-valuenow={decidedCount}
+        aria-valuenow={position}
       >
+        <!-- The bar and the label above it count the same number, the card's position, so a bar
+             a third full never sits under "2 of 3". -->
         <span
           class="cinder-decision-deck__progress-fill"
-          style:inline-size={`${(decidedCount / total) * 100}%`}
+          style:inline-size={`${(position / total) * 100}%`}
         ></span>
       </div>
     </div>
