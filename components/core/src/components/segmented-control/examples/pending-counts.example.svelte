@@ -17,5 +17,5 @@
 <SegmentedControl id={controlId} selectionMode="single" bind:value label="Status">
   <Segment value="all" count="pending">All</Segment>
   <Segment value="waiting" count="pending">Waiting on you</Segment>
-  <Segment value="unavailable" count="pending">Unavailable</Segment>
+  <Segment value="done" count="pending">Done</Segment>
 </SegmentedControl>
