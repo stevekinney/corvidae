@@ -203,6 +203,16 @@
   let measuredGridWidth = $state<number | undefined>();
   let measuredGridScrollportWidth = $state<number | undefined>();
   let isRightToLeft = $state(false);
+  // How much larger than the browser default the reader's text is (a root font size of 32px is 2).
+  // A virtual row's height is fixed so the rows can be positioned without measuring, so it grows
+  // with the text here: at a larger text size the row still holds its own line. Never below 1.
+  let rootTextScale = $state(1);
+
+  function readRootTextScale(): number {
+    if (typeof document === 'undefined') return 1;
+    const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return Number.isFinite(rootFontSize) && rootFontSize > 16 ? rootFontSize / 16 : 1;
+  }
 
   const activeSortModel = $derived(
     getActiveDataGridSortModel(columnModel.orderedColumns, sortModel),
@@ -253,7 +263,7 @@
   const resolvedZoomPercent = $derived(resolveZoomPercent(zoom));
   const shouldWarnInvalidZoom = $derived(zoom !== undefined && !isFiniteZoomValue(zoom));
   const zoomScale = $derived(resolvedZoomPercent / 100);
-  const scaledRowHeight = $derived(resolvedRowHeight * zoomScale);
+  const scaledRowHeight = $derived(resolvedRowHeight * zoomScale * rootTextScale);
   const shouldVirtualizeRows = $derived(virtualizeRows && sortedKeyedRows.length > 0);
   const shouldVirtualizeColumns = $derived(
     virtualizeColumns &&
@@ -307,6 +317,9 @@
       if (nextHeight === previousHeight) return;
 
       previousHeight = nextHeight;
+      // The header's height follows the text size, so a change here is how a text-size change
+      // reaches the rows.
+      rootTextScale = readRootTextScale();
       rowVirtualizer.refreshMeasurements();
     });
     observer.observe(node);
@@ -318,6 +331,7 @@
       measuredGridWidth = rect.width || node.clientWidth || undefined;
       measuredGridScrollportWidth = node.clientWidth || rect.width || undefined;
       isRightToLeft = getComputedStyle(node).direction === 'rtl';
+      rootTextScale = readRootTextScale();
     };
 
     updateGridMeasurement();
@@ -1855,6 +1869,7 @@
         aria-colindex={getAriaColIndex(column)}
         aria-sort={column.sortable ? getHeaderAriaSort(column, sortItem) : undefined}
         data-cinder-pin={column.pin}
+        data-cinder-align={column.align === 'end' ? 'end' : undefined}
         data-cinder-sortable={column.sortable ? 'true' : undefined}
         data-cinder-sort-direction={sortItem?.direction}
         data-cinder-column-key={column.key}
@@ -1970,6 +1985,7 @@
             aria-selected={isSelectedCell ? 'true' : undefined}
             tabindex="-1"
             data-cinder-pin={column.pin}
+            data-cinder-align={column.align === 'end' ? 'end' : undefined}
             data-cinder-active={activeCellId === cellId ? 'true' : undefined}
             data-cinder-selected={isSelectedCell ? '' : undefined}
             data-cinder-anchor={isAnchorCell ? 'true' : undefined}
