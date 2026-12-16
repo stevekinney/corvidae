@@ -9,12 +9,12 @@
 </script>
 
 <GroupedList header="People">
-  <GroupedListItem href="/people/ada">
+  <GroupedListItem href="/people/ada" leadingKind="avatar">
     {#snippet leading()}<Avatar name="Ada Lovelace" />{/snippet}
     {#snippet title()}Ada Lovelace{/snippet}
     {#snippet subtitle()}Engineer{/snippet}
   </GroupedListItem>
-  <GroupedListItem href="/people/grace">
+  <GroupedListItem href="/people/grace" leadingKind="avatar">
     {#snippet leading()}<Avatar name="Grace Hopper" />{/snippet}
     {#snippet title()}Grace Hopper{/snippet}
     {#snippet subtitle()}Admiral{/snippet}

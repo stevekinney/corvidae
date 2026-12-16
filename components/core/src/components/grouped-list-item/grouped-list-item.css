@@ -55,8 +55,21 @@
   .cinder-grouped-list-item__leading[data-cinder-leading='icon'] {
     align-self: flex-start;
     min-inline-size: 1.75rem;
-    block-size: calc(var(--_cinder-grouped-list-item-title-line) + 2 * var(--cinder-space-2-5));
+    /* A minimum, never a fixed height: a leading that is taller than a glyph (an avatar passed
+       without `leadingKind`, or text enlarged) makes the slot grow instead of overflowing it. */
+    min-block-size: calc(var(--_cinder-grouped-list-item-title-line) + 2 * var(--cinder-space-2-5));
     padding-block: var(--cinder-space-2-5);
+  }
+
+  /* An avatar or a picture in the default slot is sized from what it holds, like an avatar slot:
+     it centres on the row with the content's block padding above and below, instead of hanging
+     from the row's top edge. `leadingKind` still names the intent; the row does not need it to
+     look right. */
+  .cinder-grouped-list-item__leading[data-cinder-leading='icon']:has(
+      > :is(.cinder-avatar, img, picture)
+    ) {
+    align-self: stretch;
+    min-inline-size: 2.5rem;
   }
 
   .cinder-grouped-list-item__leading[data-cinder-leading='avatar'] {
@@ -308,7 +321,10 @@
     align-self: flex-start;
     max-inline-size: 40%;
     line-height: var(--_cinder-grouped-list-item-title-line);
-    overflow: hidden;
+    /* Clipped across the line only: a value too long for its column ends in an ellipsis, while
+       enlarged text grows the box downward instead of being cut off. */
+    overflow-x: clip;
+    overflow-y: visible;
     font-size: var(--cinder-text-sm);
     font-variant-numeric: tabular-nums;
     color: var(--cinder-text-muted);
