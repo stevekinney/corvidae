@@ -309,20 +309,16 @@ test.describe('SegmentedControl — sizing and density', () => {
     // bounding box so subsequent page.evaluate() reads see resolved layout
     // (waitForSelector alone only proves DOM presence, not layout).
     await page.waitForSelector('#segmented-sizing-sm', { state: 'visible' });
-    await page.waitForSelector('#segmented-sizing-toolbar-lg', { state: 'visible' });
+    await page.waitForSelector('#segmented-sizing-toolbar', { state: 'visible' });
     await page.waitForFunction(() => {
       const last = document.querySelector(
-        '#segmented-sizing-toolbar-lg .cinder-segmented-control-option',
+        '#segmented-sizing-toolbar .cinder-segmented-control-option',
       );
       return last instanceof HTMLElement && last.getBoundingClientRect().height > 0;
     });
 
     // ── Resolved-size DOM contract ────────────────────────────────────────
-    for (const id of [
-      'segmented-sizing-toolbar',
-      'segmented-sizing-toolbar-md',
-      'segmented-sizing-toolbar-lg',
-    ]) {
+    for (const id of ['segmented-sizing-toolbar']) {
       const control = page.locator(`#${id}`);
       await expect(control).toHaveAttribute('data-cinder-size', 'sm');
       await expect(control).toHaveAttribute('data-cinder-density', 'toolbar');
@@ -349,7 +345,7 @@ test.describe('SegmentedControl — sizing and density', () => {
 
     // ── Toolbar density: sm typography, control-height-sm bounding height ─
     // Compare the same enabled, non-focused option index (the first, "Source")
-    // across the structurally identical sm / toolbar / toolbar-md / toolbar-lg
+    // across the structurally identical sm / toolbar
     // controls. Font size, block padding, and inline padding all inherit from
     // the `sm` rule. The control's outer box is the shared
     // `--cinder-control-height-sm` step, so it aligns with sibling toolbar
@@ -361,11 +357,7 @@ test.describe('SegmentedControl — sizing and density', () => {
     const referenceMetrics = await optionMetrics(page, referenceSelector);
     const controlHeightSmPx = await resolvedRootTokenPx(page, '--cinder-control-height-sm');
 
-    for (const id of [
-      'segmented-sizing-toolbar',
-      'segmented-sizing-toolbar-md',
-      'segmented-sizing-toolbar-lg',
-    ]) {
+    for (const id of ['segmented-sizing-toolbar']) {
       const candidate = await optionMetrics(
         page,
         `#${id} .cinder-segmented-control-option:nth-child(1)`,

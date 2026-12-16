@@ -9,15 +9,14 @@
   "components/core/src/components/drawer/drawer.css": [
     ".cinder-drawer__panel[data-cinder-detent='peek'] | height"
   ],
-  "components/core/src/components/footer/footer.css": [".cinder-footer__social-link | block-size"],
+  "components/core/src/components/footer/footer.css": [
+    ".cinder-footer__social-link | block-size"
+  ],
   "components/core/src/components/page-header/page-header.css": [
     ":where(.cinder-page-header:not([data-cinder-regular-actions])) .cinder-page-header__actions .cinder-page-header__overflow | block-size"
   ],
   "components/core/src/components/person-card/person-card.css": [
     ".cinder-person-card__link | block-size"
-  ],
-  "components/core/src/components/source-diff-viewer/source-diff-viewer.css": [
-    ".cinder-source-diff-viewer__annotation-control | block-size"
   ],
   "components/core/src/components/stacked-list-item/stacked-list-item.css": [
     ".cinder-stacked-list-item .cinder-stacked-list-item__actions-trigger.cinder-dropdown-trigger | block-size"
@@ -28,5 +27,7 @@
   "components/core/src/components/steps/steps.css": [
     ".cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item | block-size"
   ],
-  "components/core/src/styles/components/_dismiss-button.css": [".cinder-_dismiss-button | height"]
+  "components/core/src/styles/components/_dismiss-button.css": [
+    ".cinder-_dismiss-button | height"
+  ]
 }
