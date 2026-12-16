@@ -12,6 +12,11 @@
     background: var(--cinder-overlay-backdrop);
     backdrop-filter: blur(var(--cinder-overlay-blur));
 
+    /* Children read against the scrim, not the page's ink: the scrim is a light tint in the light
+     * theme and a dark one in the dark theme, and the default text colour follows the theme, so
+     * it is legible on either. */
+    color: var(--cinder-text-default);
+
     /* Center children (e.g. a Spinner) above the scrim */
     display: flex;
     align-items: center;

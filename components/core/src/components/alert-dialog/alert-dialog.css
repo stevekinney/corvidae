@@ -1,6 +1,8 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
-  .cinder-alert-dialog .cinder-modal__panel {
+  /* The cap belongs to the centred dialog. A docked sheet spans the viewport, so capping its
+   * panel left a strip of page beside it on a phone. */
+  .cinder-alert-dialog:not([data-cinder-sheet='docked']) .cinder-modal__panel {
     max-width: min(28rem, calc(100vw - 2rem));
   }
 

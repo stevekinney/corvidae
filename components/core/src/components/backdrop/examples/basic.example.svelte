@@ -31,7 +31,7 @@
 
 <Backdrop {open} {invisible} onclick={() => (open = false)}>
   <div
-    style="display: flex; flex-direction: column; align-items: center; gap: 1rem; color: white; pointer-events: none;"
+    style="display: flex; flex-direction: column; align-items: center; gap: 1rem; pointer-events: none;"
   >
     <Spinner size="lg" label="Loading" />
     <span style="font-size: 1rem; font-weight: 500;">Loading… click anywhere to dismiss</span>
