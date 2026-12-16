@@ -7,7 +7,7 @@
       "id": "open-menu",
       "title": "Open menu",
       "description": "The menu already open, so its parts are visible together: group labels, items, a separator and a danger item. Each part is documented as Dropdown.Menu, Dropdown.Group, Dropdown.Label, Dropdown.Item and Dropdown.Separator.",
-      "code": "<script lang=\"ts\">\n  import { Button, Dropdown } from '@lostgradient/cinder';\n\n  let open = $state(true);\n</script>\n\n<!-- The menu opens below its trigger, so the room it needs is reserved under the trigger. -->\n<div style=\"padding-block-end: 16rem;\">\n  <Dropdown id=\"dropdown-open-menu\" bind:open>\n    {#snippet trigger()}\n      <Button variant=\"secondary\">File actions</Button>\n    {/snippet}\n    <Dropdown.Group ariaLabelledby=\"dropdown-open-menu-document\">\n      <Dropdown.Label id=\"dropdown-open-menu-document\">Document</Dropdown.Label>\n      <Dropdown.Item>Rename</Dropdown.Item>\n      <Dropdown.Item>Move</Dropdown.Item>\n    </Dropdown.Group>\n    <Dropdown.Separator />\n    <Dropdown.Item>Copy link</Dropdown.Item>\n    <Dropdown.Item variant=\"danger\">Delete</Dropdown.Item>\n  </Dropdown>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, Dropdown } from '@lostgradient/cinder';\n</script>\n\n<Dropdown id=\"dropdown-open-menu\">\n  {#snippet trigger()}\n    <Button variant=\"secondary\">File actions</Button>\n  {/snippet}\n  <Dropdown.Group ariaLabelledby=\"dropdown-open-menu-document\">\n    <Dropdown.Label id=\"dropdown-open-menu-document\">Document</Dropdown.Label>\n    <Dropdown.Item>Rename</Dropdown.Item>\n    <Dropdown.Item>Move</Dropdown.Item>\n  </Dropdown.Group>\n  <Dropdown.Separator />\n  <Dropdown.Item>Copy link</Dropdown.Item>\n  <Dropdown.Separator />\n  <Dropdown.Item variant=\"danger\">Delete</Dropdown.Item>\n</Dropdown>\n"
     },
     {
       "id": "basic",
@@ -25,7 +25,7 @@
       "id": "with-items",
       "title": "With clickable items",
       "description": "Dropdown.Item accepts onclick handlers and a danger variant for destructive actions.",
-      "code": "<script lang=\"ts\">\n  import { Dropdown } from '@lostgradient/cinder';\n  let selected = $state('None');\n</script>\n\n<div style=\"display: grid; gap: 0.75rem;\">\n  <Dropdown id=\"dropdown-with-items\">\n    <Dropdown.Trigger>Document actions</Dropdown.Trigger>\n    <Dropdown.Menu>\n      <Dropdown.Item onclick={() => (selected = 'Copy link')}>Copy link</Dropdown.Item>\n      <Dropdown.Item onclick={() => (selected = 'Duplicate')}>Duplicate</Dropdown.Item>\n      <Dropdown.Item variant=\"danger\" onclick={() => (selected = 'Delete')}>Delete</Dropdown.Item>\n    </Dropdown.Menu>\n  </Dropdown>\n  <p style=\"margin: 0; color: var(--cinder-text-muted);\">Selected: {selected}</p>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Dropdown } from '@lostgradient/cinder';\n  let selected = $state('None');\n</script>\n\n<div style=\"display: grid; gap: 0.75rem;\">\n  <Dropdown id=\"dropdown-with-items\">\n    <Dropdown.Trigger>Document actions</Dropdown.Trigger>\n    <Dropdown.Menu>\n      <Dropdown.Item onclick={() => (selected = 'Copy link')}>Copy link</Dropdown.Item>\n      <Dropdown.Item onclick={() => (selected = 'Duplicate')}>Duplicate</Dropdown.Item>\n      <Dropdown.Separator />\n      <Dropdown.Item variant=\"danger\" onclick={() => (selected = 'Delete')}>Delete</Dropdown.Item>\n    </Dropdown.Menu>\n  </Dropdown>\n  <p style=\"margin: 0; color: var(--cinder-text-muted);\">Selected: {selected}</p>\n</div>\n"
     },
     {
       "id": "with-label",

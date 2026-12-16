@@ -240,9 +240,33 @@
     margin-inline: var(--cinder-space-1);
   }
 
+  /* A group label shares the items' inset, so its text and theirs start at one edge: the items carry
+     a 4px margin the label would otherwise lack. */
+  .cinder-dropdown__menu .cinder-dropdown-label {
+    margin-inline: var(--cinder-space-1);
+  }
+
   .cinder-dropdown-item[data-disabled] {
     pointer-events: none;
     color: var(--cinder-text-disabled);
+  }
+
+  /* A destructive item that directly follows a safe one is divided from it by default, so a
+     mis-click on the row above never lands on Delete. A Dropdown.Separator before it is the explicit
+     form, and then no item is adjacent. The rule is drawn in the added gap, not in the flow. */
+  .cinder-dropdown-item:not([data-cinder-variant='danger'])
+    + .cinder-dropdown-item[data-cinder-variant='danger'] {
+    margin-block-start: calc(var(--cinder-space-1) * 2 + var(--cinder-border-width));
+  }
+
+  .cinder-dropdown-item:not([data-cinder-variant='danger'])
+    + .cinder-dropdown-item[data-cinder-variant='danger']::before {
+    content: '';
+    position: absolute;
+    inset-block-start: calc((var(--cinder-space-1) + var(--cinder-border-width)) * -1);
+    inset-inline: calc(var(--cinder-space-1) * -1);
+    block-size: var(--cinder-border-width);
+    background: var(--cinder-border-faint);
   }
 
   /* Hover, keyboard focus and press are a neutral ink overlay (COR-2681), as a sidebar row's hover
@@ -324,9 +348,9 @@
  * "stick" after tap. Placed before :active rules so press feedback wins on tap. */
   @media (hover: hover) {
     .cinder-dropdown-trigger:hover:not([aria-expanded='true']):not([aria-disabled='true']) {
-      /* The inset surface, as a Button's hover, because the hover tint was nearly the resting
-         fill (a hovered trigger did not read as hovered). */
-      background: var(--cinder-surface-inset);
+      /* The surface pulled toward the ink by 12%: about 30 of 255 in light and dark alike. The inset
+         surface moved a dark trigger by 5 of 255, so a hovered trigger did not read as hovered. */
+      background: color-mix(in oklch, var(--cinder-surface), var(--cinder-border-ink) 12%);
     }
 
     .cinder-dropdown-item[data-cinder-variant='default']:hover {
