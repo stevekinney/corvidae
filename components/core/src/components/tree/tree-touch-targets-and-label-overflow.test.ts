@@ -112,3 +112,15 @@ describe('Tree rows share one full-width highlight and a truncated label carries
     expect(css).not.toMatch(/^\s*\.cinder-tree-item\[data-cinder-focused\] > /m);
   });
 });
+
+describe('Tree disclosure chevron answers a pointer', () => {
+  test('it has a hover and a pressed fill', async () => {
+    const css = await Bun.file(new URL('./tree.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.cinder-tree-item__disclosure:hover \{\s*background: var\(--cinder-surface-hover\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-tree-item__disclosure:active \{\s*background: var\(--cinder-surface-pressed\)/,
+    );
+  });
+});
