@@ -7,7 +7,7 @@
       "id": "basic",
       "title": "Basic theme switch",
       "description": "Three positions on a sky and night track: Light, System, Dark. Click a position or use the arrow keys, Home and End; the switch reports the selected value.",
-      "code": "<script lang=\"ts\">\n  import { ThemeSwitch, type ThemeSwitchValue } from '@lostgradient/cinder';\n\n  let theme = $state<ThemeSwitchValue>('system');\n</script>\n\n<ThemeSwitch bind:value={theme} label=\"Color theme\" />\n<p style=\"margin-top: 0.5rem; color: var(--cinder-text-muted);\">Selected: {theme}</p>\n"
+      "code": "<script lang=\"ts\">\n  import { ThemeSwitch, type ThemeSwitchValue } from '@lostgradient/cinder';\n\n  let theme = $state<ThemeSwitchValue>('system');\n</script>\n\n<ThemeSwitch bind:value={theme} label=\"Color theme\" />\n<p\n  style=\"margin-block: 0.5rem 0; font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);\"\n>\n  Selected: {theme}\n</p>\n"
     },
     {
       "id": "disabled",

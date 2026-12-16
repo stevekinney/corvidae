@@ -11,4 +11,8 @@
 </script>
 
 <ThemeSwitch bind:value={theme} label="Color theme" />
-<p style="margin-top: 0.5rem; color: var(--cinder-text-muted);">Selected: {theme}</p>
+<p
+  style="margin-block: 0.5rem 0; font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);"
+>
+  Selected: {theme}
+</p>
