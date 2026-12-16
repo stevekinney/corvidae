@@ -110,6 +110,22 @@ describe('GridList selection checkbox', () => {
     expect(rule.slice(0, rule.indexOf('}')).includes('opacity')).toBe(false);
   });
 
+  test('a highlighted card carries a shape cue, not only an accent border', async () => {
+    const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-grid-list__item[data-cinder-highlighted]::before {');
+    expect(start).toBeGreaterThan(-1);
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain('background: var(--cinder-accent-solid)');
+    expect(rule).toContain('pointer-events: none');
+  });
+
+  test('a selected card tints its fill, so selection reads without the outline', async () => {
+    const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {');
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain('background: var(--cinder-accent-soft-background)');
+  });
+
   test('the sidecar brings the checkbox styles the item draws', async () => {
     const css = await Bun.file(new URL('./grid-list.css', import.meta.url)).text();
     expect(css).toContain("@import '../checkbox/checkbox.css';");

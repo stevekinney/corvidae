@@ -27,7 +27,7 @@ Pass `selectable` to draw a [`Checkbox`](../checkbox/README.md) in the card's co
 
 - The checkbox is named "Select" and the `title`, such as "Select Sunrise", so it does not share its name with the title's link. A selectable item needs a `title`. Pass `selectLabel` to translate the word "Select".
 - With an `image`, the checkbox sits inside the image's top start corner, a step in from its edges. Without one, it sits at the content's top start corner and the title, subtitle and meta make room for it on one shared edge (the actions keep the card's content edge), so the box and the title's first line share a centre line. The checkbox never covers the title.
-- A selected item sets `data-cinder-selected` on its `<li>` and draws an outline from `--cinder-accent-solid`.
+- A selected item sets `data-cinder-selected` on its `<li>`, draws an outline from `--cinder-accent-solid` and tints its fill, so selection reads without the outline and apart from a focused card.
 - The checkbox is always visible, so a selectable card never shows an empty gutter. `GridList` still sets `data-cinder-selecting` on the list for as long as one item is selected, as a styling hook.
 - On a linked item the checkbox's wrapper carries `data-cinder-stretched-link-escape`, so pressing the checkbox toggles selection and does not follow `href`.
 
@@ -35,9 +35,9 @@ Pass `selectable` to draw a [`Checkbox`](../checkbox/README.md) in the card's co
 
 ## Highlight
 
-Pass `highlighted` to mark an item that wants attention, such as one just uploaded. It sets `data-cinder-highlighted` on the `<li>` and draws the border from `--cinder-accent-border`.
+Pass `highlighted` to mark an item that wants attention, such as one just uploaded. It sets `data-cinder-highlighted` on the `<li>`, draws the border from `--cinder-accent-border`, and lays a solid accent bar across the card's top edge, so the mark is a shape as well as a color and survives greyscale and a dark page.
 
-Color is never the only signal: pair the highlight with text or a [`Badge`](../badge/README.md) that says why the item stands out.
+The bar says that the item stands out, not why: pair it with text or a [`Badge`](../badge/README.md) that does.
 
 ```svelte
 <script lang="ts">
@@ -128,7 +128,7 @@ The attribute lifts the element above the overlay with `position: relative; z-in
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-grid-list__item` root element. |
-| `highlighted` | `boolean` | no | `false` | Marks an item that wants attention, such as one just uploaded: sets `data-cinder-highlighted` and draws the border in the accent color. Color is never the only signal, so pair it with text or a `Badge`. A selected item's outline wins over the highlight. |
+| `highlighted` | `boolean` | no | `false` | Marks an item that wants attention, such as one just uploaded: sets `data-cinder-highlighted` and draws the border in the accent color with a solid accent bar across the card's top edge, so the mark is a shape as well as a color. Say why the item stands out in text or a `Badge`. A selected item's outline wins over the highlight. |
 | `href` | `string` | no | — | Destination URL. When set, the `title` snippet is rendered as a stretched `<a>` anchor covering the entire tile. |
 | `mediaBleed` | `boolean` | no | `false` | Runs the `image` slot to the card's left, right and top edges, with the card's radius on its top corners, instead of insetting it by the card's padding. Sets `data-cinder-media-bleed`. Title, subtitle, meta and actions keep their padding. |
 | `rel` | `string` \| `null` | no | — | `rel` attribute forwarded to the stretched-link anchor; `noopener noreferrer` is merged automatically when `target="_blank"`. |
