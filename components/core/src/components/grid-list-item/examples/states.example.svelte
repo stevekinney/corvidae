@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { Button, GridList } from '@lostgradient/cinder';
+  import { Badge, Button, GridList } from '@lostgradient/cinder';
 
   let selected = $state(true);
 </script>
@@ -24,7 +24,7 @@
   <GridList.Item highlighted>
     {#snippet title()}<strong>Cinder</strong>{/snippet}
     {#snippet subtitle()}<span>Svelte component library.</span>{/snippet}
-    {#snippet meta()}<span>Updated today</span>{/snippet}
+    {#snippet meta()}<Badge variant="accent">New</Badge>{/snippet}
   </GridList.Item>
   <GridList.Item>
     {#snippet title()}<strong>Phoenix</strong>{/snippet}

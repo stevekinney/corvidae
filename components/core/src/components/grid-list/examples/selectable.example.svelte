@@ -41,8 +41,8 @@
   <DockedActionBar label="Photo selection">
     <output>{selection.selected.size} selected</output>
     {#snippet actions()}
-      <Button variant="secondary" onclick={selection.selectAll}>Select all</Button>
-      <Button variant="secondary" onclick={selection.clear}>Clear</Button>
+      <Button variant="secondary" size="sm" onclick={selection.selectAll}>Select all</Button>
+      <Button variant="secondary" size="sm" onclick={selection.clear}>Clear</Button>
     {/snippet}
   </DockedActionBar>
 </div>

@@ -264,10 +264,10 @@ describe('ImageCompare', () => {
       for (const image of images) await fireEvent.error(image);
       expect(container.querySelectorAll('img')).toHaveLength(0);
       const missing = [...container.querySelectorAll('.cinder-image-compare__missing')];
-      expect(missing.map((node) => node.getAttribute('aria-label')).sort()).toEqual([
-        'Checkout form, round 2',
-        'Checkout form, round 3',
-      ]);
+      const names = missing.map((node) => node.getAttribute('aria-label'));
+      expect(names).toHaveLength(2);
+      expect(names).toContain('Checkout form, round 2');
+      expect(names).toContain('Checkout form, round 3');
       cleanup();
     }
   });

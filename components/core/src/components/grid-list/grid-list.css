@@ -267,8 +267,8 @@
     z-index: 1;
     block-size: var(--cinder-space-1);
     background: var(--cinder-accent-solid);
-    border-start-start-radius: var(--cinder-radius-lg);
-    border-start-end-radius: var(--cinder-radius-lg);
+    border-top-left-radius: var(--cinder-radius-lg);
+    border-top-right-radius: var(--cinder-radius-lg);
     pointer-events: none;
   }
 

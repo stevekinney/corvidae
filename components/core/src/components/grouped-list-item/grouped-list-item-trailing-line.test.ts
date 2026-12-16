@@ -10,6 +10,9 @@ test('the trailing value holds its text at an enlarged size', () => {
   const rule =
     css.match(/\.cinder-grouped-list-item__trailing \{ position: relative;[^}]*\}/)?.[0] ?? '';
   expect(rule).toContain('min-block-size: var(--_cinder-grouped-list-item-title-line);');
-  expect(rule).toContain('line-height: max(var(--_cinder-grouped-list-item-title-line), 1.25em);');
+  expect(rule).toContain(
+    '--_cinder-grouped-list-item-trailing-line: max( var(--_cinder-grouped-list-item-title-line), 1.25em );',
+  );
+  expect(rule).toContain('line-height: var(--_cinder-grouped-list-item-trailing-line);');
   expect(rule).not.toMatch(/(?<![-\w])block-size:/);
 });
