@@ -1,6 +1,7 @@
 <script lang="ts" module>
   export const title = 'Nested panes';
-  export const description = 'Compose outer and inner splitters without cross-talk.';
+  export const description =
+    'Compose outer and inner splitters without cross-talk. A pane with no minSize keeps a 96px floor, so three panes still fit a phone.';
 </script>
 
 <script lang="ts">
@@ -11,7 +12,6 @@
       id: 'navigation',
       label: 'Navigation',
       defaultSize: { value: 22, unit: 'percent' },
-      minSize: { value: 120, unit: 'px' },
     },
     { id: 'workspace', label: 'Workspace', defaultSize: { value: 78, unit: 'percent' } },
   ] satisfies ResizablePanelDefinition[];
@@ -22,7 +22,7 @@
       id: 'inspector',
       label: 'Inspector',
       defaultSize: { value: 30, unit: 'percent' },
-      minSize: { value: 160, unit: 'px' },
+      minSize: { value: 96, unit: 'px' },
     },
   ] satisfies ResizablePanelDefinition[];
 </script>

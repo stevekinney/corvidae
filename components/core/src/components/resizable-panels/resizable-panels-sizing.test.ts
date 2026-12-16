@@ -257,6 +257,42 @@ describe('resizable-panels sizing', () => {
     expect(state.panels[1]!.sizePixels).toBeGreaterThan(40);
   });
 
+  test('keeps a pane with no minimum at its floor whenever the group is wide enough', () => {
+    const floorPanes: ResizablePanelDefinition[] = [
+      {
+        id: 'editor',
+        label: 'Editor',
+        defaultSize: { value: 70, unit: 'percent' },
+      },
+      {
+        id: 'inspector',
+        label: 'Inspector',
+        defaultSize: { value: 30, unit: 'percent' },
+        minSize: { value: 160, unit: 'px' },
+      },
+    ];
+
+    // The declared minimum fits (160 of 260), so the over-constrained branch does not run; the
+    // editor has no minimum and must still not be squeezed below the floor.
+    const state = createInitialLayoutState(floorPanes, 260, 'horizontal');
+    expect(state.panels[1]!.sizePixels).toBeCloseTo(160, 3);
+    expect(state.panels[0]!.sizePixels).toBeGreaterThanOrEqual(96);
+
+    const dragged = applyPairDelta(state, floorPanes, 0, -500);
+    expect(dragged.panels[0]!.sizePixels).toBeGreaterThanOrEqual(96);
+  });
+
+  test('lets a collapsible pane with no minimum reach zero', () => {
+    const collapsiblePanes: ResizablePanelDefinition[] = [
+      { id: 'filters', label: 'Filters', collapsible: true },
+      { id: 'results', label: 'Results' },
+    ];
+    const state = createInitialLayoutState(collapsiblePanes, 400, 'horizontal');
+    const dragged = applyPairDelta(state, collapsiblePanes, 0, -500);
+    expect(dragged.panels[0]!.sizePixels).toBe(0);
+    expect(dragged.panels[0]!.collapsed).toBe(true);
+  });
+
   test('scales sub-pixel minimum totals across the full available budget', () => {
     const constrainedPanes: ResizablePanelDefinition[] = [
       { id: 'left', label: 'Left', minSize: { value: 0.2, unit: 'px' } },

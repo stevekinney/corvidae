@@ -76,14 +76,14 @@
 
   .cinder-resizable-panels__handle[data-cinder-orientation='horizontal']
     .cinder-resizable-panels__handle-line {
-    inline-size: 2px;
+    inline-size: 0.25rem;
     block-size: 2.5rem;
   }
 
   .cinder-resizable-panels__handle[data-cinder-orientation='vertical']
     .cinder-resizable-panels__handle-line {
     inline-size: 2.5rem;
-    block-size: 2px;
+    block-size: 0.25rem;
   }
 
   /* The divider: a hairline the whole length of the handle, with the grip drawn on top of it, so
@@ -119,15 +119,21 @@
     transform: translate(-50%, -50%);
   }
 
+  /* The ring wraps the grip, not the whole handle: a rounded pill around the grip stays inside
+     the handle's own box, so no ancestor's clip or the container's border can cut it. */
   .cinder-resizable-panels__handle:focus-visible {
+    outline: none;
+  }
+
+  .cinder-resizable-panels__handle:focus-visible .cinder-resizable-panels__handle-line {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
   @media (forced-colors: active) {
-    .cinder-resizable-panels__handle:focus-visible {
+    .cinder-resizable-panels__handle:focus-visible .cinder-resizable-panels__handle-line {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 3px;
+      outline-offset: 1px;
       box-shadow: none;
     }
   }
