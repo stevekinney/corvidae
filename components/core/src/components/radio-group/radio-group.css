@@ -208,7 +208,10 @@
   .cinder-radio:disabled {
     cursor: not-allowed;
     background: var(--cinder-control-background-disabled);
-    border-color: var(--cinder-control-border-disabled);
+    /* An unselected disabled radio is only a ring, so its ring keeps the structural edge rather
+       than the pale disabled edge: on a white page the pale one left a grey dot with no outline,
+       and the option disappeared. */
+    border-color: var(--cinder-border-strong);
   }
 
   .cinder-radio:disabled:checked {
