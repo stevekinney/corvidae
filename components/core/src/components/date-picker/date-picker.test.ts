@@ -412,3 +412,13 @@ describe('DatePicker calendar button CSS contract (layout cannot run here)', () 
     );
   });
 });
+
+describe('DatePicker disabled frame', () => {
+  test('the frame, not only the button, takes the disabled fill and edge', async () => {
+    const css = await Bun.file(new URL('./date-picker.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__control:has\(\.cinder-date-picker__input:disabled\) \{[^}]*background: var\(--cinder-control-background-disabled\);[^}]*border-color: var\(--cinder-control-border-disabled\)/,
+    );
+    expect(css).toMatch(/__input:disabled \{[^}]*color: var\(--cinder-text-disabled\)/);
+  });
+});

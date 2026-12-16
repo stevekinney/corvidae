@@ -33,6 +33,22 @@
     border-color: var(--cinder-control-border-invalid);
   }
 
+  /* The frame, the value and the button all go quiet together: a disabled field is recognisable
+     from the frame alone, not only from a dimmed icon. */
+  .cinder-date-picker__control:has(.cinder-date-picker__input:disabled) {
+    background: var(--cinder-control-background-disabled);
+    border-color: var(--cinder-control-border-disabled);
+  }
+
+  .cinder-date-picker__input:disabled {
+    color: var(--cinder-text-disabled);
+    cursor: not-allowed;
+  }
+
+  .cinder-date-picker__input:disabled::placeholder {
+    color: var(--cinder-text-disabled);
+  }
+
   .cinder-date-picker__input {
     inline-size: 100%;
     min-inline-size: 0;
