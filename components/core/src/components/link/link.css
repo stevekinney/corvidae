@@ -15,6 +15,12 @@
     line-height: inherit;
     text-decoration: underline;
     text-underline-offset: 0.15em;
+    /* Room inside the focus ring, so the ring does not touch the first and last letters. The
+       negative margin hands the room back: the words sit where they would without it, and the
+       underline still spans only the words. */
+    padding-inline: 0.2em;
+    margin-inline: -0.2em;
+    border-radius: var(--cinder-radius-sm);
 
     transition: color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
@@ -55,6 +61,12 @@
     font-weight: var(--cinder-font-normal);
     line-height: var(--cinder-leading-snug);
     white-space: nowrap;
+  }
+
+  /* Inline code inside a link takes the link's own size, so a number or identifier in the label is
+     not set smaller than the words beside it. */
+  .cinder-link code {
+    font-size: inherit;
   }
 
   .cinder-link__chevron {
@@ -167,7 +179,6 @@
   .cinder-link:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
-    border-radius: 2px;
   }
 
   /* For underline='hover' and underline='none', keyboard focus must restore the

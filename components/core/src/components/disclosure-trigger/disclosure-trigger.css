@@ -18,7 +18,12 @@
     position: relative;
     align-items: flex-start;
     gap: var(--cinder-space-1-5);
-    padding: 0;
+    /* Room inside the ring, so the focus ring does not touch the chevron or the last letter. The
+       negative margin hands the room back, so the trigger sits where its words always did. */
+    padding-block: 0;
+    padding-inline: var(--cinder-space-1);
+    margin-inline: calc(-1 * var(--cinder-space-1));
+    border-radius: var(--cinder-radius-sm);
     border: 0;
     background: transparent;
     color: var(--cinder-text-default);

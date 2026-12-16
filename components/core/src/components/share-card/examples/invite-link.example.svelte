@@ -7,7 +7,7 @@
   import { ShareCard } from '@lostgradient/cinder';
 </script>
 
-<div style="max-width: 22rem;">
+<div style="max-inline-size: 30rem;">
   <ShareCard
     value="https://app.example.com/invite/abc123xyz"
     title="Invite a teammate"

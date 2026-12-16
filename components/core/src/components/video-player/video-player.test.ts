@@ -532,12 +532,12 @@ describe('VideoPlayer playback speed', () => {
 
   // COR-2826 design round: a ghost trigger read as part of "0:19 / 0:48". It rests on a soft face
   // at the small size, and as a Button-faced trigger it carries the 44px hit-target attribute.
-  test('the speed trigger rests on a soft small face with a 44px hit target', () => {
+  test('the speed trigger rests on a soft medium face, as tall as the controls beside it, with a 44px hit target', () => {
     const { getByRole } = render(VideoPlayer, { src: SOURCE, label: LABEL });
     const trigger = getByRole('button', { name: 'Playback speed, normal' });
     expect(trigger.classList.contains('button-variant-soft')).toBe(true);
     expect(trigger.classList.contains('button-variant-ghost')).toBe(false);
-    expect(trigger.classList.contains('button-size-small')).toBe(true);
+    expect(trigger.classList.contains('button-size-medium')).toBe(true);
     expect(trigger.dataset['cinderHitTarget']).toBe('44');
   });
 
@@ -630,6 +630,18 @@ describe('VideoPlayer bound currentTime', () => {
     );
     expect(row.lastElementChild).toBe(getByTestId('comment'));
     expect(received?.().currentTime).toBe(19);
+  });
+
+  test('an unavailable source draws no actions: a time-anchored action on nothing playable is dead', () => {
+    const actions = createRawSnippet(() => ({
+      render: () => `<button type="button" data-testid="comment">Comment</button>`,
+    }));
+    const { queryByTestId } = render(VideoPlayer, {
+      src: 'data:text/html,unsupported',
+      label: LABEL,
+      actions,
+    });
+    expect(queryByTestId('comment')).toBeNull();
   });
 });
 
@@ -933,10 +945,17 @@ describe('VideoPlayer unavailable frame and size cap', () => {
   test('an unavailable source says so inside a frame, with the label, instead of an empty box', () => {
     const { container } = render(VideoPlayer, { src: 'data:text/html,unsupported', label: LABEL });
     const notice = container.querySelector('.cinder-video-player__unavailable');
-    expect(notice?.textContent).toContain(`${LABEL} can't be played`);
+    expect(notice?.textContent).toContain(`${LABEL} can’t be played`);
     expect(notice?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     // The element stays so its accessible name and error state are unchanged.
     expect(mediaElement(container).getAttribute('aria-label')).toBe(LABEL);
+  });
+
+  test('the unavailable frame is sized to its message, not held to a 16:9 shape', async () => {
+    const css = await Bun.file(new URL('./video-player.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-video-player__unavailable \{([^}]*)\}/u)?.[1] ?? '';
+    expect(rule).toContain('min-block-size: 10rem;');
+    expect(rule).not.toContain('aspect-ratio');
   });
 
   test('a playable source draws no unavailable frame', () => {

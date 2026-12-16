@@ -104,3 +104,21 @@ describe('SpeedDialAction', () => {
     expect(module.SpeedDialAction).toBe(module.default);
   });
 });
+
+describe('SpeedDialAction disabled row', () => {
+  test('marks a disabled action row so its label chip dims with the circle, and only that row', async () => {
+    render(SpeedDialActionFixture, { props: { disabled: true } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
+    await flushQueuedFocus();
+    const row = screen.getByRole('button', { name: 'Create' }).closest('.cinder-speed-dial-action');
+    expect(row?.hasAttribute('data-cinder-disabled')).toBe(true);
+  });
+
+  test('an enabled action row carries no disabled marker', async () => {
+    render(SpeedDialActionFixture, { props: {} });
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
+    await flushQueuedFocus();
+    const row = screen.getByRole('button', { name: 'Create' }).closest('.cinder-speed-dial-action');
+    expect(row?.hasAttribute('data-cinder-disabled')).toBe(false);
+  });
+});

@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { DecisionDeck } from '@lostgradient/cinder';
+  import { DecisionDeck, Text } from '@lostgradient/cinder';
 
   const items = [
     { id: 'one', title: 'Archive receipts' },
@@ -15,7 +15,7 @@
   let log = $state<string[]>([]);
 </script>
 
-<div style="max-inline-size: 26rem; margin-inline: auto;">
+<div class="decisions-example">
   <DecisionDeck
     label="Review queue"
     {items}
@@ -26,5 +26,19 @@
       log.pop();
     }}
   />
-  <p style="text-align: center;">{log.length} decided</p>
+  <Text variant="caption" class="decisions-example__log">{log.length} decided</Text>
 </div>
+
+<style>
+  .decisions-example {
+    display: grid;
+    gap: var(--cinder-space-4);
+    max-inline-size: 26rem;
+    margin-inline: auto;
+  }
+
+  .decisions-example :global(.decisions-example__log) {
+    text-align: center;
+    color: var(--cinder-text-muted);
+  }
+</style>

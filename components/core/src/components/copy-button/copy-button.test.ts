@@ -217,11 +217,18 @@ describe('CopyButton', () => {
     const css = source.replace(/\s+/g, ' ');
     expect(css).toContain('border: var(--cinder-border-width) solid var(--cinder-border-control);');
     expect(css).toContain('font-size: var(--cinder-text-xs);');
+    // A real 24px box that grows with the text (min-*, never a fixed size), around a one-em glyph.
     expect(css).toMatch(
-      /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*inline-size: 1em;[^}]*block-size: 1em;[^}]*border-width: 0;/s,
+      /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*min-inline-size: 1\.5rem;[^}]*min-block-size: 1\.5rem;[^}]*border-width: 0;/s,
+    );
+    expect(css).not.toMatch(
+      /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*[^-]inline-size: 1em;/s,
     );
     expect(css).toMatch(
       /\.cinder-copy-button\[data-cinder-icon-only\] \.cinder-copy-button__icon \{[^}]*inline-size: 1em;[^}]*block-size: 1em;/s,
+    );
+    expect(css).toMatch(
+      /\.cinder-copy-button:active:not\(:disabled\) \{[^}]*--cinder-surface-pressed/s,
     );
     expect(css).toMatch(
       /\.cinder-copy-button \{[^}]*padding: var\(--cinder-space-1\) var\(--cinder-space-2\);/,
@@ -233,9 +240,6 @@ describe('CopyButton', () => {
     // A coarse pointer reaches it through a pseudo-element that takes no layout space.
     expect(css).toMatch(
       /@media \(any-pointer: coarse\) \{ \.cinder-copy-button \{ position: relative; \} \.cinder-copy-button::before \{[^}]*--cinder-touch-target-min/,
-    );
-    expect(css).toMatch(
-      /@media \(pointer: fine\) and \(not \(any-pointer: coarse\)\) \{ \.cinder-copy-button\[data-cinder-icon-only\] \{ position: relative; \} \.cinder-copy-button\[data-cinder-icon-only\]::before \{[^}]*1\.5rem/,
     );
   });
 

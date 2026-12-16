@@ -13,7 +13,7 @@
       "id": "decisions",
       "title": "Reacting to decisions",
       "description": "onDecision fires as soon as a decision is made, and onUndo when it is reversed, so the page can keep its own record in step with the deck.",
-      "code": "<script lang=\"ts\">\n  import { DecisionDeck } from '@lostgradient/cinder';\n\n  const items = [\n    { id: 'one', title: 'Archive receipts' },\n    { id: 'two', title: 'Label the weekly digest' },\n  ];\n\n  let log = $state<string[]>([]);\n</script>\n\n<div style=\"max-inline-size: 26rem; margin-inline: auto;\">\n  <DecisionDeck\n    label=\"Review queue\"\n    {items}\n    onDecision={({ item, outcome }) => {\n      log.push(`${outcome}: ${item.title}`);\n    }}\n    onUndo={() => {\n      log.pop();\n    }}\n  />\n  <p style=\"text-align: center;\">{log.length} decided</p>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { DecisionDeck, Text } from '@lostgradient/cinder';\n\n  const items = [\n    { id: 'one', title: 'Archive receipts' },\n    { id: 'two', title: 'Label the weekly digest' },\n  ];\n\n  let log = $state<string[]>([]);\n</script>\n\n<div class=\"decisions-example\">\n  <DecisionDeck\n    label=\"Review queue\"\n    {items}\n    onDecision={({ item, outcome }) => {\n      log.push(`${outcome}: ${item.title}`);\n    }}\n    onUndo={() => {\n      log.pop();\n    }}\n  />\n  <Text variant=\"caption\" class=\"decisions-example__log\">{log.length} decided</Text>\n</div>\n\n<style>\n  .decisions-example {\n    display: grid;\n    gap: var(--cinder-space-4);\n    max-inline-size: 26rem;\n    margin-inline: auto;\n  }\n\n  .decisions-example :global(.decisions-example__log) {\n    text-align: center;\n    color: var(--cinder-text-muted);\n  }\n</style>\n"
     }
   ]
 }

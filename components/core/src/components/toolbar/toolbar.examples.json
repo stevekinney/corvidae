@@ -13,7 +13,7 @@
       "id": "vertical",
       "title": "Vertical toolbar",
       "description": "Vertical orientation swaps the roving axis to Up and Down.",
-      "code": "<script lang=\"ts\">\n  import { Button, Toolbar } from '@lostgradient/cinder';\n</script>\n\n<Toolbar aria-label=\"Canvas tools\" orientation=\"vertical\">\n  <Toolbar.Group>\n    <Button variant=\"secondary\">Select</Button>\n    <Button variant=\"secondary\">Pen</Button>\n    <Button variant=\"secondary\">Comment</Button>\n  </Toolbar.Group>\n</Toolbar>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, Toolbar } from '@lostgradient/cinder';\n\n  let tool = $state('select');\n</script>\n\n<Toolbar aria-label=\"Canvas tools\" orientation=\"vertical\">\n  <Toolbar.Group>\n    <Button variant=\"secondary\" aria-pressed={tool === 'select'} onclick={() => (tool = 'select')}\n      >Select</Button\n    >\n    <Button variant=\"secondary\" aria-pressed={tool === 'pen'} onclick={() => (tool = 'pen')}\n      >Pen</Button\n    >\n    <Button variant=\"secondary\" aria-pressed={tool === 'comment'} onclick={() => (tool = 'comment')}\n      >Comment</Button\n    >\n  </Toolbar.Group>\n</Toolbar>\n"
     },
     {
       "id": "with-groups",
@@ -25,7 +25,7 @@
       "id": "with-spacer",
       "title": "Toolbar with spacer",
       "description": "Toolbar.Spacer pushes utility actions to the far edge.",
-      "code": "<script lang=\"ts\">\n  import { Button, Toolbar } from '@lostgradient/cinder';\n</script>\n\n<Toolbar aria-label=\"Editor actions\">\n  <Toolbar.Group>\n    <Button variant=\"secondary\">Bold</Button>\n    <Button variant=\"secondary\">Italic</Button>\n    <Button variant=\"secondary\">Link</Button>\n  </Toolbar.Group>\n\n  <Toolbar.Spacer />\n\n  <Toolbar.Group>\n    <Button variant=\"ghost\" size=\"sm\">Preview</Button>\n    <Button size=\"sm\">Publish</Button>\n  </Toolbar.Group>\n</Toolbar>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, Toolbar } from '@lostgradient/cinder';\n</script>\n\n<Toolbar aria-label=\"Editor actions\">\n  <Toolbar.Group>\n    <Button variant=\"secondary\">Bold</Button>\n    <Button variant=\"secondary\">Italic</Button>\n    <Button variant=\"secondary\">Link</Button>\n  </Toolbar.Group>\n\n  <Toolbar.Spacer />\n\n  <Toolbar.Group>\n    <Button variant=\"secondary\" size=\"sm\">Preview</Button>\n    <Button size=\"sm\">Publish</Button>\n  </Toolbar.Group>\n</Toolbar>\n"
     }
   ]
 }

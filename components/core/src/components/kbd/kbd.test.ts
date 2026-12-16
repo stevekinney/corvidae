@@ -90,3 +90,24 @@ describe('Kbd spokenLabel', () => {
     expect(key?.querySelector('.cinder-sr-only')).toBeNull();
   });
 });
+
+describe('Kbd symbol keys', () => {
+  test('a one-character non-ASCII label is marked as a symbol key; letters and words are not', () => {
+    for (const label of ['←', '⌘', '⇧']) {
+      const { container, unmount } = render(Kbd, { label });
+      expect(container.querySelector('kbd')?.hasAttribute('data-cinder-symbol')).toBe(true);
+      unmount();
+    }
+    for (const label of ['K', 'Esc', 'Shift', '+']) {
+      const { container, unmount } = render(Kbd, { label });
+      expect(container.querySelector('kbd')?.hasAttribute('data-cinder-symbol')).toBe(false);
+      unmount();
+    }
+  });
+
+  test('a symbol key is drawn from a symbol-capable stack, a step larger than the letters', () => {
+    const rule = kbdCss.match(/\.cinder-kbd\[data-cinder-symbol\] \{([^}]*)\}/u)?.[1] ?? '';
+    expect(rule).toContain('Apple Symbols');
+    expect(rule).toContain('font-size: var(--cinder-text-base);');
+  });
+});

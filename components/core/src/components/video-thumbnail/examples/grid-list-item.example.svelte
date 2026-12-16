@@ -16,6 +16,7 @@
         label=""
         posterTime={1}
         ratio="16 / 9"
+        duration="3:20"
         previewOnHover
       />
     {/snippet}

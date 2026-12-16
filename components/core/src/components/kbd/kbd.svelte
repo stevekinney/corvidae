@@ -15,9 +15,21 @@
     children,
     ...rest
   }: KbdProps = $props();
+
+  // A symbol key ("⌘", "←", "⇧") is one character outside ASCII. The text font often lacks it and a
+  // fallback font draws it at about half the size of the letters beside it, so the stylesheet sets
+  // such a key in a symbol-capable stack at a size that matches the letters.
+  const isSymbol = $derived(
+    typeof label === 'string' && [...label].length === 1 && /[^ -~]/u.test(label),
+  );
 </script>
 
-<kbd class={classNames('cinder-kbd', customClassName)} data-cinder-size={size} {...rest}>
+<kbd
+  class={classNames('cinder-kbd', customClassName)}
+  data-cinder-size={size}
+  data-cinder-symbol={isSymbol ? '' : undefined}
+  {...rest}
+>
   {#if spokenLabel}
     <!-- A symbol key ("⌘", "←") is read as nothing or as its code point. The glyph stays for the
          eye and the words stay for the ear. -->

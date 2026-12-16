@@ -16,6 +16,8 @@
     position: absolute;
     display: flex;
     gap: var(--cinder-space-3);
+    /* The circles and the longest label chip stay a step inside the surface's edge. */
+    padding: var(--cinder-space-2);
     pointer-events: none;
     z-index: var(--cinder-z-popover);
     /* `_floating-surface.css` only enables scrolling for `role="listbox"` and
@@ -119,6 +121,15 @@
     line-height: var(--cinder-leading-tight);
     /* A long or unbroken label wraps inside its cap instead of running out of the surface. */
     overflow-wrap: anywhere;
+  }
+
+  /* A disabled action dims its whole row, the label chip with the circle, so the row never reads as
+     available beside its own greyed button. */
+  .cinder-speed-dial-action[data-cinder-disabled] .cinder-speed-dial-action__label {
+    background: var(--cinder-surface-inset);
+    color: var(--cinder-text-disabled);
+    box-shadow: none;
+    cursor: not-allowed;
   }
 
   .cinder-speed-dial__actions:not([data-cinder-open]) .cinder-speed-dial-action {

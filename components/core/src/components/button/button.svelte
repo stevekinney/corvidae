@@ -20,7 +20,6 @@
   import { classNames } from '../../utilities/class-names.ts';
   import { devWarn } from '../../utilities/dev-warn.ts';
   import ShortcutHint from '../shortcut-hint/shortcut-hint.svelte';
-  import { exposeTruncatedLabel } from './button-label-title.ts';
   import type { ButtonProps } from './button.types.ts';
 
   // Destructured props let the Phase 4 analyzer read names + defaults straight off the AST.
@@ -330,10 +329,10 @@
   {:else if children}
     {@render children()}
   {:else if label}
-    <!-- The words sit in their own box so a long label truncates with an ellipsis inside the
-         button instead of widening it; the text is still the button's content, so the accessible
-         name keeps every word. -->
-    <span class="cinder-button__label" {@attach exposeTruncatedLabel}>{label}</span>
+    <!-- The words sit in their own box so a long label wraps inside the button instead of
+         widening it; the text is still the button's content, so the accessible name keeps every
+         word. -->
+    <span class="cinder-button__label">{label}</span>
   {/if}
   {#if trailingIcon}
     <span class="cinder-button__icon cinder-button__icon--trailing" aria-hidden="true"

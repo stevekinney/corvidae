@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Long labels and the preview row';
   export const description =
-    'A label is a short verb phrase. A proposal the person should read sits beside the button, and a label too long for its container truncates with an ellipsis while the full words stay the accessible name.';
+    'A label is a short verb phrase. A proposal the person should read sits beside the button, and a label too long for its container wraps onto a second line so every word stays visible.';
 </script>
 
 <script lang="ts">

@@ -531,3 +531,17 @@ describe('Link in running text', () => {
     );
   });
 });
+
+describe('Link focus ring room and inline code', () => {
+  test('the ring has room around the words, handed back by a negative margin', async () => {
+    const css = await Bun.file(new URL('./link.css', import.meta.url)).text();
+    const rule = declarationsFor(css, '.cinder-link');
+    expect(rule.get('padding-inline')).toBe('0.2em');
+    expect(rule.get('margin-inline')).toBe('-0.2em');
+  });
+
+  test('inline code in a link takes the link size', async () => {
+    const css = await Bun.file(new URL('./link.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-link code').get('font-size')).toBe('inherit');
+  });
+});

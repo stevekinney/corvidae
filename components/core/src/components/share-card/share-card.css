@@ -59,7 +59,6 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-1);
   }
-
   /* Matches component-page.svelte's `.dx-import__copy`: a comfortable square
      icon-only hit target. `action.label` still carries the accessible name
      via `aria-label` in the markup — this is a purely visual change. */
@@ -120,6 +119,12 @@
   .cinder-share-card__action[data-cinder-copied] {
     color: var(--cinder-status-success-text);
     border-color: var(--cinder-status-success-border);
+  }
+
+  /* A copy that failed shows an error face for the same window the copied face shows. */
+  .cinder-share-card__action[data-cinder-failed] {
+    color: var(--cinder-status-danger-text);
+    border-color: var(--cinder-status-danger-border);
   }
 
   .cinder-share-card__action-icon {

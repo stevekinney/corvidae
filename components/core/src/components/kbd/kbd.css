@@ -51,6 +51,14 @@
     font-size: var(--cinder-text-xs);
   }
 
+  /* A symbol key (an arrow, ⌘, ⇧) is drawn from a font that has it, a step larger than the letters:
+     the text face often lacks these glyphs, and a fallback draws them at about half the size. The
+     chip keeps its box, so only the glyph grows. */
+  .cinder-kbd[data-cinder-symbol] {
+    font-family: ui-sans-serif, system-ui, 'Apple Symbols', 'Segoe UI Symbol', sans-serif;
+    font-size: var(--cinder-text-base);
+  }
+
   /* A shortcut hint inside a Button (the `shortcut` prop or hand-written markup) is a quiet key chip
  * on every variant, so it reads as a key to press and not as part of the label: a wash of the
  * button's own text colour (14%) behind each key, a small radius and tight padding, and no border,
@@ -73,6 +81,12 @@
     border: 0;
     border-radius: var(--cinder-radius-sm);
     box-shadow: none;
+  }
+
+  .cinder-button .cinder-kbd[data-cinder-symbol],
+  .cinder-button .cinder-kbd[data-cinder-size][data-cinder-symbol] {
+    font-family: ui-sans-serif, system-ui, 'Apple Symbols', 'Segoe UI Symbol', sans-serif;
+    font-size: var(--cinder-text-xs);
   }
 
   /* Forced colours drop the wash, so each key keeps a 1px edge in the button's text colour. */

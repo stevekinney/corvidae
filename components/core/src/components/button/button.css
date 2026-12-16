@@ -9,12 +9,20 @@
     align-items: center;
     justify-content: center;
     gap: var(--cinder-space-1-5);
-    white-space: nowrap;
+    /* Words wrap when the button runs out of room, so a long label grows the button taller and is
+       never clipped, cut to an ellipsis or pushed past its container. The cap keeps the button
+       inside its container, and `break-word` breaks a single word longer than the container
+       without letting a short word shrink the button below its own width. */
+    white-space: normal;
+    overflow-wrap: break-word;
+    max-inline-size: 100%;
     text-decoration: none;
 
     font-weight: var(--cinder-font-medium);
     font-size: var(--cinder-text-sm);
-    line-height: 1;
+    /* A second line needs room to breathe. A single line is still as tall as the size's
+       `min-height` (every size's padding plus 1.25em is below it), so nothing grows at rest. */
+    line-height: 1.25;
 
     background: var(--cinder-button-background);
     color: var(--cinder-button-foreground);
@@ -69,6 +77,9 @@
  * each variant's own colors so loading buttons don't read as permanently-disabled.
  */
   .cinder-button[data-cinder-loading] {
+    /* The pinned width and the spinner leave the words no room to wrap: they overflow evenly into
+       the padding on one line, as the spinner rule below describes. */
+    white-space: nowrap;
     cursor: progress;
     /* Full strength by default, as the Save in flight frame draws it. A page that dims the
        button while it works (Connecting…) sets the token on it. */
@@ -308,31 +319,17 @@
   }
 
   /* ----------------------------------------
-   * Label — the `label` prop's words, bounded (COR-2339).
-   * A button holding a label is never wider than its container and may shrink below its words
-   * inside a flex or grid row; the words truncate with an ellipsis instead of pushing the button
-   * past a card's edge. The icons and the shortcut hint keep their room (`flex-shrink: 0`).
-   * Content passed as children is laid out by the caller and is not wrapped, so the cap is not
-   * applied to it: a capped box would let the caller's words run past its own edge. The label
-   * never wraps: a multi-line button is out of scope, so a long proposal belongs beside the
-   * button (see the README's Content section).
+   * Label — the `label` prop's words, never clipped (COR-2339).
+   * A button is never wider than its container, and a label too long for the room wraps onto a
+   * second line, so the button grows taller and every word stays visible: nothing is cut to an
+   * ellipsis, nothing depends on a hover title, and a person at 200% text size reads the whole
+   * label. Words passed as children wrap the same way, because the root wraps them. The icons and
+   * the shortcut hint keep their room (`flex-shrink: 0`).
    * ---------------------------------------- */
-
-  .cinder-button:has(> .cinder-button__label) {
-    max-inline-size: 100%;
-    min-inline-size: 0;
-  }
 
   .cinder-button__label {
     display: block;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    /* The button's `line-height: 1` would let the clip cut descenders; the block padding gives
-       them room and the negative margin hands it back, so the button keeps its height. */
-    padding-block: 0.125em;
-    margin-block: -0.125em;
+    text-wrap: balance;
   }
 
   /* While loading, the button script pins the resting width and the spinner joins the row. The

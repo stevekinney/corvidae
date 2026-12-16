@@ -2,7 +2,9 @@
 @layer cinder.components {
   .cinder-shortcut-hint {
     display: inline-flex;
-    align-items: center;
+    /* The label's words and the key chips share one text baseline, so the chips do not sit a little
+       below the words beside them. */
+    align-items: baseline;
     gap: var(--cinder-space-1);
   }
 

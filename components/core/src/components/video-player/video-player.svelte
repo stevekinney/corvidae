@@ -167,7 +167,8 @@
   {#if !player.unavailable}
     <Dropdown id={`${generatedId}-speed`} placement="top-end" class="cinder-video-player__speed">
       <!-- A soft resting face, so the rate reads as a control and not as part of the time. -->
-      <Dropdown.Trigger variant="soft" size="sm" caretVisible={false} aria-label={speedLabel}>
+      <!-- The medium face is 32px, the height of the play button and the toggles beside it. -->
+      <Dropdown.Trigger variant="soft" size="md" caretVisible={false} aria-label={speedLabel}>
         {rateText(playbackRate)}
       </Dropdown.Trigger>
       <Dropdown.Menu>
@@ -228,7 +229,7 @@
         <circle cx="12" cy="12" r="10" />
         <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
       </svg>
-      <span>{label} can't be played. Its source is blocked or failed to load.</span>
+      <span>{label} can’t be played. Its source is blocked or failed to load.</span>
     </p>
   {/if}
   <MediaControls
@@ -254,7 +255,7 @@
     onToggleFullscreen={fullscreenSupported ? toggleFullscreen : undefined}
     seekOverlay={markerButtons}
     secondary={speedMenu}
-    trailing={actions ? trailingActions : undefined}
+    trailing={actions && !player.unavailable ? trailingActions : undefined}
   />
   {#if chapters !== undefined && chapters.length > 0 && !player.unavailable}
     <div class="cinder-video-player__chapters" role="group" aria-label={chaptersLabel}>

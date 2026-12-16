@@ -1,13 +1,16 @@
 <script lang="ts" module>
   export const title = 'Tooltip placements';
-  export const description = 'Top, right, bottom, and left placement options.';
+  export const description =
+    'Top, right, bottom, and left placement options. The triggers sit far enough apart that each tooltip lands in empty space and never covers a neighbouring trigger.';
 </script>
 
 <script lang="ts">
   import { Button, Tooltip } from '@lostgradient/cinder';
 </script>
 
-<div class="example-preview-row" style="padding: 1rem;">
+<div
+  style="display: grid; grid-template-columns: repeat(2, max-content); justify-content: center; gap: 4rem 10rem; padding: 3rem 1rem;"
+>
   <Tooltip text="Appears above" placement="top">
     <Button variant="secondary">Top</Button>
   </Tooltip>
