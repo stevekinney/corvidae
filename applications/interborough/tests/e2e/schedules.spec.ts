@@ -76,7 +76,7 @@ for (const width of WIDTHS) {
     await expect(page.getByRole('heading', { level: 1, name: DESCRIPTION })).toBeVisible();
     await expect(page.getByTestId('schedule-zone')).toContainText('times in');
     // The sentence says the schedule's own zone, which the runs below do not use.
-    await expect(page.getByTestId('schedule-status-line')).toContainText('9:00 AM GMT+9');
+    await expect(page.getByTestId('schedule-status-line')).toContainText('9:00\u00a0AM GMT+9');
     const runs = page.getByTestId('schedule-runs').locator('li[data-cinder-tone="pending"] time');
     await expect(runs).toHaveCount(3);
     const stamps = await runs.evaluateAll((nodes) =>
@@ -209,12 +209,12 @@ test('a schedule made on the new schedule page fires in the zone that was chosen
   );
 
   await page.getByLabel('Repeats', { exact: true }).selectOption('daily');
-  await page.getByLabel('At', { exact: true }).fill('9:00 AM');
+  await page.getByLabel('At', { exact: true }).fill('9:00\u00a0AM');
   await page.getByRole('combobox', { name: /^Time zone/ }).click();
   await page.getByPlaceholder('Search time zones').fill('Tokyo');
   await page.getByRole('option', { name: /Tokyo/ }).first().click();
   await page.getByLabel(/^Name/).fill('Made on the page');
-  await expect(page.getByText('Every day at 9:00 AM Japan').first()).toBeVisible();
+  await expect(page.getByText('Every day at 9:00\u00a0AM Japan').first()).toBeVisible();
   await checkA11y('new schedule — a workflow and a zone chosen');
   await page.getByRole('button', { name: SCHEDULE_COPY.create.submit }).click();
 
@@ -225,7 +225,7 @@ test('a schedule made on the new schedule page fires in the zone that was chosen
     await expect(
       page.getByTestId('schedule-runs').locator('li[data-cinder-tone="pending"] time'),
     ).toHaveCount(3);
-    await expect(page.getByTestId('schedule-status-line')).toContainText('9:00 AM GMT+9');
+    await expect(page.getByTestId('schedule-status-line')).toContainText('9:00\u00a0AM GMT+9');
   } finally {
     await request.delete(`/v1/schedules/${encodeURIComponent(id)}`);
   }

@@ -261,19 +261,19 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     await expect(bands.last()).toHaveText('Thursday, Oct 29');
     const row = (title: string) => list.locator('[data-chat]').filter({ hasText: title });
     const refund = row('Refund order 4471');
-    await expect(refund).toContainText('10:42 AM');
+    await expect(refund).toContainText('10:42\u00a0AM');
     await expect(refund).toContainText('Waiting on you');
     await expect(refund).toContainText(REFUND_LIST_PREVIEW);
     const release = row('Ship the release notes fix.');
-    await expect(release).toContainText('9:46 AM');
+    await expect(release).toContainText('9:46\u00a0AM');
     await expect(release).toContainText('Waiting on you');
     await expect(release).toContainText('Which environment should the release go to?');
     const hello = row('Say hello');
-    await expect(hello).toContainText('4:12 PM');
+    await expect(hello).toContainText('4:12\u00a0PM');
     await expect(hello).toContainText('Done');
     await expect(hello).toContainText('Hello! How can I help?');
     const billing = row('Rename the billing tables');
-    await expect(billing).toContainText('11:05 AM');
+    await expect(billing).toContainText('11:05\u00a0AM');
     await expect(billing).toContainText('Ended');
     await expect(billing).toContainText('The server restarted before I finished.');
     // The new chat is the pane, not a row of its own.

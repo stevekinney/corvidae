@@ -515,7 +515,7 @@ test.describe('/hooks: the hooks list states', () => {
         await expect(row).toContainText(
           'When a review is approved, send a webhook to https://audit.example.com/refunds, only for Tool runner',
         );
-        await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('10:33 AM');
+        await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('10:33\u00a0AM');
         await captureForDesignReview(page, {
           route: '/agents/:agent/hooks',
           state: '38t delivered active hook',

@@ -130,12 +130,12 @@ for (const width of WIDTHS) {
     // The sentence, and the line that says when it runs next and when it last ran.
     const sentence = main.getByTestId('schedule-status-line');
     await expect(sentence).toContainText(
-      'Runs Chat with an agent with Assistant every day at 3:00 AM (9:00 AM UTC).',
+      'Runs Chat with an agent with Assistant every day at 3:00\u00a0AM (9:00\u00a0AM UTC).',
     );
     await expect(sentence.getByRole('link', { name: 'Chat with an agent' })).toBeVisible();
     await expect(sentence.getByRole('link', { name: 'Assistant' })).toBeVisible();
     const summary = main.getByTestId('schedule-summary');
-    await expect(summary).toContainText('Next Tue Nov 3, 3:00 AM');
+    await expect(summary).toContainText('Next Tue Nov 3, 3:00\u00a0AM');
     await expect(summary).toContainText('Last ran Oct 29');
     await expect(summary).toContainText('done');
     await expect(main.getByRole('heading', { level: 2, name: 'Runs' })).toBeVisible();
@@ -162,14 +162,14 @@ for (const width of WIDTHS) {
     );
     for (const [label, value] of [
       ['Repeats', 'Every day'],
-      ['At', '9:00 AM'],
+      ['At', '9:00\u00a0AM'],
       ['Time zone', 'UTC'],
     ] as const) {
       await expect(card.locator('dt', { hasText: new RegExp(`^${label}$`) })).toBeVisible();
       await expect(card.getByText(value, { exact: true })).toBeVisible();
     }
     await expect(card.getByTestId('schedule-viewer-clock')).toHaveText(
-      'That is 3:00 AM in Central time.',
+      'That is 3:00\u00a0AM in Central time.',
     );
     await expect(card.getByTestId('schedule-overlap')).toHaveText('Skip this one');
     await expect(card.getByTestId('schedule-catch-up')).toHaveText('Don’t catch up on missed runs');
@@ -307,7 +307,7 @@ test('Inbox triage is paused and its workflow is paused too, with the link that 
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await expect(main.locator('.cinder-page-header')).toContainText('Paused');
   await expect(main.getByTestId('schedule-status-line')).toContainText(
-    'Runs Triage inbox with Assistant every day at 8:00 AM.',
+    'Runs Triage inbox with Assistant every day at 8:00\u00a0AM.',
   );
   const note = main.getByTestId('schedule-workflow-paused');
   await expect(note).toContainText('Triage inbox is paused, so this schedule won’t run it.');
@@ -349,7 +349,7 @@ test('Weekly refund audit holds Run now off with its reason as its description, 
     'Order refund can’t load. No model provider is connected.',
   );
   await expect(main.getByTestId('schedule-status-line')).toContainText(
-    'Runs Order refund with Tool runner every Monday at 11:00 AM.',
+    'Runs Order refund with Tool runner every Monday at 11:00\u00a0AM.',
   );
   // A schedule that will not start is held: the header says what it needs, not that it is on.
   await expect(main.locator('.cinder-page-header')).toContainText('Needs attention');
@@ -558,10 +558,10 @@ for (const width of WIDTHS) {
     // Upcoming runs are listed farthest first, with how far away each is; each offers Skip.
     const upcoming = list.locator('li[data-cinder-tone="pending"]');
     await expect(upcoming).toHaveCount(3);
-    await expect(upcoming.nth(0)).toContainText('Thu Nov 5, 3:00 AM');
+    await expect(upcoming.nth(0)).toContainText('Thu Nov 5, 3:00\u00a0AM');
     await expect(upcoming.nth(0)).toContainText('in 3 days');
-    await expect(upcoming.nth(1)).toContainText('Wed Nov 4, 3:00 AM');
-    await expect(upcoming.nth(2)).toContainText('Tue Nov 3, 3:00 AM');
+    await expect(upcoming.nth(1)).toContainText('Wed Nov 4, 3:00\u00a0AM');
+    await expect(upcoming.nth(2)).toContainText('Tue Nov 3, 3:00\u00a0AM');
     await expect(upcoming.nth(2)).toContainText('in 16 hours');
     await expect(list.getByRole('button', { name: /^Skip / })).toHaveCount(3);
     for (let index = 0; index < 3; index += 1) {
@@ -573,7 +573,7 @@ for (const width of WIDTHS) {
     const now = list.locator('li[data-cinder-kind="now"]');
     await expect(now).toBeVisible();
     await expect(now).toContainText('Now');
-    await expect(now).toContainText('Mon Nov 2, 10:46 AM');
+    await expect(now).toContainText('Mon Nov 2, 10:46\u00a0AM');
 
     // The four misses are one collapsed amber band, with a break where the clock changed under it.
     const band = list.locator('li[data-cinder-kind="band"]');
@@ -596,7 +596,7 @@ for (const width of WIDTHS) {
     await expect(done.getByRole('img', { name: 'Done' })).toBeVisible();
     const pastTime = done.locator('time');
     await expect(pastTime).toBeVisible();
-    await expect(pastTime).toHaveText('Thu Oct 29, 4:00 AM');
+    await expect(pastTime).toHaveText('Thu Oct 29, 4:00\u00a0AM');
     const duration = done.getByText('14 s', { exact: true });
     await expect(duration).toBeVisible();
     const runLink = done.getByRole('link');
@@ -659,10 +659,10 @@ for (const width of WIDTHS) {
     await expect(band.getByRole('button', { name: 'Run once now' })).toBeVisible();
     const misses = band.locator('li[data-cinder-plain]');
     await expect(misses).toHaveCount(4);
-    await expect(misses.nth(0)).toContainText('Mon Nov 2, 3:00 AM');
-    await expect(misses.nth(1)).toContainText('Sun Nov 1, 3:00 AM');
-    await expect(misses.nth(2)).toContainText('Sat Oct 31, 4:00 AM');
-    await expect(misses.nth(3)).toContainText('Fri Oct 30, 4:00 AM');
+    await expect(misses.nth(0)).toContainText('Mon Nov 2, 3:00\u00a0AM');
+    await expect(misses.nth(1)).toContainText('Sun Nov 1, 3:00\u00a0AM');
+    await expect(misses.nth(2)).toContainText('Sat Oct 31, 4:00\u00a0AM');
+    await expect(misses.nth(3)).toContainText('Fri Oct 30, 4:00\u00a0AM');
     for (let index = 0; index < 4; index += 1) {
       await expect(misses.nth(index)).toContainText('Missed, Interborough was off');
     }
@@ -670,7 +670,7 @@ for (const width of WIDTHS) {
       'Daylight saving time ended Nov 1',
     );
     await expect(list.locator('> li[data-cinder-kind="separator"]')).toHaveCount(0);
-    await expect(done).toContainText('Thu Oct 29, 4:00 AM');
+    await expect(done).toContainText('Thu Oct 29, 4:00\u00a0AM');
     await captureForDesignReview(page, {
       route: '/schedules/:schedule',
       state: 'daily summary misses expanded',
@@ -696,9 +696,9 @@ for (const width of WIDTHS) {
     const list = runsList(page);
     const upcoming = list.locator('li[data-cinder-tone="pending"]');
     await expect(upcoming).toHaveCount(3);
-    const undo = list.getByRole('button', { name: 'Undo skipping Tue Nov 3, 3:00 AM' });
+    const undo = list.getByRole('button', { name: 'Undo skipping Tue Nov 3, 3:00\u00a0AM' });
     try {
-      await upcoming.nth(2).getByRole('button', { name: 'Skip Tue Nov 3, 3:00 AM' }).click();
+      await upcoming.nth(2).getByRole('button', { name: 'Skip Tue Nov 3, 3:00\u00a0AM' }).click();
 
       // The Tue Nov 3 run is struck through and says Skipped, with Undo in place of its Skip.
       await expect(upcoming.nth(2).locator('time')).toHaveAttribute('data-cinder-struck', '');
@@ -710,10 +710,10 @@ for (const width of WIDTHS) {
       await expect(upcoming.nth(2).getByRole('button', { name: /^Skip / })).toHaveCount(0);
       // The Thu Nov 5 and Wed Nov 4 rows keep Skip, and nothing but the row says so: no toast.
       await expect(
-        upcoming.nth(0).getByRole('button', { name: 'Skip Thu Nov 5, 3:00 AM' }),
+        upcoming.nth(0).getByRole('button', { name: 'Skip Thu Nov 5, 3:00\u00a0AM' }),
       ).toBeVisible();
       await expect(
-        upcoming.nth(1).getByRole('button', { name: 'Skip Wed Nov 4, 3:00 AM' }),
+        upcoming.nth(1).getByRole('button', { name: 'Skip Wed Nov 4, 3:00\u00a0AM' }),
       ).toBeVisible();
       await expect(list.locator('time[data-cinder-struck]')).toHaveCount(1);
       await expect(page.locator('[data-cinder-toast-id]')).toHaveCount(0);
@@ -722,7 +722,9 @@ for (const width of WIDTHS) {
         page.getByRole('switch', { name: 'Active, Daily summary schedule' }),
       ).toBeChecked();
       await expect(page.locator('main')).toContainText(/Missed runs\s*4/);
-      await expect(list.locator('li[data-cinder-kind="now"]')).toContainText('Mon Nov 2, 10:46 AM');
+      await expect(list.locator('li[data-cinder-kind="now"]')).toContainText(
+        'Mon Nov 2, 10:46\u00a0AM',
+      );
       // The pointer leaves the row, so the capture shows Undo at rest rather than hovered.
       await page.mouse.move(0, 0);
       await captureForDesignReview(page, {
@@ -759,9 +761,11 @@ test('Weekly refund audit, held for its workflow, skips a run and takes the skip
   await openSchedule(page, 'Weekly refund audit');
   const upcoming = runsList(page).locator('li[data-cinder-tone="pending"]');
   await expect(upcoming).toHaveCount(2);
-  const undo = upcoming.nth(0).getByRole('button', { name: 'Undo skipping Mon Nov 9, 11:00 AM' });
+  const undo = upcoming
+    .nth(0)
+    .getByRole('button', { name: 'Undo skipping Mon Nov 9, 11:00\u00a0AM' });
   try {
-    await upcoming.nth(0).getByRole('button', { name: 'Skip Mon Nov 9, 11:00 AM' }).click();
+    await upcoming.nth(0).getByRole('button', { name: 'Skip Mon Nov 9, 11:00\u00a0AM' }).click();
     await expect(upcoming.nth(0).locator('time')).toHaveAttribute('data-cinder-struck', '');
     await expect(upcoming.nth(0).getByTestId('schedule-skipped')).toHaveText('Skipped');
     // The run that is due keeps its Skip.
@@ -817,9 +821,9 @@ test('Inbox triage, paused with its workflow, has no upcoming runs and two Done 
   await expect(list.locator('li[data-cinder-kind="now"]')).toHaveCount(0);
   const done = list.locator('li[data-cinder-kind="run"]');
   await expect(done).toHaveCount(2);
-  await expect(done.nth(0)).toContainText('Sat Oct 24, 8:00 AM');
+  await expect(done.nth(0)).toContainText('Sat Oct 24, 8:00\u00a0AM');
   await expect(done.nth(0)).toContainText('41 s');
-  await expect(done.nth(1)).toContainText('Fri Oct 23, 8:00 AM');
+  await expect(done.nth(1)).toContainText('Fri Oct 23, 8:00\u00a0AM');
   await expect(done.nth(1)).toContainText('38 s');
   for (const row of await done.all()) {
     await expect(row).toContainText('Done');
@@ -843,13 +847,15 @@ test('Release notes digest: a failed run says where it stopped and why, in one l
 
   const upcoming = list.locator('li[data-cinder-tone="pending"]');
   await expect(upcoming).toHaveCount(1);
-  await expect(upcoming).toContainText('Fri Nov 6, 11:00 AM');
+  await expect(upcoming).toContainText('Fri Nov 6, 11:00\u00a0AM');
   await expect(upcoming).toContainText('in 4 days');
-  await expect(list.locator('li[data-cinder-kind="now"]')).toContainText('Mon Nov 2, 10:46 AM');
+  await expect(list.locator('li[data-cinder-kind="now"]')).toContainText(
+    'Mon Nov 2, 10:46\u00a0AM',
+  );
   const failed = list.locator('li[data-cinder-kind="run"]');
   await expect(failed).toHaveCount(1);
   await expect(failed).toContainText('Failed');
-  await expect(failed).toContainText('Fri Oct 30, 11:00 AM');
+  await expect(failed).toContainText('Fri Oct 30, 11:00\u00a0AM');
   await expect(failed).toContainText('Failed at step 2, GitHub didn’t answer');
   await expect(failed).toContainText('3 s');
   // The Release notes cadence follows the viewer's own clock, so nothing marks a change in it.
@@ -880,7 +886,7 @@ for (const width of WIDTHS) {
     await expect(main.locator('.cinder-page-header [data-status-word]')).toHaveCount(0);
     // The file's trigger says America/Chicago, the viewer's own zone, so no second time follows.
     await expect(main.getByTestId('schedule-status-line')).toHaveText(
-      'Runs Release notes every Friday at 11:00 AM.',
+      'Runs Release notes every Friday at 11:00\u00a0AM.',
     );
     // The chip: the path relative to the home, the full path on hover, no callout.
     const chip = main.getByTestId('schedule-file');
@@ -905,7 +911,7 @@ for (const width of WIDTHS) {
     await expect(main.getByTestId('schedule-run-now-second')).toHaveCount(0);
     // Nothing is going, so the summary line leads with the next run.
     const summary = main.getByTestId('schedule-summary');
-    await expect(summary).toContainText('Next Fri Nov 6, 11:00 AM');
+    await expect(summary).toContainText('Next Fri Nov 6, 11:00\u00a0AM');
     await expect(summary).toContainText('Last ran Oct 30');
     await expect(summary).toContainText('failed at step 2');
     await captureForDesignReview(page, {
@@ -1048,7 +1054,7 @@ for (const width of WIDTHS) {
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await expect(toggle).toHaveAttribute('aria-readonly', 'true');
     await expect(main.getByTestId('schedule-status-line')).toHaveText(
-      'Runs Release notes every Friday at 11:00 AM.',
+      'Runs Release notes every Friday at 11:00\u00a0AM.',
     );
     // The chip, and Open file and Run now only, with the note beside Run now.
     await expect(main.getByTestId('schedule-file')).toHaveText(
@@ -1073,7 +1079,7 @@ for (const width of WIDTHS) {
     const summary = main.getByTestId('schedule-summary');
     await expect(summary).toContainText('Running now');
     await expect(summary).toContainText('started 38 seconds ago');
-    await expect(summary).toContainText('Next Fri Nov 6, 11:00 AM');
+    await expect(summary).toContainText('Next Fri Nov 6, 11:00\u00a0AM');
     await expect(summary).toContainText('Last ran Oct 30');
     await expect(summary).toContainText('failed at step 2');
     await expect(main.getByTestId('schedule-running-now')).toHaveText('Running now');
@@ -1088,7 +1094,7 @@ for (const width of WIDTHS) {
     await expect(list.locator('li[data-cinder-tone="pending"]')).toHaveCount(1);
     const going = list.locator('li[data-cinder-kind="run"]').first();
     await expect(going).toContainText('Running');
-    await expect(going).toContainText('Mon Nov 2, 10:45 AM');
+    await expect(going).toContainText('Mon Nov 2, 10:45\u00a0AM');
     await expect(going).toContainText('Started with Run now, Collecting merged changes');
     await expect(going).toContainText('38 s so far');
     await expect(list.locator('li[data-cinder-kind="run"]').last()).toContainText('Failed');
@@ -1124,26 +1130,28 @@ for (const width of WIDTHS) {
       '/settings/models',
     );
     await expect(main.getByTestId('schedule-summary')).toHaveText(
-      'Due today, 11:00 AM (in 14 minutes), Never run',
+      'Due today, 11:00\u00a0AM (in 14 minutes), Never run',
     );
 
     // The reasons above say why it will not start once; the runs only list both fires.
     const list = runsList(page);
     const upcoming = list.locator('li[data-cinder-tone="pending"]');
     await expect(upcoming).toHaveCount(2);
-    await expect(upcoming.nth(0)).toContainText('Mon Nov 9, 11:00 AM');
+    await expect(upcoming.nth(0)).toContainText('Mon Nov 9, 11:00\u00a0AM');
     await expect(upcoming.nth(0)).toContainText('in 7 days');
-    await expect(upcoming.nth(1)).toContainText('Mon Nov 2, 11:00 AM');
+    await expect(upcoming.nth(1)).toContainText('Mon Nov 2, 11:00\u00a0AM');
     await expect(upcoming.nth(1)).toContainText('in 14 minutes');
     await expect(upcoming.nth(1).getByTestId('schedule-fire-note')).toHaveCount(0);
     // Both keep Skip, because skipping one prevents its start once things are fixed.
     await expect(
-      upcoming.nth(0).getByRole('button', { name: 'Skip Mon Nov 9, 11:00 AM' }),
+      upcoming.nth(0).getByRole('button', { name: 'Skip Mon Nov 9, 11:00\u00a0AM' }),
     ).toBeVisible();
     await expect(
-      upcoming.nth(1).getByRole('button', { name: 'Skip Mon Nov 2, 11:00 AM' }),
+      upcoming.nth(1).getByRole('button', { name: 'Skip Mon Nov 2, 11:00\u00a0AM' }),
     ).toBeVisible();
-    await expect(list.locator('li[data-cinder-kind="now"]')).toContainText('Mon Nov 2, 10:46 AM');
+    await expect(list.locator('li[data-cinder-kind="now"]')).toContainText(
+      'Mon Nov 2, 10:46\u00a0AM',
+    );
 
     // Below Now, a compact empty state says only that nothing has run.
     await expect(main.getByRole('group', { name: 'No runs yet.' })).not.toContainText(
@@ -1174,7 +1182,9 @@ test('Daily summary shown stale: the summary drops "in 16 hours", the runs are a
   await openSchedule(page, 'Daily summary');
   const main = page.locator('main');
   const summary = main.getByTestId('schedule-summary');
-  await expect(summary).toHaveText('Next Tue Nov 3, 3:00 AM (in 16 hours), Last ran Oct 29, done');
+  await expect(summary).toHaveText(
+    'Next Tue Nov 3, 3:00\u00a0AM (in 16 hours), Last ran Oct 29, done',
+  );
   const upcoming = runsList(page).locator('li[data-cinder-tone="pending"]');
   const rows = await upcoming.count();
   const skip = main.getByRole('button', { name: /^Skip Tue Nov 3, 3:00\sAM/ });
@@ -1187,7 +1197,7 @@ test('Daily summary shown stale: the summary drops "in 16 hours", the runs are a
   await expect(banner).toContainText('Can’t reach the Interborough server.');
 
   // Old data, controls inert: no relative time it can no longer keep, the same runs, Skip held.
-  await expect(summary).toHaveText('Next Tue Nov 3, 3:00 AM, Last ran Oct 29, done');
+  await expect(summary).toHaveText('Next Tue Nov 3, 3:00\u00a0AM, Last ran Oct 29, done');
   await expect(upcoming).toHaveCount(rows);
   await expect(skip).toBeDisabled();
   await expect(runsList(page).locator('li[data-cinder-kind="now"]')).toBeVisible();

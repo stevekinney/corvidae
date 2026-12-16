@@ -622,7 +622,7 @@ test.describe('an open chat while the server does not answer (16y, 18e)', () => 
     await page.clock.runFor(1_000);
     await expect(banner).toContainText('Retrying in 2 s (attempt 2 of 8)');
     await page.clock.runFor(2_000);
-    await expect(banner).toContainText('10:44 AM');
+    await expect(banner).toContainText('10:44\u00a0AM');
     await expect(banner).toContainText('Retrying in 4 s (attempt 3 of 8)');
     // The banner is the one account of it: the chat draws none of its own for a dropped stream.
     await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
@@ -1046,7 +1046,9 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
       'Approved by you in Reviews',
     );
-    await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText('10:46 AM');
+    await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
+      '10:46\u00a0AM',
+    );
     await expect(decided.getByRole('link', { name: 'Reviews' })).toHaveAttribute(
       'href',
       /\/reviews\?tab=done&review=/,
@@ -1140,7 +1142,9 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
       'Approved by you in Reviews',
     );
-    await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText('10:46 AM');
+    await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
+      '10:46\u00a0AM',
+    );
     await expect(
       page.locator('[data-cinder-layout="decision"][data-cinder-state="approved"]'),
     ).toHaveCount(1);
@@ -1192,7 +1196,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await expect(decided).toHaveCount(1);
     await expect(decided).toBeVisible();
     await expect(decided.locator('.cinder-approval-card__settled-note')).toHaveText(
-      'Approved by you in Reviews, 10:46 AM',
+      'Approved by you in Reviews, 10:46\u00a0AM',
     );
     await expect(decided.getByRole('link', { name: 'Reviews' })).toHaveAttribute(
       'href',
@@ -1351,7 +1355,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
       .filter({ hasText: '4398' });
     await expect(denied).toBeVisible();
     await expect(denied.locator('.cinder-approval-card__settled-note')).toContainText(
-      'Denied by you, 10:40 AM',
+      'Denied by you, 10:40\u00a0AM',
     );
     await expect(
       denied.locator('xpath=following-sibling::*[1][contains(@class, "chat-approval-time")]'),
@@ -1379,7 +1383,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     await expect(deniedToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(deniedRail).toBeVisible();
     await expect(deniedRail).toContainText('Asked to use Issue refund 4398');
-    await expect(deniedRail).toContainText('Denied by you 10:40 AM');
+    await expect(deniedRail).toContainText('Denied by you 10:40\u00a0AM');
     await expect(deniedRail).toContainText('nothing refunded');
     const deniedDuration = deniedToggle.locator('.chat-tool-call-summary-duration');
     await expect(deniedDuration).toBeVisible();

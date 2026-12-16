@@ -855,7 +855,7 @@ for (const width of WIDTHS) {
       await expect(lineTwo).toContainText('Order refund can’t load');
       await expect(lineTwo).toContainText('no provider is connected');
       await expect(lineTwo).toContainText('Tool runner');
-      await expect(lineTwo).toContainText('due today at 11:00 AM');
+      await expect(lineTwo).toContainText('due today at 11:00\u00a0AM');
       await captureForDesignReview(page, { route: '/runs', state: 'row states', source: SOURCE });
     });
   }
