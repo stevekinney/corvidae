@@ -43,7 +43,7 @@
   );
 </script>
 
-<Toggle id="tools-loading" bind:checked={loading} label="Loading" />
+<Toggle bind:checked={loading} label="Loading" />
 
 <div class="tools">
   <ListDetail
@@ -83,7 +83,7 @@
   .tools {
     block-size: 22rem;
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-md);
+    border-radius: var(--cinder-radius-surface);
     overflow: hidden;
   }
 

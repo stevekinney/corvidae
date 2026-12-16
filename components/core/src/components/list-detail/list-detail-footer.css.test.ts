@@ -56,3 +56,18 @@ describe('ListDetail panes', () => {
     expect(declarationsOf(panels[0]!).get('background')).toBe('var(--cinder-surface)');
   });
 });
+
+// A list pane is narrower than a row's own 28rem stacking threshold, so without this override every
+// row's menu button dropped under its words and doubled the row's height.
+describe('ListDetail row actions', () => {
+  test('stay beside the row words instead of stacking under them', () => {
+    const rules = rulesFor(
+      /^\.cinder-list-detail__row\s+\.cinder-selectable-row--has-trailing-actions\s*>\s*\.cinder-selectable-row__trailing-actions$/,
+    );
+    expect(rules).toHaveLength(1);
+    const declarations = declarationsOf(rules[0]!);
+    expect(declarations.get('grid-column')).toBe('auto');
+    expect(declarations.get('align-self')).toBe('center');
+    expect(declarations.get('flex-wrap')).toBe('nowrap');
+  });
+});

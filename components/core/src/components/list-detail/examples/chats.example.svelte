@@ -77,7 +77,7 @@
   .chats {
     block-size: 24rem;
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-md);
+    border-radius: var(--cinder-radius-surface);
     overflow: hidden;
   }
 
