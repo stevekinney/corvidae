@@ -65,6 +65,7 @@
   let {
     id,
     label = 'Markdown editor',
+    labelVisible = false,
     value = $bindable(''),
     mode = $bindable<EditorMode>('wysiwyg'),
     modeToggleVisible = false,
@@ -784,6 +785,9 @@
   data-snapshot-mode={snapshotMode || undefined}
   {...rest}
 >
+  {#if labelVisible}
+    <div class="markdown-editor-label" id={`${id}-label`}>{accessibleEditorLabel}</div>
+  {/if}
   <div class="markdown-editor-layout">
     {#if toolbarVisible}
       {#if toolbar}
@@ -930,6 +934,15 @@
        (see tokens-base.css), every region inside (toolbar wrapper, editor
        body) inherits — they must not redeclare `background:`. */
     background: var(--cinder-surface-raised);
+  }
+
+  /* The visible caption sits in the card's header strip, above the toolbar. */
+  .markdown-editor-label {
+    padding: var(--cinder-space-2) var(--cinder-space-3);
+    border-bottom: 1px solid var(--cinder-border-muted);
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
   }
 
   .markdown-editor-layout {

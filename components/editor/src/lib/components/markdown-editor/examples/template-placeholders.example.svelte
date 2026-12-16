@@ -81,38 +81,40 @@
   let diagnostics = $state<Diagnostics>([]);
 </script>
 
-<Checkbox id="template-readonly" label="Readonly" bind:checked={readonly} />
-<RadioGroup name="template-definitions" label="Definitions" bind:value={definitionsChoice}>
-  <RadioGroup.Option id="template-definitions-schema" value="schema" label="Schema" />
-  <RadioGroup.Option id="template-definitions-reduced" value="reduced" label="Reduced schema" />
-  <RadioGroup.Option
-    id="template-definitions-candidates"
-    value="candidates"
-    label="Explicit candidates"
-  />
-  <RadioGroup.Option id="template-definitions-empty" value="empty" label="Empty" />
-  <RadioGroup.Option id="template-definitions-disabled" value="disabled" label="Disabled" />
-</RadioGroup>
-<RadioGroup name="template-value-mode" label="Value interpretation" bind:value={valueMode}>
-  <RadioGroup.Option id="template-value-mode-text" value="text" label="Literal text" />
-  <RadioGroup.Option id="template-value-mode-markdown" value="markdown" label="Markdown" />
-</RadioGroup>
-<RadioGroup name="template-values" label="Preview data" bind:value={valuesChoice}>
-  <RadioGroup.Option id="template-values-sample" value="sample" label="Sample" />
-  <RadioGroup.Option id="template-values-empty" value="empty" label="Empty object" />
-  <RadioGroup.Option id="template-values-none" value="none" label="Not supplied" />
-</RadioGroup>
+<div style="display: grid; gap: var(--cinder-space-4);">
+  <Checkbox id="template-readonly" label="Readonly" bind:checked={readonly} />
+  <RadioGroup name="template-definitions" label="Definitions" bind:value={definitionsChoice}>
+    <RadioGroup.Option id="template-definitions-schema" value="schema" label="Schema" />
+    <RadioGroup.Option id="template-definitions-reduced" value="reduced" label="Reduced schema" />
+    <RadioGroup.Option
+      id="template-definitions-candidates"
+      value="candidates"
+      label="Explicit candidates"
+    />
+    <RadioGroup.Option id="template-definitions-empty" value="empty" label="Empty" />
+    <RadioGroup.Option id="template-definitions-disabled" value="disabled" label="Disabled" />
+  </RadioGroup>
+  <RadioGroup name="template-value-mode" label="Value interpretation" bind:value={valueMode}>
+    <RadioGroup.Option id="template-value-mode-text" value="text" label="Literal text" />
+    <RadioGroup.Option id="template-value-mode-markdown" value="markdown" label="Markdown" />
+  </RadioGroup>
+  <RadioGroup name="template-values" label="Preview data" bind:value={valuesChoice}>
+    <RadioGroup.Option id="template-values-sample" value="sample" label="Sample" />
+    <RadioGroup.Option id="template-values-empty" value="empty" label="Empty object" />
+    <RadioGroup.Option id="template-values-none" value="none" label="Not supplied" />
+  </RadioGroup>
 
-<MarkdownEditor
-  id="template-editor"
-  label="Template"
-  bind:value
-  bind:mode
-  {readonly}
-  modeToggleVisible
-  placeholderDefinitions={definitionChoices[definitionsChoice]}
-  placeholderValues={valueChoices[valuesChoice]}
-  placeholderValueMode={valueMode}
-  onPlaceholderDiagnosticsChange={(next) => (diagnostics = next)}
-/>
-<p>{diagnostics.length} placeholder problems</p>
+  <MarkdownEditor
+    id="template-editor"
+    label="Template"
+    bind:value
+    bind:mode
+    {readonly}
+    modeToggleVisible
+    placeholderDefinitions={definitionChoices[definitionsChoice]}
+    placeholderValues={valueChoices[valuesChoice]}
+    placeholderValueMode={valueMode}
+    onPlaceholderDiagnosticsChange={(next) => (diagnostics = next)}
+  />
+  <p style="margin: 0;">{diagnostics.length} placeholder problems</p>
+</div>

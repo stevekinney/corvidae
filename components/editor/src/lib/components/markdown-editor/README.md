@@ -35,6 +35,7 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns its Milkdown
 | `class` | `string` | no | — | Additional CSS classes |
 | `id` | `string` | yes | — | Unique identifier for accessibility (required) |
 | `label` | `string` | no | — | Accessible label for the editor (required for screen readers) |
+| `labelVisible` | `boolean` | no | — | Draw `label` as a visible caption above the editor, so an empty editor says what it is for instead of leaving its placeholder as the only cue. The accessible name is the same either way. |
 | `mode` | `"wysiwyg"` \| `"source"` \| `"preview"` | no | — | Editor display mode (two-way bindable). An invalid value keeps the last valid mode (`'wysiwyg'` on mount) and reports `invalid_option` at `mode`. |
 | `modeLabel` | `string` | no | — | Accessible label for the mode toggle (visually hidden) |
 | `modeToggleVisible` | `boolean` | no | — | Show the built-in mode control for switching between the rich editor, raw Markdown and preview. It renders whenever this is true, including with a custom `toolbar`, `toolbarEnabled={false}` or `readonly`. |
