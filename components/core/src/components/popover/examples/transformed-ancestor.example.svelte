@@ -5,17 +5,20 @@
 </script>
 
 <script lang="ts">
-  import { Popover } from '@lostgradient/cinder';
+  import { Button, Popover } from '@lostgradient/cinder';
 
   let open = $state(false);
-  let triggerElement: HTMLButtonElement | null = $state(null);
+  let triggerElement: HTMLElement | null = $state(null);
 
   function togglePopover() {
     open = !open;
   }
 </script>
 
-<div data-testid="transformed-ancestor-example" style="display: grid; gap: 1rem; max-width: 40rem;">
+<div
+  data-testid="transformed-ancestor-example"
+  style="display: grid; gap: 1rem; max-width: 40rem; padding-inline-end: 2rem;"
+>
   <p style="margin: 0;">
     This fixture nests the trigger inside a transformed card and a scrollable inner viewport. The
     popover should still align after the scroll container moves away from zero.
@@ -27,17 +30,19 @@
   >
     <div
       data-testid="transformed-scroll-container"
-      style="overflow: auto; width: 28rem; height: 18rem; padding: 1.5rem; border-radius: 0.75rem; background: var(--cinder-surface);"
+      style="overflow: auto; width: min(28rem, 100%); height: 18rem; padding: 1.5rem; border-radius: 0.75rem; background: var(--cinder-surface);"
     >
       <div style="width: 48rem; height: 30rem; padding-top: 10rem; padding-left: 12rem;">
-        <button
-          type="button"
-          bind:this={triggerElement}
+        <Button
+          variant="secondary"
           data-testid="transformed-popover-trigger"
-          onclick={togglePopover}
+          onclick={(event) => {
+            triggerElement = event.currentTarget;
+            togglePopover();
+          }}
         >
           Toggle anchored popover
-        </button>
+        </Button>
 
         <Popover
           bind:open
