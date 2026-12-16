@@ -55,46 +55,40 @@
    * beyond it (`overflowFadeEdges` marks the edges), so a column cut at the edge reads as scrolling
    * and not as the end. A mask, not a painted fade, so it works over any background; the focus
    * ring is drawn inside, because a mask clips whatever is outside the box. */
+  .cinder-timeline[data-cinder-orientation='horizontal'] {
+    --_cinder-timeline-fade-direction: to right;
+  }
+
   .cinder-timeline[data-cinder-orientation='horizontal'][data-cinder-overflows-inline-end] {
-    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(
+      var(--_cinder-timeline-fade-direction),
+      currentcolor calc(100% - 2.5rem),
+      transparent
+    );
   }
 
   .cinder-timeline[data-cinder-orientation='horizontal'][data-cinder-overflows-inline-start] {
-    mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+    mask-image: linear-gradient(
+      var(--_cinder-timeline-fade-direction),
+      transparent,
+      currentcolor 2.5rem
+    );
   }
 
   .cinder-timeline[data-cinder-orientation='horizontal'][data-cinder-overflows-inline-start][data-cinder-overflows-inline-end] {
     mask-image: linear-gradient(
-      to right,
+      var(--_cinder-timeline-fade-direction),
       transparent,
-      #000 2.5rem,
-      #000 calc(100% - 2.5rem),
+      currentcolor 2.5rem,
+      currentcolor calc(100% - 2.5rem),
       transparent
     );
   }
 
-  .cinder-timeline[data-cinder-orientation='horizontal']:dir(
-      rtl
-    )[data-cinder-overflows-inline-end] {
-    mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
-  }
-
-  .cinder-timeline[data-cinder-orientation='horizontal']:dir(
-      rtl
-    )[data-cinder-overflows-inline-start] {
-    mask-image: linear-gradient(to left, transparent, #000 2.5rem);
-  }
-
-  .cinder-timeline[data-cinder-orientation='horizontal']:dir(
-      rtl
-    )[data-cinder-overflows-inline-start][data-cinder-overflows-inline-end] {
-    mask-image: linear-gradient(
-      to left,
-      transparent,
-      #000 2.5rem,
-      #000 calc(100% - 2.5rem),
-      transparent
-    );
+  .cinder-timeline[data-cinder-orientation='horizontal']:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    --_cinder-timeline-fade-direction: to left;
   }
 
   .cinder-timeline[data-cinder-orientation='horizontal']:focus-visible {
