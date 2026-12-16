@@ -136,7 +136,7 @@
   {:else if hasFeatured}
     <!-- An invisible copy of the badge, so every plan's name, price and button share a baseline. -->
     <span aria-hidden="true" class="cinder-pricing-comparison__badge-spacer"
-      ><Badge variant="accent" size="sm">&nbsp;</Badge></span
+      ><Badge variant="accent" size="sm">{' '}</Badge></span
     >
   {/if}
 {/snippet}
