@@ -16,7 +16,8 @@
     font-size: var(--cinder-text-sm);
     line-height: 1;
 
-    border: none;
+    /* Every variant keeps the same border box; only the neutral fills paint it, below. */
+    border: var(--cinder-border-width) solid transparent;
     border-radius: var(--cinder-radius-full);
 
     cursor: pointer;
@@ -114,6 +115,18 @@
     padding-inline: var(--cinder-space-8);
   }
 
+  /* A floating action is a phone's primary action, so no size sits under the touch minimum: on a
+     coarse pointer the small size grows to it (a circle stays a circle, a pill keeps its width). */
+  @media (any-pointer: coarse) {
+    .cinder-floating-action[data-cinder-size='sm'] {
+      block-size: var(--cinder-touch-target-min);
+    }
+
+    .cinder-floating-action[data-cinder-size='sm'][data-cinder-shape='filled'] {
+      inline-size: var(--cinder-touch-target-min);
+    }
+  }
+
   /* ----------------------------------------
    * Color variants (via variant prop)
    * ---------------------------------------- */
@@ -135,6 +148,9 @@
   .cinder-floating-action[data-cinder-variant='secondary'] {
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
+    /* Raised is the page colour in light and near it in dark, so a shadow alone left no edge.
+       The control border draws the boundary a person needs to find the button. */
+    border-color: var(--cinder-border-control);
   }
 
   .cinder-floating-action[data-cinder-variant='secondary']:disabled,
@@ -147,6 +163,7 @@
   .cinder-floating-action[data-cinder-variant='surface'] {
     background: var(--cinder-surface);
     color: var(--cinder-text-default);
+    border-color: var(--cinder-border-control);
   }
 
   .cinder-floating-action[data-cinder-variant='surface']:disabled,
@@ -213,7 +230,7 @@
     .cinder-floating-action {
       background: ButtonFace;
       color: ButtonText;
-      border: 1px solid ButtonBorder;
+      border: var(--cinder-border-width) solid ButtonBorder;
       box-shadow: none;
     }
 
