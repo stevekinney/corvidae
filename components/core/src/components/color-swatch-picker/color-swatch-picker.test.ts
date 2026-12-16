@@ -738,3 +738,23 @@ describe('ColorSwatchPicker initial focus index', () => {
     expect(options[1].getAttribute('tabindex')).toBe('0');
   });
 });
+
+const swatchCss = await Bun.file(new URL('./color-swatch-picker.css', import.meta.url)).text();
+
+describe('ColorSwatchPicker CSS contract (layout cannot run here)', () => {
+  test('every swatch has a hairline ring, so a colour near the page still has an edge', () => {
+    const rule = /__swatch \{([^}]*)\}/.exec(swatchCss)?.[1] ?? '';
+    expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\)/);
+  });
+
+  test('hover draws a ring that does not depend on motion', () => {
+    expect(swatchCss).toMatch(
+      /__swatch:hover:not\(\[data-cinder-disabled\]\):not\(:focus-visible\) \{[^}]*outline:/,
+    );
+  });
+
+  test('on a touch screen the hit area reaches the touch minimum without growing the swatch', () => {
+    const coarse = /@media \(any-pointer: coarse\) \{([\s\S]*?)\n  \}/.exec(swatchCss)?.[1] ?? '';
+    expect(coarse).toContain('--cinder-touch-target-min');
+  });
+});

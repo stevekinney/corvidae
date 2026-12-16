@@ -1555,3 +1555,18 @@ describe('ColorField — implicit format widening excludes legacy aliases (P1 re
     expect(onValueChange).toHaveBeenCalledTimes(1);
   });
 });
+
+const colorFieldCss = await Bun.file(new URL('./color-field.css', import.meta.url)).text();
+
+describe('ColorField swatch CSS contract (layout cannot run here)', () => {
+  test('the swatch has a hairline ring, so a near-field colour keeps an edge', () => {
+    const rule = /__swatch \{([^}]*)\}/.exec(colorFieldCss)?.[1] ?? '';
+    expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\)/);
+  });
+
+  test('a disabled field dims its swatch', () => {
+    expect(colorFieldCss).toMatch(
+      /__swatch-button:disabled \.cinder-color-field__swatch \{[^}]*opacity: var\(--cinder-opacity-disabled\)/,
+    );
+  });
+});

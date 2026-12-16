@@ -5,21 +5,15 @@
 </script>
 
 <script lang="ts">
-  import { ColorField } from '@lostgradient/cinder';
+  import { ColorField, FormField } from '@lostgradient/cinder';
 </script>
 
-<div style="display: flex; flex-direction: column; gap: 1rem; max-width: 20rem;">
-  <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-    <label for="color-field-disabled" style="font-size: 0.875rem; font-weight: 500;">
-      Disabled
-    </label>
+<div style="display: grid; gap: var(--cinder-space-4); max-inline-size: 20rem;">
+  <FormField id="color-field-disabled" label="Disabled" disabled>
     <ColorField id="color-field-disabled" value="#ef4444" disabled />
-  </div>
+  </FormField>
 
-  <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-    <label for="color-field-readonly" style="font-size: 0.875rem; font-weight: 500;">
-      Read-only
-    </label>
+  <FormField id="color-field-readonly" label="Read-only">
     <ColorField id="color-field-readonly" value="#22c55e" readonly />
-  </div>
+  </FormField>
 </div>

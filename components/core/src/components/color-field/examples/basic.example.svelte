@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { ColorField } from '@lostgradient/cinder';
+  import { ColorField, FormField } from '@lostgradient/cinder';
 
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
   const uid = $props.id();
@@ -14,16 +14,19 @@
   let committed = $state('');
 </script>
 
-<div style="display: flex; flex-direction: column; gap: 0.5rem; max-width: 20rem;">
-  <label for={fieldId} style="font-size: 0.875rem; font-weight: 500;"> Brand color </label>
-  <ColorField
-    id={fieldId}
-    value="#3b82f6"
-    onValueChange={(value) => {
-      committed = value;
-    }}
-  />
+<div style="display: grid; gap: var(--cinder-space-2); max-inline-size: 20rem;">
+  <FormField id={fieldId} label="Brand color">
+    <ColorField
+      id={fieldId}
+      value="#3b82f6"
+      onValueChange={(value) => {
+        committed = value;
+      }}
+    />
+  </FormField>
   {#if committed}
-    <p style="font-size: 0.75rem; color: var(--cinder-text-muted);">Committed: {committed}</p>
+    <p style="font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);">
+      Committed: {committed}
+    </p>
   {/if}
 </div>
