@@ -22,6 +22,6 @@
 
 <style>
   .fixture-markdown-field-narrow {
-    inline-size: 15rem;
+    inline-size: calc(var(--cinder-space-4) * 15);
   }
 </style>
