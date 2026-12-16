@@ -166,6 +166,41 @@ test.describe('enlarged text', () => {
       expect(scroll).toBeLessThanOrEqual(client + 1);
     });
 
+    for (const scale of ['100%', '200%']) {
+      test(`${width}px at ${scale} text: each preview select is wide enough for its choice, or the whole bar`, async ({
+        page,
+      }) => {
+        await openBuilder(page, { width, height: 900 });
+        await page.addStyleTag({ content: `html { font-size: ${scale} !important; }` });
+        const short = await page.getByTestId('preview-pane').evaluate((pane) => {
+          const bar = pane.querySelector<HTMLElement>('.preview__bar')!;
+          const barStyle = getComputedStyle(bar);
+          const barWidth =
+            bar.clientWidth -
+            parseFloat(barStyle.paddingInlineStart) -
+            parseFloat(barStyle.paddingInlineEnd);
+          return [...pane.querySelectorAll('select')].flatMap((select) => {
+            const style = getComputedStyle(select);
+            const probe = document.createElement('span');
+            probe.style.cssText = `position: absolute; white-space: nowrap; font: ${style.font}`;
+            probe.textContent = select.selectedOptions[0]?.textContent ?? '';
+            document.body.append(probe);
+            const needed =
+              probe.getBoundingClientRect().width +
+              parseFloat(style.paddingInlineStart) +
+              parseFloat(style.paddingInlineEnd);
+            probe.remove();
+            const width = select.getBoundingClientRect().width;
+            // A choice longer than the whole bar can only be given the whole bar.
+            return width + 1 >= Math.min(needed, barWidth)
+              ? []
+              : [`${select.id}: ${Math.round(width)}px for ${Math.round(needed)}px`];
+          });
+        });
+        expect(short).toEqual([]);
+      });
+    }
+
     test(`${width}px at 200% text: no token row cuts its value short`, async ({ page }) => {
       await openBuilder(page, { width, height: 900 });
       await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });

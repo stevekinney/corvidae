@@ -332,9 +332,21 @@
     .preview__bar {
       padding: 8px;
     }
+    /*
+     * A native select cannot wrap its choice, and a percentage-wide select adds nothing to its
+     * field's minimum width, so the fields keep their 8rem floor and wrap onto rows of their
+     * own rather than shrink. An example's name is the longest choice, so it always has a row.
+     */
     .preview__field {
       flex: 1 1 9rem;
-      min-width: 0;
+      max-width: 100%;
+    }
+    .preview__field--wide {
+      flex-basis: 100%;
+    }
+    .preview__context {
+      flex-wrap: wrap;
+      max-width: 100%;
     }
     .preview__frame {
       /* The strip sets the frame's size, and the scaled frame below relies on it exactly. */
