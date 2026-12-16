@@ -414,6 +414,12 @@ describe('static export', () => {
       expect([...rendered].some((url) => url.endsWith('/social.png'))).toBe(true);
       expect(rendered.has('/sitemap.xml')).toBe(true);
       expect(rendered.has('/robots.txt')).toBe(true);
+      // The MCP server's per-component detail, for a package with no documentation page too.
+      expect(rendered.has('/mcp-knowledge/terminal/terminal.json')).toBe(true);
+      const terminalDetail: unknown = JSON.parse(
+        await readFile(join(outputDirectory, 'mcp-knowledge', 'terminal', 'terminal.json'), 'utf8'),
+      );
+      expect(terminalDetail).toHaveProperty('props');
       const socialImageUrl = [...rendered].find((url) => url.endsWith('/social.png'));
       if (socialImageUrl === undefined) throw new Error('missing fingerprinted social image');
       const socialImage = new Uint8Array(
