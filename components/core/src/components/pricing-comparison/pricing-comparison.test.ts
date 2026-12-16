@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -328,5 +329,28 @@ describe('PricingComparison untyped input', () => {
     const root = screen.getByTestId('root');
     expect(root.className).toContain('cinder-pricing-comparison');
     expect(root.className).toContain('mine');
+  });
+});
+
+describe('PricingComparison layout rules', () => {
+  const css = readFileSync(new URL('./pricing-comparison.css', import.meta.url), 'utf8');
+
+  test('the root tells the table how many plans it holds, so two plans are not stretched wide', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const root = container.querySelector<HTMLElement>('.cinder-pricing-comparison');
+    expect(root?.style.getPropertyValue('--_cinder-pricing-comparison-plans')).toBe('3');
+    expect(css).toMatch(
+      /inline-size:\s*min\(100%,\s*calc\(14rem \+ var\(--_cinder-pricing-comparison-plans/,
+    );
+  });
+
+  test('the badge spacer is a flex box like the badge it copies, so every header shares a baseline', () => {
+    expect(css).toMatch(/__badge-spacer\s*\{[^}]*display:\s*inline-flex/);
+  });
+
+  test('a stacked plan action spans its card at a touch-sized height', () => {
+    expect(css).toMatch(
+      /__tier-header\s*>\s*:is\(a, button\)\s*\{[^}]*justify-self:\s*stretch[^}]*min-block-size:\s*var\(--cinder-touch-target-min\)/s,
+    );
   });
 });
