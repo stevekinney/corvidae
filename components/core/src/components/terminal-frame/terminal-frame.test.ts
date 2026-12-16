@@ -149,3 +149,22 @@ describe('TerminalFrame', () => {
     }
   });
 });
+
+describe('TerminalFrame stylesheet', () => {
+  const stylesheet = Bun.file(new URL('./terminal-frame.css', import.meta.url)).text();
+
+  test('the viewport scrolls a long line instead of cutting it off', async () => {
+    const css = await stylesheet;
+    const viewport = /\.cinder-terminal-frame__viewport \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(viewport).toContain('overflow: auto;');
+    expect(viewport).not.toContain('overflow: hidden;');
+  });
+
+  test('the status carries a dot that follows it, beside the word', async () => {
+    const css = await stylesheet;
+    expect(css).toContain('.cinder-terminal-frame__status::before');
+    for (const status of ['connected', 'connecting', 'error']) {
+      expect(css).toContain(`.cinder-terminal-frame[data-cinder-status='${status}']`);
+    }
+  });
+});
