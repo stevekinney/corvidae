@@ -23,7 +23,6 @@
     "./styles/json-highlight.css": "./src/styles/json-highlight.css",
     "./components/*.css": "./src/components/*.css",
     "./manifest": "./.metadata/components.json",
-    "./markup-reference": "./markup-reference.md",
     "./*/schema": "./.metadata/*/schema.json",
     "./*/variables": "./.metadata/*/variables.json",
     "./*/examples": "./.metadata/*/examples.json"
