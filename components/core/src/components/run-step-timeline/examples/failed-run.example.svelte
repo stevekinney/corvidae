@@ -40,6 +40,11 @@
       endTime: '2026-06-01T10:10:11Z',
       duration: '4m 18s',
       attemptCount: 2,
+      // The reason is said in one line under the step; the full trace stays behind the disclosure.
+      note: {
+        tone: 'danger',
+        lines: ['Assertion failed: expected 1 to equal 2 in src/math.test.ts.'],
+      },
       details: [
         {
           type: 'text',

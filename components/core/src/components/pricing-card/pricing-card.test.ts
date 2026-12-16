@@ -311,7 +311,7 @@ describe('PricingCard CSS contract', () => {
   });
 
   test('draws no description, period, badge or featured attribute when none are given', () => {
-    const { container } = render(PricingCard, { props: { ...BASE_PROPS } });
+    const { container } = render(PricingCard, { props: { ...BASE_PROPS, price: 'Free' } });
     const root = container.querySelector('.cinder-pricing-card');
     expect(container.querySelector('.cinder-pricing-card__description')).toBeNull();
     expect(container.querySelector('.cinder-pricing-card__period')).toBeNull();
@@ -329,6 +329,21 @@ describe('PricingCard CSS contract', () => {
     const price = container.querySelector('.cinder-pricing-card__price');
     expect(price?.textContent?.trim()).toBe('$15/month');
     expect(price?.querySelector('.cinder-pricing-card__period')?.textContent).toBe('/month');
+  });
+
+  test('a period written into the price is set apart like the period prop, and a plain price is not split', () => {
+    const written = render(PricingCard, { props: { ...BASE_PROPS, price: '$9/mo' } });
+    expect(written.container.querySelector('.cinder-pricing-card__period')?.textContent).toBe(
+      '/mo',
+    );
+    cleanup();
+    const free = render(PricingCard, { props: { ...BASE_PROPS, price: 'Free' } });
+    expect(free.container.querySelector('.cinder-pricing-card__period')).toBeNull();
+    cleanup();
+    const explicit = render(PricingCard, { props: { ...BASE_PROPS, price: '$9', period: '/yr' } });
+    expect(explicit.container.querySelector('.cinder-pricing-card__period')?.textContent).toBe(
+      '/yr',
+    );
   });
 
   test('featured shows the default badge, marks the root and makes the CTA primary', () => {

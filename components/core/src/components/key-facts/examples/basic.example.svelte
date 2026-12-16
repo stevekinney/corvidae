@@ -8,12 +8,12 @@
   import { KeyFacts } from '@lostgradient/cinder';
   import MapPin from '@lucide/svelte/icons/map-pin';
   import Martini from '@lucide/svelte/icons/martini';
-  import DollarSign from '@lucide/svelte/icons/dollar-sign';
+  import Tag from '@lucide/svelte/icons/tag';
 </script>
 
 {#snippet venue()}<Martini size={14} />{/snippet}
 {#snippet place()}<MapPin size={14} />{/snippet}
-{#snippet price()}<DollarSign size={14} />{/snippet}
+{#snippet price()}<Tag size={14} />{/snippet}
 
 <KeyFacts
   label="Details"

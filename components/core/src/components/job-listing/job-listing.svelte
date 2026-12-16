@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Clock from '@lucide/svelte/icons/clock';
   import MapPin from '@lucide/svelte/icons/map-pin';
 
@@ -88,6 +89,7 @@
       {#if !grouped && item.department}
         <Badge variant="neutral" size="sm">{item.department}</Badge>
       {/if}
+      <ChevronRight class="cinder-job-listing__chevron" size={20} aria-hidden="true" />
     </div>
     {#if item.description}
       <p class="cinder-job-listing__description">{item.description}</p>

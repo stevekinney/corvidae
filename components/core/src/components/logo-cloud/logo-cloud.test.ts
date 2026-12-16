@@ -117,4 +117,13 @@ describe('LogoCloud', () => {
     expect(root.classList.contains('my-cloud')).toBe(true);
     expect(root.id).toBe('customers');
   });
+
+  test('shows the company name when a logo image fails to load', async () => {
+    const { container } = render(LogoCloud, { logos });
+    const { fireEvent } = await import('@testing-library/svelte');
+    const image = required(container, 'img');
+    await fireEvent.error(image);
+    expect(container.querySelectorAll('img').length).toBe(2);
+    expect(required(container, '.cinder-logo-cloud__fallback').textContent).toBe('Quillmark');
+  });
 });

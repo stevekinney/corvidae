@@ -11,7 +11,7 @@
 <script lang="ts">
   import { classNames } from '../../utilities/class-names.ts';
 
-  import type { LogoCloudProps } from './logo-cloud.types.ts';
+  import type { LogoCloudLogo, LogoCloudProps } from './logo-cloud.types.ts';
 
   let {
     logos,
@@ -29,6 +29,9 @@
 
   // Only 2 to 6 are typed; an untyped caller's other value falls back to 4.
   // A grid never has more columns than logos, so a short set still reaches the inline end.
+  // A logo whose image fails to load shows the company's name instead of an empty tile.
+  let failedLogoIds = $state<string[]>([]);
+
   const columnCount = $derived(
     Math.max(1, Math.min(columns >= 2 && columns <= 6 ? Math.trunc(columns) : 4, logos.length)),
   );
@@ -58,26 +61,10 @@
           <li class="cinder-logo-cloud__item">
             {#if logo.href}
               <a class="cinder-logo-cloud__link" href={logo.href}>
-                <img
-                  class="cinder-logo-cloud__image"
-                  src={logo.src}
-                  alt={logo.alt}
-                  width={logo.width}
-                  height={logo.height}
-                  loading="lazy"
-                  decoding="async"
-                />
+                {@render logoImage(logo)}
               </a>
             {:else}
-              <img
-                class="cinder-logo-cloud__image"
-                src={logo.src}
-                alt={logo.alt}
-                width={logo.width}
-                height={logo.height}
-                loading="lazy"
-                decoding="async"
-              />
+              {@render logoImage(logo)}
             {/if}
           </li>
         {/each}
@@ -85,3 +72,22 @@
     {/if}
   </div>
 </div>
+
+{#snippet logoImage(logo: LogoCloudLogo)}
+  {#if failedLogoIds.includes(logo.id)}
+    <span class="cinder-logo-cloud__fallback">{logo.alt}</span>
+  {:else}
+    <img
+      class="cinder-logo-cloud__image"
+      src={logo.src}
+      alt={logo.alt}
+      width={logo.width}
+      height={logo.height}
+      loading="lazy"
+      decoding="async"
+      onerror={() => {
+        failedLogoIds = [...failedLogoIds, logo.id];
+      }}
+    />
+  {/if}
+{/snippet}

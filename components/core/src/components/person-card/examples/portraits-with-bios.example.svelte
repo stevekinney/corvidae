@@ -21,7 +21,7 @@
       name: 'Ada Quill',
       role: 'Founder',
       bio: 'Writes the compiler and, when nobody is looking, the release notes.',
-      avatarSrc: portrait('#e8ebf5', '#98a2d6'),
+      avatarSrc: portrait('#6b76a8', '#b3bbe0'),
       links: [
         { id: 'website', label: 'Ada Quill website', href: '#website', icon: Globe },
         { id: 'writing', label: 'Ada Quill writing', href: '#writing', icon: Link },
@@ -32,7 +32,7 @@
       name: 'Grace Holloway',
       role: 'Head of engineering',
       bio: 'Keeps the build fast and the pager quiet.',
-      avatarSrc: portrait('#f1e9e4', '#d6a98f'),
+      avatarSrc: portrait('#8a6f60', '#e0b9a2'),
       links: [{ id: 'mail', label: 'Email Grace Holloway', href: '#mail', icon: Mail }],
     },
     {

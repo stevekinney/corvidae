@@ -52,6 +52,13 @@ describe('QrCode', () => {
     expect(css).not.toContain('--cinder-qr-code-');
   });
 
+  test('the white tile has a hairline edge outside its box, so it reads as a tile on a white page', async () => {
+    const css = await Bun.file(qrCodeCssPath).text();
+    expect(css).toMatch(
+      /\.cinder-qr-code \{[^}]*box-shadow: 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-muted\)/s,
+    );
+  });
+
   test('generated svg uses currentColor fills for themeable rendering', () => {
     const { container } = render(QrCode, { props: { value: 'https://example.com' } });
     const svgMarkup = container.querySelector('.cinder-qr-code svg')?.outerHTML ?? '';

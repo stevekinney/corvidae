@@ -8,7 +8,7 @@
   import { SecretValueField } from '@lostgradient/cinder';
 </script>
 
-<div style="display: flex; flex-direction: column; gap: var(--cinder-space-3); max-width: 480px;">
+<div style="display: flex; flex-direction: column; gap: var(--cinder-space-6); max-width: 480px;">
   <SecretValueField
     value="example_live_a1b2c3d4e5f6g7h8i9j0"
     label="Production API Key"

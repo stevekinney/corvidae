@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -278,5 +279,21 @@ describe('PermissionMatrix', () => {
     expect(describedBy).not.toBeNull();
     expect(describedBy).not.toBe('');
     expect(description?.getAttribute('id')).toBe(describedBy);
+  });
+});
+
+describe('PermissionMatrix stylesheet', () => {
+  const css = readFileSync(new URL('./permission-matrix.css', import.meta.url), 'utf8');
+
+  test('the figure has a shrinkable track so the table scrolls inside its frame, not the page', () => {
+    expect(css).toMatch(
+      /\.cinder-permission-matrix \{[^}]*grid-template-columns: minmax\(0, 1fr\)/,
+    );
+  });
+
+  test('the table fills a wide frame and never shrinks below its content', () => {
+    expect(css).toMatch(
+      /\.cinder-permission-matrix__table \{[^}]*inline-size: 100%;[^}]*min-inline-size: max-content/,
+    );
   });
 });

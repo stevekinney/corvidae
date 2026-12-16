@@ -62,7 +62,9 @@
   /* The muted count shares the label's baseline when there is room (COR-2582). */
   .cinder-payload-inspector__title {
     display: flex;
-    flex: 1 1 0;
+    /* A basis of its own, so in a narrow card the title keeps a readable width and the switch and
+     * Copy wrap beneath it, instead of the title collapsing to a few pixels beside them. */
+    flex: 1 1 8rem;
     flex-direction: row;
     align-items: baseline;
     flex-wrap: wrap;
@@ -111,6 +113,7 @@
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   /* The word that follows Copy for a moment, beside the count. */
@@ -144,10 +147,10 @@
     border-block-end: 0;
   }
 
-  /* Copy is a bare icon in the header; it only gets an edge back when it is focused. */
-  .cinder-payload-inspector__header .cinder-copy-button {
-    padding: var(--cinder-space-1);
-    border-color: transparent;
+  /* Copy is a bare icon in the header, drawn at the 16px of the other toolbar icons. Its own
+   * padding is left alone: padding inside the one-em box left the glyph about 6px wide. */
+  .cinder-payload-inspector__header .cinder-copy-button[data-cinder-icon-only] {
+    font-size: var(--cinder-text-base);
   }
 
   /* ----------------------------------------
@@ -316,7 +319,7 @@
     white-space: nowrap;
   }
 
-  /* A key too long for its column cuts to one line with an ellipsis; its tooltip carries the whole key. */
+  /* A key too long for its column wraps inside it, so the whole key is always readable, on a touch screen too; its tooltip repeats it. */
   .cinder-payload-inspector__field-label .cinder-tooltip-wrapper {
     display: block;
     min-inline-size: 0;
@@ -328,9 +331,7 @@
   .cinder-payload-inspector__long-key {
     display: block;
     max-inline-size: 10rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     border-radius: var(--cinder-radius-sm);
   }
 

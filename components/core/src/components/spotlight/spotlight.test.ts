@@ -34,6 +34,25 @@ describe('Spotlight', () => {
     expect(value?.nextElementSibling).toBe(caveatElement);
   });
 
+  test('a caveat is a warning unless it is marked neutral, and the stylesheet mutes a neutral one', () => {
+    const warning = render(Spotlight, { value: '2 need you', caveat });
+    expect(
+      warning.container
+        .querySelector('.cinder-spotlight__caveat')
+        ?.getAttribute('data-cinder-tone'),
+    ).toBe('warning');
+    const neutral = render(Spotlight, { value: '2 need you', caveat, caveatTone: 'neutral' });
+    expect(
+      neutral.container
+        .querySelector('.cinder-spotlight__caveat')
+        ?.getAttribute('data-cinder-tone'),
+    ).toBe('neutral');
+    const css = readFileSync(new URL('./spotlight.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /__caveat\[data-cinder-tone='neutral'\] \{[^}]*color: var\(--cinder-text-muted\)/s,
+    );
+  });
+
   test('renders no caveat or status when none is given', () => {
     const { container } = render(Spotlight, { value: '2 need you' });
     expect(container.querySelector('.cinder-spotlight__caveat')).toBeNull();

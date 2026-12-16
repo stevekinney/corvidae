@@ -2394,4 +2394,24 @@ describe('RunStepTimeline narrative variant', () => {
       /prefers-reduced-motion: reduce\)[^{]*\{[^}]*\.cinder-run-step-timeline__cursor[^}]*animation: none/s,
     );
   });
+
+  test('the label takes only its own width, details triggers are quiet and the fold action is a 24px target', () => {
+    const { readFileSync } = require('node:fs');
+    const css = readFileSync(
+      new URL('./run-step-timeline.css', import.meta.url).pathname,
+      'utf8',
+    ) as string;
+    expect(css).toMatch(/__label \{[^}]*flex: 0 1 auto/s);
+    expect(css).toMatch(
+      /__details \.cinder-collapsible__trigger \{[^}]*font-size: var\(--cinder-text-xs\)/s,
+    );
+    expect(css).toMatch(/__fold-action \{[^}]*min-block-size: 1\.5rem/s);
+  });
+
+  test('a running step shows its percentage beside the bar', () => {
+    const { container } = render(RunStepTimeline, { steps: [runningStep] });
+    expect(
+      container.querySelector('.cinder-run-step-timeline__progress-value')?.textContent?.trim(),
+    ).toBe('40%');
+  });
 });

@@ -950,7 +950,7 @@ describe('PayloadInspector', () => {
       trackingCode: 'Qm9keU9mVGhlTWVzc2FnZQ'.repeat(40),
     };
 
-    test('truncates a long key to one line and gives it a focusable label that carries a tooltip', () => {
+    test('wraps a long key inside its column and gives it a focusable label that carries a tooltip', () => {
       const { container } = renderInspector({ value });
       const key = requiredInstance(
         container.querySelector('.cinder-payload-inspector__long-key'),
@@ -958,12 +958,18 @@ describe('PayloadInspector', () => {
       );
       expect(key.getAttribute('tabindex')).toBe('0');
       expect(key.closest('.cinder-tooltip-wrapper')).not.toBeNull();
-      expect(readCss()).toMatch(
-        /__long-key\s*\{[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/s,
-      );
+      expect(readCss()).toMatch(/__long-key\s*\{[^}]*overflow-wrap:\s*anywhere/s);
       expect(container.querySelector('.cinder-payload-inspector__size')?.textContent).toMatch(
         /^3 fields/,
       );
+    });
+
+    test('the header Copy icon is drawn at 16px, and the size count never breaks inside itself', () => {
+      expect(readCss()).toMatch(
+        /__header \.cinder-copy-button\[data-cinder-icon-only\]\s*\{[^}]*font-size:\s*var\(--cinder-text-base\)/s,
+      );
+      expect(readCss()).not.toMatch(/__header \.cinder-copy-button\s*\{[^}]*padding/s);
+      expect(readCss()).toMatch(/__size\s*\{[^}]*white-space:\s*nowrap/s);
     });
 
     test('a long key asks for at most 10rem of the shared key column, so it never pushes every value away', () => {

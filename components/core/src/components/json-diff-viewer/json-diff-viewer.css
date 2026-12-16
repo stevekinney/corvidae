@@ -18,6 +18,16 @@
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);
     overflow: auto;
+    /* The rows answer to the viewer's own width, so a long key stacks its value beneath it in a
+     * narrow viewer instead of wrapping into a column a few characters wide. */
+    container-type: inline-size;
+  }
+
+  /* The identical-values state sits in a small box of its own, so it is centred in it: the shared
+   * state's deeper bottom padding, which lifts it in a tall page, would leave it riding high. */
+  .cinder-json-diff-viewer .cinder-empty-state,
+  .cinder-json-diff-viewer .cinder-empty-state[data-cinder-phone] {
+    padding-block: var(--cinder-space-6);
   }
 
   .cinder-json-diff-viewer__list {
@@ -43,6 +53,19 @@
     align-items: baseline;
     border-radius: var(--cinder-radius-sm);
     padding-inline: var(--cinder-space-1);
+  }
+
+  /* In a narrow viewer the key takes the whole row beside the marker and the value drops beneath
+   * it, so no key is squeezed into a sliver. */
+  @container (width < 30rem) {
+    .cinder-json-diff-viewer__row {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .cinder-json-diff-viewer__row
+      > :is(.cinder-json-diff-viewer__value, .cinder-json-diff-viewer__button) {
+      grid-column: 2;
+    }
   }
 
   .cinder-json-diff-viewer__marker {
@@ -102,6 +125,8 @@
   }
 
   .cinder-json-diff-viewer__button {
+    /* A control is never shorter than the 24px target floor, whatever the button size. */
+    min-block-size: 1.5rem;
     justify-self: start;
     white-space: nowrap;
     text-align: start;

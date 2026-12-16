@@ -11,6 +11,7 @@
  * ======================================== */
 
   .cinder-schema-view {
+    min-inline-size: 0;
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
@@ -34,7 +35,8 @@
    * inside its cell instead of widening the grid past its frame. */
   .cinder-schema-view__grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 3fr);
+    /* The Field column keeps room for a readable name; the other two share what is left. */
+    grid-template-columns: minmax(8rem, 1.2fr) minmax(0, 1fr) minmax(0, 3fr);
   }
 
   .cinder-schema-view__group {
@@ -151,15 +153,15 @@
   /* The field's label, in sentence case: the name a person reads first in the row. */
   .cinder-schema-view__label {
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    /* A long name wraps, so it is always read whole; it is never cut to an ellipsis. */
+    overflow-wrap: anywhere;
     font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
   }
 
   /* The required marker is a small red dot after the label, never the word "required". */
-  .cinder-schema-view__required {
+  .cinder-schema-view__required,
+  .cinder-schema-view__legend-dot {
     flex: 0 0 auto;
     inline-size: 0.4375rem;
     block-size: 0.4375rem;
@@ -182,7 +184,8 @@
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
-    line-height: 1.375rem;
+    min-block-size: 1.375rem;
+    line-height: var(--cinder-leading-snug);
     overflow-wrap: anywhere;
   }
 
@@ -264,6 +267,18 @@
 
   .cinder-schema-view__truncated {
     margin: 0;
+    font-size: var(--cinder-text-xs);
+  }
+
+  /* The key to the required dot, at the foot of the table, so the mark never has to be guessed. */
+  .cinder-schema-view__legend {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-1-5);
+    margin: 0;
+    padding: var(--cinder-space-2) var(--cinder-space-4);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+    color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
   }
 
@@ -437,7 +452,8 @@
   }
 
   @media (forced-colors: active) {
-    .cinder-schema-view__required {
+    .cinder-schema-view__required,
+    .cinder-schema-view__legend-dot {
       background: CanvasText;
     }
 

@@ -12,6 +12,7 @@
     status,
     statusLabel,
     caveat,
+    caveatTone = 'warning',
     action,
     class: className,
     ...rest
@@ -40,9 +41,9 @@
   </p>
   {#if caveat && action}
     <div class="cinder-spotlight__action">{@render action()}</div>
-    <p class="cinder-spotlight__caveat">{@render caveat()}</p>
+    <p class="cinder-spotlight__caveat" data-cinder-tone={caveatTone}>{@render caveat()}</p>
   {:else if caveat}
-    <p class="cinder-spotlight__caveat">{@render caveat()}</p>
+    <p class="cinder-spotlight__caveat" data-cinder-tone={caveatTone}>{@render caveat()}</p>
   {:else if action}
     <div class="cinder-spotlight__action">{@render action()}</div>
   {/if}

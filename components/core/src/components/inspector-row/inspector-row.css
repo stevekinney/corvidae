@@ -274,6 +274,13 @@
       min-block-size: 2rem;
     }
 
+    /* The chevron takes the value's own block padding, so it is centred on the value line and not
+     * on the box, which is taller beneath the text than above it. */
+    .cinder-inspector-row__chevron {
+      align-self: stretch;
+      padding-block: var(--cinder-space-1) var(--cinder-space-2-5);
+    }
+
     /* Stacked under the label, the value is on a line of its own and needs no offset. */
     .cinder-inspector-row[data-cinder-suggested] > .cinder-inspector-row__value {
       align-items: center;

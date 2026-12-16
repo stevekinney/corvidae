@@ -93,6 +93,7 @@
     branchOutcomeSummary,
     branchStartsCollapsed,
     hasProgress,
+    progressPercent,
     hiddenNestedStepLabel,
     isCurrent,
     isTerminal,
@@ -611,6 +612,9 @@
               size="sm"
               ariaLabel={`${step.label} progress`}
             />
+            <span class="cinder-run-step-timeline__progress-value" aria-hidden="true"
+              >{progressPercent(step)}%</span
+            >
           </div>
         {/if}
 
@@ -619,7 +623,11 @@
             {#each metadata as item (item.term)}
               <div class="cinder-run-step-timeline__meta-row">
                 <dt class="cinder-run-step-timeline__meta-term">{item.term}</dt>
-                <dd class="cinder-run-step-timeline__meta-definition">{item.definition}</dd>
+                <dd class="cinder-run-step-timeline__meta-definition">
+                  {#if item.iso !== undefined}<time datetime={item.iso} title={item.iso}
+                      >{item.definition}</time
+                    >{:else}{item.definition}{/if}
+                </dd>
               </div>
             {/each}
           </dl>

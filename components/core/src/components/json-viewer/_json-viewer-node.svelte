@@ -41,6 +41,9 @@
   /** How many items of an array above `largeArrayAbove` stay on screen. */
   const LARGE_ARRAY_PREVIEW = 2;
 
+  /** The longest whitespace-free string kept on one line instead of wrapping inside its characters. */
+  const SHORT_TOKEN_LENGTH = 40;
+
   function cut(text: string, limit: number | undefined): string {
     return limit !== undefined && text.length > limit ? `${text.slice(0, limit)}…` : text;
   }
@@ -78,6 +81,11 @@
     keyName === undefined ? collectionLabel : `${keyName}: ${collectionLabel}`,
   );
   const keyLabel = $derived(typeof keyName === 'string' ? cut(keyName, maxKeyLength) : keyName);
+
+  /** A short string with no whitespace, such as a timestamp or an id, which reads best on one line. */
+  function isShortToken(text: string): boolean {
+    return text.length <= SHORT_TOKEN_LENGTH && !/\s/.test(text);
+  }
 
   function valueClass(v: unknown): string {
     if (v === null) return 'null';
@@ -197,7 +205,11 @@
     {#if keyName !== undefined}
       <span class="cinder-json-viewer__key">{keyLabel}:</span>
     {/if}
-    <span class="cinder-json-viewer__value" data-cinder-type={valueClass(value)}>
+    <span
+      class="cinder-json-viewer__value"
+      data-cinder-type={valueClass(value)}
+      data-cinder-unbreakable={typeof value === 'string' && isShortToken(value) ? '' : undefined}
+    >
       {#if typeof value === 'string'}{JSON.stringify(cut(value, maxStringLength))}{:else}{String(
           value,
         )}{/if}

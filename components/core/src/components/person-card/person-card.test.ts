@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -168,5 +169,14 @@ describe('PersonCard', () => {
     expect(root.tagName).toBe('ARTICLE');
     expect(root.classList.contains('cinder-person-card')).toBe(true);
     expect(root.classList.contains('custom')).toBe(true);
+  });
+
+  test('the stylesheet caps the portrait, scales its initials and pulls the link row back by the icon inset', () => {
+    const css = readFileSync(new URL('./person-card.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.cinder-person-card__portrait \{[^}]*max-inline-size: 20rem/);
+    expect(css).toMatch(/__placeholder \{[^}]*font-size: clamp\([^;]*20cqi/);
+    expect(css).toMatch(
+      /\[data-cinder-align='start'\] \.cinder-person-card__links \{[^}]*margin-inline-start: calc\(\(1\.25rem - 2\.25rem\) \/ 2\)/,
+    );
   });
 });

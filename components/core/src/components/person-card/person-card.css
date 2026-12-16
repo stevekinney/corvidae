@@ -53,6 +53,8 @@
   /* The portrait: a rectangular photo at a fixed 4 / 5 ratio. */
   .cinder-person-card__portrait {
     inline-size: 100%;
+    /* One member never fills a whole phone screen: a stacked portrait stops at a card's width. */
+    max-inline-size: 20rem;
     aspect-ratio: 4 / 5;
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
@@ -62,7 +64,9 @@
     inline-size: 100%;
     block-size: 100%;
     border-radius: 0;
-    font-size: var(--cinder-text-2xl);
+    /* Initials scale with the portrait, so a member without a photo is not a grey slab with a
+       speck of text. */
+    font-size: clamp(var(--cinder-text-2xl), 20cqi, 4rem);
   }
 
   .cinder-person-card__portrait .cinder-image__img {
@@ -101,6 +105,12 @@
     margin-block-start: var(--cinder-space-3);
     padding: 0;
     list-style: none;
+  }
+
+  /* Each link is a 36px target around a 20px icon, so the row is pulled back by the difference:
+     the first icon lines up with the name and the bio above it, not 8px inside them. */
+  .cinder-person-card[data-cinder-align='start'] .cinder-person-card__links {
+    margin-inline-start: calc((1.25rem - 2.25rem) / 2);
   }
 
   .cinder-person-card__link {

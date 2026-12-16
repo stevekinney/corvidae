@@ -660,4 +660,14 @@ describe('JsonDiffViewer public exports', () => {
     expect(root.JsonDiffViewer).toBe(JsonDiffViewer);
     expect(panel.JsonDiffViewer).toBe(JsonDiffViewer);
   });
+
+  test('the stylesheet stacks the value under a long key in a narrow viewer and centres the empty state', () => {
+    const css = readFileSync(new URL('./json-diff-viewer.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.cinder-json-diff-viewer \{[^}]*container-type: inline-size/);
+    expect(css).toMatch(/@container \(width < 30rem\)\s*\{[^@]*grid-column: 2/);
+    expect(css).toMatch(
+      /\.cinder-json-diff-viewer \.cinder-empty-state,[^{]*\{\s*padding-block: var\(--cinder-space-6\)/,
+    );
+    expect(css).toMatch(/\.cinder-json-diff-viewer__button \{[^}]*min-block-size: 1\.5rem/);
+  });
 });

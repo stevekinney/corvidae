@@ -52,6 +52,17 @@
     return result;
   });
 
+  // A price written with its period ('$9/mo') is split into the amount and the period, so every
+  // card in a row sets its unit in the same small muted type whichever way its price was written.
+  const pricePeriodPattern = /^([^/]+?)\s*(\/\s*[^/]{1,12})$/;
+  const priceParts = $derived.by(() => {
+    if (period) return { amount: price, unit: period };
+    const match = pricePeriodPattern.exec(price.trim());
+    return match
+      ? { amount: match[1] ?? price, unit: match[2]?.replace(/\s+/g, '') ?? '' }
+      : { amount: price, unit: '' };
+  });
+
   /**
    * Compose `rel` for the CTA anchor (mirrors grid-list-item.svelte).
    * When target matches "_blank" (case-insensitive), merge "noopener" and
@@ -95,7 +106,9 @@
       <p class="cinder-pricing-card__description">{description}</p>
     {/if}
     <p class="cinder-pricing-card__price">
-      {price}{#if period}<span class="cinder-pricing-card__period">{period}</span>{/if}
+      {priceParts.amount}{#if priceParts.unit}<span class="cinder-pricing-card__period"
+          >{priceParts.unit}</span
+        >{/if}
     </p>
   </div>
 
