@@ -853,3 +853,38 @@ describe('Toggle name detail and hidden description', () => {
     expect(description.classList.contains('cinder-toggle-field__description')).toBe(false);
   });
 });
+
+describe('Toggle — controlHeight', () => {
+  const css = readFileSync(join(import.meta.dirname, 'toggle.css'), 'utf8');
+
+  test('marks the switch and its field with the small control height when it is `sm`', () => {
+    const { container } = render(Toggle, {
+      props: { id: 'live', label: 'Live updates', controlHeight: 'sm' },
+    });
+    expect(
+      container.querySelector('.cinder-toggle')?.getAttribute('data-cinder-control-height'),
+    ).toBe('sm');
+    expect(
+      container.querySelector('.cinder-toggle-field')?.getAttribute('data-cinder-control-height'),
+    ).toBe('sm');
+  });
+
+  test('leaves the switch its own box when it is unset', () => {
+    const { container } = render(Toggle, { props: { id: 'live', label: 'Live updates' } });
+    expect(container.querySelector('[data-cinder-control-height]')).toBeNull();
+  });
+
+  // COR-3171: beside a 28px small button the 24px switch failed Interborough's geometry gate.
+  test('pads the box and centres the label on the small control height', () => {
+    expect(
+      declarationsFor(css, ".cinder-toggle:where([data-cinder-control-height='sm'])")
+        .get('--_cinder-toggle-pad-block')
+        ?.replace(/\s+/g, ' '),
+    ).toBe('calc( (var(--cinder-control-height-sm) - var(--cinder-toggle-height, 1.125rem)) / 2 )');
+    expect(
+      declarationsFor(css, ".cinder-toggle-field:where([data-cinder-control-height='sm'])").get(
+        '--_cinder-toggle-box',
+      ),
+    ).toBe('var(--cinder-control-height-sm)');
+  });
+});

@@ -22,6 +22,13 @@
     gap: var(--cinder-space-2);
   }
 
+  /* `controlHeight="sm"`: the switch shares a row with small buttons and fields, so its box is the
+     small control height and its label is centred on that. `:where()` keeps the specificity of
+     `.cinder-toggle-field`, so the coarse-pointer box below still wins on a touch screen. */
+  .cinder-toggle-field:where([data-cinder-control-height='sm']) {
+    --_cinder-toggle-box: var(--cinder-control-height-sm);
+  }
+
   @media (any-pointer: coarse) {
     .cinder-toggle-field {
       --_cinder-toggle-box: 2.75rem;
@@ -425,6 +432,15 @@
  * the 2px gap on each side: 32 - 14 - 4 = 14px = 0.875rem. */
   .cinder-toggle[data-cinder-checked] .cinder-toggle__thumb {
     transform: translate(var(--cinder-toggle-thumb-travel, 0.875rem), -50%);
+  }
+
+  /* `controlHeight="sm"`: with a fine pointer the box is padded from 24px to the small control
+   * height (28px), so it matches the small buttons and fields in its row; the drawn track keeps its
+   * size. `:where()` keeps the specificity of `.cinder-toggle`, so the coarse-pointer box below wins. */
+  .cinder-toggle:where([data-cinder-control-height='sm']) {
+    --_cinder-toggle-pad-block: calc(
+      (var(--cinder-control-height-sm) - var(--cinder-toggle-height, 1.125rem)) / 2
+    );
   }
 
   /* ----------------------------------------
