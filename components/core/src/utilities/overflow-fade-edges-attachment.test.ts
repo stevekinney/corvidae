@@ -203,3 +203,21 @@ describe('overflowFadeEdges', () => {
     }
   });
 });
+
+describe('overflowFadeEdges content growth', () => {
+  test('measures each child, including ones added later, so content that grows inside a fixed-size scroller refreshes the fade', () => {
+    const node = document.createElement('div');
+    const first = document.createElement('span');
+    node.append(first);
+
+    overflowFadeEdges('inline')(node);
+    const observer = FakeResizeObserver.instances.at(-1);
+    expect(observer?.observedElements).toContain(node);
+    expect(observer?.observedElements).toContain(first);
+
+    const second = document.createElement('span');
+    node.append(second);
+    FakeMutationObserver.instances.at(-1)?.trigger();
+    expect(observer?.observedElements).toContain(second);
+  });
+});
