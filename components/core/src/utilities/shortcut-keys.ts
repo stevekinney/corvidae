@@ -3,7 +3,7 @@
  * modifier (Command on Apple platforms, Control elsewhere) and the four arrow names draw the arrow
  * glyph. Any other string is a literal key, drawn and spoken exactly as written.
  */
-export type ShortcutKeyToken = 'mod' | 'left' | 'right' | 'up' | 'down';
+type ShortcutKeyToken = 'mod' | 'left' | 'right' | 'up' | 'down';
 
 /** The glyph drawn in the key chip and the words a screen reader speaks for one key. */
 export type ResolvedShortcutKey = {

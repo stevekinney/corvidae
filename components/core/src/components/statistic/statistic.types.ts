@@ -4,7 +4,7 @@ import type { ChartTheme, ChartThemeSchema } from '../chart.types.ts';
 /** Direction of a stat change indicator. */
 export type StatisticChangeDirection = 'up' | 'down' | 'neutral';
 /** Whether a change is good news, bad news or neither for the metric it measures. */
-export type StatisticChangeSentiment = 'good' | 'bad' | 'neutral';
+type StatisticChangeSentiment = 'good' | 'bad' | 'neutral';
 /** Data for the optional change indicator rendered below the stat value. */
 export type StatisticChange = {
   /** The change magnitude as a display string, e.g. "4.75%", "+$120", "12". */

@@ -31,7 +31,7 @@ export function exampleFileIds(componentDirectory: string): string[] {
 }
 
 /** The path of a component's authored examples file. */
-export function examplesJsonPath(componentDirectory: string, componentId: string): string {
+function examplesJsonPath(componentDirectory: string, componentId: string): string {
   return join(componentDirectory, `${componentId}.examples.json`);
 }
 

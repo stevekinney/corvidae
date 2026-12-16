@@ -6,7 +6,7 @@ import type { HTMLAttributes } from 'svelte/elements';
  * such as a sequence gap or a dropped connection. The label carries the meaning; the tone adds
  * weight and colour to the rules and the text, never replacing the words.
  */
-export type FeedBoundaryTone = 'neutral' | 'warning' | 'danger';
+type FeedBoundaryTone = 'neutral' | 'warning' | 'danger';
 
 export type FeedBoundaryProps = Omit<HTMLAttributes<HTMLLIElement>, 'children' | 'class'> & {
   /**

@@ -22,7 +22,6 @@ export {
   createPaddedDomain,
   createPointScale,
   createStackedBarDomainValues,
-  createTicks,
   normalizeNumericValue,
   sortXValues,
 } from './chart-scale.ts';

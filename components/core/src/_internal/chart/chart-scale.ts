@@ -125,7 +125,7 @@ export function createNumericDomain(values: NormalizedXValue[]): [number, number
   return minimum === maximum ? [minimum - 1, maximum + 1] : [minimum, maximum];
 }
 
-export function createTicks(domain: [number, number], count: number): number[] {
+function createTicks(domain: [number, number], count: number): number[] {
   const safeCount = Math.max(1, Math.floor(count));
   if (safeCount === 1) return [domain[0]];
   const step = (domain[1] - domain[0]) / (safeCount - 1);
