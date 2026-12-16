@@ -348,7 +348,11 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/core/src/components/kbd/kbd.css': [
-    { declaration: 'box-shadow: inset 0 -1px 0 var(--cinder-border-muted);', category: 'hairline' },
+    {
+      declaration:
+        'box-shadow: inset 0 calc(var(--cinder-border-width) * -1) 0 var(--cinder-border-muted);',
+      category: 'hairline',
+    },
   ],
   'components/core/src/components/_internal/media-controls.css': [
     {
@@ -420,7 +424,7 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   // segment keeps its size. It sits directly on the raised pill, so it composites once.
   'components/core/src/components/segmented-control/segmented-control.css': [
     {
-      declaration: 'inset 0 0 0 1px var(--cinder-border-contrast);',
+      declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
       category: 'hairline',
       occurrences: 2,
     },
@@ -450,12 +454,13 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/core/src/components/steps/steps.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
     {
-      declaration: 'box-shadow: inset 0 0 0 1px var(--cinder-border-muted);',
+      declaration: 'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);',
       category: 'hairline',
     },
     // The 1px inset edge of a checklist's upcoming step marker, a circle's own border (COR-2489).
     {
-      declaration: 'box-shadow: inset 0 0 0 1px var(--cinder-border-control);',
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);',
       category: 'hairline',
     },
   ],

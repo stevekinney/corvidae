@@ -406,7 +406,9 @@ describe('field edges (COR-1814)', () => {
 
   for (const [name, path] of Object.entries(fieldStylesheets)) {
     it(`${name} draws its resting edge with --cinder-control-border`, async () => {
-      expect(await read(path)).toMatch(/border: 1px solid var\(--cinder-control-border\);/);
+      expect(await read(path)).toMatch(
+        /border: var\(--cinder-border-width\) solid var\(--cinder-control-border\);/,
+      );
     });
   }
 

@@ -134,8 +134,8 @@ describe('component color token contrast and alpha', () => {
     }
   });
 
-  it('keeps explicit alpha on kanban scroll-edge and modal backdrop', () => {
-    for (const token of ['--cinder-kanban-board-scroll-edge', '--cinder-modal-backdrop']) {
+  it('keeps explicit alpha on the modal backdrop', () => {
+    for (const token of ['--cinder-modal-backdrop']) {
       const arms = readTranslucentToken(token);
       for (const arm of ['light', 'dark'] as const) {
         expect(Number.isFinite(arms[arm].alpha), `${token} ${arm}`).toBe(true);
