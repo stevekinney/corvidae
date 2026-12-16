@@ -36,7 +36,8 @@
     content: '';
     position: absolute;
     inset-block: var(--cinder-space-1);
-    inset-inline-start: 0;
+    inset-inline: 0;
+    margin-inline-end: auto;
     inline-size: var(--cinder-space-0-5);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-accent-solid);

@@ -122,7 +122,8 @@
     content: '';
     position: absolute;
     inset-block-start: var(--cinder-space-1);
-    inset-inline-end: var(--cinder-space-1);
+    inset-inline: var(--cinder-space-1);
+    margin-inline-start: auto;
     inline-size: 0.875rem;
     block-size: 0.875rem;
     background: currentColor;

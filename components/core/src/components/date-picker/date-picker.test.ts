@@ -430,8 +430,11 @@ describe('DatePicker calendar placement and button corners (layout cannot run he
   });
 
   test('the calendar button follows the field’s rounded inline end', () => {
-    const rule = /\.cinder-date-picker__trigger \{([^}]*)\}/.exec(datePickerCss)?.[1] ?? '';
-    expect(rule).toContain('border-start-end-radius');
-    expect(rule).toContain('border-end-end-radius');
+    expect(datePickerCss).toMatch(
+      /\.cinder-date-picker__trigger:where\(\s*:not\([^{]*\{[^}]*border-top-right-radius[^}]*border-bottom-right-radius/,
+    );
+    expect(datePickerCss).toMatch(
+      /\.cinder-date-picker__trigger:where\(\s*:is\(\[dir='rtl'\][^{]*\{[^}]*border-top-left-radius[^}]*border-bottom-left-radius/,
+    );
   });
 });

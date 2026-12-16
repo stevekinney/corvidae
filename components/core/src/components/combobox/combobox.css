@@ -100,7 +100,9 @@
   .cinder-combobox__spinner {
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-end: calc(var(--cinder-space-3) + 1.125rem + var(--cinder-space-2));
+    inset-inline: 0;
+    margin-inline: auto calc(var(--cinder-space-3) + 1.125rem + var(--cinder-space-2));
+    inline-size: 1rem;
     display: flex;
     transform: translateY(-50%);
     pointer-events: none;

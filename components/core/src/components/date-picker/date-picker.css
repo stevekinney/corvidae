@@ -72,11 +72,25 @@
     color: var(--cinder-text-muted);
     block-size: 100%;
     inline-size: 2.25rem;
-    /* The button's fill (hover, press, open) stops at the field's rounded inline end instead of
-       painting a square corner over its border. */
-    border-start-end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
-    border-end-end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
     cursor: pointer;
+  }
+
+  /* The button's fill (hover, press, open) stops at the field's rounded inline end instead of
+     painting a square corner over its border. */
+  .cinder-date-picker__trigger:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    border-top-right-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+    border-bottom-right-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+  }
+
+  .cinder-date-picker__trigger:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    border-top-left-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+    border-bottom-left-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
   }
 
   /* The calendar button answers a pointer and a press, as an icon Button does. */
