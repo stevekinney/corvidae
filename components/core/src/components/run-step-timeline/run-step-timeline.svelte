@@ -519,7 +519,7 @@
           {#if !narrative}
             <Badge
               class="cinder-run-step-timeline__status"
-              variant={badgeVariant(step.status)}
+              variant={step.rewound ? 'neutral' : badgeVariant(step.status)}
               size="xs"
               aria-label={`Status: ${statusLabel(step.status)}`}
             >
