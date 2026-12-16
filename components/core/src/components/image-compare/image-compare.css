@@ -5,6 +5,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
+    /* Fills its container whatever wraps it (a centring grid would otherwise shrink the root to its
+       image's natural width), and never wider, so a narrow page scrolls the frame, not itself. */
+    inline-size: 100%;
+    max-inline-size: 100%;
     min-inline-size: 0;
     font-family: var(--cinder-font-sans);
     color: var(--cinder-text-default);
@@ -58,8 +62,30 @@
     margin-inline: auto;
   }
 
-  /* The wipe fills its container, as wide as the side-by-side frames beside it; the frame centres
-     inside the viewport, and one wider than the container scrolls there. */
+  /* A source that failed to load: its alt text on the inset surface, in a box a real capture would
+     roughly fill, so neither a pane nor the wipe frame collapses. */
+  .cinder-image-compare__missing {
+    display: grid;
+    place-items: center;
+    inline-size: min(100%, 24rem);
+    aspect-ratio: 3 / 2;
+    margin-inline: auto;
+    padding: var(--cinder-space-3);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+    text-align: center;
+    background: var(--cinder-surface-inset);
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-image-compare__layer > .cinder-image-compare__missing {
+    inline-size: 100%;
+    block-size: 100%;
+    aspect-ratio: auto;
+  }
+
+  /* The wipe's viewport fills its container, as wide as the side-by-side frames beside it; the
+     frame centres inside it, and one wider than the container scrolls there. */
 
   /* `clip`, not `hidden`: the frame must not be a scroll container, so the labels stick to the viewport. */
   .cinder-image-compare__frame {
@@ -143,6 +169,10 @@
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-sm);
     white-space: nowrap;
+  }
+
+  .cinder-image-compare__edge-label[data-cinder-wiped-out] {
+    visibility: hidden;
   }
 
   .cinder-image-compare__edge-label--before:where(

@@ -240,4 +240,35 @@ describe('ImageCompare', () => {
       'All Round 2',
     );
   });
+
+  test('a side wiped out completely has its edge chip marked, and only that side', () => {
+    const { container } = render(ImageCompare, { before, after, mode: 'wipe', position: 0 });
+    const chips = [...container.querySelectorAll('.cinder-image-compare__edge-label')];
+    expect(chips.map((chip) => chip.hasAttribute('data-cinder-wiped-out'))).toEqual([true, false]);
+    const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\[data-cinder-wiped-out\]\s*\{\s*visibility: hidden;/);
+  });
+
+  test('the root fills its container, so a wrapper cannot shrink the wipe to its image', () => {
+    const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-image-compare \{[^}]*inline-size: 100%;[^}]*max-inline-size: 100%/,
+    );
+  });
+
+  test('an image that fails to load is replaced by its alt text, in both modes', async () => {
+    for (const mode of ['side-by-side', 'wipe'] as const) {
+      const { container } = render(ImageCompare, { before, after, mode });
+      const images = [...container.querySelectorAll('img')];
+      expect(images).toHaveLength(2);
+      for (const image of images) await fireEvent.error(image);
+      expect(container.querySelectorAll('img')).toHaveLength(0);
+      const missing = [...container.querySelectorAll('.cinder-image-compare__missing')];
+      expect(missing.map((node) => node.getAttribute('aria-label')).sort()).toEqual([
+        'Checkout form, round 2',
+        'Checkout form, round 3',
+      ]);
+      cleanup();
+    }
+  });
 });
