@@ -18,12 +18,21 @@
 </script>
 
 <script lang="ts">
+  import { Button, Input, Select } from '@lostgradient/cinder';
+
   import { copyToClipboard } from '../../utilities/clipboard.ts';
   import { buildDiffReviewDownload, triggerDiffReviewDownload } from './diff-review-download.ts';
 
   let { filterQuery, onfilterchange, gate, ongetcontent, onopendrafts }: DiffReviewToolbarProps =
     $props();
 
+  const instanceId = $props.id();
+  const filterId = `diff-review-toolbar-filter-${instanceId}`;
+  const scopeId = `diff-review-toolbar-scope-${instanceId}`;
+  const scopeOptions = [
+    { value: 'all', label: 'All comments' },
+    { value: 'unresolved', label: 'Unresolved only' },
+  ] satisfies { value: DiffReviewExportScope; label: string }[];
   let scope = $state<DiffReviewExportScope>('all');
   let announcement = $state('');
   let copyError = $state<string | null>(null);
@@ -55,33 +64,38 @@
 </script>
 
 <div class="diff-review-toolbar">
-  <input
+  <Input
+    id={filterId}
     type="search"
     class="diff-review-toolbar-filter"
-    aria-label="Filter files by path"
+    label="Filter files by path"
+    labelVisible={false}
     placeholder="Filter files"
     value={filterQuery}
     oninput={(event) => onfilterchange(event.currentTarget.value)}
   />
 
-  <label class="diff-review-toolbar-scope">
-    <span class="cinder-sr-only">Export scope</span>
-    <select bind:value={scope}>
-      <option value="all">All comments</option>
-      <option value="unresolved">Unresolved only</option>
-    </select>
-  </label>
+  <Select
+    id={scopeId}
+    class="diff-review-toolbar-scope"
+    label="Export scope"
+    labelVisible={false}
+    options={scopeOptions}
+    bind:value={scope}
+  />
 
   {#if gate.blocked}
     <p class="diff-review-toolbar-gate" role="status">
       {gate.pendingCount} unsaved draft{gate.pendingCount === 1 ? '' : 's'} must be saved or discarded
       before export.
-      <button type="button" onclick={onopendrafts}>Review drafts</button>
+      <Button variant="secondary" size="sm" onclick={onopendrafts}>Review drafts</Button>
     </p>
   {:else}
-    <button type="button" onclick={copyReview}>Copy review</button>
-    <button type="button" onclick={() => download('markdown')}>Download Markdown</button>
-    <button type="button" onclick={() => download('json')}>Download JSON</button>
+    <Button variant="secondary" size="sm" onclick={copyReview}>Copy review</Button>
+    <Button variant="secondary" size="sm" onclick={() => download('markdown')}>
+      Download Markdown
+    </Button>
+    <Button variant="secondary" size="sm" onclick={() => download('json')}>Download JSON</Button>
   {/if}
 
   <div class="cinder-sr-only" role="status" aria-live="polite" aria-atomic="true">

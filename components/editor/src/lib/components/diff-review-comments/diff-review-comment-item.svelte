@@ -24,7 +24,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { ConfirmDialog } from '@lostgradient/cinder';
+  import { Button, ConfirmDialog, Textarea } from '@lostgradient/cinder';
 
   import { formatDiffReviewCommentLocation } from './diff-review-comment-location.ts';
 
@@ -39,6 +39,8 @@
     onnavigate,
   }: DiffReviewCommentItemProps = $props();
 
+  const instanceId = $props.id();
+  const editTextareaId = `diff-review-comment-edit-${instanceId}`;
   let isEditing = $state(false);
   // Intentionally a one-time snapshot at mount: `startEdit` re-seeds it from
   // the live `comment.body` on every edit, so it never drifts stale.
@@ -113,7 +115,9 @@
         >Outdated</span
       >
     {/if}
-    <button type="button" class="diff-review-comment-item-goto" onclick={goTo}>Go to</button>
+    <Button variant="ghost" size="xs" class="diff-review-comment-item-goto" onclick={goTo}
+      >Go to</Button
+    >
   </div>
 
   {#if status !== 'current'}
@@ -127,28 +131,39 @@
   {/if}
 
   {#if isEditing}
-    <textarea
+    <Textarea
+      id={editTextareaId}
       class="diff-review-comment-item-textarea"
       aria-label="Edit comment"
-      bind:value={draftBody}></textarea>
+      bind:value={draftBody}
+    />
     <div class="diff-review-comment-item-actions">
-      <button type="button" onclick={saveEdit} disabled={draftBody.trim().length === 0}>Save</button
+      <Button
+        variant="primary"
+        size="xs"
+        onclick={saveEdit}
+        disabled={draftBody.trim().length === 0}>Save</Button
       >
-      <button type="button" onclick={cancelEdit}>Cancel</button>
+      <Button variant="ghost" size="xs" onclick={cancelEdit}>Cancel</Button>
     </div>
   {:else}
     <p class="diff-review-comment-item-body">{comment.body}</p>
     {#if !readonly}
       <div class="diff-review-comment-item-actions">
-        <button type="button" onclick={startEdit}>Edit</button>
+        <Button variant="secondary" size="xs" onclick={startEdit}>Edit</Button>
         {#if comment.resolved}
-          <button type="button" onclick={() => onreopen(comment.id)}>Reopen</button>
+          <Button variant="secondary" size="xs" onclick={() => onreopen(comment.id)}>Reopen</Button>
         {:else}
-          <button type="button" onclick={() => onresolve(comment.id)}>Resolve</button>
+          <Button variant="secondary" size="xs" onclick={() => onresolve(comment.id)}
+            >Resolve</Button
+          >
         {/if}
-        <button type="button" class="diff-review-comment-item-delete" onclick={requestDelete}>
-          Delete
-        </button>
+        <Button
+          variant="soft-danger"
+          size="xs"
+          class="diff-review-comment-item-delete"
+          onclick={requestDelete}>Delete</Button
+        >
       </div>
     {/if}
   {/if}

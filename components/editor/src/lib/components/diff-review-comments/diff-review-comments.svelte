@@ -8,6 +8,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
+  import { Button, Textarea } from '@lostgradient/cinder';
+
   import { classifyDiffReviewAnchorStatus } from '../diff-review/diff-review-anchor-status.ts';
   import { dispatchDiffReviewAction } from '../../utilities/diff-review-dispatch.ts';
   import DiffReviewCommentItem from './diff-review-comment-item.svelte';
@@ -91,16 +93,22 @@
   {...rest}
 >
   <div class="diff-review-comments-filter" role="group" aria-label="Comment filter">
-    <button type="button" aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>
+    <Button
+      variant={filter === 'all' ? 'soft' : 'ghost'}
+      size="sm"
+      aria-pressed={filter === 'all'}
+      onclick={() => (filter = 'all')}
+    >
       All comments
-    </button>
-    <button
-      type="button"
+    </Button>
+    <Button
+      variant={filter === 'unresolved' ? 'soft' : 'ghost'}
+      size="sm"
       aria-pressed={filter === 'unresolved'}
       onclick={() => (filter = 'unresolved')}
     >
       Unresolved only
-    </button>
+    </Button>
   </div>
 
   {#if visibleComments.length === 0}
@@ -125,11 +133,12 @@
   {/if}
 
   <div class="diff-review-comments-note">
-    <label for={reviewNoteId}>Review note</label>
-    <textarea
+    <Textarea
       id={reviewNoteId}
+      label="Review note"
       value={reviewState.reviewNote}
       disabled={readonly}
-      onchange={(event) => setReviewNote(event.currentTarget.value)}></textarea>
+      onchange={(event) => setReviewNote(event.currentTarget.value)}
+    />
   </div>
 </section>

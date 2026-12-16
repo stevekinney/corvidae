@@ -5,6 +5,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
+  import { Button } from '@lostgradient/cinder';
+
   import type {
     DiffReviewAnchor,
     DiffReviewComment,
@@ -345,9 +347,9 @@
 
     <main class="diff-review-diff" aria-label="Diff">
       {#if !readonly}
-        <button type="button" onclick={addFileComment} disabled={rendererFailed}>
+        <Button variant="secondary" size="sm" onclick={addFileComment} disabled={rendererFailed}>
           Add file comment
-        </button>
+        </Button>
       {/if}
       {#if navigationUnavailable}
         <p class="diff-review-navigation-unavailable" role="status">
@@ -396,14 +398,17 @@
             bind:this={composerTextareaElement}
             oninput={(event) => updateComposerBody(event.currentTarget.value)}></textarea>
           <div class="diff-review-composer-actions">
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onclick={saveComposer}
               disabled={readonly || activeDraft.body.trim().length === 0}
             >
               Save
-            </button>
-            <button type="button" onclick={closeComposer}>{readonly ? 'Close' : 'Cancel'}</button>
+            </Button>
+            <Button variant="ghost" size="sm" onclick={closeComposer}>
+              {readonly ? 'Close' : 'Cancel'}
+            </Button>
           </div>
         </div>
       {/if}
