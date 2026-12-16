@@ -18,6 +18,7 @@
   "dependencies": {
     "@lostgradient/chat": "workspace:*",
     "@lostgradient/cinder": "workspace:*",
+    "@lostgradient/component-tooling": "workspace:*",
     "@lostgradient/editor": "workspace:*",
     "@lostgradient/environmentalist": "catalog:",
     "@lostgradient/markdown": "workspace:*",
@@ -42,7 +43,6 @@
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "svelte-check": "catalog:",
-    "typescript": "catalog:",
-    "@lostgradient/component-tooling": "workspace:*"
+    "typescript": "catalog:"
   }
 }

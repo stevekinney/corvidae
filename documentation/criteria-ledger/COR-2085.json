@@ -1,0 +1,29 @@
+{
+  "issue": "COR-2085",
+  "branch": "cor-2085",
+  "checkedAt": "3272c1b5e6a621613b432760e9bb0939076ea1b3",
+  "briefVersion": "283de57b3fe2",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "component-families.test.ts and family-discovery.test.ts: one core and one family component resolved once each with sourceDirectory, examples and styles; duplicate id throws. Playground, design-system build and prepare-manifest read the same enumeration."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "family-discovery.test.ts and source-fingerprint.test.ts add only a workspace dependency and symlink to a tmp core; family appears with correct source link and fingerprint coverage"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-main",
+      "evidence": "dropped by owner decision 2026-12-15"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "bunx turbo run build --filter=@lostgradient/playground exit 0"
+    }
+  ]
+}
