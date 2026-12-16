@@ -276,7 +276,10 @@
   <div class="cinder-approval-card__context">
     {#if context !== undefined}{@render context()}{/if}
     {#if (isPending || isUnavailable) && (sourceText !== undefined || requestedText !== undefined)}
-      <p class="cinder-approval-card__asker">
+      <p
+        class="cinder-approval-card__asker"
+        data-cinder-after-context={context !== undefined || undefined}
+      >
         {#if sourceText !== undefined}<span class="cinder-approval-card__asker-source"
             >{sourceText}</span
           >{/if}
