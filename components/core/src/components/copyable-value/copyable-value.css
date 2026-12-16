@@ -63,9 +63,22 @@
     margin-inline-start: var(--cinder-space-1-5);
   }
 
-  /* One step more specific than CopyButton's inline face, which loads later and would otherwise
+  /* The icon-only copy face is wrapped in a Tooltip, so the button is never a direct child of the
+   * control: the wrapper sits between them. These rules therefore select the button by descendant,
+   * and the wrapper is stretched to the control so the button fills the whole target. A child
+   * combinator here matched nothing (Loupe audit round three: the 16px glyph, the missing hover
+   * tint and the grey "copied" check all came from rules that never applied).
+   *
+   * One step more specific than CopyButton's inline face, which loads later and would otherwise
    * hold the icon at its own one-em box against the start of this target. */
-  .cinder-copyable-value__control > .cinder-copy-button[data-cinder-appearance='inline'] {
+  .cinder-copyable-value__control > .cinder-tooltip-wrapper {
+    flex: 1 1 auto;
+    align-self: stretch;
+  }
+
+  .cinder-copyable-value__control .cinder-copy-button[data-cinder-appearance='inline'] {
+    flex: 1 1 auto;
+    align-self: stretch;
     inline-size: 100%;
     block-size: 100%;
     min-inline-size: 100%;
@@ -76,21 +89,24 @@
   }
 
   /* The inline copy face answers the pointer (hover tint, a deeper press) and confirms a copy in the
-   * success colour, which a quiet glyph swap alone did not do. */
-  .cinder-copyable-value__control > .cinder-copy-button[data-cinder-appearance='inline']:active {
+   * success colour, which a quiet glyph swap alone did not do. The colour rules leave a copied
+   * button alone, so the confirmation stays green while the pointer is still over it. */
+  .cinder-copyable-value__control
+    .cinder-copy-button[data-cinder-appearance='inline']:active:not([data-cinder-copied]) {
     background: var(--cinder-surface-pressed);
     color: var(--cinder-text-default);
   }
 
   @media (hover: hover) {
-    .cinder-copyable-value__control > .cinder-copy-button[data-cinder-appearance='inline']:hover {
+    .cinder-copyable-value__control
+      .cinder-copy-button[data-cinder-appearance='inline']:hover:not([data-cinder-copied]) {
       background: var(--cinder-surface-hover);
       color: var(--cinder-text-default);
     }
   }
 
   .cinder-copyable-value__control
-    > .cinder-copy-button[data-cinder-appearance='inline'][data-cinder-copied] {
+    .cinder-copy-button[data-cinder-appearance='inline'][data-cinder-copied] {
     color: var(--cinder-status-success-text);
   }
 
