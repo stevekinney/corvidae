@@ -14,7 +14,8 @@
 
   .cinder-load-more__summary {
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-xs);
+    /* The count is information the person reads, not a caption: body-small, not extra-small. */
+    font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);
     text-align: center;
     text-wrap: balance;
