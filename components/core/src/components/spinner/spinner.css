@@ -8,7 +8,12 @@
     display: inline-block;
     width: var(--cinder-spinner-size, 1.5rem);
     height: var(--cinder-spinner-size, 1.5rem);
-    border: 2px solid var(--cinder-spinner-track, var(--cinder-border-contrast));
+    /* The track is the indicator's own colour at under a third of its strength, so the arc reads against
+     * it on any surface, in either theme, inside a filled button or beside a line of text. The
+     * neutral border token the track once used was nearly the indicator's colour, and a still
+     * frame looked like an empty radio button. */
+    border: 2px solid
+      var(--cinder-spinner-track, color-mix(in oklch, currentColor 30%, transparent));
     border-top-color: var(--cinder-spinner-indicator, currentColor);
     border-radius: 50%;
     vertical-align: -0.125em;
@@ -36,7 +41,7 @@
   }
 
   .cinder-spinner__arc-track {
-    stroke: var(--cinder-spinner-track, var(--cinder-border-contrast));
+    stroke: var(--cinder-spinner-track, color-mix(in oklch, currentColor 30%, transparent));
   }
 
   .cinder-spinner__arc-indicator {
