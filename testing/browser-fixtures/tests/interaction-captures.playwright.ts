@@ -1,7 +1,6 @@
 import { captureScreenshot, loadManifest, VIEWPORTS } from '@lostgradient/testing';
-import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
-import { captureFontOptions } from '../environment-configuration.ts';
 import { interactionCaptures } from '../src/capture-inventory.ts';
+import { expect, test } from './capture-font-test.ts';
 import {
   expectVerticalPlacementGeometry,
   openOverlayFixture,
@@ -12,7 +11,6 @@ import {
 // bold-capable font (COR-3172). A browser launch option applies to a whole file, so the tests that
 // capture one live here, apart from the behavioral specs whose geometry is measured against the stock
 // font (COR-3198).
-test.use(captureFontOptions());
 
 const desktop = VIEWPORTS.find((viewport) => viewport.name === 'desktop');
 const megaMenuEntry = loadManifest().find((entry) => entry.slug === 'mega-menu');

@@ -1,4 +1,5 @@
 import { environmentalist } from '@lostgradient/environmentalist';
+import type { LaunchOptions } from '@playwright/test';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
@@ -89,15 +90,24 @@ export function chromiumLaunchEnvironment(fontconfigFile: string): Record<string
 const FONTCONFIG_FILE = resolve(import.meta.dirname, 'fontconfig', 'fonts.conf');
 
 /**
- * The Playwright options that give a screenshot test the bold-capable font (COR-3172, COR-3198),
- * for `test.use` around the tests that capture one. Only the visual renderer (`CINDER_VISUAL_DIFF=capture`)
- * asks for it, and only those tests get it: a worker option launches its own browser, so the
- * behavioral specs sharing the run keep the stock font their geometry is measured against.
+ * The launch options that give a screenshot test the bold-capable font (COR-3172, COR-3198): the
+ * configured ones, unchanged, plus `FONTCONFIG_FILE` in the environment. Only the visual renderer
+ * (`CINDER_VISUAL_DIFF=capture`) asks for it. A file-level `test.use({ launchOptions })` would replace
+ * the configured options, and with them the rasterizer argument the capture configuration injects,
+ * so the screenshot specs extend the configured value instead (`tests/capture-font-test.ts`).
  */
-export function captureFontOptions(): { launchOptions?: { env: Record<string, string> } } {
-  return environmentConfiguration().cinderVisualDiff === 'capture'
-    ? { launchOptions: { env: chromiumLaunchEnvironment(FONTCONFIG_FILE) } }
-    : {};
+export function withCaptureFont(launchOptions: LaunchOptions): LaunchOptions {
+  if (environmentConfiguration().cinderVisualDiff !== 'capture') return launchOptions;
+  const configured = launchOptions.env;
+  return {
+    ...launchOptions,
+    env:
+      configured === undefined
+        ? chromiumLaunchEnvironment(FONTCONFIG_FILE)
+        : process.platform === 'linux'
+          ? { ...configured, FONTCONFIG_FILE }
+          : configured,
+  };
 }
 
 /** Resolve browser fixture process configuration at the point of use. */

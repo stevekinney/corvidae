@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { captureFontOptions } from './environment-configuration.ts';
+import { withCaptureFont } from './environment-configuration.ts';
 import { interactionCaptures } from './src/capture-inventory.ts';
 
 const originalVisualDiff = process.env['CINDER_VISUAL_DIFF'];
@@ -14,22 +14,32 @@ afterEach(() => {
 });
 
 describe('the bold-capable font reaches only the screenshot tests (COR-3198)', () => {
-  it('asks for no launch option outside the visual renderer', () => {
+  const configured = { args: ['--disable-skia-runtime-opts'], env: { KEEP: '1' } };
+
+  it('leaves the configured launch options alone outside the visual renderer', () => {
     delete process.env['CINDER_VISUAL_DIFF'];
-    expect(captureFontOptions()).toEqual({});
+    expect(withCaptureFont(configured)).toBe(configured);
   });
 
-  it('points Chromium at the checked-in fontconfig while capturing on Linux', () => {
+  it('adds the checked-in fontconfig to the configured options on Linux, keeping every argument and variable', () => {
     process.env['CINDER_VISUAL_DIFF'] = 'capture';
     Object.defineProperty(process, 'platform', { value: 'linux' });
-    const env = captureFontOptions().launchOptions?.env;
-    expect(env?.['FONTCONFIG_FILE']).toEndWith('/testing/browser-fixtures/fontconfig/fonts.conf');
+    const merged = withCaptureFont(configured);
+    expect(merged.args).toEqual(['--disable-skia-runtime-opts']);
+    expect(merged.env?.['KEEP']).toBe('1');
+    expect(merged.env?.['FONTCONFIG_FILE']).toEndWith(
+      '/testing/browser-fixtures/fontconfig/fonts.conf',
+    );
+    const inherited = withCaptureFont({ args: ['--x'] });
+    expect(inherited.args).toEqual(['--x']);
+    expect(inherited.env?.['FONTCONFIG_FILE']).toEndWith('fonts.conf');
   });
 
-  it('leaves the launch environment alone while capturing on macOS, which ignores fontconfig', () => {
+  it('adds no fontconfig on macOS, which ignores it', () => {
     process.env['CINDER_VISUAL_DIFF'] = 'capture';
     Object.defineProperty(process, 'platform', { value: 'darwin' });
-    expect(captureFontOptions().launchOptions?.env['FONTCONFIG_FILE']).toBeUndefined();
+    expect(withCaptureFont(configured).env?.['FONTCONFIG_FILE']).toBeUndefined();
+    expect(withCaptureFont(configured).args).toEqual(['--disable-skia-runtime-opts']);
   });
 
   it('is requested by every file that captures a screenshot and by no behavioral spec', () => {
@@ -39,8 +49,8 @@ describe('the bold-capable font reaches only the screenshot tests (COR-3198)', (
       ...Object.values(interactionCaptures).map(({ spec }) => spec),
     ]);
     for (const name of captureFiles)
-      expect(source(name)).toContain('test.use(captureFontOptions())');
+      expect(source(name)).toContain("from './capture-font-test.ts'");
     for (const name of ['mega-menu.playwright.ts', 'overlay-positioning.playwright.ts'])
-      expect(source(name)).not.toContain('captureFontOptions');
+      expect(source(name)).not.toContain('capture-font-test');
   });
 });
