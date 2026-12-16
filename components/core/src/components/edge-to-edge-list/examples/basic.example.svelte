@@ -1,26 +1,28 @@
 <script lang="ts" module>
   export const title = 'Edge-to-edge list';
   export const description =
-    'Run a list to the screen edges on a phone inside a page with its own gutter. Below 640px its hairlines reach both sides of the screen while the row text stays on the page edge.';
+    'Run a list to the screen edges on a phone inside a page with its own gutter. The frame stands in for the page: its padding is the gutter, below 640px the hairlines reach the frame edge, and the row text stays on the page edge.';
 </script>
 
 <script lang="ts">
   import { DataList, EdgeToEdgeList, StackedListItem } from '@lostgradient/cinder';
 
-  const runs = [
-    { id: 'run-12', name: 'Nightly digest', status: 'Succeeded' },
-    { id: 'run-11', name: 'Weekly export', status: 'Succeeded' },
-    { id: 'run-10', name: 'Backfill', status: 'Failed' },
+  const members = [
+    { id: 'alice', name: 'Alice Chen', role: 'Engineer', status: 'Active' },
+    { id: 'bob', name: 'Bob Osei', role: 'Designer', status: 'Active' },
+    { id: 'carol', name: 'Carol Mwangi', role: 'Product', status: 'Invited' },
   ];
 </script>
 
-<div style="padding-inline: var(--cinder-pad-page);">
+<div
+  style="padding-inline: var(--cinder-pad-page); border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-lg); overflow: hidden;"
+>
   <EdgeToEdgeList gutter="var(--cinder-pad-page)">
-    <DataList items={runs} key={(run) => run.id}>
-      {#snippet children(run)}
+    <DataList items={members} key={(member) => member.id}>
+      {#snippet children(member)}
         <StackedListItem>
-          {#snippet title()}{run.name}{/snippet}
-          {#snippet meta()}{run.status}{/snippet}
+          {#snippet title()}{member.name}{/snippet}
+          {#snippet meta()}{member.role}, {member.status}{/snippet}
         </StackedListItem>
       {/snippet}
     </DataList>

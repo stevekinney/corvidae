@@ -251,6 +251,17 @@ describe('Footer', () => {
     groupsOnly.unmount();
   });
 
+  test('the legal row aligns on text baselines, and stacked links reach the touch target', async () => {
+    const css = await Bun.file(new URL('./footer.css', import.meta.url)).text();
+    const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...withoutComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const legal = rules.find((rule) => rule[1]?.trim() === '.cinder-footer__legal')?.[2] ?? '';
+    expect(legal).toContain('align-items: baseline');
+    expect(withoutComments).toMatch(
+      /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-footer__list \.cinder-footer__link\s*\{[^}]*min-block-size: var\(--cinder-touch-target-min\)/,
+    );
+  });
+
   describe('marketing additions', () => {
     const { createRawSnippet } = svelte;
     const markup = (html: string) => createRawSnippet(() => ({ render: () => html }));

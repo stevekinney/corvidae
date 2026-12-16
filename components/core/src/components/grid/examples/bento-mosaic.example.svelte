@@ -18,7 +18,7 @@
   <Grid.Item span={2} rowSpan={2}>
     <Card>Realtime analytics</Card>
   </Grid.Item>
-  <Grid.Item span={2}>
+  <Grid.Item>
     <Card>Workflow automation</Card>
   </Grid.Item>
   <Grid.Item rowSpan={2}>
@@ -27,7 +27,7 @@
   <Grid.Item>
     <Card>Usage insights</Card>
   </Grid.Item>
-  <Grid.Item>
+  <Grid.Item span={4}>
     <Card>Team collaboration</Card>
   </Grid.Item>
 </Grid>

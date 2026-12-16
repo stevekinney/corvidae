@@ -163,6 +163,26 @@ describe('Card CSS contract', () => {
     expect(css).not.toContain('data-cinder-elevation');
   });
 
+  test('a card fills its grid cell and keeps its footer at the bottom', async () => {
+    const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
+    const card = css.match(/\.cinder-card\s*\{[^}]*\}/)?.[0] ?? '';
+    const body = css.match(/\.cinder-card__body\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(card).toContain('block-size: 100%');
+    expect(card).toContain('display: flex');
+    expect(card).toContain('flex-direction: column');
+    expect(body).toContain('flex: 1 1 auto');
+  });
+
+  test('the title is never smaller than the body text, and the bleed has a fallback', async () => {
+    const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
+    const title = css.match(/\.cinder-card__title\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(title).toContain('font-size: var(--cinder-text-base)');
+    expect(css).not.toMatch(/var\(--cinder-card-mobile-bleed\)/);
+    expect(css).toContain(
+      "[data-cinder-tone='danger'] > .cinder-card__header .cinder-card__description",
+    );
+  });
+
   test('the header divider is opt-in', async () => {
     const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
     const header = css.match(/\.cinder-card__header\s*\{[^}]*\}/)?.[0] ?? '';

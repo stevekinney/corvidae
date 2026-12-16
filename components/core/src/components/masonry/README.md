@@ -24,8 +24,9 @@ Masonry renders a pure CSS waterfall layout with balanced variable-height column
 | --- | --- | --- | --- | --- |
 | `as` | `"article"` \| `"aside"` \| `"div"` \| `"footer"` \| `"header"` \| `"main"` \| `"nav"` \| `"section"` \| `"ul"` \| `"ol"` | no | `"div"` | Rendered HTML tag. Constrained to layout-safe container elements; void elements such as `img`, `input`, `br`, and `hr` are excluded. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-masonry`. |
-| `columns` | `string` | no | — | CSS column count value. |
+| `columns` | `string` | no | `"3"` | The most columns there will be. The count falls on a narrow container so no column is narrower than `minColumnWidth`. |
 | `gap` | `string` | no | — | Gap between columns and between direct children. |
+| `minColumnWidth` | `string` | no | `"16rem"` | The narrowest a column may be, as a CSS length. A container too narrow for `columns` of this width gets fewer columns, so text never wraps a word to a line. |
 | `children` | `(opaque)` | yes | — | Masonry contents. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

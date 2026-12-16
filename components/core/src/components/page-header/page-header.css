@@ -15,7 +15,7 @@
   /* The rule under the header is opt-in (`divider`); space and the page's own rhythm separate it
      from the content by default (COR-2311). */
   .cinder-page-header[data-cinder-divider='true'] {
-    border-bottom: 1px solid var(--cinder-border);
+    border-bottom: var(--cinder-border-width) solid var(--cinder-border);
   }
 
   /* Flush by default (COR-2448): the header draws no padding beside or around its row, so its title
@@ -29,7 +29,8 @@
   }
 
   .cinder-page-header__breadcrumbs {
-    padding: var(--cinder-space-3) 0 0;
+    /* The trail sits one step above the title, never flush on it. */
+    padding: var(--cinder-space-3) 0 var(--cinder-space-2);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-tight);
@@ -77,6 +78,18 @@
     line-clamp: 2;
     overflow: hidden;
     overflow-wrap: anywhere;
+  }
+
+  /* The full title is in a tooltip, which a touch screen cannot open, so there the title wraps in
+     full instead of ending in an ellipsis. `titleLines={1}` is a deliberate one-line header and
+     keeps its ellipsis. */
+  @media (hover: none) {
+    .cinder-page-header:not([data-cinder-title-lines='1']) .cinder-page-header__title {
+      display: block;
+      -webkit-line-clamp: none;
+      line-clamp: none;
+      overflow: visible;
+    }
   }
 
   /* The default heading uses the compact size in a short measure. Both title sizes are rem
@@ -684,6 +697,13 @@
   .cinder-page-header__art :where(svg) {
     inline-size: 100%;
     block-size: 100%;
+  }
+
+  /* On a narrow header the glyph would sit under the copy, so it steps out of the way. */
+  @container cinder-page-header (width < 32rem) {
+    .cinder-page-header__art {
+      display: none;
+    }
   }
 
   @media (prefers-contrast: more), (forced-colors: active) {

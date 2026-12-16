@@ -32,8 +32,8 @@
     {/snippet}
   </DockedActionBar>
   <div>
-    <Button variant="ghost" onclick={() => (off = !off)}
-      >{off ? 'Reconnect' : 'Drop the stream'}</Button
+    <Button variant="secondary" onclick={() => (off = !off)}
+      >{off ? 'Restore the stream' : 'Drop the stream'}</Button
     >
   </div>
 </div>

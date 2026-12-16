@@ -106,24 +106,37 @@
     return value === true || (typeof value === 'string' && value !== '');
   }
 
-  /** The groups a tier has something in, each with only the features it includes. */
-  function includedGroups(tierId: string) {
-    return renderableGroups
-      .map((group) => ({
-        id: group.id,
-        label: group.label,
-        features: group.features
-          .map((feature) => ({ feature, value: valueFor(feature, tierId) }))
-          .filter(({ value }) => isIncluded(value)),
-      }))
-      .filter((group) => group.features.length > 0);
+  /**
+   * Every group with every feature in it, included or not, so the plans stay comparable in the
+   * stacked layout: a reader sees what a plan lacks without opening another card.
+   */
+  function stackedGroups(tierId: string) {
+    return renderableGroups.map((group) => ({
+      id: group.id,
+      label: group.label,
+      features: group.features.map((feature) => ({ feature, value: valueFor(feature, tierId) })),
+    }));
   }
+
+  // Whether any plan is featured, so every table header reserves the badge row.
+  const hasFeatured = $derived(renderableTiers.some((tier) => tier.featured));
 </script>
 
 {#snippet featuredBadge(tier: PricingComparisonTier)}
   {#if tier.featured}
     <Badge variant="accent" size="sm" class="cinder-pricing-comparison__featured-badge"
       >{featuredLabel}</Badge
+    >
+  {/if}
+{/snippet}
+
+{#snippet headerBadge(tier: PricingComparisonTier)}
+  {#if tier.featured}
+    {@render featuredBadge(tier)}
+  {:else if hasFeatured}
+    <!-- An invisible copy of the badge, so every plan's name, price and button share a baseline. -->
+    <span aria-hidden="true" class="cinder-pricing-comparison__badge-spacer"
+      ><Badge variant="accent" size="sm">&nbsp;</Badge></span
     >
   {/if}
 {/snippet}
@@ -162,7 +175,7 @@
           {#each renderableTiers as tier (tier.id)}
             <th scope="col" data-cinder-featured={tier.featured ? '' : undefined}>
               <span class="cinder-pricing-comparison__header">
-                {@render featuredBadge(tier)}
+                {@render headerBadge(tier)}
                 <span class="cinder-pricing-comparison__name">{tier.name}</span>
                 {@render tierPrice(tier)}
                 {#if tier.description}
@@ -232,19 +245,32 @@
             {/if}
             {@render tierAction(tier)}
           </div>
-          {#each includedGroups(tier.id) as group (group.id)}
+          {#each stackedGroups(tier.id) as group (group.id)}
             {@const groupId = `${headingId}-${group.id}`}
             <div role="group" aria-labelledby={groupId} class="cinder-pricing-comparison__group">
               <p id={groupId} class="cinder-pricing-comparison__group-label">{group.label}</p>
               <ul class="cinder-pricing-comparison__included">
                 {#each group.features as { feature, value } (feature.id)}
                   <li>
-                    <span aria-hidden="true" class="cinder-pricing-comparison__mark"><Check /></span
-                    ><span
-                      >{feature.label}{#if typeof value === 'string'}: <span
-                          class="cinder-pricing-comparison__value">{value}</span
-                        >{/if}</span
-                    >
+                    {#if isIncluded(value) && typeof value === 'string'}
+                      <span
+                        >{feature.label}:
+                        <span class="cinder-pricing-comparison__value">{value}</span></span
+                      >
+                    {:else if value === true}
+                      <span aria-hidden="true" class="cinder-pricing-comparison__mark"
+                        ><Check /></span
+                      ><span>{feature.label}<VisuallyHidden>: {includedLabel}</VisuallyHidden></span
+                      >
+                    {:else}
+                      <span
+                        aria-hidden="true"
+                        class="cinder-pricing-comparison__mark"
+                        data-cinder-excluded=""><Minus /></span
+                      ><span class="cinder-pricing-comparison__not-included"
+                        >{feature.label}<VisuallyHidden>: {notIncludedLabel}</VisuallyHidden></span
+                      >
+                    {/if}
                   </li>
                 {/each}
               </ul>

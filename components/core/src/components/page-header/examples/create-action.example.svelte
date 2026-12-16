@@ -64,7 +64,7 @@
     {/snippet}
   </PageHeader>
 
-  <div>
+  <div style="display: grid; gap: var(--cinder-space-6);">
     <PageHeader
       headingLevel={2}
       title="Memory"
@@ -83,8 +83,10 @@
         <Button variant="primary">New workflow</Button>
       {/snippet}
     </PageHeader>
-    <Button variant="ghost" onclick={() => (failed = !failed)}>
-      {failed ? 'Clear the error' : 'Show a full-page error'}
-    </Button>
+    <div>
+      <Button variant="secondary" onclick={() => (failed = !failed)}>
+        {failed ? 'Clear the error' : 'Show a full-page error'}
+      </Button>
+    </div>
   </div>
 </div>

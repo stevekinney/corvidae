@@ -33,7 +33,8 @@ describe('Card interaction and props', () => {
     expect(root?.getAttribute('href')).toBe('/details');
     expect(root?.getAttribute('role')).toBeNull();
     const css = readFileSync(new URL('./card.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.cinder-card\[data-cinder-interactive\]\s*\{[^}]*display:\s*block/s);
+    // A link card is an inline anchor by default; the base rule makes every card a block-level box.
+    expect(css).toMatch(/\.cinder-card\s*\{[^}]*display:\s*flex/s);
     expect(css).toMatch(/\.cinder-card\[data-cinder-interactive\]\s*\{[^}]*text-align:\s*start/s);
     expect(root?.getAttribute('data-cinder-interactive')).toBe('');
     expect(root?.getAttribute('data-cinder-edge')).toBe('shadow');

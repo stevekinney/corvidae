@@ -107,6 +107,16 @@
     overflow-wrap: anywhere;
   }
 
+  /* On a touch screen a link's row reaches 44px, so a stacked column of links is tappable. The link
+     grows its box rather than the list's gap, so the visual rhythm of a pointer layout is kept. */
+  @media (any-pointer: coarse) {
+    .cinder-footer__list .cinder-footer__link {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--cinder-touch-target-min);
+    }
+  }
+
   @media (hover: hover) {
     .cinder-footer__link:hover {
       color: var(--cinder-text-default);
@@ -133,10 +143,15 @@
     display: flex;
     gap: var(--cinder-space-4);
     justify-content: space-between;
-    align-items: center;
+    /* The copyright and the links share a text baseline; the icon row centres on them. */
+    align-items: baseline;
     flex-wrap: wrap;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-footer__legal > .cinder-footer__social {
+    align-self: center;
   }
 
   /*
@@ -189,6 +204,9 @@
     list-style: none;
     margin: 0;
     margin-inline-start: auto;
+    /* The icon sits centred in a square hit area, so the last glyph ends short of the content's edge;
+       pulling the row out by that gap lines the glyph up with the rule and the links above. */
+    margin-inline-end: calc(var(--cinder-space-2-5) * -1);
     padding: 0;
     display: flex;
     flex-wrap: wrap;
@@ -244,7 +262,7 @@
 
   .cinder-footer__centered .cinder-footer__social {
     justify-content: center;
-    margin-inline-start: 0;
+    margin-inline: 0;
   }
 
   .cinder-footer__center-links {

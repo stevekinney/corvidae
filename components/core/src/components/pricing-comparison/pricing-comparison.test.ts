@@ -198,19 +198,42 @@ describe('PricingComparison stacked layout', () => {
     }
   });
 
-  test('lists only the included features, with string values, and drops empty groups', () => {
+  test('lists every feature in every plan, marking absent ones, and drops empty groups', () => {
     const { container } = render(PricingComparison, PROPS);
     const [starter, team, business] = [
       ...container.querySelectorAll('.cinder-pricing-comparison__stacked > section'),
     ];
     const items = (section: Element | undefined) =>
       [...(section?.querySelectorAll('li') ?? [])].map((item) => item.textContent?.trim());
-    expect(items(starter)).toEqual(['Projects: 3']);
-    expect(starter?.querySelectorAll('[role="group"]')).toHaveLength(1);
-    expect(items(team)).toEqual(['Projects: Unlimited', 'Previews']);
-    expect(team?.querySelectorAll('[role="group"]')).toHaveLength(1);
-    expect(items(business)).toEqual(['Projects: Unlimited', 'Single sign-on']);
-    expect(business?.querySelectorAll('[role="group"]')).toHaveLength(2);
+    const everyFeature = (section: Element | undefined) => items(section).length;
+    expect(everyFeature(starter)).toBe(everyFeature(team));
+    expect(everyFeature(team)).toBe(everyFeature(business));
+    expect(items(starter)).toContain('Projects: 3');
+    expect(items(starter)).toContain('Previews: Not included');
+    expect(items(team)).toContain('Previews: Included');
+    expect(items(team)).toContain('Single sign-on: Not included');
+    expect(items(business)).toContain('Single sign-on: Included');
+    // A quantity is text, not a tick; an absent feature carries the minus mark.
+    const projects = [...(starter?.querySelectorAll('li') ?? [])].find((item) =>
+      item.textContent?.includes('Projects'),
+    );
+    expect(projects?.querySelector('.cinder-pricing-comparison__mark')).toBeNull();
+    expect(
+      starter?.querySelectorAll('.cinder-pricing-comparison__mark[data-cinder-excluded]').length,
+    ).toBeGreaterThan(0);
+    expect(starter?.querySelectorAll('[role="group"]')).toHaveLength(2);
+  });
+
+  test('reserves the badge row in every table header when a plan is featured', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const headers = container.querySelectorAll('thead .cinder-pricing-comparison__header');
+    expect(headers).toHaveLength(3);
+    for (const header of headers) {
+      expect(header.querySelectorAll('.cinder-badge')).toHaveLength(1);
+    }
+    expect(
+      container.querySelectorAll('thead .cinder-pricing-comparison__badge-spacer'),
+    ).toHaveLength(2);
   });
 
   test('has the call to action and the featured badge in the featured section', () => {

@@ -18,6 +18,26 @@ function navigation() {
   }));
 }
 
+describe('Sidebar rail rows without an icon', () => {
+  test('keep a small centred label instead of folding to an empty pill', () => {
+    const rule = sidebarCss.match(
+      /\.cinder-sidebar\[data-cinder-collapsed\]:not\(\[data-cinder-rail-labels\]\)\s*:is\(\.cinder-side-navigation, \.cinder-sidebar__footer\)\s*:is\(a, button\)\.cinder-navigation-item:not\(\[data-cinder-has-icon\]\):not\(:has\(> svg, > img\)\)\s*\{([^}]*)\}/,
+    )?.[1];
+    expect(rule).toBeDefined();
+    expect(rule).toContain('font-size: 0.6875rem');
+    expect(rule).toContain('overflow-wrap: anywhere');
+    expect(rule).not.toContain('font-size: 0;');
+  });
+
+  test('the folded group trigger centres its icon and clips enlarged text to the rail', () => {
+    const rule = sidebarCss.match(
+      /\.cinder-sidebar\[data-cinder-collapsed\] \.cinder-side-navigation-group__trigger \{([^}]*)\}/,
+    )?.[1];
+    expect(rule).toContain('align-items: center');
+    expect(rule).toContain('overflow: clip');
+  });
+});
+
 describe('Sidebar railLabels (COR-2315)', () => {
   test('marks the aside only when it is asked to draw the labelled rail', () => {
     const plain = render(Sidebar, { props: { navigation: navigation() } });

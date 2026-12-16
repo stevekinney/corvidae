@@ -146,7 +146,11 @@ export type CardProps = SharedHtmlAttributes &
     footerTone?: CardTone;
     /** Header surface treatment. `muted` renders a grey/inset header region, for a card whose title row reads as a band over its rows. */
     headerTone?: CardTone;
-    /** Remove side borders/radius and bleed to the viewport edge on narrow screens. */
+    /**
+     * Remove side borders/radius and bleed to the viewport edge on narrow screens. The card grows
+     * by `--cinder-card-mobile-bleed` (one space-4 step by default) on each side, so the page's own
+     * side padding must be at least that wide or the page scrolls sideways.
+     */
     edgeToEdgeOnMobile?: boolean;
     /** Body padding. `none` leaves header and footer padding intact while making body content flush with the card edges. */
     padding?: CardPadding;

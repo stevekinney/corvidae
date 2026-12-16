@@ -299,6 +299,18 @@ describe('PageHeader', () => {
     expect(primary?.classList.contains('button-size-extra-small')).toBe(true);
   });
 
+  test('a breadcrumb trail never sits flush on the title, and a touch title is not clamped', () => {
+    expect(stylesheet).toMatch(
+      /\.cinder-page-header__breadcrumbs \{[^}]*padding: var\(--cinder-space-3\) 0 var\(--cinder-space-2\);/,
+    );
+    expect(stylesheet).toMatch(
+      /@media \(hover: none\) \{\s*\.cinder-page-header:not\(\[data-cinder-title-lines='1'\]\) \.cinder-page-header__title \{[^}]*line-clamp: none;/,
+    );
+    expect(stylesheet).toMatch(
+      /@container cinder-page-header \(width < 32rem\) \{\s*\.cinder-page-header__art \{\s*display: none;/,
+    );
+  });
+
   test('the title renders at the page-title token, which resolves to 24px', () => {
     const tokens = readFileSync(
       new URL(import.meta.resolve('@lostgradient/tokens/tokens-base.css')),

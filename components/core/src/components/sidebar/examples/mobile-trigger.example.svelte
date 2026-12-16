@@ -22,19 +22,13 @@
   const sidebarId = $derived(`${mountIdPrefix ?? uid}-workspace-sidebar`);
   let collapsed = $state(true);
 
-  const triggerLabel = $derived(
-    mobile.current
-      ? collapsed
-        ? 'Open workspace navigation'
-        : 'Close workspace navigation'
-      : collapsed
-        ? 'Expand workspace navigation'
-        : 'Collapse workspace navigation',
-  );
+  // One name for the control and `aria-expanded` for its state: a label that also flipped between
+  // "open" and "close" would announce the state twice.
+  const triggerLabel = 'Workspace navigation';
 </script>
 
 <div
-  style="display: flex; min-height: 24rem; border: 1px solid #e5e7eb; border-radius: 0.5rem; overflow: hidden;"
+  style="display: flex; min-height: 24rem; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-lg); overflow: hidden;"
 >
   <Sidebar id={sidebarId} bind:collapsed label="Workspace">
     {#snippet navigation()}
@@ -52,7 +46,7 @@
 
   <main style="flex: 1; display: flex; flex-direction: column; min-inline-size: 0;">
     <div
-      style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid #e5e7eb;"
+      style="display: flex; align-items: center; gap: var(--cinder-space-3); padding: var(--cinder-space-3) var(--cinder-space-4); border-bottom: var(--cinder-border-width) solid var(--cinder-border);"
     >
       <Button
         label={triggerLabel}

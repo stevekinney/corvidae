@@ -194,6 +194,17 @@ describe('ResizablePanels', () => {
     expect(styleSheet).toContain('overflow: hidden');
   });
 
+  test('every pane clips its content, and every handle draws a full-length divider', async () => {
+    const styleSheet = await Bun.file(new URL('./resizable-panels.css', import.meta.url)).text();
+    expect(styleSheet).toMatch(/\.cinder-resizable-panels__pane \{[^}]*overflow: clip;/);
+    expect(styleSheet).toMatch(
+      /\.cinder-resizable-panels__handle\[data-cinder-orientation='horizontal'\]::before \{[^}]*inset-block: 0;[^}]*margin-inline: auto;[^}]*inline-size: var\(--cinder-border-width\)/,
+    );
+    expect(styleSheet).toMatch(
+      /\.cinder-resizable-panels__handle\[data-cinder-orientation='vertical'\]::before \{[^}]*inset-inline: 0;[^}]*margin-block: auto;[^}]*block-size: var\(--cinder-border-width\)/,
+    );
+  });
+
   test('pointer release does not commit without a size change', async () => {
     const onLayoutCommit = mock(() => {});
     const { container } = render(ResizablePanels, { panes, children: textSnippet, onLayoutCommit });

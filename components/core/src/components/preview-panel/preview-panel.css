@@ -41,29 +41,14 @@
     color: var(--cinder-text-default);
   }
 
+  /* The status is a StatusDot: a dot and a word, so its tone is never carried by colour alone. */
   .cinder-preview-panel__status {
+    display: inline-flex;
     flex-shrink: 0;
-    font-size: var(--cinder-text-xs);
-    line-height: var(--cinder-leading-normal);
-    color: var(--cinder-text-muted);
-    text-transform: uppercase;
-    letter-spacing: var(--cinder-tracking-wide);
-  }
-
-  .cinder-preview-panel[data-cinder-status='ready'] .cinder-preview-panel__status {
-    color: var(--cinder-status-success-text);
-  }
-
-  .cinder-preview-panel[data-cinder-status='warning'] .cinder-preview-panel__status {
-    color: var(--cinder-status-warning-text);
   }
 
   .cinder-preview-panel[data-cinder-status='error'] {
     border-color: var(--cinder-status-danger-border);
-  }
-
-  .cinder-preview-panel[data-cinder-status='error'] .cinder-preview-panel__status {
-    color: var(--cinder-status-danger-text);
   }
 
   .cinder-preview-panel__tabs {

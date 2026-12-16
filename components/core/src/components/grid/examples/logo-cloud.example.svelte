@@ -32,10 +32,10 @@
         as="ul"
         minItemWidth="8rem"
         gap="var(--cinder-space-5)"
-        style="list-style: none; margin: 0; padding: 0; align-items: center;"
+        style="list-style: none; margin: 0; padding: 0; align-items: center; justify-items: start;"
       >
         {#each logos as logo (logo.name)}
-          <li style="display: flex; justify-content: center;">
+          <li style="display: flex;">
             {#if logo.href}
               <a
                 href={logo.href}

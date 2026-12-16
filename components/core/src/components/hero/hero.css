@@ -73,6 +73,11 @@
     background: none;
   }
 
+  /* A chip inside the pill is as round as the pill, not a square-cornered tag set in a round one. */
+  .cinder-hero__announcement .cinder-badge-group > .cinder-badge {
+    border-radius: var(--cinder-radius-full);
+  }
+
   /* A display title sized by the hero's width, capped where PageHeader's hero band caps. */
   .cinder-hero__title {
     margin: 0;

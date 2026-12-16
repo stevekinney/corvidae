@@ -212,8 +212,17 @@ describe('ScrollArea', () => {
 });
 
 describe('ScrollArea scrollFadeVisible', () => {
-  test('is off by default — no scroll-fade class', () => {
+  test('is on by default, so an overflowing region always shows it continues', () => {
     const { container } = render(ScrollArea, { children: textSnippet('body') });
+    const root = container.querySelector('.cinder-scroll-area');
+    expect(root?.classList.contains('cinder-_scroll-fade')).toBe(true);
+  });
+
+  test('scrollFadeVisible={false} opts out of the fade', () => {
+    const { container } = render(ScrollArea, {
+      scrollFadeVisible: false,
+      children: textSnippet('body'),
+    });
     const root = container.querySelector('.cinder-scroll-area');
     expect(root?.classList.contains('cinder-_scroll-fade')).toBe(false);
     expect(root?.classList.contains('cinder-_scroll-fade-inline-end')).toBe(false);

@@ -85,7 +85,7 @@ A card becomes interactive when it receives `href` (the whole card renders as an
 | `class` | `string` | no | — | Custom class merged with `.cinder-card`. |
 | `description` | `string` | no | — | Optional subheading rendered as a paragraph below the title inside the header. |
 | `edge` | `"none"` \| `"border"` \| `"shadow"` | no | — | The one edge the card draws: `none` (default), a `border`, or a `shadow`, never both. In light mode a `none` card draws the quiet page hairline so it parts from the white page; in dark it draws nothing and the surface step separates it. An interactive card strengthens whichever edge it has on hover. |
-| `edgeToEdgeOnMobile` | `boolean` | no | — | Remove side borders/radius and bleed to the viewport edge on narrow screens. |
+| `edgeToEdgeOnMobile` | `boolean` | no | — | Remove side borders/radius and bleed to the viewport edge on narrow screens. The card grows by `--cinder-card-mobile-bleed` (one space-4 step by default) on each side, so the page's own side padding must be at least that wide or the page scrolls sideways. |
 | `footerTone` | `"default"` \| `"muted"` | no | — | Footer surface treatment. `muted` renders a grey/inset footer region. |
 | `headerDivider` | `boolean` | no | — | Draw a divider rule under the header. Off by default: the header is separated from the body by its surface alone, and a divider is opt-in. |
 | `headerTone` | `"default"` \| `"muted"` | no | — | Header surface treatment. `muted` renders a grey/inset header region, for a card whose title row reads as a band over its rows. |

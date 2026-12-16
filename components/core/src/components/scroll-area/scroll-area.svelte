@@ -31,7 +31,7 @@
     as = 'div',
     dragToScroll = false,
     class: className,
-    scrollFadeVisible = false,
+    scrollFadeVisible = true,
     children,
     ...rest
   }: ScrollAreaProps = $props();

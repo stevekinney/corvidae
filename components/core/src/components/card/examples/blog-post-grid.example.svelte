@@ -81,8 +81,10 @@
                 <p style="margin: 0; font-size: var(--cinder-text-sm);">
                   {post.excerpt}
                 </p>
+              </article>
+              {#snippet footer()}
                 <div
-                  style="margin-block-start: var(--cinder-space-4); display: flex; align-items: center; gap: var(--cinder-space-3);"
+                  style="margin-inline-end: auto; display: flex; align-items: center; gap: var(--cinder-space-3);"
                 >
                   <Avatar name={post.authorName} size="sm" />
                   <div style="display: grid; gap: var(--cinder-space-1);">
@@ -98,7 +100,7 @@
                     </p>
                   </div>
                 </div>
-              </article>
+              {/snippet}
             </Card>
           </li>
         {/each}

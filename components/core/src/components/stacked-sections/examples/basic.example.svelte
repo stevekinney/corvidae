@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { Card, StackedSections } from '@lostgradient/cinder';
+  import { Card, ScrollArea, StackedSections } from '@lostgradient/cinder';
 
   const chapters = [
     {
@@ -39,8 +39,11 @@
   ];
 </script>
 
-<div
-  style="block-size: 28rem; max-inline-size: 48rem; margin-inline: auto; overflow-y: auto; padding: 1rem;"
+<!-- The scroll container is a ScrollArea, so its scrollbar and the fade at its trailing edge show that more chapters follow. -->
+<ScrollArea
+  label="Chapters"
+  maxHeight="28rem"
+  style="max-inline-size: 48rem; margin-inline: auto; padding: var(--cinder-space-4);"
 >
   <!-- runway="auto" leaves just enough room for the last chapter to pin, so the stack always finishes. -->
   <StackedSections
@@ -68,4 +71,4 @@
       </Card>
     {/snippet}
   </StackedSections>
-</div>
+</ScrollArea>

@@ -41,19 +41,12 @@
     color: var(--cinder-text-default);
   }
 
-  /* On a phone the bar sits inside the page's own gutter, so its flush strip adds none: the note and
-   * the buttons start and end on the page's edges, the same as the text above the bar. A page that
-   * wants an inset sets `--cinder-docked-action-bar-inline-inset`. The card variant keeps its own. */
+  /* The inset is 16px at every width, so a bar in a bordered panel never puts a field or a button
+   * against the panel's edge, and a focus ring is never clipped by a scroll container. A page that
+   * already has its own gutter sets `--cinder-docked-action-bar-inline-inset: 0px` to opt out. */
   .cinder-docked-action-bar .cinder-docked-action-bar__row,
   .cinder-docked-action-bar .cinder-docked-action-bar__status {
     padding-inline: var(--cinder-docked-action-bar-inline-inset, var(--cinder-space-4));
-  }
-
-  @container (width < 640px) {
-    .cinder-docked-action-bar:not([data-cinder-variant='card'])
-      :is(.cinder-docked-action-bar__row, .cinder-docked-action-bar__status) {
-      padding-inline: var(--cinder-docked-action-bar-inline-inset, 0px);
-    }
   }
 
   .cinder-docked-action-bar[data-cinder-variant='card'] {

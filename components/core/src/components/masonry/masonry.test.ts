@@ -65,6 +65,17 @@ describe('Masonry', () => {
     expect(root.style.getPropertyValue('--cinder-masonry-gap')).toBe('1.5rem');
   });
 
+  test('threads minColumnWidth, and the CSS gives every column a minimum width', async () => {
+    const { container } = render(Masonry, {
+      props: { minColumnWidth: '12rem', children: textSnippet('content') },
+    });
+    const root = requiredInstance(container.querySelector('.cinder-masonry'), HTMLElement);
+    expect(root.style.getPropertyValue('--cinder-masonry-column-width')).toBe('12rem');
+    const css = await Bun.file(new URL('./masonry.css', import.meta.url)).text();
+    expect(css).toMatch(/column-width:\s*var\(--cinder-masonry-column-width,\s*16rem\)/);
+    expect(css).toContain('overflow-wrap: anywhere');
+  });
+
   test('renders multiple children', () => {
     const { container } = render(MasonryFixture);
     expect(container.querySelectorAll('.cinder-masonry > article').length).toBe(2);
