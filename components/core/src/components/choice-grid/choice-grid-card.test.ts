@@ -95,12 +95,19 @@ describe('ChoiceGrid card variant (row 33e)', () => {
     );
   });
 
-  test('a card rests on the muted hairline, centres a label without a description, and the group shares one row height', async () => {
+  test('a card rests on the control edge, centres a label without a description, and the group shares one row height', async () => {
     const squash = (text: string) => text.replace(/\s+/gu, ' ');
     const itemCss = squash(
       await Bun.file(new URL('../choice-grid-item/choice-grid-item.css', import.meta.url)).text(),
     );
-    expect(itemCss).toContain(':not(:focus-visible) { border-color: var(--cinder-border-muted); }');
+    // No rule gives an unselected card the quiet hairline: it keeps the base control edge.
+    expect(itemCss).not.toMatch(/data-cinder-variant='card'\][^{}]*:not\(:focus-visible\) \{/);
+    expect(itemCss).toMatch(
+      /\.cinder-choice-grid-item\[data-cinder-variant='card'\] \{[^}]*border-width: 1px;/,
+    );
+    expect(itemCss).toMatch(
+      /\.cinder-choice-grid-item \{[^}]*border: 2px solid var\(--cinder-border-control\);/,
+    );
     expect(itemCss).toContain(
       ':not( :has(.cinder-choice-grid-item__description) ) { align-items: center; }',
     );

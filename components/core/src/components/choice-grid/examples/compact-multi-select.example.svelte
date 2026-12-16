@@ -8,7 +8,7 @@
   import { ChoiceGrid } from '@lostgradient/cinder';
 
   const strings = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
-  let selected = $state<string[]>([]);
+  let selected = $state<string[]>(['E2', 'D3']);
 </script>
 
 <div style="max-width: 20rem;">

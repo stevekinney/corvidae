@@ -7,7 +7,7 @@
 <script lang="ts">
   import { ChoiceGrid } from '@lostgradient/cinder';
 
-  let selected = $state<string[]>([]);
+  let selected = $state<string[]>(['design', 'data']);
 </script>
 
 <ChoiceGrid multiple ariaLabel="Which topics interest you?" bind:values={selected} columns={2}>
