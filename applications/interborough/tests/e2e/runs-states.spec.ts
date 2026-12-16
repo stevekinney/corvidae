@@ -1044,14 +1044,21 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   page,
   pageErrors,
 }) => {
+  // The refusals this test causes on purpose are the routed host's, however many the page makes
+  // while the outage lasts. They are declared here, where the outage starts, so a timeout further
+  // on shows its own failure and not these lines, and a refusal from anywhere else still fails.
   const refused = 'net::ERR_CONNECTION_REFUSED';
-  let requests = 0;
-  let consoles = 0;
-  page.on('requestfailed', (request) => {
-    if (request.failure()?.errorText === refused) requests += 1;
+  const hostAddress = '\\S*(?:/(?:v1|bureau|api)/|/jsonrpc)\\S*?';
+  const reason = 'the test took the page’s network away on purpose';
+  pageErrors.expectEvery({
+    pattern: new RegExp(`^request failed: [A-Z]+ http${hostAddress} \\(${refused}\\)$`),
+    reason,
   });
-  page.on('console', (message) => {
-    if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
+  pageErrors.expectEvery({
+    pattern: new RegExp(
+      `^console error: Failed to load resource: ${refused} \\(http${hostAddress}:\\d+\\)$`,
+    ),
+    reason,
   });
   await page.clock.install();
   await resizeAndSettle(page, { width: 1920, height: 900 });
@@ -1123,30 +1130,22 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   // The paused clock keeps the automatic probe from racing the phone's Try again button.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
   await page.unroute(HOST_REQUESTS);
+  // Once the server answers, the shell asks again for everything the page holds. Wait for the
+  // list's own read to come back before the list is used, as a person waits for it to settle:
+  // Load more pressed while it re-renders is pressed under a moving list.
+  const listReadAgain = page.waitForResponse((response) => {
+    const body = response.request().postData();
+    return response.url().endsWith('/jsonrpc') && body?.includes('bureau.tasks.list') === true;
+  });
   await retry.click();
   await expect(banner).toHaveCount(0);
   await page.clock.resume();
+  await listReadAgain;
   await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
   await expect(loadMore).toBeEnabled();
   await expect.poll(visibleRunIds).toEqual(savedRunIds);
   await loadMore.click();
   await expect.poll(() => rows.count()).toBeGreaterThan(savedRunIds.length);
-
-  const reason = 'the test took the page’s network away on purpose';
-  if (requests > 0) {
-    pageErrors.expect({
-      pattern: new RegExp(`^request failed: .* \\(${refused}\\)$`),
-      reason,
-      count: requests,
-    });
-  }
-  if (consoles > 0) {
-    pageErrors.expect({
-      pattern: new RegExp(`^console error: .*${refused}`),
-      reason,
-      count: consoles,
-    });
-  }
 });
 
 test.describe('COR-2886 phone Runs', () => {
