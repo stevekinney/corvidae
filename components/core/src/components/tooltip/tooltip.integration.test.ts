@@ -39,7 +39,8 @@ const computePositionSpy = mock(async () => {
       deferredResolvers.push(resolve);
     });
   }
-  return computePositionResult;
+  // Floating UI always reports `middlewareData`; the arrow middleware's entry is read from it.
+  return { middlewareData: {}, ...computePositionResult };
 });
 
 const autoUpdateTeardown = mock(() => {});
@@ -226,6 +227,26 @@ describe('Tooltip', () => {
     await triggerDelayedTooltipShow(wrapper);
     flushSync();
     expect(queryTooltip()?.parentElement).toBe(document.body);
+  });
+
+  test('a shown tooltip carries a decorative arrow that does not change its text', async () => {
+    const { container } = render(Tooltip, {
+      props: { text: 'Tooltip content', children: triggerSnippet },
+    });
+    const wrapper = requiredInstance(
+      container.querySelector('.cinder-tooltip-wrapper'),
+      HTMLElement,
+    );
+
+    await triggerDelayedTooltipShow(wrapper);
+    flushSync();
+    const tooltip = requiredInstance(queryTooltip(), HTMLElement);
+    const arrow = tooltip.querySelector('.cinder-tooltip__arrow');
+    expect(arrow?.getAttribute('aria-hidden')).toBe('true');
+    expect(tooltip.textContent?.trim()).toBe('Tooltip content');
+    await waitFor(() => {
+      expect(arrowSpy).toHaveBeenCalled();
+    });
   });
 
   test('elevates only a visible tooltip whose trigger belongs to an open popover', async () => {
@@ -1026,7 +1047,7 @@ describe('Tooltip', () => {
     const staleResolvers = [...deferredResolvers];
     deferredResolvers = [];
     for (const resolve of staleResolvers) {
-      resolve({ x: 5, y: 6, placement: 'bottom' });
+      resolve({ x: 5, y: 6, placement: 'bottom', middlewareData: {} });
     }
 
     await waitFor(() => {

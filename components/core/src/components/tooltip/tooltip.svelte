@@ -115,6 +115,7 @@
   let releasePendingEscapeListener: (() => void) | undefined;
   let wrapperElement: HTMLSpanElement | undefined = $state();
   let tooltipElement: HTMLSpanElement | undefined = $state();
+  let arrowElement: HTMLSpanElement | undefined = $state();
   let anchorElement = $state<HTMLElement | null>(null);
 
   function releasePendingEscape() {
@@ -374,6 +375,9 @@
     open: () => exitState.renderPanel,
     anchor: () => anchorElement,
     panel: () => tooltipElement,
+    // The arrow points at the trigger, so a tooltip clamped against the viewport edge still says
+    // which control it describes.
+    arrow: () => arrowElement,
     placement: () => placement as Placement,
     offset: () => 8,
     widthMode: () => 'none',
@@ -457,6 +461,12 @@
       {@attach tooltipPortalAttachment}
     >
       {text}
+      <span
+        bind:this={arrowElement}
+        class="cinder-tooltip__arrow"
+        aria-hidden="true"
+        style={anchoredOverlay.arrowStyle}
+      ></span>
     </span>
   {/if}
 {:else}
@@ -487,6 +497,12 @@
         {@attach tooltipPortalAttachment}
       >
         {text}
+        <span
+          bind:this={arrowElement}
+          class="cinder-tooltip__arrow"
+          aria-hidden="true"
+          style={anchoredOverlay.arrowStyle}
+        ></span>
       </span>
     {/if}
   </span>
