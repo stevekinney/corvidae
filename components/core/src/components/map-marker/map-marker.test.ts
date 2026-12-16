@@ -55,23 +55,24 @@ describe('MapMarker', () => {
     expect(css).toMatch(/\.cinder-map-marker__anchor \{[^}]*inline-size: 12px/);
   });
 
-  test('selected is an inverted pill that never moves, scales or borrows the focus ring', () => {
+  test('selected is a heavy-edged pill that is not the live fill, never moves, scales or borrows the focus ring', () => {
     const css = readFileSync(new URL('./map-marker.css', import.meta.url), 'utf8');
     const selected = css.match(/\.cinder-map-marker\[data-state='selected'\] \{[^}]*\}/)?.[0] ?? '';
-    expect(selected).toContain('--_cinder-map-marker-fill: var(--cinder-surface-inverse)');
+    expect(selected).not.toContain('surface-inverse');
+    expect(selected).not.toContain('--_cinder-map-marker-fill');
     expect(selected).not.toContain('transform');
     const body =
       css.match(/data-state='selected'\] > \.cinder-map-marker__body \{[^}]*\}/)?.[0] ?? '';
     expect(body).not.toContain('ring-color');
   });
 
-  test('the pill and its tail use the strong edge so the tail stays visible in dark', () => {
+  test('the pill and its tail use the control edge so the tail stays visible in dark', () => {
     const css = readFileSync(new URL('./map-marker.css', import.meta.url), 'utf8');
     const anchor = css.match(/\.cinder-map-marker__anchor \{[^}]*\}/)?.[0] ?? '';
     expect(anchor).toContain(
-      'border-block-end: var(--cinder-border-width) solid var(--cinder-border-strong)',
+      'border-block-end: var(--cinder-border-width) solid var(--cinder-border-control)',
     );
-    expect(anchor).not.toContain('border-control');
+    expect(anchor).not.toContain('border-strong');
   });
 
   test('forced colours restore the focus ring as an outline', () => {
