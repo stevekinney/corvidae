@@ -32,6 +32,23 @@ describe('a plain space before AM or PM', () => {
   });
 });
 
+describe('typed input', () => {
+  test.each([
+    ['fill', "await page.getByLabel('At').fill('3:00 AM');"],
+    ['type', "await field.type('9:00 PM');"],
+    ['pressSequentially', 'await field.pressSequentially(`9:00 AM`);'],
+    ['insertText', "await page.keyboard.insertText('9:00 AM');"],
+  ])('passed to %s is not reported', (_name, source) => {
+    expect(inspect(source)).toEqual([]);
+  });
+
+  test('is still reported when the same text is expected', () => {
+    expect(
+      inspect("await field.fill('3:00 AM');\nawait expect(field).toHaveValue('3:00 AM');"),
+    ).toEqual([{ line: 2, column: 33 }]);
+  });
+});
+
 describe('accepted forms', () => {
   test.each([
     ['an escaped no-break space', "const text = '10:42\\u00a0AM';"],

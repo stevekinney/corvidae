@@ -4,8 +4,16 @@
  * Interborough formats a time with a no-break space (U+00A0) between the digits and the meridiem,
  * through `keepMeridiemAttached`, so a line wrap can never strand "AM" or "PM" on its own line
  * (#1729). The browser's text has that character, and a literal with a plain U+0020 space there
- * matches nothing. Twenty-seven end-to-end specs failed that way in nightly run 49715005260, and
- * #1735 repaired them. This guard keeps the next spec from repeating it.
+ * may match nothing. Playwright's text matchers normalize whitespace, so a plain-space string passed
+ * to `toContainText` or `getByText` usually still matches; a regular expression, an exact comparison
+ * of `textContent` or an attribute value does not. Twenty-seven end-to-end specs failed that way in
+ * nightly run 49715005260, and #1735 repaired them. This guard keeps the next spec from repeating
+ * it, and reports every expected time so a spec always spells what Interborough renders, whichever
+ * matcher it reaches.
+ *
+ * Text a spec types is not an expectation. A string or template literal passed directly to
+ * `fill`, `type`, `pressSequentially` or `insertText` is input a person types with a plain space,
+ * and is never reported.
  *
  * Definitions, all syntactic and file-local. The scan parses every `*.ts` file under
  * `applications/interborough/tests/e2e` and visits three kinds of literal:
@@ -57,6 +65,23 @@ function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
   node.forEachChild((child) => walk(child, visit));
 }
 
+// Methods whose string argument is text typed into the page, not text expected from it.
+const INPUT_METHODS = new Set(['fill', 'type', 'pressSequentially', 'insertText']);
+
+function isTypedInput(node: ts.Node): boolean {
+  const call = node.parent;
+  return (
+    (ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateExpression(node)) &&
+    call !== undefined &&
+    ts.isCallExpression(call) &&
+    call.arguments.includes(node as ts.Expression) &&
+    ts.isPropertyAccessExpression(call.expression) &&
+    INPUT_METHODS.has(call.expression.name.text)
+  );
+}
+
 export function findMeridiemSpacingViolations(
   sourceFile: ts.SourceFile,
 ): MeridiemSpacingViolation[] {
@@ -68,6 +93,7 @@ export function findMeridiemSpacingViolations(
   }
 
   walk(sourceFile, (node) => {
+    if (isTypedInput(node)) return;
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       if (PLAIN_SPACE_BEFORE_MERIDIEM.test(node.text)) report(node, node.getText(sourceFile));
     } else if (ts.isTemplateExpression(node)) {

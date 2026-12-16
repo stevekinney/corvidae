@@ -630,7 +630,7 @@ test('Weekdays at 9:00\u00a0AM reads back in words and lists Tue, Wed and Thu as
   await main.getByLabel(/^Message/).fill('Summarize yesterday’s chats and open reviews.');
   await main.getByLabel(/^Name/).fill('Daily summary');
   await main.getByLabel('Repeats', { exact: true }).selectOption('weekdays');
-  await main.getByLabel('At', { exact: true }).fill('9:00\u00a0AM');
+  await main.getByLabel('At', { exact: true }).fill('9:00 AM');
 
   await expect(main.getByLabel('Repeats', { exact: true })).toHaveValue('weekdays');
   await expect(main.locator('.cinder-schedule-builder__summary-text')).toHaveText(

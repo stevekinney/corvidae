@@ -209,7 +209,7 @@ test('a schedule made on the new schedule page fires in the zone that was chosen
   );
 
   await page.getByLabel('Repeats', { exact: true }).selectOption('daily');
-  await page.getByLabel('At', { exact: true }).fill('9:00\u00a0AM');
+  await page.getByLabel('At', { exact: true }).fill('9:00 AM');
   await page.getByRole('combobox', { name: /^Time zone/ }).click();
   await page.getByPlaceholder('Search time zones').fill('Tokyo');
   await page.getByRole('option', { name: /Tokyo/ }).first().click();

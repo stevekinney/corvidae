@@ -36,7 +36,7 @@ test('operator creates a cron schedule with backfill and lands on its detail', a
   // lowers to `0 3 * * *`; the zone is set explicitly so the cron the detail page shows
   // does not depend on the browser's zone.
   await page.getByLabel('Repeats', { exact: true }).selectOption('daily');
-  await page.getByLabel('At', { exact: true }).fill('3:00\u00a0AM');
+  await page.getByLabel('At', { exact: true }).fill('3:00 AM');
   await page.getByRole('combobox', { name: /^Time zone/ }).click();
   await page.getByPlaceholder('Search time zones').fill('UTC');
   await page.getByRole('option', { name: /^UTC/ }).first().click();
