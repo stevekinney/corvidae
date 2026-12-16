@@ -8,7 +8,7 @@
   import { ChoiceGrid } from '@lostgradient/cinder';
 
   const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  let selected = $state<string | null>(null);
+  let selected = $state<string | null>('D');
 </script>
 
 <div style="max-width: 20rem;">

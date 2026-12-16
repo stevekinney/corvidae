@@ -548,3 +548,15 @@ describe('Checkbox — required marker', () => {
     expect(marker?.textContent).toBe('');
   });
 });
+
+describe('Checkbox supporting text alignment', () => {
+  const css = readFileSync(new URL('./checkbox.css', import.meta.url), 'utf8');
+
+  test('the description and error start where the label does: the box plus the field gap', () => {
+    const gap = /\.cinder-checkbox-field\.cinder-form-field \{[^}]*gap: ([^;]+);/.exec(css)?.[1];
+    expect(gap).toBe('var(--cinder-space-1-5)');
+    const indents = [...css.matchAll(/padding-inline-start: calc\(([\d.]+rem) \+ ([^)]+\))\);/g)];
+    expect(indents.length).toBe(3);
+    for (const [, , addend] of indents) expect(addend).toBe(gap);
+  });
+});

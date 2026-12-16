@@ -21,11 +21,17 @@
   let selected = $state<FruitValue | ''>('');
 </script>
 
-<Combobox
-  id="combobox-typed"
-  label="Favorite fruit"
-  placeholder="Start typing…"
-  options={fruits}
-  bind:value={selected}
-/>
-<p style="margin-top: 0.5rem; color: var(--cinder-text-muted);">Selected: {selected || '(none)'}</p>
+<div style="max-inline-size: 24rem;">
+  <Combobox
+    id="combobox-typed"
+    label="Favorite fruit"
+    placeholder="Start typing…"
+    options={fruits}
+    bind:value={selected}
+  />
+  <p
+    style="margin-block-start: var(--cinder-space-2); font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);"
+  >
+    Selected: {selected || '(none)'}
+  </p>
+</div>

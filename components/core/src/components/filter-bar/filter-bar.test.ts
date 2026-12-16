@@ -1774,3 +1774,21 @@ describe('FilterBar styles', () => {
     expect(filterBarCss).not.toContain('min-block-size: var(--cinder-touch-target-min)');
   });
 });
+
+describe('FilterBar disabled and count badge (pinned CSS)', () => {
+  test('a disabled chip drops the accent tint with its colour', () => {
+    const rule =
+      filterBarCss.match(/\.cinder-filter-bar__chip\[data-cinder-disabled\] \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('background: var(--cinder-fill-disabled)');
+    expect(rule).toContain('color: var(--cinder-text-disabled)');
+  });
+
+  test('the Filter button count is a solid accent badge, and goes flat when disabled', () => {
+    const badge = filterBarCss.match(/\.cinder-filter-bar__menu-count \{[^}]*\}/)?.[0] ?? '';
+    expect(badge).toContain('background: var(--cinder-accent-solid)');
+    expect(badge).toContain('color: var(--cinder-accent-contrast)');
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar__menu-button:disabled \.cinder-filter-bar__menu-count \{[^}]*--cinder-fill-disabled/,
+    );
+  });
+});

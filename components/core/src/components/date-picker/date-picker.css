@@ -59,6 +59,22 @@
     cursor: pointer;
   }
 
+  /* The calendar button answers a pointer and a press, as an icon Button does. */
+  .cinder-date-picker__trigger:not(:disabled):hover {
+    background: var(--cinder-surface-hover);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-date-picker__trigger:not(:disabled):active {
+    background: var(--cinder-surface-pressed);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-date-picker__trigger:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
   @media (any-pointer: coarse) {
     .cinder-date-picker__trigger {
       position: relative;

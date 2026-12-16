@@ -24,11 +24,13 @@
   let value = $state('');
 </script>
 
-<Autocomplete
-  id={fieldId}
-  label="Favorite fruit"
-  placeholder="Type a fruit"
-  suggestionSource={(query: string) =>
-    fruits.filter((fruit) => fruit.label?.toLowerCase().includes(query.toLowerCase()))}
-  bind:value
-/>
+<div style="max-inline-size: 24rem;">
+  <Autocomplete
+    id={fieldId}
+    label="Favorite fruit"
+    placeholder="Type a fruit"
+    suggestionSource={(query: string) =>
+      fruits.filter((fruit) => fruit.label?.toLowerCase().includes(query.toLowerCase()))}
+    bind:value
+  />
+</div>

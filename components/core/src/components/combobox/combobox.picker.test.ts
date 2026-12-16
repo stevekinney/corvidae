@@ -552,6 +552,45 @@ describe('Combobox loading and load error', () => {
     expect(retried).toBe(1);
   });
 
+  test('a failed load is said under the closed field, with a retry, and the field is described by it', async () => {
+    let retried = 0;
+    const { container } = render(Combobox, {
+      id: 'workflow',
+      label: 'Workflow',
+      presentation: 'picker',
+      placeholder: 'Pick a workflow',
+      options: [{ value: 'chat', label: 'Chat with an agent' }],
+      loadError: { title: 'Couldn’t load workflows.' },
+      onRetry: () => {
+        retried += 1;
+      },
+    });
+    const inline = requiredInstance(
+      container.querySelector('.cinder-combobox__load-error-inline'),
+      HTMLElement,
+    );
+    expect(inline.textContent).toContain('Couldn’t load workflows.');
+    const trigger = requiredInstance(container.querySelector('#workflow'), HTMLButtonElement);
+    expect(trigger.getAttribute('aria-describedby')).toContain(inline.id);
+    await fireEvent.click(requiredInstance(inline.querySelector('button'), HTMLButtonElement));
+    expect(retried).toBe(1);
+
+    // Opened, the panel carries the full message, so the line under the field steps aside.
+    await openPicker();
+    expect(container.querySelector('.cinder-combobox__load-error-inline')).toBeNull();
+    expect(document.body.querySelector('.cinder-combobox__load-error')).not.toBeNull();
+  });
+
+  test('no load error, no line under the field', () => {
+    const { container } = render(Combobox, {
+      id: 'workflow',
+      label: 'Workflow',
+      presentation: 'picker',
+      options: [{ value: 'chat', label: 'Chat with an agent' }],
+    });
+    expect(container.querySelector('.cinder-combobox__load-error-inline')).toBeNull();
+  });
+
   test('a load error sits the retry below its text with the title in neutral ink (row 75j)', async () => {
     const css = await Bun.file(new URL('./combobox.css', import.meta.url)).text();
     const rule = (selector: string): string =>

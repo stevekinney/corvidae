@@ -22,9 +22,21 @@
     border-radius: var(--cinder-radius-sm);
     background: var(--_calendar-face-background);
     color: var(--cinder-text-default);
-    inline-size: 2rem;
-    block-size: 2rem;
+    /* A floor, not a fixed size: the glyph keeps its room when the text is scaled up. */
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    padding-inline: var(--cinder-space-2);
     cursor: pointer;
+  }
+
+  /* The arrows answer a pointer and a press, as a Button does. The face is painted from the
+     custom properties so the touch layout, which draws it on ::before, follows. */
+  .cinder-calendar__nav:not(:disabled):hover {
+    --_calendar-face-background: var(--cinder-surface-hover);
+  }
+
+  .cinder-calendar__nav:not(:disabled):active {
+    --_calendar-face-background: var(--cinder-surface-pressed);
   }
 
   .cinder-calendar__nav:disabled {
@@ -72,6 +84,18 @@
     inline-size: 100%;
     block-size: 2rem;
     cursor: pointer;
+  }
+
+  /* A plain day answers a pointer; a day that already has a fill of its own keeps it. */
+  .cinder-calendar__day:not(
+      [aria-disabled='true'],
+      [data-selected],
+      [data-in-range],
+      [data-range-preview],
+      [data-range-start],
+      [data-range-end]
+    ):hover {
+    --_calendar-face-background: var(--cinder-surface-hover);
   }
 
   .cinder-calendar__day[data-outside] {
@@ -139,14 +163,18 @@
     }
 
     .cinder-calendar__nav {
-      inline-size: var(--cinder-touch-target-min);
+      min-inline-size: var(--cinder-touch-target-min);
+      min-block-size: var(--cinder-touch-target-min);
+    }
+
+    .cinder-calendar__day {
+      block-size: var(--cinder-touch-target-min);
     }
 
     .cinder-calendar__nav,
     .cinder-calendar__day {
       position: relative;
       isolation: isolate;
-      block-size: var(--cinder-touch-target-min);
       border-color: transparent;
       border-radius: 0;
       background: transparent;

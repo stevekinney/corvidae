@@ -118,6 +118,7 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-relaxed);
+    text-wrap: pretty;
   }
 
   .cinder-file-upload__button {
@@ -131,6 +132,21 @@
     padding-inline: var(--cinder-space-4);
     padding-block: var(--cinder-space-2);
     font-weight: var(--cinder-font-semibold);
+    border: 0;
+    cursor: pointer;
+  }
+
+  /* The button answers a pointer and a press as a primary Button does. */
+  .cinder-file-upload__button:not(:disabled):hover {
+    background: var(--cinder-accent-solid-hover);
+  }
+
+  .cinder-file-upload__button:not(:disabled):active {
+    background: var(--cinder-accent-solid-active);
+  }
+
+  .cinder-file-upload__button:disabled {
+    cursor: not-allowed;
   }
 
   .cinder-file-upload__button:focus-visible {
@@ -351,6 +367,8 @@
   .cinder-file-upload__line {
     min-inline-size: 0;
     overflow-wrap: anywhere;
+    /* A line that wraps never leaves one word alone on the last line. */
+    text-wrap: pretty;
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);
   }
@@ -406,9 +424,11 @@
     background: var(--cinder-surface);
   }
 
+  /* The name keeps a readable least width. Below it the row wraps, and the progress bar and the
+     actions drop under the name, instead of the name being cut down to its first letters. */
   .cinder-file-upload__compact-row .cinder-file-upload__file-name,
   .cinder-file-upload__upload-row .cinder-file-upload__file-name {
-    flex: 1 1 0;
+    flex: 1 1 8rem;
     min-inline-size: 0;
   }
 

@@ -1582,3 +1582,17 @@ describe('SegmentedControl — the stacked rows keep RadioGroup’s rhythm', () 
     expect(block).toContain('block-size: max(100%, 44px);');
   });
 });
+
+describe('SegmentedControl forced colors (pinned CSS; the media query cannot run here)', () => {
+  const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+
+  test('the chosen segment takes the system selection colours, so it differs from the rest', () => {
+    const block = css
+      .split('@media (forced-colors: active)')
+      .find((section) => section.includes('background: Highlight;'));
+    expect(block, 'expected a forced-colors rule for the chosen segment').toBeDefined();
+    expect(block).toContain('[data-cinder-selected]');
+    expect(block).toMatch(/background:\s*Highlight;/);
+    expect(block).toMatch(/color:\s*HighlightText;/);
+  });
+});

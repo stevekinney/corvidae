@@ -520,3 +520,23 @@ describe('Calendar', () => {
     },
   );
 });
+
+const css = await Bun.file(new URL('./calendar.css', import.meta.url)).text();
+
+describe('Calendar navigation arrows (pinned CSS; layout cannot run here)', () => {
+  test('the arrows answer a hover and a press', () => {
+    expect(css).toMatch(
+      /\.cinder-calendar__nav:not\(:disabled\):hover\s*\{[^}]*--_calendar-face-background:\s*var\(--cinder-surface-hover\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-calendar__nav:not\(:disabled\):active\s*\{[^}]*--_calendar-face-background:\s*var\(--cinder-surface-pressed\)/,
+    );
+  });
+
+  test('the arrows set a floor, not a fixed size, so scaled text cannot overflow them', () => {
+    const rule = /\.cinder-calendar__nav\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('min-inline-size: 2rem');
+    expect(rule).toContain('min-block-size: 2rem');
+    expect(rule).not.toMatch(/[^-]inline-size:\s*2rem|[^-]block-size:\s*2rem/);
+  });
+});

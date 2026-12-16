@@ -65,6 +65,27 @@ describe('FileUpload compact variant: uploading (row 43b)', () => {
     onFilesChange: () => {},
   };
 
+  test('a name that may be cut short on a narrow row can still be read in full', () => {
+    const { container } = render(FileUpload, { props });
+    const names = [...container.querySelectorAll('.cinder-file-upload__file-name')];
+    expect(names.map((name) => name.getAttribute('title'))).toEqual([
+      'Refund policy.md',
+      'Returns policy.pdf',
+    ]);
+  });
+
+  test('a name keeps a readable least width before the progress bar and actions wrap under it', async () => {
+    const css = await Bun.file(new URL('./file-upload.css', import.meta.url)).text();
+    const rule =
+      /\.cinder-file-upload__compact-row \.cinder-file-upload__file-name,\s*\.cinder-file-upload__upload-row \.cinder-file-upload__file-name \{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? '';
+    expect(rule).toMatch(/flex:\s*1 1 8rem/);
+    expect(css).toMatch(
+      /\.cinder-file-upload__button:not\(:disabled\):hover \{[^}]*--cinder-accent-solid-hover/,
+    );
+  });
+
   test('a settled file is a row with its name, its size and a remove button', () => {
     const { container } = render(FileUpload, { props });
     const row = requiredInstance(

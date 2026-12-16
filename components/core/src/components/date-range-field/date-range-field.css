@@ -73,8 +73,31 @@
 
   @media (hover: hover) {
     .cinder-date-range-field__preset-btn:hover:not(:disabled) {
-      border-color: var(--cinder-border-control);
+      border-color: var(--cinder-border-control-hover);
+      background: var(--cinder-surface-hover);
       color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-date-range-field__preset-btn:active:not(:disabled) {
+    background: var(--cinder-surface-pressed);
+    color: var(--cinder-text-default);
+  }
+
+  /* On a touch screen the painted chip and calendar button keep their size and the hit area grows
+     to the touch minimum, taking no layout space. */
+  @media (any-pointer: coarse) {
+    .cinder-date-range-field__preset-btn,
+    .cinder-date-range-field__calendar-trigger {
+      position: relative;
+    }
+
+    .cinder-date-range-field__preset-btn::before,
+    .cinder-date-range-field__calendar-trigger::before {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
     }
   }
 
@@ -115,6 +138,10 @@
     gap: var(--cinder-space-1);
     flex: 1 1 0;
     min-inline-size: 0;
+    /* A date is ten characters and a date with seconds nineteen: a field this wide holds either
+       with room, and the pair stays together with the calendar button beside it instead of
+       stretching to the edge of the container. */
+    max-inline-size: 14rem;
   }
 
   .cinder-date-range-field__date-input {
@@ -189,6 +216,17 @@
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-muted);
     cursor: pointer;
+  }
+
+  .cinder-date-range-field__calendar-trigger:not(:disabled):hover {
+    border-color: var(--cinder-control-border-hover);
+    background: var(--cinder-surface-hover);
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-date-range-field__calendar-trigger:not(:disabled):active {
+    background: var(--cinder-surface-pressed);
+    color: var(--cinder-text-default);
   }
 
   .cinder-date-range-field__calendar-trigger:focus-visible {

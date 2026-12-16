@@ -100,14 +100,22 @@ describe('ChoiceGridItem size CSS contract', () => {
 
   test('fine pointer: size="sm" matches the button sm block-size, padding, and font-size tokens', () => {
     expect(styles).toMatch(
-      /\.cinder-choice-grid-item\[data-cinder-size='sm'\]\s*\{[^}]*block-size:\s*var\(--cinder-button-height-sm\);/,
+      /\.cinder-choice-grid-item\[data-cinder-size='sm'\]\s*\{[^}]*block-size:\s*max\(var\(--cinder-button-height-sm\),\s*2\.25rem\);/,
     );
     expect(styles).toMatch(
       /\.cinder-choice-grid-item\[data-cinder-size='sm'\]\s*\{[^}]*padding:\s*var\(--cinder-button-padding-y-sm\)\s*var\(--cinder-button-padding-x-sm\);/,
     );
     expect(styles).toMatch(
-      /\.cinder-choice-grid-item\[data-cinder-size='sm'\] \.cinder-choice-grid-item__content\s*\{[^}]*font-size:\s*var\(--cinder-button-font-size-sm\);/,
+      /\.cinder-choice-grid-item\[data-cinder-size='sm'\] \.cinder-choice-grid-item__content\s*\{[^}]*font-size:\s*max\(var\(--cinder-button-font-size-sm\),\s*var\(--cinder-text-sm\)\);/,
     );
+  });
+
+  test('forced colors: a selected tile thickens its edge, so the pick shows without colour', () => {
+    const forced = styles.match(/@media \(forced-colors: active\)\s*\{([\s\S]*?)\n {2}\}/g) ?? [];
+    const selected = forced.find((block) => block.includes('[data-cinder-selected]'));
+    expect(selected, 'expected a forced-colors rule for the selected tile').toBeDefined();
+    expect(selected).toMatch(/border-color:\s*Highlight;/);
+    expect(selected).toMatch(/outline:\s*[\d.]+rem solid Highlight;/);
   });
 
   test('coarse pointer: size="sm" keeps its painted height and reaches 44px by a hit area', () => {

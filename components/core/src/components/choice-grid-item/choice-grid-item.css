@@ -89,6 +89,17 @@
     color: var(--cinder-accent-text);
   }
 
+  /* Forced colors flatten every border to the same system colour, which would leave the picked
+     tile looking like the rest. An inset outline in the selection colour thickens its edge without
+     changing the tile's size; a focused tile keeps the focus outline. */
+  @media (forced-colors: active) {
+    .cinder-choice-grid-item[data-cinder-selected]:not(:focus-visible) {
+      border-color: Highlight;
+      outline: 0.1875rem solid Highlight;
+      outline-offset: -0.1875rem;
+    }
+  }
+
   @media (hover: hover) {
     /* Excludes graded tiles (a wrong pick can be both selected AND
      * data-cinder-state) so hover doesn't flip their feedback border to accent
@@ -170,12 +181,14 @@
 
   .cinder-choice-grid-item[data-cinder-size='sm'] {
     min-block-size: 0;
-    block-size: var(--cinder-button-height-sm);
+    /* A floor, not the button's 28px: a compact tile still has to be a comfortable target and its
+       text a readable size, however dense the grid. */
+    block-size: max(var(--cinder-button-height-sm), 2.25rem);
     padding: var(--cinder-button-padding-y-sm) var(--cinder-button-padding-x-sm);
   }
 
   .cinder-choice-grid-item[data-cinder-size='sm'] .cinder-choice-grid-item__content {
-    font-size: var(--cinder-button-font-size-sm);
+    font-size: max(var(--cinder-button-font-size-sm), var(--cinder-text-sm));
   }
 
   @media (any-pointer: coarse) {
@@ -217,12 +230,8 @@
     text-align: start;
   }
 
-  /* A card rests on the quiet hairline; only selection, focus and feedback draw a stronger edge. */
-  .cinder-choice-grid-item[data-cinder-variant='card']:not([data-cinder-selected]):not(
-      [data-cinder-state]
-    ):not(:focus-visible) {
-    border-color: var(--cinder-border-muted);
-  }
+  /* A card rests on the same control edge as every other tile (the 1px width above, the base
+     rule's colour): a card whose boundary cannot be seen does not look pressable. */
 
   /* A card or row with no description has one line, so its label centres in the row and the
    * indicator loses the nudge that aligned it with a first line of a taller choice. */

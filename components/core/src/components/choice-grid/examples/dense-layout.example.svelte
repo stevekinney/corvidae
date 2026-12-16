@@ -7,7 +7,7 @@
 <script lang="ts">
   import { ChoiceGrid } from '@lostgradient/cinder';
 
-  let selected = $state<string | null>(null);
+  let selected = $state<string | null>('medium');
 </script>
 
 <div style="max-width: 20rem; margin: 0 auto;">

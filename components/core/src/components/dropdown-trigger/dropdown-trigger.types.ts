@@ -4,7 +4,7 @@ import type { ButtonSize, ButtonVariant } from '../button/button.types.ts';
 export type DropdownTriggerProps = Omit<HTMLButtonAttributes, 'class'> & {
   /** Additional class names merged with the component's root class. */
   class?: string;
-  /** Render the trailing disclosure caret. Defaults to true. */
+  /** Render the trailing disclosure caret. @default true */
   caretVisible?: boolean;
   /**
    * The trigger shows only an icon (its name in visually hidden text): it is drawn square, as tall

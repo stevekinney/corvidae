@@ -27,10 +27,12 @@
   let selected = $state('');
 </script>
 
-<Combobox
-  id={fieldId}
-  label="Favorite fruit"
-  placeholder="Start typing…"
-  options={fruits}
-  bind:value={selected}
-/>
+<div style="max-inline-size: 24rem;">
+  <Combobox
+    id={fieldId}
+    label="Favorite fruit"
+    placeholder="Start typing…"
+    options={fruits}
+    bind:value={selected}
+  />
+</div>

@@ -23,10 +23,12 @@
   let selected = $state('');
 </script>
 
-<Combobox
-  id={fieldId}
-  label="Workflow"
-  placeholder="Search workflows…"
-  options={workflows}
-  bind:value={selected}
-/>
+<div style="max-inline-size: 24rem;">
+  <Combobox
+    id={fieldId}
+    label="Workflow"
+    placeholder="Search workflows…"
+    options={workflows}
+    bind:value={selected}
+  />
+</div>

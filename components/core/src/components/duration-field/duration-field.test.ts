@@ -25,6 +25,32 @@ function unitOf(container: HTMLElement): HTMLSelectElement {
 }
 
 describe('DurationField', () => {
+  test('the unit select spells its units out, as the fixed unit beside the number does', () => {
+    const { container } = render(DurationField, {
+      props: { id: 'timeout', label: 'Timeout', value: 90_000 },
+    });
+    const labels = [...unitOf(container).options].map((option) => option.textContent?.trim());
+    expect(labels).toEqual(['milliseconds', 'seconds', 'minutes', 'hours']);
+  });
+
+  test('a unit with no name falls back to its short label', () => {
+    const { container } = render(DurationField, {
+      props: {
+        id: 'timeout',
+        label: 'Timeout',
+        value: 1000,
+        units: [
+          { value: 's', label: 's', milliseconds: 1000 },
+          { value: 'd', label: 'd', milliseconds: 86_400_000, name: 'days' },
+        ],
+      },
+    });
+    expect([...unitOf(container).options].map((option) => option.textContent?.trim())).toEqual([
+      's',
+      'days',
+    ]);
+  });
+
   test('shows a stored value in the largest unit that holds it whole', () => {
     const { container } = render(DurationField, {
       props: { id: 'timeout', label: 'Timeout', value: 90_000 },

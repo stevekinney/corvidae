@@ -8,6 +8,12 @@
       "title": "Number plus unit",
       "description": "A duration stored in milliseconds, typed as a number in the unit that fits it (here 90 seconds). A setting that always counts in one unit fixes it as text inside the frame: \"15 seconds\".",
       "code": "<script lang=\"ts\">\n  import { DurationField } from '@lostgradient/cinder';\n\n  let timeout = $state<number | null>(90_000);\n  let renew = $state<number | null>(15_000);\n</script>\n\n<div style=\"display: grid; gap: 1rem; max-inline-size: 22rem;\">\n  <DurationField id=\"timeout\" label=\"Timeout\" bind:value={timeout} />\n  <DurationField\n    id=\"renew\"\n    label=\"Renew interval\"\n    unit=\"s\"\n    unitSelectable={false}\n    bind:value={renew}\n  />\n  <p style=\"margin: 0; color: var(--cinder-text-muted);\">\n    Stored as {timeout} ms and {renew} ms.\n  </p>\n</div>\n"
+    },
+    {
+      "id": "states",
+      "title": "Description, error, disabled, sizes and an unset value",
+      "description": "A description and an error sit under the field like any other, a disabled field rejects interaction, size=\"sm\" and size=\"lg\" follow the control scale, and a value of null shows the placeholder.",
+      "code": "<script lang=\"ts\">\n  import { DurationField } from '@lostgradient/cinder';\n\n  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();\n  const uid = $props.id();\n  const prefix = $derived(mountIdPrefix ?? uid);\n\n  let described = $state<number | null>(30_000);\n  let invalid = $state<number | null>(250);\n  let unset = $state<number | null>(null);\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-4); max-inline-size: 22rem;\">\n  <DurationField\n    id=\"{prefix}-described\"\n    label=\"Lease length\"\n    description=\"How long a worker holds a job before it is offered again.\"\n    bind:value={described}\n  />\n  <DurationField\n    id=\"{prefix}-invalid\"\n    label=\"Retry delay\"\n    error=\"Use at least 1 second.\"\n    bind:value={invalid}\n  />\n  <DurationField id=\"{prefix}-disabled\" label=\"Archive after\" value={7_200_000} disabled />\n  <DurationField id=\"{prefix}-small\" label=\"Small\" size=\"sm\" value={1000} />\n  <DurationField id=\"{prefix}-large\" label=\"Large\" size=\"lg\" value={1000} />\n  <DurationField id=\"{prefix}-unset\" label=\"Limit\" placeholder=\"Not set\" bind:value={unset} />\n</div>\n"
     }
   ]
 }

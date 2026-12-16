@@ -251,6 +251,29 @@ describe('DatePicker', () => {
     expect(input?.getAttribute('aria-describedby')?.split(' ')).toContain('dp-description');
   });
 
+  test('with no description the field names its format, which stays once a value hides the placeholder', () => {
+    const day = render(DatePicker, { id: 'dp', value: '2026-06-29' });
+    expect(day.container.querySelector('#dp-description')?.textContent).toBe('Format: YYYY-MM-DD');
+    expect(
+      day.container.querySelector('#dp')?.getAttribute('aria-describedby')?.split(' '),
+    ).toContain('dp-description');
+    cleanup();
+    const time = render(DatePicker, { id: 'dp', granularity: 'minute' });
+    expect(time.container.querySelector('#dp-description')?.textContent).toBe(
+      'Format: YYYY-MM-DDTHH:mm',
+    );
+  });
+
+  test('a custom placeholder or description replaces the default format hint', () => {
+    const custom = render(DatePicker, { id: 'dp', placeholder: 'Pick a day' });
+    expect(custom.container.querySelector('#dp-description')).toBeNull();
+    cleanup();
+    const described = render(DatePicker, { id: 'dp', description: 'Use ISO format.' });
+    expect(described.container.querySelector('#dp-description')?.textContent).toBe(
+      'Use ISO format.',
+    );
+  });
+
   test('error renders a linked paragraph included in the input aria-describedby', () => {
     const { container } = render(DatePicker, {
       id: 'dp',
@@ -374,5 +397,18 @@ describe('DatePicker labelVisible', () => {
     expect(label).not.toBeNull();
     expect(label?.textContent?.trim()).toBe('Since');
     expect(label?.classList.contains('cinder-sr-only')).toBe(true);
+  });
+});
+
+const datePickerCss = await Bun.file(new URL('./date-picker.css', import.meta.url)).text();
+
+describe('DatePicker calendar button CSS contract (layout cannot run here)', () => {
+  test('the calendar button answers a hover and a press', () => {
+    expect(datePickerCss).toMatch(
+      /__trigger:not\(:disabled\):hover \{[^}]*background: var\(--cinder-surface-hover\)/,
+    );
+    expect(datePickerCss).toMatch(
+      /__trigger:not\(:disabled\):active \{[^}]*background: var\(--cinder-surface-pressed\)/,
+    );
   });
 });
