@@ -673,3 +673,16 @@ describe('RadioGroup — row-direction cascade (COR-452)', () => {
     expectRowDirectionCascade(rules);
   });
 });
+
+describe('RadioGroup legend outranks its options', () => {
+  const stylesheet = readFileSync(new URL('./radio-group.css', import.meta.url), 'utf8');
+
+  test('the legend is small-body size and semibold; the option label is regular weight', () => {
+    expect(stylesheet).toMatch(
+      /\.cinder-radio-group__legend \{[^}]*font-size: var\(--cinder-text-sm\);[^}]*font-weight: var\(--cinder-font-semibold\);/s,
+    );
+    expect(stylesheet).toMatch(
+      /\.cinder-radio-row__label\.cinder-form-field__label \{[^}]*font-weight: var\(--cinder-font-normal\);/s,
+    );
+  });
+});
