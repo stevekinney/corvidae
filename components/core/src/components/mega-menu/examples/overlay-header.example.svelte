@@ -43,6 +43,7 @@
     <MegaMenu {items} label="Products" viewportPlacement="overlay" indicatorVisible={false} />
   </div>
   <p style="margin-block-start: 16px;">
-    Page content below the header. The open panel paints over it without moving it.
+    Page content below the header. Open Products and its panel paints over this text without moving
+    it.
   </p>
 </div>
