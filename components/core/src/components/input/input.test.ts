@@ -1338,3 +1338,13 @@ describe('Input bare variant resting edge', () => {
     expect(rule?.[1]).toContain('border-block-end-color: var(--cinder-border-control-quiet)');
   });
 });
+
+describe('Input bare variant text edge', () => {
+  // The title's padding put its text 9px inside the edge the labels and fields around it share.
+  test('is pulled back by its padding and border so its text sits on the container edge', async () => {
+    const css = await Bun.file(new URL('./input.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-input\[data-cinder-variant='bare'\]\s*\{[^}]*margin-inline-start:\s*calc\(\s*-1 \* \(var\(--cinder-space-2\) \+ var\(--cinder-border-width\)\)\s*\);/,
+    );
+  });
+});

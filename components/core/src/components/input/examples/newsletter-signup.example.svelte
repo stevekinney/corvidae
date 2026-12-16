@@ -43,10 +43,7 @@
       </form>
 
       <p style="margin: 0; color: var(--cinder-text-muted);">
-        No spam. One email per month. Unsubscribe anytime.
-      </p>
-      <p style="margin: 0; font-size: var(--cinder-text-sm); color: var(--cinder-text-subtle);">
-        We respect your inbox and your privacy.
+        No spam. One email per month. Unsubscribe anytime. We respect your inbox and your privacy.
       </p>
     </div>
   </Container>
