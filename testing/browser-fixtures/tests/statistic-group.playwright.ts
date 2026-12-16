@@ -202,6 +202,56 @@ test.describe('StatisticGroup plain variant (computed style)', () => {
     );
     expect(bar).toBeLessThan(loaded);
   });
+
+  test('a loading stat with loadingCaption is as tall as its captioned loaded form, and its bar takes loadingValueWidth (cinder#1632)', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group');
+    const box = (locator: Locator) =>
+      locator.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { height: rect.height, width: rect.width };
+      });
+    const loadedGroup = page.getByTestId('captioned-group');
+    const loadingGroup = page.getByTestId('captioned-group-loading');
+    // The whole group, and each statistic in it, keep the loaded height: the caption keeps its line.
+    const loadedGroupBox = await box(loadedGroup);
+    const loadingGroupBox = await box(loadingGroup);
+    expect(Math.abs(loadingGroupBox.height - loadedGroupBox.height)).toBeLessThanOrEqual(1);
+    const loadedStatistics = loadedGroup.locator('.cinder-statistic');
+    const loadingStatistics = loadingGroup.locator('.cinder-statistic');
+    await expect(loadingStatistics).toHaveCount(2);
+    for (const index of [0, 1]) {
+      const loaded = await box(loadedStatistics.nth(index));
+      const loading = await box(loadingStatistics.nth(index));
+      expect(Math.abs(loading.height - loaded.height)).toBeLessThanOrEqual(1);
+      const loadedCaption = await box(
+        loadedStatistics.nth(index).locator('.cinder-statistic__caption'),
+      );
+      const loadingCaption = await box(
+        loadingStatistics.nth(index).locator('.cinder-statistic__caption--loading'),
+      );
+      expect(Math.abs(loadingCaption.height - loadedCaption.height)).toBeLessThanOrEqual(1);
+    }
+    // The value bar is the given width, in `ch` of the figure's own font.
+    for (const [index, characters] of [
+      [0, 5],
+      [1, 4],
+    ] as const) {
+      const value = loadingStatistics.nth(index).locator('.cinder-statistic__value');
+      const zeroWidth = await value.evaluate((element) => {
+        const probe = document.createElement('span');
+        probe.style.inlineSize = '1ch';
+        probe.style.display = 'inline-block';
+        element.append(probe);
+        const width = probe.getBoundingClientRect().width;
+        probe.remove();
+        return width;
+      });
+      const bar = await box(value.locator('.cinder-skeleton'));
+      expect(Math.abs(bar.width - characters * zeroWidth)).toBeLessThanOrEqual(1);
+    }
+  });
 });
 
 /**

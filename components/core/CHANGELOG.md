@@ -1,5 +1,9 @@
 # Cinder changelog
 
+## Unreleased
+
+- `Statistic` accepts `loadingCaption`, which keeps a placeholder line for the caption while `loading`, so a captioned statistic is as tall while it loads, and `loadingValueWidth`, a CSS length for the value's placeholder bar (`3rem` by default, as before).
+
 ## 0.33.0
 
 - `SettingRow` accepts `labelAsCaption` for read-only values and controls that supply their own accessible name.
