@@ -44,6 +44,36 @@ describe('stripExampleHarness — fixtures', () => {
 `);
   });
 
+  it('rewrites a bare prefix used inside quoted ids (date-picker/states)', () => {
+    const source = `<script lang="ts">
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  const prefix = $derived(mountIdPrefix ?? uid);
+</script>
+
+<DatePicker id="{prefix}-empty" label="Start date" />
+`;
+    expect(stripExampleHarness(source, 'date-picker/states')).toBe(`<script lang="ts">
+</script>
+
+<DatePicker id="empty" label="Start date" />
+`);
+  });
+
+  it('rewrites a suffix-form prefix used inside quoted ids (contact-methods)', () => {
+    const source = `<script lang="ts">
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  const prefix = $derived(\`\${mountIdPrefix ?? uid}-contact\`);
+</script>
+
+<Input id="{prefix}-first-name" label="First name" />
+`;
+    expect(stripExampleHarness(source, 'contact-methods/contact-section')).toContain(
+      '<Input id="contact-first-name" label="First name" />',
+    );
+  });
+
   it('rewrites a script that looks its element up by the derived id', () => {
     const source = `<script lang="ts">
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();

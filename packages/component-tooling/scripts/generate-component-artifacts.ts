@@ -19,8 +19,8 @@
  * authored constraints and examples are valid, and, in cinder, the root registries are current
  * and Bureau's copy of the A2UI catalog matches byte for byte.
  *
- * `--fix` rewrites what `--check` compares: the README regions (and, in cinder, the root
- * registries). It generates in memory, so it needs no `metadata` run first.
+ * `--fix` rewrites what `--check` compares: the README regions, each `*.examples.json` entry's
+ * `code` (generated from its example file) and, in cinder, the root registries. It generates in memory, so it needs no `metadata` run first.
  */
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -153,7 +153,14 @@ async function runFixMode(pkg: ComponentPackage, targetName: string | undefined)
     process.exitCode = 1;
     return;
   }
+  const { syncExampleCode } = await import('./lib/component-example-code.ts');
   for (const component of filtered) {
+    const { drifted } = syncExampleCode(component.directory, component.name, true);
+    if (drifted.length > 0) {
+      process.stdout.write(
+        `rewrote ${component.name}.examples.json code for ${drifted.join(', ')}\n`,
+      );
+    }
     if (await writeReadme(await generateArtifactsForComponent(component))) {
       process.stdout.write(`rewrote ${component.name}/README.md\n`);
     }
