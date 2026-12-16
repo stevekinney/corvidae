@@ -98,7 +98,7 @@
   import type { FileUploadEntry } from '@lostgradient/cinder';
 
   import { formatCountdown } from '../../../utilities/format-countdown.ts';
-  import { useAnnouncer } from '../../../utilities/use-announcer.svelte.ts';
+  import { useAnnouncer } from '@lostgradient/foundation/utilities/use-announcer.svelte.ts';
   import { AnswerHold } from './answer-hold.svelte.ts';
   import {
     dateTimeFromLocal,

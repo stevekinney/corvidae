@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3143",
+  "branch": "HEAD",
+  "checkedAt": "2787d29e3fbe3f499d3ea041cd37bf956f544ec2",
+  "briefVersion": "1da9a9a5bb60",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Contract differences, recorded per helper before consolidating, with the decision. announcer: chat identical to foundation but for JSDoc; foundation used. intersection: chat lacked the stale-observer guard foundation has; foundation used. reduced motion: chat and editor read only the media query; foundation also honours the page-level data-reduced-motion attribute through an import-time observer, matching Cinder's contract; foundation used, an intentional unification, pinned by a chat test where html data-reduced-motion=on makes the scroll behavior auto. formatBytes: editor always printed one decimal (4.0 KB), chat and foundation trim it (4 KB); foundation used, the intended AC3 alignment, visible in the diff viewer's size warning. clipboard: chat and editor text only with writeText then a legacy selection fallback; foundation adds rich html and image writes that fall back to writeText; foundation used, and Chat does consume rich content through CopyButton in chat-message.svelte. stringify: chat, editor and foundation agree at every call site (bigint, symbol, function, circular and nullish inputs give the same strings); foundation used. id factory, change tracker, truncate: identical to foundation, foundation used. copy state: identical in chat and editor, no foundation counterpart; moved into foundation as the canonical copy. class-names: chat and editor byte-identical to foundation; foundation used. dev-warn: editor identical to foundation; foundation used. attachments: editor's createClickOutside has the same contract as foundation's (same options, same inside and ignore-ref rules, a non-node target counts as outside); foundation used. overflow fade edges: chat's overflowFadeEdges() equals foundation's overflowFadeEdges('block') line for line, so chat calls the foundation one. format-date: left in editor because the contracts differ (62 lines against foundation's 404, different input and label rules)."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Chat and Editor import each matching helper from @lostgradient/foundation; git grep for each removed module path under components/chat and components/editor prints nothing. The pack script vendors the import closure (now including attachments, overlay, docked-bar-height and keyboard-inset for both packages); scripts/pack-foundation-vendoring.integration.test.ts passes. Chat keeps escape-clipboard-html-attribute.ts, which is Chat-only."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Tests assert 4096 reads 4 KB and 1536 reads 1.5 KB in foundation format-bytes.test.ts (Cinder), chat-message-assets.test.ts (Chat) and diff-controller.svelte.test.ts (Editor)."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Chat: chat-message-copy.test.ts (rich html and text written as one clipboard item; writeText fallback when rich write is unavailable or rejected), conversation-export-actions-copy.test.ts (modern write, legacy fallback, refused copy, polite announcement), chat-input-upload.test.ts (announcement), existing chat-question-hold tests (announcement and focus). Editor: export-actions.test.ts (modern write, legacy fallback, refused copy, announcement, and focus moves nowhere but at most to the trigger) and diff-review-toolbar.test.ts (success announcement, failure error, and focus stays on the Copy review button after success and failure). Foundation: copy-state.svelte.test.ts (failure feedback and timers). Chat and Editor do consume rich content (CopyButton html and image in chat-message.svelte); Editor does not."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "export-names.ts output for the core, chat and editor barrels equals the saved base outputs at the original round; this round changes no barrel."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "UNVERIFIED: the main.yml run on the pushed branch has not happened; the coordinator dispatches it. Nothing here claims it is green."
+    }
+  ]
+}

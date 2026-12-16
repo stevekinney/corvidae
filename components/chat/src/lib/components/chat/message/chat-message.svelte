@@ -257,7 +257,7 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
-  import { classNames } from '../../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { isStreamingMessage, mediaDisplayUrl } from '../builders.ts';
   import {
     deriveMessageParts,
@@ -288,7 +288,7 @@
   import { resolveChatLabels } from '../chat-labels.ts';
   import { effectiveTurnState, presentTurnState } from './turn-state.ts';
   import { useQuestionStore } from '../question/question-store.svelte.ts';
-  import { escapeClipboardHtmlAttribute } from '../../../utilities/clipboard.ts';
+  import { escapeClipboardHtmlAttribute } from '../../../utilities/escape-clipboard-html-attribute.ts';
 
   let {
     message,

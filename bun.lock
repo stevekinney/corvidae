@@ -185,6 +185,7 @@
       "dependencies": {
         "@ag-ui/core": "catalog:",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@modelcontextprotocol/client": "catalog:",
         "@modelcontextprotocol/core": "catalog:",
@@ -280,6 +281,7 @@
       "dependencies": {
         "@floating-ui/dom": "catalog:",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@milkdown/ctx": "catalog:",
         "@milkdown/kit": "catalog:",

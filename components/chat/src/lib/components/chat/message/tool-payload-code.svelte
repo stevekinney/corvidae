@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import { CodeBlock } from '@lostgradient/cinder';
-  import { classNames } from '../../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   let { code, languageLabelVisible = true, class: className }: ToolPayloadCodeProps = $props();
 </script>

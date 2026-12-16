@@ -8,7 +8,7 @@
  * - View type management
  *
  * Uses the factory pattern with lazy getters for dependency injection,
- * matching the established pattern in change-tracker.svelte.ts.
+ * matching the established pattern in foundation's change-tracker.svelte.ts.
  *
  * @module
  */

@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import ReviewEditorImplementation from './review-editor-impl.svelte';
   import type { ReviewEditorProps, ReviewFormData } from './review-editor.types.ts';
   import type { ReviewState } from '../../comments/index.ts';
