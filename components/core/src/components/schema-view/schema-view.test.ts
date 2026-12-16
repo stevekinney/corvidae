@@ -442,7 +442,10 @@ describe('SchemaView', () => {
 
   test('the required dot is red from a status token, never a raw colour', async () => {
     const css = await Bun.file(new URL('./schema-view.css', import.meta.url)).text();
-    const rule = /\.cinder-schema-view__required\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
+    const rule =
+      /\.cinder-schema-view__required,\s*\.cinder-schema-view__legend-dot\s*\{([^}]*)\}/s.exec(
+        css,
+      )?.[1] ?? '';
     expect(rule).toContain('background: var(--cinder-status-danger-solid)');
     expect(rule).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
   });

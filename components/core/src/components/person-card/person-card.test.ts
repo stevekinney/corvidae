@@ -174,7 +174,7 @@ describe('PersonCard', () => {
   test('the stylesheet caps the portrait, scales its initials and pulls the link row back by the icon inset', () => {
     const css = readFileSync(new URL('./person-card.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.cinder-person-card__portrait \{[^}]*max-inline-size: 20rem/);
-    expect(css).toMatch(/__placeholder \{[^}]*font-size: clamp\([^)]*20cqi/);
+    expect(css).toMatch(/__placeholder \{[^}]*font-size: clamp\([^;]*20cqi/);
     expect(css).toMatch(
       /\[data-cinder-align='start'\] \.cinder-person-card__links \{[^}]*margin-inline-start: calc\(\(1\.25rem - 2\.25rem\) \/ 2\)/,
     );

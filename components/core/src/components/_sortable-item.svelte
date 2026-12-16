@@ -683,7 +683,15 @@
           aria-hidden="true"
           focusable="false"
         >
-          <circle cx="5.5" cy="3.5" r="1.25" /><circle cx="10.5" cy="3.5" r="1.25" /><circle cx="5.5" cy="8" r="1.25" /><circle cx="10.5" cy="8" r="1.25" /><circle cx="5.5" cy="12.5" r="1.25" /><circle cx="10.5" cy="12.5" r="1.25" />
+          <circle cx="5.5" cy="3.5" r="1.25" /><circle cx="10.5" cy="3.5" r="1.25" /><circle
+            cx="5.5"
+            cy="8"
+            r="1.25"
+          /><circle cx="10.5" cy="8" r="1.25" /><circle cx="5.5" cy="12.5" r="1.25" /><circle
+            cx="10.5"
+            cy="12.5"
+            r="1.25"
+          />
         </svg>
       {/if}
     </button>

@@ -665,7 +665,9 @@ describe('JsonDiffViewer public exports', () => {
     const css = readFileSync(new URL('./json-diff-viewer.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.cinder-json-diff-viewer \{[^}]*container-type: inline-size/);
     expect(css).toMatch(/@container \(width < 30rem\)\s*\{[^@]*grid-column: 2/);
-    expect(css).toMatch(/\.cinder-json-diff-viewer \.cinder-empty-state,[^{]*\{\s*padding-block: var\(--cinder-space-6\)/);
+    expect(css).toMatch(
+      /\.cinder-json-diff-viewer \.cinder-empty-state,[^{]*\{\s*padding-block: var\(--cinder-space-6\)/,
+    );
     expect(css).toMatch(/\.cinder-json-diff-viewer__button \{[^}]*min-block-size: 1\.5rem/);
   });
 });

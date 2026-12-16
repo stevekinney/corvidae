@@ -1,5 +1,5 @@
-import { formatDateTime } from '../../utilities/format-date.ts';
 import { planFold } from '../../utilities/fold-middle.ts';
+import { formatDateTime } from '../../utilities/format-date.ts';
 import type { StatusDotStatus } from '../status-dot/status-dot.types.ts';
 import type {
   RunStep,
@@ -257,9 +257,7 @@ export function progressPercent(step: RunStep): number {
 }
 
 /** Metadata items for a step, as term/definition pairs. */
-export function metadataItems(
-  step: RunStep,
-): { term: string; definition: string; iso?: string }[] {
+export function metadataItems(step: RunStep): { term: string; definition: string; iso?: string }[] {
   const items: { term: string; definition: string; iso?: string }[] = [];
   if (step.startTime !== undefined) items.push(timeItem('Started', step.startTime));
   if (step.endTime !== undefined) items.push(timeItem('Ended', step.endTime));

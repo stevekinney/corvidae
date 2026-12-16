@@ -511,7 +511,9 @@ describe('SourceDiffViewer: annotation control styling', () => {
   });
 
   test('the control is a 24px target with hover, pressed and an inside focus ring', () => {
-    expect(css).toMatch(/__annotation-control \{[^}]*inline-size: 1\.5rem;[^}]*block-size: 1\.5rem/s);
+    expect(css).toMatch(
+      /__annotation-control \{[^}]*inline-size: 1\.5rem;[^}]*block-size: 1\.5rem/s,
+    );
     expect(css).toMatch(/__annotation-control:hover \{[^}]*background/s);
     expect(css).toMatch(/__annotation-control:active \{[^}]*background/s);
     expect(css).toMatch(/__annotation-control:focus-visible \{[^}]*box-shadow: inset/s);

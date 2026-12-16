@@ -2402,7 +2402,9 @@ describe('RunStepTimeline narrative variant', () => {
       'utf8',
     ) as string;
     expect(css).toMatch(/__label \{[^}]*flex: 0 1 auto/s);
-    expect(css).toMatch(/__details \.cinder-collapsible__trigger \{[^}]*font-size: var\(--cinder-text-xs\)/s);
+    expect(css).toMatch(
+      /__details \.cinder-collapsible__trigger \{[^}]*font-size: var\(--cinder-text-xs\)/s,
+    );
     expect(css).toMatch(/__fold-action \{[^}]*min-block-size: 1\.5rem/s);
   });
 

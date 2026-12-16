@@ -1,6 +1,7 @@
 <script lang="ts" module>
   export const title = 'Pricing tiers';
-  export const description = 'Three plan tiles side by side with one pre-selected. The cards stretch to one height so the actions line up, and the selected plan\'s action reads "Current plan".';
+  export const description =
+    'Three plan tiles side by side with one pre-selected. The cards stretch to one height so the actions line up, and the selected plan\'s action reads "Current plan".';
 </script>
 
 <script lang="ts">

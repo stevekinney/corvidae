@@ -311,7 +311,7 @@ describe('PricingCard CSS contract', () => {
   });
 
   test('draws no description, period, badge or featured attribute when none are given', () => {
-    const { container } = render(PricingCard, { props: { ...BASE_PROPS } });
+    const { container } = render(PricingCard, { props: { ...BASE_PROPS, price: 'Free' } });
     const root = container.querySelector('.cinder-pricing-card');
     expect(container.querySelector('.cinder-pricing-card__description')).toBeNull();
     expect(container.querySelector('.cinder-pricing-card__period')).toBeNull();

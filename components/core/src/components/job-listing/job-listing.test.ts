@@ -200,7 +200,9 @@ describe('JobListing', () => {
       );
     }
     const css = readFileSync(new URL('./job-listing.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.cinder-job-listing__department \{[^}]*padding-inline: var\(--cinder-space-4\)/);
+    expect(css).toMatch(
+      /\.cinder-job-listing__department \{[^}]*padding-inline: var\(--cinder-space-4\)/,
+    );
     expect(css).not.toContain('@container');
   });
 });

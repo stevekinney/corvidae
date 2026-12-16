@@ -58,7 +58,9 @@
   const priceParts = $derived.by(() => {
     if (period) return { amount: price, unit: period };
     const match = pricePeriodPattern.exec(price.trim());
-    return match ? { amount: match[1] ?? price, unit: match[2]?.replace(/\s+/g, '') ?? '' } : { amount: price, unit: '' };
+    return match
+      ? { amount: match[1] ?? price, unit: match[2]?.replace(/\s+/g, '') ?? '' }
+      : { amount: price, unit: '' };
   });
 
   /**

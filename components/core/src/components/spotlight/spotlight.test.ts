@@ -41,7 +41,6 @@ describe('Spotlight', () => {
         .querySelector('.cinder-spotlight__caveat')
         ?.getAttribute('data-cinder-tone'),
     ).toBe('warning');
-    cleanup();
     const neutral = render(Spotlight, { value: '2 need you', caveat, caveatTone: 'neutral' });
     expect(
       neutral.container
