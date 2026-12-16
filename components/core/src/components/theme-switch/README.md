@@ -65,6 +65,7 @@ The switch is a `radiogroup` of three buttons with `role="radio"`, so exactly on
 - `--cinder-theme-switch-sky-icon-selected`
 - `--cinder-theme-switch-sky-thumb`
 - `--cinder-theme-switch-sky-track`
+- `--cinder-theme-switch-system-thumb`
 - `--cinder-theme-switch-thumb-shadow-color`
 
 <!-- generated:variables:end -->

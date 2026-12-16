@@ -195,7 +195,7 @@
     color: var(--cinder-text-muted);
   }
 
-  .diff-review-comment-item-goto {
+  .diff-review-comment-item :global(.diff-review-comment-item-goto) {
     margin-inline-start: auto;
   }
 
@@ -225,7 +225,7 @@
     margin: 0;
   }
 
-  .diff-review-comment-item-textarea {
+  .diff-review-comment-item :global(.diff-review-comment-item-textarea) {
     width: 100%;
     min-height: 4rem;
   }
