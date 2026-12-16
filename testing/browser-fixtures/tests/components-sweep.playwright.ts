@@ -5,7 +5,7 @@ import {
   type ComponentPageFixture,
 } from '@lostgradient/testing/playwright/component-page-fixture';
 import { runFixtureSweep } from '@lostgradient/testing/playwright/component-sweep';
-import { environmentConfiguration } from '../environment-configuration.ts';
+import { captureFontOptions, environmentConfiguration } from '../environment-configuration.ts';
 import { screenshotSweepEntries } from '../src/capture-inventory.ts';
 
 /** The root chat fixtures render a wall-clock receipt; freeze only their browser captures. */
@@ -33,6 +33,8 @@ function capturePageFor(componentPage: ComponentPageFixture, slug: string) {
 // unit that no shard could split, and shard 1/4 took about 40 minutes (`components-sweep.bench.ts`).
 // Baselines are keyed by component and fixture (`captureScreenshot`), never by this file's name.
 test.describe.configure({ mode: 'parallel' });
+// Every case here is a screenshot, so the whole file renders with the bold-capable font (COR-3198).
+test.use(captureFontOptions());
 
 // `CINDER_TEST_COMPONENTS` is an optional comma-separated allow-list supplied
 // by the caller when a focused component run is useful. Empty, whitespace, or

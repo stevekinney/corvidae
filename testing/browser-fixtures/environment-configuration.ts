@@ -1,4 +1,5 @@
 import { environmentalist } from '@lostgradient/environmentalist';
+import { resolve } from 'node:path';
 import { z } from 'zod';
 
 const schema = z.object({
@@ -26,6 +27,7 @@ const schema = z.object({
     .optional()
     .transform((value) => value === '1')
     .meta({ env: 'CINDER_UPDATE_SEAM_AUDIT' }),
+  cinderVisualDiff: z.string().optional().meta({ env: 'CINDER_VISUAL_DIFF' }),
   cinderVisualCaptureDirectory: z
     .string()
     .optional()
@@ -54,6 +56,7 @@ function selectedEnvironment(): Record<string, string> {
     'CINDER_TEST_COMPONENTS',
     'CINDER_UPDATE_SEAM_AUDIT',
     'CINDER_VISUAL_CAPTURE_DIRECTORY',
+    'CINDER_VISUAL_DIFF',
     'CURATED_HIGHLIGHTER_OUTPUT_DIRECTORY',
     'FIXTURE_HOST_MODE',
     'PLAYWRIGHT_JSON_OUTPUT_FILE',
@@ -81,6 +84,20 @@ export function chromiumLaunchEnvironment(fontconfigFile: string): Record<string
   return process.platform === 'linux'
     ? { ...inherited, FONTCONFIG_FILE: fontconfigFile }
     : inherited;
+}
+
+const FONTCONFIG_FILE = resolve(import.meta.dirname, 'fontconfig', 'fonts.conf');
+
+/**
+ * The Playwright options that give a screenshot test the bold-capable font (COR-3172, COR-3198),
+ * for `test.use` around the tests that capture one. Only the visual renderer (`CINDER_VISUAL_DIFF=capture`)
+ * asks for it, and only those tests get it: a worker option launches its own browser, so the
+ * behavioral specs sharing the run keep the stock font their geometry is measured against.
+ */
+export function captureFontOptions(): { launchOptions?: { env: Record<string, string> } } {
+  return environmentConfiguration().cinderVisualDiff === 'capture'
+    ? { launchOptions: { env: chromiumLaunchEnvironment(FONTCONFIG_FILE) } }
+    : {};
 }
 
 /** Resolve browser fixture process configuration at the point of use. */
