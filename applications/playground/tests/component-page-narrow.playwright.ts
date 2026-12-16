@@ -143,6 +143,37 @@ test('wide documentation keeps paragraphs readable and code samples use the avai
   expect(widthDifference).toBeGreaterThan(0);
 });
 
+test('wide documentation sets no prose line longer than 75 characters', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  for (const path of ['/', '/page/button']) {
+    await page.goto(path);
+    const longest = await page.evaluate(() => {
+      let found = { characters: 0, text: '' };
+      for (const paragraph of [...document.querySelectorAll('.dx-prose > p')].slice(0, 12)) {
+        const lines = new Map<number, number>();
+        const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? '';
+          for (let index = 0; index < text.length; index += 1) {
+            const range = document.createRange();
+            range.setStart(node, index);
+            range.setEnd(node, index + 1);
+            const box = range.getClientRects()[0];
+            if (!box) continue;
+            const line = Math.round(box.top);
+            lines.set(line, (lines.get(line) ?? 0) + 1);
+          }
+        }
+        const characters = Math.max(0, ...lines.values());
+        if (characters > found.characters)
+          found = { characters, text: paragraph.textContent?.slice(0, 40) ?? '' };
+      }
+      return found;
+    });
+    expect(longest.characters, `${path}: ${longest.text}`).toBeLessThanOrEqual(75);
+  }
+});
+
 test('a jump link lands its section clear of the section index', async ({ page }) => {
   await page.goto('/page/action-row');
   const index = page.getByRole('navigation', { name: 'On this page' });

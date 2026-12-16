@@ -3039,7 +3039,10 @@
   .dx-prose > :global(p),
   .dx-prose > :global(ul),
   .dx-prose > :global(ol) {
-    max-inline-size: 70ch;
+    /* A `ch` is the width of a zero, wider than this face's average letter: 70ch held about 94
+       characters a line, and up to 1.5 letters fit a `ch` in plain lowercase. 50ch keeps every
+       line within 75 characters, the longest comfortable line. */
+    max-inline-size: 50ch;
   }
 
   /* README prose */
