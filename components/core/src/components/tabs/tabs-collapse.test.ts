@@ -201,7 +201,7 @@ describe('Tabs narrow collapse', () => {
     expect(memory?.getAttribute('aria-disabled')).toBe('true');
   });
 
-  test('a count reads as the option note, and never leaks into the label', async () => {
+  test('a count reads inside the option label, so the signal survives the collapse', async () => {
     setPhone(true);
     const { container } = render(CountFixture, {});
     flushSync();
@@ -212,8 +212,7 @@ describe('Tabs narrow collapse', () => {
     const workers = [...document.querySelectorAll('[role="option"]')].find((option) =>
       option.textContent?.includes('Workers'),
     );
-    expect(workers?.textContent).toContain('1 needs attention');
-    expect(workers?.textContent?.replace('1 needs attention', '').trim()).toBe('Workers');
+    expect(workers?.textContent?.trim()).toBe('Workers (1 needs attention)');
   });
 
   test('an explicit label wins over the tab text', () => {
