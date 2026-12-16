@@ -21,7 +21,7 @@
   } from '../../_internal/chart/chart-focus-ring.ts';
   import { ChartInteraction } from '../../_internal/chart/chart-interaction.svelte.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
-  import ChartState from '../_internal/chart-state.svelte';
+  import ChartState from '../_chart-state/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '../../utilities/class-names.ts';
   import type { LineChartProps } from './line-chart.types.ts';

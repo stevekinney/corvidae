@@ -18,7 +18,7 @@ globalThis.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserv
 const { cleanup, render } = await import('@testing-library/svelte');
 const { default: SpectrumChart } = await import('./spectrum-chart.svelte');
 const chartStateCss = await Bun.file(
-  new URL('../_internal/chart-state.css', import.meta.url),
+  new URL('../_chart-state/chart-state.css', import.meta.url),
 ).text();
 const spectrumChartCss = await Bun.file(new URL('./spectrum-chart.css', import.meta.url)).text();
 

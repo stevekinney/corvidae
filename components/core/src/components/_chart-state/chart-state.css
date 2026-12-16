@@ -1,5 +1,4 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../spinner/spinner.css';
 @layer cinder.components {
   /*
    * The loading and empty states of every chart. The state fills the chart's own viewport, so its

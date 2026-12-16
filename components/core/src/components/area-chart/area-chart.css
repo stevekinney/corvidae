@@ -1,6 +1,8 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '../table/table.css';
 @import '../_internal/chart-data-table.css';
-@import '../_internal/chart-state.css';
+@import '../spinner/spinner.css';
+@import '../_chart-state/chart-state.css';
 @import '../_internal/chart-tooltip.css';
 @layer cinder.components {
   .cinder-area-chart {

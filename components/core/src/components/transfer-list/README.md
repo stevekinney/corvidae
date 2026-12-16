@@ -28,7 +28,7 @@ TransferList renders one compact multiselect listbox for assigning items from a 
 | `class` | `string` | no | — | Custom class merged with `.cinder-transfer-list`. |
 | `items` | { disabled?: `boolean`; id: `string`; label: `string` }[] | yes | — | Full item pool. Item IDs must be unique; duplicate IDs after the first are ignored. The component never mutates this array. |
 | `leftLabel` | `string` | no | `"Available"` | Accessible and visible label for the compact selection list. |
-| `rightLabel` | `string` | no | `"Selected"` | Label used in the selection count and transfer announcements. |
+| `rightLabel` | `string` | no | `"Selected"` | A noun phrase naming the chosen set, used in the selection count ("1 item in Granted permissions") and in transfer announcements ("added to Granted permissions"). The default reads "1 item selected". |
 | `value` | `string`[] | no | — | Unique IDs currently selected in the list. Supports `bind:value`. Unknown IDs are ignored and dropped on the next update. |
 | `onValueChange` | `(opaque)` | no | — | Called with the next selected value after an option is toggled. Not expressible in JSON Schema; see the component types for the signature. |
 

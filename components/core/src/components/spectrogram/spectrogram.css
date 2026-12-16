@@ -1,5 +1,6 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-@import '../_internal/chart-state.css';
+@import '../spinner/spinner.css';
+@import '../_chart-state/chart-state.css';
 @import '../table/table.css';
 @layer cinder.components {
   .cinder-spectrogram {

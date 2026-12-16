@@ -11,7 +11,7 @@
     resolveChartTheme,
   } from '../../_internal/chart/chart-utilities.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
-  import ChartState from '../_internal/chart-state.svelte';
+  import ChartState from '../_chart-state/chart-state.svelte';
   import {
     heatmapCellFill,
     heatmapDomain,

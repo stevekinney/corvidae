@@ -25,7 +25,8 @@
         "spectrum-chart",
         "sparkbar",
         "spectrogram",
-        "waveform"
+        "waveform",
+        "_chart-state"
       ],
       "reason": "they share the chart internals"
     },

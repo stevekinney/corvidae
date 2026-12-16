@@ -21,7 +21,7 @@
     heatmapRamp,
     toFiniteOrNull,
   } from '../../_internal/chart/heatmap-utilities.ts';
-  import ChartState from '../_internal/chart-state.svelte';
+  import ChartState from '../_chart-state/chart-state.svelte';
   import TableBody from '../table-body/table-body.svelte';
   import TableCell from '../table-cell/table-cell.svelte';
   import TableHeaderCell from '../table-header-cell/table-header-cell.svelte';
