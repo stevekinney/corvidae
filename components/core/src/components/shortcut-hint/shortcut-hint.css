@@ -18,7 +18,8 @@
   }
 
   .cinder-shortcut-hint__separator {
-    font-size: var(--cinder-text-xs);
+    /* The joiner matches the keys' 12px and the label's size beside it, so it reads as a plus. */
+    font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
     line-height: 1;
     user-select: none;
