@@ -191,6 +191,15 @@ describe('AvatarGroup', () => {
     );
   });
 
+  // Loupe audit round two, 2026-12-16: the rings spill past the stack, so a clipping parent cut the
+  // outer avatar's ring. The stack pads itself by the focus ring's reach.
+  test('the stack keeps room for the rings inside its own box', async () => {
+    const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-avatar-group \{[^}]*padding: calc\(var\(--_cinder-focus-ring-filled-gap\) \+ var\(--cinder-ring-width\)\);/,
+    );
+  });
+
   // A child's box-shadow paints over its parent's, so the focus ring must live on the avatar.
   test('the focus ring replaces the avatar surface ring instead of hiding under it', async () => {
     const css = await Bun.file(new URL('./avatar-group.css', import.meta.url)).text();

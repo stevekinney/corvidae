@@ -9,6 +9,11 @@
     display: inline-flex;
     align-items: center;
     isolation: isolate;
+    /* Each avatar's surface ring, and the focus ring that replaces it, is a box-shadow that spills
+       past the stack, so a parent that clips its overflow (a Card header) cut the outer ring and the
+       overlap looked chopped. The stack keeps the focus ring's room (the gap plus the ring width)
+       inside its own box (Loupe audit round two, 2026-12-16). */
+    padding: calc(var(--_cinder-focus-ring-filled-gap) + var(--cinder-ring-width));
   }
 
   .cinder-avatar-group__item {
