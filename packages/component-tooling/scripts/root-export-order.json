@@ -101,6 +101,7 @@
   "key-facts",
   "week-schedule",
   "map-marker",
+  "markdown",
   "map-legend",
   "kbd",
   "keyboard-shortcuts",
@@ -227,5 +228,6 @@
   "relative-time",
   "terminal-frame",
   "terminal-output",
-  "zoom-pan-viewer"
+  "zoom-pan-viewer",
+  "markdown-field"
 ]
