@@ -168,11 +168,25 @@
     }
   }
 
+  /* The count of a field with a `max`, in the helper text's style. */
+  .cinder-tag-input__count {
+    margin: 0;
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A long tag wraps onto a second line, and only what runs past two lines is cut. The whole tag
+     is in the chip's `title`: a touch screen has no hover, so a single-line ellipsis alone left the
+     rest unreadable. */
   .cinder-tag-input__chip-label {
     min-inline-size: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);
   }
