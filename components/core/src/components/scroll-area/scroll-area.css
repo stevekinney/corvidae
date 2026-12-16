@@ -9,17 +9,6 @@
  * ======================================== */
 
   .cinder-scroll-area {
-    /* ScrollArea itself paints no background (the design thesis it shares
-     * with a native scrollbar: it never opts the page out of its own
-     * surface). `--_cinder-scroll-fade-color` therefore has no real value to
-     * inherit from this component and defaults to `--cinder-surface` — the
-     * library's most common ambient surface. Consumers placing ScrollArea
-     * against a different surface (e.g. inside a `--cinder-surface-raised`
-     * card) and using `scrollFadeVisible` should override it inline:
-     * `style="--_cinder-scroll-fade-color: var(--cinder-surface-raised)"`,
-     * the same documented escape hatch as `--_cinder-modal-close-ring`. */
-    --_cinder-scroll-fade-color: var(--cinder-surface);
-
     display: block;
     min-block-size: 0;
     min-inline-size: 0;
@@ -45,6 +34,118 @@
 
   .cinder-scroll-area[data-cinder-direction='both'] {
     overflow: auto;
+  }
+
+  /* The edge fade: a mask over the scroller's own content, so it works over any background in both
+   * themes with no colour to keep in step (a painted fade turned into a pale band on a darker
+   * page). An edge fades only while more content lies past it; the attribute that says so is set
+   * from the scroll position by the component. ScrollArea paints no background of its own, which a
+   * mask would fade along with the content. */
+  .cinder-scroll-area[data-cinder-scroll-fade] {
+    --_cinder-scroll-fade-size: var(--cinder-space-8);
+    --_cinder-scroll-fade-block-start: 0px;
+    --_cinder-scroll-fade-block-end: 0px;
+    --_cinder-scroll-fade-inline-start: 0px;
+    --_cinder-scroll-fade-inline-end: 0px;
+  }
+
+  .cinder-scroll-area[data-cinder-overflows-start] {
+    --_cinder-scroll-fade-block-start: var(--_cinder-scroll-fade-size);
+  }
+
+  .cinder-scroll-area[data-cinder-overflows] {
+    --_cinder-scroll-fade-block-end: var(--_cinder-scroll-fade-size);
+  }
+
+  .cinder-scroll-area[data-cinder-overflows-inline-start] {
+    --_cinder-scroll-fade-inline-start: var(--_cinder-scroll-fade-size);
+  }
+
+  .cinder-scroll-area[data-cinder-overflows-inline-end] {
+    --_cinder-scroll-fade-inline-end: var(--_cinder-scroll-fade-size);
+  }
+
+  /* A focused item scrolls clear of the fade instead of sitting under it. */
+  .cinder-scroll-area[data-cinder-scroll-fade='block'] {
+    scroll-padding-block: var(--_cinder-scroll-fade-size);
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      canvas var(--_cinder-scroll-fade-block-start),
+      canvas calc(100% - var(--_cinder-scroll-fade-block-end)),
+      transparent 100%
+    );
+  }
+
+  .cinder-scroll-area[data-cinder-scroll-fade='inline'] {
+    scroll-padding-inline: var(--_cinder-scroll-fade-size);
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      canvas var(--_cinder-scroll-fade-inline-start),
+      canvas calc(100% - var(--_cinder-scroll-fade-inline-end)),
+      transparent 100%
+    );
+  }
+
+  .cinder-scroll-area[data-cinder-scroll-fade='both'] {
+    scroll-padding: var(--_cinder-scroll-fade-size);
+    mask-image:
+      linear-gradient(
+        to bottom,
+        transparent 0,
+        canvas var(--_cinder-scroll-fade-block-start),
+        canvas calc(100% - var(--_cinder-scroll-fade-block-end)),
+        transparent 100%
+      ),
+      linear-gradient(
+        to right,
+        transparent 0,
+        canvas var(--_cinder-scroll-fade-inline-start),
+        canvas calc(100% - var(--_cinder-scroll-fade-inline-end)),
+        transparent 100%
+      );
+    mask-composite: intersect;
+  }
+
+  /* The gradient direction is physical (no engine has a logical one), so an explicit right-to-left
+   * page flips the inline edges. */
+  .cinder-scroll-area[data-cinder-scroll-fade='inline']:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    mask-image: linear-gradient(
+      to left,
+      transparent 0,
+      canvas var(--_cinder-scroll-fade-inline-start),
+      canvas calc(100% - var(--_cinder-scroll-fade-inline-end)),
+      transparent 100%
+    );
+  }
+
+  .cinder-scroll-area[data-cinder-scroll-fade='both']:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    mask-image:
+      linear-gradient(
+        to bottom,
+        transparent 0,
+        canvas var(--_cinder-scroll-fade-block-start),
+        canvas calc(100% - var(--_cinder-scroll-fade-block-end)),
+        transparent 100%
+      ),
+      linear-gradient(
+        to left,
+        transparent 0,
+        canvas var(--_cinder-scroll-fade-inline-start),
+        canvas calc(100% - var(--_cinder-scroll-fade-inline-end)),
+        transparent 100%
+      );
+  }
+
+  /* A mask would also cut the focus ring drawn outside the box, so a focused scroller shows its
+   * whole content and the ring instead of the fade. */
+  .cinder-scroll-area[data-cinder-scroll-fade]:focus-visible {
+    mask-image: none;
   }
 
   .cinder-scroll-area[data-cinder-dragging],

@@ -40,13 +40,11 @@
 </script>
 
 <!-- The scroll container is a ScrollArea, so its scrollbar and the fade at its trailing edge show that more chapters follow. -->
-<ScrollArea
-  label="Chapters"
-  maxHeight="28rem"
-  style="max-inline-size: 48rem; margin-inline: auto; padding: var(--cinder-space-4);"
->
+<ScrollArea label="Chapters" maxHeight="28rem" style="max-inline-size: 48rem; margin-inline: auto;">
+  <!-- The inset is the stack's own padding, not the scroll container's, so each chapter pins at the container's top edge. -->
   <!-- runway="auto" leaves just enough room for the last chapter to pin, so the stack always finishes. -->
   <StackedSections
+    style="padding-inline: var(--cinder-space-4); padding-block-start: var(--cinder-space-4);"
     items={chapters}
     getKey={(chapter) => chapter.step}
     runway="auto"
