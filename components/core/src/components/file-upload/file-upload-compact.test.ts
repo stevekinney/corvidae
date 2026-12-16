@@ -133,7 +133,7 @@ describe('FileUpload compact variant: uploading (row 43b)', () => {
     expect(rows.compareDocumentPosition(zone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(zone.textContent).toContain('Add a document');
     expect(zone.textContent).toContain(
-      'or drop files here, PDF, Markdown or text, up to 5 MB each',
+      'or drop files here, PDF, Markdown or text, up to 5 MB each',
     );
     expect(zone.querySelector('.cinder-file-upload__title')).toBeNull();
     expect(zone.getAttribute('data-variant')).toBe('compact');

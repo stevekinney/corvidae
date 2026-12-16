@@ -20,7 +20,7 @@
 </script>
 
 <div
-  style="max-block-size: 20rem; overflow: auto; padding-inline: var(--cinder-space-1); border: var(--cinder-border-width) solid var(--cinder-border);"
+  style="max-block-size: 20rem; max-inline-size: 32rem; overflow: auto; padding: var(--cinder-space-3) var(--cinder-space-3) 0; border: var(--cinder-border-width) solid var(--cinder-border);"
 >
   <Form onSubmit={() => {}} novalidate>
     {#each fields as field (field)}
