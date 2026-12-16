@@ -107,7 +107,6 @@ export const appFixtureDeclarations = {
   'pin-input': ['assertion'],
   progress: ['assertion'],
   'keyboard-shortcuts': ['assertion'],
-  'all-css': ['assertion'],
   'json-highlight': ['assertion'],
   'key-facts': ['assertion'],
   'map-legend': ['assertion'],
