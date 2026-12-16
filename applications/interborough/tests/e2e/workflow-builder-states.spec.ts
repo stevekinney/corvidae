@@ -110,38 +110,66 @@ async function openBuilder(page: Page, path: string): Promise<Locator> {
   return root;
 }
 
-/** The scroll offsets of every JSON editor scroller and of the page, as one comparable string. */
-async function readScrollOffsets(page: Page): Promise<string> {
+/**
+ * What one frame shows of every JSON editor and of the page: the scroll offsets as one comparable
+ * string, and whether each editor's line-number gutter sits level with its text lines.
+ */
+async function readEditorFrame(page: Page): Promise<{ offsets: string; aligned: boolean }> {
   return page.evaluate(
     () =>
-      new Promise<string>((resolve) => {
+      new Promise<{ offsets: string; aligned: boolean }>((resolve) => {
         requestAnimationFrame(() => {
           const scrollers = [...document.querySelectorAll('.cm-scroller')].map(
             (element) => `${element.scrollLeft},${element.scrollTop}`,
           );
-          resolve([`${window.scrollX},${window.scrollY}`, ...scrollers].join('|'));
+          // CodeMirror builds the gutter from its estimated line heights and corrects them in a
+          // measure cycle of its own after the text wraps, so for a few frames (or until a later
+          // resize is noticed) a gutter number can sit beside a wrapped continuation row. A
+          // gutter whose rows are not level with the text lines is not finished. When the two
+          // lists cannot be paired one to one (a block widget), nothing is claimed.
+          const aligned = [...document.querySelectorAll('.cm-editor')].every((editor) => {
+            const numbers = [
+              ...editor.querySelectorAll('.cm-lineNumbers .cm-gutterElement'),
+            ].filter(
+              (element) => element instanceof HTMLElement && element.style.visibility !== 'hidden',
+            );
+            const lines = [...editor.querySelectorAll('.cm-content > .cm-line')];
+            if (numbers.length !== lines.length) return true;
+            return numbers.every(
+              (number, index) =>
+                Math.abs(
+                  number.getBoundingClientRect().top -
+                    (lines[index]?.getBoundingClientRect().top ?? 0),
+                ) < 1,
+            );
+          });
+          resolve({
+            offsets: [`${window.scrollX},${window.scrollY}`, ...scrollers].join('|'),
+            aligned,
+          });
         });
       }),
   );
 }
 
 /**
- * Waits until the JSON editor's scroll offset stops moving. The editor scrolls the error line into
- * view after its diagnostics land, and a capture that shoots first records a top line that is one
- * or two lines off (COR-3155). The offset must read the same on consecutive frames.
+ * Waits until the JSON editors have stopped moving: the scroll offsets read the same on
+ * consecutive frames and the line-number gutter is level with the text. The editor scrolls the
+ * error line into view after its diagnostics land, and a capture that shoots first records a top
+ * line that is one or two lines off, or a gutter that numbers the wrapped rows wrongly (COR-3155).
  */
 async function settleEditorScroll(page: Page): Promise<void> {
   const stableFrames = 5;
-  let previous = await readScrollOffsets(page);
+  let previous = (await readEditorFrame(page)).offsets;
   let unchanged = 0;
   await waitUntil(
     async () => {
-      const current = await readScrollOffsets(page);
-      unchanged = current === previous ? unchanged + 1 : 0;
-      previous = current;
+      const current = await readEditorFrame(page);
+      unchanged = current.offsets === previous && current.aligned ? unchanged + 1 : 0;
+      previous = current.offsets;
       return unchanged >= stableFrames;
     },
-    { message: "the JSON editor's scroll offset to settle" },
+    { message: "the JSON editor's scroll offset and gutter to settle" },
   );
 }
 
@@ -489,6 +517,9 @@ test.describe('workflow builder design states for /workflows/new and /workflows/
       .fill('Release notes, weekly');
     await root.getByRole('button', { name: WORKFLOW_COPY.editor.saveAction }).click();
     await expect(root).toContainText(WORKFLOW_COPY.creator.nothingSaved);
+    // The error appears before the save's own state is back: wait for the whole form to be at rest.
+    await expect(root.getByRole('button', { name: WORKFLOW_COPY.editor.saveAction })).toBeEnabled();
+    await expect(root).toContainText('Save as version');
     await capture(page, '/workflows/:workflow/edit', 'save failed');
     await root.getByRole('button', { name: WORKFLOW_COPY.editor.cancelAction }).click();
     await expect(page.getByRole('dialog', { name: BUILDER.discard.title })).toBeVisible();
