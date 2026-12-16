@@ -517,6 +517,39 @@ test.describe('workflow builder design states for /workflows/new and /workflows/
   });
 });
 
+/** The rows whose line number is not level with its line, read from one layout in the page. */
+async function misalignedGutterRows(editor: Locator): Promise<string[]> {
+  return editor.evaluate((element) => {
+    const lines = [...element.querySelectorAll('.cm-content > .cm-line')];
+    const numbers = [...element.querySelectorAll('.cm-lineNumbers .cm-gutterElement')].filter(
+      (number) => getComputedStyle(number).visibility !== 'hidden',
+    );
+    if (lines.length === 0 || numbers.length !== lines.length) return ['count'];
+    return lines.flatMap((line, index) => {
+      const gap = Math.abs(
+        line.getBoundingClientRect().top - numbers[index]!.getBoundingClientRect().top,
+      );
+      return gap > 1 ? [`${index + 1}:${Math.round(gap)}`] : [];
+    });
+  });
+}
+
+test('edit numbers the JSON tab by line, not by wrapped row, on a phone (COR-3155)', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await resizeAndSettle(page, { width: 375, height: 812 });
+  await page.goto(`/workflows/${encodeURIComponent(world.workflows.releaseNotes)}/edit`);
+  const root = page.locator('[data-page="workflow-editor"]');
+  await expect(root.getByTestId('workflow-builder')).toBeVisible();
+  await openJsonTab(tabs(root));
+  const editor = root.locator('.cm-editor').first();
+  await expect(editor.locator('.cm-content.cm-lineWrapping')).toBeVisible();
+  // Every line number sits level with the top of its own line, wrapped or not. A gutter built from
+  // heights estimated for unwrapped text numbers a continuation row instead.
+  await expect.poll(() => misalignedGutterRows(editor)).toEqual([]);
+});
+
 test('edit loading keeps the workflow editor available with a delayed file read (65u)', async ({
   page,
 }) => {

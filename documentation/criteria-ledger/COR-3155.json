@@ -1,0 +1,14 @@
+{
+  "issue": "COR-3155",
+  "branch": "cor-3155-gutter",
+  "checkedAt": "4cb16798f76a892225971ee86494b094ea934f44",
+  "briefVersion": "69896fe6fedd",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "gutter-remeasure",
+      "status": "met-on-branch",
+      "evidence": "widthResize observer in json-editor-enhancement.ts; regression spec in workflow-builder-states.spec.ts (browser, CI only)"
+    }
+  ]
+}
