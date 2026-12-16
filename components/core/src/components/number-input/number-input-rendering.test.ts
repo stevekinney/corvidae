@@ -105,6 +105,19 @@ describe('NumberInput basics', () => {
     expect(css).toMatch(/:where\(\.cinder-number-input-field\)\s*\{[^}]*max-inline-size:\s*10rem;/);
   });
 
+  test('clips the group to its border and lets the text slot yield to the steppers', async () => {
+    const css = await Bun.file(new URL('./number-input.css', import.meta.url)).text();
+
+    // A disabled or at-limit stepper paints a chip; without the clip it covered the group's
+    // right border and rounded corner whenever the content asked for more than the field's cap.
+    expect(css).toMatch(
+      /\.cinder-input-group:has\(> \.cinder-number-input__input\)\s*\{\s*overflow:\s*clip;\s*\}/,
+    );
+    expect(css).toMatch(
+      /\.cinder-input-group:has\(> \.cinder-number-input__input\)\s*>\s*\.cinder-number-input__input\s*\{[^}]*flex:\s*1 1 0%;[^}]*min-inline-size:\s*0;/,
+    );
+  });
+
   test('names its own fixed width, so a parent can add it to the text the slot must show', async () => {
     const css = await Bun.file(new URL('./number-input.css', import.meta.url)).text();
 
