@@ -134,6 +134,7 @@
       "dependencies": {
         "@lostgradient/chat": "workspace:*",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/editor": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
         "@lostgradient/markdown": "workspace:*",
@@ -148,7 +149,6 @@
       },
       "devDependencies": {
         "@axe-core/playwright": "catalog:",
-        "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@playwright/test": "catalog:",
         "@testing-library/svelte": "catalog:",
@@ -185,6 +185,7 @@
       "dependencies": {
         "@ag-ui/core": "catalog:",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@modelcontextprotocol/client": "catalog:",
         "@modelcontextprotocol/core": "catalog:",
@@ -280,6 +281,7 @@
       "dependencies": {
         "@floating-ui/dom": "catalog:",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/foundation": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@milkdown/ctx": "catalog:",
         "@milkdown/kit": "catalog:",
@@ -1561,6 +1563,7 @@
       "devDependencies": {
         "@lostgradient/chat": "workspace:*",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/editor": "workspace:*",
         "@lostgradient/terminal": "workspace:*",
         "@lostgradient/testing": "workspace:*",

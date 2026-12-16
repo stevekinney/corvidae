@@ -19,6 +19,7 @@ const tabs: ManifestComponent = {
   category: 'navigation',
   status: 'stable',
   purpose: 'Switches between panels',
+  sourceDirectory: 'components/core/src/components/tabs',
   useWhen: ['Several views share one place.'],
   avoidWhen: ['Steps in order.', { reason: 'Navigating pages.' }],
   related: ['tab-list', 'gone'],

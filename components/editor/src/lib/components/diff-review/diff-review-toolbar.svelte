@@ -18,7 +18,7 @@
 </script>
 
 <script lang="ts">
-  import { copyToClipboard } from '../../utilities/clipboard.ts';
+  import { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
   import { buildDiffReviewDownload, triggerDiffReviewDownload } from './diff-review-download.ts';
 
   let { filterQuery, onfilterchange, gate, ongetcontent, onopendrafts }: DiffReviewToolbarProps =

@@ -25,13 +25,11 @@ export async function readManifestSources(): Promise<ManifestSource[]> {
   return [
     {
       manifest: await readManifest(cinderRoot),
-      componentsDirectory: join(cinderRoot, 'src/components'),
       entry: join(cinderRoot, 'src/index.ts'),
       lazy: false,
     },
     {
       manifest: await readManifest(editorRoot),
-      componentsDirectory: join(editorRoot, 'src/lib/components'),
       entry: join(editorRoot, 'src/index.ts'),
       lazy: true,
     },

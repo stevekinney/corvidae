@@ -36,7 +36,7 @@
   import { computeLineDiff, getDiffStats, groupIntoHunks } from '@lostgradient/markdown';
   import type { DiffHunk, LineDiff } from '@lostgradient/markdown';
 
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { Button, RotateCcw, Surface } from '@lostgradient/cinder';
   import {
     composeDisplayedDocument,

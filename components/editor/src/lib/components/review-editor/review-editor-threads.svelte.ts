@@ -19,6 +19,7 @@
  * @experimental
  */
 
+import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { buildAnchorFromSelection } from '../../anchoring.ts';
 import type {
@@ -30,7 +31,6 @@ import type {
   ThreadDeleteEvent,
 } from '../../comments/index.ts';
 import { createDocumentAnchor, extractMentions, generateId } from '../../comments/index.ts';
-import { devWarn } from '../../utilities/dev-warn.ts';
 import type { PopoverPosition, ReviewMode } from './review-editor.types.ts';
 
 /** Type alias for thread ID to improve readability */

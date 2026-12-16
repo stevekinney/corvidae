@@ -38,7 +38,7 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { classNames } from '../../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
     Bold,
     Code,

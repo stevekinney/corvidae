@@ -2,7 +2,7 @@
  * The files a transcript row carries beside its text, drawn from addresses the host supplies:
  * what each is, how it is shown, and the words that name it.
  */
-import { formatBytes } from '../../../utilities/format-bytes.ts';
+import { formatBytes } from '@lostgradient/foundation/utilities/format-bytes.ts';
 
 /** One file on a row. The host owns where its bytes are served from. */
 export interface ChatMessageAsset {

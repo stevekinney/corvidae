@@ -1,4 +1,4 @@
-import { createChangeTracker } from './change-tracker.svelte.ts';
+import { createChangeTracker } from '../change-tracker.svelte.ts';
 
 export function createChangeTrackerFixture() {
   let tracker: ReturnType<typeof createChangeTracker> | undefined;

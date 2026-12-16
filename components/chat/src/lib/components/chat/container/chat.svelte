@@ -31,8 +31,8 @@
   import { isStreamingMessage } from '../builders.ts';
   import type { Message, MessageInput, ToolCallPair } from '../conversation-model.ts';
   import { isComposerNoticeStatus, type ChatComposerStatus } from '../input/composer-status.ts';
-  import { classNames } from '../../../utilities/class-names.ts';
-  import { overflowFadeEdges } from '../../../utilities/overflow-fade-edges.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
   import {
     getMessageText,
     resolveMessageArtifactValue,
@@ -57,7 +57,7 @@
   import { useChatUnreadState } from './use-chat-unread-state.svelte.ts';
   import { useChatKeyboardNav } from './use-chat-keyboard-nav.svelte.ts';
   import { useChatSearch } from './use-chat-search.svelte.ts';
-  import { useIntersection } from '../../../utilities/use-intersection.svelte.ts';
+  import { useIntersection } from '@lostgradient/foundation/utilities/use-intersection.svelte.ts';
   import ChatApprovalDrawer from './chat-approval-drawer.svelte';
   import ChatAvailabilityState from './chat-availability-state.svelte';
   import { availabilityLabels, availabilityReplacesComposer } from './chat-availability.ts';
@@ -1459,7 +1459,7 @@
   // identity is stable across unrelated re-renders (Svelte tears down and re-runs an attachment
   // whenever its reference changes).
   const timelineScrollFadeAttachment = $derived(
-    scrollFadeVisible ? overflowFadeEdges() : noopAttachment,
+    scrollFadeVisible ? overflowFadeEdges('block') : noopAttachment,
   );
   // ==========================================================================
   // Actions

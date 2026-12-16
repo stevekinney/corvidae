@@ -27,7 +27,7 @@
    * ```
    */
 
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { Badge, Button, ChevronDown, ChevronUp, FileText } from '@lostgradient/cinder';
 
   let {

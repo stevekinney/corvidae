@@ -13,9 +13,9 @@
  * full functionality for typical document sizes.
  */
 
+import { formatBytes } from '@lostgradient/foundation/utilities/format-bytes.ts';
 import type { LineDiff } from '@lostgradient/markdown';
 import { computeLineDiff } from '@lostgradient/markdown';
-import { formatBytes } from '../../utilities/format-bytes.ts';
 
 export type DiffTier = 'realtime' | 'debounced' | 'manual';
 

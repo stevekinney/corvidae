@@ -19,17 +19,19 @@ export type ExampleFile = {
 export async function listExampleFiles(): Promise<ExampleFile[]> {
   const files: ExampleFile[] = [];
   for (const source of COMPONENT_SOURCES) {
-    for await (const relativePath of new Bun.Glob('*/examples/*.example.svelte').scan({
-      cwd: source.componentsRoot,
-    })) {
-      const [component, , fileName] = relativePath.split('/');
-      const scenario = fileName!.replace(/\.example\.svelte$/u, '');
-      files.push({
-        component: component!,
-        scenario,
-        relativePath: `${component}/${fileName}`,
-        path: examplePath(source, component!, scenario),
-      });
+    for (const root of source.componentRoots()) {
+      for await (const relativePath of new Bun.Glob('*/examples/*.example.svelte').scan({
+        cwd: root,
+      })) {
+        const [component, , fileName] = relativePath.split('/');
+        const scenario = fileName!.replace(/\.example\.svelte$/u, '');
+        files.push({
+          component: component!,
+          scenario,
+          relativePath: `${component}/${fileName}`,
+          path: examplePath(source, component!, scenario),
+        });
+      }
     }
   }
   return files.toSorted((left, right) => left.relativePath.localeCompare(right.relativePath));
