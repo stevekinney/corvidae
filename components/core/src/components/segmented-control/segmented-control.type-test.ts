@@ -80,11 +80,11 @@ const densityAlone: SegmentedControlProps<'a' | 'b'> = {
   children,
 };
 
-// @ts-expect-error - density="toolbar" fixes the size, so a `size` beside it could only be ignored
 const sizeWithToolbarDensity: SegmentedControlProps<'a' | 'b'> = {
   id: 'test',
   label: 'Test',
   size: 'md',
+  // @ts-expect-error - density="toolbar" fixes the size, so a `size` beside it could only be ignored
   density: 'toolbar',
   children,
 };
