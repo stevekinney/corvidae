@@ -292,14 +292,16 @@ describe('SchemaView', () => {
       container.querySelector(`[id="${more.getAttribute('aria-controls')}"]`),
       HTMLElement,
     );
-    expect(text.textContent).toBe('The work to do, in order.');
+    // The controlled element is the revealed text itself, and it is really hidden while collapsed.
+    expect(text.hidden).toBe(true);
+    expect(text.textContent?.trim()).toBe(
+      'Each step is an activity or a wait. Steps run top to bottom.',
+    );
 
     await fireEvent.click(more);
     expect(more.textContent).toBe('Less');
     expect(more.getAttribute('aria-expanded')).toBe('true');
-    expect(text.textContent).toBe(
-      'The work to do, in order. Each step is an activity or a wait. Steps run top to bottom.',
-    );
+    expect(text.hidden).toBe(false);
     // It stays in the description cell, beside the link.
     expect(more.parentElement).toBe(text.parentElement);
     expect(more.parentElement?.getAttribute('role')).toBe('cell');
@@ -311,7 +313,7 @@ describe('SchemaView', () => {
 
     await fireEvent.click(more);
     expect(more.textContent).toBe('More');
-    expect(text.textContent).toBe('The work to do, in order.');
+    expect(text.hidden).toBe(true);
   });
 
   test('a field with no model-facing text has no More link', () => {

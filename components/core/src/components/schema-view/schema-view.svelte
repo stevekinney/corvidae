@@ -110,10 +110,11 @@
 {#snippet about(field: SchemaViewField, textId: string)}
   {@const open = expanded.has(field.path)}
   {#if field.summary}
-    <span id={textId} class="cinder-schema-view__description"
-      >{open && field.detail ? `${field.summary} ${field.detail}` : field.summary}</span
-    >
+    <span class="cinder-schema-view__description">{field.summary}</span>
     {#if field.detail}
+      <!-- The text More reveals is its own element, hidden while collapsed, so the button's
+           aria-expanded and aria-controls always describe something that is really shown or hidden. -->
+      <span id={textId} class="cinder-schema-view__detail" hidden={!open}>{' '}{field.detail}</span>
       {' '}<button
         type="button"
         class="cinder-schema-view__toggle"

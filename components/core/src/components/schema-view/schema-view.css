@@ -280,6 +280,21 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  /* The link stays inline in the description; a finger gets a larger target through an invisible
+     extension of the box, so the line does not grow. */
+  @media (any-pointer: coarse) {
+    .cinder-schema-view__toggle {
+      position: relative;
+    }
+
+    .cinder-schema-view__toggle::after {
+      content: '';
+      position: absolute;
+      inset-block: calc(-1 * var(--cinder-space-2));
+      inset-inline: calc(-1 * var(--cinder-space-2));
+    }
+  }
+
   .cinder-schema-view__truncated {
     margin: 0;
     font-size: var(--cinder-text-xs);
@@ -313,6 +328,17 @@
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
+  }
+
+  /* A flat Collapsible below 640px pulls its trigger 8px past both edges (margin-inline and a
+   * widened inline-size) to leave room for the ring, which pushes the box's end edge 8px past the
+   * view and makes the whole page scroll sideways. Inside a schema view the trigger stays within the
+   * view; the ring is a box shadow, so it needs no padding to draw. */
+  .cinder-schema-view__raw.cinder-collapsible[data-cinder-variant='flat']
+    > .cinder-collapsible__trigger {
+    margin-inline: 0;
+    padding-inline: 0;
+    inline-size: 100%;
   }
 
   .cinder-schema-view__document {
