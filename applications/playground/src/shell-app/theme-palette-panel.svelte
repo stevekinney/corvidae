@@ -12,7 +12,7 @@
   import { onDestroy, untrack } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
-  import { CHROMA_GRID_VERSION, type OutputGamut } from './theme-chroma-grid.ts';
+  import type { OutputGamut } from './theme-chroma-grid.ts';
   import ThemePaletteRoles from './theme-palette-roles.svelte';
   import {
     applyPaletteState,
@@ -262,9 +262,10 @@
   </div>
 
   <p class="note" data-testid="palette-algorithm">
-    Proposals are OKLCH values. Chroma is reduced into {gamut === 'srgb' ? 'sRGB' : 'Display P3'} on a
-    descending 101-step grid ({CHROMA_GRID_VERSION}); no channel is clipped. Each role keeps its
-    existing alpha.
+    Each color is an OKLCH value. Where a color would fall outside {gamut === 'srgb'
+      ? 'sRGB'
+      : 'Display P3'}, its chroma is lowered until it fits, so no channel is clipped. Each role
+    keeps its alpha.
   </p>
 
   {#if proposal !== null}

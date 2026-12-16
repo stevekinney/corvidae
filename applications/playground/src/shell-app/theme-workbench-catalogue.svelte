@@ -20,6 +20,7 @@
 
   import {
     CATALOGUE_GROUPS,
+    describeColorValue,
     filterRows,
     filterRowsBy,
     rowsForView,
@@ -184,6 +185,23 @@
       return;
     }
     container.scrollTop = offset - (container.clientHeight - row.offsetHeight) / 2;
+    // Centred, a row can still straddle the stuck heading's lower edge; move down just enough
+    // that the first row starts below it.
+    const listTop = container.getBoundingClientRect().top;
+    const heading = [...container.querySelectorAll<HTMLElement>('.family > h3')].find(
+      (candidate) => Math.abs(candidate.getBoundingClientRect().top - listTop) < 1,
+    );
+    if (heading === undefined) return;
+    const band = heading.getBoundingClientRect().bottom;
+    const straddling = [...container.querySelectorAll<HTMLElement>('[data-token-path]')].find(
+      (candidate) => {
+        const box = candidate.getBoundingClientRect();
+        return box.top < band - 1 && box.bottom > band + 1;
+      },
+    );
+    if (straddling !== undefined) {
+      container.scrollTop -= band - straddling.getBoundingClientRect().top;
+    }
   }
 
   // `bind:this` resets this to null when the list unmounts (an empty search), not undefined.
@@ -235,16 +253,9 @@
       value={workbench.filter}
       onValueChange={(next) => workbench.setFilter(next)}
     />
+    <!-- Colors only comes last, beside the count it narrows, so a narrow column wraps the pair
+         together instead of stranding one filter beside the count. -->
     <div class="tokens__filters" role="group" aria-label="Filters">
-      {#if workbench.filters.color}
-        <Chip
-          mode="toggle"
-          label="Colors only"
-          pressed
-          onPressedChange={(pressed) =>
-            workbench.setFilters({ ...workbench.filters, color: pressed })}
-        />
-      {/if}
       {#each FILTERS as filter (filter.id)}
         <Chip
           mode="toggle"
@@ -254,6 +265,15 @@
             workbench.setFilters({ ...workbench.filters, [filter.id]: pressed })}
         />
       {/each}
+      {#if workbench.filters.color}
+        <Chip
+          mode="toggle"
+          label="Colors only"
+          pressed
+          onPressedChange={(pressed) =>
+            workbench.setFilters({ ...workbench.filters, color: pressed })}
+        />
+      {/if}
       <span class="tokens__count" aria-live="polite" data-testid="catalogue-count">
         {countText}
       </span>
@@ -353,7 +373,15 @@
                         aria-hidden="true"
                       ></span>
                     {/if}
-                    <span class="row__text" data-testid="row-value">{value ?? '…'}</span>
+                    <!-- A derived color names the tokens it comes from, which also says why its
+                         swatch is empty; the editor shows the full expression. -->
+                    <span class="row__text" data-testid="row-value"
+                      >{value === undefined
+                        ? '…'
+                        : row.type === 'color'
+                          ? describeColorValue(value)
+                          : value}</span
+                    >
                     {#if isChanged(row) && shippedOf(row) !== undefined && shippedOf(row) !== value}
                       <span class="sr-only">, shipped value {shippedOf(row)}</span>
                     {/if}
@@ -478,10 +506,13 @@
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
+  /* The name keeps the room it needs; the value takes the rest of the row, not a fixed share. */
   .row__name {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 6px;
+    max-width: 60%;
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -497,7 +528,7 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
-    max-width: 55%;
+    flex: 0 1 auto;
     color: var(--cinder-text-muted);
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
@@ -507,6 +538,24 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /*
+   * A color's value is short words or one literal, and cutting it drops the part that tells
+   * colors apart (a hue, the second token of a mix). Every color row puts its swatch and value
+   * under the name, at the same edge, so no value is cut and every row has the same shape.
+   */
+  .row:has(.row__swatch) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding-block: 6px;
+  }
+  .row:has(.row__swatch) .row__name {
+    max-width: none;
+  }
+  .row:has(.row__swatch) .row__text {
+    overflow: visible;
+    white-space: normal;
   }
   .row__swatch {
     flex: none;

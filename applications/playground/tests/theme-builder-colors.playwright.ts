@@ -98,12 +98,15 @@ test('the preview follows a typed color before Apply, and Escape puts it back', 
 }) => {
   await openColors(page);
   const before = await frameVariable(page, '--cinder-accent-solid');
+  const resting = (await page.getByTestId('theme-preview-frame').boundingBox())!;
   await field(page, 'l-input').fill('0.8');
   await expect(page.getByTestId('live-preview')).toBeVisible();
-  // The note sits above the preview it describes and covers none of it.
+  // The note covers none of the preview it describes, and the scene does not jump when it
+  // appears: the frame's top edge stays where it was.
   const note = (await page.getByTestId('live-preview').boundingBox())!;
   const frame = (await page.getByTestId('theme-preview-frame').boundingBox())!;
-  expect(note.y + note.height).toBeLessThanOrEqual(frame.y);
+  expect(frame.y).toBe(resting.y);
+  expect(note.y).toBeGreaterThanOrEqual(frame.y + frame.height);
   await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).not.toBe(before);
   // Nothing is committed while it previews.
   await expect(undo(page)).toBeDisabled();
@@ -144,6 +147,14 @@ test.describe('on a phone', () => {
     const sheetTop = (await page.locator('.cinder-drawer__drag-handle').first().boundingBox())!.y;
     expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(sheetTop);
     await expect(apply(page)).toBeInViewport();
+    // The field being typed in is in full view, not half under the pinned Apply row.
+    await expect
+      .poll(async () => {
+        const fieldBox = (await field(page, 'text').boundingBox())!;
+        const applyBox = (await apply(page).boundingBox())!;
+        return fieldBox.y + fieldBox.height <= applyBox.y;
+      })
+      .toBe(true);
     // The half-height sheet folds the other ways in, which once pushed Apply out of view.
     await expect(field(page, 'l-input')).toHaveCount(0);
     await page.getByRole('button', { name: 'More ways to set the color' }).click();
@@ -243,6 +254,8 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
 
   await showPaletteGenerator(page);
   await expect(page.getByTestId('palette-panel')).toBeVisible();
+  // The note on the gamut says what happens to a color in words, with no internal identifier.
+  await expect(page.getByTestId('palette-algorithm')).not.toContainText(/grid|\(/);
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await expect(page.getByTestId('palette-roles-light')).toBeVisible();
   await expect(page.getByTestId('palette-roles-dark')).toBeVisible();

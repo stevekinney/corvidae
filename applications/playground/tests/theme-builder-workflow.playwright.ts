@@ -254,6 +254,11 @@ test('7. applies a palette that passes the checks, then fixes a failing color an
   await apply().click();
   await expect(page.getByTestId('color-authored-text')).toHaveText('oklch(0.85 0.1 237)');
   const dialog = await openExport();
+  // The banner gives the way out once; the blocked cards only say they wait on it.
+  await expect(dialog.getByTestId('export-css-blocked')).toHaveText(
+    'Unavailable until the accessibility errors are fixed.',
+  );
+  await expect(dialog.getByText(/Fix them in Checks/)).toHaveCount(2);
   await dialog.getByTestId('export-fix-in-checks').click();
   await expect(page.getByRole('dialog', { name: 'Export theme' })).toHaveCount(0);
   await expect(panel()).toBeVisible();

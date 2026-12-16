@@ -79,6 +79,26 @@
   /** A family's main color: changing it alone leaves the other color mode and its tiers behind. */
   const family = $derived(anchoredFamily(row.path));
 
+  /*
+   * A field that is partly in view takes focus without scrolling, so in a short sheet a tapped
+   * field could sit half under the pinned Apply row. Once focused, a covered field is brought
+   * into view; its scroll margin stops it above the row.
+   */
+  function revealFocused(event: FocusEvent): void {
+    const field = event.target;
+    const editor = event.currentTarget;
+    if (!(field instanceof HTMLElement) || !(editor instanceof HTMLElement)) return;
+    if (!field.matches('input, textarea, select, [role="combobox"]')) return;
+    const actions = editor.querySelector<HTMLElement>('.actions');
+    if (actions === null || actions.contains(field)) return;
+    requestAnimationFrame(() => {
+      const fieldBox = field.getBoundingClientRect();
+      if (fieldBox.bottom > actions.getBoundingClientRect().top) {
+        field.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
   function buildPalette(): void {
     if (family === undefined) return;
     workbench.openPalette({ family, seed: textError === null ? text : '' });
@@ -220,7 +240,7 @@
 {#if mode === 'css-only' || shown === null}
   <GenericTokenEditor {controller} {workbench} {row} />
 {:else}
-  <div class="color-editor" data-testid="color-token-editor">
+  <div class="color-editor" data-testid="color-token-editor" onfocusin={revealFocused}>
     <!-- Setting a family's main color for one color mode left dark mode on
          the shipped blue, so the palette, which sets light, dark and the colors drawn from it
          together, leads (owner decision, 2026-12-15). Editing this one token comes after it. -->

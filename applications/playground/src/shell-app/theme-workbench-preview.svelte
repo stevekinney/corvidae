@@ -210,13 +210,11 @@
   <div class="preview__stage">
     <!--
       A typed value that is not applied yet: a valid one is previewed, an invalid one leaves the
-      preview on the last valid revision. On a wide screen the note sits above the frame, which
-      gives up the room, so it covers none of the preview and moves nothing outside the stage;
-      the phone's strip is too short, so there it sits in the bar under the strip.
+      preview on the last valid revision. On a wide screen the note sits under the frame, which
+      gives up the room: it covers none of the preview, and the frame's top stays where it was,
+      so the scene never jumps while someone types. The phone's strip is too short, so there it
+      sits in the bar under the strip.
     -->
-    {#if layout !== 'mobile'}
-      {@render pendingNote(false)}
-    {/if}
     <iframe
       bind:this={frame}
       class="preview__frame"
@@ -224,6 +222,9 @@
       src={initialSrc}
       data-testid="theme-preview-frame"
     ></iframe>
+    {#if layout !== 'mobile'}
+      {@render pendingNote(false)}
+    {/if}
   </div>
   <!-- Under the strip it grows, where the eye already is, and with room for a word. -->
   {#if sizeBar}
@@ -273,11 +274,11 @@
   .preview__field--wide {
     flex-basis: 14rem;
   }
+  /* When the bar wraps, this group starts its row at the same edge as the fields above it. */
   .preview__context {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-inline-start: auto;
   }
   .preview__notes {
     display: grid;

@@ -33,12 +33,32 @@ test('the documentation shell links its color entry point to the filtered builde
   await expect(colors).toHaveAttribute('aria-pressed', 'true');
   const count = page.getByTestId('catalogue-count');
   await expect(count).toHaveText(/^\d+ colors, every category$/);
-  // The count shares the filters' row instead of wrapping onto one of its own.
-  const recipes = page.getByRole('button', { name: 'Recipes', exact: true });
-  const [countBox, recipesBox] = [(await count.boundingBox())!, (await recipes.boundingBox())!];
-  expect(
-    Math.abs(countBox.y + countBox.height / 2 - (recipesBox.y + recipesBox.height / 2)),
-  ).toBeLessThanOrEqual(2);
+  // The count sits beside the Colors only filter it describes, and wrapping never strands one
+  // filter alone beside the count.
+  const middle = async (locator: typeof count) => {
+    const box = (await locator.boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  expect(Math.abs((await middle(count)) - (await middle(colors)))).toBeLessThanOrEqual(2);
+  const rows = await page.getByRole('group', { name: 'Filters' }).evaluate((group) => {
+    const middles = [...group.children].map((child) => {
+      const box = child.getBoundingClientRect();
+      return Math.round(box.top + box.height / 2);
+    });
+    return [...new Set(middles)].map((y) => middles.filter((other) => other === y).length);
+  });
+  expect(Math.min(...rows)).toBeGreaterThanOrEqual(2);
+  // Every color's value reads in full: a literal keeps its hue, and a derived color names the
+  // tokens it comes from instead of a cut-off expression.
+  const values = page.getByTestId('row-value');
+  await expect(values.first()).toBeVisible();
+  const cut = await values.evaluateAll((nodes) =>
+    nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent),
+  );
+  expect(cut).toEqual([]);
+  await expect(
+    page.locator('[data-token-path="accent.solid.hover"]').getByTestId('row-value'),
+  ).toHaveText('from accent.solid');
   // The list opens on the selected token's family, with no row half hidden under a sticky
   // family heading.
   const covered = await page.locator('.tokens__list').evaluate((list) => {
@@ -48,9 +68,13 @@ test('the documentation shell links its color entry point to the filtered builde
     );
     const stuck = headings.filter((box) => Math.abs(box.top - top) < 1);
     const bottom = Math.max(top, ...stuck.map((box) => box.bottom));
-    return [...list.querySelectorAll<HTMLElement>('[data-token-path]')]
-      .map((row) => row.getBoundingClientRect())
-      .filter((box) => box.top < bottom - 1 && box.bottom > top + 1).length;
+    return (
+      [...list.querySelectorAll<HTMLElement>('[data-token-path]')]
+        .map((row) => row.getBoundingClientRect())
+        // Cut across the heading's lower edge; a row wholly behind the heading is simply
+        // scrolled past.
+        .filter((box) => box.top < bottom - 1 && box.bottom > bottom + 1).length
+    );
   });
   expect(covered).toBe(0);
   // Colors from every category can still start a palette.

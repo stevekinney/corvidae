@@ -150,8 +150,12 @@ import './{artifact.files[0].filename}';</code
                 ></pre>
             {/if}
             {#if artifact.blockedReason !== null}
+              <!-- The banner above already says why and leads to Checks; the card does not
+                   repeat it. -->
               <p class="export__blocked" data-testid={`export-${artifact.kind}-blocked`}>
-                Unavailable: {artifact.blockedReason}
+                {snapshot.readiness === 'blocked-accessibility-errors'
+                  ? 'Unavailable until the accessibility errors are fixed.'
+                  : `Unavailable: ${artifact.blockedReason}`}
               </p>
             {:else}
               {#if artifact.files.length > 1}

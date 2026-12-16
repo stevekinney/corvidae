@@ -104,6 +104,17 @@ test.describe('enlarged text', () => {
 });
 
 test.describe('responsive layout', () => {
+  test('1280px: the preview controls that wrap start their row at the same edge', async ({
+    page,
+  }) => {
+    await openBuilder(page, { width: 1280, height: 900 });
+    const category = (await page.locator('#theme-builder-preview-category').boundingBox())!;
+    const context = (await page.getByRole('group', { name: 'Preview context' }).boundingBox())!;
+    // At this width the light and dark switch wraps under the selects.
+    expect(context.y).toBeGreaterThan(category.y + category.height);
+    expect(Math.abs(context.x - category.x)).toBeLessThanOrEqual(1);
+  });
+
   const SIZES = [
     { width: 1440, height: 900 },
     { width: 768, height: 1024 },
