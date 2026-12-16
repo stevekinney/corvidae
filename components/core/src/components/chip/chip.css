@@ -432,10 +432,10 @@
   .cinder-chip__remove::after {
     content: '';
     position: absolute;
-    inset-block-start: 50%;
-    inset-inline-end: 0;
-    inline-size: var(--cinder-touch-target-min);
-    block-size: var(--cinder-touch-target-min);
+    top: 50%;
+    right: 0;
+    width: var(--cinder-touch-target-min);
+    height: var(--cinder-touch-target-min);
     transform: translateY(-50%);
   }
 

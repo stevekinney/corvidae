@@ -510,7 +510,7 @@
      * message wraps inside what is on screen and never widens the scrolling code. */
     box-sizing: border-box;
     position: sticky;
-    inset-inline-start: 0;
+    inset-inline: 0;
     inline-size: 100cqi;
     display: flex;
     align-items: flex-start;

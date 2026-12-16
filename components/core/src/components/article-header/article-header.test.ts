@@ -264,9 +264,7 @@ describe('ArticleHeader facts and gutter', () => {
     expect(required(container, '.cinder-article-header__meta').children).toHaveLength(2);
 
     const css = await Bun.file(new URL('./article-header.css', import.meta.url)).text();
-    expect(css).toContain(
-      '.cinder-article-header__item ~ .cinder-article-header__item::before',
-    );
+    expect(css).toContain('.cinder-article-header__item ~ .cinder-article-header__item::before');
     expect(css).not.toContain('.cinder-article-header__author, .cinder-article-header__item');
   });
 

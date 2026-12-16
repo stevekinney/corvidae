@@ -1135,7 +1135,7 @@ describe('CodeBlock — long lines and notes stay readable', () => {
     const start = css.indexOf('.cinder-code-block__annotation {');
     const note = css.slice(start, css.indexOf('}', start));
     expect(note).toContain('position: sticky');
-    expect(note).toContain('inset-inline-start: 0');
+    expect(note).toContain('inset-inline: 0');
     expect(note).toContain('inline-size: 100cqi');
     expect(note).not.toContain('min-inline-size');
   });

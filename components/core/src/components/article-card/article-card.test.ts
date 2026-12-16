@@ -233,9 +233,7 @@ describe('ArticleCard footer facts', () => {
 
     // Layout cannot run here: pin that the dot is drawn only between two items inside the unit.
     const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
-    expect(css).toContain(
-      '.cinder-article-card__item ~ .cinder-article-card__item::before',
-    );
+    expect(css).toContain('.cinder-article-card__item ~ .cinder-article-card__item::before');
     expect(css).not.toContain('.cinder-article-card__author, .cinder-article-card__item');
   });
 
