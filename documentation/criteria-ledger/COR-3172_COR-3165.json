@@ -1,49 +1,49 @@
 {
   "issue": "COR-3172_COR-3165",
-  "branch": "cor-3172-correction",
-  "checkedAt": "8725762ac9d3ac47fc71c26670fff2892a94ce94",
+  "branch": "cor-3172-fonts",
+  "checkedAt": "57f5bfa16691feb5bbecd9d14a0dca0efa5d530b",
   "briefVersion": "0a2571f209d9",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "COR-3172 AC1",
       "status": "met-on-branch",
-      "evidence": "Cause was the renderer font: system-ui and sans-serif resolved to WenQuanYi Zen Hei, which has no bold face; CSS was already correct."
+      "evidence": "Cause was the Linux image font: system-ui and sans-serif resolved to WenQuanYi Zen Hei with no bold; CSS was already correct."
     },
     {
       "id": "COR-3172 AC2",
       "status": "met-on-branch",
-      "evidence": "Dockerfile writes /etc/fonts/local.conf preferring Liberation Sans for system-ui and sans-serif; build asserts fc-match resolves to LiberationSans (Bold for weight=600 and bold), WenQuanYi stays a later fallback. Browser confirmation pending CI visual run."
+      "evidence": "testing/browser-fixtures/fontconfig/fonts.conf prefers Liberation Sans for system-ui and sans-serif (docker fc-match gives Bold for weight=600); playwright.config.ts launches Chromium with FONTCONFIG_FILE on Linux. Browser confirmation pending CI."
     },
     {
       "id": "COR-3172 AC3",
       "status": "met-on-main",
-      "evidence": "Bare anchor uses :where(a:not([class])) color var(--cinder-accent-text), a deep blue in light."
+      "evidence": "Bare anchor uses :where(a:not([class])) color var(--cinder-accent-text)."
     },
     {
       "id": "COR-3172 AC4",
       "status": "met-on-branch",
-      "evidence": "markdown-weight.playwright.ts keeps the computed-weight assertions and now asserts the strong text lays out wider than the same text at weight 400, which fails when no bold face exists; not run on this host."
+      "evidence": "markdown-weight.playwright.ts asserts rendered width of strong exceeds weight 400; failed in CI before the font fix as designed; not run on this host."
     },
     {
       "id": "COR-3165 AC1",
       "status": "met-on-branch",
-      "evidence": "markdown-field.css sets container-type normal on the bar's toolbar; markdown-field-toolbar.playwright.ts asserts equal tops, in viewport, shared centre line."
+      "evidence": "markdown-field-toolbar.playwright.ts passed in CI at 59007edd65."
     },
     {
       "id": "COR-3165 AC2",
       "status": "met-on-branch",
-      "evidence": "Spec asserts label-to-bar and bar-to-textarea gaps at most --cinder-space-2."
+      "evidence": "markdown-field-toolbar.playwright.ts passed in CI at 59007edd65."
     },
     {
       "id": "COR-3165 AC3",
       "status": "met-on-branch",
-      "evidence": "Bar keeps flex-wrap; spec covers mobile, tablet, desktop in both themes."
+      "evidence": "markdown-field-toolbar.playwright.ts passed in CI at 59007edd65."
     },
     {
       "id": "COR-3165 AC4",
       "status": "not-met",
-      "evidence": "Regression spec written; visual-diff dispatch for markdown-field is the coordinator's and has not run."
+      "evidence": "Visual-diff dispatch for markdown-field is the coordinator's and has not run."
     }
   ]
 }
