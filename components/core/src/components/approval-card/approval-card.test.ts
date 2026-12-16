@@ -1922,7 +1922,7 @@ describe('ApprovalCard row layout', () => {
     await fireEvent.click(getByRole('button', { name: 'Add note' }));
 
     const field = requiredInstance(getByLabelText('Note Optional'), HTMLTextAreaElement);
-    expect(field.placeholder).toBe('Add a note for the agent or the record');
+    expect(field.placeholder).toBe('Add a note');
     expect(
       getByText('Saved with your decision. If you deny, the agent reads it as the reason.'),
     ).not.toBeNull();
@@ -3271,5 +3271,40 @@ describe('ApprovalCard sizing', () => {
     const body = copy.slice(0, copy.indexOf('}'));
     expect(body).toContain('font-size: 1rem');
     expect(body).not.toMatch(/\n\s*padding:/);
+  });
+});
+
+describe('ApprovalCard round three', () => {
+  test('an expired detail does not warn that approving cannot be undone', () => {
+    const { container } = render(ApprovalCard, {
+      props: refundRow({
+        layout: 'detail',
+        state: 'expired',
+        notice: 'This approval expired, so nothing was refunded.',
+      }),
+    });
+
+    expect(container.querySelector('.cinder-approval-card__detail-risk')).toBeNull();
+    expect(container.textContent).not.toContain('Can’t be undone');
+  });
+
+  test('a pending detail still warns that approving cannot be undone', () => {
+    const { container } = render(ApprovalCard, { props: refundRow({ layout: 'detail' }) });
+
+    expect(container.textContent).toContain('Can’t be undone');
+  });
+
+  test('the edit panel draws no box of its own around the JSON editor', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8');
+    const rule = css.match(/\n {2}\.cinder-approval-card__editor \{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('display: flex');
+    expect(rule).not.toMatch(/border:|background:|padding:/);
+  });
+
+  test('the note toggle draws its focus ring inside the button, clear of the clipping surface', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-button\.cinder-approval-card__note-toggle:focus-visible \{[^}]*outline-offset: calc\(-1 \* var\(--cinder-ring-width\)\);[^}]*box-shadow: inset 0 0 0 var\(--cinder-ring-width\)/s,
+    );
   });
 });

@@ -276,6 +276,13 @@
   // The Done detail is the record of a decision: eyebrow, question, who decided and when, the input
   // and the result. What the tool is and what approving would do are asked only while it is open.
   const detailDone = $derived(layout === 'detail' && isDecidedState && showCardOutcome);
+  // An approval that expired, was canceled or is unavailable will never run, so a line warning that
+  // approving "can't be undone" would contradict the notice beside it ("Nothing was refunded").
+  const approvalWillNotRun = $derived(
+    effectiveState === 'expired' ||
+      effectiveState === 'cancelled' ||
+      effectiveState === 'unavailable',
+  );
   // A read-only approval says why only when there is something to say: the outcome line already
   // names a decision, so a sentence repeating the state would just be noise.
   const readonlySummary = $derived(
@@ -827,7 +834,7 @@
       {@render filesTouchedSection()}
       {@render argumentsPreviewSection()}
 
-      {#if !detailDone && (tool.irreversible || consequence !== undefined)}
+      {#if !detailDone && !approvalWillNotRun && (tool.irreversible || consequence !== undefined)}
         <p class="cinder-approval-card__detail-risk">
           <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />
           <span>

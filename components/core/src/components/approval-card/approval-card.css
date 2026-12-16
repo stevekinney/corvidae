@@ -437,11 +437,9 @@
   .cinder-approval-card__editor {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-2);
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-md);
-    padding: var(--cinder-space-3);
-    background: var(--cinder-surface-inset);
+    /* No box of its own: the JSON editor draws its own border, and a bordered, filled panel around
+     * it made a box inside a box inside the card. The field and its button stack on the card. */
+    gap: var(--cinder-space-3);
   }
 
   .cinder-approval-card__editor-actions {
@@ -1034,6 +1032,16 @@
     min-block-size: var(--_cinder-painted-height-sm);
     white-space: nowrap;
     margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm));
+  }
+
+  /* The toggle is pulled back past the card's text column (and sits at the edge of a group's
+   * surface), and the surface clips whatever paints outside it, so its ring is drawn inside the
+   * button instead of outside it. */
+  .cinder-approval-card
+    :is(.cinder-approval-card__row-actions, .cinder-approval-card__action-row)
+    .cinder-button.cinder-approval-card__note-toggle:focus-visible {
+    outline-offset: calc(-1 * var(--cinder-ring-width));
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
   /* On a card 30rem or wider the words never squeeze, clip or wrap: one line at the label's own

@@ -25,7 +25,7 @@
   state="pending"
   failure={{
     summary: 'Couldn’t approve.',
-    detail: 'Interborough couldn’t reach the agent. Nothing was refunded.',
+    detail: 'The server couldn’t reach the agent. Nothing was refunded.',
   }}
   onResolve={() => undefined}
 />

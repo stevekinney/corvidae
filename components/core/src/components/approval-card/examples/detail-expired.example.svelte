@@ -24,5 +24,5 @@
   idempotencyKey="detail-expired"
   state="pending"
   expiresAt="2026-11-02T10:15:00.000Z"
-  notice="This approval expired at 10:15 AM, the time its request set (expiresAt). Nothing was refunded. It moves to Done as Expired."
+  notice="This approval expired at 10:15 AM, the time its request set. Nothing was refunded. It moves to Done as Expired."
 />
