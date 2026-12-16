@@ -337,9 +337,9 @@ describe('PermissionMatrix key and ring', () => {
     });
     const key = container.querySelector('.cinder-permission-matrix__key');
     expect(key?.getAttribute('aria-hidden')).toBe('true');
-    expect([...(key?.querySelectorAll('li') ?? [])].map((item) => item.textContent?.trim())).toEqual(
-      ['granted', 'denied', 'not applicable'],
-    );
+    expect(
+      [...(key?.querySelectorAll('li') ?? [])].map((item) => item.textContent?.trim()),
+    ).toEqual(['granted', 'denied', 'not applicable']);
     expect(css).toMatch(/\.cinder-permission-matrix__key \{[^}]*display: none/);
     expect(css).toMatch(
       /@container cinder-permission-matrix \(width < 36rem\) \{[^@]*\.cinder-permission-matrix__key \{[^}]*display: flex/,

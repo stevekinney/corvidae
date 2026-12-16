@@ -63,7 +63,10 @@ describe('RunStepTimeline round three', () => {
   test('a lane outcome badge never breaks its word and may drop whole to the next line', () => {
     const header = declarationsFor(stylesheet, '.cinder-run-step-timeline__lane-header');
     expect(header.get('flex-wrap')).toBe('wrap');
-    const badge = declarationsFor(stylesheet, '.cinder-run-step-timeline__lane-header .cinder-badge');
+    const badge = declarationsFor(
+      stylesheet,
+      '.cinder-run-step-timeline__lane-header .cinder-badge',
+    );
     expect(badge.get('white-space')).toBe('nowrap');
   });
 });

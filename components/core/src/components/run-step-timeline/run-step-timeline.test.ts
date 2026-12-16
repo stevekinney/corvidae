@@ -2437,7 +2437,9 @@ describe('RunStepTimeline details are flat rows', () => {
         },
       ],
     });
-    const collapsible = container.querySelector('.cinder-run-step-timeline__details .cinder-collapsible');
+    const collapsible = container.querySelector(
+      '.cinder-run-step-timeline__details .cinder-collapsible',
+    );
     expect(collapsible?.getAttribute('data-cinder-variant')).toBe('flat');
   });
 });

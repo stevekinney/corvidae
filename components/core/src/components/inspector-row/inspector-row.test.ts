@@ -371,7 +371,9 @@ describe('InspectorRow editor geometry', () => {
     await waitFor(() => expect(document.activeElement).toBe(field));
     await fireEvent.keyDown(field, { key: 'Escape' });
     await waitFor(() =>
-      expect(document.activeElement).toBe(container.querySelector('.cinder-inspector-row__trigger')),
+      expect(document.activeElement).toBe(
+        container.querySelector('.cinder-inspector-row__trigger'),
+      ),
     );
   });
 });
