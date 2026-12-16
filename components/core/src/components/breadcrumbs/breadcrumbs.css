@@ -396,9 +396,18 @@
   @container cinder-breadcrumbs (max-width: 30rem) {
     .cinder-breadcrumbs__trigger {
       align-items: center;
+      /* The trigger grows to two whole lines (min-block-size is only a floor), with room above
+         and below them, so the second line never sits on the border. */
+      padding-block: var(--cinder-space-1-5);
     }
 
+    /* Two lines are clamped by clipping the label, so the single-line capital trim above must not
+       apply: its padding below the second line is inside the clip and shows the top of a third
+       line, and its trim shaves the first line's cap height. The label is plain lines here. */
     .cinder-breadcrumbs__trigger-label {
+      text-box: normal;
+      padding-block: 0;
+      margin-block: 0;
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;

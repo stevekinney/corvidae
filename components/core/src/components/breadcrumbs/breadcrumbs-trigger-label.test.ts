@@ -69,3 +69,31 @@ describe('Breadcrumbs title switcher label', () => {
     expect(rule.get('margin-block')).toBe('-0.25em');
   });
 });
+
+describe('Breadcrumbs title switcher in a narrow trail', () => {
+  /** The declarations a rule gets inside the `max-width: 30rem` container query. */
+  function narrow(selector: string): Map<string, string> {
+    const found = new Map<string, string>();
+    parse(css).walkAtRules('container', (atRule) => {
+      if (!atRule.params.includes('max-width: 30rem')) return;
+      atRule.walkRules(selector, (rule) => {
+        rule.walkDecls((declaration) => {
+          found.set(declaration.prop, declaration.value);
+        });
+      });
+    });
+    return found;
+  }
+
+  // The capital trim's padding sits inside the two-line clip and shows the top of a third line;
+  // the trigger needs its own block padding to hold two whole lines inside its border.
+  test('drops the capital trim for the two-line clamp and pads the trigger instead', () => {
+    const label = narrow('.cinder-breadcrumbs__trigger-label');
+    expect(label.get('text-box')).toBe('normal');
+    expect(label.get('padding-block')).toBe('0');
+    expect(label.get('margin-block')).toBe('0');
+    expect(narrow('.cinder-breadcrumbs__trigger').get('padding-block')).toBe(
+      'var(--cinder-space-1-5)',
+    );
+  });
+});
