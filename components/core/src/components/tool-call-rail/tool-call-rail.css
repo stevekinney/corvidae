@@ -627,7 +627,7 @@
        * the existing 6px rhythm so its target stops before the first row's target begins. */
       button.cinder-tool-call-rail__summary {
         margin-block-end: calc(
-          var(--cinder-space-1-5) + (var(--cinder-touch-target-min) - 1.25rem) / 2
+          var(--cinder-space-1-5) + (var(--cinder-touch-target-min) - var(--cinder-space-5)) / 2
         );
       }
 

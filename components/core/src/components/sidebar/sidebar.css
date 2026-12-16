@@ -323,7 +323,6 @@
     background: var(--cinder-surface-inset);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-semibold);
-    text-transform: uppercase;
   }
 
   /* ----------------------------------------

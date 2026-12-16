@@ -43,7 +43,7 @@
   );
 </script>
 
-<Toggle bind:checked={loading} label="Loading" />
+<Toggle id="list-detail-tools-loading" bind:checked={loading} label="Loading" />
 
 <div class="tools">
   <ListDetail

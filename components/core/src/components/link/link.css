@@ -18,8 +18,8 @@
     /* Room inside the focus ring, so the ring does not touch the first and last letters. The
        negative margin hands the room back: the words sit where they would without it, and the
        underline still spans only the words. */
-    padding-inline: 0.2em;
-    margin-inline: -0.2em;
+    padding-inline: var(--cinder-space-0-5);
+    margin-inline: calc(-1 * var(--cinder-space-0-5));
     border-radius: var(--cinder-radius-sm);
 
     transition: color var(--cinder-duration-fast) var(--cinder-ease-standard);

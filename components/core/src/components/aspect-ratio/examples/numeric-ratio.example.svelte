@@ -10,7 +10,7 @@
 
 <AspectRatio ratio={4 / 3} maxInlineSize="24rem">
   <div
-    style="display: grid; place-items: center; inline-size: 100%; block-size: 100%; border: var(--cinder-border-width) dashed var(--cinder-border); border-radius: var(--cinder-radius-md); background: linear-gradient(180deg, var(--cinder-status-success-background), color-mix(in oklch, var(--cinder-status-success-background), var(--cinder-surface-inset) 50%)); color: var(--cinder-status-success-text); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
+    style="display: grid; place-items: center; inline-size: 100%; block-size: 100%; border: var(--cinder-border-width) dashed var(--cinder-border); border-radius: var(--cinder-radius-md); background: linear-gradient(180deg, var(--cinder-status-success-background), color-mix(in oklab, var(--cinder-status-success-background), var(--cinder-surface-inset) 50%)); color: var(--cinder-status-success-text); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
   >
     4 / 3
   </div>

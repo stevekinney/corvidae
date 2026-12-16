@@ -44,7 +44,7 @@ describe('the soft accent label is at least 4.5:1 on its fill', () => {
           const measurement = measurePairing(
             {
               id: `soft-accent:${fill}:${surface}`,
-              group: 'soft-accent',
+              group: 'accent',
               classification: 'text',
               scope: 'wcag',
               criterion: null,

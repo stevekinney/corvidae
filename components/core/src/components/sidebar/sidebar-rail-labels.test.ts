@@ -32,6 +32,9 @@ describe('Sidebar rail rows without an icon', () => {
     )?.[1];
     expect(letter).toBeDefined();
     expect(letter).toContain('font-size: var(--cinder-text-xs)');
+    // The label's own sentence case is the letter shown; an uppercase transform would also be a
+    // section-label style (see sentence-case-labels.slow.test.ts).
+    expect(letter).not.toContain('text-transform');
   });
 
   test('the folded group trigger centres its icon and clips enlarged text to the rail', () => {

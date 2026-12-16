@@ -32,11 +32,6 @@ const allowlist: Allowed[] = [
     reason: 'A filled status chip that says the plan is selected, not a section label.',
   },
   {
-    file: 'components/preview-panel/preview-panel.css',
-    selector: '.cinder-preview-panel__status',
-    reason: 'A one-word status readout beside the title, not a section label.',
-  },
-  {
     file: 'components/code-block/code-block.css',
     selector: '.cinder-code-block__language',
     reason: 'A language tag (TS, JSON) shown on a code block; COR-1823 reworks this file.',

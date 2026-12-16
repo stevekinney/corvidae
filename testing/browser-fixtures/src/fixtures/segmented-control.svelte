@@ -7,8 +7,6 @@
   let mdValue = $state<View>('rendered');
   let lgValue = $state<View>('rendered');
   let toolbarValue = $state<View>('rendered');
-  let toolbarMdValue = $state<View>('rendered');
-  let toolbarLgValue = $state<View>('rendered');
   const views = [
     { value: 'editor', label: 'Editor' },
     { value: 'diff', label: 'Diff' },
@@ -222,32 +220,6 @@
       selectionMode="single"
       bind:value={toolbarValue}
       label="density=toolbar"
-    >
-      <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
-        value="diff"
-        disabled>Diff</Segment
-      >
-    </SegmentedControl>
-    <SegmentedControl
-      id="segmented-sizing-toolbar-md"
-      size="md"
-      density="toolbar"
-      selectionMode="single"
-      bind:value={toolbarMdValue}
-      label="density=toolbar + size=md"
-    >
-      <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
-        value="diff"
-        disabled>Diff</Segment
-      >
-    </SegmentedControl>
-    <SegmentedControl
-      id="segmented-sizing-toolbar-lg"
-      size="lg"
-      density="toolbar"
-      selectionMode="single"
-      bind:value={toolbarLgValue}
-      label="density=toolbar + size=lg"
     >
       <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
         value="diff"

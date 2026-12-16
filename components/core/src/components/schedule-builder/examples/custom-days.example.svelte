@@ -24,6 +24,8 @@
   // Cinder ships no date math: a real app would bring its own cron library here. This one counts
   // forward from a fixed Monday so the list always agrees with the chosen days.
   function computeNextFires(current: ScheduleValue, count: number): ScheduleFire[] {
+    // An interval has no weekdays to follow, so this example previews nothing for one.
+    if (!('cron' in current)) return [];
     const weekdays = chosenWeekdays(current.cron);
     const fires: ScheduleFire[] = [];
     for (let offset = 1; offset < 15 && fires.length < count; offset += 1) {

@@ -4,14 +4,14 @@
  * asserting the declaration in the CSS source.
  */
 import { readFileSync } from 'node:fs';
-import { parse, type Rule } from 'postcss';
+import { parse, type AtRule, type Container, type Document, type Rule } from 'postcss';
 
 /** Whether a rule sits inside a conditional at-rule (`@container`, `@media`, `@supports`). */
 function isConditional(rule: Rule): boolean {
-  for (let parent = rule.parent; parent; parent = parent.parent) {
+  for (let parent: Container | Document | undefined = rule.parent; parent; parent = parent.parent) {
     if (
       parent.type === 'atrule' &&
-      ['container', 'media', 'supports'].includes((parent as { name: string }).name)
+      ['container', 'media', 'supports'].includes((parent as AtRule).name)
     ) {
       return true;
     }

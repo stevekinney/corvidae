@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { preloadMarkdownPipeline } from './markdown-pipeline.ts';
+// The preloader caches its load in a module-level promise, and `markdown.svelte` fills that cache
+// when any other test file in the same run mounts it. A query on the specifier gives this file its
+// own copy of the module, so its cache starts empty whatever ran before it.
+const isolatedSpecifier = './markdown-pipeline.ts?isolated-cache';
+const { preloadMarkdownPipeline } = (await import(
+  isolatedSpecifier
+)) as typeof import('./markdown-pipeline.ts');
 
 const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
 

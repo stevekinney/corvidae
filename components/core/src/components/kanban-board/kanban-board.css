@@ -188,7 +188,7 @@
   .cinder-kanban-board__card-content[data-cinder-layout='built-in']
     > .cinder-kanban-board__card-title {
     /* The grip's 1.5rem box and the card's gap. */
-    padding-inline-end: calc(1.5rem + var(--cinder-space-2));
+    padding-inline-end: calc(var(--cinder-space-6) + var(--cinder-space-2));
   }
 
   .cinder-kanban-board__card-title {

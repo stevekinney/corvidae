@@ -78,7 +78,7 @@
   /* A disabled field dims its swatch with the rest of the control, so the colour never reads as
      live. The value is still legible: the swatch is the preview. */
   .cinder-color-field__swatch-button:disabled .cinder-color-field__swatch {
-    opacity: var(--cinder-opacity-disabled);
+    filter: grayscale(0.4);
   }
 
   .cinder-color-field__swatch[data-cinder-empty] {

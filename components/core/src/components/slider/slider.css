@@ -186,7 +186,7 @@
   .cinder-slider__thumb::before {
     content: '';
     position: absolute;
-    inset: -0.375rem;
+    inset: calc(-1 * var(--cinder-space-1-5));
   }
 
   @media (any-pointer: coarse) {

@@ -20,7 +20,7 @@ type KbdBaseProps = HTMLAttributes<HTMLElement> & {
    * `←` that is read as nothing or as its code point (for example `"Command"`). The glyph is then
    * hidden from assistive technology and these words stand in for it.
    */
-  spokenLabel?: string;
+  spokenLabel?: string | undefined;
 };
 
 type KbdWithLabel = KbdBaseProps & {

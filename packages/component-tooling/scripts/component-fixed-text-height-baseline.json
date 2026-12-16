@@ -16,9 +16,6 @@
   "components/core/src/components/person-card/person-card.css": [
     ".cinder-person-card__link | block-size"
   ],
-  "components/core/src/components/source-diff-viewer/source-diff-viewer.css": [
-    ".cinder-source-diff-viewer__annotation-control | block-size"
-  ],
   "components/core/src/components/stacked-list-item/stacked-list-item.css": [
     ".cinder-stacked-list-item .cinder-stacked-list-item__actions-trigger.cinder-dropdown-trigger | block-size"
   ],

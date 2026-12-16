@@ -80,7 +80,7 @@
    * like a disabled checkbox so a live-looking box does not invite a click, and centred on the
    * row's line instead of sitting on its baseline a few pixels high. */
   .cinder-skeleton-group[data-cinder-variant='table'] .cinder-table__selection-checkbox {
-    opacity: var(--cinder-opacity-disabled);
+    filter: grayscale(0.6);
   }
 
   .cinder-skeleton-group[data-cinder-variant='table']

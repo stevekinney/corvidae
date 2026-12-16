@@ -20,6 +20,7 @@
   const level = $derived(diffJsonValues(before, after, maxDepth));
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -- the viewer scrolls, so the keyboard must reach it. -->
 <div
   class={classNames('cinder-json-diff-viewer', className)}
   role="group"

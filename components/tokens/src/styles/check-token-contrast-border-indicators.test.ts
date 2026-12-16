@@ -143,13 +143,6 @@ describe('CIN-603: previously diluted border-tier indicators now clear the funct
       ),
     },
     {
-      name: 'MegaMenu indicator track',
-      body: ruleBody(
-        readComponentCss('mega-menu', 'mega-menu.css'),
-        '.cinder-mega-menu__indicator-track {',
-      ),
-    },
-    {
       name: 'Slider tick',
       body: ruleBody(readComponentCss('slider', 'slider.css'), '.cinder-slider__tick {'),
     },

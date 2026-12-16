@@ -523,7 +523,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     await expect(scored('Politeness')).toContainText(/Scorer, .*score 0\.82, version\s2/);
     await expect(scored('Accuracy')).toContainText(/Scorer, .*score 0\.31, version\s1/);
     const unchecked = scored('Groundedness');
-    await expect(unchecked).toContainText("Couldn't check");
+    await expect(unchecked).toContainText('Couldn’t check');
     await expect(unchecked).toContainText('Scorer, Tool runner, version 1');
     await expect(unchecked).not.toContainText(/score \d/);
     await expect(
