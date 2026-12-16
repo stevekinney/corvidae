@@ -116,6 +116,33 @@ test.describe('enlarged text', () => {
   });
 
   for (const width of [375, 1280]) {
+    test(`${width}px at 200% text: the title and the theme name break between words, never inside one`, async ({
+      page,
+    }) => {
+      await openBuilder(page, { width, height: 900 });
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const broken = await page.evaluate(() => {
+        const found: string[] = [];
+        for (const selector of ['#theme-builder-heading', '[data-testid="theme-name"]']) {
+          const element = document.querySelector(selector);
+          const text = element?.firstChild;
+          if (!(text instanceof Text)) {
+            found.push(`${selector}: no text`);
+            continue;
+          }
+          for (const match of text.data.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(text, match.index);
+            range.setEnd(text, match.index + match[0].length);
+            const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+            if (lines.size > 1) found.push(`${selector}: "${match[0]}" on ${lines.size} lines`);
+          }
+        }
+        return found;
+      });
+      expect(broken).toEqual([]);
+    });
+
     test(`${width}px at 200% text: the undo notice in the app bar shows all of its words`, async ({
       page,
     }) => {

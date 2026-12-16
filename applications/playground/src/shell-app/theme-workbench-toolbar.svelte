@@ -167,8 +167,10 @@
     gap: 8px;
     min-width: 0;
   }
+  /* At large text the theme menu drops under the title rather than squeezing its name. */
   .app-bar__start {
     flex: 1 1 auto;
+    flex-wrap: wrap;
   }
   .app-bar__end {
     flex-wrap: wrap;
