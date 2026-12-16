@@ -30,7 +30,9 @@
   let erroredSource = $state<string | null>(null);
   const loaded = $derived(loadedSource === src);
   const errored = $derived(erroredSource === src);
-  const showFallback = $derived(errored && fallback !== undefined);
+  // A failed source always swaps the broken `<img>` for a fallback: the consumer's snippet, or a
+  // built-in surface carrying the alt text, so the box never collapses to the browser's glyph.
+  const showFallback = $derived(errored);
 
   function handleLoad(event: Event) {
     loadedSource = src;
@@ -106,7 +108,11 @@
   style:background-image={cssUrl}
 >
   {#if showFallback}
-    {@render fallback?.()}
+    {#if fallback}
+      {@render fallback()}
+    {:else if alt !== ''}
+      <span class="cinder-image__fallback" aria-hidden="true">{alt}</span>
+    {/if}
   {:else}
     <img
       class="cinder-image__img"
