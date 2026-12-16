@@ -13,7 +13,7 @@ import {
   type KnowledgeComponent,
 } from './component-knowledge.ts';
 import { PACKAGE_NAMES } from './component-packages.ts';
-import type { KnowledgeAsset } from './knowledge-asset.ts';
+import { knowledgeAssetSchema, type KnowledgeAsset } from './knowledge-asset.ts';
 
 /** What the operations read: the parsed manifests, and one component's detail on demand. */
 export type KnowledgeHost = {
@@ -61,8 +61,6 @@ const componentShape = {
   overlapFamilies: z
     .array(z.string())
     .describe('Groups of components that do similar jobs, so a choice between them needs care.'),
-  hasExamples: z.boolean(),
-  hasConstraints: z.boolean(),
   accessibility: z
     .object({
       pattern: z.string().optional(),
@@ -110,13 +108,7 @@ const searchInput = z.object({
 });
 
 const searchOutput = z.object({
-  results: z.array(
-    z.object({
-      ...componentShape,
-      score: z.number().describe('How well the component matches. Higher is better.'),
-      matched: z.array(z.string()).describe('Which fields of the component matched.'),
-    }),
-  ),
+  results: z.array(z.object(componentShape)).describe('The best match first.'),
 });
 
 export const searchComponents = defineOperation<
@@ -145,7 +137,8 @@ export const searchComponents = defineOperation<
       package: input.package,
       limit: input.limit,
     });
-    return { results: hits.map((hit) => ({ ...hit, matched: [...hit.matched] })) };
+    // The output schema admits the component's fields and drops the ranking's own.
+    return { results: hits };
   },
 });
 
@@ -157,10 +150,9 @@ const getOutput = z.object({
   ...componentShape,
   props: z.record(z.string(), z.unknown()).describe("The component's props as a JSON Schema."),
   variables: z.array(z.string()).describe('The CSS custom properties that restyle the component.'),
-  examples: z
-    .array(z.record(z.string(), z.unknown()))
-    .optional()
-    .describe('Worked examples with their source code, where the component has them.'),
+  examples: knowledgeAssetSchema.shape.examples.describe(
+    'Worked examples with their source code, where the component has them.',
+  ),
   constraints: z
     .record(z.string(), z.unknown())
     .optional()

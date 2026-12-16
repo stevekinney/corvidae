@@ -22,7 +22,17 @@ export function knowledgeAssetPath(packageName: string, componentId: string): st
 export const knowledgeAssetSchema = z.object({
   props: z.record(z.string(), z.unknown()),
   variables: z.array(z.string()),
-  examples: z.array(z.record(z.string(), z.unknown())).optional(),
+  examples: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        description: z.string(),
+        code: z.string(),
+        featured: z.boolean().optional(),
+      }),
+    )
+    .optional(),
   constraints: z.record(z.string(), z.unknown()).optional(),
 });
 

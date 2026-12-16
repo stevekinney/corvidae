@@ -222,7 +222,7 @@ Anything else is refused rather than quietly ignored. Importing a `bun:test` mem
 - `auxiliaryWorkers`: a map from a Worker name to `{ entry, bindings? }`. Each entry is bundled the same way as the suite, including the `modules` substitutions, and its bindings are plain-text variables. The name `test-worker` is the main Worker's.
 - `serviceBindings`: a map from a binding name to the name of a Worker (a key of `auxiliaryWorkers`), or to `{ name, entrypoint }`. This is how the main Worker reaches an auxiliary one.
 - `compatibilityFlags`: more flags than the always-on `nodejs_compat`.
-- `exactCompatibilityFlags`: when `true`, the Worker runs with exactly `compatibilityFlags` and no `nodejs_compat` default, and the bundle gets no `require` banner (it imports `node:module`, which only `nodejs_compat` provides). Use it for a Worker whose deployment declares its own flags, so a flag the code needs and the deployment lacks fails the test.
+- `exactCompatibilityFlags` (`withWorker` and `startWorker` only: the runner of `runSuiteInWorkerd` always needs `nodejs_compat`): when `true`, the Worker runs with exactly `compatibilityFlags` and no `nodejs_compat` default, and the bundle gets no `require` banner (it imports `node:module`, which only `nodejs_compat` provides). Use it for a Worker whose deployment declares its own flags, so a flag the code needs and the deployment lacks fails the test.
 - `compatibilityDate`: the date the Worker runs on, instead of `WORKERD_COMPATIBILITY_DATE`. The installed workerd refuses a date past its own build.
 - `wrangler`: the absolute path to a `wrangler.jsonc` or `wrangler.json`. See [Using a wrangler file](#using-a-wrangler-file).
 

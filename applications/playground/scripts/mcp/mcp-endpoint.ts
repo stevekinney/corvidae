@@ -86,16 +86,16 @@ function handlerFor(assets: AssetBinding): (request: Request) => Promise<Respons
   return handler;
 }
 
-/** The server card: what a client or a directory reads to find and describe the server. */
+/**
+ * The server card: what a client or a directory reads to find the server. The MCP SDK ships no
+ * type for it, so it holds only what a client needs to connect: the server's name and version,
+ * the endpoint, the protocol versions it negotiates and the tools it serves.
+ */
 export function serverCard(requestUrl: URL) {
   return {
     name: SERVER_NAME,
-    title: SERVER_TITLE,
     version: SERVER_VERSION,
-    description:
-      'Look up Cinder components: search by what they are for, read how to use one, and compare the ones that overlap.',
     endpoint: new URL(MCP_PATH, requestUrl).href,
-    transport: 'streamable-http',
     protocolVersions: [...PROTOCOL_VERSIONS],
     tools: toolNames(),
   };

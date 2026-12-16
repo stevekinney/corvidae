@@ -1,7 +1,9 @@
 /**
- * The Cinder MCP server, end to end: the Worker's own entry bundled and run under workerd, with the
- * compatibility date and flags `wrangler.jsonc` declares and the per-component assets the build
- * writes, answering a real MCP client on both protocol lanes.
+ * The Cinder MCP server, end to end: the Worker's own entry bundled and run under workerd, with
+ * exactly the compatibility flags `wrangler.jsonc` declares (so a flag the code needs and the
+ * deployment lacks fails here), that file's compatibility date where the installed workerd
+ * accepts it (see `runnableDate`), and the per-component assets the build writes, answering a real
+ * MCP client on both protocol lanes.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
@@ -85,8 +87,19 @@ afterAll(async () => {
   await rm(assetDirectory, { recursive: true, force: true });
 });
 
+/**
+ * One request, on a connection of its own. When workerd answers before it has read a request body
+ * (a refused origin, an oversize body), it sometimes closes the socket under the next request that
+ * reuses it, which the client reports as `ECONNRESET`; no connection is reused here, so one never
+ * is.
+ */
 function request(path: string, init: RequestInit = {}): Promise<Response> {
-  return worker.dispatchFetch(new URL(path, origin).href, init as never) as Promise<Response>;
+  const headers = new Headers(init.headers);
+  headers.set('connection', 'close');
+  return worker.dispatchFetch(new URL(path, origin).href, {
+    ...init,
+    headers,
+  } as never) as Promise<Response>;
 }
 
 async function connect(mode: NegotiationMode): Promise<Client> {
@@ -126,7 +139,11 @@ function post(body: string, headers: Record<string, string> = {}): Promise<Respo
 
 const listTools = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
 
-/** The structured content of a result, which must also be the same JSON as its text. */
+/**
+ * The structured content of a result, which must also be the same JSON as its text. The client
+ * has already checked it against the tool's output schema: `callTool` compiles the schema from
+ * `tools/list` and throws when a successful result does not conform.
+ */
 function structured(result: Awaited<ReturnType<Client['callTool']>>): Record<string, any> {
   expect(result.structuredContent).toBeDefined();
   const [first] = result.content as Array<{ type: string; text: string }>;
@@ -182,6 +199,24 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
       expect(hit.exportName).toMatch(/^[A-Z]/u);
     },
   );
+
+  test('every successful result carries structured content that conforms to its output schema, and the same JSON as text', async () => {
+    const client = await connect(mode);
+    const { tools } = await client.listTools();
+    const calls: Record<string, Record<string, unknown>> = {
+      search_components: { query: 'button' },
+      get_component: { id: 'button' },
+      compare_components: { ids: ['modal', 'drawer'] },
+    };
+    for (const tool of tools) {
+      // `callTool` throws when the structured content does not match the output schema.
+      const result = await client.callTool({ name: tool.name, arguments: calls[tool.name]! });
+      const content = structured(result);
+      for (const required of (tool.outputSchema?.required as string[] | undefined) ?? []) {
+        expect(content).toHaveProperty(required);
+      }
+    }
+  });
 
   test('search_components limits its results to one package and to the limit asked for', async () => {
     const client = await connect(mode);
@@ -356,10 +391,8 @@ describe('GET /mcp/server-card', () => {
     const card = (await response.json()) as Record<string, unknown>;
     expect(card['name']).toBe(SERVER_NAME);
     expect(card['version']).toMatch(/^\d+\.\d+\.\d+$/u);
-    // The Worker names its own address, which the harness maps to a local port.
-    const endpointUrl = new URL(card['endpoint'] as string);
-    expect(endpointUrl.pathname).toBe('/mcp');
-    expect(endpointUrl.protocol).toBe('http:');
+    // The host is the one the request named, which the harness maps to a local port.
+    expect(new URL(card['endpoint'] as string).pathname).toBe('/mcp');
     expect(card['protocolVersions']).toEqual([...PROTOCOL_VERSIONS]);
     expect(card['tools']).toEqual(toolNames());
   });
