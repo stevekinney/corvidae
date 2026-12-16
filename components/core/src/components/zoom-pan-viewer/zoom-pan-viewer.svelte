@@ -196,12 +196,8 @@
   onpointercancel={pointercancel}
   {...rest}
 >
-  <div
-    class="cinder-zoom-pan-viewer__viewport"
-    style={`transform: translate(${x}px, ${y}px) scale(${normalizedScale})`}
-  >
-    {@render children()}
-  </div>
+  <!-- The controls are a bar of their own above the stage, never laid over the content: the stage
+       clips the zoomed content, so a panned or zoomed diagram cannot slide under a button. -->
   <div class="cinder-zoom-pan-viewer__controls" aria-label="Zoom controls">
     <Button size="sm" variant="secondary" iconOnly aria-label="Zoom in" onclick={() => zoomAt(1.2)}
       ><Plus /></Button
@@ -218,5 +214,13 @@
       aria-label="Zoom out"
       onclick={() => zoomAt(1 / 1.2)}><Minus /></Button
     >
+  </div>
+  <div class="cinder-zoom-pan-viewer__stage">
+    <div
+      class="cinder-zoom-pan-viewer__viewport"
+      style={`transform: translate(${x}px, ${y}px) scale(${normalizedScale})`}
+    >
+      {@render children()}
+    </div>
   </div>
 </div>

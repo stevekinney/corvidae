@@ -202,3 +202,26 @@ describe('ZoomPanViewer bounds', () => {
     expect(rule).toContain('border-radius: var(--cinder-radius-surface)');
   });
 });
+
+describe('ZoomPanViewer controls and rendering', () => {
+  const css = readFileSync(new URL('./zoom-pan-viewer.css', import.meta.url), 'utf8');
+
+  test('the controls are a bar above the stage, not an overlay on the content', () => {
+    const { container } = render(ZoomPanViewer, {
+      ariaLabel: 'Diagram',
+      children: createRawSnippet(() => ({ render: () => '<p>Content</p>' })),
+    });
+    const root = container.querySelector('.cinder-zoom-pan-viewer')!;
+    const bar = root.querySelector(':scope > .cinder-zoom-pan-viewer__controls');
+    const stage = root.querySelector(':scope > .cinder-zoom-pan-viewer__stage');
+    expect(bar).not.toBeNull();
+    expect(stage?.querySelector('.cinder-zoom-pan-viewer__viewport')).not.toBeNull();
+    // Document order is visual order: the bar comes first, so a keyboard reaches it first.
+    expect(bar!.compareDocumentPosition(stage!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(css).not.toMatch(/__controls \{[^}]*position: absolute/);
+  });
+
+  test('the zoomed content is not promoted to a fixed-scale layer', () => {
+    expect(css).not.toContain('will-change');
+  });
+});
