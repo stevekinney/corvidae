@@ -104,7 +104,7 @@ describe('Marquee', () => {
     expect(element?.getAttribute('data-cinder-pause-focus')).toBe('false');
   });
 
-  test('renders a keyboard-accessible pause control inside the viewport', async () => {
+  test('renders a visible, keyboard-accessible pause control above the viewport', async () => {
     const { container, getByRole } = render(Marquee, {
       children: textSnippet('content'),
     });
@@ -112,7 +112,9 @@ describe('Marquee', () => {
     const element = container.querySelector('.cinder-marquee');
     const control = getByRole('button', { name: 'Pause marquee animation' });
 
-    expect(container.querySelector('.cinder-marquee__viewport')?.contains(control)).toBe(true);
+    expect(element?.contains(control)).toBe(true);
+    expect(container.querySelector('.cinder-marquee__viewport')?.contains(control)).toBe(false);
+    expect(element?.getAttribute('data-cinder-pause-control')).toBe('visible');
     expect(control.getAttribute('aria-pressed')).toBe('false');
     expect(element?.getAttribute('data-cinder-manual-paused')).toBe('false');
 
@@ -307,13 +309,38 @@ describe('Marquee', () => {
     expect(reducedMotionBlock).toContain('display: none');
   });
 
-  test('a focused pause control takes its own row instead of floating over the clipped strip', async () => {
+  test('the pause control is drawn by default and hides only for pauseControl="focus"', async () => {
     const css = await Bun.file(marqueeCssPath).text();
-    const focusedRule = css.match(/\.cinder-marquee__control:focus-visible\s*\{[^}]*\}/)?.[0];
+    const baseRule = css.match(/\.cinder-marquee__control\s*\{[^}]*\}/)?.[0];
 
-    expect(focusedRule).toContain('position: static');
-    expect(focusedRule).toContain('display: block');
-    expect(focusedRule).not.toMatch(/inset-block-start/);
+    // The default rule is a visible, in-flow control: not clipped, not a 1px box.
+    expect(baseRule).toContain('display: flex');
+    expect(baseRule).not.toContain('clip-path');
+    expect(baseRule).not.toMatch(/inline-size: 1px/);
+    expect(css).toMatch(/\.cinder-marquee__control:hover\s*\{[^}]*background:/);
+
+    const hiddenRule = css.match(
+      /\.cinder-marquee\[data-cinder-pause-control='focus'\] \.cinder-marquee__control:not\(:focus-visible\)\s*\{[^}]*\}/,
+    )?.[0];
+    expect(hiddenRule).toContain('clip-path: inset(50%)');
+    expect(hiddenRule).toContain('position: absolute');
+  });
+
+  test('pauseControl="focus" is reflected on the root so the control can stay hidden', () => {
+    const { container } = render(Marquee, {
+      pauseControl: 'focus',
+      children: textSnippet('content'),
+    });
+    expect(
+      container.querySelector('.cinder-marquee')?.getAttribute('data-cinder-pause-control'),
+    ).toBe('focus');
+  });
+
+  test('a vertical window follows the text size', async () => {
+    const css = await Bun.file(marqueeCssPath).text();
+    expect(css).toMatch(
+      /\[data-cinder-direction='vertical'\] \.cinder-marquee__viewport\s*\{[^}]*block-size: max\(8rem, 8em\)/,
+    );
   });
 
   test('pause control focus ring is visible for keyboard users', async () => {
