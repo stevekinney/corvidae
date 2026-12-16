@@ -15,7 +15,7 @@
   description="It may have been deleted. The address might also be mistyped."
 >
   {#snippet secondaryAction()}
-    <Button variant="secondary" label="Back to Runs" />
+    <Button variant="secondary" label="Back to runs" />
   {/snippet}
 </ErrorState>
 

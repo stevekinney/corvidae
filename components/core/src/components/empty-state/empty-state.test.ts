@@ -167,6 +167,15 @@ describe('EmptyState rendering', () => {
   });
 });
 
+describe('EmptyState details lists', () => {
+  test('a list in the details is centred as a block and read from the start', () => {
+    const rule = declarationsFor(emptyStateCss, '.cinder-empty-state-details :is(ol, ul)');
+    expect(rule.get('text-align')).toBe('start');
+    expect(rule.get('inline-size')).toBe('fit-content');
+    expect(rule.get('margin-inline')).toBe('auto');
+  });
+});
+
 describe('EmptyState native attribute passthrough', () => {
   test('forwards id to the root div', () => {
     const { container } = render(EmptyState, {

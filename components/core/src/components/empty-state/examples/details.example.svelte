@@ -10,7 +10,7 @@
 
 <EmptyState
   title="Connect a model provider"
-  description="Agents can't answer until one is connected."
+  description="Agents can’t answer until one is connected."
 >
   {#snippet action()}
     <Button variant="primary" label="Connect a provider" />

@@ -131,6 +131,7 @@
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
+    text-wrap: balance;
   }
 
   .cinder-error-state[data-cinder-variant='flat'] .cinder-error-state-title {
@@ -159,6 +160,14 @@
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
+    /* Centred lines are balanced, as the empty state's are, so a two-line sentence never ends on
+       a lone word. A flat or row state reads from the start and keeps its own wrapping. */
+    text-wrap: balance;
+  }
+
+  .cinder-error-state:is([data-cinder-variant='flat'], [data-cinder-variant='row'])
+    :is(.cinder-error-state-description, .cinder-error-state-remediation) {
+    text-wrap: pretty;
   }
 
   /* The next step reads as its own line, a little apart from the sentence that says what failed. */
@@ -238,15 +247,29 @@
     max-inline-size: none;
   }
 
+  /* The revealed fault text is a small inset block, centred under the disclosure in the centred
+   * layouts and read from the start inside it, so a bare code is not left hanging at one edge of
+   * a centred stack. */
   .cinder-error-state-detail {
     margin: 0;
-    margin-block-start: var(--cinder-space-1);
+    margin-block-start: var(--cinder-space-2);
+    margin-inline: auto;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    padding: var(--cinder-space-2) var(--cinder-space-3);
+    border-radius: var(--cinder-radius-md);
+    background: var(--cinder-surface-inset);
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
     overflow-wrap: anywhere;
     text-align: start;
+  }
+
+  .cinder-error-state[data-cinder-variant='flat'] .cinder-error-state-detail,
+  .cinder-error-state[data-cinder-variant='row'] .cinder-error-state-detail {
+    margin-inline: 0;
   }
 
   /* A row is the failure of one card among cards that are live: a small glyph, the title and the

@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { Button, EmptyState } from '@lostgradient/cinder';
+  import { Button, EmptyState, Text } from '@lostgradient/cinder';
   import Play from '@lucide/svelte/icons/play';
 
   let cleared = $state(0);
@@ -30,7 +30,9 @@
     description="Model switcher has no runs. Try another agent."
     onClearFilters={() => (cleared += 1)}
   />
-  <p>Filters cleared {cleared} times.</p>
+  <div style="text-align: center;">
+    <Text variant="caption">Filters cleared {cleared} times.</Text>
+  </div>
   <EmptyState
     kind="done"
     title="All caught up"
