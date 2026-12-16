@@ -170,8 +170,17 @@
     margin: 0;
   }
 
+  /* The cover runs wider than the text but not as wide as the page: in a wide Container it was the
+   * full 1192px and 695px tall at 1280, taller than the screen under a 500px column. It stops at
+   * 60rem across and 32rem down (a taller ratio is cropped to fit, as `object-fit: cover` does),
+   * and sits on the header's own alignment. */
+  .cinder-article-header__figure {
+    max-inline-size: 60rem;
+  }
+
   .cinder-article-header__figure :where(.cinder-image) {
     inline-size: 100%;
+    max-block-size: 32rem;
     border-radius: var(--cinder-radius-lg);
   }
 
@@ -180,5 +189,21 @@
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);
     text-wrap: pretty;
+  }
+
+  /* A centred standfirst that wraps to three ragged lines in a phone column reads worse than a
+   * start-aligned one, and the default alignment is centred, so a header in a narrow place
+   * start-aligns itself: the text, the byline and the tags all move together. It comes last so it
+   * outranks the centred rules above at equal specificity. */
+  @container (width < 30rem) {
+    .cinder-article-header__inner {
+      align-items: flex-start;
+      text-align: start;
+    }
+
+    .cinder-article-header__meta,
+    .cinder-article-header__tags {
+      justify-content: flex-start;
+    }
   }
 }
