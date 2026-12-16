@@ -695,7 +695,7 @@ bun scripts/bun-test.ts testing/evaluation/src/fixtures/agent-engine.integration
 | Child agents and generated artifacts | Keep these in the fixture contract for later application-level comparison. |
 | Scheduled execution | The native Bureau pilot qualifies one occurrence and its original Run. A repeated schedule's recovered and next-occurrence contract remains unverified in the shared runner. |
 
-An active run stays on the engine that admitted it. Its receipts, history, definition revision and exact Run identity remain with that engine. In-flight migration is outside the support contract. Compare capabilities before starting new sessions on a different engine. [Weft receipt recovery](src/fixtures/agent-scenario-recovery.test.ts) [Temporal crash, revision and replay witnesses](../../applications/interborough/scripts/temporal-agent-step/README.md)
+An active run stays on the engine that admitted it. Its receipts, history, definition revision and exact Run identity remain with that engine. In-flight migration is outside the support contract. Compare the seventeen `bureau.execution.capabilities` keys of both engines before starting new sessions on a different engine: the nine operation keys and the eight feature keys (`memory`, `guardrails`, `toolApproval`, `expiringWait`, `recurringSchedule`, `childAgents`, `tasks` and `existingContext`). [Weft receipt recovery](src/fixtures/agent-scenario-recovery.test.ts) [Temporal crash, revision and replay witnesses](../../applications/interborough/scripts/temporal-agent-step/README.md)
 
 ## What this package does not do
 

@@ -18,6 +18,17 @@ Run a Node Worker in the same namespace and task queue. Resolve `@lostgradient/b
 | Scheduling | Admit one UTC occurrence using `schedule`. Use `scheduleOccurrence` to resolve the reference for the original Run chosen by Temporal. |
 | Goal attempt | With `authorizeGoalAttempt` and a Worker `resolveValidator`, admit the initial attempt of an authorized goal. Use `goalAttemptVerdict` to read the pinned validator's verdict. Full goal orchestration reports `unverified`. |
 
+`bureau.execution.capabilities` reports seventeen keys, each `supported`, `unsupported` or `unverified`. An operation key describes a driver call. A feature key describes what a session on that engine can use, not whether this Bureau configured it.
+
+| Keys | Meaning | Temporal driver |
+| --- | --- | --- |
+| `start`, `input`, `wait`, `cancel`, `result`, `review`, `schedule` | Operation keys: the driver call is served. | `supported` |
+| `goalAttempt` | Operation key: the initial attempt of an authorized goal. | `supported` with `authorizeGoalAttempt`, otherwise `unsupported` |
+| `goal` | Operation key: full goal orchestration. | `unverified` |
+| `memory`, `guardrails`, `toolApproval`, `expiringWait`, `recurringSchedule`, `childAgents`, `tasks`, `existingContext` | Feature keys: the engine provides memory, guardrails, tool approval, an expiring human wait, a repeating schedule, child agents, tasks, and an existing context for a session. | `unsupported` |
+
+A Bureau built with the Temporal driver still exposes `reviews`, `schedules`, `contexts` and `tasks`. Read an `unsupported` feature key as the statement that these services do not apply to a Temporal session; they belong to the configured Weft application services. The Weft driver reports every feature key `supported` when its `start` key is `supported`. Compare the keys before starting sessions on another engine.
+
 Existing Weft sessions stay on their original host. Continue using the configured Weft application services for fleet management, the standard review catalog, recurring schedules, and goal control. Start fresh Temporal sessions through `bureau.execution`.
 
 ## Recover and upgrade

@@ -130,6 +130,14 @@ try {
         schedule: 'supported',
         goalAttempt: 'supported',
         goal: 'unverified',
+        memory: 'unsupported',
+        guardrails: 'unsupported',
+        toolApproval: 'unsupported',
+        expiringWait: 'unsupported',
+        recurringSchedule: 'unsupported',
+        childAgents: 'unsupported',
+        tasks: 'unsupported',
+        existingContext: 'unsupported',
       });
       const request = { principal, agentName: 'fixture', commandId: 'start', input: 'start' };
       const [started, retry] = await Promise.all([
