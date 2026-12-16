@@ -20,7 +20,12 @@
   const level = $derived(diffJsonValues(before, after, maxDepth));
 </script>
 
-<div class={classNames('cinder-json-diff-viewer', className)} role="group" aria-label={label}>
+<div
+  class={classNames('cinder-json-diff-viewer', className)}
+  role="group"
+  aria-label={label}
+  tabindex="0"
+>
   {#if level.changes.length === 0}
     <EmptyState kind="done" title="No differences" />
   {:else}
