@@ -1,3 +1,7 @@
+<script lang="ts">
+  // Takes no props: the marker is fixed markup. The script block gives svelte2tsx a module to declare.
+</script>
+
 <!--
   The one required-field marker every label draws: a visible asterisk plus the
   word "required" for assistive technology (see styles/components/_field-label.css).
