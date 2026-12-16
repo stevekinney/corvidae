@@ -8,10 +8,13 @@
      so the host bounds its height and the list scrolls inside it. It stays one
      after the last page, when the control itself is gone, so the rows do not
      stop scrolling. The inline padding keeps a row's focus ring from being
-     clipped at the scrollport edge. */
+     clipped at the scrollport edge, on every side so the first and last rows' rings fit too; the
+     negative inline margin takes the inline padding back, so a row sits where it does in a list
+     that does not scroll. */
   .cinder-chat-conversation-list[data-cinder-conversation-list-scrolls] {
     overflow-y: auto;
-    padding-inline: var(--cinder-ring-width);
+    padding: var(--cinder-ring-width);
+    margin-inline: calc(var(--cinder-ring-width) * -1);
   }
 
   /* The stacked list fills the pane the host scrolls, so a state that centres itself in a region of
@@ -56,6 +59,17 @@
   .cinder-chat-conversation-list__button[data-cinder-conversation-selected] {
     background: var(--cinder-surface-hover);
     border-color: transparent;
+  }
+
+  /* The open conversation also carries an accent bar at the inline start, so it is told from a
+   * hovered row by more than a faint tint, and is still told apart without colour contrast. */
+  .cinder-chat-conversation-list__button[data-cinder-conversation-selected]::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--cinder-ring-width);
+    background: var(--cinder-accent-solid);
   }
 
   @media (hover: hover) {
