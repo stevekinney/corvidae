@@ -9,12 +9,31 @@
     target,
     geometry,
     content,
+    placement,
   }: {
     id: string;
     target?: ChartTarget | undefined;
     geometry: ChartGeometry;
     content?: boolean | Snippet<[ChartTarget]> | undefined;
+    /**
+     * Where the readout opens relative to its point. Left unset it opens above the point, aligned
+     * to the plot's start or end edge when the point is within half a readout of that edge, so the
+     * card never spills over the axis labels that sit outside the plot.
+     */
+    placement?: 'top' | 'bottom' | undefined;
   } = $props();
+
+  // Half the readout's usual width, in pixels: a point closer to a plot edge than this would have
+  // a centred readout reach past the edge and cover the axis beside it.
+  const EDGE_ALLOWANCE = 128;
+  const resolvedPlacement = $derived.by(() => {
+    const side = placement ?? 'top';
+    const x = target?.x;
+    if (x === undefined || geometry.plotWidth <= 0) return side;
+    if (x < EDGE_ALLOWANCE) return `${side}-start` as const;
+    if (x > geometry.plotWidth - EDGE_ALLOWANCE) return `${side}-end` as const;
+    return side;
+  });
 
   let anchorElement = $state<HTMLSpanElement | null>(null);
   const outsideClickIgnoreRefs = [() => anchorElement?.ownerDocument.body ?? null];
@@ -35,7 +54,7 @@
   id={`${id}-popover`}
   {open}
   triggerRef={anchorElement}
-  placement="top"
+  placement={resolvedPlacement}
   sheetBelow={false}
   arrowVisible
   role="group"

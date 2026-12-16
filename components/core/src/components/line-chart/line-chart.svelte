@@ -349,7 +349,7 @@
                   cy={target.y}
                   r="8"
                   tabindex="0"
-                  role="button"
+                  role="img"
                   data-cinder-target-id={target.id}
                   data-cinder-series-id={target.seriesId}
                   data-cinder-focus-ring-active={pointFocusRing && focusRingTarget?.id === target.id

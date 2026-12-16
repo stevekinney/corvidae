@@ -162,7 +162,7 @@ describe('LineChart', () => {
     // interactive descendants (nested-interactive axe violation).
     expect(svg?.getAttribute('role')).toBeNull();
     // The interactive buttons must still be present and focusable.
-    const buttons = container.querySelectorAll('[role="button"][tabindex="0"]');
+    const buttons = container.querySelectorAll('[role="img"][tabindex="0"]');
     expect(buttons.length).toBeGreaterThan(0);
   });
 
@@ -234,7 +234,7 @@ describe('LineChart', () => {
 
   test('does not render a visual tooltip unless the tooltip prop is enabled', async () => {
     const { getByRole, queryByText } = render(LineChart, { label: 'Monthly revenue', series });
-    await fireEvent.focus(getByRole('button', { name: 'Revenue, Jan, 120' }));
+    await fireEvent.focus(getByRole('img', { name: 'Revenue, Jan, 120' }));
 
     expect(queryByText('Jan: 120')).toBeNull();
   });
@@ -245,7 +245,7 @@ describe('LineChart', () => {
       tooltip: true,
       series,
     });
-    const plot = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const plot = getByRole('img', { name: 'Revenue, Jan, 120' });
 
     await fireEvent.focus(plot);
     expect(queryByText('Jan: 120')).toBeTruthy();
@@ -260,8 +260,8 @@ describe('LineChart', () => {
       tooltip: true,
       series,
     });
-    const firstTarget = getByRole('button', { name: 'Revenue, Jan, 120' });
-    const secondTarget = getByRole('button', { name: 'Signups, Jan, 40' });
+    const firstTarget = getByRole('img', { name: 'Revenue, Jan, 120' });
+    const secondTarget = getByRole('img', { name: 'Signups, Jan, 40' });
 
     await fireEvent.focus(firstTarget);
     expect(queryByText('Jan: 120')).toBeTruthy();
@@ -283,13 +283,13 @@ describe('LineChart', () => {
       series,
     });
 
-    await fireEvent.focus(getByRole('button', { name: 'Revenue, Jan, 120' }));
+    await fireEvent.focus(getByRole('img', { name: 'Revenue, Jan, 120' }));
     expect(await findByText('Revenue insight')).toBeTruthy();
   });
 
   test('keyboard focus renders one visual-only SVG focus-ring layer', async () => {
     const { container, getByRole } = render(LineChart, { label: 'Monthly revenue', series });
-    const target = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const target = getByRole('img', { name: 'Revenue, Jan, 120' });
 
     await fireEvent.focus(target);
     expect(container.querySelector('.cinder-line-chart__focus-ring-layer')).toBeNull();
@@ -316,7 +316,7 @@ describe('LineChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const target = getByRole('img', { name: 'Revenue, Jan, 120' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -337,7 +337,7 @@ describe('LineChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const target = getByRole('img', { name: 'Revenue, Jan, 120' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -357,7 +357,7 @@ describe('LineChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Revenue, Jan, 120' });
+    const target = getByRole('img', { name: 'Revenue, Jan, 120' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -383,8 +383,8 @@ describe('LineChart', () => {
       tooltip: true,
       series,
     });
-    const firstTarget = getByRole('button', { name: 'Revenue, Jan, 120' });
-    const secondTarget = getByRole('button', { name: 'Signups, Jan, 40' });
+    const firstTarget = getByRole('img', { name: 'Revenue, Jan, 120' });
+    const secondTarget = getByRole('img', { name: 'Signups, Jan, 40' });
 
     await fireEvent.focus(firstTarget);
     expect(container.querySelector('.cinder-line-chart__focus-ring-layer')).toBeNull();
@@ -403,8 +403,8 @@ describe('LineChart', () => {
       tooltip: true,
       series,
     });
-    const focusedTarget = getByRole('button', { name: 'Revenue, Jan, 120' });
-    const hoveredTarget = getByRole('button', { name: 'Signups, Jan, 40' });
+    const focusedTarget = getByRole('img', { name: 'Revenue, Jan, 120' });
+    const hoveredTarget = getByRole('img', { name: 'Signups, Jan, 40' });
     const hitSurface = container.querySelector('.cinder-line-chart__hit-surface');
 
     await fireEvent.focus(focusedTarget);
@@ -487,7 +487,7 @@ describe('LineChart', () => {
 
     // The svg itself is aria-hidden while loading; nothing inside it may be
     // reachable by keyboard, or a Tab press lands on a hidden focus target.
-    expect(container.querySelectorAll('[role="button"][tabindex="0"]').length).toBe(0);
+    expect(container.querySelectorAll('[role="img"][tabindex="0"]').length).toBe(0);
     expect(container.querySelectorAll('.cinder-line-chart__line').length).toBe(0);
   });
 
@@ -508,7 +508,7 @@ describe('LineChart', () => {
       series,
     });
 
-    await fireEvent.focus(getByRole('button', { name: 'Revenue, Jan, 120' }));
+    await fireEvent.focus(getByRole('img', { name: 'Revenue, Jan, 120' }));
     expect(queryByText('Jan: 120')).toBeTruthy();
 
     await rerender({ label: 'Monthly revenue', loading: true, tooltip: true, series });
@@ -549,6 +549,6 @@ describe('LineChart', () => {
     });
 
     // No focusable per-point button rendered when over the threshold.
-    expect(container.querySelectorAll('[role="button"][tabindex="0"]').length).toBe(0);
+    expect(container.querySelectorAll('[role="img"][tabindex="0"]').length).toBe(0);
   });
 });

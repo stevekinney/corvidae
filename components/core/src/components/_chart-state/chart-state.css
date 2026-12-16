@@ -29,7 +29,10 @@
     overflow: auto;
   }
 
-  .cinder-chart-state__glyph {
+  /* Two class selectors, so the size outranks each chart's own `.cinder-<chart> svg` rule that
+   * stretches the plot to its viewport: at one class the glyph was drawn about 220px wide inside
+   * every chart's empty state. */
+  .cinder-chart-state .cinder-chart-state__glyph {
     flex: none;
     inline-size: var(--cinder-space-8);
     block-size: var(--cinder-space-8);
