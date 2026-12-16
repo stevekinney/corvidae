@@ -137,6 +137,11 @@
 
   .cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__trigger {
     justify-content: center;
+    /* The icon is the only visible content, so it sits on the button's own centre line, and
+       enlarged text cannot spill past the rail's edge. */
+    align-items: center;
+    min-inline-size: 0;
+    overflow: clip;
     padding-inline: var(--cinder-space-2);
   }
 
@@ -275,6 +280,20 @@
     > [aria-hidden='true'] {
     flex-shrink: 0;
     font-size: var(--cinder-text-sm);
+  }
+
+  /* A row with no icon has nothing to fold to, so folding it would leave an empty pill. It keeps
+   * its label on the rail instead, small and centred, wrapping rather than clipping. The row names
+   * itself, so the rail never holds a control with nothing to say what it is. */
+  .cinder-sidebar[data-cinder-collapsed]:not([data-cinder-rail-labels])
+    :is(.cinder-side-navigation, .cinder-sidebar__footer)
+    :is(a, button).cinder-navigation-item:not([data-cinder-has-icon]):not(:has(> svg, > img)) {
+    padding-inline: var(--cinder-space-1);
+    font-size: 0.6875rem;
+    line-height: 0.875rem;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
 
   /* ----------------------------------------
