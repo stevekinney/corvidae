@@ -975,7 +975,9 @@
   .cinder-stacked-list-item--band,
   .cinder-stacked-list-item--band.cinder-stacked-list-item--group {
     padding-block: var(--cinder-space-1);
-    padding-inline: 0;
+    /* The band sits on the same inline gutter as the rows around it, so its tint never runs past
+       the edge their text starts on. */
+    padding-inline: var(--cinder-space-4);
     background: transparent;
   }
 
@@ -1035,13 +1037,29 @@
     white-space: nowrap;
   }
 
+  /* The muted text says why (a reason, a count), so it wraps onto a second line rather than ending
+   * in an ellipsis: a reason cut to "Interbo..." says nothing. The title keeps its ellipsis. */
   .cinder-stacked-list-item__band-meta {
     flex: 1 1 0;
     min-inline-size: 0;
-    overflow: hidden;
     color: var(--cinder-text-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* The chevron never shrinks under a long title. */
+  .cinder-stacked-list-item__band-toggle > svg {
+    flex: none;
+  }
+
+  /* The whole band is the button, so a hover or a press darkens the whole band. */
+  @media (hover: hover) {
+    .cinder-stacked-list-item__band-toggle:hover {
+      background: color-mix(in oklch, currentColor 8%, transparent);
+    }
+  }
+
+  .cinder-stacked-list-item__band-toggle:active {
+    background: color-mix(in oklch, currentColor 14%, transparent);
   }
 
   .cinder-stacked-list-item--tone-warning .cinder-stacked-list-item__band-meta {

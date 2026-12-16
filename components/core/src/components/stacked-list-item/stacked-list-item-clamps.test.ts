@@ -357,3 +357,30 @@ describe('StackedListItem metaLines', () => {
     );
   });
 });
+
+describe('StackedListItem band row', () => {
+  /** The declarations of one rule, found by its exact selector. */
+  function declarationsOf(selector: string): string {
+    const start = stylesheet.indexOf(`${selector} {`);
+    expect(start, `${selector} is styled`).toBeGreaterThan(-1);
+    return stylesheet.slice(start, stylesheet.indexOf('}', start));
+  }
+
+  test('the reason wraps instead of ending in an ellipsis', () => {
+    const rule = declarationsOf('.cinder-stacked-list-item__band-meta');
+    expect(rule).toContain('overflow-wrap: anywhere');
+    expect(rule).not.toContain('text-overflow');
+    expect(rule).not.toContain('nowrap');
+  });
+
+  test('the chevron never shrinks and the band answers hover and press', () => {
+    expect(declarationsOf('.cinder-stacked-list-item__band-toggle > svg')).toContain('flex: none');
+    expect(stylesheet).toContain('.cinder-stacked-list-item__band-toggle:hover');
+    expect(stylesheet).toContain('.cinder-stacked-list-item__band-toggle:active');
+  });
+
+  test('the band keeps the gutter of the rows around it', () => {
+    const rule = declarationsOf('.cinder-stacked-list-item--band.cinder-stacked-list-item--group');
+    expect(rule).toContain('padding-inline: var(--cinder-space-4)');
+  });
+});
