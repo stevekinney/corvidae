@@ -24,7 +24,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { readArchetypePreviews, withCardHeight } from './archetypes.ts';
@@ -43,7 +43,7 @@ import {
   type StaticSnapshot,
 } from './components.ts';
 import { buildBundleCss, componentStylesheets } from './css.ts';
-import { type ManifestSource, mergeManifests } from './manifest.ts';
+import { mergeManifests } from './manifest.ts';
 import {
   archetypesRoot,
   assetsRoot,
@@ -161,8 +161,11 @@ async function main(): Promise<number> {
   const [cinderSource] = manifestSources;
   if (cinderSource === undefined) throw new Error('no Cinder manifest');
   // Cinder's components and the editor's, in that order; each keeps its own folder and module.
-  const { manifest, sources } = mergeManifests(manifestSources);
-  const sourceOf = (id: string): ManifestSource => sources.get(id) ?? cinderSource;
+  const { manifest } = mergeManifests(manifestSources);
+  // A component's folder comes from its manifest entry, so a family's components resolve where
+  // they live instead of under their source's own components directory.
+  const componentFolder = (component: { sourceDirectory: string }): string =>
+    join(repositoryRoot, component.sourceDirectory);
   const sha = git('rev-parse', '--short=9', 'HEAD');
   if (!sha) throw new Error('could not read the current commit');
 
@@ -189,9 +192,8 @@ async function main(): Promise<number> {
   const componentStyles = manifestSources
     .filter((source) => source !== cinderSource)
     .flatMap((source) =>
-      componentStylesheets(
-        source.componentsDirectory,
-        source.manifest.components.map((component) => component.id),
+      source.manifest.components.flatMap((component) =>
+        componentStylesheets(dirname(componentFolder(component)), [component.id]),
       ),
     );
   writeFileSync(
@@ -207,7 +209,7 @@ async function main(): Promise<number> {
 
   const plans = new Map<string, PreviewPlan>();
   for (const component of manifest.components) {
-    const plan = planPreview(component.id, sourceOf(component.id).componentsDirectory);
+    const plan = planPreview(component.id, dirname(componentFolder(component)));
     if (plan) plans.set(component.id, plan);
   }
   step(`previews: bundling ${plans.size} in ${SHARD_COUNT} shards`);
@@ -237,7 +239,7 @@ async function main(): Promise<number> {
       if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) throw new Error(`bad export name ${name}`);
       const directory = join(componentsDirectory, name);
       mkdirSync(directory, { recursive: true });
-      const leaf = join(sourceOf(component.id).componentsDirectory, component.id, 'README.md');
+      const leaf = join(componentFolder(component), 'README.md');
       const leafReadme = existsSync(leaf) ? readFileSync(leaf, 'utf8') : undefined;
       writeFileSync(
         join(directory, 'README.md'),

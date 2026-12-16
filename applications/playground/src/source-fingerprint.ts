@@ -1,5 +1,7 @@
-import { readdirSync, statSync, type Dirent } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, realpathSync, statSync, type Dirent } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+
+import { familyPackageRoots } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 
 /**
  * Directories whose newest file mtime feeds the playground server's source
@@ -40,6 +42,19 @@ export const FINGERPRINT_SOURCE_FILES = [
   'components/editor/.metadata/components.json',
   // The documentation's displayed package versions.
 ] as const;
+
+/**
+ * The `src` directory of each family dependency of core, relative to `repoRoot`. Core's manifest
+ * lists their components, so an edit to one must invalidate the fingerprint like an edit inside
+ * core. A repository with no core package lists none.
+ */
+export function familySourceDirectories(repoRoot: string): string[] {
+  const coreRoot = join(repoRoot, 'components', 'core');
+  if (!existsSync(join(coreRoot, 'package.json'))) return [];
+  return familyPackageRoots(coreRoot).map((root) =>
+    relative(realpathSync(repoRoot), join(root, 'src')).split(sep).join('/'),
+  );
+}
 
 /** The two filesystem reads a walk makes; the real ones in production, replaceable so a test can make a file or a directory vanish or fail. */
 export type FingerprintFilesystem = {
@@ -138,7 +153,10 @@ export function newestSourceMtimeMs(
 ): number | null {
   const { statFile } = { ...REAL_FILESYSTEM, ...filesystem };
   let newest: number | null = null;
-  for (const relativeDirectory of FINGERPRINT_SOURCE_DIRECTORIES) {
+  for (const relativeDirectory of [
+    ...FINGERPRINT_SOURCE_DIRECTORIES,
+    ...familySourceDirectories(repoRoot),
+  ]) {
     const candidate = newestFileMtimeMs(join(repoRoot, relativeDirectory), filesystem);
     if (candidate !== null && (newest === null || candidate > newest)) newest = candidate;
   }

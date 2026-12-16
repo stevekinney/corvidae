@@ -3,7 +3,9 @@
  * build runs the same from any working directory and any worktree.
  */
 
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
+
+import { familyPackageRoots } from '@lostgradient/component-tooling/scripts/lib/component-families.ts';
 
 /** The repository root. */
 export const repositoryRoot = resolve(import.meta.dir, '../../../..');
@@ -20,6 +22,17 @@ export const archetypesRoot = join(assetsRoot, 'archetypes');
 /** The default output directory; the publishable folder is its `project/` child. */
 export const defaultOutputRoot = join(repositoryRoot, 'tmp/cinder-design-system/out');
 
+/**
+ * The repository-relative components roots of Cinder: its own and each family dependency's, which
+ * core's manifest lists components from.
+ */
+const cinderComponentRoots = [
+  'components/core/src/components',
+  ...familyPackageRoots(cinderRoot).map(
+    (root) => `${relative(repositoryRoot, root).split(sep).join('/')}/src/components`,
+  ),
+];
+
 /** The repository-relative source paths `tokens.json` records in its `meta`. */
 export const sourcePaths = {
   tokens: [
@@ -28,8 +41,8 @@ export const sourcePaths = {
   ],
   styles: ['components/core/src/styles/all.css'],
   // Each package's manifest is built from the authored `<name>.meta.json` under these.
-  components: ['components/core/src/components', 'components/editor/src/lib/components'],
+  components: [...cinderComponentRoots, 'components/editor/src/lib/components'],
   // Each component's `*.example.svelte` files sit in an `examples/` folder beside it, under the
   // same roots.
-  examples: ['components/core/src/components', 'components/editor/src/lib/components'],
+  examples: [...cinderComponentRoots, 'components/editor/src/lib/components'],
 };

@@ -88,7 +88,15 @@ export type ComponentSource = {
   packageRoot: string;
   componentsRoot: string;
   manifestPath: string;
-  repositoryComponentsRoot: string;
+  /**
+   * Every directory that holds this source's component directories: `componentsRoot`, and for
+   * Cinder the `src/components` of each family dependency its manifest lists a component from.
+   */
+  componentRoots(): readonly string[];
+  /** The absolute directory of one component, wherever its package keeps it. */
+  componentDirectory(componentName: string): string;
+  /** The component's directory relative to the repository root, which a source link names. */
+  sourceDirectory(componentName: string): string;
   componentNames: readonly string[] | null;
   importPath(componentName: string): string;
   componentStylesheetUrl(componentName: string): string | null;
@@ -97,22 +105,72 @@ export type ComponentSource = {
 const cinderPackageRoot = workspacePackageRoot('@lostgradient/cinder');
 const chatPackageRoot = workspacePackageRoot('@lostgradient/chat');
 const editorPackageRoot = workspacePackageRoot('@lostgradient/editor');
+/** The directory of a component of a package that keeps every component in its own root. */
+function ownRootLocations(
+  packageRoot: string,
+  componentsRoot: string,
+): Pick<ComponentSource, 'componentRoots' | 'componentDirectory' | 'sourceDirectory'> {
+  return {
+    componentRoots: () => [componentsRoot],
+    componentDirectory: (componentName) => join(componentsRoot, componentName),
+    sourceDirectory: (componentName) =>
+      relative(dirname(dirname(packageRoot)), join(componentsRoot, componentName))
+        .split(sep)
+        .join('/'),
+  };
+}
 
-export const CINDER_COMPONENT_SOURCE: ComponentSource = {
-  id: 'cinder',
-  packageName: '@lostgradient/cinder',
-  packageRoot: cinderPackageRoot,
-  componentsRoot: join(cinderPackageRoot, 'src', 'components'),
-  manifestPath: join(cinderPackageRoot, '.metadata', 'components.json'),
-  repositoryComponentsRoot: 'packages/components/src/components',
-  // The Cinder set is discovered from its large, evolving source tree.
-  componentNames: null,
-  // Every component imports from the package root, the one entry point the
-  // package's `exports` map declares.
-  importPath: () => '@lostgradient/cinder',
-  // Cinder's full component cascade is already loaded from /styles/all.css.
-  componentStylesheetUrl: () => null,
-};
+/**
+ * Cinder's source, locating each component through the `sourceDirectory` of its manifest entry:
+ * core's manifest lists the components still inside core and those in its family dependencies, so a
+ * family added to core's dependencies is found with no other edit. A name the manifest does not
+ * list is looked for in core's own components root, where its page and examples fail to resolve
+ * the way an unknown component's do.
+ */
+export function createCinderComponentSource(
+  packageRoot: string,
+  manifestPath: string = join(packageRoot, '.metadata', 'components.json'),
+): ComponentSource {
+  const componentsRoot = join(packageRoot, 'src', 'components');
+  const repositoryRoot = dirname(dirname(packageRoot));
+  const source: ComponentSource = {
+    id: 'cinder',
+    packageName: '@lostgradient/cinder',
+    packageRoot,
+    componentsRoot,
+    manifestPath,
+    componentRoots() {
+      const roots = new Set<string>([componentsRoot]);
+      for (const sourceDirectory of manifestSourceDirectories(source).values()) {
+        roots.add(dirname(join(repositoryRoot, sourceDirectory)));
+      }
+      return [...roots];
+    },
+    componentDirectory(componentName) {
+      const sourceDirectory = manifestSourceDirectories(source).get(componentName);
+      return sourceDirectory === undefined
+        ? join(componentsRoot, componentName)
+        : join(repositoryRoot, sourceDirectory);
+    },
+    sourceDirectory(componentName) {
+      return (
+        manifestSourceDirectories(source).get(componentName) ??
+        relative(repositoryRoot, join(componentsRoot, componentName)).split(sep).join('/')
+      );
+    },
+    // The Cinder set is discovered from its large, evolving source tree.
+    componentNames: null,
+    // Every component imports from the package root, the one entry point the
+    // package's `exports` map declares.
+    importPath: () => '@lostgradient/cinder',
+    // Cinder's full component cascade is already loaded from /styles/all.css.
+    componentStylesheetUrl: () => null,
+  };
+  return source;
+}
+
+export const CINDER_COMPONENT_SOURCE: ComponentSource =
+  createCinderComponentSource(cinderPackageRoot);
 
 const DOCUMENTATION_CINDER_COMPONENT_SET = new Set<string>(DOCUMENTATION_CINDER_COMPONENTS);
 const CINDER_ROOT_BARREL_IMPORT = /import\s*\{([^}]+)\}\s*from\s*['"]@lostgradient\/cinder['"]/gu;
@@ -120,11 +178,21 @@ const RELATIVE_IMPLEMENTATION_IMPORT = /from\s+['"](\.{1,2}\/[^'"]+\.(?:svelte|t
 /** A relative stylesheet imported for its side effect: `import './prosemirror.css';`. */
 const SIDE_EFFECT_STYLESHEET_IMPORT = /^[ \t]*import\s+['"](\.{1,2}\/[^'"]+\.css)['"]/gmu;
 
-type ManifestComponent = { id?: unknown; exportName?: unknown };
+type ManifestComponent = { id?: unknown; exportName?: unknown; sourceDirectory?: unknown };
 type ComponentManifestFile = { components?: unknown };
 
-/** Read a package manifest's `id` to `exportName` table, skipping malformed entries. */
-function readManifestExportNamesById(manifestPath: string): ReadonlyMap<string, string> {
+/** What a package manifest says about its components, by component id. */
+type ManifestTables = {
+  exportNames: ReadonlyMap<string, string>;
+  sourceDirectories: ReadonlyMap<string, string>;
+};
+
+/**
+ * Read a package manifest's `id` to `exportName` and `id` to `sourceDirectory` tables, skipping
+ * malformed entries. An entry with no `sourceDirectory` (a hand-written test manifest) is left out
+ * of that table.
+ */
+function readManifestTables(manifestPath: string): ManifestTables {
   if (!existsSync(manifestPath)) {
     // The package's `metadata` task writes its manifest; a task that runs the playground through
     // Turborepo depends on it, and a direct `bun` run has to make it first.
@@ -134,24 +202,36 @@ function readManifestExportNamesById(manifestPath: string): ReadonlyMap<string, 
   }
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ComponentManifestFile;
   const exportNames = new Map<string, string>();
-  if (!Array.isArray(manifest.components)) return exportNames;
+  const sourceDirectories = new Map<string, string>();
+  if (!Array.isArray(manifest.components)) return { exportNames, sourceDirectories };
   for (const component of manifest.components as ManifestComponent[]) {
     if (typeof component.id !== 'string' || typeof component.exportName !== 'string') continue;
     exportNames.set(component.id, component.exportName);
+    if (typeof component.sourceDirectory === 'string') {
+      sourceDirectories.set(component.id, component.sourceDirectory);
+    }
   }
-  return exportNames;
+  return { exportNames, sourceDirectories };
 }
 
-const exportNamesBySourceId = new Map<string, ReadonlyMap<string, string>>();
+const manifestTablesByPath = new Map<string, ManifestTables>();
 let cinderComponentNameByExport: ReadonlyMap<string, string> | undefined;
 
-function exportNamesByComponentId(source: ComponentSource): ReadonlyMap<string, string> {
-  let exportNames = exportNamesBySourceId.get(source.id);
-  if (exportNames === undefined) {
-    exportNames = readManifestExportNamesById(source.manifestPath);
-    exportNamesBySourceId.set(source.id, exportNames);
+function manifestTables(source: ComponentSource): ManifestTables {
+  let tables = manifestTablesByPath.get(source.manifestPath);
+  if (tables === undefined) {
+    tables = readManifestTables(source.manifestPath);
+    manifestTablesByPath.set(source.manifestPath, tables);
   }
-  return exportNames;
+  return tables;
+}
+
+function exportNamesByComponentId(source: ComponentSource): ReadonlyMap<string, string> {
+  return manifestTables(source).exportNames;
+}
+
+function manifestSourceDirectories(source: ComponentSource): ReadonlyMap<string, string> {
+  return manifestTables(source).sourceDirectories;
 }
 
 /**
@@ -161,7 +241,7 @@ function exportNamesByComponentId(source: ComponentSource): ReadonlyMap<string, 
  * next page bundle without a restart.
  */
 export function resetComponentExportNames(): void {
-  exportNamesBySourceId.clear();
+  manifestTablesByPath.clear();
   cinderComponentNameByExport = undefined;
 }
 
@@ -193,7 +273,7 @@ export function componentExportNameFor(source: ComponentSource, componentName: s
  * in the package that owns it, so an example edit reaches only that package and its dependents.
  */
 export function exampleDirectory(source: ComponentSource, componentName: string): string {
-  return join(source.componentsRoot, componentName, 'examples');
+  return join(source.componentDirectory(componentName), 'examples');
 }
 
 /** The absolute path of one example file, keyed the way the playground names it. */
@@ -209,10 +289,13 @@ function stylesheetOwner(componentName: string): string {
   return COMPOUND_COMPONENT_PARENTS[componentName] ?? componentName;
 }
 
-function cinderComponentStylesheetUrl(componentName: string): string | null {
+function cinderComponentStylesheetUrl(
+  cinderSource: ComponentSource,
+  componentName: string,
+): string | null {
   const owner = stylesheetOwner(componentName);
   if (DOCUMENTATION_CINDER_COMPONENT_SET.has(owner)) return null;
-  const stylesheet = join(cinderPackageRoot, 'src', 'components', owner, `${owner}.css`);
+  const stylesheet = join(cinderSource.componentDirectory(owner), `${owner}.css`);
   return existsSync(stylesheet) ? `/components/${owner}/${owner}.css` : null;
 }
 
@@ -271,22 +354,32 @@ function extractedPackageComponentDependenciesFromSource(
   }
 }
 
+/** The path inside whichever root holds `path`, or `undefined` when none does. */
+function pathWithinAnyRoot(roots: readonly string[], path: string): string | undefined {
+  for (const root of roots) {
+    const within = relative(resolve(root), path);
+    if (within !== '..' && !within.startsWith(`..${sep}`) && !isAbsolute(within)) return within;
+  }
+  return undefined;
+}
+
+/**
+ * Collect the Cinder components a component's implementation reaches through relative imports.
+ * `componentRoots` are the roots a relative import may stay inside, and `recordsComponents` says
+ * those are Cinder's, so each file reached names a component the page needs.
+ */
 function implementationDependencies(
-  componentsRoot: string,
+  componentRoots: readonly string[],
+  recordsComponents: boolean,
   implementationPath: string,
   dependencies: Set<string>,
   visitedPaths = new Set<string>(),
 ): void {
   const resolvedPath = resolve(implementationPath);
-  const resolvedComponentsRoot = resolve(componentsRoot);
-  const pathWithinComponentsRoot = relative(resolvedComponentsRoot, resolvedPath);
-  const isOutsideComponentsRoot =
-    pathWithinComponentsRoot === '..' ||
-    pathWithinComponentsRoot.startsWith(`..${sep}`) ||
-    isAbsolute(pathWithinComponentsRoot);
-  if (isOutsideComponentsRoot || visitedPaths.has(resolvedPath)) return;
+  const pathWithinComponentsRoot = pathWithinAnyRoot(componentRoots, resolvedPath);
+  if (pathWithinComponentsRoot === undefined || visitedPaths.has(resolvedPath)) return;
   visitedPaths.add(resolvedPath);
-  if (resolvedComponentsRoot === resolve(cinderPackageRoot, 'src', 'components')) {
+  if (recordsComponents) {
     const componentName = pathWithinComponentsRoot.split(sep)[0];
     if (componentName !== undefined && componentName !== '') dependencies.add(componentName);
   }
@@ -296,7 +389,8 @@ function implementationDependencies(
   cinderComponentDependenciesFromSource(source, dependencies);
   for (const match of source.matchAll(RELATIVE_IMPLEMENTATION_IMPORT)) {
     implementationDependencies(
-      resolvedComponentsRoot,
+      componentRoots,
+      recordsComponents,
       resolve(dirname(resolvedPath), match[1]!),
       dependencies,
       visitedPaths,
@@ -391,7 +485,7 @@ export function documentationComponentStylesheetUrl(
   componentName: string,
 ): string | null {
   if (componentSource.id === CINDER_COMPONENT_SOURCE.id) {
-    return cinderComponentStylesheetUrl(componentName);
+    return cinderComponentStylesheetUrl(componentSource, componentName);
   }
   return componentSource.componentStylesheetUrl(componentName);
 }
@@ -419,12 +513,17 @@ export function documentationExampleStylesheetUrls(
     );
   }
 
-  if (componentSource.id === CINDER_COMPONENT_SOURCE.id) {
+  const isCinder = componentSource.id === CINDER_COMPONENT_SOURCE.id;
+  // A Cinder page resolves through the source it was given, so a source built over another core
+  // (a test's) finds its own components; every other package's page reads the shared Cinder one.
+  const cinderSource = isCinder ? componentSource : CINDER_COMPONENT_SOURCE;
+  if (isCinder) {
     cinderDependencyNames.add(componentName);
   }
   implementationDependencies(
-    componentSource.componentsRoot,
-    join(componentSource.componentsRoot, componentName, `${componentName}.svelte`),
+    componentSource.componentRoots(),
+    isCinder,
+    join(componentSource.componentDirectory(componentName), `${componentName}.svelte`),
     cinderDependencyNames,
   );
 
@@ -433,10 +532,12 @@ export function documentationExampleStylesheetUrls(
   // of stopping at the example's direct import (for example, ConfirmDialog →
   // Modal on Card's danger-zone examples).
   const visitedImplementationPaths = new Set<string>();
+  const cinderRoots = cinderSource.componentRoots();
   for (const dependencyName of cinderDependencyNames) {
     implementationDependencies(
-      CINDER_COMPONENT_SOURCE.componentsRoot,
-      join(CINDER_COMPONENT_SOURCE.componentsRoot, dependencyName, `${dependencyName}.svelte`),
+      cinderRoots,
+      true,
+      join(cinderSource.componentDirectory(dependencyName), `${dependencyName}.svelte`),
       cinderDependencyNames,
       visitedImplementationPaths,
     );
@@ -444,7 +545,7 @@ export function documentationExampleStylesheetUrls(
 
   const cinderStylesheetUrls = [...cinderDependencyNames]
     .toSorted()
-    .map(cinderComponentStylesheetUrl)
+    .map((name) => cinderComponentStylesheetUrl(cinderSource, name))
     .filter((stylesheetUrl): stylesheetUrl is string => stylesheetUrl !== null);
   const packageStylesheetUrls =
     componentSource.id === CINDER_COMPONENT_SOURCE.id
@@ -484,7 +585,7 @@ export const CHAT_COMPONENT_SOURCE: ComponentSource = {
   packageRoot: chatPackageRoot,
   componentsRoot: join(chatPackageRoot, 'src', 'lib', 'components'),
   manifestPath: join(chatPackageRoot, '.metadata', 'components.json'),
-  repositoryComponentsRoot: 'packages/chat/src/lib/components',
+  ...ownRootLocations(chatPackageRoot, join(chatPackageRoot, 'src', 'lib', 'components')),
   componentNames: CHAT_COMPONENT_NAMES,
   importPath(componentName) {
     if (!CHAT_COMPONENT_NAME_SET.has(componentName)) {
@@ -521,7 +622,7 @@ export const EDITOR_COMPONENT_SOURCE: ComponentSource = {
   packageRoot: editorPackageRoot,
   componentsRoot: editorComponentsRoot,
   manifestPath: join(editorPackageRoot, '.metadata', 'components.json'),
-  repositoryComponentsRoot: 'packages/editor/src/lib/components',
+  ...ownRootLocations(editorPackageRoot, editorComponentsRoot),
   componentNames: EDITOR_COMPONENT_NAMES,
   importPath(componentName) {
     if (!EDITOR_COMPONENT_NAME_SET.has(componentName)) {
