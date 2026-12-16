@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const componentsRoot = resolve(import.meta.dir, '../../components');
+import { cinderSource } from '../cinder-source.test-support.ts';
+
+const componentsRoot = cinderSource('components');
 
 describe('shared label/value hierarchy', () => {
   test('defines every axis of the shared hierarchy', () => {

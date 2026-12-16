@@ -21,7 +21,7 @@
 </script>
 
 <script lang="ts">
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   // The component, not its barrel: the barrel evaluates slider.css, which would move Slider's rules
   // ahead of their recorded place in the root's CSS order. image-compare.css imports them instead.
   import Slider from '../slider/slider.svelte';

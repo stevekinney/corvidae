@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const componentsRoot = resolve(import.meta.dir, '../../components');
+import { cinderSource } from '../cinder-source.test-support.ts';
+
+const componentsRoot = cinderSource('components');
 
 describe('shared row-item boundary', () => {
   test('suppresses a divider on both sides of a hovered row', () => {

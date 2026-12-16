@@ -7,8 +7,8 @@
   import { Check, Funnel, Plug, Search, TriangleAlert } from '@lucide/svelte';
 
   import Button from '../button/button.svelte';
-  import { phoneViewport } from '../../_internal/phone-viewport.svelte.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { phoneViewport } from '@lostgradient/foundation/_internal/phone-viewport.svelte.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   // One centred layout wherever the state sits (owner, 2026-11-19 and 2026-12-14): there is no
   // size, alignment, border or row prop to pick, so a page, a tab and a panel all draw the same state.

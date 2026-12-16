@@ -20,16 +20,20 @@ import { join } from 'node:path';
 import { Glob } from 'bun';
 import { expect, test } from 'bun:test';
 
+import { cinderSource } from './cinder-source.test-support.ts';
 import { disabledFades } from './disabled-opacity.test-support.ts';
 
-const sourceDirectory = join(import.meta.dir, '..');
+// Cinder's stylesheets are spread over this workspace and Cinder's own `src`.
+const sourceDirectories = [join(import.meta.dir, '..'), cinderSource()];
 const STYLESHEETS = new Glob('**/*.css');
 
 test('no Cinder stylesheet fades a disabled state with opacity', () => {
   const offenders: string[] = [];
-  for (const path of STYLESHEETS.scanSync({ cwd: sourceDirectory })) {
-    for (const offender of disabledFades(readFileSync(join(sourceDirectory, path), 'utf8'))) {
-      offenders.push(`${path}  ${offender}`);
+  for (const sourceDirectory of sourceDirectories) {
+    for (const path of STYLESHEETS.scanSync({ cwd: sourceDirectory })) {
+      for (const offender of disabledFades(readFileSync(join(sourceDirectory, path), 'utf8'))) {
+        offenders.push(`${path}  ${offender}`);
+      }
     }
   }
   expect(

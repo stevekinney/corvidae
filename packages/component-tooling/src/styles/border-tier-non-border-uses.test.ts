@@ -156,6 +156,8 @@ export const REPOSITORY_ROOT = join(import.meta.dirname, '..', '..', '..', '..')
 const SCAN_ROOTS = [
   ['components/core/src/components', 'components/core/src/components'],
   ['components/core/src/styles', 'components/core/src/styles'],
+  ['components/foundation/src/components', 'components/foundation/src/components'],
+  ['components/foundation/src/styles', 'components/foundation/src/styles'],
   ['components/chat/src', 'components/chat/src'],
   ['components/editor/src', 'components/editor/src'],
   ['packages/components/src/components', 'components/core/src/components'],
@@ -409,13 +411,13 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/core/src/components/timeline/timeline.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
-  'components/core/src/styles/components/_row-item.css': [
+  'components/foundation/src/styles/components/_row-item.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
   // The page hairline (COR-2697): the structural border on the white light page, transparent in
   // dark. Every reader paints it as a border colour, on the GroupedList group, Inspector group,
   // ListDetail panel, Sidebar and Steps edges, so it inherits the border case.
-  'components/core/src/styles/foundation.css': [
+  'components/foundation/src/styles/foundation.css': [
     {
       declaration: '--_cinder-page-edge: light-dark(var(--cinder-border), transparent);',
       category: 'alias',

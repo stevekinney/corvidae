@@ -366,7 +366,7 @@ function inferControlKindFromImportedAlias(
 ): ControlKind | undefined {
   for (const declaration of sourceFile.getImportDeclarations()) {
     const moduleSpecifier = declaration.getModuleSpecifierValue();
-    if (!moduleSpecifier.startsWith('.')) continue;
+    if (!isSourceTypeModule(moduleSpecifier)) continue;
 
     for (const namedImport of declaration.getNamedImports()) {
       const importedName = namedImport.getNameNode().getText();
@@ -404,10 +404,26 @@ function inferControlKindFromRelativeTypeAlias(
   return control ?? { kind: 'unknown', rawType: typeText };
 }
 
+/**
+ * Whether the alias is read from source: a relative module, or the foundation workspace, whose
+ * modules were relative siblings of the components before they moved there. Other packages keep
+ * resolving through the compiler.
+ */
+function isSourceTypeModule(moduleSpecifier: string): boolean {
+  return moduleSpecifier.startsWith('.') || moduleSpecifier.startsWith('@lostgradient/foundation/');
+}
+
 function resolveRelativeTypeModule(
   importerPath: string,
   moduleSpecifier: string,
 ): string | undefined {
+  if (!moduleSpecifier.startsWith('.')) {
+    try {
+      return Bun.resolveSync(moduleSpecifier, dirname(importerPath));
+    } catch {
+      return undefined;
+    }
+  }
   const basePath = resolve(dirname(importerPath), moduleSpecifier);
   const candidates = moduleSpecifier.endsWith('.ts')
     ? [basePath]

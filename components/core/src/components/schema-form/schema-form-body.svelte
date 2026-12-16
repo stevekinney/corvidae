@@ -8,9 +8,9 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from 'svelte';
 
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { ownEntry } from '@lostgradient/tokens/own-entry';
-  import { normalizeDateValue } from '../../_internal/date-value.ts';
+  import { normalizeDateValue } from '@lostgradient/foundation/_internal/date-value.ts';
   import Button from '../button/button.svelte';
   import Checkbox from '../checkbox/checkbox.svelte';
   import Collapsible from '../collapsible/collapsible.svelte';

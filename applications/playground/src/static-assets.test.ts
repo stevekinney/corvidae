@@ -23,6 +23,16 @@ describe('rewritePackageComponentStyleImports', () => {
     expect(css).toBe("@import '/components/button/button.css';\n@import '/styles/tokens.css';");
   });
 
+  it('rewrites a foundation specifier to the URL of the stylesheet foundation owns', () => {
+    const css = rewritePackageComponentStyleImports(
+      "@import '@lostgradient/foundation/foundation.css' layer(cinder.foundation);\n@import '@lostgradient/foundation/components/_row-item.css';",
+      CORE_STYLESHEET,
+    );
+    expect(css).toBe(
+      "@import '/styles/foundation.css' layer(cinder.foundation);\n@import '/styles/components/_row-item.css';",
+    );
+  });
+
   it('leaves a specifier the stylesheet cannot resolve as written', () => {
     const css = "@import '@lostgradient/no-such-package/file.css';";
     expect(rewritePackageComponentStyleImports(css, CORE_STYLESHEET)).toBe(css);

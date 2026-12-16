@@ -11,11 +11,16 @@
 import { Glob } from 'bun';
 import { describe, expect, test } from 'bun:test';
 
-const source = new URL('../', import.meta.url).pathname;
+import { cinderSource } from './cinder-source.test-support.ts';
+
+// Cinder's Svelte sources are spread over this workspace and Cinder's own `src`.
+const sourceDirectories = [new URL('../', import.meta.url).pathname, cinderSource()];
 const sources = new Map<string, string>();
-for await (const path of new Glob('**/*.svelte').scan({ cwd: source, absolute: true })) {
-  const text = await Bun.file(path).text();
-  if (text.includes('cinder-_required-marker')) sources.set(path, text);
+for (const source of sourceDirectories) {
+  for await (const path of new Glob('**/*.svelte').scan({ cwd: source, absolute: true })) {
+    const text = await Bun.file(path).text();
+    if (text.includes('cinder-_required-marker')) sources.set(path, text);
+  }
 }
 
 const MARKER =

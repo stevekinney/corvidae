@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
-import { pushEscapeHandler, resetEscapeStack } from '../../_internal/overlay.ts';
+import { pushEscapeHandler, resetEscapeStack } from '@lostgradient/foundation/_internal/overlay.ts';
 
 setupHappyDom();
 

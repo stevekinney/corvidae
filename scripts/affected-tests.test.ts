@@ -220,6 +220,33 @@ describe('import graph selection', () => {
     expect(resolveSpecifier('x.ts', 'react', paths, everyWorkspace)).toBeNull();
   });
 
+  test('resolves a wildcard exports key by its longest matching prefix and its suffix', () => {
+    const delta = workspace('@scope/delta', 'packages/delta', {
+      exports: {
+        '.': './src/index.ts',
+        './components/*.svelte': './src/components/*.svelte',
+        './components/*.css': './src/styles/components/*.css',
+        './*.css': './src/styles/*.css',
+      },
+    });
+    const paths = new Set([
+      'packages/delta/package.json',
+      'packages/delta/src/components/menu.svelte',
+      'packages/delta/src/styles/components/_menu.css',
+      'packages/delta/src/styles/base.css',
+    ]);
+    const resolve = (specifier: string) =>
+      resolveSpecifier('x.ts', specifier, paths, [rootWorkspace, delta]);
+    expect(resolve('@scope/delta/components/menu.svelte')).toBe(
+      'packages/delta/src/components/menu.svelte',
+    );
+    expect(resolve('@scope/delta/components/_menu.css')).toBe(
+      'packages/delta/src/styles/components/_menu.css',
+    );
+    expect(resolve('@scope/delta/base.css')).toBe('packages/delta/src/styles/base.css');
+    expect(resolve('@scope/delta/components/missing.svelte')).toBe('packages/delta/package.json');
+  });
+
   test('resolves the workspace-root alias against the importing file workspace', () => {
     const paths = new Set(['packages/alpha/src/a.ts', 'packages/beta/src/a.ts']);
     expect(resolveSpecifier('packages/alpha/src/x.ts', '~/src/a.ts', paths, everyWorkspace)).toBe(

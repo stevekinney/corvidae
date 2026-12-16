@@ -372,16 +372,16 @@ async function planConstraints(plan: Plan): Promise<void> {
       // Name the document type in the file's existing type import from the evaluator module, or
       // in its value import when it has no type import, so the module is imported once of each.
       const typeImport =
-        /^import type \{ ([^}]*) \} from '\.\.\/\.\.\/_internal\/constraints\.ts';$/m;
+        /^import type \{ ([^}]*) \} from '@lostgradient\/foundation\/_internal\/constraints\.ts';$/m;
       const withJson = typeImport.test(withImport)
         ? withImport.replace(
             typeImport,
             (_, names: string) =>
-              `import type { ${names}, ConstraintsDocument } from '../../_internal/constraints.ts';`,
+              `import type { ${names}, ConstraintsDocument } from '@lostgradient/foundation/_internal/constraints.ts';`,
           )
         : withImport.replace(
-            "import { evaluateConstraints } from '../../_internal/constraints.ts';",
-            "import { evaluateConstraints, type ConstraintsDocument } from '../../_internal/constraints.ts';",
+            "import { evaluateConstraints } from '@lostgradient/foundation/_internal/constraints.ts';",
+            "import { evaluateConstraints, type ConstraintsDocument } from '@lostgradient/foundation/_internal/constraints.ts';",
           );
       const lastImport = [...withJson.matchAll(/^import [\s\S]*?;\n/gm)].at(-1);
       const insertAt = (lastImport?.index ?? 0) + (lastImport?.[0].length ?? 0);

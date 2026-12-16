@@ -1,0 +1,34 @@
+{
+  "issue": "COR-2084",
+  "branch": "cor-2084",
+  "checkedAt": "6f938ceaf802c4f2435996a66cc2cfee97ea6353",
+  "briefVersion": "95edeec5f58b",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "derive-families --check exit 0 and the derived table matches the tree: icons/index.test.ts is no longer listed under foundation (the stayers row now precedes the foundation icons rule, which otherwise claims it). 5 tests stay in core because they import a core component or @lostgradient/cinder: header-actions, header-actions-harness, text-direction-stylesheet-index, json-schema-csp, icons index. The other 5 stayers (anchored-overlay, anchored-overlay-prefetch, use-resize-observer, use-mutation-observer, use-intersection) and their four fixtures moved to foundation, byte-identical to base. all/index/json-highlight .css.d.ts are back beside their core stylesheets. Moved total:      276 byte-identical renames plus renames with edits."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/component-tooling/scripts/check-foundation-imports.ts and its test (3 tests: names the family directories, fixture foundation import of a family fails, tree passes); wired into foundation lint (exit 0). Test files exempt via isTestFile from derive-families.ts. Probe: injecting a @lostgradient/cinder import into a foundation file makes the guard exit non-zero."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "tmp/chef/scratch/COR-2084-81e9f542/evidence: fp-base-hash.txt equals fp-cand-hash.txt, rules and rule-multiset identical, themes-base.txt equals themes-cand.txt, exports-base.txt equals exports-cand.txt (1250 sorted export names listed in exports-cand.txt); raw-colors audits identical; platform-features usage totals identical."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "evidence/AC4-summary.txt: dev mode 245 stylesheets both sides, 0 missing, only @import URL rewrites in all.css, components.css, index.css; static export 257 of 257 stylesheets byte-identical. Accepted, expected difference (coordinator): the documented type text of two props, guidance-region and sortable-list, names the foundation module (export-accepted-difference.txt). analyze.test.ts asserts it. At 0592ba72b6 the differing screens were investigated (evidence/ci-capture-variance-summary.txt): production and development bundles, CSS and module sets identical to base; Cinder fixture differences are present on main itself (before vs before-repeat differ in 9 images including both policy-lock ones); 11 of 12 Interborough differences are wall-clock text also changing in unrelated runs; tablet-touch-drawer tint has no product cause found."
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "main.yml run and the publish=false Cinder release dry run belong to the coordinator and have not run. Local stand-in: rewriteWorkspaceSpecifiers over core, foundation and tokens src and .types throws nothing (rewrite-probe)."
+    }
+  ]
+}

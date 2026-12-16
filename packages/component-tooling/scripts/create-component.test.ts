@@ -105,10 +105,12 @@ describe('renderMeta', () => {
 });
 
 describe('renderSvelte', () => {
-  it('imports class-names two levels up for a stable component (src/components/<name>/)', () => {
+  it('imports class-names from the foundation workspace', () => {
     const source = renderSvelte(buildContext('my-widget'));
-    expect(source).toContain("import { classNames } from '../../utilities/class-names.ts';");
-    expect(source).not.toContain('../../../utilities/class-names.ts');
+    expect(source).toContain(
+      "import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';",
+    );
+    expect(source).not.toContain('../utilities/class-names.ts');
   });
 
   it('re-exports the props type from the module block', () => {

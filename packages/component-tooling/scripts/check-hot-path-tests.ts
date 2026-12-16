@@ -8,9 +8,9 @@
  * they still gate merges. This check keeps a new walking test from landing in the fast
  * lane.
  *
- * Scope: every `components/core/{src,scripts}/**\/*.test.ts` that is not a
+ * Scope: every `components/{core,foundation}/{src,scripts}/**\/*.test.ts` that is not a
  * `*.slow.test.ts` or `*.integration.test.ts`, plus every module those files import by a
- * relative path, followed transitively and staying inside `components/core/`. A helper
+ * relative path, followed transitively and staying inside its own workspace. A helper
  * that walks the tree makes every fast test that imports it a walking test.
  *
  * The rule is structural, not a duration budget, so the check cannot itself be
@@ -29,6 +29,8 @@ import ts from 'typescript';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const defaultCinderRoot = resolve(scriptDirectory, '../../../components/core');
+/** The foundation workspace's fast-lane tests are held to the same rule (COR-2084). */
+const foundationRoot = resolve(scriptDirectory, '../../../components/foundation');
 
 const BANNED_IDENTIFIERS = new Set(['readdirSync', 'readdir', 'globSync']);
 const BANNED_MODULES = new Set(['fast-glob', 'glob', 'node:glob']);
@@ -229,7 +231,15 @@ export async function findHotPathViolations(
 }
 
 async function main(): Promise<void> {
-  const violations = await findHotPathViolations();
+  const foundationViolations = await findHotPathViolations(foundationRoot);
+  const violations = [
+    ...(await findHotPathViolations()),
+    ...foundationViolations.map((violation) => ({
+      ...violation,
+      filePath: `../foundation/${violation.filePath}`,
+      reachedFrom: violation.reachedFrom.map((owner) => `../foundation/${owner}`),
+    })),
+  ];
   if (violations.length === 0) {
     process.stdout.write(
       'check-hot-path-tests — OK (no fast-lane test walks a directory, directly or through a helper).\n',

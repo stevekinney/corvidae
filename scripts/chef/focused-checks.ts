@@ -527,6 +527,8 @@ export const FIXTURE_SPEC_LIMIT = 8;
 export const FIXTURE_SWEEP_SPEC = 'components-sweep.playwright.ts';
 
 const cinderSource = 'components/core/src/';
+/** The shared source Cinder's components render with, which moved out of `components/core` (COR-2084). */
+const foundationSource = 'components/foundation/src/';
 const cinderComponent = /^components\/core\/src\/components\/([^/]+)\//;
 const editorComponent = /^components\/editor\/src\/lib\/components\/([^/]+)\//;
 
@@ -547,7 +549,7 @@ export function fixtureSpecAdvice(
     const cinderName = cinderComponent.exec(path)?.[1];
     const editorName = editorComponent.exec(path)?.[1];
     if (cinderName !== undefined) cinder.add(cinderName);
-    else if (path.startsWith(cinderSource)) shared = true;
+    else if (path.startsWith(cinderSource) || path.startsWith(foundationSource)) shared = true;
     else if (editorName !== undefined) others.add(editorName);
     else if (path.startsWith('components/editor/src/')) others.add('editor');
     else if (path.startsWith('components/chat/src/')) others.add('chat');

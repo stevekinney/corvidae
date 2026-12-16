@@ -13,7 +13,10 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'svelte/compiler';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const sourceRoot = resolve(scriptDirectory, '../../../components/core/src');
+/** Cinder's source and the foundation workspace's, which owns `_internal` and the shared components (COR-2084). */
+const sourceRoots = ['core', 'foundation'].map((workspace) =>
+  resolve(scriptDirectory, '../../../components', workspace, 'src'),
+);
 
 type SvelteNode = {
   type?: string;
@@ -187,20 +190,21 @@ async function scan(): Promise<Array<StaticStyleAttributeViolation & { filePath:
   const violations: Array<StaticStyleAttributeViolation & { filePath: string }> = [];
   const glob = new Glob('**/*.svelte');
 
-  for await (const relativePath of glob.scan({ cwd: sourceRoot })) {
-    // A documentation example is not component source: it ships in no package and the
-    // playground's own policy governs it.
-    if (relativePath.endsWith('.example.svelte')) continue;
-    const absolutePath = resolve(sourceRoot, relativePath);
-    const source = await Bun.file(absolutePath).text();
+  for (const sourceRoot of sourceRoots)
+    for await (const relativePath of glob.scan({ cwd: sourceRoot })) {
+      // A documentation example is not component source: it ships in no package and the
+      // playground's own policy governs it.
+      if (relativePath.endsWith('.example.svelte')) continue;
+      const absolutePath = resolve(sourceRoot, relativePath);
+      const source = await Bun.file(absolutePath).text();
 
-    for (const violation of findStaticStyleAttributes(source)) {
-      violations.push({
-        filePath: relative(resolve(sourceRoot, '..', '..', '..'), absolutePath),
-        ...violation,
-      });
+      for (const violation of findStaticStyleAttributes(source)) {
+        violations.push({
+          filePath: relative(resolve(sourceRoot, '..', '..', '..'), absolutePath),
+          ...violation,
+        });
+      }
     }
-  }
 
   return violations;
 }

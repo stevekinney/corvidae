@@ -38,7 +38,7 @@ Strategy A needs no per-component `@media (forced-colors: active)` override: a s
 
 **Representative call site:**
 
-- `src/styles/foundation.css` — bare `:focus-visible` selector (global default). This is the only place Strategy A is sanctioned going forward.
+- `components/foundation/src/styles/foundation.css` — bare `:focus-visible` selector (global default). This is the only place Strategy A is sanctioned going forward.
 
 ## Script focus targets
 

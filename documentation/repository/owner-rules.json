@@ -12,6 +12,7 @@
       },
       "scans": [
         "components/core",
+        "components/foundation",
         "components/chat",
         "components/editor/src/lib/components/*/examples",
         "applications/playground",
@@ -76,7 +77,7 @@
         "test": "scripts/check-group-label-fill.test.ts",
         "allowlist": "scripts/group-label-fill-allowlist.json"
       },
-      "scans": ["components/core/src"]
+      "scans": ["components/core/src", "components/foundation/src"]
     },
     {
       "id": "spacing-from-the-scale",
@@ -88,7 +89,12 @@
         "test": "scripts/check-spacing-tokens.test.ts",
         "allowlist": "scripts/spacing-tokens-allowlist.json"
       },
-      "scans": ["components/core/src", "components/chat/src", "applications/interborough/src"]
+      "scans": [
+        "components/core/src",
+        "components/foundation/src",
+        "components/chat/src",
+        "applications/interborough/src"
+      ]
     },
     {
       "id": "cinder-term-value-lists",

@@ -81,6 +81,8 @@ import { fileURLToPath } from 'node:url';
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
 const componentsSource = join(componentsRoot, 'src');
+/** The foundation workspace's source: the shared partials and `_internal` components moved there (COR-2084). */
+const foundationSource = join(resolve(componentsRoot, '..', 'foundation'), 'src');
 /** Exported so the workspace-wide gate test can read the same registry the CLI does. */
 export const tokenRegistryPath = join(
   resolve(scriptDirectory, '../../../components/tokens'),
@@ -474,21 +476,23 @@ export type ScanRoot = {
  * identity — is unaffected by this function existing.
  */
 export function defaultScanRoots(sourceRoot?: string): ScanRoot[] {
-  const cinderSource = sourceRoot ?? componentsSource;
-  const roots: ScanRoot[] = [
-    {
+  // Foundation's modules report under the same `src/...` prefixes Cinder's did before they moved,
+  // so a baseline entry keeps its identity.
+  const roots: ScanRoot[] = [];
+  for (const cinderSource of sourceRoot ? [sourceRoot] : [componentsSource, foundationSource]) {
+    roots.push({
       dir: join(cinderSource, 'components'),
       reportPrefix: 'src/components',
       componentsPrefix: 'src/components',
-    },
-  ];
-  const sharedStylesRoot = join(cinderSource, 'styles', 'components');
-  if (existsSync(sharedStylesRoot)) {
-    roots.push({
-      dir: sharedStylesRoot,
-      reportPrefix: 'src/styles/components',
-      componentsPrefix: null,
     });
+    const sharedStylesRoot = join(cinderSource, 'styles', 'components');
+    if (existsSync(sharedStylesRoot)) {
+      roots.push({
+        dir: sharedStylesRoot,
+        reportPrefix: 'src/styles/components',
+        componentsPrefix: null,
+      });
+    }
   }
   if (sourceRoot) return roots;
   return [...roots, ...workspaceScanRoots(resolve(componentsRoot, '..', '..'))];
@@ -529,7 +533,8 @@ export function workspaceScanRoots(repositoryRoot: string): ScanRoot[] {
     const components = COMPONENT_DIRECTORIES.find((directory) =>
       existsSync(join(repositoryRoot, workspace, directory)),
     );
-    if (name !== 'core' && components !== undefined) {
+    // Cinder's own two roots, foundation's included, are `defaultScanRoots`'.
+    if (name !== 'core' && name !== 'foundation' && components !== undefined) {
       roots.push({
         dir: join(repositoryRoot, workspace, components),
         reportPrefix: `${name}/${components}`,

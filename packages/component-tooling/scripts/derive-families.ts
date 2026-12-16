@@ -125,7 +125,8 @@ export function isTestFile(path: string): boolean {
   return TEST_FILE.test(path);
 }
 
-function importSpecifiers(content: string): string[] {
+/** Every module specifier a source file imports, exports from, or `@import`s. */
+export function importSpecifiers(content: string): string[] {
   return [...content.matchAll(SPECIFIER)].map((match) => match[2] ?? '');
 }
 
