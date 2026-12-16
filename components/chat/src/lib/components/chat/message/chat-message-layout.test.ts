@@ -19,6 +19,8 @@ describe('chat message layout', () => {
     )?.[0];
     // The prose inside is capped at its own measure, so a cap-wide card left a dead strip.
     expect(rule).toContain('inline-size: fit-content');
-    expect(rule).toContain('max-inline-size: min(100%, var(--cinder-chat-message-max-width');
+    expect(rule).toMatch(/max-inline-size: min\(\s*100%,\s*var\(--cinder-chat-message-max-width/);
+    // The prose measure caps the card itself, so no strip is left inside it.
+    expect(rule).toContain('var(--cinder-content-width-prose, 65ch)');
   });
 });
