@@ -63,6 +63,11 @@
       : { amount: price, unit: '' };
   });
 
+  // The recommended tier's action is the strongest on the card, unless this is the visitor's own
+  // plan: a "Current plan" action has nothing left to push, and the Selected flag, the accent
+  // border and the tint already carry the state, so it never shouts like "Choose Pro".
+  const ctaVariant = $derived(featured && !selected ? 'primary' : 'secondary');
+
   /**
    * Compose `rel` for the CTA anchor (mirrors grid-list-item.svelte).
    * When target matches "_blank" (case-insensitive), merge "noopener" and
@@ -135,7 +140,7 @@
     {#if href !== undefined}
       <Button
         label={callToActionLabel}
-        variant={selected || featured ? 'primary' : 'secondary'}
+        variant={ctaVariant}
         fullWidth
         {href}
         {target}
@@ -143,12 +148,7 @@
         onclick={onPlanSelect}
       />
     {:else}
-      <Button
-        label={callToActionLabel}
-        variant={selected || featured ? 'primary' : 'secondary'}
-        fullWidth
-        onclick={onPlanSelect}
-      />
+      <Button label={callToActionLabel} variant={ctaVariant} fullWidth onclick={onPlanSelect} />
     {/if}
   </div>
 </div>

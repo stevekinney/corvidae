@@ -11,9 +11,9 @@
 <div style="max-inline-size: 22rem;">
   <PricingCard
     name="Growth"
-    price="$29/mo"
+    price="$29/month"
     features={['Unlimited projects', '50 GB storage', 'Email & chat support', 'Advanced analytics']}
-    caveat="Billed annually. Monthly billing available at $35/mo."
+    caveat="Billed annually. Monthly billing available at $35/month."
     callToActionLabel="Start free trial"
     onPlanSelect={() => {}}
   />

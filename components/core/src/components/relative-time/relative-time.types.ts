@@ -29,6 +29,14 @@ export type RelativeTimeProps = Omit<HTMLTimeAttributes, 'class' | 'datetime'> &
    * @default false
    */
   seconds?: boolean;
+  /**
+   * Set when the label sits in the middle of a sentence ("Last deployed yesterday, 7:12 AM"): a
+   * leading "Today", "Yesterday" or "Tomorrow" is then written in lower case, so it does not start
+   * a capital letter after the words before it. Leave it off for a label that stands on its own,
+   * such as a table cell or a heading.
+   * @default false
+   */
+  inSentence?: boolean;
   /** Recalculate the label on an interval. Set false to disable ticking. */
   tick?: boolean;
   children?: Snippet;

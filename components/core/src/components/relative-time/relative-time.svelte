@@ -77,6 +77,7 @@
     format = 'relative',
     dayWords,
     seconds = false,
+    inSentence = false,
     tick = true,
     class: customClassName,
     children,
@@ -96,13 +97,18 @@
   const label = $derived.by(() => {
     if (!validTimestamp) return 'Invalid date';
     const options = { locale: resolvedLocale, timeZone, now };
-    return format === 'absolute'
-      ? formatDateTime(timestamp, { ...options, dayWords: dayWords ?? 'today' })
-      : formatRelativeTime(timestamp, {
-          ...options,
-          ...(dayWords === undefined ? {} : { dayWords }),
-          seconds,
-        });
+    const text =
+      format === 'absolute'
+        ? formatDateTime(timestamp, { ...options, dayWords: dayWords ?? 'today' })
+        : formatRelativeTime(timestamp, {
+            ...options,
+            ...(dayWords === undefined ? {} : { dayWords }),
+            seconds,
+          });
+    // Mid-sentence, a day word is not a sentence start: "Last deployed yesterday, 7:12 AM".
+    return inSentence
+      ? text.replace(/^(Today|Yesterday|Tomorrow)\b/, (word) => word.toLowerCase())
+      : text;
   });
   // The other reading of the same moment, so the tooltip adds what the visible label leaves out.
   const tooltip = $derived.by(() => {

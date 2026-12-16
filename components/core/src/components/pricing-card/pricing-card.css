@@ -206,6 +206,15 @@
     border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
+  /* A long call-to-action label wraps inside the button, whose label is nowrap by default, instead
+     of running outside the pill. */
+  .cinder-pricing-card__footer .cinder-button {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
   /* ----------------------------------------
  * Responsive
  * ---------------------------------------- */

@@ -36,7 +36,7 @@
       name: 'Enterprise',
       description: 'For organisations with security needs.',
       monthly: 149,
-      annual: 129,
+      annual: 119,
       features: ['SSO and SCIM', 'Audit logs', 'Dedicated support', 'Unlimited storage'],
       callToActionLabel: 'Talk to sales',
       featured: false,
@@ -71,7 +71,9 @@
         <PricingCard
           name={plan.name}
           description={plan.description}
-          price={`$${billing === 'annual' ? plan.annual : plan.monthly}`}
+          price={plan.monthly === 0
+            ? 'Free'
+            : `$${billing === 'annual' ? plan.annual : plan.monthly}`}
           period={plan.monthly === 0 ? '' : '/month'}
           features={plan.features}
           callToActionLabel={plan.callToActionLabel}

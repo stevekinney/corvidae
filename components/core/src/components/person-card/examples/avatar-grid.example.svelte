@@ -27,7 +27,7 @@
   description="A small group that cares a great deal about the details."
 >
   <ul
-    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--cinder-space-10) var(--cinder-space-6); margin: 0; padding: 0; list-style: none;"
+    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(max(10rem, 22%), 1fr)); gap: var(--cinder-space-10) var(--cinder-space-6); margin: 0; padding: 0; list-style: none;"
   >
     {#each people as person (person.id)}
       <li>
