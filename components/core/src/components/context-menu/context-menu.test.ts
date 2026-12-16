@@ -705,3 +705,17 @@ describe('ContextMenu', () => {
     });
   });
 });
+
+describe('ContextMenu offset', () => {
+  test('keeps 4px from the point it opened at, so it never sits flush against the region', async () => {
+    const { container } = render(ContextMenuHarness);
+    const region = requiredInstance(container.querySelector('.context-menu-region'), HTMLElement);
+
+    await fireEvent.contextMenu(region, { clientX: 24, clientY: 36 });
+
+    await waitFor(() => {
+      expect(queryMenu()).not.toBeNull();
+    });
+    expect(offsetSpy).toHaveBeenCalledWith(4);
+  });
+});
