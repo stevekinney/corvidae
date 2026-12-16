@@ -7,7 +7,7 @@
 <script lang="ts">
   import { Markdown } from '@lostgradient/cinder';
 
-  const content = `See [the docs](https://example.com) and ![a chart](https://example.com/chart.png).`;
+  const content = `The next line contains a link and an image. Both are removed on purpose, so only their text remains:\n\nSee [the docs](https://example.com) and ![a chart](https://example.com/chart.png).`;
 </script>
 
 <Markdown {content} images={false} links={false} />
