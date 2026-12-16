@@ -64,6 +64,14 @@
     cursor: not-allowed;
   }
 
+  /* A chip keeps its own fill and text colour inside a disabled field, so it would read as the one
+     live thing on the page: repaint it flat, on the field's own fill, in the disabled text colour. */
+  .cinder-tag-input[data-disabled] .cinder-tag-input__chip {
+    background: transparent;
+    border-color: var(--cinder-control-border-disabled);
+    color: var(--cinder-text-disabled);
+  }
+
   /* COR-1498: the tight ring sits directly on the control edge, so a visible
      border inside it would read as one heavier 3px shape (the COR-1072
      problem). Keep the border transparent while focused, in every state,

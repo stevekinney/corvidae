@@ -254,13 +254,19 @@
         "colorSpace": "oklch",
         "components": [0.3, 0.015, 265]
       }
+    },
+    "track": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.38, 0.03, 265]
+      }
     }
   },
   "control": {
     "background": {
       "disabled": {
         "$type": "color",
-        "$value": "{fill.disabled}"
+        "$value": "{surface.inset}"
       }
     },
     "border": {
@@ -703,6 +709,12 @@
     "border": {
       "$type": "color",
       "$value": "{border.control}"
+    }
+  },
+  "theme-switch": {
+    "$type": "color",
+    "system-thumb": {
+      "$value": "{fill.track}"
     }
   },
   "toggle": {

@@ -2015,6 +2015,23 @@
         }
       }
     },
+    "system-thumb": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [1, 0, 255]
+      },
+      "$description": "The thumb behind the selected icon when System is selected, on the neutral inset track. Light arm: the raised surface (white). Dark arm: `fill.track`, because the raised surface sits only 1.06:1 from the inset track there and the selected segment did not read as lifted.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-theme-switch-system-thumb",
+          "public": true,
+          "category": "color",
+          "component": "theme-switch",
+          "cssRecipe": "light-dark(var(--cinder-surface-raised), var(--cinder-fill-track))"
+        }
+      }
+    },
     "thumb-shadow-color": {
       "$value": {
         "colorSpace": "oklch",

@@ -55,7 +55,7 @@
   .cinder-ring-chart__track {
     fill: none;
     /* The track a circular Progress draws under its value. */
-    stroke: var(--cinder-surface-inset);
+    stroke: var(--cinder-fill-track);
   }
 
   .cinder-ring-chart__ring {

@@ -69,8 +69,10 @@
     border-inline-start: 0;
   }
 
+  /* A day of the neighbouring month recedes. In dark the inset sits 1.06:1 from the raised cell and
+     read as the same fill, so it steps down to the canvas there (1.19:1). */
   .cinder-event-calendar__cell[data-outside] {
-    background: var(--cinder-surface-inset);
+    background: light-dark(var(--cinder-surface-inset), var(--cinder-surface-canvas));
   }
 
   .cinder-event-calendar__cell[data-outside] .cinder-event-calendar__day {

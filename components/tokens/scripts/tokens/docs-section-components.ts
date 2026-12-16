@@ -270,6 +270,7 @@ export const COMPONENT_DOC_SECTIONS: readonly DocSection[] = ([] = [
     slug: 'theme-switch',
     headings: ['## Component tokens', '### Theme Switch'],
     cssProperties: [
+      '--cinder-theme-switch-system-thumb',
       '--cinder-theme-switch-sky-track',
       '--cinder-theme-switch-sky-border',
       '--cinder-theme-switch-sky-icon',

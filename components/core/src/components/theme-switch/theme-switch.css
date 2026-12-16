@@ -25,7 +25,9 @@
     --_cinder-theme-switch-icon: var(--cinder-text-muted);
     --_cinder-theme-switch-icon-hover: var(--cinder-text-default);
     --_cinder-theme-switch-icon-selected: var(--cinder-text-default);
-    --_cinder-theme-switch-thumb: var(--cinder-surface-raised);
+    /* The raised surface in light and a lifted fill in dark, where the raised surface sits only
+       1.06:1 from the inset track and the selected segment did not read as lifted. */
+    --_cinder-theme-switch-thumb: var(--cinder-theme-switch-system-thumb);
 
     position: relative;
     display: inline-grid;

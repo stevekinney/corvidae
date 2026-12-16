@@ -241,6 +241,18 @@ describe('ThemeSwitch — quiet sky and night track', () => {
     expect(tokenValue('--cinder-theme-switch-thumb-shadow-color')).toBe('oklch(0% 0 0 / 0.25)');
   });
 
+  test('the System thumb is white in light and lifts to the track fill in dark', () => {
+    expect(themeSwitchCss).toContain(
+      '--_cinder-theme-switch-thumb: var(--cinder-theme-switch-system-thumb);',
+    );
+    const arms = [
+      ...tokensBaseCss.matchAll(/^\s*--cinder-theme-switch-system-thumb:\s*([^;]+);/gm),
+    ].map((match) => match[1]);
+    // The `:root` default arm, then the dark and light theme blocks.
+    expect(arms.join('\n')).toContain('var(--cinder-fill-track)');
+    expect(arms.join('\n')).toContain('var(--cinder-surface-raised)');
+  });
+
   test('each position is 34px by 26px with a 15px icon, in a 32px track', () => {
     expect(themeSwitchCss).toContain('--_cinder-theme-switch-segment-inline: 2.125rem;');
     expect(themeSwitchCss).toContain('--_cinder-theme-switch-segment-block: 1.625rem;');

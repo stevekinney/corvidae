@@ -92,7 +92,7 @@ describe('AttemptsIndicator', () => {
       '--_cinder-attempts-indicator-fill: var(--cinder-border-contrast)',
     );
     expect(stylesheet).toContain("[data-cinder-tone='accent']");
-    expect(stylesheet).toMatch(/__segment \{[^}]*background: var\(--cinder-border-faint\);/);
+    expect(stylesheet).toMatch(/__segment \{[^}]*background: var\(--cinder-fill-track\);/);
     expect(stylesheet).not.toMatch(/__segment \{[^}]*--cinder-surface-inset/);
     expect(stylesheet).toContain('forced-colors: active');
     expect(stylesheet).toContain('Highlight');

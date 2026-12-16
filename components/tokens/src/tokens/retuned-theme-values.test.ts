@@ -269,9 +269,12 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
 
   // L#3 (light sweep): the disabled field fill aliased `fill.disabled` (86%) in light, darker than
   // the white enabled control beside it. It is now the inset, the fill a disabled Button uses.
-  test('the disabled control fill is the inset in light and fill.disabled in dark', () => {
+  // In dark the fill was `fill.disabled` (30%), lighter than the 23.5% raised field beside it, so a
+  // disabled field read as raised and active. It is the inset (21%) there too, which steps below it.
+  test('the disabled control fill is the inset in both arms, below the raised field in dark', () => {
     expectColor('light', ['--cinder-control-background-disabled', [0.955, 0.002, 265]]);
-    expectColor('dark', ['--cinder-control-background-disabled', [0.3, 0.015, 265]]);
+    expectColor('dark', ['--cinder-control-background-disabled', [0.21, 0.026, 265]]);
+    expectColor('dark', ['--cinder-surface-raised', [0.235, 0.028, 265]]);
   });
 
   // Dark disabled controls were grey on grey: text 64% (4.0:1 on the fill) and a 12% edge (1.1 to

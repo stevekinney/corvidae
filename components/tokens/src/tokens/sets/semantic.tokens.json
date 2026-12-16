@@ -437,13 +437,13 @@
       "disabled": {
         "$type": "color",
         "$value": "{surface.inset}",
-        "$description": "Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: `surface.inset`, the fill a disabled Button already uses, so the app has one disabled look and a disabled field is quieter than the white enabled one beside it (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: `fill.disabled`, which already recedes there. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly.",
+        "$description": "Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: `surface.inset`, the fill a disabled Button already uses, so the app has one disabled look and a disabled field is quieter than the white enabled one beside it (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: `surface.inset` too (it was `fill.disabled`, 30% lightness, which sat lighter than the 23.5% raised field beside it, so a disabled field in dark read as raised and active); the inset steps below the raised field, so a disabled field recedes in both themes. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-control-background-disabled",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark(var(--cinder-surface-inset), var(--cinder-fill-disabled))"
+            "cssRecipe": "var(--cinder-surface-inset)"
           }
         }
       }
@@ -633,6 +633,25 @@
           "palette": {
             "family": "neutral",
             "role": "fill-disabled"
+          }
+        }
+      }
+    },
+    "track": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.82, 0.006, 255]
+      },
+      "$description": "The unfilled channel of a bar the eye reads as a share of a whole: Progress, Meter, a ring chart's track, an AttemptsIndicator's empty segments and an audio seek. It sits about 1.75:1 from the white page in light and about 1.9:1 from the dark surface (38% lightness; 1.7 to 2.0:1 against every dark surface), so the remaining range is visible at 0% instead of reading as a surface (`surface.inset` was 1.14:1 in light and 1.05:1 in dark). A bar's fill carries the value, so its channel needs to be seen, not to reach 3:1. A control whose rail is itself the boundary (a Slider) uses `border.control`, which clears 3:1.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-fill-track",
+          "public": true,
+          "category": "color",
+          "cssRecipe": "light-dark(oklch(82% 0.006 255), oklch(38% 0.03 265))",
+          "palette": {
+            "family": "neutral",
+            "role": "fill-track"
           }
         }
       }

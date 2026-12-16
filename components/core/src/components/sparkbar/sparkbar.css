@@ -36,7 +36,7 @@
     overflow: hidden;
     inline-size: 100%;
     border-radius: var(--cinder-radius-full);
-    background: var(--_cinder-sparkbar-track-background, var(--cinder-surface-inset));
+    background: var(--_cinder-sparkbar-track-background, var(--cinder-fill-track));
     isolation: isolate;
   }
 

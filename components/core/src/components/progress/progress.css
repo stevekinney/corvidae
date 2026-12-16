@@ -22,7 +22,7 @@
 
   .cinder-progress--bar .cinder-progress__track {
     width: 100%;
-    background: var(--cinder-surface-inset);
+    background: var(--cinder-fill-track);
     border-radius: var(--cinder-radius-full);
     overflow: hidden;
   }
@@ -133,7 +133,7 @@
   }
 
   .cinder-progress--ring .cinder-progress__track {
-    stroke: var(--cinder-surface-inset);
+    stroke: var(--cinder-fill-track);
   }
 
   .cinder-progress--ring .cinder-progress__fill {

@@ -1,0 +1,76 @@
+/**
+ * The unfilled channel of a bar (Progress, Meter, a ring chart, an AttemptsIndicator, a Sparkbar)
+ * is `--cinder-fill-track`. It used to be `surface.inset`, which sat 1.14:1 from the white page and
+ * 1.05:1 from the dark surface, so at 0% the bar had no visible extent. The track is a share of a
+ * whole, not a boundary, so it is held to "clearly visible" rather than 3:1; a rail that is itself
+ * the control's boundary (a Slider) is drawn with `border.control`, which does clear 3:1.
+ */
+import { describe, expect, it } from 'bun:test';
+
+import { contrastRatio, NON_TEXT, wcagLuminance } from '../tokens/runtime/contrast/index.ts';
+import * as values from './check-token-contrast-test-values.ts';
+import { cinderSource } from './cinder-source.test-support.ts';
+
+const fillTrack = values.readOklchToken('--cinder-fill-track');
+
+// The lowest ratio the track measures on any surface in either theme is 1.66:1 (dark, on raised).
+const TRACK_FLOOR = 1.6;
+
+describe('the bar track', () => {
+  const surfaces = {
+    canvas: values.bg,
+    surface: values.surface,
+    raised: values.surfaceRaised,
+  } as const;
+
+  for (const arm of ['light', 'dark'] as const) {
+    for (const [name, ground] of Object.entries(surfaces)) {
+      it(`${arm}: fill.track is clearly visible on ${name}`, () => {
+        const ratio = contrastRatio(wcagLuminance(fillTrack[arm]), wcagLuminance(ground[arm]));
+        expect(ratio).toBeGreaterThanOrEqual(TRACK_FLOOR);
+      });
+    }
+
+    it(`${arm}: fill.track is clearly visible where surface.inset used to be the track`, () => {
+      const before = contrastRatio(
+        wcagLuminance(values.surfaceInset[arm]),
+        wcagLuminance(values.surface[arm]),
+      );
+      const after = contrastRatio(
+        wcagLuminance(fillTrack[arm]),
+        wcagLuminance(values.surface[arm]),
+      );
+      expect(before).toBeLessThan(1.2);
+      expect(after).toBeGreaterThanOrEqual(1.7);
+    });
+  }
+
+  it('a slider rail (border.control) reaches 3:1 on the page in both themes', () => {
+    for (const arm of ['light', 'dark'] as const) {
+      expect(
+        values.translucentContrastOn(values.borderControl[arm], values.surface[arm]),
+      ).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+});
+
+describe('components that draw a track read the token', () => {
+  const read = (path: string) => Bun.file(cinderSource(path)).text();
+
+  it('draws every bar and ring channel with fill.track', async () => {
+    expect(await read('components/progress/progress.css')).not.toContain('--cinder-surface-inset');
+    expect(await read('components/meter/meter.css')).not.toContain('--cinder-surface-inset');
+    expect(await read('components/ring-chart/ring-chart.css')).not.toContain(
+      '--cinder-surface-inset',
+    );
+    expect(await read('components/progress/progress.css')).toContain('var(--cinder-fill-track)');
+    expect(await read('components/ring-chart/ring-chart.css')).toContain(
+      'var(--cinder-fill-track)',
+    );
+  });
+
+  it('draws a slider rail with the control edge', async () => {
+    const slider = await read('components/slider/slider.css');
+    expect(slider).toMatch(/__track \{[^}]*background: var\(--cinder-border-control\);/);
+  });
+});

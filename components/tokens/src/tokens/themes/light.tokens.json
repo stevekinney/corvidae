@@ -255,6 +255,12 @@
         "colorSpace": "oklch",
         "components": [0.86, 0.006, 255]
       }
+    },
+    "track": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.82, 0.006, 255]
+      }
     }
   },
   "control": {
@@ -698,6 +704,12 @@
     "border": {
       "$type": "color",
       "$value": "{border.control}"
+    }
+  },
+  "theme-switch": {
+    "$type": "color",
+    "system-thumb": {
+      "$value": "{surface.raised}"
     }
   },
   "toggle": {

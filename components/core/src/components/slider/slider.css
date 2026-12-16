@@ -56,7 +56,7 @@
     position: relative;
     width: 100%;
     height: var(--_cinder-slider-track-thickness);
-    background: var(--cinder-surface-inset);
+    background: var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     touch-action: none;
     cursor: pointer;
