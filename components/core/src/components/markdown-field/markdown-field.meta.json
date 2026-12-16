@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "form",
+  "status": "beta",
+  "purpose": "Labelled Markdown text field with Write and Preview modes and a formatting toolbar for bold, italic, link and list.",
+  "tags": ["form", "field", "markdown", "rich-text"],
+  "useWhen": [
+    "Collecting long-form prose that is stored as Markdown, such as a description, a note or an instruction.",
+    "Letting a person check how their Markdown will render before they save it."
+  ],
+  "avoidWhen": [
+    { "reason": "Collecting plain multi-line text with no formatting — use textarea." },
+    { "reason": "Rich in-place editing — use `MarkdownEditor` from `@lostgradient/editor`." },
+    { "reason": "Only showing Markdown that someone already wrote — use markdown." }
+  ],
+  "related": ["textarea", "markdown", "form-field"],
+  "rationale": "Nearest alternative: Textarea has no formatting commands or preview, so a Markdown field built from it has to rebuild both."
+}
