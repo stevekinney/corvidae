@@ -377,6 +377,12 @@
     }
   }
 
+  /* A disabled bar's segment track takes the disabled control fill too, so every segment reads as
+     off and none keeps the enabled track's face beside the dimmed text. */
+  .cinder-filter-bar__segments[aria-disabled='true'] {
+    background: var(--cinder-control-background-disabled);
+  }
+
   /* A disabled chip, applied or not, loses the accent tint with its colour: the tint says "this
      filters now" and a disabled bar still shows what is applied, but not as a live control. */
   .cinder-filter-bar__chip[data-cinder-disabled] {
@@ -574,6 +580,21 @@
   .cinder-filter-bar__menu-heading > .cinder-filter-bar__chip-remove {
     flex: none;
     border-radius: var(--cinder-radius-sm);
+  }
+
+  /* A row with nothing applied has no remove button, and without one its chevron sat at the row's
+     end while an applied row's chevron stopped short of its button. The empty row reserves the
+     button's width (its icon and the padding either side), so every chevron stops at one edge. */
+  .cinder-filter-bar__menu-heading:not(:has(> .cinder-filter-bar__chip-remove))::after {
+    content: '';
+    flex: none;
+    inline-size: calc(0.875rem + 2 * var(--cinder-space-2));
+  }
+
+  @media (any-pointer: coarse) {
+    .cinder-filter-bar__menu-heading:not(:has(> .cinder-filter-bar__chip-remove))::after {
+      inline-size: var(--cinder-touch-target-min);
+    }
   }
 
   @media (any-pointer: coarse) {

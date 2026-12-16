@@ -711,7 +711,7 @@
                 type="button"
                 class="cinder-filter-bar__menu-row"
                 aria-expanded={open}
-                aria-controls={`${generatedId}-menu-${facet.key}`}
+                aria-controls={open ? `${generatedId}-menu-${facet.key}` : undefined}
                 {disabled}
                 onclick={() => toggleSection(facet.key)}
               >
@@ -765,23 +765,25 @@
       {/each}
       {#if whole && searchVisible}
         <div class="cinder-filter-bar__menu-section">
-          <button
-            type="button"
-            class="cinder-filter-bar__menu-row"
-            aria-expanded={menuSection === '__search'}
-            aria-controls={`${generatedId}-menu-search`}
-            {disabled}
-            onclick={() => toggleSection('__search')}
-          >
-            <span class="cinder-filter-bar__menu-label">Search</span>
-            {#if currentSearchQuery !== ''}
-              <span class="cinder-filter-bar__menu-value">{currentSearchQuery}</span>
-            {/if}
-            <ChevronDown
-              class="cinder-icon-xs cinder-filter-bar__menu-chevron"
-              aria-hidden="true"
-            />
-          </button>
+          <div class="cinder-filter-bar__menu-heading">
+            <button
+              type="button"
+              class="cinder-filter-bar__menu-row"
+              aria-expanded={menuSection === '__search'}
+              aria-controls={menuSection === '__search' ? `${generatedId}-menu-search` : undefined}
+              {disabled}
+              onclick={() => toggleSection('__search')}
+            >
+              <span class="cinder-filter-bar__menu-label">Search</span>
+              {#if currentSearchQuery !== ''}
+                <span class="cinder-filter-bar__menu-value">{currentSearchQuery}</span>
+              {/if}
+              <ChevronDown
+                class="cinder-icon-xs cinder-filter-bar__menu-chevron"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
           {#if menuSection === '__search'}
             <div id={`${generatedId}-menu-search`} class="cinder-filter-bar__menu-body">
               {@render searchField(`${searchId}-menu`)}

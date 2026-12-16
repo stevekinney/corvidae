@@ -72,6 +72,10 @@
     color: var(--cinder-text-muted);
     block-size: 100%;
     inline-size: 2.25rem;
+    /* The button's fill (hover, press, open) stops at the field's rounded inline end instead of
+       painting a square corner over its border. */
+    border-start-end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
+    border-end-end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));
     cursor: pointer;
   }
 
