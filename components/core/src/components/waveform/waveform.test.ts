@@ -181,7 +181,7 @@ describe('Waveform', () => {
       data: sineData,
     });
 
-    expect(container.querySelector('table.cinder-sr-only')).not.toBeNull();
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
     // A visually hidden table has no scroll box, so there is no zero-size tab stop.
     expect(container.querySelector('[tabindex="0"]')).toBeNull();
   });
