@@ -1,0 +1,47 @@
+<script lang="ts" module>
+  export const title = 'Selectable items';
+  export const description =
+    'Select photos individually, or hold Shift to select a range. The action bar shows the selected count and can select or clear every item.';
+</script>
+
+<script lang="ts">
+  import { Button, DockedActionBar, GridList, createListSelection } from '@lostgradient/cinder';
+
+  const photos = [
+    { id: 'sunrise', name: 'Sunrise' },
+    { id: 'harbor', name: 'Harbor' },
+    { id: 'market', name: 'Market' },
+  ];
+  const selection = createListSelection(() => photos.map((photo) => photo.id));
+  let range = false;
+</script>
+
+<div
+  onpointerdowncapture={(event) => (range = event.shiftKey)}
+  onkeydowncapture={() => (range = false)}
+>
+  <GridList minColumnWidth="12rem" aria-label="Photos">
+    {#each photos as photo (photo.id)}
+      <GridList.Item
+        selectable
+        selected={selection.selected.has(photo.id)}
+        onSelectedChangeRequest={() => {
+          selection.toggle(photo.id, { range });
+          range = false;
+          return selection.selected.has(photo.id);
+        }}
+      >
+        {#snippet title()}
+          <strong>{photo.name}</strong>
+        {/snippet}
+      </GridList.Item>
+    {/each}
+  </GridList>
+  <DockedActionBar label="Photo selection">
+    <output>{selection.selected.size} selected</output>
+    {#snippet actions()}
+      <Button variant="secondary" onclick={selection.selectAll}>Select all</Button>
+      <Button variant="secondary" onclick={selection.clear}>Clear</Button>
+    {/snippet}
+  </DockedActionBar>
+</div>

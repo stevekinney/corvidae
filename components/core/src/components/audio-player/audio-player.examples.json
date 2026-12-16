@@ -7,7 +7,7 @@
       "id": "basic",
       "title": "Basic audio player",
       "description": "Play, pause, and seek from the media controls. Only https, http, and blob sources load.",
-      "code": "<script lang=\"ts\">\n  import { AudioPlayer } from '@lostgradient/cinder';\n</script>\n\n<AudioPlayer src=\"https://example.com/media/briefing.mp3\" label=\"Daily briefing\" />\n"
+      "code": "<script lang=\"ts\">\n  import { AudioPlayer } from '@lostgradient/cinder';\n</script>\n\n<AudioPlayer src=\"/media/briefing.mp3\" label=\"Daily briefing\" />\n"
     },
     {
       "id": "unavailable",

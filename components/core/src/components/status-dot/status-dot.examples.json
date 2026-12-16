@@ -26,6 +26,18 @@
       "title": "Source status lines",
       "description": "A connected source reads a green dot with a muted “Connected”; a source whose sign-in expired reads an amber dot with “Needs sign-in”, the reason and the same type chip. The word, not the colour, carries the meaning.",
       "code": "<script lang=\"ts\">\n  import { Chip, StatusDot } from '@lostgradient/cinder';\n</script>\n\n<div class=\"example-preview-column\">\n  <div class=\"example-preview-row\">\n    <StatusDot word=\"Connected\" />\n    <span>Signed in as you, last tested 2 min ago</span>\n    <Chip label=\"MCP server\" />\n  </div>\n  <div class=\"example-preview-row\">\n    <StatusDot word=\"Needs sign-in\" />\n    <span>Your GitHub sign-in expired on Oct 31.</span>\n    <Chip label=\"MCP server\" />\n  </div>\n</div>\n"
+    },
+    {
+      "id": "result-sentence",
+      "title": "Result sentence",
+      "description": "A status word on a list row stays muted so the dot carries the tone. A result sentence beside a dot, such as the outcome of a connection test, takes wordTone=\"status\" so the words read in the status colour too.",
+      "code": "<script lang=\"ts\">\n  import { StatusDot } from '@lostgradient/cinder';\n</script>\n\n<div class=\"example-preview-column\">\n  <StatusDot word=\"Connected\" />\n  <StatusDot status=\"success\" label=\"Found 3 tools\" wordTone=\"status\" />\n  <StatusDot status=\"danger\" label=\"Could not reach the server\" />\n</div>\n"
+    },
+    {
+      "id": "word-table",
+      "title": "Status words",
+      "description": "Every status word in the word-to-tone table, one tone per word. A page passes the word and never picks a tone; a qualifier after a comma rides along, except that a qualified Done is always neutral.",
+      "code": "<script lang=\"ts\">\n  import { StatusDot, statusDotWordTones } from '@lostgradient/cinder';\n\n  const words = Object.keys(statusDotWordTones) as (keyof typeof statusDotWordTones)[];\n</script>\n\n<div class=\"example-preview-column\">\n  <div\n    style=\"display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--cinder-space-2) var(--cinder-space-4);\"\n  >\n    {#each words as word (word)}\n      <StatusDot {word} size=\"sm\" />\n    {/each}\n  </div>\n  <div class=\"example-preview-row\">\n    <StatusDot word=\"Running, checking the result\" size=\"sm\" />\n    <StatusDot word=\"Missed runs\" qualifier={4} size=\"sm\" />\n    <StatusDot word=\"Done, refund not issued\" size=\"sm\" />\n  </div>\n</div>\n"
     }
   ]
 }

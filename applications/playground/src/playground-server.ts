@@ -8,6 +8,7 @@
 import { type FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import { stripExampleHarness } from '@lostgradient/component-tooling/scripts/lib/strip-example-harness.ts';
 import {
   fixtureRenderMode,
   resolveFixtureFilePath,
@@ -83,7 +84,6 @@ import {
   handleStylesEntryRoute,
   handleStylesRoute,
 } from './static-assets.ts';
-import { stripExampleHarness } from './strip-example-harness.ts';
 import {
   isThemeBuilderEntryName,
   themeBuilderArtifact,

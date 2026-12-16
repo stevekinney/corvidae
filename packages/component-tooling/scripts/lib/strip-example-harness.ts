@@ -57,12 +57,17 @@ const UID_LINE = /^[^\n]*const\s+uid\s*=\s*\$props\.id\(\)\s*;?[^\n]*\n/m;
  * `<declaration> <var> = $derived(`${mountIdPrefix ?? uid}-<suffix>`);`. The
  * `<suffix>` group is the literal shown to the reader. The matcher also accepts
  * Prettier's multiline `$derived(` shape with a trailing comma after the
- * template. Bare-form (no suffix) declarations are intentionally not matched —
- * every featured example uses the suffix form so the displayed literal is
- * self-describing rather than read from a side table.
+ * template. The bare form (no suffix) is {@link DERIVED_BARE_LINE}.
  */
 const DERIVED_ID_LINE =
   /^(?:[^\S\n]*)(?:let|const)\s+(?<var>[A-Za-z_$][\w$]*)\s*=\s*\$derived\([\t ]*(?:\n[\t ]*)?`\$\{mountIdPrefix\s*\?\?\s*uid\}-(?<suffix>[^`]*)`[\t ]*,?[\t ]*(?:\n[\t ]*)?\)\s*;?[^\n]*(?:\n|$)/m;
+
+/**
+ * The bare form, `<declaration> <var> = $derived(mountIdPrefix ?? uid);`, for an example whose ids
+ * are all `"{var}-<name>"`. It shows as nothing: `"{var}-empty"` reads `"empty"`.
+ */
+const DERIVED_BARE_LINE =
+  /^(?:[^\S\n]*)(?:let|const)\s+(?<var>[A-Za-z_$][\w$]*)\s*=\s*\$derived\(\s*mountIdPrefix\s*\?\?\s*uid\s*,?\s*\)\s*;?[^\n]*(?:\n|$)/m;
 
 /** Markers that prove the harness was only partially removed — none may survive. */
 const RESIDUAL_HARNESS_MARKERS: ReadonlyArray<readonly [string, RegExp]> = [
@@ -94,11 +99,14 @@ export function stripExampleHarness(source: string, scenarioKey: string): string
   const literals = new Map<string, string>();
   let stripped = source;
 
+  const nextDeclaration = (): RegExpExecArray | null =>
+    DERIVED_ID_LINE.exec(stripped) ?? DERIVED_BARE_LINE.exec(stripped);
   let match: RegExpExecArray | null;
-  while ((match = DERIVED_ID_LINE.exec(stripped)) !== null) {
+  while ((match = nextDeclaration()) !== null) {
     const variable = match.groups?.['var'];
-    const suffix = match.groups?.['suffix'];
-    if (variable === undefined || suffix === undefined) {
+    // The bare form has no suffix: the prefix itself is the whole id scope, so it shows as ''.
+    const suffix = match.groups?.['suffix'] ?? '';
+    if (variable === undefined) {
       // The named groups are mandatory in the pattern; a miss means the regex
       // was edited into an inconsistent state. Fail loudly rather than serve a
       // half-stripped snippet.
@@ -140,6 +148,13 @@ export function stripExampleHarness(source: string, scenarioKey: string): string
       ),
       (_full, attribute: string) => `${attribute}"${literal}"`,
     );
+    // The variable inside a quoted attribute value: `id="{prefix}-email"` → `id="contact-email"`.
+    // With an empty literal the joining dash goes too, so `"{prefix}-empty"` reads `"empty"`.
+    stripped = stripped.replace(/="([^"\n]*)"/g, (full, value: string) => {
+      const reference = `{${variable}}`;
+      if (!value.includes(reference)) return full;
+      return `="${value.replaceAll(literal === '' ? `${reference}-` : reference, literal)}"`;
+    });
     // A script that looks its own element up by the id: `getElementById(popoverId)`.
     stripped = stripped.replace(
       new RegExp(`(\\bgetElementById\\()\\s*${escaped}\\s*(?=\\))`, 'g'),

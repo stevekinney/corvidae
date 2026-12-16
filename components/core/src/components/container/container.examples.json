@@ -13,7 +13,7 @@
       "id": "widths",
       "title": "Named width scale",
       "description": "narrow, wide, and full bracket the default content width for different layouts.",
-      "code": "<script lang=\"ts\">\n  import { Container } from '@lostgradient/cinder';\n\n  const widths = [\n    { width: 'narrow', limit: '40rem' },\n    { width: 'wide', limit: '90rem' },\n    { width: 'full', limit: 'no limit' },\n  ] as const;\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-4);\">\n  {#each widths as { width, limit } (width)}\n    <Container maxWidth={width}>\n      <div\n        style=\"padding: var(--cinder-space-4); border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md); background: var(--cinder-surface-inset); color: var(--cinder-text-default); font-size: var(--cinder-text-md);\"\n      >\n        maxWidth=\"{width}\" ({limit})\n      </div>\n    </Container>\n  {/each}\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Container } from '@lostgradient/cinder';\n\n  const widths = [\n    { width: 'narrow', limit: '40rem' },\n    { width: 'wide', limit: '90rem' },\n    { width: 'full', limit: 'no limit' },\n  ] as const;\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-4);\">\n  {#each widths as { width, limit } (width)}\n    <Container maxWidth={width}>\n      <div\n        style=\"padding: var(--cinder-space-4); border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md); background: var(--cinder-surface-inset); color: var(--cinder-text-default); font: var(--cinder-font-label-md);\"\n      >\n        maxWidth=\"{width}\" ({limit})\n      </div>\n    </Container>\n  {/each}\n</div>\n"
     }
   ]
 }

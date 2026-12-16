@@ -13,7 +13,7 @@
       "id": "states",
       "title": "Empty, sizes and disabled",
       "description": "An empty field shows its placeholder and no clear button; the three sizes share one width cap; a disabled field is inert. The field fills its container, so cap the container, not the field.",
-      "code": "<script lang=\"ts\">\n  import { SearchField } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-3); max-inline-size: 24rem;\">\n  <SearchField id=\"search-empty\" aria-label=\"Search components\" placeholder=\"Search components\" />\n  <SearchField id=\"search-small\" size=\"sm\" aria-label=\"Search, small\" placeholder=\"Small\" />\n  <SearchField id=\"search-large\" size=\"lg\" aria-label=\"Search, large\" placeholder=\"Large\" />\n  <SearchField\n    id=\"search-disabled\"\n    aria-label=\"Search, disabled\"\n    placeholder=\"Search is unavailable\"\n    disabled\n  />\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { SearchField } from '@lostgradient/cinder';\n\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-3); max-inline-size: 24rem;\">\n  <SearchField\n    id=\"-empty\"\n    aria-label=\"Search components\"\n    placeholder=\"Search components\"\n  />\n  <SearchField id=\"-small\" size=\"sm\" aria-label=\"Search, small\" placeholder=\"Small\" />\n  <SearchField id=\"-large\" size=\"lg\" aria-label=\"Search, large\" placeholder=\"Large\" />\n  <SearchField\n    id=\"-disabled\"\n    aria-label=\"Search, disabled\"\n    placeholder=\"Search is unavailable\"\n    disabled\n  />\n</div>\n"
     }
   ]
 }

@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'App-owned mobile trigger';
   export const description =
-    'Use the exported Sidebar mobile media query when a top bar owns the drawer trigger outside the Sidebar.';
+    'A top bar owns the drawer trigger outside the Sidebar, while the Sidebar keeps the drawer state and breakpoint.';
 </script>
 
 <script lang="ts">
@@ -9,16 +9,13 @@
     Button,
     NavigationItem,
     Sidebar,
-    SIDEBAR_MOBILE_MEDIA_QUERY,
     SideNavigation,
     SideNavigationItem,
   } from '@lostgradient/cinder';
-  import { MediaQuery } from 'svelte/reactivity';
 
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
 
   const uid = $props.id();
-  const mobile = new MediaQuery(SIDEBAR_MOBILE_MEDIA_QUERY, false);
   const sidebarId = $derived(`${mountIdPrefix ?? uid}-workspace-sidebar`);
   let collapsed = $state(true);
 

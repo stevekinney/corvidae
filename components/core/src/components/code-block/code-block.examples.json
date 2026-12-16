@@ -26,6 +26,18 @@
       "title": "JSON payload",
       "description": "A highlighted JSON payload draws keys in the accent blue, strings in green and numbers in amber, so a value reads as its own class of token.",
       "code": "<script lang=\"ts\">\n  import { CodeBlock } from '@lostgradient/cinder';\n\n  const code = `{\n  \"orderId\": \"4471\",\n  \"total\": 42.0,\n  \"refunded\": false\n}`;\n</script>\n\n<CodeBlock {code} language=\"json\" copyable />\n"
+    },
+    {
+      "id": "numbered",
+      "title": "Line numbers and notes",
+      "description": "Read-only code with line numbers and a note under the line a file problem points at. The numbers and the note are not part of the copied text.",
+      "code": "<script lang=\"ts\">\n  import { CodeBlock } from '@lostgradient/cinder';\n\n  const code = `{\n  \"name\": \"order-refund\",\n  \"steps\": [\n    { \"kind\": \"activity\", \"handler\": \"agent\",\n      \"input\": { \"agent\": \"tool-runner\"\n        \"message\": \"Issue the approved refund.\" } }\n  ]\n}`;\n</script>\n\n<CodeBlock\n  {code}\n  language=\"json\"\n  copyable\n  lineNumbers\n  annotations={[\n    { line: 5, message: 'Missing comma at the end of this line. The parser stopped at line 6.' },\n  ]}\n/>\n"
+    },
+    {
+      "id": "wrapped",
+      "title": "Scrolling and wrapping",
+      "description": "By default a long line scrolls inside the block with a visible scrollbar. wrap breaks it instead, and a wrapped line keeps one number.",
+      "code": "<script lang=\"ts\">\n  import { CodeBlock } from '@lostgradient/cinder';\n\n  const code = `{\n  \"description\": \"Looks up an order, waits for a person to approve, then issues the refund, and tells the customer once it is done.\",\n  \"trigger\": { \"kind\": \"signal\", \"signal\": \"refund-requested\" }\n}`;\n</script>\n\n<div\n  style=\"display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-inline-size: 32rem;\"\n>\n  <CodeBlock {code} lineNumbers />\n  <CodeBlock {code} lineNumbers wrap />\n</div>\n"
     }
   ]
 }

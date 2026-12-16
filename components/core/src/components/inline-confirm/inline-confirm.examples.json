@@ -13,7 +13,7 @@
       "id": "two-press",
       "title": "Two-press irreversible action",
       "description": "Require an explicit second press without adding a competing Cancel action.",
-      "code": "<InlineConfirm presentation=\"two-press\" confirmLabel=\"Refund $42.00\" armedLabel=\"Press again to refund $42.00\" armedHint=\"Reverts in 3 seconds.\" requestKey=\"refund-42\" />\n"
+      "code": "<script lang=\"ts\">\n  import { InlineConfirm } from '@lostgradient/cinder';\n</script>\n\n<InlineConfirm\n  presentation=\"two-press\"\n  confirmLabel=\"Refund $42.00\"\n  armedLabel=\"Press again to refund $42.00\"\n  armedHint=\"Reverts in 3 seconds.\"\n  requestKey=\"refund-42\"\n/>\n"
     }
   ]
 }

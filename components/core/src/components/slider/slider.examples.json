@@ -19,7 +19,7 @@
       "id": "inside-form-field",
       "title": "Slider inside FormField",
       "description": "Compose `Slider` with `FormField` for label, helper text, and error wiring.",
-      "code": "<script lang=\"ts\">\n  import { FormField } from '@lostgradient/cinder';\n  import { Slider } from '@lostgradient/cinder';\n  let value = $state(50);\n</script>\n\n<form style=\"display: flex; flex-direction: column; gap: 1rem; max-width: 24rem;\">\n  <FormField id=\"quality\" label=\"Quality\" description=\"Higher values produce larger files.\">\n    <Slider\n      label=\"Quality\"\n      {value}\n      min={0}\n      max={100}\n      step={10}\n      name=\"quality\"\n      onValueChange={(next) => {\n        value = next;\n      }}\n    />\n  </FormField>\n</form>\n"
+      "code": "<script lang=\"ts\">\n  import { FormField, Slider } from '@lostgradient/cinder';\n  let value = $state(50);\n</script>\n\n<form style=\"display: flex; flex-direction: column; gap: 1rem; max-width: 24rem;\">\n  <FormField id=\"quality\" label=\"Quality\" description=\"Higher values produce larger files.\">\n    <Slider\n      label=\"Quality\"\n      {value}\n      min={0}\n      max={100}\n      step={10}\n      name=\"quality\"\n      onValueChange={(next) => {\n        value = next;\n      }}\n    />\n  </FormField>\n</form>\n"
     },
     {
       "id": "range",

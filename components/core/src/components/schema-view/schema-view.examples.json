@@ -20,6 +20,18 @@
       "title": "A choice of branches",
       "description": "A oneOf of objects lists each branch's fields under the choice, labelled \"If <choice>: <field>\". The caption says how to read the branches.",
       "code": "<script lang=\"ts\">\n  import { SchemaView } from '@lostgradient/cinder';\n\n  const notifySchema = {\n    type: 'object',\n    required: ['notify'],\n    properties: {\n      notify: {\n        description: 'Where the summary goes.',\n        oneOf: [\n          {\n            type: 'object',\n            required: ['kind', 'address'],\n            properties: {\n              kind: { const: 'email' },\n              address: { type: 'string', description: 'Who receives it.' },\n            },\n          },\n          {\n            type: 'object',\n            required: ['kind', 'channel'],\n            properties: {\n              kind: { const: 'slack' },\n              channel: { type: 'string', description: 'The channel name, such as #refunds.' },\n            },\n          },\n          {\n            type: 'object',\n            required: ['kind', 'url'],\n            properties: {\n              kind: { const: 'webhook' },\n              url: { type: 'string', description: 'Called with the summary as JSON.' },\n              secret: { type: 'string', description: 'Sent as a header. Never shown again.' },\n            },\n          },\n        ],\n      },\n    },\n  };\n</script>\n\n<SchemaView\n  schema={notifySchema}\n  label=\"Summary delivery\"\n  caption={'A branch\\u2019s fields indent under their choice and read \\u201cIf <choice>: <field>\\u201d. Only the chosen branch\\u2019s required dots apply.'}\n/>\n"
+    },
+    {
+      "id": "empty",
+      "title": "A schema with no fields",
+      "description": "One line in a bordered box instead of an empty grid, with the raw document still one disclosure away.",
+      "code": "<script lang=\"ts\">\n  import { SchemaView } from '@lostgradient/cinder';\n</script>\n\n<SchemaView schema={{ type: 'object', properties: {} }} label=\"Workflow without input\" />\n"
+    },
+    {
+      "id": "long-values",
+      "title": "Long names and unbroken values",
+      "description": "A long field name truncates on one line and its full name is its tooltip, with the required dot after it. A value with no spaces breaks inside its cell and never widens the grid.",
+      "code": "<script lang=\"ts\">\n  import { SchemaView } from '@lostgradient/cinder';\n\n  const longValuesSchema = {\n    type: 'object',\n    required: ['order_notes_exceptionally_long_field_name_that_keeps_going_and_going'],\n    properties: {\n      order_notes_exceptionally_long_field_name_that_keeps_going_and_going: {\n        type: 'string',\n        description: 'Free text the agent reads before it answers.',\n      },\n      trackingCode: {\n        enum: ['QmVkS3Jvbm9zUHJpbWVWZXJ0ZXhDb250cm9sbGVyU2Vzc2lvblRva2VuQmFzZTY0…', 'other'],\n        description: 'A carrier’s tracking code, kept exactly as given.',\n      },\n    },\n  };\n</script>\n\n<div class=\"schema-view-long-values\">\n  <SchemaView schema={longValuesSchema} label=\"Order notes\" />\n</div>\n\n<style>\n  .schema-view-long-values {\n    max-inline-size: 36rem;\n  }\n</style>\n"
     }
   ]
 }

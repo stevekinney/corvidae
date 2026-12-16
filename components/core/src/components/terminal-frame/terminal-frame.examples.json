@@ -8,6 +8,12 @@
       "title": "Basic terminal frame",
       "description": "Frame a connected terminal surface with status chrome.",
       "code": "<script lang=\"ts\">\n  import { TerminalFrame } from '@lostgradient/cinder';\n</script>\n\n<TerminalFrame title=\"Build shell\" status=\"connected\">\n  {#snippet children()}\n    <pre style=\"margin: 0; padding: var(--cinder-space-3);\">$ bun run build\nBuild complete.</pre>\n  {/snippet}\n</TerminalFrame>\n"
+    },
+    {
+      "id": "long-line",
+      "title": "Terminal frame with a long line",
+      "description": "A line wider than the frame scrolls sideways inside the viewport instead of being cut off, and the chrome shows the status as a coloured dot beside its word.",
+      "code": "<script lang=\"ts\">\n  import { TerminalFrame } from '@lostgradient/cinder';\n</script>\n\n<TerminalFrame title=\"Deploy log\" status=\"connected\" style=\"max-inline-size: 28rem;\">\n  {#snippet children()}\n    <pre style=\"margin: 0; padding: var(--cinder-space-3);\">$ bun run deploy\nuploading https://assets.example.com/releases/2026-12-15/a-very-long-path-with-no-break-in-it/bundle.min.js.map</pre>\n  {/snippet}\n</TerminalFrame>\n"
     }
   ]
 }
