@@ -27,7 +27,7 @@
   label="Teams"
   items={teams}
   filterable
-  warning="Selections affect queue routing."
+  description="Selections affect queue routing."
   selectionFeedback="top-after-reopen"
   bind:selectedIds={selectedTeams}
 />

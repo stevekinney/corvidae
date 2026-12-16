@@ -148,8 +148,8 @@ describe('MultiSelect', () => {
     await fireEvent.mouseDown(apple);
 
     const trigger = container.querySelector('#fruits');
-    // The summary carries the count; no separate count chip repeats it.
-    expect(trigger?.textContent?.trim()).toBe('1 selected');
+    // The summary names the selection; no separate count chip repeats it.
+    expect(trigger?.textContent?.trim()).toBe('Apple');
     expect(container.querySelector('.cinder-multi-select__count')).toBeNull();
     expect(apple.getAttribute('aria-selected')).toBe('true');
     expect(
@@ -257,7 +257,7 @@ describe('MultiSelect', () => {
     ).map((input) => input.value);
 
     expect(hidden).toEqual(['apple', 'banana']);
-    expect(container.querySelector('#fruits')?.textContent).toContain('2 selected');
+    expect(container.querySelector('#fruits')?.textContent).toContain('Apple +1');
   });
 
   test('ignores orphan selected ids for summary and form serialization', () => {
@@ -273,7 +273,23 @@ describe('MultiSelect', () => {
     ).map((input) => input.value);
 
     expect(hidden).toEqual(['apple', 'banana']);
-    expect(container.querySelector('#fruits')?.textContent).toContain('2 selected');
+    expect(container.querySelector('#fruits')?.textContent).toContain('Apple +1');
+  });
+
+  test('a single selection shows its own label and several show the first with a count', () => {
+    const one = render(MultiSelect, { id: 'one', items, selectedIds: ['banana'] });
+    expect(one.container.querySelector('#one')?.textContent?.trim()).toBe('Banana');
+    const many = render(MultiSelect, {
+      id: 'many',
+      items,
+      selectedIds: ['banana', 'apple', 'apricot'],
+    });
+    expect(
+      many.container.querySelector('#many .cinder-multi-select__summary-text')?.textContent,
+    ).toBe('Banana');
+    expect(
+      many.container.querySelector('#many .cinder-multi-select__summary-count')?.textContent,
+    ).toBe(' +2');
   });
 
   test('required validation remains invalid when selected ids are all orphaned', () => {
@@ -519,7 +535,7 @@ describe('MultiSelect', () => {
     if (!banana) throw new Error('banana option not found');
     await fireEvent.mouseDown(banana);
 
-    expect(container.querySelector('#fruits')?.textContent).toContain('1 selected');
+    expect(container.querySelector('#fruits')?.textContent).toContain('Apple');
     expect(banana.getAttribute('aria-selected')).toBe('false');
   });
 

@@ -167,7 +167,15 @@
     if (!listboxLabelledBy) return filterLabelHintId;
     return `${listboxLabelledBy} ${filterLabelHintId}`;
   });
-  const triggerSummary = $derived(selectedCount > 0 ? `${selectedCount} selected` : placeholder);
+  // The trigger names what is chosen, so the value is never hidden behind a count: the first
+  // selection's label, then "+N" for the rest ("Engineering +2"). A long label is cut with an
+  // ellipsis by the summary's truncation, and the count stays visible after it.
+  const triggerSummary = $derived.by(() => {
+    const firstSelectedId = uniqueSelectedIds[0];
+    if (firstSelectedId === undefined) return { text: placeholder, more: 0 };
+    const firstLabel = items.find((item) => item.id === firstSelectedId)?.label ?? '';
+    return { text: firstLabel, more: selectedCount - 1 };
+  });
   const emptyListMessage = $derived(filterable ? 'No matching options' : 'No options');
   // COR-499: one status description outside the listbox, mirroring
   // CommandMenu's `emptyStateId`/`showEmptyState` pattern — a sibling of
@@ -490,8 +498,15 @@
       onclick={() => (open ? closeMenu() : openMenu())}
       onkeydown={handleTriggerKeydown}
     >
-      <!-- The summary carries the count ("3 selected"); a separate count chip only repeated it. -->
-      <span class="cinder-multi-select__summary cinder-_truncate">{triggerSummary}</span>
+      <!-- The summary names the first selection and counts the rest ("Engineering +2"): the label
+           truncates, the count never does. -->
+      <span class="cinder-multi-select__summary"
+        ><span class="cinder-multi-select__summary-text cinder-_truncate"
+          >{triggerSummary.text}</span
+        >{#if triggerSummary.more > 0}<span class="cinder-multi-select__summary-count"
+            >&nbsp;+{triggerSummary.more}</span
+          >{/if}</span
+      >
       <span class="cinder-_field-chevron cinder-multi-select__chevron" aria-hidden="true"></span>
     </button>
 
