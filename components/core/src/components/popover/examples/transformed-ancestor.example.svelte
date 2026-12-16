@@ -17,7 +17,7 @@
 
 <div
   data-testid="transformed-ancestor-example"
-  style="display: grid; gap: 1rem; max-width: 40rem; padding-inline-end: 2rem;"
+  style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-width: 40rem; padding-inline-end: 2rem;"
 >
   <p style="margin: 0;">
     This fixture nests the trigger inside a transformed card and a scrollable inner viewport. The
@@ -26,11 +26,11 @@
 
   <div
     data-testid="transformed-shell"
-    style="transform: translate3d(32px, 0, 0) scale(0.98); transform-origin: top left; padding: 1rem; border-radius: 1rem; background: var(--cinder-surface-raised); border: 1px solid var(--cinder-border);"
+    style="min-width: 0; transform: translate3d(32px, 0, 0) scale(0.98); transform-origin: top left; padding: 1rem; border-radius: 1rem; background: var(--cinder-surface-raised); border: var(--cinder-border-width) solid var(--cinder-border);"
   >
     <div
       data-testid="transformed-scroll-container"
-      style="overflow: auto; width: min(28rem, 100%); height: 18rem; padding: 1.5rem; border-radius: 0.75rem; background: var(--cinder-surface);"
+      style="overflow: auto; width: min(28rem, 100%); height: 18rem; padding: 1.5rem; border-radius: 0.75rem; background: var(--cinder-surface); border: var(--cinder-border-width) solid var(--cinder-border-muted);"
     >
       <div style="width: 48rem; height: 30rem; padding-top: 10rem; padding-left: 12rem;">
         <Button

@@ -42,6 +42,10 @@
     visibility: visible;
     pointer-events: auto;
     opacity: 1;
+    /* The sheet leaves its trigger, and the page stays usable behind it (focus is preserved), so
+     * there is no scrim. An upward shadow lifts the edge off the page instead. Black, not a theme
+     * colour, because a shadow is darkness in both themes. */
+    box-shadow: 0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);
   }
 
   /* Exit transition (OVERLAY-POLICY.md § "Transition lifecycle"): the

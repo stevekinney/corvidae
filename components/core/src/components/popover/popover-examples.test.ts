@@ -11,4 +11,27 @@ describe('Popover examples', () => {
     expect(source).toContain('<Button');
     expect(source).not.toContain('<button');
   });
+
+  // A grid track is as wide as its widest item's min-content, and a percentage-width scroller
+  // contributes its 48rem content. `width: min(28rem, 100%)` alone therefore left the page 874px
+  // wide at 375px; the track must be allowed to shrink below its content.
+  test('the transformed-ancestor example lets its grid track shrink below the 48rem content', async () => {
+    const source = await read('transformed-ancestor');
+    expect(source).toContain('grid-template-columns: minmax(0, 1fr)');
+    expect(source).toContain('min-width: 0; transform:');
+    expect(source).not.toContain('1px solid');
+  });
+
+  test('the tooltip-over-popover example keeps its tooltip trigger as wide as the trigger and clear of other triggers', async () => {
+    const source = await read('tooltip-over-popover');
+    expect(source).toContain('align-items: flex-start; gap: var(--cinder-space-2)');
+    expect(source).toContain('padding: 4rem 4rem 14rem');
+  });
+
+  test('a docked popover sheet is lifted off the page by an upward shadow', async () => {
+    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\[data-cinder-sheet='docked'\] \{[^}]*box-shadow: 0 -0\.5rem 1\.5rem -0\.25rem/s,
+    );
+  });
 });
