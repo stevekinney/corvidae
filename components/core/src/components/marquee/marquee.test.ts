@@ -307,6 +307,15 @@ describe('Marquee', () => {
     expect(reducedMotionBlock).toContain('display: none');
   });
 
+  test('a focused pause control takes its own row instead of floating over the clipped strip', async () => {
+    const css = await Bun.file(marqueeCssPath).text();
+    const focusedRule = css.match(/\.cinder-marquee__control:focus-visible\s*\{[^}]*\}/)?.[0];
+
+    expect(focusedRule).toContain('position: static');
+    expect(focusedRule).toContain('display: block');
+    expect(focusedRule).not.toMatch(/inset-block-start/);
+  });
+
   test('pause control focus ring is visible for keyboard users', async () => {
     const css = await Bun.file(marqueeCssPath).text();
     expect(css).toContain('.cinder-marquee__control:focus-visible');
