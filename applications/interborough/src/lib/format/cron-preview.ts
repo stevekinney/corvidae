@@ -21,7 +21,7 @@ import {
 } from '@lostgradient/cinder';
 import { getNextCronOccurrence } from '@lostgradient/weft/client';
 
-import { zoneLabel } from './clock.ts';
+import { keepMeridiemAttached, zoneLabel } from './clock.ts';
 
 const MINUTE_MS = 60_000;
 
@@ -101,7 +101,7 @@ function fireLabelFormatter(
         .formatToParts(date)
         .filter((part) => part.type !== 'literal')
         .map((part) => part.value)
-        .join(' ')}, ${time.format(date)}`,
+        .join(' ')}, ${keepMeridiemAttached(time.format(date))}`,
   };
 }
 

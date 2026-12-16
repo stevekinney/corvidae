@@ -473,9 +473,9 @@ describe('on a phone', () => {
     expect(nextOf(inbox as HTMLElement)).toBe('');
     expect((inbox as HTMLElement).textContent).not.toContain('—');
     // Tomorrow's run is named by its weekday alone, and a later one keeps its date (row 10w).
-    expect(nextOf(daily as HTMLElement)).toMatch(/^Next [A-Z][a-z]{2} \d{1,2}:\d{2} (AM|PM)$/);
+    expect(nextOf(daily as HTMLElement)).toMatch(/^Next [A-Z][a-z]{2} \d{1,2}:\d{2}\u00a0(AM|PM)$/);
     expect(nextOf(release as HTMLElement)).toMatch(
-      /^Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM)$/,
+      /^Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\u00a0(AM|PM)$/,
     );
     const third = (row: HTMLElement | undefined): string[] =>
       [

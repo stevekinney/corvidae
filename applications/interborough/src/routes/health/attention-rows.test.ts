@@ -30,7 +30,7 @@ describe('the rows', () => {
     expect(row.glyph).toBe('provider');
     expect(row.title).toBe('No model provider connected');
     expect(row.description).toMatch(
-      /^Agents can’t answer until one is connected\. The Anthropic key was removed at \d{1,2}:\d{2} (AM|PM)\.$/,
+      /^Agents can’t answer until one is connected\. The Anthropic key was removed at \d{1,2}:\d{2}\u00a0(AM|PM)\.$/,
     );
     expect(row.actions).toEqual([
       { label: 'Connect a provider', href: '/settings/models', changes: true },
@@ -46,7 +46,7 @@ describe('the rows', () => {
     const row = attentionRow(storage);
     expect(row.glyph).toBe('storage');
     expect(row.title).toBe('Storage is over its warning level, 1.6 GB');
-    expect(row.description).toMatch(/^Alert firing since \d{1,2}:\d{2} (AM|PM)\.$/);
+    expect(row.description).toMatch(/^Alert firing since \d{1,2}:\d{2}\u00a0(AM|PM)\.$/);
     expect(`${row.title} ${row.description}`).not.toMatch(/GB of|limit|capacity|threshold|1\.0 GB/);
     expect(row.actions.map((action) => action.label)).toEqual(['View storage', 'Change retention']);
     expect(row.actions.map((action) => action.href)).toEqual([
@@ -98,7 +98,7 @@ describe('the rows', () => {
       'Notify Slack when a review is waiting’s last delivery failed, 410 Gone',
     );
     expect(row.description).toMatch(
-      /^hooks\.slack\.com answered 410 Gone on its last try at \d{1,2}:\d{2} (AM|PM)\.$/,
+      /^hooks\.slack\.com answered 410 Gone on its last try at \d{1,2}:\d{2}\u00a0(AM|PM)\.$/,
     );
     expect(row.actions).toEqual([{ label: 'View hook', href: '/hooks/hook-1' }]);
   });
@@ -167,7 +167,7 @@ describe('the rows', () => {
     expect(row.glyph).toBe('worker');
     expect(row.title).toBe('Reports worker is disconnected');
     expect(row.description).toMatch(
-      /^12 tasks are waiting for the reports queue and 2 failed for good\. It was last heard from at \d{1,2}:\d{2} (AM|PM) and reconnects by itself when its process starts again\.$/,
+      /^12 tasks are waiting for the reports queue and 2 failed for good\. It was last heard from at \d{1,2}:\d{2}\u00a0(AM|PM) and reconnects by itself when its process starts again\.$/,
     );
     expect(row.actions).toEqual([
       { label: 'View worker', href: '/health/workers?worker=reports-worker' },
@@ -202,7 +202,7 @@ describe('the rows', () => {
     expect(row.glyph).toBe('stalled');
     expect(row.title).toBe('Tool runner stopped making progress');
     expect(row.description).toMatch(
-      /^Seen stalled at \d{1,2}:\d{2} (AM|PM)\. It last made progress before then, and it is still running\.$/,
+      /^Seen stalled at \d{1,2}:\d{2}\u00a0(AM|PM)\. It last made progress before then, and it is still running\.$/,
     );
     expect(row.actions).toEqual([{ label: 'View run', href: '/runs/run-9' }]);
   });
@@ -236,7 +236,7 @@ describe('the rows', () => {
     expect(running.glyph).toBe('overspending');
     expect(running.title).toBe('Tool runner has cost $12.35, over the spend threshold');
     expect(running.description).toMatch(
-      /^Found over the threshold at Nov \d, \d{1,2}:\d{2} (AM|PM)\. It keeps running until you stop it\.$/,
+      /^Found over the threshold at Nov \d, \d{1,2}:\d{2}\u00a0(AM|PM)\. It keeps running until you stop it\.$/,
     );
     expect(`${running.title} ${running.description}`).not.toMatch(/\$10|10\.00/);
 
@@ -252,7 +252,7 @@ describe('the rows', () => {
     });
     expect(settled.title).toBe('A run is over the spend threshold');
     expect(settled.description).toMatch(
-      /^Found over the threshold at Nov \d, \d{1,2}:\d{2} (AM|PM)\. The run finished at Nov \d, \d{1,2}:\d{2} (AM|PM)\.$/,
+      /^Found over the threshold at Nov \d, \d{1,2}:\d{2}\u00a0(AM|PM)\. The run finished at Nov \d, \d{1,2}:\d{2}\u00a0(AM|PM)\.$/,
     );
   });
 

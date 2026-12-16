@@ -118,7 +118,7 @@ describe('attentionRows', () => {
       ['Storage is over its warning level', '1.6 GB used', 'Review storage'],
       [
         'Daily summary missed 4 runs since Oct 30',
-        'Schedule, Assistant, Every day at 3:00 AM (9:00 AM UTC)',
+        'Schedule, Assistant, Every day at 3:00\u00a0AM (9:00\u00a0AM UTC)',
         'View schedule',
       ],
       [
@@ -294,8 +294,8 @@ describe('attentionRows', () => {
 
 describe('viewerCadence', () => {
   test('reads a fixed daily time in the viewer’s zone, and the schedule’s own zone where it differs', () => {
-    expect(viewerCadence(DAILY_SUMMARY, ZONE)).toBe('Every day at 3:00 AM (9:00 AM UTC)');
-    expect(viewerCadence(DAILY_SUMMARY, 'UTC')).toBe('Every day at 9:00 AM');
+    expect(viewerCadence(DAILY_SUMMARY, ZONE)).toBe('Every day at 3:00\u00a0AM (9:00\u00a0AM UTC)');
+    expect(viewerCadence(DAILY_SUMMARY, 'UTC')).toBe('Every day at 9:00\u00a0AM');
   });
 
   test('reads a fixed weekly time as its day and time, with the schedule’s zone where it differs (54y)', () => {
@@ -306,8 +306,8 @@ describe('viewerCadence', () => {
       timeZone: 'America/Chicago',
       nextFireAt: '2026-11-06T17:00:00.000Z',
     };
-    expect(viewerCadence(weekly, ZONE)).toBe('Every Friday at 11:00 AM');
-    expect(viewerCadence(weekly, 'UTC')).toBe('Every Friday at 5:00 PM (11:00 AM CST)');
+    expect(viewerCadence(weekly, ZONE)).toBe('Every Friday at 11:00\u00a0AM');
+    expect(viewerCadence(weekly, 'UTC')).toBe('Every Friday at 5:00\u00a0PM (11:00\u00a0AM CST)');
     // A time that is another day in the schedule's zone says that day too.
     const lateNight = {
       ...weekly,
@@ -316,7 +316,7 @@ describe('viewerCadence', () => {
       nextFireAt: '2026-11-06T23:00:00.000Z',
     };
     expect(viewerCadence(lateNight, 'Asia/Tokyo')).toBe(
-      'Every Saturday at 8:00 AM (Friday 11:00 PM UTC)',
+      'Every Saturday at 8:00\u00a0AM (Friday 11:00\u00a0PM UTC)',
     );
   });
 
@@ -342,15 +342,15 @@ describe('recent chats', () => {
         'Please refund order 4471, it arrived damaged.',
         // A chat that waits says the question it asks, not the words it last held.
         'Refund order 4471 for $42.00?',
-        '10:42 AM',
+        '10:42\u00a0AM',
       ],
       [
         'Waiting on you',
         'Ship the release notes fix.',
         'Which environment should the release go to?',
-        '9:46 AM',
+        '9:46\u00a0AM',
       ],
-      ['Done', 'Say hello', 'Hello! How can I help?', 'Yesterday, 4:12 PM'],
+      ['Done', 'Say hello', 'Hello! How can I help?', 'Yesterday, 4:12\u00a0PM'],
     ]);
     const four = recentChatRows(
       [...SAMPLE_CHATS, contextFixture('chat-old')],
@@ -439,8 +439,8 @@ describe('runningRows', () => {
       {
         key: 'run-daily',
         title: 'Daily summary',
-        line: 'Running, Schedule, Assistant, started 10:44 AM',
-        detail: 'Schedule, Assistant, started 10:44 AM',
+        line: 'Running, Schedule, Assistant, started 10:44\u00a0AM',
+        detail: 'Schedule, Assistant, started 10:44\u00a0AM',
         href: '/runs/run-daily',
       },
     ]);
@@ -473,7 +473,7 @@ describe('runningRows', () => {
   test('says a start before today by its day, and leaves out what it cannot name', () => {
     const yesterday = { ...daily, createdAt: '2026-11-01T16:12:00-06:00', agentName: null };
     expect(runningRows([yesterday], context)[0]?.line).toBe(
-      'Running, Schedule, started Yesterday, 4:12 PM',
+      'Running, Schedule, started Yesterday, 4:12\u00a0PM',
     );
   });
 });

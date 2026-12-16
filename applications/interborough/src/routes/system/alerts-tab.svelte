@@ -45,6 +45,7 @@
   import { getClient } from '~/src/lib/client.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+  import { keepMeridiemAttached } from '~/src/lib/format/clock.ts';
   import { formatBytes, formatDuration } from '~/src/lib/format/index.ts';
   import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import {
@@ -157,11 +158,13 @@
   }
 
   function formatTime(atMs: number): string {
-    return new Date(atMs).toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    return keepMeridiemAttached(
+      new Date(atMs).toLocaleTimeString(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }),
+    );
   }
 </script>
 

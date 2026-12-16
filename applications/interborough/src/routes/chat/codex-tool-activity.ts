@@ -1,6 +1,8 @@
 import type { ToolResult } from '@lostgradient/chat';
 import { z } from 'zod';
 
+import { keepMeridiemAttached } from '~/src/lib/format/clock.ts';
+
 const toolArguments = z.object({
   command: z.string().optional(),
   paths: z.array(z.string()).optional(),
@@ -67,6 +69,8 @@ export function codexDecisionLine(
   if (decision === undefined) return undefined;
   const outcome = decision.outcome === 'approve' ? 'Approved' : 'Denied';
   const place = decision.surface === 'reviews' ? ' in Reviews' : '';
-  const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(decision.at);
+  const time = keepMeridiemAttached(
+    new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(decision.at),
+  );
   return `${outcome} by you${place} ${time}`;
 }

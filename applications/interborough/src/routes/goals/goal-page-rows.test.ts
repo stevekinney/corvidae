@@ -423,7 +423,7 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
       { term: 'Agent', definition: 'Assistant' },
       { term: 'Attempt limit', definition: '5 attempts' },
       { term: 'Stops', definition: 'When the check passes, or after the last attempt' },
-      { term: 'Created', definition: 'Fri, Oct 30, 8:12 AM by you' },
+      { term: 'Created', definition: 'Fri, Oct 30, 8:12\u00a0AM by you' },
     ]);
   });
 });
@@ -437,7 +437,7 @@ describe('a goal that was stopped (rows 67q, 67r and 67s)', () => {
       liveWait: undefined,
     });
     expect(rows.map((row) => [row.title, row.word, row.lineTwo])).toEqual([
-      ['Attempt 2', 'Canceled', 'Tool runner, canceled at 10:08 AM after 1 min 12 s'],
+      ['Attempt 2', 'Canceled', 'Tool runner, canceled at 10:08\u00a0AM after 1 min 12 s'],
       ['Attempt 1', 'Check not met', 'Tool runner, took 2 min 5 s'],
     ]);
   });
@@ -446,7 +446,7 @@ describe('a goal that was stopped (rows 67q, 67r and 67s)', () => {
     const note = goalNote(summarizeRefunds(), { zone: ZONE, liveWait: undefined });
     expect(note?.tone).toBe('neutral');
     expect(note?.text).toBe(
-      'Stopped on Fri, Oct 30 at 10:08 AM, after 2 of 5 attempts. Attempt 2 was canceled; the work it did is kept in its run.',
+      'Stopped on Fri, Oct 30 at 10:08\u00a0AM, after 2 of 5 attempts. Attempt 2 was canceled; the work it did is kept in its run.',
     );
     expect(note?.text).not.toContain('by you');
     expect(note?.link?.label).toBe('Open attempt 2');
@@ -462,7 +462,7 @@ describe('a goal that was stopped (rows 67q, 67r and 67s)', () => {
       term: 'Check',
       definition: 'Contains phrase "waiting for approval"',
     });
-    expect(facts[4]?.definition).toBe('Fri, Oct 30, 10:05 AM by anonymous:local');
+    expect(facts[4]?.definition).toBe('Fri, Oct 30, 10:05\u00a0AM by anonymous:local');
   });
 
   test('offers Start again and not Stop goal', () => {
@@ -473,7 +473,7 @@ describe('a goal that was stopped (rows 67q, 67r and 67s)', () => {
 describe('a goal that is done (rows 67t, 67u and 67v)', () => {
   test('has a note that says the check was met, and opens the attempt', () => {
     const note = goalNote(sayHello(), { zone: ZONE, liveWait: undefined });
-    expect(note?.text).toBe('The check was met on attempt 1 of 1 (Fri, Oct 30 at 7:48 AM).');
+    expect(note?.text).toBe('The check was met on attempt 1 of 1 (Fri, Oct 30 at 7:48\u00a0AM).');
     expect(note?.link?.label).toBe('Open attempt 1');
   });
 
@@ -491,7 +491,7 @@ describe('a goal that is done (rows 67t, 67u and 67v)', () => {
       viewer: 'anonymous:local',
     });
     expect(facts[2]).toEqual({ term: 'Attempt limit', definition: '1 attempt' });
-    expect(facts[4]?.definition).toBe('Fri, Oct 30, 7:48 AM by you');
+    expect(facts[4]?.definition).toBe('Fri, Oct 30, 7:48\u00a0AM by you');
   });
 
   test('offers neither Start again nor Stop goal, since nothing is left to try', () => {
@@ -547,7 +547,7 @@ describe('a goal whose result is being checked (rows 67w, 67x and 67y)', () => {
       zone: ZONE,
       viewer: 'anonymous:local',
     });
-    expect(facts[4]?.definition).toBe('Mon, Nov 2, 10:41 AM by you');
+    expect(facts[4]?.definition).toBe('Mon, Nov 2, 10:41\u00a0AM by you');
   });
 
   test('is not offered Stop goal once it was asked to stop', () => {

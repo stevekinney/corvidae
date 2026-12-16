@@ -64,9 +64,13 @@ function isEnglish(locale: Intl.LocalesArgument | undefined): boolean {
   return tag.toLowerCase().split('-')[0] === 'en';
 }
 
-/** Intl emits a narrow no-break space before AM and PM on current ICU builds; one plain space reads the same everywhere. */
-function plainSpaces(text: string): string {
-  return text.replace(/[  ]/g, ' ');
+/**
+ * Intl puts a narrow no-break space before AM and PM on current ICU builds and a plain space on older
+ * ones. One no-break space there reads the same everywhere and never lets a narrow row wrap "5:28" and
+ * "PM" onto separate lines; any other no-break space becomes a plain one.
+ */
+function oneNoBreakSpace(text: string): string {
+  return text.replace(/[\u00a0\u202f]/g, ' ').replace(/ (?=[ap]\.?m\b)/gi, '\u00a0');
 }
 
 /**
@@ -88,7 +92,7 @@ export function formatDate(
 export function formatTimeOfDay(input: DateInput, options: DateFormatOptions = {}): string {
   const date = toDate(input);
   if (Number.isNaN(date.getTime())) return 'Invalid date';
-  return plainSpaces(
+  return oneNoBreakSpace(
     formatDate(date, options.locale ?? 'en-US', {
       timeZone: options.timeZone,
       hour: 'numeric',
@@ -383,7 +387,7 @@ export function formatTimestamp(
 ): string {
   if (input === null || input === undefined) return '-';
 
-  return plainSpaces(
+  return oneNoBreakSpace(
     formatDate(toDate(input), options.locale ?? 'en-US', {
       timeZone: options.timeZone,
       month: 'short',

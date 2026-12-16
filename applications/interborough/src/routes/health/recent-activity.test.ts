@@ -134,7 +134,7 @@ function sources(overrides: Partial<ActivitySources> = {}): ActivitySources {
 
 /** The words of each line, with the clock times in them (which follow the zone the tests run in) written as `<time>`. */
 const texts = (lines: readonly { text: string }[]): string[] =>
-  lines.map((line) => line.text.replaceAll(/\d{1,2}:\d{2} [AP]M/g, '<time>'));
+  lines.map((line) => line.text.replaceAll(/\d{1,2}:\d{2}\u00a0[AP]M/g, '<time>'));
 
 describe('the lines', () => {
   test('are run-level and system events, newest first, one line for each run in the state it is in', () => {
@@ -324,8 +324,8 @@ describe('the lines', () => {
   test('puts the time of each line at the right: the clock today, the day and clock yesterday, the date before', () => {
     const lines = activityLines(sources());
     const times = new Map(lines.map((line) => [line.text, line.time]));
-    expect(times.get('You removed the Anthropic key')).toMatch(/^\d{1,2}:\d{2} (AM|PM)$/);
-    expect(times.get('Run finished, Say hello')).toMatch(/^Yesterday, \d{1,2}:\d{2} (AM|PM)$/);
+    expect(times.get('You removed the Anthropic key')).toMatch(/^\d{1,2}:\d{2}\u00a0(AM|PM)$/);
+    expect(times.get('Run finished, Say hello')).toMatch(/^Yesterday, \d{1,2}:\d{2}\u00a0(AM|PM)$/);
     expect(times.get('Schedule ran, Daily summary')).toBe('Oct 29');
   });
 });
@@ -348,7 +348,7 @@ describe('the times', () => {
   });
 
   test('says today by the clock alone', () => {
-    expect(activityTime(NOW - 60_000, NOW)).toMatch(/^\d{1,2}:\d{2} (AM|PM)$/);
+    expect(activityTime(NOW - 60_000, NOW)).toMatch(/^\d{1,2}:\d{2}\u00a0(AM|PM)$/);
   });
 });
 

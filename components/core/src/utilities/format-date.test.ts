@@ -111,7 +111,9 @@ describe('formatRelativeTime', () => {
 
   test('reads yesterday as "Yesterday, 4:12 PM" in the viewer zone', () => {
     // Nov 1, 4:12 PM CST is 22:12 UTC.
-    expect(formatRelativeTime(Date.UTC(2026, 10, 1, 22, 12), central)).toBe('Yesterday, 4:12 PM');
+    expect(formatRelativeTime(Date.UTC(2026, 10, 1, 22, 12), central)).toBe(
+      'Yesterday, 4:12\u00a0PM',
+    );
   });
 
   test('keeps four minutes across midnight relative', () => {
@@ -122,12 +124,14 @@ describe('formatRelativeTime', () => {
   });
 
   test('reads older days as an absolute weekday, month and day', () => {
-    expect(formatRelativeTime(Date.UTC(2026, 9, 29, 9, 0), central)).toBe('Thu Oct 29, 4:00 AM');
+    expect(formatRelativeTime(Date.UTC(2026, 9, 29, 9, 0), central)).toBe(
+      'Thu Oct 29, 4:00\u00a0AM',
+    );
   });
 
   test('adds the year for a day in another year', () => {
     expect(formatRelativeTime(Date.UTC(2025, 9, 23, 19, 10), central)).toBe(
-      'Thu Oct 23, 2025, 2:10 PM',
+      'Thu Oct 23, 2025, 2:10\u00a0PM',
     );
   });
 
@@ -137,7 +141,9 @@ describe('formatRelativeTime', () => {
   });
 
   test('reads tomorrow as an absolute "Tomorrow, 9:00 AM"', () => {
-    expect(formatRelativeTime(Date.UTC(2026, 10, 3, 15, 0), central)).toBe('Tomorrow, 9:00 AM');
+    expect(formatRelativeTime(Date.UTC(2026, 10, 3, 15, 0), central)).toBe(
+      'Tomorrow, 9:00\u00a0AM',
+    );
   });
 
   test('accepts a Date instance and an ISO string', () => {
@@ -180,19 +186,19 @@ describe('localized calendar labels', () => {
       month: 'short',
       day: 'numeric',
     }).format(new Date(date));
-    expect(formatted).toBe(`${localizedDay}, 4:00 AM`);
+    expect(formatted).toBe(`${localizedDay}, 4:00\u00a0AM`);
   });
 });
 
 describe('formatDateTime', () => {
   test('writes today and yesterday as words with one 12-hour clock', () => {
-    expect(formatDateTime(Date.UTC(2026, 10, 2, 16, 44), central)).toBe('Today, 10:44 AM');
-    expect(formatDateTime(Date.UTC(2026, 10, 1, 22, 12), central)).toBe('Yesterday, 4:12 PM');
+    expect(formatDateTime(Date.UTC(2026, 10, 2, 16, 44), central)).toBe('Today, 10:44\u00a0AM');
+    expect(formatDateTime(Date.UTC(2026, 10, 1, 22, 12), central)).toBe('Yesterday, 4:12\u00a0PM');
   });
 
   test('writes a day further back as weekday, month and day', () => {
     expect(formatDateTime(Date.UTC(2026, 10, 1, 22, 12) - DAY_MILLISECONDS, central)).toBe(
-      'Sat Oct 31, 5:12 PM',
+      'Sat Oct 31, 5:12\u00a0PM',
     );
   });
 
@@ -202,12 +208,12 @@ describe('formatDateTime', () => {
   });
 
   test('is absolute even for a moment seconds ago', () => {
-    expect(formatDateTime(NOW - 5_000, central)).toBe('Today, 10:45 AM');
+    expect(formatDateTime(NOW - 5_000, central)).toBe('Today, 10:45\u00a0AM');
   });
 
   test('reads midnight and noon on the 12-hour clock', () => {
-    expect(formatDateTime(Date.UTC(2026, 10, 2, 6, 0), central)).toBe('Today, 12:00 AM');
-    expect(formatDateTime(Date.UTC(2026, 10, 2, 18, 0), central)).toBe('Today, 12:00 PM');
+    expect(formatDateTime(Date.UTC(2026, 10, 2, 6, 0), central)).toBe('Today, 12:00\u00a0AM');
+    expect(formatDateTime(Date.UTC(2026, 10, 2, 18, 0), central)).toBe('Today, 12:00\u00a0PM');
   });
 
   test('returns "Invalid date" for an unparseable input', () => {
@@ -216,10 +222,20 @@ describe('formatDateTime', () => {
 });
 
 describe('formatTimeOfDay', () => {
-  test('uses one 12-hour clock with AM or PM and a plain space', () => {
+  // One no-break space before AM or PM, the same character on every ICU build: a plain space let a
+  // narrow row with enlarged text wrap "5:28" and "PM" onto separate lines (owner, 2026-12-15).
+  test('uses one 12-hour clock with AM or PM after a no-break space', () => {
     const result = formatTimeOfDay(Date.UTC(2026, 10, 2, 21, 5), { timeZone: CENTRAL });
-    expect(result).toBe('3:05 PM');
-    expect(result).not.toMatch(/[\u202f\u00a0]/);
+    expect(result).toBe('3:05\u00a0PM');
+    expect(result).not.toMatch(/[ \u202f]/);
+  });
+
+  test('keeps a lowercase am or pm on the line of its time', () => {
+    const result = formatTimeOfDay(Date.UTC(2026, 10, 2, 21, 5), {
+      timeZone: CENTRAL,
+      locale: 'en-AU',
+    });
+    expect(result).toBe('3:05\u00a0pm');
   });
 
   test('returns "Invalid date" for an unparseable input', () => {
@@ -276,13 +292,13 @@ describe('formatScheduleTime', () => {
   test('follows the viewer reading with the schedule zone in parentheses', () => {
     // 3:00 AM CST is 9:00 AM UTC.
     expect(formatScheduleTime(Date.UTC(2026, 10, 2, 9, 0), 'UTC', { timeZone: CENTRAL })).toBe(
-      '3:00 AM (9:00 AM UTC)',
+      '3:00\u00a0AM (9:00\u00a0AM UTC)',
     );
   });
 
   test('collapses to one reading when the zones read the same', () => {
     expect(formatScheduleTime(Date.UTC(2026, 10, 2, 9, 0), CENTRAL, { timeZone: CENTRAL })).toBe(
-      '3:00 AM',
+      '3:00\u00a0AM',
     );
   });
 
@@ -307,6 +323,10 @@ describe('formatTimestamp', () => {
     expect(result).not.toBe('-');
   });
 
+  test('keeps the time and its AM or PM together with one no-break space', () => {
+    expect(formatTimestamp(FIXED_DATE)).toMatch(/\d [AP]M$/);
+  });
+
   test('accepts numeric epoch input', () => {
     const result = formatTimestamp(FIXED_DATE.getTime());
     expect(result.length).toBeGreaterThan(0);
@@ -326,43 +346,45 @@ describe('COR-2010 board forms', () => {
   describe('formatDateTime with dayWords: false (row 70g)', () => {
     test('names tomorrow by its calendar day, not "Tomorrow"', () => {
       const dailySummary = Date.UTC(2026, 10, 3, 9, 0);
-      expect(formatDateTime(dailySummary, options)).toBe('Tomorrow, 3:00 AM');
+      expect(formatDateTime(dailySummary, options)).toBe('Tomorrow, 3:00\u00a0AM');
       expect(formatDateTime(dailySummary, { ...options, dayWords: false })).toBe(
-        'Tue Nov 3, 3:00 AM',
+        'Tue Nov 3, 3:00\u00a0AM',
       );
     });
 
     test('names today and yesterday by their calendar day too', () => {
       expect(formatDateTime(Date.UTC(2026, 10, 2, 16, 44), { ...options, dayWords: false })).toBe(
-        'Mon Nov 2, 10:44 AM',
+        'Mon Nov 2, 10:44\u00a0AM',
       );
       expect(formatDateTime(Date.UTC(2026, 10, 1, 22, 12), { ...options, dayWords: false })).toBe(
-        'Sun Nov 1, 4:12 PM',
+        'Sun Nov 1, 4:12\u00a0PM',
       );
     });
 
     test("dayWords: 'today' says Today and names yesterday and tomorrow by their day (row 80h)", () => {
       const today = { ...options, dayWords: 'today' } as const;
-      expect(formatDateTime(Date.UTC(2026, 10, 2, 16, 44), today)).toBe('Today, 10:44 AM');
-      expect(formatDateTime(Date.UTC(2026, 10, 1, 22, 12), today)).toBe('Sun Nov 1, 4:12 PM');
-      expect(formatDateTime(Date.UTC(2026, 10, 3, 9, 0), today)).toBe('Tue Nov 3, 3:00 AM');
+      expect(formatDateTime(Date.UTC(2026, 10, 2, 16, 44), today)).toBe('Today, 10:44\u00a0AM');
+      expect(formatDateTime(Date.UTC(2026, 10, 1, 22, 12), today)).toBe('Sun Nov 1, 4:12\u00a0PM');
+      expect(formatDateTime(Date.UTC(2026, 10, 3, 9, 0), today)).toBe('Tue Nov 3, 3:00\u00a0AM');
     });
 
     test('keeps the Nov 6 form of a later day', () => {
       expect(formatDateTime(Date.UTC(2026, 10, 6, 17, 0), { ...options, dayWords: false })).toBe(
-        'Fri Nov 6, 11:00 AM',
+        'Fri Nov 6, 11:00\u00a0AM',
       );
     });
   });
 
   describe('formatDayAndTime (row 56p)', () => {
     test('writes the run-detail form even when the day is today', () => {
-      expect(formatDayAndTime(Date.UTC(2026, 10, 2, 15, 20), options)).toBe('Mon, Nov 2, 9:20 AM');
+      expect(formatDayAndTime(Date.UTC(2026, 10, 2, 15, 20), options)).toBe(
+        'Mon, Nov 2, 9:20\u00a0AM',
+      );
     });
 
     test('adds the year for another year and rejects an invalid date', () => {
       expect(formatDayAndTime(Date.UTC(2025, 10, 2, 15, 20), options)).toBe(
-        'Sun, Nov 2, 2025, 9:20 AM',
+        'Sun, Nov 2, 2025, 9:20\u00a0AM',
       );
       expect(formatDayAndTime('nope', options)).toBe('Invalid date');
     });
@@ -385,7 +407,9 @@ describe('COR-2010 board forms', () => {
     });
 
     test('falls back to the absolute form beyond a week', () => {
-      expect(formatRelativeTime(Date.UTC(2026, 10, 12, 9, 0), spelled)).toBe('Thu Nov 12, 3:00 AM');
+      expect(formatRelativeTime(Date.UTC(2026, 10, 12, 9, 0), spelled)).toBe(
+        'Thu Nov 12, 3:00\u00a0AM',
+      );
     });
 
     test('leaves the compact default untouched', () => {

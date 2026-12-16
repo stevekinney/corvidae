@@ -75,23 +75,37 @@ export function timesShowIn(at: number, zone: string = viewerTimeZone()): string
   return `Times show in ${zoneName(at, zone)}`;
 }
 
+/**
+ * A formatted time with one no-break space before its AM or PM, so a narrow row with enlarged text
+ * never wraps "5:28" and "PM" onto separate lines. Intl writes a narrow no-break space there on
+ * current ICU builds and a plain space on older ones; Cinder's date formatters write the same
+ * character, so every time on a page reads alike.
+ */
+export function keepMeridiemAttached(text: string): string {
+  return text.replace(/[\u00a0\u202f]/g, ' ').replace(/ (?=[ap]\.?m\b)/gi, '\u00a0');
+}
+
 /** The clock of an instant in a zone, on a twelve-hour clock: "10:42 AM". */
 export function clockTime(at: number, zone: string = viewerTimeZone()): string {
-  return new Intl.DateTimeFormat(LOCALE, {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: zone,
-  }).format(at);
+  return keepMeridiemAttached(
+    new Intl.DateTimeFormat(LOCALE, {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: zone,
+    }).format(at),
+  );
 }
 
 /** The clock of an instant in a zone to the second, on a twelve-hour clock: "10:42:11 AM". */
 export function clockTimeWithSeconds(at: number, zone: string = viewerTimeZone()): string {
-  return new Intl.DateTimeFormat(LOCALE, {
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-    timeZone: zone,
-  }).format(at);
+  return keepMeridiemAttached(
+    new Intl.DateTimeFormat(LOCALE, {
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZone: zone,
+    }).format(at),
+  );
 }
 
 /**
@@ -127,11 +141,13 @@ export function shortDate(at: number, now: number, zone: string = viewerTimeZone
 
 /** An instant written in UTC, for the tooltip of a time shown in the viewer's zone: "Nov 11, 2026, 7:42 PM UTC". */
 export function utcStamp(at: number): string {
-  return `${new Intl.DateTimeFormat(LOCALE, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(at)} UTC`;
+  return `${keepMeridiemAttached(
+    new Intl.DateTimeFormat(LOCALE, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'UTC',
+    }).format(at),
+  )} UTC`;
 }
 
 /**

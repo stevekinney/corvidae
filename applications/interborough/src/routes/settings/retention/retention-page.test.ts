@@ -476,7 +476,7 @@ describe('Settings › Data and retention › Clean-up', () => {
     expect(row.textContent).toContain('Remove expired records');
     await waitFor(() =>
       expect(row.textContent).toContain(
-        'Interborough does this every night at 3:00 AM Central time.',
+        'Interborough does this every night at 3:00\u00a0AM Central time.',
       ),
     );
     expect(buttonOf(row)).not.toBeNull();
@@ -503,7 +503,7 @@ describe('Settings › Data and retention › Clean-up', () => {
     const served = host();
     const { view } = open({ cleanUp: served.answer });
     const row = await rowReady(view, 'clean-up');
-    await waitFor(() => expect(row.textContent).toContain('every night at 3:00 AM'));
+    await waitFor(() => expect(row.textContent).toContain('every night at 3:00\u00a0AM'));
 
     await fireEvent.click(buttonOf(row));
 
@@ -513,7 +513,7 @@ describe('Settings › Data and retention › Clean-up', () => {
     expect(served.cleanedUp).toEqual(['POST']);
     // The description is the schedule alone now; the result carries the rest.
     expect(row.textContent).toContain(
-      'Interborough does this every night at 3:00 AM Central time.',
+      'Interborough does this every night at 3:00\u00a0AM Central time.',
     );
     expect(row.textContent).not.toContain('Last cleaned up');
     expect(buttonOf(row).hasAttribute('disabled')).toBe(false);

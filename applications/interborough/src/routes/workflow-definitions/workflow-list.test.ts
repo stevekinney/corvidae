@@ -699,7 +699,7 @@ describe('the internal workflows page', () => {
 
     const chat = row(container, 'agentRun');
     expect(testId(chat, 'workflow-last-run')?.textContent).toMatch(
-      /^(Today, |[A-Z][a-z]{2} \d{1,2}, )\d{1,2}:\d{2} [AP]M$/,
+      /^(Today, |[A-Z][a-z]{2} \d{1,2}, )\d{1,2}:\d{2}\u00a0[AP]M$/,
     );
     const goal = row(container, 'goalRun');
     expect(testId(goal, 'workflow-run-counts')?.textContent).toBe('0');

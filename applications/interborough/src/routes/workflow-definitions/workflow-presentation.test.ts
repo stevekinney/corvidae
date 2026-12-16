@@ -205,7 +205,7 @@ describe('a row of the list', () => {
         NOW,
         ZONE,
       ).date;
-    expect(at('2026-11-02T09:15:00-06:00')).toBe('9:15 AM');
+    expect(at('2026-11-02T09:15:00-06:00')).toBe('9:15\u00a0AM');
     expect(at('2026-10-24T09:15:00-05:00')).toBe('Oct 24');
     expect(at('2025-12-31T09:15:00-06:00')).toBe('Dec 31, 2025');
   });
@@ -235,7 +235,7 @@ describe('a row of the list', () => {
       NOW,
       ZONE,
     );
-    expect(model.date).toBe('Started 10:00 AM');
+    expect(model.date).toBe('Started 10:00\u00a0AM');
     expect(model.line.map((part) => part.status)).toEqual([
       'Running, step 2 of 4',
       undefined,
@@ -301,7 +301,7 @@ describe('a row of the list', () => {
       runs: { running: 0, today: 9, lastRunAt: '2026-10-01T08:00:00-05:00' },
       schedules: null,
     };
-    expect(workflowListRow(row, engine, NOW, ZONE).date).toBe('8:00 AM');
+    expect(workflowListRow(row, engine, NOW, ZONE).date).toBe('8:00\u00a0AM');
   });
 
   test('has Can’t load for a source the engine failed to load, and keeps what the file says', () => {
@@ -464,10 +464,10 @@ describe('the internal workflows', () => {
     const iso = (text: string) => new Date(text).toISOString();
     expect(
       internalCells({ runs: 6, lastRunAt: iso('2026-11-02T10:42:00-06:00') }, NOW, ZONE),
-    ).toEqual({ runs: '6', lastRun: 'Today, 10:42 AM' });
+    ).toEqual({ runs: '6', lastRun: 'Today, 10:42\u00a0AM' });
     expect(
       internalCells({ runs: 8, lastRunAt: iso('2026-10-30T10:07:00-05:00') }, NOW, ZONE),
-    ).toEqual({ runs: '8', lastRun: 'Oct 30, 10:07 AM' });
+    ).toEqual({ runs: '8', lastRun: 'Oct 30, 10:07\u00a0AM' });
     expect(internalCells({ runs: 0, lastRunAt: null }, NOW, ZONE)).toEqual({
       runs: '0',
       lastRun: WORKFLOW_COPY.internal.neverRun,
@@ -543,11 +543,11 @@ describe('a schedule trigger’s spec in words', () => {
     // A cron is said as the schedules say it, with a clock time, and never as "Cron, 0 9 * * 1-5".
     expect(triggerSummary({ kind: 'schedule', spec: '0 6 * * *' })).toMatchObject({
       kind: 'schedule',
-      words: expect.stringMatching(/^Every day at \d{1,2}:\d{2} [AP]M/),
+      words: expect.stringMatching(/^Every day at \d{1,2}:\d{2}\u00a0[AP]M/),
     });
     expect(triggerSummary({ kind: 'schedule', spec: '0 9 * * 1-5' })).toMatchObject({
       kind: 'schedule',
-      words: expect.stringMatching(/^Weekdays at \d{1,2}:\d{2} [AP]M/),
+      words: expect.stringMatching(/^Weekdays at \d{1,2}:\d{2}\u00a0[AP]M/),
     });
   });
 
