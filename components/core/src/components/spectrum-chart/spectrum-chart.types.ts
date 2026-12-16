@@ -17,7 +17,7 @@ export type SpectrumChartProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
   description?: string;
   /** Frequency bins with label + magnitude value. */
   bins: SpectrumBin[];
-  /** Pixel height of the chart. Default `160`. */
+  /** Pixel height of the chart. Defaults to a third of its width, between 200 and 320. */
   height?: number;
   /** Whether the chart is in a loading state. */
   loading?: boolean;
@@ -42,7 +42,7 @@ export type SpectrumChartSchemaProps = {
   description?: string;
   /** Frequency bins with label + magnitude value. */
   bins: SpectrumBin[];
-  /** Pixel height of the chart. Default `160`. */
+  /** Pixel height of the chart. Defaults to a third of its width, between 200 and 320. */
   height?: number;
   /** Whether the chart is in a loading state. Default `false`. */
   loading?: boolean;

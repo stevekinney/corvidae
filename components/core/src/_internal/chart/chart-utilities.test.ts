@@ -255,6 +255,15 @@ describe('scale factories', () => {
     expect(scale('c')).toBeCloseTo(100);
   });
 
+  test('createBandScale bands fill the whole range, padding included', () => {
+    for (const count of [1, 2, 3, 7]) {
+      const domain = Array.from({ length: count }, (_, index) => String(index));
+      const scale = createBandScale(domain, [0, 300], 0.18);
+      const last = scale(domain[count - 1]!)! + scale.bandwidth();
+      expect(last).toBeCloseTo(300);
+    }
+  });
+
   test('createBandScale positions each band and reports a positive bandwidth', () => {
     const scale = createBandScale(['a', 'b'], [0, 100], 0);
     expect(scale('a')).toBeCloseTo(0);

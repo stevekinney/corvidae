@@ -94,8 +94,9 @@
   /* ----------------------------------------
  * Line arm (`points`): a thin trend line over a baseline, a dot on the latest value, and a label
  * at each end of the axis. The line is an SVG stretched to the plot with a non-scaling stroke, so
- * the stroke stays 2px at any width. The line and the dot are the accent unless a theme palette
- * names another colour. The dot is an element placed over the line, because a circle drawn inside
+ * the stroke stays 2px at any width. The line and the dot take the same colour as the bar arm's
+ * fill (the chart accent, or the first colour of a theme palette), so a bar and a line stacked in
+ * one list read as one family. The dot is an element placed over the line, because a circle drawn inside
  * the stretched SVG would squash into an oval.
  * ---------------------------------------- */
 
@@ -131,7 +132,7 @@
   }
 
   .cinder-sparkbar__path {
-    stroke: var(--_cinder-sparkbar-line-color, var(--cinder-accent-solid));
+    stroke: var(--_cinder-chart-accent, var(--cinder-accent-solid));
     stroke-width: 2;
     stroke-linejoin: round;
     stroke-linecap: round;
@@ -143,7 +144,7 @@
     inline-size: 0.4375rem;
     block-size: 0.4375rem;
     border-radius: var(--cinder-radius-full);
-    background: var(--_cinder-sparkbar-line-color, var(--cinder-accent-solid));
+    background: var(--_cinder-chart-accent, var(--cinder-accent-solid));
     transform: translate(50%, -50%);
   }
 

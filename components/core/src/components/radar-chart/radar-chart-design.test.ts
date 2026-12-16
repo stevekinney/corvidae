@@ -35,6 +35,17 @@ describe('RadarChart design defaults', () => {
     expect(rule).not.toMatch(/fill:\s*var\(--cinder-text-secondary\)/);
   });
 
+  test('scale numbers are drawn above the series and carry a surface-coloured halo', () => {
+    const { container } = render(RadarChart, { label: 'Compare', axes, series: threeSeries });
+    const label = container.querySelector('.cinder-radar-chart__ring-label')!;
+    const outline = container.querySelector('.cinder-radar-chart__outline')!;
+    // Later in document order paints above: a series edge must not run over the number.
+    expect(outline.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const rule = css.match(/\.cinder-radar-chart__ring-label \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('paint-order: stroke');
+    expect(rule).toContain('stroke: var(--_cinder-chart-background, var(--cinder-surface-canvas))');
+  });
+
   test('scale labels sit between the first two spokes, clear of the first axis label', () => {
     const { container } = render(RadarChart, { label: 'Compare', axes, series: oneSeries });
     const centreX = Number(
@@ -59,7 +70,7 @@ describe('RadarChart design defaults', () => {
 
   test('the visually hidden data table leaves no empty scroll region in the tab order', () => {
     const { container } = render(RadarChart, { label: 'Compare', axes, series: oneSeries });
-    expect(container.querySelector('table.cinder-sr-only')).not.toBeNull();
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
     expect(container.querySelector('.cinder-table-scroll')).toBeNull();
   });
 

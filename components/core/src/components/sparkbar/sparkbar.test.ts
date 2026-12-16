@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -271,11 +272,12 @@ describe('Sparkbar line arm (COR-2010, row 76n)', () => {
 });
 
 describe('Sparkbar line colour (COR-2010, row 76n)', () => {
-  test('the line and its end dot are the accent, unless a theme palette names a colour', () => {
-    const { container, unmount } = render(Sparkbar, { points: [1, 2, 3], label: 'Trend' });
-    const root = container.querySelector<HTMLElement>('.cinder-sparkbar');
-    expect(root?.style.getPropertyValue('--_cinder-sparkbar-line-color')).toBe('');
-    unmount();
+  test('the line and its end dot take the bar arm colour, which a theme palette sets', () => {
+    const css = readFileSync(new URL('./sparkbar.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.cinder-sparkbar__path \{[^}]*stroke: var\(--_cinder-chart-accent/);
+    expect(css).toMatch(
+      /\.cinder-sparkbar__endpoint \{[^}]*background: var\(--_cinder-chart-accent/,
+    );
 
     const themed = render(Sparkbar, {
       points: [1, 2, 3],
@@ -285,7 +287,7 @@ describe('Sparkbar line colour (COR-2010, row 76n)', () => {
     expect(
       themed.container
         .querySelector<HTMLElement>('.cinder-sparkbar')
-        ?.style.getPropertyValue('--_cinder-sparkbar-line-color'),
+        ?.style.getPropertyValue('--_cinder-chart-accent'),
     ).toBe('rebeccapurple');
   });
 });

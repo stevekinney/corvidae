@@ -188,7 +188,7 @@ describe('MatrixChart', () => {
       dataTableVisibility: 'screen-reader-only',
     });
 
-    expect(container.querySelector('table.cinder-sr-only')).not.toBeNull();
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
   });
 
   test('renders accessible SVG title when data is present', () => {

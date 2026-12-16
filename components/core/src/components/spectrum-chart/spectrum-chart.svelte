@@ -24,7 +24,7 @@
     label,
     description,
     bins,
-    height = 160,
+    height,
     loading = false,
     dataTableVisibility = 'screen-reader-only',
     dataTableCaption,
@@ -43,6 +43,8 @@
   let measuredWidth = $state(400);
   // The plot loses about this much to the magnitude labels and padding, before they are measured.
   const ESTIMATED_AXIS_MARGIN = 56;
+  const MINIMUM_DEFAULT_HEIGHT = 200;
+  const MAXIMUM_DEFAULT_HEIGHT = 320;
 
   const observeResize = useResizeObserver((entries) => {
     const entry = entries[0];
@@ -50,6 +52,16 @@
     // width is kept rather than collapsing the geometry.
     if (entry && entry.contentRect.width > 0) measuredWidth = entry.contentRect.width;
   });
+
+  // Without a `height` the plot keeps a third of its width, between 200 and 320px, so a wide chart
+  // is never a 9:1 strip of crushed bars and a narrow one is still tall enough to read.
+  const resolvedHeight = $derived(
+    height ??
+      Math.min(
+        MAXIMUM_DEFAULT_HEIGHT,
+        Math.max(MINIMUM_DEFAULT_HEIGHT, Math.round(measuredWidth / 3)),
+      ),
+  );
 
   const isEmpty = $derived(bins.length === 0);
   const resolvedTheme = $derived(resolveChartTheme(theme));
@@ -93,17 +105,13 @@
 
   // Feed the actual guide labels into the shared geometry calculator so long
   // numeric/frequency labels receive enough room without fixed margins.
-  const maxXLabels = 8;
-  // The stride also follows the measured width and the longest label, so '1.1 kHz 1.76 kHz' never
-  // touches on a phone: labels thin out until each has clear space.
+  // The stride follows the measured width and the longest label, so '1.1 kHz 1.76 kHz' never
+  // touches on a phone: labels thin out until each has clear space, and on a wide chart every bar
+  // keeps its label rather than every second one.
   const xLabelStep = $derived(
-    Math.max(
-      1,
-      Math.ceil(bins.length / maxXLabels),
-      axisLabelStride(
-        bins.map((bin) => bin.label),
-        measuredWidth - ESTIMATED_AXIS_MARGIN,
-      ),
+    axisLabelStride(
+      bins.map((bin) => bin.label),
+      measuredWidth - ESTIMATED_AXIS_MARGIN,
     ),
   );
   const xTickLabels = $derived(
@@ -113,9 +121,11 @@
     yTicks.map((tick, index) => formatNumericValue(tick, undefined, undefined, { index })),
   );
   const geometry = $derived(
-    createChartGeometry(measuredWidth, height, {
+    createChartGeometry(measuredWidth, resolvedHeight, {
       xTickLabels,
       yTickLabels,
+      // Frequency labels are centred on bars inside the plot, so the bars run to the edge.
+      endMargin: 16,
       measureText,
       measurementElement: rootElement,
       measurementVersion,
@@ -178,7 +188,7 @@
   {/if}
   <div
     class="cinder-spectrum-chart__viewport"
-    style:height="{height}px"
+    style:height="{resolvedHeight}px"
     data-cinder-loading={loading || undefined}
   >
     {#if loading}
@@ -188,7 +198,7 @@
     {/if}
     <svg
       role="img"
-      viewBox={`0 0 ${measuredWidth} ${height}`}
+      viewBox={`0 0 ${measuredWidth} ${resolvedHeight}`}
       aria-hidden={loading || isEmpty ? 'true' : undefined}
       aria-labelledby={!loading && !isEmpty ? `${rootId}-svg-title` : undefined}
     >

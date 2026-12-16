@@ -449,7 +449,7 @@
         model.tableRows.length,
         model.targets.length,
       )}
-      headers={['Series', 'X', 'Value']}
+      headers={['Series', xAxis?.label ?? 'Category', 'Value']}
       rows={model.tableRows.map((row) => ({
         id: row.id,
         header: row.seriesLabel,

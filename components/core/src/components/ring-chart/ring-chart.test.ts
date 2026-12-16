@@ -264,7 +264,8 @@ describe('RingChart', () => {
       ['Series', 'Value', 'Maximum', 'Percent'],
     );
     expect(table.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(table.className).toContain('cinder-sr-only');
+    expect(table.closest('.cinder-sr-only')).not.toBeNull();
+    expect(table.className).not.toContain('cinder-sr-only');
   });
 
   test('reports the true value in the summary and table when a ring is full', () => {
@@ -321,5 +322,14 @@ describe('RingChart', () => {
     expect(container.querySelectorAll('.cinder-ring-chart__ring')).toHaveLength(0);
     expect(container.querySelector('.cinder-ring-chart__legend')).toBeNull();
     expect(container.querySelectorAll('tbody tr')).toHaveLength(0);
+  });
+});
+
+describe('RingChart legend', () => {
+  test('a legend value never wraps across lines and the label is the part that shrinks', () => {
+    const value = css.match(/\.cinder-ring-chart__legend-value \{[^}]*\}/)?.[0] ?? '';
+    expect(value).toContain('white-space: nowrap');
+    const label = css.match(/\.cinder-ring-chart__legend-label \{[^}]*\}/)?.[0] ?? '';
+    expect(label).toContain('min-inline-size: 0');
   });
 });

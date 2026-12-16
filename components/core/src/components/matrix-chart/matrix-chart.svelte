@@ -359,6 +359,7 @@
         cells: row.values.map((cell) => (cell.value !== null ? formatValue(cell.value) : '—')),
       }))}
       visibilityClass={dataTableClass(dataTableVisibility)}
+      figureColumns="all"
     />
   {/if}
 </figure>

@@ -96,6 +96,7 @@
   }
 
   .cinder-ring-chart__legend-label {
+    min-inline-size: 0;
     display: inline-flex;
     align-items: center;
     gap: var(--cinder-space-2);
@@ -105,6 +106,9 @@
      scale it is out of. */
   .cinder-ring-chart__legend-value {
     font-variant-numeric: tabular-nums;
+    /* One figure never breaks across lines ("82 of" over "100"); the label shrinks instead. */
+    white-space: nowrap;
+    flex: none;
   }
 
   .cinder-ring-chart__legend-of {

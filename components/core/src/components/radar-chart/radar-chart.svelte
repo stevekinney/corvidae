@@ -286,14 +286,6 @@
               y2={spoke.y}
             />
           {/each}
-          {#each model.rings as ring (ring.fraction)}
-            <text
-              class="cinder-radar-chart__ring-label"
-              x={ring.labelPoint.x + 4}
-              y={ring.labelPoint.y}
-              dominant-baseline="middle">{ring.label}</text
-            >
-          {/each}
         </g>
         <g aria-hidden="true">
           {#each axes as axis, axisIndex (axis.id)}
@@ -341,6 +333,18 @@
             {/each}
           </g>
         {/each}
+        <!-- Scale numbers are drawn after the series, with a halo, so a polygon edge or fill never
+             runs through them. -->
+        <g aria-hidden="true">
+          {#each model.rings as ring (ring.fraction)}
+            <text
+              class="cinder-radar-chart__ring-label"
+              x={ring.labelPoint.x + 4}
+              y={ring.labelPoint.y}
+              dominant-baseline="middle">{ring.label}</text
+            >
+          {/each}
+        </g>
         {#if tooltip}
           {#each model.targets as target (target.id)}
             <circle
@@ -386,6 +390,7 @@
       headers={['Axis', ...series.map((item) => item.label)]}
       rows={model.tableRows}
       visibilityClass={dataTableClass(dataTableVisibility)}
+      figureColumns="all"
     />
   {/if}
 

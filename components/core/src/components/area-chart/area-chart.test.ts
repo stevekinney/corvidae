@@ -1,6 +1,10 @@
 /// <reference lib="dom" />
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
+import {
+  DEFAULT_TEST_VIEWPORT,
+  setTestViewportWidth,
+} from '@lostgradient/component-tooling/test/viewport.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 import type { ChartMarkContext, ChartXAxisConfiguration, ChartXValue } from '../../index.ts';
 
@@ -47,7 +51,9 @@ describe('AreaChart', () => {
     const { container } = render(AreaChart, { label: 'Usage trend', series });
 
     expect(container.querySelector('.cinder-area-chart__area')).not.toBeNull();
-    expect(container.querySelector('table')?.className).toContain('cinder-sr-only');
+    // The wrapper clips the table: sr-only on a display:table box alone widened the page.
+    expect(container.querySelector('table')?.className).not.toContain('cinder-sr-only');
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
   });
 
   test('stacked mode marks the chart mode', () => {
@@ -279,6 +285,20 @@ describe('AreaChart', () => {
 
     await fireEvent.keyDown(target, { key: 'Escape' });
     expect(queryByText('Jan: 30')).toBeNull();
+  });
+
+  test('a point tooltip stays a floating label on a phone, never a docked sheet', async () => {
+    setTestViewportWidth(375);
+    try {
+      const { getByRole } = render(AreaChart, { label: 'Usage trend', tooltip: true, series });
+      await fireEvent.focus(getByRole('button', { name: 'Usage, Jan, 30' }));
+      const tooltip = document.body.querySelector('[role="tooltip"]');
+      expect(tooltip).not.toBeNull();
+      expect(tooltip?.closest('[data-cinder-sheet]')).toBeNull();
+      expect(document.body.querySelector('dialog.cinder-drawer')).toBeNull();
+    } finally {
+      setTestViewportWidth(DEFAULT_TEST_VIEWPORT.width);
+    }
   });
 
   test('keyboard focus renders one visual-only SVG focus-ring layer', async () => {

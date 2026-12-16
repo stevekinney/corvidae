@@ -36,8 +36,10 @@ export type SpectrogramProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
    * When omitted, bins are labelled by index.
    */
   frequencyLabels?: string[];
-  /** Pixel height of the chart. Default `200`. */
+  /** Pixel height of the chart. Defaults to a third of its width, between 200 and 360. */
   height?: number;
+  /** Whether to show the colour key (the ramp with its lowest and highest value) under the heatmap. Default `true`. */
+  legend?: boolean;
   /** Whether the chart is in a loading state. */
   loading?: boolean;
   /** Controls data table visibility. Default `screen-reader-only`. */
@@ -63,8 +65,10 @@ export type SpectrogramSchemaProps = {
   frames: SpectrogramFrame[];
   /** Optional frequency-bin labels for the y-axis (e.g. ['100 Hz', '200 Hz', …]). When omitted, bins are labelled by index. */
   frequencyLabels?: string[];
-  /** Pixel height of the chart. Default `200`. */
+  /** Pixel height of the chart. Defaults to a third of its width, between 200 and 360. */
   height?: number;
+  /** Whether to show the colour key (the ramp with its lowest and highest value) under the heatmap. Default `true`. */
+  legend?: boolean;
   /** Whether the chart is in a loading state. Default `false`. */
   loading?: boolean;
   /** Controls data table visibility. Default `screen-reader-only`. */

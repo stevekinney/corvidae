@@ -7,11 +7,15 @@
     pointer-events: none;
   }
 
+  /* A point's readout is a small floating label beside its point, so it is capped to a readable
+   * width and never grows into a viewport-wide sheet on a phone. */
   .cinder-chart-tooltip {
     display: grid;
     gap: var(--cinder-space-1);
+    max-inline-size: 16rem;
     color: inherit;
     font-size: var(--cinder-text-sm);
+    overflow-wrap: anywhere;
   }
 
   .cinder-chart-tooltip strong,

@@ -34,9 +34,10 @@
     rx: 2;
   }
 
+  /* A solid, quiet hairline drawn behind the bars; a dashed line read as noise through them. */
   .cinder-spectrum-chart__grid-line {
     stroke: var(--_cinder-chart-grid, currentColor);
-    stroke-dasharray: 3 3;
+    stroke-opacity: 0.35;
   }
 
   .cinder-spectrum-chart__tick-label {
