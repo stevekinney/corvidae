@@ -31,7 +31,7 @@ Each fact takes an optional icon, a value and an optional `href` that makes the 
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Custom class merged with `.cinder-key-facts`. |
 | `label` | `string` | no | — | Accessible name of the list, such as "Details". Left unset, the list is unnamed. |
-| `showLabels` | `boolean` | no | `false` | Draws each fact's `label` before its value ("Neighborhood Lower Downtown"), so a fact without an icon still says what it is. A fact with neither an icon nor a drawn label reads as a bare string to a sighted reader, so the component warns in development when a row has one. |
+| `labelsVisible` | `boolean` | no | `false` | Draws each fact's `label` before its value ("Neighborhood Lower Downtown"), so a fact without an icon still says what it is. A fact with neither an icon nor a drawn label reads as a bare string to a sighted reader, so the component warns in development when a row has one. |
 | `items` | `(opaque)` | yes | — | The facts in reading order. A fact wraps to the next line as a whole, and no separator glyph is drawn between facts. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

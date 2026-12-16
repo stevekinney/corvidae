@@ -42,9 +42,9 @@ describe('KeyFacts', () => {
     expect(container.querySelector('.cinder-sr-only')?.textContent).toBe('Neighborhood: ');
   });
 
-  test('showLabels draws each fact’s kind before its value instead of hiding it', () => {
+  test('labelsVisible draws each fact’s kind before its value instead of hiding it', () => {
     const { container } = render(KeyFacts, {
-      showLabels: true,
+      labelsVisible: true,
       items: [{ value: 'LoDo', label: 'Neighborhood' }],
     });
     expect(container.querySelector('.cinder-key-facts__label')?.textContent).toBe('Neighborhood');
@@ -65,7 +65,7 @@ describe('KeyFacts', () => {
       expect(warn).toHaveBeenCalledTimes(1);
       expect(String(warn.mock.calls[0]?.[0])).toContain('neither an icon nor a visible label');
       warn.mockClear();
-      render(KeyFacts, { showLabels: true, items: [{ value: 'LoDo', label: 'Neighborhood' }] });
+      render(KeyFacts, { labelsVisible: true, items: [{ value: 'LoDo', label: 'Neighborhood' }] });
       expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();

@@ -8,17 +8,17 @@
   import Link from '../link/link.svelte';
   import type { KeyFactsProps } from './key-facts.types.ts';
 
-  let { items, label, showLabels = false, class: className, ...rest }: KeyFactsProps = $props();
+  let { items, label, labelsVisible = false, class: className, ...rest }: KeyFactsProps = $props();
 
   // A fact a sighted reader cannot tell the kind of: no icon, and no drawn label.
   const unexplained = $derived(
-    items.filter((fact) => !fact.icon && !(showLabels && fact.label)).length,
+    items.filter((fact) => !fact.icon && !(labelsVisible && fact.label)).length,
   );
 
   $effect(() => {
     if (unexplained > 0) {
       devWarn(
-        `[cinder/KeyFacts] ${unexplained} fact(s) have neither an icon nor a visible label, so a sighted reader sees a bare string. Give each fact an \`icon\`, or set \`showLabels\` and a \`label\` on each.`,
+        `[cinder/KeyFacts] ${unexplained} fact(s) have neither an icon nor a visible label, so a sighted reader sees a bare string. Give each fact an \`icon\`, or set \`labelsVisible\` and a \`label\` on each.`,
       );
     }
   });
@@ -28,14 +28,14 @@
   {...rest}
   class={classNames('cinder-key-facts', className)}
   aria-label={label}
-  data-cinder-show-labels={showLabels ? '' : undefined}
+  data-cinder-labels-visible={labelsVisible ? '' : undefined}
 >
   {#each items as fact, index (index)}
     <li class="cinder-key-facts__item">
       {#if fact.icon}
         <span class="cinder-key-facts__icon" aria-hidden="true">{@render fact.icon()}</span>
       {/if}
-      {#if fact.label && showLabels}
+      {#if fact.label && labelsVisible}
         <span class="cinder-key-facts__label">{fact.label}</span>
       {:else if fact.label}
         <span class="cinder-sr-only">{`${fact.label}: `}</span>

@@ -40,7 +40,7 @@
     color: var(--cinder-text-muted);
   }
 
-  .cinder-key-facts[data-cinder-show-labels] span.cinder-key-facts__value {
+  .cinder-key-facts[data-cinder-labels-visible] span.cinder-key-facts__value {
     color: var(--cinder-text-default);
   }
 
