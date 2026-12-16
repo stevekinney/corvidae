@@ -20,9 +20,12 @@
 />
 
 <Modal bind:open chrome="none" aria-label="Image viewer" closeButtonVisible={false} {triggerRef}>
+  <!-- A chromeless modal paints no surface, so the content brings its own. This one is dark, so it
+       is also a dark theme island: the text and the Button resolve their colours against it. -->
   <div
     data-cinder-modal-backdrop
-    style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; width: 100%; height: 100%; color: white; background: rgba(0, 0, 0, 0.85);"
+    data-theme="dark"
+    style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; width: 100%; height: 100%; color: var(--cinder-text-default); background: rgba(0, 0, 0, 0.85);"
   >
     <p>Full-bleed content with no header or border.</p>
     <Button label="Close" onclick={() => (open = false)} />

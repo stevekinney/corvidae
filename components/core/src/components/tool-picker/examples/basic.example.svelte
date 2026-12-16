@@ -65,6 +65,7 @@
       description: 'Refunds an order to the original card',
       group: 'Built in',
       meta: 'Dangerous',
+      metaTone: 'danger',
       detail: 'Always (default)',
     },
     {
@@ -101,6 +102,7 @@
       description: 'Deletes a branch from a GitHub repository',
       group: 'GitHub',
       meta: 'Dangerous',
+      metaTone: 'danger',
       detail: 'Always (default)',
     },
     {
@@ -139,4 +141,11 @@
   </p>
 </div>
 
-<ToolPicker bind:open bind:selected {items} {groups} />
+<ToolPicker
+  bind:open
+  bind:selected
+  {items}
+  {groups}
+  metaHeading="Risk"
+  detailHeading="Asks first"
+/>

@@ -772,3 +772,12 @@ describe('ConfirmDialog focus trap', () => {
     expect(document.activeElement).toBe(closeButton);
   });
 });
+
+describe('ConfirmDialog footer rhythm', () => {
+  test('the typed confirmation sits a body step (20px) above the actions it gates', async () => {
+    const css = await Bun.file(new URL('./confirm-dialog.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__footer > \.cinder-input-field \{\s*margin-block-end: var\(--cinder-space-5\);/,
+    );
+  });
+});

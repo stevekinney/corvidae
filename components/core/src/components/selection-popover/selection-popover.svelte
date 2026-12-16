@@ -30,6 +30,7 @@
     position,
     open = false,
     label = 'Selection actions',
+    triggerRef = null,
     actions,
     onCommentSubmit,
     onExpand,
@@ -232,7 +233,13 @@
   function rememberFocus(): void {
     if (restoreFocusElement) return;
     const activeElement = document.activeElement;
-    restoreFocusElement = activeElement instanceof HTMLElement ? activeElement : null;
+    // Safari does not focus a button when it is clicked, so nothing may hold focus when the
+    // popover opens. The element that opened it then takes focus back on close instead of
+    // `<body>`.
+    const holdsFocus = activeElement instanceof HTMLElement && activeElement !== document.body;
+    restoreFocusElement = holdsFocus
+      ? activeElement
+      : (triggerRef ?? (activeElement instanceof HTMLElement ? activeElement : null));
   }
 
   // The remembered element describes "what had focus before this popover

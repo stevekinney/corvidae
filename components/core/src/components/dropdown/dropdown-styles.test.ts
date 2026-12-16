@@ -66,3 +66,55 @@ describe('dropdown trigger caret', () => {
     expect(declaration(caret, 'opacity')).toBe('0.8');
   });
 });
+
+describe('docked Dropdown sheet', () => {
+  const docked = "[data-cinder-sheet='docked']";
+
+  test('dims the page behind it with the shared scrim and draws a grabber', () => {
+    const scrim = ruleFor(`.cinder-dropdown__menu${docked}::backdrop`);
+    expect(declaration(scrim, 'background-color')).toBe(
+      'var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop))',
+    );
+    const grabber = ruleFor(`.cinder-dropdown__menu${docked}::before`);
+    expect(declaration(grabber, 'content')).toBe("''");
+    expect(declaration(grabber, 'inline-size')).toBe('2.25rem');
+  });
+
+  test('rows are 44px targets and the last row clears the screen edge', () => {
+    const rows = ruleFor(`.cinder-dropdown__menu${docked} .cinder-dropdown-item`);
+    expect(declaration(rows, 'min-block-size')).toBe('var(--cinder-touch-target-min)');
+    const sheet = ruleFor(`.cinder-dropdown__menu${docked}`);
+    expect(declaration(sheet, 'padding-bottom')).toBe(
+      'max(var(--cinder-space-4), env(safe-area-inset-bottom))',
+    );
+  });
+});
+
+describe('Dropdown menu geometry', () => {
+  test('a menu reserves no scrollbar gutter, so its rows run the full width', () => {
+    const menu = ruleFor(".cinder-_floating-surface.cinder-dropdown-menu:where([role='menu'])");
+    expect(declaration(menu, 'scrollbar-gutter')).toBe('auto');
+  });
+
+  test('a hovered trigger fills with the inset surface, not the near-invisible hover tint', () => {
+    const hover = ruleFor(
+      ".cinder-dropdown-trigger:hover:not([aria-expanded='true']):not([aria-disabled='true'])",
+    );
+    expect(declaration(hover, 'background')).toBe('var(--cinder-surface-inset)');
+  });
+});
+
+describe('Dropdown open example', () => {
+  // The part pages (item, group, label, separator, menu) render the parent's examples, and a menu
+  // only shows its parts while open, so one example mounts the menu open with every part in it.
+  test('an example mounts the menu open with a group, a label, a separator and a danger item', () => {
+    const source = readFileSync(
+      fileURLToPath(new URL('./examples/open-menu.example.svelte', import.meta.url)),
+      'utf8',
+    );
+    expect(source).toContain('let open = $state(true)');
+    for (const part of ['Group', 'Label', 'Separator', 'Item variant="danger"']) {
+      expect(source).toContain(`<Dropdown.${part}`);
+    }
+  });
+});

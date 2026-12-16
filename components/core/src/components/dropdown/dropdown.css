@@ -324,7 +324,9 @@
  * "stick" after tap. Placed before :active rules so press feedback wins on tap. */
   @media (hover: hover) {
     .cinder-dropdown-trigger:hover:not([aria-expanded='true']):not([aria-disabled='true']) {
-      background: var(--cinder-surface-hover);
+      /* The inset surface, as a Button's hover, because the hover tint was nearly the resting
+         fill (a hovered trigger did not read as hovered). */
+      background: var(--cinder-surface-inset);
     }
 
     .cinder-dropdown-item[data-cinder-variant='default']:hover {
@@ -710,9 +712,42 @@
     max-height: 90dvh;
     margin: 0;
     overflow-y: auto;
-    padding-bottom: max(var(--cinder-space-1), env(safe-area-inset-bottom));
+    /* The last row clears the screen edge and the home indicator. */
+    padding-bottom: max(var(--cinder-space-4), env(safe-area-inset-bottom));
     border-width: var(--cinder-border-width) 0 0;
     border-radius: var(--cinder-radius-lg) var(--cinder-radius-lg) 0 0;
     translate: none;
+  }
+
+  /* The sheet is a dialog-like surface that left its trigger, so it reads as one: the page behind
+   * it is dimmed by the same scrim a Modal sheet uses (a light dismiss target, because the menu is
+   * a top-layer popover), and a grabber marks the top edge. */
+  .cinder-dropdown__menu[data-cinder-sheet='docked']::backdrop,
+  .cinder-dropdown-menu[data-cinder-sheet='docked']::backdrop {
+    background-color: var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop));
+  }
+
+  .cinder-dropdown__menu[data-cinder-sheet='docked']::before,
+  .cinder-dropdown-menu[data-cinder-sheet='docked']::before {
+    content: '';
+    display: block;
+    inline-size: 2.25rem;
+    block-size: 0.25rem;
+    margin: var(--cinder-space-2) auto var(--cinder-space-1);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-border-contrast);
+  }
+
+  /* Rows are full touch targets in the sheet, on any pointer: a phone viewport is touch. */
+  .cinder-dropdown__menu[data-cinder-sheet='docked'] .cinder-dropdown-item,
+  .cinder-dropdown-menu[data-cinder-sheet='docked'] .cinder-dropdown-item {
+    min-block-size: var(--cinder-touch-target-min);
+  }
+
+  /* A menu that fits has no scrollbar, so it reserves no gutter: the shared floating surface
+   * reserves one for lists (`scrollbar-gutter: stable`), which on a classic-scrollbar platform
+   * pushed the menu's rows and separators 15px short of its right edge. */
+  .cinder-_floating-surface.cinder-dropdown-menu:where([role='menu']) {
+    scrollbar-gutter: auto;
   }
 }

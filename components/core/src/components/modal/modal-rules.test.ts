@@ -46,7 +46,11 @@ describe('Modal close control touch target (COR-2403)', () => {
   test('keeps its 36px painted face and reaches 44px out of flow only on a coarse pointer', () => {
     expect(declared('.cinder-modal__close', 'width')).toBe('2.25rem');
     expect(declared('.cinder-modal__close', 'height')).toBe('2.25rem');
-    expect(declared('.cinder-modal__close', 'inset-block-start')).toBe('var(--cinder-space-2)');
+    // The 36px face is centred on the title's first line, and a docked sheet clears the grabber.
+    const closeTop = declared('.cinder-modal__close', 'inset-block-start') ?? '';
+    expect(closeTop).toContain('var(--cinder-text-lg) * var(--cinder-leading-snug)');
+    expect(closeTop).toContain('var(--_cinder-modal-grabber-height, 0px)');
+    expect(css).toContain('--_cinder-modal-grabber-height: calc(');
     expect(declared('.cinder-modal__close', 'margin-inline')).toBe('auto var(--cinder-space-2)');
     expect(declared('.cinder-modal__panel', 'overflow')).toBe('hidden');
 

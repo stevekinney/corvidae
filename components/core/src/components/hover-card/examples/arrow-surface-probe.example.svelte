@@ -7,21 +7,22 @@
 <script lang="ts">
   import { Button, HoverCard } from '@lostgradient/cinder';
 
-  let open = $state(false);
+  let open = $state(true);
 </script>
 
+<!-- The card opens below its trigger, so the room is reserved under the row, not above it. -->
 <div
-  style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-block-start: 4rem;"
+  style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-block-end: 9rem;"
 >
-  <Button onclick={() => (open = true)}>Show arrow probe</Button>
-  <Button onclick={() => (open = false)}>Hide arrow probe</Button>
+  <Button onclick={() => (open = true)}>Show card</Button>
+  <Button onclick={() => (open = false)}>Hide card</Button>
 
   <HoverCard bind:open arrowVisible>
     {#snippet trigger()}
-      <Button variant="soft">Arrow probe</Button>
+      <Button variant="link">Arrow indicator</Button>
     {/snippet}
 
-    <strong>Arrow probe</strong>
-    <p>Fixed-open panel with its arrow visible for pixel sampling.</p>
+    <strong>Arrow indicator</strong>
+    <p>The arrow points back at the link that opened this card.</p>
   </HoverCard>
 </div>

@@ -11,12 +11,12 @@
 </script>
 
 <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
-  <Button onclick={() => (open = true)}>Show</Button>
-  <Button onclick={() => (open = false)}>Hide</Button>
+  <Button onclick={() => (open = true)}>Show CIN-14 card</Button>
+  <Button onclick={() => (open = false)}>Hide CIN-14 card</Button>
 
   <HoverCard bind:open>
     {#snippet trigger()}
-      <Button variant="soft">CIN-14</Button>
+      <Button variant="link">CIN-14</Button>
     {/snippet}
 
     <strong>CIN-14</strong>

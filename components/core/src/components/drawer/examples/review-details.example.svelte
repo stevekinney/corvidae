@@ -29,6 +29,6 @@
   <p>The order is ready to review.</p>
 
   {#snippet footer()}
-    <Button label="Done" onclick={() => (open = false)} />
+    <Button variant="primary" label="Done" onclick={() => (open = false)} />
   {/snippet}
 </Drawer>

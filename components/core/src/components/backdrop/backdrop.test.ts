@@ -184,3 +184,10 @@ describe('Backdrop body-scroll lock', () => {
     expect(document.body.style.overflow).toBe('');
   });
 });
+
+describe('Backdrop foreground', () => {
+  test('sets a theme-following text colour so children stay legible on the scrim', async () => {
+    const css = await Bun.file(new URL('./backdrop.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-backdrop \{[^}]*color: var\(--cinder-text-default\);/s);
+  });
+});

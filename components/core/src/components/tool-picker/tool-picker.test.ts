@@ -667,3 +667,59 @@ describe('ToolPicker styles', () => {
     expect(css).toContain("@import '../modal/modal.css'");
   });
 });
+
+describe('ToolPicker round-two fixes', () => {
+  test('the search field is the autofocus target, so opening the picker lands focus on it', () => {
+    renderPicker();
+    const search = requiredInstance(
+      dialog().querySelector('input[type="search"]'),
+      HTMLInputElement,
+    );
+    expect(search.autofocus).toBe(true);
+  });
+
+  test('column headings are drawn once and read before each value', () => {
+    renderPicker({ metaHeading: 'Risk', detailHeading: 'Asks first' });
+    const columns = dialog().querySelector('.cinder-tool-picker__columns');
+    expect(columns?.getAttribute('aria-hidden')).toBe('true');
+    expect(columns?.textContent).toContain('Risk');
+    expect(columns?.textContent).toContain('Asks first');
+    const row = rowOf('Delete branch');
+    expect(row.querySelector('.cinder-tool-picker__meta .cinder-sr-only')?.textContent).toBe(
+      'Risk:',
+    );
+  });
+
+  test('no column headings are drawn unless the page names them', () => {
+    renderPicker();
+    expect(dialog().querySelector('.cinder-tool-picker__columns')).toBeNull();
+  });
+
+  test('a dangerous risk word is drawn apart from the plain ones', () => {
+    renderPicker({
+      items: items.map((item) =>
+        item.meta === 'Dangerous' ? { ...item, metaTone: 'danger' } : item,
+      ),
+    });
+    expect(dialog().querySelector('[data-cinder-tone="danger"]')?.textContent).toBe('Dangerous');
+  });
+
+  test('supporting text is regular weight and a danger risk word is semibold', async () => {
+    const css = await Bun.file(new URL('./tool-picker.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-tool-picker__description').get('font-weight')).toBe(
+      'var(--cinder-font-normal)',
+    );
+    expect(
+      declarationsFor(css, ".cinder-tool-picker__meta[data-cinder-tone='danger']").get('color'),
+    ).toBe('var(--cinder-status-danger-text)');
+  });
+});
+
+describe('ToolPicker sheet width', () => {
+  test('caps the dialog width only while it is not docked as a sheet', async () => {
+    const css = await Bun.file(new URL('./tool-picker.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-modal\.cinder-tool-picker:not\(\[data-cinder-sheet='docked'\]\) \{\s*max-width: min\(90vw/,
+    );
+  });
+});

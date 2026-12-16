@@ -10,6 +10,14 @@
 <ModalRegion>
   {#snippet children()}
     {@const modal = useModal()}
-    <Button onclick={() => modal.confirm({ title: 'Confirm action' })}>Open confirmation</Button>
+    <Button
+      onclick={() =>
+        modal.confirm({
+          title: 'Delete project',
+          description: 'The project and its runs are removed for everyone on your team.',
+          confirmLabel: 'Delete project',
+          cancelLabel: 'Keep project',
+        })}>Delete project…</Button
+    >
   {/snippet}
 </ModalRegion>

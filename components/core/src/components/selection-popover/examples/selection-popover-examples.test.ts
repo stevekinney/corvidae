@@ -279,3 +279,22 @@ describe('selection-popover examples — source analysis helpers (unit)', () => 
     ).toBe(false);
   });
 });
+
+describe('existing-comments highlights', () => {
+  // Round two found persisted highlights drawn two ways: an outlined one beside a tint-only one.
+  // Every highlight is drawn the same way; the active one is stronger, not differently shaped.
+  it('draws the resting and the active highlight both with a tint and an edge, and never with an outline that would hide the focus ring', async () => {
+    const source = await readExample('existing-comments.example.svelte');
+    const match = /function getAnchorStyle[\s\S]*?\n  }/.exec(source)?.[0] ?? '';
+    expect(match.match(/box-shadow: 0 0 0 var\(--cinder-border-width\)/g)).toHaveLength(2);
+    // An inline `outline` on the anchor overrides the browser's focus ring, leaving a 1px one.
+    expect(match).not.toContain('outline:');
+  });
+});
+
+describe('viewport-clamping triggerRef', () => {
+  it('hands the opening button to every popover so focus returns to it on close', async () => {
+    const source = await readExample('viewport-clamping.example.svelte');
+    expect(source.match(/\{triggerRef\}/g)).toHaveLength(3);
+  });
+});

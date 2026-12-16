@@ -18,8 +18,9 @@ type DrawerComponentProps = {
   placement?: DrawerPlacement;
   /**
    * Drawer width token for `left`/`right` placements.
-   * Ignored for `placement="bottom"`, which always spans the full viewport
-   * width and caps its height at 90dvh.
+   * Ignored for `placement="bottom"`, which spans the viewport up to 48rem, centred above that
+   * width so a line of text never runs the width of a desktop screen, and caps its height at
+   * 90dvh.
    * `xs` is 280px, the width of a navigation drawer; `sm` is 360px, `md` 448px, `lg` 576px and `xl`
    * 768px.
    * @default 'md'

@@ -4,6 +4,12 @@
   "import": "@lostgradient/cinder",
   "examples": [
     {
+      "id": "open-menu",
+      "title": "Open command menu",
+      "description": "The menu already open under a slash in a text field, so each CommandItem (its label, its description and the highlighted row) is visible without typing. Choose a command or press Escape to close it.",
+      "code": "<script lang=\"ts\">\n  import { onMount } from 'svelte';\n  import { CommandItem, CommandMenu, Textarea } from '@lostgradient/cinder';\n\n  const commands = [\n    { value: 'summary', label: 'Summary', description: 'Insert a summary block.' },\n    { value: 'decision', label: 'Decision', description: 'Insert a decision marker.' },\n    { value: 'follow-up', label: 'Follow-up', description: 'Insert a follow-up item.' },\n  ];\n\n  let value = $state('Meeting notes\\n\\n/');\n  let open = $state(false);\n  let query = $state('');\n  let anchor: HTMLTextAreaElement | null = $state(null);\n\n  // The field exists once the page has mounted; the menu opens against it from then on.\n  onMount(() => {\n    anchor = document.getElementById('open-field') as HTMLTextAreaElement | null;\n    open = anchor !== null;\n  });\n\n  function selectCommand(commandValue: string) {\n    const command = commands.find((item) => item.value === commandValue);\n    if (!command) return;\n    value = `${value.slice(0, value.lastIndexOf('/'))}[${command.label}]`;\n    open = false;\n    query = '';\n  }\n</script>\n\n<div\n  style=\"display: grid; gap: var(--cinder-space-3); max-inline-size: 42rem; padding-block-end: 14rem;\"\n>\n  <Textarea id=\"open-field\" label=\"Meeting notes\" rows={4} bind:value />\n</div>\n\n<CommandMenu\n  bind:open\n  bind:query\n  {anchor}\n  caretIndex={value.length}\n  label=\"Slash commands\"\n  onSelect={(selection) => selectCommand(selection.value)}\n  onDismiss={() => {\n    open = false;\n    query = '';\n  }}\n>\n  {#snippet items()}\n    {#each commands as command (command.value)}\n      <CommandItem value={command.value} description={command.description} selectionMode=\"parent\">\n        {command.label}\n      </CommandItem>\n    {/each}\n  {/snippet}\n\n  {#snippet empty()}\n    No commands match \"{query}\".\n  {/snippet}\n</CommandMenu>\n"
+    },
+    {
       "id": "slash-in-textarea",
       "title": "Slash commands in a textarea",
       "description": "A caret-anchored command menu controlled by a textarea host.",

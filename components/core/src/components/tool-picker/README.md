@@ -79,12 +79,14 @@ The headings follow Cinder’s [group label pattern](../../../documentation/inte
 | `class` | `string` | no | — | Additional CSS classes applied to the dialog. |
 | `clearSearchLabel` | `string` | no | `"Clear search"` | Label of the button in the empty state that clears the search. |
 | `collapseFrom` | `number` | no | `40` | How many selectable items it takes to switch to the long-list layout: the counter reads the total ("42 tools"), and every group but the first starts collapsed under its sticky header. |
+| `detailHeading` | `string` | no | — | A visible heading over the last trailing column ("Approval"), so "Never (default)" cannot be read as "never run". Screen readers hear it before each value. |
 | `doneLabel` | `string` | no | `"Done"` | Label of the button that closes the picker and keeps the choices. |
 | `emptyLabel` | `string` | no | `"No tools to choose from."` | The line shown when there is nothing at all to choose from (no search involved). |
 | `emptyMetaLabel` | `string` | no | `"No risk word"` | Names the trailing column of an item with no `meta`, which draws an em dash. |
 | `itemNoun` | `string` | no | `"tools"` | What the items are called, plural, in the counter, the group counts and the empty state ("tools"). The counter reads "3 of 9 tools chosen". |
 | `loading` | `boolean` | no | `false` | Draw the loading state: three skeleton rows, after 300 ms, under the title and a live search field. Nothing can be chosen until it is false. |
 | `loadingLabel` | `string` | no | `"Loading tools and skills"` | Announced politely when the loading placeholder appears. |
+| `metaHeading` | `string` | no | — | A visible heading over the first trailing column ("Risk"), so a bare word such as "Reads" says what it describes. Screen readers hear it before each value. Hidden on a narrow dialog, where the two trailing facts move under the name. |
 | `noMatchHint` | `string` | no | `"Try a shorter word."` | The line under the empty state's heading. |
 | `noneChosenLabel` | `string` | no | `"none chosen"` | Words on a group's header, after its count, when none of its items is chosen and something else is. Skills and other groups that cannot be chosen from show their `note` instead. |
 | `open` | `boolean` | yes | — | Whether the picker is open. Bindable. It closes itself on Done and Cancel, on Escape and on a click outside, and opens with the chosen items as `selected` says. |

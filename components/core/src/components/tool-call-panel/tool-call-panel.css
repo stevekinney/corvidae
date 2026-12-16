@@ -316,6 +316,23 @@
     font-size: var(--cinder-text-sm);
   }
 
+  /* The copy buttons and the retry are one family: the same corner as the Buttons around them,
+   * and a retry label longer than the panel (a translation, or 200% text) wraps instead of
+   * running out of its button. */
+  .cinder-tool-call-panel .cinder-tool-call-panel__copy,
+  .cinder-tool-call-panel-drawer .cinder-tool-call-panel__copy,
+  .cinder-tool-call-panel .cinder-tool-call-panel__retry,
+  .cinder-tool-call-panel-drawer .cinder-tool-call-panel__retry {
+    border-radius: var(--cinder-button-radius-md);
+  }
+
+  .cinder-tool-call-panel .cinder-tool-call-panel__retry,
+  .cinder-tool-call-panel-drawer .cinder-tool-call-panel__retry {
+    min-inline-size: 0;
+    white-space: normal;
+    block-size: auto;
+  }
+
   .cinder-tool-call-panel__decision {
     display: flex;
     flex-direction: column;

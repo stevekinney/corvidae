@@ -280,3 +280,13 @@ describe('AlertDialog', () => {
     expect(openValue).toBe(true);
   });
 });
+
+describe('AlertDialog sheet width', () => {
+  test('caps the panel width only when the dialog is not docked as a sheet', async () => {
+    const css = await Bun.file(new URL('./alert-dialog.css', import.meta.url)).text();
+    expect(css).toContain(
+      ".cinder-alert-dialog:not([data-cinder-sheet='docked']) .cinder-modal__panel {",
+    );
+    expect(css).not.toMatch(/\.cinder-alert-dialog \.cinder-modal__panel \{/);
+  });
+});
