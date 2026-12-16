@@ -16,9 +16,18 @@ const FIELDS = [
   '.cinder-textarea',
   '.cinder-combobox__input',
   '.cinder-date-picker__input',
+  '.cinder-tag-input__input',
 ].join(', ');
 
-const SLUGS = ['input', 'search-field', 'select', 'textarea', 'combobox', 'date-picker'];
+const SLUGS = [
+  'input',
+  'search-field',
+  'select',
+  'textarea',
+  'combobox',
+  'date-picker',
+  'tag-input',
+];
 
 type Measured = {
   field: string;
