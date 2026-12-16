@@ -2356,9 +2356,10 @@
     display: contents;
   }
 
+  /* Send and Stop are icon-only, so their glyph is never hidden: without it the button is an empty
+   * circle with no visible meaning. */
   .chat-input[data-compact] .chat-input-footer-left,
-  .chat-input[data-compact] .chat-input-running,
-  .chat-input[data-compact] :global(.chat-input-send svg) {
+  .chat-input[data-compact] .chat-input-running {
     display: none;
   }
 
@@ -3038,6 +3039,13 @@
     flex: 1 1 auto;
     flex-wrap: nowrap;
     min-inline-size: 0;
+  }
+
+  /* A composer too narrow for the host's controls tells them to fold (`data-controls-folded`). A
+   * host that draws them all anyway wraps onto further lines in the composer's own width instead
+   * of running under Send and widening the page. */
+  .chat-input[data-controls-folded] .chat-input-footer-left {
+    flex-wrap: wrap;
   }
 
   .chat-input-footer-left > :global(.cinder-select-field.select-variant-ghost) {
