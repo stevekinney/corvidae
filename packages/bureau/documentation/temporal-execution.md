@@ -17,6 +17,9 @@ Run a Node Worker in the same namespace and task queue. Resolve `@lostgradient/b
 | Review | A definition with `reviewBeforeStart` holds the first step for an owner decision. Use the review ID and revision returned by `wait` and send `review` with a stable decision ID. |
 | Scheduling | Admit one UTC occurrence using `schedule`. Use `scheduleOccurrence` to resolve the reference for the original Run chosen by Temporal. |
 | Goal attempt | With `authorizeGoalAttempt` and a Worker `resolveValidator`, admit the initial attempt of an authorized goal. Use `goalAttemptVerdict` to read the pinned validator's verdict. Full goal orchestration reports `unverified`. |
+| Guardrails | Every tool call passes the guardrails of the session's pinned agent revision before it runs, as on Weft. A refused call does not run, and its result is a `GUARDRAIL_BLOCKED` error that names the guardrail. A taint one step raises holds for the session's later steps. |
+
+The Worker resolver returns the pinned revision's own guardrails as `guardrails`, with its owner-file and plugin additions as `additionalGuardrails`. A revision changes whenever its guardrails change, so a session keeps the guardrails it was admitted with. Give `createTemporalSessionActivities` a `guardrails` policy to govern agents that declare none of their own: a configuration replaces Operative's preset and `false` opts them out. An agent's own declaration takes precedence over that policy, and the preset applies when neither is set. Guardrails that cannot be built fail the step with the non-retryable `BUREAU_GUARDRAILS_UNAVAILABLE` before any tool runs.
 
 `bureau.execution.capabilities` reports seventeen keys, each `supported`, `unsupported` or `unverified`. An operation key describes a driver call. A feature key describes what a session on that engine can use, not whether this Bureau configured it.
 
@@ -25,7 +28,8 @@ Run a Node Worker in the same namespace and task queue. Resolve `@lostgradient/b
 | `start`, `input`, `wait`, `cancel`, `result`, `review`, `schedule` | Operation keys: the driver call is served. | `supported` |
 | `goalAttempt` | Operation key: the initial attempt of an authorized goal. | `supported` with `authorizeGoalAttempt`, otherwise `unsupported` |
 | `goal` | Operation key: full goal orchestration. | `unverified` |
-| `memory`, `guardrails`, `toolApproval`, `expiringWait`, `recurringSchedule`, `childAgents`, `tasks`, `existingContext` | Feature keys: the engine provides memory, guardrails, tool approval, an expiring human wait, a repeating schedule, child agents, tasks, and an existing context for a session. | `unsupported` |
+| `guardrails` | Feature key: the engine applies guardrails to a session. | `supported` |
+| `memory`, `toolApproval`, `expiringWait`, `recurringSchedule`, `childAgents`, `tasks`, `existingContext` | Feature keys: the engine provides memory, tool approval, an expiring human wait, a repeating schedule, child agents, tasks, and an existing context for a session. | `unsupported` |
 
 A Bureau built with the Temporal driver still exposes `reviews`, `schedules`, `contexts` and `tasks`. Read an `unsupported` feature key as the statement that these services do not apply to a Temporal session; they belong to the configured Weft application services. The Weft driver reports every feature key `supported` when its `start` key is `supported`. Compare the keys before starting sessions on another engine.
 
@@ -48,7 +52,7 @@ cd packages/bureau
 bun ../../scripts/bun-test.ts src/temporal/session.integration.test.ts
 ```
 
-The test resolves the installed Bureau exports, starts an ordinary local Temporal server and a native Node Worker, and exercises the supported journey with deterministic providers. It verifies ownership, mailbox and review receipts, committed results, exact Run cancellation, a native scheduled occurrence, an initial goal verdict, and Workflow history replay.
+The test resolves the installed Bureau exports, starts an ordinary local Temporal server and a native Node Worker, and exercises the supported journey with deterministic providers. It verifies ownership, mailbox and review receipts, committed results, exact Run cancellation, a native scheduled occurrence, an initial goal verdict, guardrail refusals and session taint, and Workflow history replay.
 
 ## Keep recorded histories replaying
 

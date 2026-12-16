@@ -16,6 +16,7 @@ import {
   RunCompletedEvent,
   RunErrorEvent,
   stopWhen,
+  type GuardrailsOptions,
 } from '@lostgradient/operative';
 import { createScriptedGenerate, createScriptedTool } from '@lostgradient/operative/testing';
 import { MemoryStorage } from '@lostgradient/storage';
@@ -31,11 +32,34 @@ const scope = agentScenarioFixtures.cancellation.input.pending.scope;
 const principal = 'fixture-owner';
 const mailboxText = 'Consume the admitted note once.';
 
+/** The tool-call guardrail both engines apply to the guarded agent: it refuses every call. */
+const guardedGuardrails: GuardrailsOptions = {
+  tools: {
+    validators: [
+      {
+        name: 'refuse-guarded-effect',
+        action: 'block',
+        validate: async () => ({ valid: false, category: 'fixture', confidence: 1 }),
+      },
+    ],
+  },
+};
+
 function scriptedAgents() {
   const tool = createScriptedTool('record_boundary', [{ kind: 'resolve', result: 'recorded' }]);
+  const guardedTool = createScriptedTool('guarded_effect', [{ kind: 'resolve', result: 'ran' }]);
   return {
     tool,
     toolbox: createToolbox([tool]),
+    guardedTool,
+    guardedToolbox: createToolbox([guardedTool]),
+    guarded: createScriptedGenerate([
+      {
+        kind: 'respond',
+        response: { content: '', toolCalls: [{ name: guardedTool.name, arguments: {} }] },
+      },
+      { kind: 'respond', response: { content: 'The guardrail refused the call.', toolCalls: [] } },
+    ]),
     mailbox: createScriptedGenerate([
       { kind: 'block', barrier: 'admit-input' },
       {
@@ -211,6 +235,23 @@ async function sameCancellation(
   );
 }
 
+/** What a refused tool call leaves on an engine: each result's tool, outcome and code, and the tool's call count. */
+async function sameGuardrail(driver: AgentExecutionDriver, agents: Agents) {
+  const reference = await start(driver, 'guarded', 'guarded-start', 'Call the guarded tool.');
+  const reading = await terminal(driver, reference);
+  assert.equal(reading.status, 'completed');
+  return {
+    results: reading.result.steps.flatMap((step) =>
+      step.results.map(({ toolName, outcome, error }) => ({
+        toolName,
+        outcome,
+        code: error?.code,
+      })),
+    ),
+    calls: agents.guardedTool.callCount,
+  };
+}
+
 function weftCounter(feeds: Bureau['internals']['runEventFeeds']): CountTerminal {
   const outcomes = new Set<string>([
     RunAbortedEvent.type,
@@ -271,8 +312,15 @@ const openWeft = () =>
       }),
       pending: createAgent({ generate: ordinary.pending }),
       completed: createAgent({ generate: ordinary.completed }),
+      guarded: createAgent({
+        generate: ordinary.guarded,
+        toolbox: ordinary.guardedToolbox,
+        stopWhen: stopWhen.noToolCalls(),
+        guardrails: guardedGuardrails,
+      }),
     },
   });
+let weftGuardrail: Awaited<ReturnType<typeof sameGuardrail>> | undefined;
 try {
   const first = await openWeft();
   let reference: AgentExecutionReference;
@@ -290,6 +338,7 @@ try {
       ordinary,
       weftCounter(reopened.internals.runEventFeeds),
     );
+    weftGuardrail = await sameGuardrail(reopened.execution, ordinary);
   } finally {
     await reopened.dispose();
   }
@@ -308,8 +357,10 @@ function generation(agentName: string) {
   if (agentName === 'mailbox') return native.mailbox;
   if (agentName === 'pending') return native.pending;
   if (agentName === 'completed') return native.completed;
+  if (agentName === 'guarded') return native.guarded;
   return undefined;
 }
+let temporalGuardrail: Awaited<ReturnType<typeof sameGuardrail>> | undefined;
 
 try {
   const worker = await Worker.create({
@@ -326,6 +377,9 @@ try {
           generate === undefined
         )
           return undefined;
+        if (request.agentName === 'guarded') {
+          return { generate, toolbox: native.guardedToolbox, guardrails: guardedGuardrails };
+        }
         return { generate, toolbox: native.toolbox };
       },
     }),
@@ -352,6 +406,7 @@ try {
       await readDeliveredMailbox(reopened.execution, reference);
       assert.equal(native.tool.callCount, 1);
       await sameCancellation(reopened.execution, native, temporalCounter(environment.client));
+      temporalGuardrail = await sameGuardrail(reopened.execution, native);
     } finally {
       await reopened.dispose();
     }
@@ -359,5 +414,12 @@ try {
 } finally {
   await environment.teardown();
 }
+
+// The same agent and guardrail refuse the same call on both engines, and the tool never runs.
+assert.deepEqual(temporalGuardrail, weftGuardrail);
+assert.deepEqual(weftGuardrail, {
+  results: [{ toolName: 'guarded_effect', outcome: 'error', code: 'GUARDRAIL_BLOCKED' }],
+  calls: 0,
+});
 
 process.stdout.write('Matched owned mailbox and cancellation scenarios on Weft and Temporal.\n');

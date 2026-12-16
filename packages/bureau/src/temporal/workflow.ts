@@ -4,6 +4,7 @@ import {
   defineQuery,
   defineUpdate,
   isCancellation,
+  patched,
   proxyActivities,
   setHandler,
   workflowInfo,
@@ -31,7 +32,13 @@ import {
   replayReview,
   sessionStateQuery,
 } from './contract';
-import type { SessionInputReceipt } from '@lostgradient/operative';
+import type { PersistedSessionTaint, SessionInputReceipt } from '@lostgradient/operative';
+
+/**
+ * COR-3181: a Run started after this change carries the session's guardrail taint from one step to
+ * the next. A Run recorded before it replays without the taint field, as it ran.
+ */
+const sessionTaintPatch = 'bureau-session-taint-v1';
 
 const input = defineUpdate<InputUpdateOutcome, [InputCommand]>(sessionInputUpdate);
 const receipt = defineQuery<InputReceiptQuery, [string]>(sessionInputReceiptQuery);
@@ -109,6 +116,8 @@ export async function bureauAgentSession(
   let result: StoredRunResult | undefined;
   let accepting = true;
   let verdict: GoalAttemptVerdict | undefined;
+  const carriesTaint = patched(sessionTaintPatch);
+  let taint: PersistedSessionTaint | undefined;
 
   setHandler(state, () => ({ review: openReview, result, verdict }));
   setHandler(receipt, (id) => admissions.get(id));
@@ -169,7 +178,10 @@ export async function bureauAgentSession(
         step,
         seed: result === undefined ? start.input : { conversation: result.conversation },
         pending: eligible.map(({ command }) => command.payload),
+        ...(carriesTaint && taint !== undefined ? { taint } : {}),
       });
+      // The first taint holds, as Weft's compare-and-swap keeps the first one a session stores.
+      if (carriesTaint) taint ??= outcome.taint;
       for (const admission of eligible) settleReceipt(admission, 'promoted');
       const finished = outcome.finished && ![...admissions.values()].some(pendingAdmission);
       const atLimit = step === definition.maximumSteps;

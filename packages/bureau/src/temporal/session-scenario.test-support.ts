@@ -131,7 +131,7 @@ try {
         goalAttempt: 'supported',
         goal: 'unverified',
         memory: 'unsupported',
-        guardrails: 'unsupported',
+        guardrails: 'supported',
         toolApproval: 'unsupported',
         expiringWait: 'unsupported',
         recurringSchedule: 'unsupported',

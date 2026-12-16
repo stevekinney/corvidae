@@ -1,4 +1,5 @@
 import type {
+  PersistedSessionTaint,
   RunResult,
   projectValidatorResult,
   Validator,
@@ -108,6 +109,8 @@ export interface StepRequest {
   readonly step: number;
   readonly seed: SessionSeed;
   readonly pending: readonly SessionInputPayload[];
+  /** The session's taint from an earlier step: a step starts tainted when the session is. */
+  readonly taint?: PersistedSessionTaint;
 }
 
 type StoredToolResult = Omit<ToolExecutionResult, 'result' | 'stream'> & {
@@ -130,6 +133,8 @@ export type StoredRunResult = Omit<
 interface StepOutcome {
   readonly result: StoredRunResult;
   readonly finished: boolean;
+  /** The taint this step raised, which holds for the session's later steps. */
+  readonly taint?: PersistedSessionTaint;
 }
 
 export interface SessionActivities {
