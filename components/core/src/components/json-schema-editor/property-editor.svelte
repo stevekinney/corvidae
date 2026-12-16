@@ -29,6 +29,7 @@
 </script>
 
 <script lang="ts">
+  import Plus from '@lucide/svelte/icons/plus';
   import { onDestroy } from 'svelte';
   import { classNames } from '../../utilities/class-names.ts';
   import Alert from '../alert/alert.svelte';
@@ -599,6 +600,7 @@
       {#if Array.isArray(objectValue[keyword]) && !(keyword === 'oneOf' && enumSource === 'oneOf')}
         <Collapsible
           class="cinder-jse-section cinder-jse-section--collapsible"
+          variant="flat"
           trigger={keyword}
           open
         >
@@ -671,11 +673,13 @@
       </div>
     {:else if !readonly}
       <div class="cinder-jse-advanced-row">
+        <!-- The same size and shape as every other "Add a …" button on the page. -->
         <Button
           variant="secondary"
-          size="xs"
+          size="sm"
           onclick={() => patch({ $ref: '' }, { label: 'add $ref' })}
         >
+          {#snippet leadingIcon()}<Plus aria-hidden="true" />{/snippet}
           Add $ref
         </Button>
       </div>
