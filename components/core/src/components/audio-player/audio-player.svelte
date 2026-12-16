@@ -49,4 +49,10 @@
     elapsed={player.currentTime}
     duration={player.duration}
   />
+  {#if player.unavailable}
+    <!-- The control says only "Unavailable"; this line names the player and gives the reason. -->
+    <p class="cinder-audio-player__unavailable">
+      {label} can't be played. Its source is blocked or failed to load.
+    </p>
+  {/if}
 </div>

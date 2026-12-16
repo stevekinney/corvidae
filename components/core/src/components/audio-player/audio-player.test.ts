@@ -40,6 +40,15 @@ describe('AudioPlayer', () => {
     const button = getByRole('button', { hidden: true });
     expect(button.getAttribute('data-cinder-state')).toBe('unavailable');
     expect(button.getAttribute('aria-disabled')).toBe('true');
+    // The state names the player and gives a reason, not only the control's one word.
+    expect(container.querySelector('.cinder-audio-player__unavailable')?.textContent).toContain(
+      `${LABEL} can't be played`,
+    );
+  });
+
+  test('a playable source shows no unavailable line', () => {
+    const { container } = render(AudioPlayer, { src: 'https://example.com/clip', label: LABEL });
+    expect(container.querySelector('.cinder-audio-player__unavailable')).toBeNull();
   });
 
   test.each(['https://example.com/clip', 'http://example.com/clip', 'blob:https://example.com/id'])(
