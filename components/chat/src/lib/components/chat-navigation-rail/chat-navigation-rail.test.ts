@@ -114,6 +114,32 @@ describe('chat navigation rail mechanics', () => {
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
+  test('draws rows that differ from the page, an active fill, an inside focus ring and a top-layer preview', async () => {
+    const source = await readFile(
+      new URL('./chat-navigation-rail.svelte', import.meta.url),
+      'utf8',
+    );
+    const stylesheet = await readFile(
+      new URL('./chat-navigation-rail.css', import.meta.url),
+      'utf8',
+    );
+    // A resting row on the page's own colour vanished in light mode.
+    expect(stylesheet).toContain('background: var(--cinder-surface-inset)');
+    expect(stylesheet).not.toContain(
+      'background: var(--cinder-surface-raised);\n    color: var(--cinder-text-muted)',
+    );
+    // The active row is a fill, not a transform the scrolling rail clips.
+    expect(stylesheet).toContain(
+      "[aria-current='true'] {\n    border-color: var(--cinder-accent-border);",
+    );
+    expect(stylesheet).not.toContain('scaleX');
+    // The ring is drawn inside the row so the scrolling rail cannot clip it.
+    expect(stylesheet).toContain('outline-offset: calc(var(--cinder-ring-width) * -1)');
+    // The preview lives in the top layer, so a container host cannot displace it.
+    expect(source).toContain('popover="manual"');
+    expect(source).toContain('element.showPopover()');
+  });
+
   test('keeps the visual contracts in CSS and markup', async () => {
     const source = await readFile(
       new URL('./chat-navigation-rail.svelte', import.meta.url),

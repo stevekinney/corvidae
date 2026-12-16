@@ -2411,6 +2411,9 @@
     transition: box-shadow var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  /* `:focus-within` as well as the editor's own `:focus`, so the ring shows whichever control in the
+   * box holds focus and never depends on the host's markup. */
+  .chat-input:focus-within,
   .chat-input:has(.chat-input-editor:focus) {
     box-shadow:
       var(--cinder-shadow-md),
@@ -2430,6 +2433,7 @@
 
   /* Focused, the solid focus ring stays innermost and the ready ring surrounds it, so the two are
    * told apart: a ring of the focus colour, then the accent tint beyond it. */
+  .chat-input[data-ready]:focus-within,
   .chat-input[data-ready]:has(.chat-input-editor:focus) {
     box-shadow:
       var(--cinder-shadow-md),

@@ -111,7 +111,7 @@
   </div>
 
   <Dropdown {id}>
-    <Dropdown.Trigger class="export-trigger" aria-label="Export conversation" caretVisible={false}>
+    <Dropdown.Trigger class="export-trigger" aria-label="Copy conversation">
       <Copy class="cinder-icon-sm" />
     </Dropdown.Trigger>
     <Dropdown.Menu>

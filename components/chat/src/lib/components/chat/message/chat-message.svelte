@@ -1585,6 +1585,10 @@
   }
 
   .chat-message-wrapper[data-role='user'] .chat-message {
+    /* The bubble hugs its text and sits at the inline end. In a column wrapper it would stretch to
+     * the widest sibling, so a wide error banner under it made the bubble as wide as the banner. */
+    align-self: flex-end;
+    max-inline-size: 100%;
     /* Distinctive user bubble - subtle blue tint */
     background: var(
       --user-message-background,

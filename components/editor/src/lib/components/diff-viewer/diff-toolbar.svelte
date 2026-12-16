@@ -239,6 +239,7 @@
 
   .toolbar-left {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-3);
     min-width: 0;
@@ -282,10 +283,15 @@
     min-width: 0;
   }
 
+  /* The previous and next controls and the counter wrap inside a narrow toolbar rather than
+   * widening it past its container. */
   .navigation {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-1);
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .change-counter {

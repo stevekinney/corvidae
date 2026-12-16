@@ -55,14 +55,16 @@
   }
 </script>
 
-<div style="height: 16rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem;">
+<div
+  style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: start;"
+>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (The transcript viewport needs keyboard scrolling.) -->
   <div
     bind:this={viewport}
     tabindex="0"
     role="region"
     aria-label="Conversation transcript"
-    style="overflow: auto; display: grid; gap: 1rem;"
+    style="max-block-size: 24rem; overflow: auto; display: grid; gap: 1rem;"
   >
     {#each messages as message (message.id)}
       <article

@@ -227,7 +227,7 @@
     {/if}
 
     {#if activeView === 'diff'}
-      <div class="controls-separator" aria-hidden="true"></div>
+      <div class="controls-separator controls-diff-mode-separator" aria-hidden="true"></div>
       <!--
         `SegmentedControl` here has no `variant="tablist"`, so it defaults to
         `variant="radiogroup"` (see segmented-control.svelte) — a `radiogroup`,
@@ -459,6 +459,17 @@
       border: 0;
     }
 
+    /* Only the active view keeps its word, so the strip still says where the reader is while the
+       other two stay icons. */
+    :global([aria-selected='true']) .controls-view-mode-label {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0;
+      overflow: visible;
+      clip: auto;
+    }
+
     .controls-diff-statistics {
       display: none;
     }
@@ -475,7 +486,8 @@
       flex: 0 0 auto;
     }
 
-    .controls-diff-mode-inline {
+    .controls-diff-mode-inline,
+    .controls-diff-mode-separator {
       display: none;
     }
 

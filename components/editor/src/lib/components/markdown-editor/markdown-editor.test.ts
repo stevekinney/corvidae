@@ -143,3 +143,31 @@ describe('MarkdownEditor teardown', () => {
     expect(noise.messages).toEqual([]);
   });
 });
+
+describe('MarkdownEditor visible label', () => {
+  test('draws the label as a caption only when asked, with the same accessible name', async () => {
+    const hidden = render(MarkdownEditor, {
+      props: { id: 'hidden-label-editor', label: 'Release notes', toolbarEnabled: false },
+    });
+    expect(hidden.container.querySelector('.markdown-editor-label')).toBeNull();
+    hidden.unmount();
+
+    const shown = render(MarkdownEditor, {
+      props: {
+        id: 'shown-label-editor',
+        label: 'Release notes',
+        labelVisible: true,
+        toolbarEnabled: false,
+      },
+    });
+    expect(shown.container.querySelector('.markdown-editor-label')?.textContent).toBe(
+      'Release notes',
+    );
+    await waitFor(() => {
+      expect(shown.getByRole('textbox', { name: 'Release notes' })).toBeTruthy();
+    });
+    shown.unmount();
+    cleanup();
+    await drainLateCallbacks();
+  });
+});

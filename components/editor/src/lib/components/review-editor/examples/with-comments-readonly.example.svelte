@@ -57,13 +57,11 @@ The editor should make source, rendered, and diff modes available without leavin
   ]);
 </script>
 
-<div style="min-height: 38rem;">
-  <ReviewEditor
-    id="playground-review-editor-comments-readonly"
-    mode="readonly"
-    {original}
-    bind:value
-    bind:threads
-    currentUserId="steve"
-  />
-</div>
+<ReviewEditor
+  id="playground-review-editor-comments-readonly"
+  mode="readonly"
+  {original}
+  bind:value
+  bind:threads
+  currentUserId="steve"
+/>

@@ -54,14 +54,24 @@
     const previewWidth = Math.min(previewElement?.offsetWidth || 288, viewportWidth - 16);
     const flip = viewportWidth - rect.right < previewWidth + 8 && rect.left >= previewWidth + 8;
     previewSide = flip ? 'left' : 'right';
+    // On the left side the coordinate is the preview's right edge (it is translated back by its own
+    // width), so it is clamped between one preview width and the viewport's right edge.
     previewPosition = {
       top: rect.top + rect.height / 2,
-      left: Math.max(
-        8,
-        Math.min(flip ? rect.left - 8 : rect.right + 8, viewportWidth - previewWidth - 8),
-      ),
+      left: flip
+        ? Math.min(Math.max(rect.left - 8, previewWidth + 8), viewportWidth - 8)
+        : Math.max(8, Math.min(rect.right + 8, viewportWidth - previewWidth - 8)),
     };
   }
+
+  // The preview is a manual popover: the top layer makes its fixed coordinates viewport
+  // coordinates even when the transcript sits in a container that would otherwise be their
+  // containing block.
+  $effect(() => {
+    const element = previewElement;
+    if (!element || typeof element.showPopover !== 'function') return;
+    if (!element.matches(':popover-open')) element.showPopover();
+  });
 
   $effect(() => {
     if (previewMessageId === undefined) return;
@@ -312,6 +322,7 @@
   {#if activePreview}
     <span
       bind:this={previewElement}
+      popover="manual"
       class={`chat-navigation-rail-preview chat-navigation-rail-preview-${previewSide} cinder-_floating-surface`}
       style={`--chat-navigation-preview-top: ${previewPosition.top}px; --chat-navigation-preview-left: ${previewPosition.left}px;`}
       >{preview(activePreview)}</span

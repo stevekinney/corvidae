@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Long title, no participants, custom actions';
   export const description =
-    'A title longer than the header ends in an ellipsis and carries its full text as a tooltip, a conversation with no participants draws no participant line, and the actions snippet adds a host button beside the built-in export menu.';
+    'A title longer than the header wraps to two lines, then ends in an ellipsis and carries its full text as a tooltip, a conversation with no participants draws no participant line, and the actions snippet adds a host button beside the built-in export menu.';
 </script>
 
 <script lang="ts">

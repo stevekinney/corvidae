@@ -111,6 +111,17 @@
     overscroll-behavior: contain;
   }
 
+  /* The frame clips its children, so a ring on the scrolling viewport lost three of its four
+   * sides. The ring goes on the frame instead, which draws it whole and outside the clip. */
+  .cinder-terminal-frame__viewport:focus-visible {
+    outline: none;
+  }
+
+  .cinder-terminal-frame:has(> .cinder-terminal-frame__viewport:focus-visible) {
+    outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
+    outline-offset: var(--cinder-ring-offset);
+  }
+
   @media (forced-colors: active) {
     .cinder-terminal-frame__reload:focus-visible {
       outline-color: Highlight;

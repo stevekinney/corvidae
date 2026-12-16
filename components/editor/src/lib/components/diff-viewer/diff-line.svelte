@@ -428,6 +428,15 @@
     opacity: 0;
   }
 
+  /* While the hidden second control holds focus it is the one that is drawn, so the primary one
+   * steps aside: one "+" per line, never two side by side. It keeps its place in the tab order. */
+  .diff-line:focus-within:has(
+      > .diff-annotation-control[data-cinder-annotation-secondary]:focus-visible
+    )
+    > .diff-annotation-control:not([data-cinder-annotation-secondary]) {
+    opacity: 0;
+  }
+
   .diff-annotation-disabled-hint {
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
@@ -457,11 +466,27 @@
     }
   }
 
+  /* The active change is a tint and a bar on the row's inline-start edge. A box around the row
+   * stopped short of the annotation control's cell and read as a focus ring on a page at rest. */
   .diff-line[data-selected='true'] {
-    outline: var(--cinder-ring-width) solid var(--cinder-accent-solid);
-    outline-offset: calc(var(--cinder-ring-width) * -1);
+    position: relative;
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
     z-index: 1;
+  }
+
+  .diff-line[data-selected='true']::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: calc(var(--cinder-ring-width) * 2);
+    background: var(--cinder-accent-solid);
+  }
+
+  @media (forced-colors: active) {
+    .diff-line[data-selected='true']::before {
+      background: Highlight;
+    }
   }
 
   .diff-gutter {
@@ -542,5 +567,25 @@
 
   .diff-line-modified-original .diff-gutter {
     color: var(--cinder-status-info-text);
+  }
+
+  /* A modified line in the unified view is drawn as a removed row and an added row, and each also
+   * carries the modified class. Those two rows read as a removal and an addition, so the red and
+   * green tints win over the blue modified tint above; with the blue one winning, both rows were
+   * the same colour and only the glyph told them apart. */
+  .diff-line-modified.diff-line-removed .diff-text {
+    background: var(--cinder-status-danger-background);
+  }
+
+  .diff-line-modified.diff-line-removed .diff-gutter {
+    color: var(--cinder-status-danger-text);
+  }
+
+  .diff-line-modified.diff-line-added .diff-text {
+    background: var(--cinder-status-success-background);
+  }
+
+  .diff-line-modified.diff-line-added .diff-gutter {
+    color: var(--cinder-status-success-text);
   }
 </style>

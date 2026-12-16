@@ -8,13 +8,11 @@
      so the host bounds its height and the list scrolls inside it. It stays one
      after the last page, when the control itself is gone, so the rows do not
      stop scrolling. The inline padding keeps a row's focus ring from being
-     clipped at the scrollport edge, on every side so the first and last rows' rings fit too; the
-     negative inline margin takes the inline padding back, so a row sits where it does in a list
-     that does not scroll. */
+     clipped at the scrollport edge, on every side so the first and last rows' rings fit too. It is
+     padding only: a negative margin would push the list's content past its parent's box. */
   .cinder-chat-conversation-list[data-cinder-conversation-list-scrolls] {
     overflow-y: auto;
     padding: var(--cinder-ring-width);
-    margin-inline: calc(var(--cinder-ring-width) * -1);
   }
 
   /* The stacked list fills the pane the host scrolls, so a state that centres itself in a region of
@@ -48,7 +46,7 @@
     text-align: start;
     color: var(--cinder-text-default);
     background: transparent;
-    border: 1px solid transparent;
+    border: var(--cinder-border-width) solid transparent;
     border-radius: 0;
   }
 
@@ -157,7 +155,7 @@
     max-inline-size: max-content;
     padding-inline: var(--cinder-space-1);
     /* The soft accent pair the soft Button uses, 5.5:1 in dark (Loupe audit round two,
-       2026-12-16). */
+       2026-12-16). A tint of the accent alone vanished on near-black. */
     color: var(--cinder-accent-soft-text);
     background: var(--cinder-accent-soft-background);
     border-radius: var(--cinder-radius-full);
