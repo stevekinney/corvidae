@@ -1333,20 +1333,29 @@ describe('SortableList move buttons', () => {
     );
   }
 
-  test('gives the first row no Move up and the last row no Move down', async () => {
+  function disabledMoveButtons(row: Element): string[] {
+    return Array.from(row.querySelectorAll<HTMLButtonElement>('[data-cinder-move]'))
+      .filter((button) => button.disabled)
+      .map((button) => button.getAttribute('aria-label') ?? '');
+  }
+
+  test('every row keeps both move buttons, disabling Move up on the first and Move down on the last', async () => {
     const { container } = await renderSteps();
     const rows = container.querySelectorAll('[data-sortable-row]');
-    expect(moveButtonNames(requiredValue(rows[0]))).toEqual(['Move Ask an agent down']);
-    expect(moveButtonNames(requiredValue(rows[1]))).toEqual([
-      'Move Wait for a person up',
-      'Move Wait for a person down',
+    expect(moveButtonNames(requiredValue(rows[0]))).toEqual([
+      'Move Ask an agent up',
+      'Move Ask an agent down',
     ]);
-    expect(moveButtonNames(requiredValue(rows[2]))).toEqual(['Move Send a message up']);
+    expect(disabledMoveButtons(requiredValue(rows[0]))).toEqual(['Move Ask an agent up']);
+    expect(disabledMoveButtons(requiredValue(rows[1]))).toEqual([]);
+    expect(disabledMoveButtons(requiredValue(rows[2]))).toEqual(['Move Send a message down']);
   });
 
-  test('a single row shows neither move button', async () => {
+  test('a single row has both move buttons disabled', async () => {
     const { container } = await renderSteps({ initial: ['Only step'] });
-    expect(container.querySelectorAll('[data-cinder-move]').length).toBe(0);
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>('[data-cinder-move]')];
+    expect(buttons.length).toBe(2);
+    expect(buttons.every((button) => button.disabled)).toBe(true);
   });
 
   test('buttons mode draws no drag handle, and both mode keeps it', async () => {
@@ -1355,7 +1364,7 @@ describe('SortableList move buttons', () => {
     cleanup();
     const both = await renderSteps({ reorderMode: 'both' });
     expect(both.container.querySelectorAll('.cinder-sortable-handle').length).toBe(3);
-    expect(both.container.querySelectorAll('[data-cinder-move]').length).toBe(4);
+    expect(both.container.querySelectorAll('[data-cinder-move]').length).toBe(6);
   });
 
   test('handle mode offers no move buttons and no moveButtons snippet', async () => {

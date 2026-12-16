@@ -53,4 +53,14 @@ describe('KeyFacts', () => {
     expect(css).toMatch(/\.cinder-key-facts \{[^}]*flex-wrap: wrap/);
     expect(css).toMatch(/\.cinder-key-facts__item \{[^}]*white-space: nowrap/);
   });
+
+  test('stylesheet separates facts by a wide gap and clips a value only along the row', () => {
+    const css = readFileSync(new URL('./key-facts.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-key-facts \{[^}]*gap: var\(--cinder-space-1-5\) var\(--cinder-space-6\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-key-facts__value \{[^}]*overflow-x: clip;[^}]*overflow-y: visible/,
+    );
+  });
 });

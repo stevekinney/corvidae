@@ -425,7 +425,7 @@
                 columnReorder.handleColumnKeydown(event, column, columnIndex, cardController.phase)}
             >
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path d="M2 4h12v1.5H2zM2 7.25h12v1.5H2zM2 10.5h12v1.5H2z" />
+                <circle cx="5.5" cy="3.5" r="1.25" /><circle cx="10.5" cy="3.5" r="1.25" /><circle cx="5.5" cy="8" r="1.25" /><circle cx="10.5" cy="8" r="1.25" /><circle cx="5.5" cy="12.5" r="1.25" /><circle cx="10.5" cy="12.5" r="1.25" />
               </svg>
             </Button>
           {/if}

@@ -166,7 +166,16 @@
     padding: 0;
     cursor: grab;
     touch-action: none;
-    color: inherit;
+    /* Quiet at rest, ink on hover: the grip reads as a control without shouting in every row. */
+    color: var(--cinder-text-muted);
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  @media (hover: hover) {
+    .cinder-sortable-handle:hover {
+      background: var(--cinder-surface-hover);
+      color: var(--cinder-text-default);
+    }
   }
 
   /* The 44px target is a hit area that takes no layout space. The handle is the row's last column,
