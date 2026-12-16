@@ -70,7 +70,7 @@
   }
 
   .cinder-event-calendar__cell[data-outside] {
-    background: var(--cinder-surface-inset);
+    background: var(--cinder-surface-recessed);
   }
 
   .cinder-event-calendar__cell[data-outside] .cinder-event-calendar__day {

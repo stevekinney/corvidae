@@ -94,6 +94,21 @@
         }
       }
     },
+    "recessed": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.955, 0.002, 265]
+      },
+      "$description": "A region that reads as set back from the surface it sits in, such as the out-of-month days of a calendar. Light arm is the inset well; dark arm is the canvas (14.5%), because the dark inset (21%) is lighter than the surface by design and would read as raised rather than recessed (Loupe audit decisions, 2026-12-15).",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-surface-recessed",
+          "public": true,
+          "category": "color",
+          "cssRecipe": "light-dark(var(--cinder-surface-inset), var(--cinder-surface-canvas))"
+        }
+      }
+    },
     "hover": {
       "$value": {
         "colorSpace": "oklch",
@@ -233,7 +248,7 @@
         "colorSpace": "oklch",
         "components": [0.2, 0.02, 255]
       },
-      "$description": "The single polarity-aware ink every neutral border tier is mixed from: a dark cool ink in light mode, neutral white in dark mode. The tiers do three different jobs. STRUCTURAL tiers (`border.muted` 5% light and 8% dark, `border` 9% light and 12% dark, `border.strong` 15%) separate regions and outline containers; they are deliberately quiet and exempt from WCAG 1.4.11 because the region they bound is identified by its content and surface. CONTROL tiers (`border.control` 32% light and 38% dark, `border.control.hover` 42% light and 44% dark) are the resting edge of an input or bordered button: heavier than every structural tier, quiet in light by owner decision (2026-11-11) and at least 3:1 in dark by owner decision (2026-11-17, controls only: structural borders stay quiet in both themes). CONTRAST tiers (`border.contrast` 48%, `border.contrast.hover` 58%) clear 3:1 against every surface; they are what the control tiers become under `prefers-contrast: more`, and what draws an unchecked checkbox, an unselected radio, and a neutral indicator with no other boundary. All seven are alpha steps over this ink (the dark arm of `border.contrast` is the one opaque literal), so each tier tracks the surface underneath it and one override re-tints them together; the generator re-declares each tier inside every [data-theme] block, so overriding this token on a themed element re-derives them there. The four HUED status borders (info, success, warning, danger) are deliberately NOT derived from it and stay opaque, because a translucent status border would take its hue from whatever it happened to sit on.",
+      "$description": "The single polarity-aware ink every neutral border tier is mixed from: a dark cool ink in light mode, neutral white in dark mode. The tiers do three different jobs. STRUCTURAL tiers (`border.muted` 5% light and 8% dark, `border` 9% light and 16% dark, `border.strong` 24% light and 20% dark) separate regions and outline containers; they are deliberately quiet and exempt from WCAG 1.4.11 because the region they bound is identified by its content and surface. CONTROL tiers (`border.control` 32% light and 38% dark, `border.control.hover` 42% light and 44% dark) are the resting edge of an input or bordered button: heavier than every structural tier, quiet in light by owner decision (2026-11-11) and at least 3:1 in dark by owner decision (2026-11-17, controls only: structural borders stay quiet in both themes). CONTRAST tiers (`border.contrast` 48%, `border.contrast.hover` 58%) clear 3:1 against every surface; they are what the control tiers become under `prefers-contrast: more`, and what draws an unchecked checkbox, an unselected radio, and a neutral indicator with no other boundary. All seven are alpha steps over this ink (the dark arm of `border.contrast` is the one opaque literal), so each tier tracks the surface underneath it and one override re-tints them together; the generator re-declares each tier inside every [data-theme] block, so overriding this token on a themed element re-derives them there. The four HUED status borders (info, success, warning, danger) are deliberately NOT derived from it and stay opaque, because a translucent status border would take its hue from whatever it happened to sit on.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-border-ink",
@@ -253,13 +268,13 @@
         "components": [0.2, 0.02, 255],
         "alpha": 0.16
       },
-      "$description": "Structural edge for containers: cards, dialogs, drawers, popovers, panels, tables, toasts. A 16% alpha step over `border.ink` in light mode (owner, 2026-11-19: at 9% the panels and the page read as one pale grey) and 12% in dark mode. Quiet on purpose and exempt from WCAG 1.4.11 (the container is identified by its surface and content); a control boundary uses `border.control` instead.",
+      "$description": "Structural edge for containers: cards, dialogs, drawers, popovers, panels, tables, toasts. A 16% alpha step over `border.ink` in light mode (owner, 2026-11-19: at 9% the panels and the page read as one pale grey) and 16% in dark mode (COR-2308 set dark at 12%; Loupe audit decisions, 2026-12-15, raised it to match light because eight components lost their edge in dark, and `border.strong` rose from 15% to 20% to stay the heavier tier). Quiet on purpose and exempt from WCAG 1.4.11 (the container is identified by its surface and content); a control boundary uses `border.control` instead.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-border",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 84%), color-mix(in oklch, var(--cinder-border-ink), transparent 88%))"
+          "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 84%)"
         }
       }
     },
@@ -397,7 +412,7 @@
           "cssProperty": "--cinder-border-strong",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 76%), color-mix(in oklch, var(--cinder-border-ink), transparent 85%))"
+          "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 76%), color-mix(in oklch, var(--cinder-border-ink), transparent 80%))"
         }
       }
     },
@@ -1037,7 +1052,7 @@
   "chart": {
     "series": {
       "$type": "color",
-      "$description": "8 bright, saturated categorical chart colors, in the same hue order in both themes: blue (the indigo accent's family), pink, orange, green, violet, yellow, teal, red. Each is the lightest step of its hue that keeps >= 3:1 against the surface, the canvas and the raised surface (WCAG non-text), at near-maximum sRGB chroma; the dark arm is a lighter step of the same hue. The set is mutually distinguishable in normal vision (min CIEDE2000 dE00 >= 12 in both arms), and neighbouring series (n and n+1) stay >= 10 dE00 apart under simulated protanopia and deuteranopia (Machado 2009, full severity, in linear sRGB). Series colors are marks, never text: a label beside a series uses the default text color with a swatch.",
+      "$description": "8 bright, saturated categorical chart colors, in the same hue order in both themes: blue (the indigo accent's family), orange, pink, green, violet, yellow, teal, red. Each is the lightest step of its hue that keeps >= 3:1 against the surface, the canvas and the raised surface (WCAG non-text), at near-maximum sRGB chroma; the dark arm is a lighter step of the same hue. The set is mutually distinguishable in normal vision (min CIEDE2000 dE00 >= 12 in both arms), and neighbouring series (n and n+1) stay >= 10 dE00 apart under simulated protanopia and deuteranopia (Machado 2009, full severity, in linear sRGB). Series colors are marks, never text: a label beside a series uses the default text color with a swatch.",
       "1": {
         "$value": {
           "colorSpace": "oklch",
@@ -1056,30 +1071,30 @@
       "2": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.675, 0.247, 350]
+          "components": [0.655, 0.156, 55]
         },
-        "$description": "Chart series 2.",
+        "$description": "Chart series 2: orange. It was the pink at hue 350, which collapses toward blue under deuteranopia; orange against series 1 blue is the standard colour-vision-safe pair (Loupe audit decisions, 2026-12-15). Pink moved to series 3.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-chart-series-2",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark(oklch(67.5% 0.247 350), oklch(73.5% 0.175 350))"
+            "cssRecipe": "light-dark(oklch(65.5% 0.156 55), oklch(74% 0.164 55))"
           }
         }
       },
       "3": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.655, 0.156, 55]
+          "components": [0.675, 0.247, 350]
         },
-        "$description": "Chart series 3.",
+        "$description": "Chart series 3: pink (formerly series 2).",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-chart-series-3",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark(oklch(65.5% 0.156 55), oklch(74% 0.164 55))"
+            "cssRecipe": "light-dark(oklch(67.5% 0.247 350), oklch(73.5% 0.175 350))"
           }
         }
       },
@@ -1274,15 +1289,15 @@
       "$value": {
         "colorSpace": "oklch",
         "components": [0.2, 0.02, 255],
-        "alpha": 0.12
+        "alpha": 0.16
       },
-      "$description": "Fill of a skeleton bar: a 12% alpha step over `border.ink` in both themes, so a bar is the same visible step over whatever it sits on (the canvas, the surface a list or card body paints, raised, or the inset). An opaque surface fill vanished on a ground of its own colour: the light inset bars read about 1.05:1 on the surface a list and a card body paint, and the dark raised bars vanished on a raised statistic card.",
+      "$description": "Fill of a skeleton bar: a 16% alpha step over `border.ink` in both themes (it was 12%; raised by the Loupe audit decisions, 2026-12-15, because reviewers read the bars as empty space), so a bar is the same visible step over whatever it sits on (the canvas, the surface a list or card body paints, raised, or the inset). An opaque surface fill vanished on a ground of its own colour: the light inset bars read about 1.05:1 on the surface a list and a card body paint, and the dark raised bars vanished on a raised statistic card.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-skeleton-background",
           "public": true,
           "category": "color",
-          "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 88%)"
+          "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 84%)"
         }
       }
     }

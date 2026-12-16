@@ -91,6 +91,9 @@
           "cssRecipe": "color-mix(in oklch, var(--cinder-surface-canvas) 90%, transparent)"
         }
       }
+    },
+    "recessed": {
+      "$value": "{surface.inset}"
     }
   },
   "polarity": {
@@ -735,13 +738,13 @@
       "2": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.675, 0.247, 350]
+          "components": [0.655, 0.156, 55]
         }
       },
       "3": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.655, 0.156, 55]
+          "components": [0.675, 0.247, 350]
         }
       },
       "4": {
@@ -1213,11 +1216,11 @@
       "$value": {
         "colorSpace": "oklch",
         "components": [0.2, 0.02, 255],
-        "alpha": 0.12
+        "alpha": 0.16
       },
       "$extensions": {
         "com.lostgradient.cinder": {
-          "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 88%)"
+          "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 84%)"
         }
       }
     }

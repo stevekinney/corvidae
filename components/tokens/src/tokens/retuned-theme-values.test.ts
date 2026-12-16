@@ -107,14 +107,16 @@ const LIGHT_VALUES: readonly ExpectedColor[] = [
 /**
  * The structural tiers and the control tiers, as alpha steps over the border ink. COR-2308 gives
  * the dark arm its own structural steps (8% and 12% of a white ink) and keeps the light ones.
+ * Loupe audit decisions, 2026-12-15: the dark `border` rose from 12% to 16% (matching light, since
+ * eight components lost their edge in dark) and `border.strong` from 15% to 20% to stay heavier.
  */
 // Owner, 2026-11-19: light mode read faded, its borders barely showing. The light tiers step up:
 // 9%, 16% and 24% structural, 50% and 60% for a control's edge (3:1 on every panel), 66% and 76%
 // for the contrast tier above it.
 const INK_TIERS = [
   ['--cinder-border-muted', { light: 0.09, dark: 0.08 }],
-  ['--cinder-border', { light: 0.16, dark: 0.12 }],
-  ['--cinder-border-strong', { light: 0.24, dark: 0.15 }],
+  ['--cinder-border', { light: 0.16, dark: 0.16 }],
+  ['--cinder-border-strong', { light: 0.24, dark: 0.2 }],
   ['--cinder-border-control', { light: 0.5, dark: 0.38 }],
   ['--cinder-border-control-quiet', { light: 0.48, dark: 0.36 }],
   ['--cinder-border-control-hover', { light: 0.6, dark: 0.44 }],
@@ -287,9 +289,11 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
     expectColor('light', ['--cinder-control-border-disabled', [0.2, 0.02, 255], 0.16]);
   });
 
-  test('the skeleton fill is a 12% step of the border ink in both arms, never an opaque surface', () => {
-    expectColor('light', ['--cinder-skeleton-background', [0.2, 0.02, 255], 0.12]);
-    expectColor('dark', ['--cinder-skeleton-background', [1, 0, 0], 0.12]);
+  // Loupe audit decisions, 2026-12-15: the step rose from 12% to 16% because reviewers read the
+  // bars as empty space.
+  test('the skeleton fill is a 16% step of the border ink in both arms, never an opaque surface', () => {
+    expectColor('light', ['--cinder-skeleton-background', [0.2, 0.02, 255], 0.16]);
+    expectColor('dark', ['--cinder-skeleton-background', [1, 0, 0], 0.16]);
   });
 
   test('the focus ring is the accent hue at 62% lightness in both arms', () => {
@@ -339,7 +343,8 @@ describe('COR-2308: the dark arm ships the neutral ladder', () => {
   });
 
   test('the neutral status border follows the structural border tier in each arm', () => {
-    expect(contexts.dark.get('--cinder-status-neutral-border')?.alpha).toBe(0.12);
+    // Dark was 12% under COR-2308; the Loupe audit decisions (2026-12-15) raised it to 16%.
+    expect(contexts.dark.get('--cinder-status-neutral-border')?.alpha).toBe(0.16);
     expect(contexts.light.get('--cinder-status-neutral-border')?.alpha).toBe(0.16);
   });
 });
@@ -402,7 +407,9 @@ describe('COR-2440 AC15: the retuned dark border ladder and prefers-contrast: mo
       '--cinder-border-strong',
       '--cinder-status-neutral-border',
     ].map((property) => contexts.dark.get(property)?.alpha);
-    expect(alphas).toEqual([0.08, 0.12, 0.15, 0.12]);
+    // Muted 8%, border 16%, strong 20%, neutral status border 16% (the border and strong tiers
+    // rose from 12% and 15% in the Loupe audit decisions, 2026-12-15).
+    expect(alphas).toEqual([0.08, 0.16, 0.2, 0.16]);
   });
 
   test('more contrast keeps a stronger border than the resting control edge', async () => {

@@ -142,6 +142,7 @@ export const FOUNDATION_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-surface',
       '--cinder-surface-raised',
       '--cinder-surface-inset',
+      '--cinder-surface-recessed',
       '--cinder-surface-hover',
       '--cinder-surface-pressed',
       '--cinder-surface-raised-hover',
