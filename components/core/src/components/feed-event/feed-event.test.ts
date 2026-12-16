@@ -197,11 +197,33 @@ describe('FeedEvent marker', () => {
     expect(body).toContain('block-size: 1rem');
   });
 
-  test('the connector reads as a rule on the border colour and never as a raw pixel', async () => {
+  test('the connector reads as a rule on the strong border and never as a raw pixel', async () => {
     const css = await stylesheet;
     const rule = css.slice(css.indexOf('.cinder-feed-event::after {'));
     const body = rule.slice(0, rule.indexOf('}'));
     expect(body).toContain('inline-size: var(--cinder-border-width)');
-    expect(body).toContain('background: var(--cinder-border)');
+    expect(body).toContain('background: var(--cinder-border-strong)');
+  });
+
+  test('a minimal row runs its connector from the dot, not from the rail box', async () => {
+    const css = await stylesheet;
+    const rule = css.slice(
+      css.indexOf(".cinder-feed-event[data-cinder-variant='minimal']::after {"),
+    );
+    const body = rule.slice(0, rule.indexOf('}\n'));
+    expect(body.replaceAll(/\s+/g, ' ')).toContain(
+      'var(--cinder-feed-event-rail-size) + var(--_cinder-feed-event-dot-size)',
+    );
+  });
+
+  test('the rail is lifted so its centre is the centre of the first line of text', async () => {
+    const css = await stylesheet;
+    expect(css).toContain(
+      '--_cinder-feed-event-lift: calc((1lh - var(--cinder-feed-event-rail-size)) / 2)',
+    );
+    const rail = css.slice(css.indexOf('.cinder-feed-event-rail {'));
+    expect(rail.slice(0, rail.indexOf('}'))).toContain(
+      'margin-block-start: var(--_cinder-feed-event-lift)',
+    );
   });
 });

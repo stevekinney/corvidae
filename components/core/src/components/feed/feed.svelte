@@ -188,7 +188,7 @@
       </div>
     {/if}
 
-    {#if truncated}
+    {#if truncated && !loading}
       <div class="cinder-feed-log__truncation-notice" role="status" aria-live="polite">
         Stream truncated — only the most recent entries are shown.
       </div>

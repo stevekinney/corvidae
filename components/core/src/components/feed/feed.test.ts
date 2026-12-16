@@ -174,7 +174,9 @@ describe('Feed', () => {
     expect(tokensBaseCss).toContain('--cinder-feed-event-rail-size: var(--cinder-space-6)');
     expect(railBlock).toContain('inline-size: var(--cinder-feed-event-rail-size)');
     expect(railBlock).toContain('block-size: var(--cinder-feed-event-rail-size)');
-    expect(connectorBlock).toContain('inset-block-start: var(--cinder-feed-event-rail-size)');
+    expect(connectorBlock).toContain(
+      'inset-block-start: calc(var(--cinder-feed-event-rail-size) + var(--_cinder-feed-event-lift))',
+    );
     expect(connectorBlock).toContain('left: calc(var(--cinder-feed-event-rail-size) / 2)');
     expect(connectorBlock).toContain('transform: translateX(-50%)');
     expect(connectorBlock).not.toContain('inset-block-start: var(--cinder-space-6)');
@@ -260,6 +262,14 @@ describe('Feed log arm', () => {
     expect(notice).not.toBeNull();
     expect(notice?.getAttribute('role')).toBe('status');
     expect(notice?.getAttribute('aria-live')).toBe('polite');
+  });
+
+  test('a stream that is still loading shows no truncation notice above its skeleton rows', () => {
+    const { container } = render(Feed, {
+      props: { ...logProps, truncated: true, loading: true },
+    });
+    expect(container.querySelector('.cinder-feed-log__truncation-notice')).toBeNull();
+    expect(container.querySelector('.cinder-feed-log__loading')).not.toBeNull();
   });
 
   test('scrolling away from the bottom pauses following and shows the resume control', async () => {
