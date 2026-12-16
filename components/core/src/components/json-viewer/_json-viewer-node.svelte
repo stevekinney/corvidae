@@ -42,7 +42,7 @@
   const LARGE_ARRAY_PREVIEW = 2;
 
   /** The longest whitespace-free string kept on one line instead of wrapping inside its characters. */
-  const SHORT_TOKEN_LENGTH = 40;
+  const SHORT_TOKEN_LENGTH = 28;
 
   function cut(text: string, limit: number | undefined): string {
     return limit !== undefined && text.length > limit ? `${text.slice(0, limit)}…` : text;
@@ -118,30 +118,34 @@
       {#if keyName !== undefined}
         <span class="cinder-json-viewer__key">{keyLabel}:</span>
       {/if}
-      <svg
-        class="cinder-json-viewer__caret"
-        data-cinder-collapsed={collapsed || undefined}
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path
-          fill-rule="evenodd"
-          d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06z"
-          clip-rule="evenodd"
-        ></path>
-      </svg>
-      <span class="cinder-json-viewer__brace">
-        {isArray ? '[' : '{'}
-      </span>
-      {#if collapsed}
-        <span class="cinder-json-viewer__summary"
-          >… {itemCount} {itemCount === 1 ? 'item' : 'items'}</span
+      <!-- The caret, the opening brace and a collapsed summary with its closing brace are one unit:
+           a narrow viewer moves the whole unit below a long key, never between its parts. -->
+      <span class="cinder-json-viewer__head">
+        <svg
+          class="cinder-json-viewer__caret"
+          data-cinder-collapsed={collapsed || undefined}
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          aria-hidden="true"
+          focusable="false"
         >
-        <span class="cinder-json-viewer__brace">{isArray ? ']' : '}'}</span>
-      {/if}
+          <path
+            fill-rule="evenodd"
+            d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06z"
+            clip-rule="evenodd"
+          ></path>
+        </svg>
+        <span class="cinder-json-viewer__brace">
+          {isArray ? '[' : '{'}
+        </span>
+        {#if collapsed}
+          <span class="cinder-json-viewer__summary"
+            >… {itemCount} {itemCount === 1 ? 'item' : 'items'}</span
+          >
+          <span class="cinder-json-viewer__brace">{isArray ? ']' : '}'}</span>
+        {/if}
+      </span>
     </button>
     {#if !collapsed}
       <ul class="cinder-json-viewer__children" role="group">

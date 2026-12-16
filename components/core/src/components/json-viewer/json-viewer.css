@@ -1,4 +1,5 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@import '../copy-button/copy-button.css';
 @layer cinder.components {
   /* ========================================
  * JSON VIEWER
@@ -20,11 +21,17 @@
     container-type: inline-size;
   }
 
+  /* Why the tree is withheld, in the page's own voice and flush with the edge, with the way to
+     still get the data: prose, not a centred caption in a data container. */
   .cinder-json-viewer__fallback {
-    color: var(--cinder-text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--cinder-space-2);
+    color: var(--cinder-text-default);
     font-family: var(--cinder-font-sans);
-    text-align: center;
-    padding: var(--cinder-space-4);
+    text-align: start;
+    padding: var(--cinder-space-1);
   }
 
   .cinder-json-viewer__fallback p {
@@ -36,10 +43,22 @@
     display: block;
   }
 
+  /* A key is read whole: it breaks inside a word only when it is longer than the viewer itself,
+     never because a sibling beside it asked for room. */
   .cinder-json-viewer__key {
     color: var(--cinder-text-muted);
     margin-inline-end: var(--cinder-space-1);
-    overflow-wrap: anywhere;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
+  }
+
+  /* The caret, the opening brace and a collapsed summary with its closing brace never part. */
+  .cinder-json-viewer__head {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+    white-space: nowrap;
   }
 
   .cinder-json-viewer__toggle {
@@ -50,11 +69,17 @@
     font: inherit;
     color: inherit;
     cursor: pointer;
-    display: inline-flex;
+    /* The whole row: its hover tint and its focus ring span the viewer's width, not a small box
+       around the chevron and the brace. */
+    display: flex;
+    inline-size: 100%;
+    box-sizing: border-box;
     min-block-size: 1.5rem;
     min-inline-size: 1.5rem;
-    /* A long key and its summary wrap inside the toggle instead of running past the viewer. */
+    /* A long key and its summary wrap inside the toggle instead of running past the viewer: the
+       summary drops to its own line before the key is split. */
     max-inline-size: 100%;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-1);
     border-radius: var(--cinder-radius-sm);
@@ -141,8 +166,6 @@
   .cinder-json-viewer__summary {
     color: var(--cinder-text-muted);
     font-style: italic;
-    /* The summary wraps rather than running past the viewer and losing its closing brace. */
-    overflow-wrap: anywhere;
   }
 
   .cinder-json-viewer__children {
@@ -168,10 +191,11 @@
     overflow-wrap: anywhere;
   }
 
-  /* In a viewer wide enough to hold it (a 40-character token at this size needs about 21rem), a
-   * timestamp or an id stays on one line and never breaks at a hyphen. In a narrower viewer it
-   * wraps like any value: a token cut at a hyphen is better than a value cut off at the edge. */
-  @container (width >= 28rem) {
+  /* In a viewer wide enough to hold it (a 28-character timestamp at this size needs about 15rem
+   * with its key), a timestamp or an id stays on one line and never breaks at a hyphen. In a
+   * narrower viewer it wraps like any value: a token cut at a hyphen is better than a value cut
+   * off at the edge. A phone's viewer is at least 20rem, so its timestamps stay whole. */
+  @container (width >= 20rem) {
     .cinder-json-viewer__value[data-cinder-unbreakable] {
       white-space: nowrap;
     }

@@ -22,10 +22,25 @@ afterEach(() => cleanup());
 const stylesheetUrl = new URL('./json-viewer.css', import.meta.url);
 
 describe('JsonViewer stylesheet', () => {
-  test('the collapsed summary wraps instead of running past the viewer', () => {
-    const summary = declarationsFor(stylesheetUrl, '.cinder-json-viewer__summary');
-    expect(summary.has('white-space')).toBe(false);
-    expect(summary.get('overflow-wrap')).toBe('anywhere');
+  test('the caret, brace, summary and closing brace are one unit that drops below a long key', () => {
+    expect(declarationsFor(stylesheetUrl, '.cinder-json-viewer__head').get('white-space')).toBe(
+      'nowrap',
+    );
+    expect(declarationsFor(stylesheetUrl, '.cinder-json-viewer__toggle').get('flex-wrap')).toBe(
+      'wrap',
+    );
+  });
+
+  test('a key breaks inside a word only when longer than the viewer, never to make room', () => {
+    const key = declarationsFor(stylesheetUrl, '.cinder-json-viewer__key');
+    expect(key.get('overflow-wrap')).toBe('break-word');
+    expect(key.get('max-inline-size')).toBe('100%');
+  });
+
+  test('a toggle is the whole row, so its ring is not a small box around the chevron', () => {
+    const toggle = declarationsFor(stylesheetUrl, '.cinder-json-viewer__toggle');
+    expect(toggle.get('display')).toBe('flex');
+    expect(toggle.get('inline-size')).toBe('100%');
   });
 
   test('a short token stays on one line only inside a container wide enough to hold it', () => {
@@ -55,10 +70,13 @@ describe('JsonViewer stylesheet', () => {
 });
 
 describe('JsonViewer oversize fallback', () => {
-  test('says plainly that the payload is too large and points at no action the viewer lacks', () => {
+  test('says plainly that the payload is too large and offers the one action it has: Copy JSON', () => {
     const { container } = render(JsonViewer, { value: { blob: 'x'.repeat(300) }, maxBytes: 256 });
-    const message = container.querySelector('.cinder-json-viewer__fallback')?.textContent ?? '';
-    expect(message).toContain('Payload too large to display');
-    expect(message).not.toMatch(/download|copy action/);
+    const fallback = container.querySelector('.cinder-json-viewer__fallback');
+    expect(fallback?.querySelector('p')?.textContent).toContain('Payload too large to display');
+    expect(fallback?.querySelector('button')?.getAttribute('aria-label')).toBe('Copy JSON');
+    expect(declarationsFor(stylesheetUrl, '.cinder-json-viewer__fallback').get('text-align')).toBe(
+      'start',
+    );
   });
 });

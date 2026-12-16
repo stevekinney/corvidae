@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { JsonViewerProps } from './json-viewer.types.ts';
   import JsonViewerNode from './_json-viewer-node.svelte';
+  import CopyButton from '../copy-button/copy-button.svelte';
   import { classNames } from '../../utilities/class-names.ts';
   import { formatBytes } from '../../utilities/format-bytes.ts';
 
@@ -109,13 +110,14 @@
       <p>Pass a plain JSON-serializable value.</p>
     </div>
   {:else if tooLarge}
-    <!-- The viewer offers no action of its own, so the message says only what is true. -->
+    <!-- The tree is withheld, but the data is not: Copy JSON puts all of it on the clipboard. -->
     <div class="cinder-json-viewer__fallback" role="status">
       <p>
         Payload too large to display (~{formatBytes(serialized.ok ? serialized.size : 0)}; cap is {formatBytes(
           maxBytes,
         )}).
       </p>
+      <CopyButton value={JSON.stringify(value, null, 2)} label="Copy JSON" textVisible />
     </div>
   {:else}
     <div role="tree" aria-label="JSON tree" tabindex="-1" onkeydown={handleTreeKeydown}>
