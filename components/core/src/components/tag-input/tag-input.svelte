@@ -474,6 +474,7 @@
   class={classNames('cinder-tag-input', className)}
   data-disabled={field.disabled ? '' : undefined}
   data-invalid={isInvalid ? '' : undefined}
+  data-readonly={resolvedReadonly && !field.disabled ? '' : undefined}
   data-cinder-flat={flat ? '' : undefined}
 >
   <div class="cinder-tag-input__control" data-disabled={field.disabled ? '' : undefined}>
