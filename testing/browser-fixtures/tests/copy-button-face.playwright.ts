@@ -144,3 +144,21 @@ test('the ColorPicker format buttons keep their unpadded text faces', async ({ p
     ['0px', '0px'],
   ]);
 });
+
+test('a long label never squeezes the text face icon', async ({ page }) => {
+  await page.goto(fixtureRoute('copy-button'), { waitUntil: 'load' });
+  const text = page.locator('.example-preview-row-layout button.cinder-copy-button').nth(1);
+  const icon = text.locator('.cinder-copy-button__icon');
+  const before = (await icon.boundingBox())!;
+  // A 60-character unbroken label in a button narrower than it: the words give way, not the icon.
+  await text.evaluate((button) => {
+    button.style.maxInlineSize = '8rem';
+    button.style.overflow = 'hidden';
+    for (const word of button.querySelectorAll('.cinder-copy-button__word')) {
+      word.textContent = 'x'.repeat(60);
+    }
+  });
+  const after = (await icon.boundingBox())!;
+  expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
+});
