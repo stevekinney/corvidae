@@ -78,6 +78,22 @@ describe('MultiSelect', () => {
     );
   });
 
+  test('a docked sheet has a scrim, a grabber and the field label, as a Combobox sheet does', async () => {
+    const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-multi-select__panel\[data-cinder-sheet='docked'\] \{[^}]*0 0 0 100vmax var\(--cinder-modal-backdrop, var\(--cinder-overlay-backdrop\)\)/s,
+    );
+    expect(css).toContain(".cinder-multi-select__panel[data-cinder-sheet='docked']::before");
+
+    const { container } = render(MultiSelect, {
+      props: { id: 'fruits', label: 'Fruits', items, sheetBelow: '99999px' },
+    });
+    await openMenu(container);
+    const panel = container.querySelector('.cinder-multi-select__panel');
+    expect(panel?.getAttribute('data-cinder-sheet')).toBe('docked');
+    expect(panel?.querySelector('.cinder-multi-select__sheet-title')?.textContent).toBe('Fruits');
+  });
+
   test('the filter input has the field inline padding so typed text clears the edge', async () => {
     const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
     expect(css).toMatch(

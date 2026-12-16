@@ -536,6 +536,12 @@
         style={sheet ? undefined : anchoredOverlay.positionStyle}
         data-cinder-open
       >
+        <!-- Once the list has left its trigger, the field's label heads it so the person can tell
+             which control it belongs to. Hidden from assistive technology: the listbox already
+             takes its name from the label. -->
+        {#if sheet && label}
+          <div class="cinder-multi-select__sheet-title" aria-hidden="true">{label}</div>
+        {/if}
         {#if filterable}
           <input
             bind:this={filterElement}
