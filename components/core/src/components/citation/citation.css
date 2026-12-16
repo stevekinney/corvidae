@@ -128,9 +128,16 @@
     font-size: var(--cinder-text-md);
   }
 
+  /* In the sheet the panel is not pulled out of the body by a negative margin (that reached 10px
+     past the sheet's content box and made it scroll sideways). The body gives up the same 10px of
+     its inline padding instead, so the rows' words still line up with the heading above them. */
   .cinder-popover__sheet:has(.cinder-citation__panel) .cinder-drawer__body {
-    padding: var(--cinder-space-2) var(--cinder-space-3);
+    padding: var(--cinder-space-2) calc(var(--cinder-space-3) - (var(--cinder-space-2) + 2px));
     background: transparent;
+  }
+
+  .cinder-popover__sheet .cinder-citation__panel {
+    margin-inline: 0;
   }
   /* One list of flat rows, however many sources there are. */
   .cinder-citation__list {
