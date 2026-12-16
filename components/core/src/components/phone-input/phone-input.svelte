@@ -469,6 +469,7 @@
     <p
       id={ownErrorId}
       class="cinder-form-field__error cinder-phone-input-field__error"
+      data-cinder-error=""
       aria-live="polite"
       aria-atomic="true"
     >

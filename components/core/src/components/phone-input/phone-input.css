@@ -133,7 +133,26 @@
     border-bottom-right-radius: 0;
   }
 
-  /* Whichever half has focus draws its ring over the shared border. */
+  /* The two halves are one field, so focus rings the whole control once: the group draws the ring
+     and the halves draw none, instead of the number alone being outlined with square inner edges
+     while the country half stays bare. */
+  .cinder-phone-input:has(:focus-visible) {
+    border-radius: var(--cinder-control-radius);
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+        var(--_cinder-input-ring, var(--cinder-ring-color));
+  }
+
+  .cinder-phone-input[aria-invalid='true'] {
+    --_cinder-input-ring: var(--cinder-status-danger-solid);
+  }
+
+  .cinder-phone-input :is(.cinder-input, .cinder-select):focus-visible {
+    box-shadow: none;
+  }
+
+  /* The focused half keeps its edge above the other's, so the shared seam stays one line. */
   .cinder-phone-input__country:focus-within,
   .cinder-phone-input > .cinder-input-field:focus-within {
     z-index: 2;

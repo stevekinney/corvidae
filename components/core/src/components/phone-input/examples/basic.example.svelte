@@ -17,5 +17,9 @@
 <PhoneInput id={fieldId} bind:value={phone} label="Phone number" />
 
 {#if phone}
-  <p style="margin-top: 0.75rem; color: var(--cinder-text-muted);">E.164: {phone}</p>
+  <p
+    style="margin: 0.75rem 0 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-xs);"
+  >
+    E.164: {phone}
+  </p>
 {/if}
