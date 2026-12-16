@@ -22,8 +22,23 @@
     --cinder-selectable-row-padding-inline: var(--cinder-space-3);
   }
 
+  /* A selected row carries more than a tint: the soft accent pair (the fill that stays visible on
+     a near-black page, as ActionRow uses) plus a bar at the inline start, so it reads as selected
+     without relying on colour alone. */
   .cinder-selectable-row[data-cinder-selected] {
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
+    position: relative;
+    background: var(--cinder-accent-soft-background);
+  }
+
+  .cinder-selectable-row[data-cinder-selected]::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--cinder-space-2);
+    inset-inline-start: 0;
+    inline-size: var(--cinder-space-1);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-accent-solid);
+    pointer-events: none;
   }
 
   .cinder-selectable-row__primary {
@@ -191,10 +206,15 @@
     cursor: not-allowed;
   }
 
+  /* The leading mark (a status dot, an avatar) is centred on the title's first line, not on the
+     whole body: beside a three-line body a centred dot floats a line or two below the title it
+     labels. The box is one title line tall (the title is `--cinder-text-sm`, snug leading). */
   .cinder-selectable-row__leading {
     grid-area: leading;
     display: inline-flex;
     align-items: center;
+    align-self: start;
+    min-block-size: calc(var(--cinder-text-sm) * var(--cinder-leading-snug));
   }
 
   .cinder-selectable-row__body {
@@ -213,8 +233,11 @@
     line-height: var(--cinder-leading-snug);
   }
 
+  /* The title is semibold at base, so it leads the muted description beneath it in every layout:
+     two lines at the same size and weight read as one block of text. */
   .cinder-selectable-row__title {
     font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
   }
 
   .cinder-selectable-row__description {
