@@ -6,6 +6,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { SHOWCASE_ORDER_REFUND_FILE } from '~/fixtures/showcase-content.ts';
@@ -109,6 +110,41 @@ async function openBuilder(page: Page, path: string): Promise<Locator> {
   return root;
 }
 
+/** The scroll offsets of every JSON editor scroller and of the page, as one comparable string. */
+async function readScrollOffsets(page: Page): Promise<string> {
+  return page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        requestAnimationFrame(() => {
+          const scrollers = [...document.querySelectorAll('.cm-scroller')].map(
+            (element) => `${element.scrollLeft},${element.scrollTop}`,
+          );
+          resolve([`${window.scrollX},${window.scrollY}`, ...scrollers].join('|'));
+        });
+      }),
+  );
+}
+
+/**
+ * Waits until the JSON editor's scroll offset stops moving. The editor scrolls the error line into
+ * view after its diagnostics land, and a capture that shoots first records a top line that is one
+ * or two lines off (COR-3155). The offset must read the same on consecutive frames.
+ */
+async function settleEditorScroll(page: Page): Promise<void> {
+  const stableFrames = 5;
+  let previous = await readScrollOffsets(page);
+  let unchanged = 0;
+  await waitUntil(
+    async () => {
+      const current = await readScrollOffsets(page);
+      unchanged = current === previous ? unchanged + 1 : 0;
+      previous = current;
+      return unchanged >= stableFrames;
+    },
+    { message: "the JSON editor's scroll offset to settle" },
+  );
+}
+
 async function capture(
   page: Page,
   route: string,
@@ -121,6 +157,7 @@ async function capture(
     route,
     state,
     source: SOURCE,
+    ready: settleEditorScroll,
     ...(tab === undefined ? {} : { tab }),
   };
   if (widths === 'all') await captureForDesignReviewWithPhone(page, captureState);
