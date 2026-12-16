@@ -141,11 +141,17 @@
     border-width: 0;
   }
 
+  /* The inline face sits in running text but is still a control: its box keeps the 24px floor
+     (WCAG 2.5.8) even though the glyph is one em. The negative margins hand the extra room back, so
+     the box adds no height to the line and the glyph clears the text by about 5px, not 3px. */
   .cinder-copy-button[data-cinder-appearance='inline'] {
-    padding: 0.1em;
-    min-inline-size: 0;
-    min-block-size: 0;
-    margin-inline-start: 0.2em;
+    justify-content: center;
+    padding: 0;
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    margin-block: calc(-1 * var(--cinder-space-1));
+    margin-inline-start: 0;
+    margin-inline-end: calc(-1 * var(--cinder-space-1));
     font-size: inherit;
     vertical-align: middle;
     border-width: 0;
@@ -154,7 +160,6 @@
   }
 
   .cinder-copy-button[data-cinder-appearance='inline'][data-cinder-icon-only] {
-    padding: 0;
     /* Inline sits in running text, where the quiet glyph stays quiet. */
     color: var(--cinder-text-muted);
   }
