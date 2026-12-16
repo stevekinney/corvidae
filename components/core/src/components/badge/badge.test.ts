@@ -97,12 +97,18 @@ describe('Badge', () => {
     const xsRule = cssRule(".cinder-badge[data-cinder-size='xs']");
     const smRule = cssRule(".cinder-badge[data-cinder-size='sm']");
 
-    // Both are 11px, the type floor (R10-01): no badge sets its word at 10px.
-    expect(xsRule).toContain('font-size: var(--cinder-text-2xs)');
+    // A word is 12px (Loupe audit decisions, 2026-12-15; it was the 11px type floor of R10-01, which
+    // a count keeps): no badge sets its word at 10px or 11px.
+    expect(xsRule).toContain('font-size: var(--cinder-text-xs)');
     expect(xsRule).not.toContain('0.625rem');
     expect(xsRule).toContain('line-height: 0.875rem');
-    expect(smRule).toContain('font-size: var(--cinder-text-2xs');
+    expect(smRule).toContain('font-size: var(--cinder-text-xs)');
     expect(smRule).toContain('line-height: 1rem');
+  });
+
+  test('a count-only badge keeps 11px through data-cinder-count', () => {
+    const countRule = cssRule(".cinder-badge[data-cinder-count][data-cinder-size='sm']");
+    expect(countRule).toContain('font-size: var(--cinder-text-2xs)');
   });
 });
 

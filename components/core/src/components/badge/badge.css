@@ -63,17 +63,23 @@
  * ---------------------------------------- */
 
   .cinder-badge[data-cinder-size='xs'] {
-    /* 11px, the type floor: an extra-small badge carries a word ("Plugin") as well as a count. It
-       stays tighter than `sm` through its line height. */
-    font-size: var(--cinder-text-2xs);
+    /* 12px: an extra-small badge carries a word ("Plugin"), and a word at 11px bold was reported as
+       hard to read (Loupe audit decisions, 2026-12-15). It stays tighter than `sm` through its line
+       height. A badge that holds only a number opts back into 11px with `data-cinder-count`. */
+    font-size: var(--cinder-text-xs);
     padding: 0 var(--cinder-space-1);
     line-height: 0.875rem;
   }
 
   .cinder-badge[data-cinder-size='sm'] {
-    font-size: var(--cinder-text-2xs, 0.625rem);
+    font-size: var(--cinder-text-xs);
     padding: 0 var(--cinder-space-1);
     line-height: 1rem;
+  }
+
+  .cinder-badge[data-cinder-count][data-cinder-size='xs'],
+  .cinder-badge[data-cinder-count][data-cinder-size='sm'] {
+    font-size: var(--cinder-text-2xs);
   }
 
   .cinder-badge[data-cinder-size='md'] {
