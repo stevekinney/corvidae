@@ -38,6 +38,9 @@
   }
 
   .cinder-slider__value {
+    /* At the inline end whether or not a label stands before it: inside a FormField the label is
+       the field's, so the value would otherwise sit alone at the start. */
+    margin-inline-start: auto;
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
     font-variant-numeric: tabular-nums;
@@ -47,8 +50,9 @@
     cursor: not-allowed;
   }
 
+  /* A disabled slider's value is quieter than an enabled one's, never louder. */
   .cinder-slider[data-cinder-disabled] .cinder-slider__value {
-    color: var(--cinder-text-default);
+    color: var(--cinder-text-disabled);
   }
 
   .cinder-slider__track {
@@ -72,13 +76,17 @@
     cursor: pointer;
   }
 
+  /* Disabled: the unfilled track is the disabled control fill inside the disabled edge, the filled
+     part is the disabled fill, and the thumb below takes the same pair, so the whole control reads
+     as one inert piece in both themes with the filled part still distinguishable from the rest. */
   .cinder-slider[data-cinder-disabled] .cinder-slider__track {
-    background: var(--cinder-fill-disabled);
+    background: var(--cinder-control-background-disabled);
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-control-border-disabled);
     cursor: not-allowed;
   }
 
   .cinder-slider[data-cinder-disabled] .cinder-slider__range {
-    background: var(--cinder-text-disabled);
+    background: var(--cinder-fill-disabled);
   }
 
   .cinder-slider__range {
@@ -103,8 +111,10 @@
     inset-inline: 0;
   }
 
+  /* A single thumb's fill starts at the track's own edge, not half a thumb in: the travel inset
+     places the thumb's centre, and it left an 9px grey stub before the fill. */
   .cinder-slider:not(.cinder-slider--range) .cinder-slider__range {
-    margin-inline: calc(var(--_cinder-slider-thumb-size) / 2)
+    margin-inline: 0
       calc(
         100% -
           (
@@ -169,6 +179,20 @@
     inset-inline: 0;
   }
 
+  /* The painted thumb is 18px; its hit area is a larger invisible box around it, 30px, and the
+     44px touch target on a coarse pointer, so a small thumb is never a small target. */
+  .cinder-slider__thumb::before {
+    content: '';
+    position: absolute;
+    inset: -0.375rem;
+  }
+
+  @media (any-pointer: coarse) {
+    .cinder-slider__thumb::before {
+      inset: calc((var(--_cinder-slider-thumb-size) - var(--cinder-touch-target-min)) / 2);
+    }
+  }
+
   .cinder-slider__tick:is([dir='rtl'], [dir='rtl'] *):where(
       :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     ),
@@ -205,6 +229,9 @@
   }
 
   .cinder-slider[data-cinder-disabled] .cinder-slider__thumb {
+    background: var(--cinder-control-background-disabled);
+    border-color: var(--cinder-control-border-disabled);
+    box-shadow: none;
     cursor: not-allowed;
   }
 

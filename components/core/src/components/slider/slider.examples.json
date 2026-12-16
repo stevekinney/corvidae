@@ -25,7 +25,7 @@
       "id": "range",
       "title": "Range slider",
       "description": "Two thumbs constrained so the low value never exceeds the high value.",
-      "code": "<script lang=\"ts\">\n  import { Slider } from '@lostgradient/cinder';\n  let value = $state<[number, number]>([20, 80]);\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 1rem; max-width: 24rem;\">\n  <Slider\n    label=\"Price\"\n    mode=\"range\"\n    {value}\n    onValueChange={(next) => {\n      value = next;\n    }}\n  />\n  <p>Range: {value[0]} – {value[1]}</p>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Slider } from '@lostgradient/cinder';\n  let value = $state<[number, number]>([20, 80]);\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 1rem; max-width: 24rem;\">\n  <Slider\n    label=\"Price\"\n    mode=\"range\"\n    {value}\n    onValueChange={(next) => {\n      value = next;\n    }}\n  />\n</div>\n"
     },
     {
       "id": "with-ticks",
