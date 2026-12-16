@@ -25,7 +25,14 @@
     min-inline-size: 0;
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
-    line-height: 1.25rem;
+    /* A ratio, not a length: the 20px line of a 14px row. A fixed 1.25rem cut the text of a row
+       whose size a reader raised, because the line stayed 20px while the text grew past it. */
+    line-height: 1.4286;
+    /* The rows bleed 6px past the rail on both sides so a selected row's tint and ring wrap its
+       marker. That bleed is paint, not content: clipped at the rail's edge plus the bleed and the
+       ring, it can no longer make the rail (or the page) scroll sideways at a narrow width. */
+    overflow-x: clip;
+    overflow-clip-margin: calc(var(--_cinder-tool-call-rail-bleed) + var(--cinder-space-1));
   }
 
   /* ----------------------------------------
@@ -151,7 +158,7 @@
       var(--cinder-tool-call-rail-name-width, 7.75rem)
       var(
         --cinder-tool-call-rail-input-width,
-        min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 7.25rem)
+        min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 15rem)
       )
       minmax(0, 1fr)
       var(--cinder-tool-call-rail-duration-width, 3rem);

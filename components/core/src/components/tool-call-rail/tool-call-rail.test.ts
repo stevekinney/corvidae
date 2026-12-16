@@ -254,12 +254,13 @@ describe('ToolCallRail rows', () => {
   });
 
   test('the input column is as wide as its content, up to its cap, so the result keeps the rest', () => {
-    // A fixed 7.25rem slot held "4471" and cut "$42.00, delivered Mon" to "$42.00, delive…".
+    // A fixed 7.25rem slot held "4471" and cut "$42.00, delivered Mon" to "$42.00, delive…". The
+    // measured width is capped at 15rem, not 7.25rem, so "carrier Parcelly, damaged" fits whole.
     const row = cssText.match(/\n {2}\.cinder-tool-call-rail__row \{[^}]*\}/)?.[0] ?? '';
     // One width for the whole rail, measured from its widest input (a per-row fit-content gave each
     // row its own edge): the rail root carries it, the cap is the fallback and the ceiling.
     expect(row.replace(/\s+/g, ' ')).toContain(
-      'var( --cinder-tool-call-rail-input-width, min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 7.25rem) ) minmax(0, 1fr)',
+      'var( --cinder-tool-call-rail-input-width, min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 15rem) ) minmax(0, 1fr)',
     );
   });
 
@@ -804,5 +805,19 @@ describe('ToolCallRail linked results', () => {
   test('the link and the covering button are styled so the link sits above the button', () => {
     expect(cssText).toMatch(/\.cinder-tool-call-rail__hit\s*\{[^}]*position:\s*absolute/);
     expect(cssText).toMatch(/\.cinder-tool-call-rail__result-link\s*\{[^}]*z-index:\s*1/);
+  });
+});
+
+describe('ToolCallRail narrow and large text', () => {
+  const root = cssText.match(/\n {2}\.cinder-tool-call-rail \{[^}]*\}/)?.[0] ?? '';
+
+  test('the line height is a ratio, so a larger text size grows the line', () => {
+    expect(root).toMatch(/line-height:\s*[\d.]+;/);
+    expect(root).not.toMatch(/line-height:\s*[\d.]+rem/);
+  });
+
+  test('the rows bleed is clipped so the rail never scrolls sideways', () => {
+    expect(root).toContain('overflow-x: clip');
+    expect(root).toContain('overflow-clip-margin');
   });
 });
