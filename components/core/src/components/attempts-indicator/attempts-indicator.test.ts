@@ -94,8 +94,9 @@ describe('AttemptsIndicator', () => {
     );
     expect(root).not.toMatch(/\n\s*inline-size:/);
     expect(root).toContain('margin-inline: var(--cinder-space-1)');
+    // A definite width that cannot shrink: a flex-basis alone collapsed to the minimum.
     expect(stylesheet).toMatch(
-      /__segment \{[^}]*flex: 0 1 0\.625rem;[^}]*min-inline-size: 0\.25rem;/,
+      /__segment \{[^}]*flex: none;[^}]*inline-size: 0\.625rem;[^}]*block-size: 0\.5rem;/,
     );
   });
 
