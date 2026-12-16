@@ -42,7 +42,7 @@ describe('AudioPlayer', () => {
     expect(button.getAttribute('aria-disabled')).toBe('true');
     // The state names the player and gives a reason, not only the control's one word.
     expect(container.querySelector('.cinder-audio-player__unavailable')?.textContent).toContain(
-      `${LABEL} can't be played`,
+      `${LABEL} can’t be played`,
     );
   });
 

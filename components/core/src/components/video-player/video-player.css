@@ -20,7 +20,9 @@
     background-color: var(--cinder-surface-inset);
   }
 
-  /* An unavailable source swaps the empty picture for a frame of the same shape that says why. */
+  /* An unavailable source swaps the empty picture for a frame that says why. It is as wide as the
+     playing picture and sized to its message: there is no picture to keep a 16:9 shape for, and a
+     full-size frame around one sentence reads as a broken page. */
   .cinder-video-player[data-cinder-unavailable] .cinder-video-player__media {
     display: none;
   }
@@ -31,8 +33,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--cinder-space-2);
-    aspect-ratio: 16 / 9;
-    max-block-size: 36rem;
+    min-block-size: 10rem;
     margin: 0;
     padding: var(--cinder-space-4);
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
