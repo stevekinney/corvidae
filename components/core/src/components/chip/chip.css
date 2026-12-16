@@ -152,12 +152,12 @@
     )[style*='--_cinder-chip-brand-color'] {
     color: var(--cinder-text-default);
     background: color-mix(
-      in oklch,
+      in oklab,
       var(--_cinder-chip-brand-color) 8%,
       var(--cinder-surface-raised) 92%
     );
     border-color: color-mix(
-      in oklch,
+      in oklab,
       var(--_cinder-chip-brand-color) 35%,
       var(--cinder-border-strong) 65%
     );

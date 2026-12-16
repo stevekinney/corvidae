@@ -7,7 +7,7 @@
     --_cinder-featured-icon-glyph: var(--cinder-space-5);
     --_cinder-featured-icon-radius: var(--cinder-radius-md);
     --_cinder-featured-icon-fill: color-mix(
-      in oklch,
+      in oklab,
       var(--cinder-accent-solid) 12%,
       var(--cinder-surface-canvas)
     );
@@ -62,7 +62,7 @@
     --_cinder-tone-text: var(--cinder-accent-text);
     --_cinder-tone-border: var(--cinder-accent-border);
     --_cinder-tone-soft: color-mix(
-      in oklch,
+      in oklab,
       var(--cinder-accent-solid) 12%,
       var(--cinder-surface-canvas)
     );
@@ -74,7 +74,7 @@
     --_cinder-tone-text: var(--cinder-status-success-text);
     --_cinder-tone-border: var(--cinder-status-success-border);
     --_cinder-tone-soft: color-mix(
-      in oklch,
+      in oklab,
       var(--cinder-status-success-solid) 12%,
       var(--cinder-surface-canvas)
     );
@@ -86,7 +86,7 @@
     --_cinder-tone-text: var(--cinder-status-warning-text);
     --_cinder-tone-border: var(--cinder-status-warning-border);
     --_cinder-tone-soft: color-mix(
-      in oklch,
+      in oklab,
       var(--cinder-status-warning-solid) 12%,
       var(--cinder-surface-canvas)
     );
@@ -98,7 +98,7 @@
     --_cinder-tone-text: var(--cinder-status-danger-text);
     --_cinder-tone-border: var(--cinder-status-danger-border);
     --_cinder-tone-soft: color-mix(
-      in oklch,
+      in oklab,
       var(--cinder-status-danger-solid) 12%,
       var(--cinder-surface-canvas)
     );
