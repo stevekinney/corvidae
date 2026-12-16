@@ -80,6 +80,9 @@
      contrasts with the panel border below, so the bottom edge reads as focus
      rather than blending into the chrome. */
     outline: var(--cinder-ring-width) solid transparent;
+    /* The (transparent) outline is drawn inside the border box too, so nothing of the focus
+       treatment, visible or not, reaches past the accordion's clip. */
+    outline-offset: calc(var(--cinder-ring-width) * -1);
     box-shadow: inset 0 0 0 var(--cinder-ring-width)
       var(--_cinder-accordion-item-trigger-ring, var(--cinder-ring-color));
   }
