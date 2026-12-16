@@ -638,3 +638,21 @@ describe('Toolbar responsive CSS', () => {
     );
   });
 });
+
+describe('Toolbar sizing', () => {
+  test('a vertical toolbar shrinks to its widest control instead of stretching across its container', () => {
+    const vertical = toolbarCss.match(
+      /\.cinder-toolbar\[data-cinder-orientation='vertical'\]\s*\{([^}]*)\}/,
+    )?.[1];
+    expect(vertical).toMatch(/inline-size:\s*fit-content;/);
+    expect(vertical).toMatch(/max-inline-size:\s*100%;/);
+    // A size container has no intrinsic width, so it would collapse fit-content to nothing.
+    expect(vertical).toMatch(/container-type:\s*normal;/);
+  });
+
+  test('a narrow horizontal toolbar left-aligns a wrapped trailing group', () => {
+    expect(toolbarCss).toMatch(
+      /@container cinder-toolbar \(max-width: 30rem\)\s*\{[\s\S]*?> \.cinder-toolbar__spacer\s*\+ \.cinder-toolbar__group\s*\{\s*margin-inline-start:\s*0;/,
+    );
+  });
+});
