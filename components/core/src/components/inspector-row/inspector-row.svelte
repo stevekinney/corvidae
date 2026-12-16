@@ -161,19 +161,22 @@
   </dt>
   <dd class="cinder-inspector-row__value">
     {#if editing && inlineKind === 'select'}
-      <select
-        bind:this={selectField}
-        class="cinder-inspector-row__field"
-        aria-label={resolvedEditLabel}
-        value={draft}
-        onchange={(event) => commit(event.currentTarget.value)}
-        onkeydown={handleSelectKeydown}
-        onblur={() => commit(selectField?.value ?? draft)}
-      >
-        {#each options as option (option.value)}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-      </select>
+      <span class="cinder-inspector-row__select">
+        <select
+          bind:this={selectField}
+          class="cinder-inspector-row__field cinder-inspector-row__field--select"
+          aria-label={resolvedEditLabel}
+          value={draft}
+          onchange={(event) => commit(event.currentTarget.value)}
+          onkeydown={handleSelectKeydown}
+          onblur={() => commit(selectField?.value ?? draft)}
+        >
+          {#each options as option (option.value)}
+            <option value={option.value}>{option.label}</option>
+          {/each}
+        </select>
+        <span class="cinder-_field-chevron" aria-hidden="true"></span>
+      </span>
     {:else if editing && inlineKind === 'date'}
       <input
         bind:this={dateField}
@@ -204,7 +207,7 @@
         aria-checked={toggles ? current === true : undefined}
         aria-haspopup={hasPopover ? 'dialog' : undefined}
         aria-expanded={hasPopover ? editing : undefined}
-        aria-labelledby={`${labelId} ${valueId}`}
+        aria-labelledby={toggles ? labelId : `${labelId} ${valueId}`}
         onclick={activate}
       >
         <span id={valueId} class="cinder-inspector-row__text">{@render value()}</span>
@@ -230,7 +233,7 @@
         label={resolvedEditLabel}
         placement="bottom-start"
       >
-        {@render editor?.({ commit, cancel })}
+        {@render editor?.({ commit, cancel, current })}
       </Popover>
     {/if}
   </dd>

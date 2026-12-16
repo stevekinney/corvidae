@@ -21,6 +21,8 @@ export type InspectorRowEditorContext = {
   commit: (next?: InspectorRowValue) => void;
   /** Closes the editor and calls `onCancel`. */
   cancel: () => void;
+  /** The row's `current` value, so the editor can mark the choice that is already selected. */
+  current: InspectorRowValue | undefined;
 };
 
 /** Props for the InspectorRow component. */
