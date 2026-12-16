@@ -3,9 +3,8 @@
 </script>
 
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-
   import Check from '@lucide/svelte/icons/check';
+  import X from '@lucide/svelte/icons/x';
   import Copy from '@lucide/svelte/icons/copy';
   import Share2 from '@lucide/svelte/icons/share-2';
 
@@ -40,33 +39,11 @@
     () => value,
   );
 
-  // Whether any consumer-supplied action carries a `labelSnippet`. The
-  // compact icon-only layout rides inside `Input`'s `trailing` addon, whose
-  // slot (`.cinder-input-group__trailing`) is sized for a small icon-only
-  // control (`max-inline-size: 40%`, tight padding). A `labelSnippet`
-  // renders rich, potentially wide visible content — cramming that into the
-  // same constrained slot would clip or overflow it, so when it's present
-  // the actions render OUTSIDE the field instead, as a normal full-width
-  // sibling row (the pre-existing layout this redesign started from).
-  const hasLabelSnippetAction = $derived(!!actions?.some((action) => !!action.labelSnippet));
-  // Two or more explicit actions also leave the field. Inside the trailing addon they take room
-  // the value needs, so the link ended in an ellipsis that hid its distinguishing tail; below the
-  // field the value keeps the whole row and the actions sit in a row of their own.
-  const actionsBelowField = $derived(hasLabelSnippetAction || (actions?.length ?? 0) > 1);
-
-  // The value field's addon, typed against the `InputProps` leading/trailing
-  // union so it can be spread onto ONE `<Input>` (see the template comment).
-  // Takes the actions row as a parameter because template snippets are not in
-  // scope here.
-  type ValueFieldAddon =
-    | { trailing: Snippet; trailingInteractive: true }
-    | { trailing?: never; trailingInteractive?: never };
-  function valueFieldAddon(row: Snippet): ValueFieldAddon {
-    return actionsBelowField ? {} : { trailing: row, trailingInteractive: true };
-  }
-
   // Track which action is in the "copied" state by its key.
   let copiedKey = $state<string | null>(null);
+  // The action whose copy just failed. A sighted person sees the button turn to an error face for
+  // the same window the copied face shows, so a failed copy is never silent.
+  let failedKey = $state<string | null>(null);
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
   let announcement = $state('');
 
@@ -131,10 +108,15 @@
       // failure re-announces (the live region only fires on a change).
       clearTimer();
       copiedKey = null;
+      failedKey = key;
       announce('Copy failed');
+      resetTimer = setTimeout(() => {
+        failedKey = null;
+      }, confirmDuration);
       return;
     }
     clearTimer();
+    failedKey = null;
     copiedKey = key;
     // The success message is overridable so a fallback copy (after a failed
     // native share) announces the full story rather than overwriting the
@@ -286,21 +268,10 @@
        `value` against the browser's own single-line sanitization (see
        `handleFieldCopy` above).
 
-       Two render paths for the actions: when every action uses only the
-       icon-only default (no `labelSnippet`), they ride along as the field's
-       `trailing` addon (`trailingInteractive` keeps them in the a11y tree)
-       for the compact, merged `.dx-import`-style look. When a `labelSnippet`
-       is present, `Input`'s trailing slot is too narrow for rich content
-       (`max-inline-size: 40%`), so the actions render OUTSIDE the field as
-       a normal full-width row instead of being clipped inside it. -->
-  <!-- One `Input` call site. `Input` keeps its native element when an addon
-       appears or disappears (CIN-500), so moving the actions between the trailing
-       addon and the sibling row is a prop update on the same instance, and a parent
-       reactively changing `actions` across the `labelSnippet` boundary no longer
-       drops the user's focus and selection in the value field. The addon is built by
-       `valueFieldAddon`, whose return type is already narrowed to the `InputProps`
-       leading/trailing union; a conditional spread written inline would widen
-       `trailing` to optional first and fail `exactOptionalPropertyTypes`. -->
+       The actions never ride inside the field: in a trailing addon they would take room
+       the value needs, and the link would end in an ellipsis that hides its distinguishing
+       tail. They sit in a row of their own below the field, so the value keeps the whole
+       row whatever the actions are (icon-only or carrying a `labelSnippet`). -->
   <Input
     id={valueFieldId}
     {value}
@@ -312,21 +283,12 @@
     inputAttachment={valueFieldAttachment}
     oncopy={handleFieldCopy}
     onfocus={(event) => event.currentTarget.select()}
-    {...valueFieldAddon(actionsRow)}
   />
-  {#if actionsBelowField}
-    {@render actionsRow()}
-  {/if}
+  {@render actionsRow()}
 </div>
 
 {#snippet actionsRow()}
-  <!-- A `<span>`, not a `<div>`: when the icon-only path renders this inside
-       `Input`'s `trailing` addon, that addon is `.cinder-input-group__trailing`
-       — a `<span>`, which is phrasing content and cannot legally contain a
-       `<div>` (flow content). Using a `<span>` here keeps the markup valid in
-       BOTH render paths; `display: flex` in the CSS gives it block-level flex
-       layout regardless of the tag. -->
-  <span class="cinder-share-card__actions" role="group" aria-label="Share actions">
+  <div class="cinder-share-card__actions" role="group" aria-label="Share actions">
     {#each resolvedActions as action (action.key)}
       {#if action.key === 'native-share' || action.nativeShareEnabled}
         {@render shareButton(action)}
@@ -342,7 +304,7 @@
     {#if !actions && canNativeShare}
       {@render shareButton({ key: 'native-share', label: shareLabel, nativeShareEnabled: true })}
     {/if}
-  </span>
+  </div>
 {/snippet}
 
 <!-- Native-share button. Reflects the `share-fallback` copied state visually
@@ -364,6 +326,7 @@
     class="cinder-share-card__action"
     data-cinder-action={action.key}
     data-cinder-copied={shareCopied ? '' : undefined}
+    data-cinder-failed={failedKey === 'share-fallback' ? '' : undefined}
     data-cinder-has-label={action.labelSnippet ? '' : undefined}
     onclick={() => {
       // Honour a consumer onclick (analytics/side-effects) on the native share
@@ -382,6 +345,8 @@
     <span class="cinder-share-card__action-icon" aria-hidden="true">
       {#if shareCopied}
         <Check class="cinder-share-card__icon" />
+      {:else if failedKey === 'share-fallback'}
+        <X class="cinder-share-card__icon" />
       {:else}
         <Share2 class="cinder-share-card__icon" />
       {/if}
@@ -408,6 +373,7 @@
     class="cinder-share-card__action"
     data-cinder-action={action.key}
     data-cinder-copied={copiedKey === action.key ? '' : undefined}
+    data-cinder-failed={failedKey === action.key ? '' : undefined}
     data-cinder-has-label={action.labelSnippet ? '' : undefined}
     onclick={() => {
       action.onclick?.();
@@ -425,6 +391,8 @@
     <span class="cinder-share-card__action-icon" aria-hidden="true">
       {#if copiedKey === action.key}
         <Check class="cinder-share-card__icon" />
+      {:else if failedKey === action.key}
+        <X class="cinder-share-card__icon" />
       {:else if action.icon}
         {@render action.icon()}
       {:else}

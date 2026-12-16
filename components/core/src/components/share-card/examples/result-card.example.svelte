@@ -10,7 +10,7 @@
   import { ShareCard } from '@lostgradient/cinder';
 </script>
 
-<div style="max-width: 22rem;">
+<div style="max-inline-size: 30rem;">
   <ShareCard
     value="https://reports.example.com/r/q4-revenue-2024"
     title="Q4 Revenue Report"
