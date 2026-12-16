@@ -15,6 +15,13 @@ function workspacePackageRoot(name: string): string {
   return dirname(dirname(fileURLToPath(import.meta.resolve(name))));
 }
 
+/**
+ * The Cinder components the documentation chrome renders itself, or mounts from its command
+ * palette, on a page whatever it documents. Their styles are bundled once into the shared
+ * documentation stylesheet. A component the chrome never renders (Input, Popover and the colour
+ * pickers) is absent: a page documents or demonstrates it through its examples, and
+ * `documentationExampleStylesheetUrls` links that page's sidecar, so no other page pays for it.
+ */
 export const DOCUMENTATION_CINDER_COMPONENTS = [
   'accordion',
   'alert',
@@ -23,14 +30,10 @@ export const DOCUMENTATION_CINDER_COMPONENTS = [
   'callout',
   'code-block',
   'collapsible',
-  'color-picker',
-  'color-swatch-picker',
   'command-item',
   'command-palette',
   'copy-button',
   'kbd',
-  'input',
-  'popover',
   'status-dot',
   'table',
   'toggle',

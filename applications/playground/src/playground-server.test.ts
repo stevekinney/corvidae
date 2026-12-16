@@ -619,6 +619,13 @@ describe('/page/:name', () => {
     expect(html).toContain('href="/components/checkbox-group/checkbox-group.css"');
   });
 
+  it('links the sidecar of a component the documentation chrome never renders', async () => {
+    const response = await handleRequest(req('/page/input'));
+    const html = await response.text();
+
+    expect(html).toContain('href="/components/input/input.css"');
+  });
+
   it('serves bundled documentation CSS as one stylesheet with no import waterfall', async () => {
     // A page render compiles the server-side Svelte graph first. The CSS build
     // must keep resolving its own relative imports after that earlier Bun build.
