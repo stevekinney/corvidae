@@ -72,6 +72,10 @@ export const EDITOR_COMPONENT_NAMES: readonly string[] = [
 ];
 const EDITOR_COMPONENT_NAME_SET: ReadonlySet<string> = new Set(EDITOR_COMPONENT_NAMES);
 
+/** Every Terminal component the playground documents, in sorted order. */
+export const TERMINAL_COMPONENT_NAMES: readonly string[] = ['terminal'];
+const TERMINAL_COMPONENT_NAME_SET: ReadonlySet<string> = new Set(TERMINAL_COMPONENT_NAMES);
+
 /**
  * One published component package represented in the shared playground.
  *
@@ -94,6 +98,7 @@ export type ComponentSource = {
 const cinderPackageRoot = workspacePackageRoot('@lostgradient/cinder');
 const chatPackageRoot = workspacePackageRoot('@lostgradient/chat');
 const editorPackageRoot = workspacePackageRoot('@lostgradient/editor');
+const terminalPackageRoot = workspacePackageRoot('@lostgradient/terminal');
 
 export const CINDER_COMPONENT_SOURCE: ComponentSource = {
   id: 'cinder',
@@ -537,11 +542,37 @@ export const EDITOR_COMPONENT_SOURCE: ComponentSource = {
     resolveEditorStylesheetUrl(editorComponentsRoot, componentName),
 };
 
+const terminalComponentsRoot = join(terminalPackageRoot, 'src', 'lib', 'components');
+
+export const TERMINAL_COMPONENT_SOURCE: ComponentSource = {
+  id: 'terminal',
+  packageName: '@lostgradient/terminal',
+  packageRoot: terminalPackageRoot,
+  componentsRoot: terminalComponentsRoot,
+  manifestPath: join(terminalPackageRoot, '.metadata', 'components.json'),
+  repositoryComponentsRoot: 'components/terminal/src/lib/components',
+  componentNames: TERMINAL_COMPONENT_NAMES,
+  importPath(componentName) {
+    if (!TERMINAL_COMPONENT_NAME_SET.has(componentName)) {
+      throw new Error(
+        `[playground] ${componentName} was discovered in @lostgradient/terminal but has no public import path`,
+      );
+    }
+    return '@lostgradient/terminal';
+  },
+  // The component ships `terminal/terminal.css` beside it, served through the package route.
+  componentStylesheetUrl: (componentName) =>
+    existsSync(join(terminalComponentsRoot, componentName, `${componentName}.css`))
+      ? `/package-components/terminal/${componentName}/${componentName}.css`
+      : null,
+};
+
 /** Ordered, canonical list of packages represented in the playground. */
 export const COMPONENT_SOURCES: readonly ComponentSource[] = [
   CINDER_COMPONENT_SOURCE,
   CHAT_COMPONENT_SOURCE,
   EDITOR_COMPONENT_SOURCE,
+  TERMINAL_COMPONENT_SOURCE,
 ];
 
 /** Resolve a configured package source by its stable route identifier. */

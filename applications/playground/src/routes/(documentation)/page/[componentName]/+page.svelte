@@ -15,7 +15,7 @@
   let preview = $derived(
     data.preview || (mounted && new URLSearchParams(location.search).get('preview') === '1'),
   );
-  const loaders = $derived(exampleLoaders[data.componentName]);
+  const loaders = $derived(exampleLoaders[data.exampleOwner ?? data.componentName]);
 
   $effect(() => {
     mounted = true;
@@ -54,6 +54,7 @@
       documentation={data.documentation}
       documentationError={null}
       examples={data.examples}
+      exampleOwner={data.exampleOwner}
       sidebarComponents={snapshot || preview ? [] : data.sidebarComponents}
       overviewComponent={snapshot || preview ? undefined : data.overviewComponent}
       loadBareComponentModule={loaders?.component}

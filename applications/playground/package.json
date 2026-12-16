@@ -21,6 +21,7 @@
     "@lostgradient/editor": "workspace:*",
     "@lostgradient/environmentalist": "catalog:",
     "@lostgradient/markdown": "workspace:*",
+    "@lostgradient/terminal": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/velveteen": "workspace:*",
     "@lucide/svelte": "catalog:",
