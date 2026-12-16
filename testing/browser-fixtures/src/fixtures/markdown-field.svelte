@@ -16,6 +16,12 @@
 />
 
 <!-- A container narrower than the Write and Preview control plus the toolbar, so the bar wraps. -->
-<div id="example-mount-narrow" style="inline-size: 240px">
+<div id="example-mount-narrow" class="fixture-markdown-field-narrow">
   <MarkdownField id="narrow-notes" label="Narrow notes" rows={4} bind:value={narrowValue} />
 </div>
+
+<style>
+  .fixture-markdown-field-narrow {
+    inline-size: 15rem;
+  }
+</style>

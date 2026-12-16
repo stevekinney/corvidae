@@ -140,9 +140,7 @@ test("MarkdownField's toolbar wraps whole beneath the mode control in a narrow c
   expect(metrics.container.right - metrics.container.left).toBeCloseTo(240, 0);
   // The toolbar wrapped onto its own row beneath the mode control, one gap below it.
   expect(metrics.toolbar.top).toBeGreaterThanOrEqual(metrics.control.bottom - TOLERANCE);
-  expect(metrics.toolbar.top - metrics.control.bottom).toBeLessThanOrEqual(
-    metrics.gap + TOLERANCE,
-  );
+  expect(metrics.toolbar.top - metrics.control.bottom).toBeLessThanOrEqual(metrics.gap + TOLERANCE);
   // It wrapped as a whole: still one horizontal row, every button inside the container.
   expect(metrics.buttons).toHaveLength(4);
   for (const button of metrics.buttons) {
