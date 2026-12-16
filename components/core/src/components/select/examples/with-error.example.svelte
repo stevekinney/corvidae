@@ -20,11 +20,13 @@
   let plan = $state('');
 </script>
 
-<Select
-  id="required-plan"
-  bind:value={plan}
-  {options}
-  label="Plan"
-  required
-  error="Choose a plan to continue."
-/>
+<div style="max-inline-size: 28rem;">
+  <Select
+    id="required-plan"
+    bind:value={plan}
+    {options}
+    label="Plan"
+    required
+    error="Choose a plan to continue."
+  />
+</div>

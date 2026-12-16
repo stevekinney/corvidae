@@ -238,8 +238,10 @@
  * for hover, so a ghost select and a ghost button feel alike.
  * ---------------------------------------- */
 
+  /* A faint resting wash, lighter than the hover tint, so a trigger with no edge still reads as
+     something to press (UI-264). A read-only, disabled or loading select draws none. */
   .cinder-select.select-variant-ghost {
-    background-color: transparent;
+    background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 96%);
     border-color: transparent;
     padding-inline: var(--cinder-pad-control) calc(var(--cinder-pad-control) + 1.25rem);
   }
@@ -292,7 +294,7 @@
 
   @media (hover: hover) {
     .cinder-select.select-variant-ghost:hover:not(:disabled):not(:focus-visible) {
-      background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 94%);
+      background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 90%);
       border-color: transparent;
     }
   }
@@ -300,7 +302,11 @@
   /* The ring wraps the whole control (the tight ring is the shared one); the border stays
      transparent so it never stacks on the ring. */
   .cinder-select.select-variant-ghost[aria-expanded='true']:not(:disabled) {
-    background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 94%);
+    background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 90%);
+  }
+
+  .cinder-select.select-variant-ghost[aria-readonly='true']:not(:disabled) {
+    background-color: transparent;
   }
 
   .cinder-select.select-variant-ghost:disabled {
@@ -456,7 +462,10 @@
     /* The prefix, leading mark and suffix never shrink, so at a large text size they can be wider
        than the room the trigger has. Clipping here keeps the whole row inside the trigger, and the
        value inside it ends in its ellipsis, instead of the content running past the border. */
-    overflow: hidden;
+    overflow-x: clip;
+    /* Only the inline axis is clipped. At a large text size the row grows taller than the line
+       box, and clipping that axis too cut the value off (UI-223). */
+    overflow-y: visible;
   }
 
   .cinder-select__prefix {
@@ -502,6 +511,43 @@
 
   .cinder-select__value[data-cinder-placeholder] {
     color: var(--cinder-text-muted);
+  }
+
+  /* A native select that shows its placeholder (an option with an empty value) reads in the same
+     muted colour as the listbox placeholder, so "Select a plan…" never looks like a chosen plan.
+     The listed options keep the default colour. */
+  .cinder-select:not([data-cinder-presentation='listbox']):has(option[value='']:checked) {
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-select option {
+    color: var(--cinder-text-default);
+  }
+
+  /* ----------------------------------------
+ * Loading
+ * The options are still arriving: the select is disabled and the chevron becomes a spinner, so a
+ * tap that opens nothing has a visible reason. Rotation uses the `rotate` property so it never
+ * fights the chevron's own centring transform.
+ * ---------------------------------------- */
+
+  .cinder-select-field[data-cinder-loading] .cinder-select-field__chevron {
+    inline-size: 1rem;
+    block-size: 1rem;
+    box-sizing: border-box;
+    background-color: transparent;
+    border: 2px solid var(--cinder-text-muted);
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    -webkit-mask-image: none;
+    mask-image: none;
+    animation: cinder-select-spin var(--cinder-duration-spin) linear infinite;
+  }
+
+  @keyframes cinder-select-spin {
+    to {
+      rotate: 360deg;
+    }
   }
 
   .cinder-select[data-cinder-presentation='listbox']:disabled .cinder-select__value {

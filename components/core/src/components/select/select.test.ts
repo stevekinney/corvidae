@@ -668,11 +668,14 @@ describe('Select — ghost variant', () => {
     const styles = readSelectStyles();
     const rest = styles.slice(styles.indexOf('.cinder-select.select-variant-ghost {'));
     const restBlock = rest.slice(0, rest.indexOf('}'));
-    expect(restBlock).toContain('background-color: transparent');
+    // A faint resting wash (not a fully bare trigger), so it still reads as pressable.
+    expect(restBlock).toContain(
+      'background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 96%)',
+    );
     expect(restBlock).toContain('border-color: transparent');
     expect(styles).toContain('.cinder-select.select-variant-ghost:hover:not(:disabled)');
     expect(styles).toContain(".cinder-select.select-variant-ghost[aria-expanded='true']");
-    expect(styles).toContain('color-mix(in oklch, var(--cinder-border-ink), transparent 94%)');
+    expect(styles).toContain('color-mix(in oklch, var(--cinder-border-ink), transparent 90%)');
     // The chevron is repositioned, never removed.
     expect(styles).toContain('.cinder-select.select-variant-ghost + .cinder-select-field__chevron');
     expect(styles).not.toMatch(/ghost'\] \+ \.cinder-select-field__chevron \{[^}]*display:\s*none/);
@@ -834,6 +837,53 @@ describe('Select listbox trigger overflow', () => {
     const css = readSelectStyles();
     const rule = /\.cinder-select__text \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(rule).toContain('min-inline-size: 0');
-    expect(rule).toContain('overflow: hidden');
+    // Only the inline axis is clipped: `overflow: hidden` also clipped the block axis, which cut
+    // the value off at a large text size (UI-223).
+    expect(rule).toContain('overflow-x: clip');
+    expect(rule).toContain('overflow-y: visible');
+    expect(rule).not.toMatch(/overflow:\s*hidden/);
+  });
+});
+
+describe('Select loading and placeholder', () => {
+  for (const presentation of ['native', 'listbox'] as const) {
+    test(`loading disables the ${presentation} control, marks it busy and flags the field for the spinner`, () => {
+      const { container } = render(Select, {
+        props: {
+          id: `loading-${presentation}`,
+          label: 'Model',
+          presentation,
+          placeholder: 'Loading models',
+          options: [],
+          loading: true,
+        },
+      });
+      const control = container.querySelector(`#loading-${presentation}`)!;
+      expect(control.hasAttribute('disabled')).toBe(true);
+      expect(control.getAttribute('aria-busy')).toBe('true');
+      expect(
+        container.querySelector('.cinder-select-field')?.hasAttribute('data-cinder-loading'),
+      ).toBe(true);
+    });
+  }
+
+  test('a select that is not loading is neither busy nor flagged', () => {
+    const { container } = render(Select, {
+      props: { id: 'idle', label: 'Model', options: defaultOptions },
+    });
+    const control = container.querySelector('#idle')!;
+    expect(control.hasAttribute('aria-busy')).toBe(false);
+    expect(control.hasAttribute('disabled')).toBe(false);
+    expect(
+      container.querySelector('.cinder-select-field')?.hasAttribute('data-cinder-loading'),
+    ).toBe(false);
+  });
+
+  test('a native select showing its empty-value placeholder reads in the muted placeholder colour', () => {
+    const styles = readSelectStyles();
+    expect(styles).toMatch(
+      /\.cinder-select:not\(\[data-cinder-presentation='listbox'\]\):has\(option\[value=''\]:checked\)\s*\{\s*color:\s*var\(--cinder-text-muted\);/,
+    );
+    expect(styles).toMatch(/\.cinder-select option\s*\{\s*color:\s*var\(--cinder-text-default\);/);
   });
 });
