@@ -14,5 +14,14 @@
 
       margin-inline: calc(-1 * var(--_cinder-edge-to-edge-list-gutter));
     }
+
+    /* The row hairlines are inset by that same variable to meet the row's text, which left them
+     * short of the screen edge here. The text stays on the gutter and the rule runs the list's
+     * full width. */
+    .cinder-edge-to-edge-list
+      :is(.cinder-data-list, .cinder-data-list-group__items)
+      > .cinder-stacked-list-item::after {
+      inset-inline: 0;
+    }
   }
 }
