@@ -89,7 +89,9 @@
   </div>
 
   <Dropdown {id}>
-    <DropdownTrigger class="export-trigger" aria-label="Copy to clipboard" caretVisible={false}>
+    <!-- The caret stays: a bare copy glyph read as a button that copies one thing, not as a menu of
+         five formats. -->
+    <DropdownTrigger class="export-trigger" aria-label="Copy to clipboard">
       <Copy class="cinder-icon-sm" />
       <span class="cinder-sr-only">Copy</span>
     </DropdownTrigger>

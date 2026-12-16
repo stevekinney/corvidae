@@ -35,8 +35,39 @@ describe('review editor layout', () => {
     expect(stylesheet).not.toMatch(/\.review-editor-container \{[^}]*min-height/);
   });
 
-  test('keeps the active view label and drops the divider when the diff mode control folds away', () => {
-    expect(controls).toContain("[aria-selected='true']) .controls-view-mode-label");
+  test('keeps every view label and the change counts on a narrow bar, and drops the divider when the diff mode control folds away', () => {
+    // Round three: icon-only tabs and hidden counts at phone width.
+    expect(controls).not.toContain("[aria-selected='true']) .controls-view-mode-label");
+    const narrow = controls.slice(controls.indexOf('@container (max-width: 24rem)'));
+    const block = narrow.slice(0, narrow.indexOf('\n  }\n') + 4);
+    expect(block).not.toContain('.controls-diff-statistics');
+    expect(block).not.toContain('clip: rect');
     expect(controls).toContain('.controls-diff-mode-separator');
   });
+
+  test('the stacked sidebar is full width in the unlayered scoped rule too, which outranks the layered one', async () => {
+    const sidebar = await Bun.file(new URL('./comment-sidebar.svelte', import.meta.url)).text();
+    const query = sidebar.slice(sidebar.indexOf('@container (max-width: 640px)'));
+    expect(query.slice(0, query.indexOf('\n  }\n'))).toContain('width: 100%;');
+  });
+});
+
+describe('the diff mode control and the copy menu (round three)', () => {
+  test('the diff mode control takes the leading group room instead of collapsing to a sliver', () => {
+    const rule = /\.controls-diff-mode \{[^}]*\}/.exec(controls)?.[0] ?? '';
+    expect(rule).toContain('flex: 1 1 auto;');
+    expect(controls).toMatch(
+      /\.controls-diff-mode :global\(\.controls-diff-toolbar\) \{[^}]*flex: 1 1 auto;/,
+    );
+  });
+
+  test('the copy trigger shows its caret so it reads as a menu', async () => {
+    const source = await Bun.file(new URL('./export-actions.svelte', import.meta.url)).text();
+    expect(source).not.toContain('caretVisible={false}');
+  });
+});
+
+test('the card draws the only border around the diff body, whatever panel wraps the viewer', () => {
+  expect(stylesheet).toContain('.review-editor-main .diff-viewer {');
+  expect(stylesheet).not.toContain('.review-editor-main > .diff-viewer');
 });
