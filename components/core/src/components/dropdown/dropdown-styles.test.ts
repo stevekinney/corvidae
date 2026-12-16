@@ -103,3 +103,18 @@ describe('Dropdown menu geometry', () => {
     expect(declaration(hover, 'background')).toBe('var(--cinder-surface-inset)');
   });
 });
+
+describe('Dropdown open example', () => {
+  // The part pages (item, group, label, separator, menu) render the parent's examples, and a menu
+  // only shows its parts while open, so one example mounts the menu open with every part in it.
+  test('an example mounts the menu open with a group, a label, a separator and a danger item', () => {
+    const source = readFileSync(
+      fileURLToPath(new URL('./examples/open-menu.example.svelte', import.meta.url)),
+      'utf8',
+    );
+    expect(source).toContain('let open = $state(true)');
+    for (const part of ['Group', 'Label', 'Separator', 'Item variant="danger"']) {
+      expect(source).toContain(`<Dropdown.${part}`);
+    }
+  });
+});

@@ -4,6 +4,12 @@
   "import": "@lostgradient/cinder",
   "examples": [
     {
+      "id": "open-menu",
+      "title": "Open menu",
+      "description": "The menu already open, so its parts are visible together: group labels, items, a separator and a danger item. Each part is documented as Dropdown.Menu, Dropdown.Group, Dropdown.Label, Dropdown.Item and Dropdown.Separator.",
+      "code": "<script lang=\"ts\">\n  import { Dropdown } from '@lostgradient/cinder';\n\n  let open = $state(true);\n</script>\n\n<!-- The menu opens below its trigger, so the room it needs is reserved under the trigger. -->\n<div style=\"padding-block-end: 16rem;\">\n  <Dropdown id=\"dropdown-open-menu\" bind:open>\n    <Dropdown.Trigger>File actions</Dropdown.Trigger>\n    <Dropdown.Menu>\n      <Dropdown.Group ariaLabelledby=\"dropdown-open-menu-document\">\n        <Dropdown.Label id=\"dropdown-open-menu-document\">Document</Dropdown.Label>\n        <Dropdown.Item>Rename</Dropdown.Item>\n        <Dropdown.Item>Move</Dropdown.Item>\n      </Dropdown.Group>\n      <Dropdown.Separator />\n      <Dropdown.Item>Copy link</Dropdown.Item>\n      <Dropdown.Item variant=\"danger\">Delete</Dropdown.Item>\n    </Dropdown.Menu>\n  </Dropdown>\n</div>\n"
+    },
+    {
       "id": "basic",
       "title": "Basic dropdown",
       "description": "A button trigger with a list of menu items.",
