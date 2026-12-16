@@ -148,7 +148,7 @@ bun scripts/chef/design-verdict.ts record --head "$HEAD_SHA" --file rows.txt \
   --fixture-diff fixtures/diff-report.json --fixture-screens fixture-screens.txt
 ```
 
-For each shared component path, and each component path no Interborough source renders, that needs a named fixture witness, extend the exact-head independent comparison review receipt with `fixtureWitnesses` and `fixtureReportDigest`. Map the path to the selected fixture slugs and use the SHA-256 digest of the fixture report bytes. The coordinator checks this selection against the changed paths and both render receipts at landing.
+For each shared component path, and each changed component interface path witnessed by the fixture review instead of a capture (owner decision, 2026-12-16, COR-3158), extend the exact-head independent comparison review receipt with `fixtureWitnesses` and `fixtureReportDigest`. Map the path to the selected fixture slugs and use the SHA-256 digest of the fixture report bytes. The coordinator checks this selection against the changed paths and both render receipts at landing.
 
 A `repeatEvidence.status` of `review-required` means a second render of the same revision changed some pixels. For each affected `arm` and `viewport`, verify the SHA-256 digests in the report against `primary.png`, `repeat.png`, and `diff.png` under `drift/<arm>/<viewport>/`. The independent reviewer records the head and `fixtureReportDigest` in `<head>.comparison-review.json` and adds `fixtureDrift` with `verdict: "approved"` and an `affected` array containing every reviewed `{arm, viewport}` pair. The candidate/base screen verdicts are still required. For a no-product-change control, reject any added, removed, or resized screen.
 

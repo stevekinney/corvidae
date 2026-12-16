@@ -1533,6 +1533,7 @@ export {
   formatTimeOfDay,
   formatTimeZoneLabel,
   formatTimestamp,
+  keepMeridiemAttached,
 } from './utilities/format-date.ts';
 export type {
   DateFormatOptions,

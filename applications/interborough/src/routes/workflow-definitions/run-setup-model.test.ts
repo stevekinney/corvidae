@@ -292,23 +292,23 @@ describe('inputWordsOf', () => {
 
 describe('cadenceSentence', () => {
   test('reads a time of day with its zone, in the builder’s words', () => {
-    expect(cadenceSentence(DAILY)).toBe('every day at 9:00 AM Central time');
+    expect(cadenceSentence(DAILY)).toBe('every day at 9:00\u00a0AM Central time');
     expect(cadenceSentence({ cron: '0 9 * * 1-5', timeZone: 'America/Chicago' })).toBe(
-      'weekdays at 9:00 AM Central time',
+      'weekdays at 9:00\u00a0AM Central time',
     );
   });
 
   test('COR-2432 (row 65q): one weekday reads as the builder names it, the weekday kept whole', () => {
     expect(cadenceSentence({ cron: '0 11 * * 5', timeZone: 'America/Chicago' })).toBe(
-      'every Friday at 11:00 AM Central time',
+      'every Friday at 11:00\u00a0AM Central time',
     );
     expect(cadenceSentence({ cron: '0 11 * * 2,4', timeZone: 'America/Chicago' })).toBe(
-      'on Tuesday and Thursday at 11:00 AM Central time',
+      'on Tuesday and Thursday at 11:00\u00a0AM Central time',
     );
   });
 
   test('leaves the zone off when asked, for a schedule that is only mentioned', () => {
-    expect(cadenceSentence(DAILY, { zone: false })).toBe('every day at 9:00 AM');
+    expect(cadenceSentence(DAILY, { zone: false })).toBe('every day at 9:00\u00a0AM');
   });
 
   test('names no zone for an interval, which counts elapsed time', () => {
@@ -428,7 +428,7 @@ describe('summaryOf', () => {
         input: form({ branch: 'main' }),
       }),
     ).toBe(
-      'Creates a schedule that runs Release notes on main, from the last release, every day at 9:00 AM Central time.',
+      'Creates a schedule that runs Release notes on main, from the last release, every day at 9:00\u00a0AM Central time.',
     );
   });
 
@@ -450,7 +450,7 @@ describe('summaryOf', () => {
       'Runs once, right away, with the JSON above.',
     );
     expect(summaryOf({ ...base, when: 'schedule', input: { mode: 'json', valid: true } })).toBe(
-      'Creates a schedule that runs Release notes with the JSON above, every day at 9:00 AM Central time.',
+      'Creates a schedule that runs Release notes with the JSON above, every day at 9:00\u00a0AM Central time.',
     );
     for (const when of ['now', 'schedule'] as const) {
       expect(summaryOf({ ...base, when, input: { mode: 'json', valid: false } })).toBe(

@@ -113,7 +113,7 @@ describe('runNowOffReason', () => {
 
 describe('the cadence in the sentence and the card', () => {
   test('is lower case after Runs, and says the time of day', () => {
-    expect(sentenceCadence(schedule(), NOW)).toMatch(/^every day at \d{1,2}:\d{2} [AP]M/);
+    expect(sentenceCadence(schedule(), NOW)).toMatch(/^every day at \d{1,2}:\d{2}\u00a0[AP]M/);
   });
 
   test('says a cadence with no clock time as a cron, as it always has', () => {
@@ -125,7 +125,7 @@ describe('the cadence in the sentence and the card', () => {
   test('When rows are the New schedule form’s own', () => {
     expect(whenRows(schedule())).toEqual([
       { label: 'Repeats', value: 'Every day' },
-      { label: 'At', value: '9:00 AM' },
+      { label: 'At', value: '9:00\u00a0AM' },
       { label: 'Time zone', value: 'UTC' },
     ]);
   });

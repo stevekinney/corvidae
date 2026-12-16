@@ -115,7 +115,7 @@ describe('describeScalar', () => {
 describe('formatIsoDate', () => {
   test('writes a date and a dated time, and leaves anything else alone', () => {
     expect(formatIsoDate('2026-10-24')).toBe('Oct 24, 2026');
-    expect(formatIsoDate('2026-10-24T10:00:00Z')).toBe('Oct 24, 2026, 10:00 AM');
+    expect(formatIsoDate('2026-10-24T10:00:00Z')).toBe('Oct 24, 2026, 10:00\u00a0AM');
     expect(formatIsoDate('2026-02-31')).toBeUndefined();
     expect(formatIsoDate('2026-10-24T10:00:00')).toBeUndefined();
     expect(formatIsoDate('Oct 24')).toBeUndefined();

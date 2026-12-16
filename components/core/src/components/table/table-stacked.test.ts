@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { parse } from 'postcss';
 import { flushSync, tick } from 'svelte';
 
 import { stripCinderComponentsLayer } from '@lostgradient/component-tooling/test/css.ts';
@@ -760,6 +761,28 @@ describe('Table fit stacks into cards', () => {
       'var(--_cinder-table-row-inset-start, 0px) var(--_cinder-table-row-inset-end, var(--cinder-space-2))',
     );
     expect(row.get('isolation')).toBe('isolate');
+  });
+
+  // A DataTable's day heading starts where its card rows' words start. In a ListDetail's stacked
+  // list pane the rows take the pane's 12px inset; the heading sat flush at the pane's edge while
+  // the group row reset the inset to 0 and the card form zeroed the heading's padding.
+  test('a group heading takes the inset a frame gives the card rows', async () => {
+    const css = await Bun.file(new URL('./table.css', import.meta.url)).text();
+    const heading = stackDeclarations(css, 'card', ' .cinder-data-table__group-cell');
+    expect(heading.get('padding-inline')?.replaceAll(/\s+/g, ' ')).toBe(
+      'var(--_cinder-table-row-inset-start, 0px) 0',
+    );
+    const dataTableCss = await Bun.file(
+      new URL('../data-table/data-table.css', import.meta.url),
+    ).text();
+    const groupRulesSettingTheInset: string[] = [];
+    parse(dataTableCss).walkRules((rule) => {
+      if (!/group-(row|cell)/.test(rule.selector)) return;
+      rule.walkDecls('--_cinder-table-row-inset-start', () => {
+        groupRulesSettingTheInset.push(rule.selector);
+      });
+    });
+    expect(groupRulesSettingTheInset).toEqual([]);
   });
 
   test('the card tint and focus ring sit on a pseudo-element 12px past the row start, inside the scroll box', async () => {

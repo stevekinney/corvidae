@@ -70,9 +70,9 @@ describe('the draft store', () => {
 
 describe('when a draft was written, in words', () => {
   test('is the clock today, yesterday at the clock, and the day before that', () => {
-    expect(draftTime(NOON - 60 * 60 * 1000, NOON, 'UTC')).toBe('11:00 AM');
+    expect(draftTime(NOON - 60 * 60 * 1000, NOON, 'UTC')).toBe('11:00\u00a0AM');
     expect(draftTime(NOON - 24 * 60 * 60 * 1000 + 4 * 60 * 1000, NOON, 'UTC')).toBe(
-      'yesterday at 12:04 PM',
+      'yesterday at 12:04\u00a0PM',
     );
     expect(draftTime(NOON - 3 * 24 * 60 * 60 * 1000, NOON, 'UTC')).toMatch(/^Sat, Nov 14/);
   });

@@ -671,7 +671,7 @@ describe('Chat approval receipt', () => {
     const receipt = getByRole(container, 'article', { name: 'Approved: Refund' });
     expect(
       receipt.querySelector('.cinder-approval-card__settled-note')?.textContent?.trim(),
-    ).toMatch(/^Approved by you, \d{1,2}:\d{2} [AP]M$/);
+    ).toMatch(/^Approved by you, \d{1,2}:\d{2}\u00a0[AP]M$/);
     expect(queryByRole(receipt, 'button', { name: 'Refund' })).toBeNull();
   });
 
@@ -699,7 +699,7 @@ describe('Chat approval receipt', () => {
     expect(receipt.getAttribute('data-cinder-state')).toBe('approved');
     expect(
       receipt.querySelector('.cinder-approval-card__settled-note')?.textContent?.trim(),
-    ).toMatch(/^Approved by you, \d{1,2}:\d{2} [AP]M$/);
+    ).toMatch(/^Approved by you, \d{1,2}:\d{2}\u00a0[AP]M$/);
     expect(drawerOf(view.container)).toBeNull();
   });
 
@@ -731,7 +731,7 @@ describe('Chat approval receipt', () => {
     expect(receipt.getAttribute('data-cinder-state')).toBe('approved');
     expect(
       receipt.querySelector('.cinder-approval-card__settled-note')?.textContent?.trim(),
-    ).toMatch(/^Approved by you, \d{1,2}:\d{2} [AP]M$/);
+    ).toMatch(/^Approved by you, \d{1,2}:\d{2}\u00a0[AP]M$/);
   });
 
   test('a decided call keeps its own row beside a neighbouring completed call, so the receipt is not folded into a group', async () => {
