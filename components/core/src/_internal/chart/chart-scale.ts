@@ -94,6 +94,7 @@ export function createBandScale(
   domain: string[],
   range: [number, number],
   padding: number,
+  maximumBandWidth = Number.POSITIVE_INFINITY,
 ): BandScale {
   const positions = new Map<string, number>();
   const [rangeMinimum, rangeMaximum] = range;
@@ -103,8 +104,12 @@ export function createBandScale(
   // exactly; the earlier `n + padding * (n - 1)` divisor left the final fifth of a wide plot empty.
   const step =
     domain.length === 0 ? 0 : availableSize / Math.max(1 - padding, domain.length - padding);
-  const bandWidth = Math.max(0, step * (1 - padding));
-  domain.forEach((value, index) => positions.set(value, rangeMinimum + step * index));
+  const fullBandWidth = Math.max(0, step * (1 - padding));
+  // A cap keeps a chart with few categories from drawing slabs: the band narrows to the cap and
+  // stays centred where the full band would have been, so tick labels still sit under their bars.
+  const bandWidth = Math.min(fullBandWidth, maximumBandWidth);
+  const inset = (fullBandWidth - bandWidth) / 2;
+  domain.forEach((value, index) => positions.set(value, rangeMinimum + step * index + inset));
 
   // Same Object.assign + satisfies pattern as createLinearScale — the
   // intersection type is satisfied at construction, not asserted after.

@@ -68,3 +68,13 @@ describe('LineChart design defaults', () => {
     expect(container.querySelector('.cinder-table-scroll.cinder-chart-data-table')).not.toBeNull();
   });
 });
+
+describe('LineChart visible data table width', () => {
+  test('stops at a readable measure on a wide chart', () => {
+    const tableCss = readFileSync(
+      new URL('../_internal/chart-data-table.css', import.meta.url),
+      'utf8',
+    );
+    expect(tableCss).toMatch(/\.cinder-chart-data-table \{[^}]*max-inline-size: 40rem/);
+  });
+});
