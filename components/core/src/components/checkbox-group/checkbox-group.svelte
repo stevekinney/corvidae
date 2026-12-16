@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import RequiredMarker from '../../_internal/required-marker.svelte';
   import type { CheckboxGroupProps } from './checkbox-group.types.ts';
   import {
     ariaInvalid,
@@ -79,7 +80,7 @@
     <legend class="cinder-checkbox-group__legend">
       {legend}
       {#if required}
-        <span class="cinder-_required-marker" aria-hidden="true"></span>
+        <RequiredMarker />
       {/if}
     </legend>
   {/if}

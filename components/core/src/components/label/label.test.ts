@@ -55,8 +55,8 @@ describe('Label rendering', () => {
     });
     const dot = container.querySelector('.cinder-_required-marker');
     expect(dot).not.toBeNull();
-    expect(dot?.getAttribute('aria-hidden')).toBe('true');
-    expect(dot?.textContent).toBe('');
+    expect(dot?.querySelector('[aria-hidden="true"]')?.textContent).toBe('*');
+    expect(dot?.textContent).toBe('*required');
   });
 
   test('renders Optional after the label text as a non-decorative marker', () => {

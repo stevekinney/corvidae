@@ -293,9 +293,9 @@ describe('a secret field', () => {
     expect(failed.getAttribute('data-cinder-variant')).toBe('row');
     expect(failed.querySelector('[role="alert"]')).not.toBeNull();
     expect(failed.querySelector('button')?.textContent?.trim()).toBe('Try again');
-    // The label keeps its required dot, as in every other state.
+    // The label keeps its required marker, as in every other state.
     const label = requiredValue(container.querySelector('.cinder-schema-form__secret-label'));
-    expect(label.textContent?.trim()).toBe('Token');
+    expect(label.textContent?.trim()).toBe('Token *required');
     expect(label.querySelector('.cinder-_required-marker')).not.toBeNull();
     await fireEvent.click(requiredValue(failed.querySelector('button')));
     expect(onRetry).toHaveBeenCalledTimes(1);

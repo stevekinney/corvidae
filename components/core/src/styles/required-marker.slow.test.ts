@@ -1,47 +1,29 @@
 /**
- * The required marker is a red dot, not an asterisk (COR-1814, revision 24d).
- * Every label that marks a field required renders the shared
- * `.cinder-_required-marker` span, empty and `aria-hidden`, and
- * `_field-label.css` draws the dot. This scans every Svelte source that
- * renders the marker, so a marker that regains a `*` glyph, in markup or
- * through generated content, fails here. The dot's size and color are checked in
- * `required-marker.test.ts`, which walks nothing.
+ * Every label that marks a field required renders the shared `RequiredMarker` component
+ * (`_internal/required-marker.svelte`), never its own copy of the markup, so the indicator cannot
+ * drift between surfaces. This scans every Svelte source for the marker's class name: only the
+ * component itself may spell it, and it must pair a hidden asterisk with the visually hidden word
+ * "required".
  */
 
 import { Glob } from 'bun';
 import { describe, expect, test } from 'bun:test';
 
 const source = new URL('../', import.meta.url).pathname;
-const sources = new Map<string, string>();
+const spellers: string[] = [];
 for await (const path of new Glob('**/*.svelte').scan({ cwd: source, absolute: true })) {
   const text = await Bun.file(path).text();
-  if (text.includes('cinder-_required-marker')) sources.set(path, text);
+  if (text.includes('cinder-_required-marker')) spellers.push(path.slice(source.length));
 }
 
-const MARKER =
-  /<(\w+)\b[^>]*\bclass="[^"]*\bcinder-_required-marker\b[^"]*"[^>]*?(\/>|>([\s\S]*?)<\/\1>)/g;
-
 describe('required marker', () => {
-  test('every required-marker element is empty and hidden from assistive technology', async () => {
-    const markers: { path: string; element: string; content: string }[] = [];
-    for (const [path, text] of sources) {
-      for (const match of text.matchAll(MARKER)) {
-        markers.push({ path, element: match[0], content: match[3] ?? '' });
-      }
-    }
-    expect(markers.length).toBeGreaterThanOrEqual(8);
-    const offenders = markers.filter(({ content }) => content.trim() !== '');
-    expect(offenders.map(({ path, element }) => `${path}: ${element}`)).toEqual([]);
-    expect(markers.filter(({ element }) => !element.includes('aria-hidden="true"'))).toEqual([]);
+  test('only the shared component spells the marker', () => {
+    expect(spellers).toEqual(['_internal/required-marker.svelte']);
   });
 
-  test('no marker element contains a * glyph, in markup or generated content', async () => {
-    const css = await Bun.file(new URL('./components/_field-label.css', import.meta.url)).text();
-    expect(css).not.toMatch(/content:\s*['"]\*['"]/);
-    for (const [path, text] of sources) {
-      for (const match of text.matchAll(MARKER)) {
-        expect(match[3] ?? '', path).not.toContain('*');
-      }
-    }
+  test('the shared component pairs a hidden asterisk with the visually hidden word', async () => {
+    const markup = await Bun.file(`${source}_internal/required-marker.svelte`).text();
+    expect(markup).toMatch(/aria-hidden="true">\*<\/span/);
+    expect(markup).toMatch(/cinder-sr-only">required</);
   });
 });

@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import RequiredMarker from '../../_internal/required-marker.svelte';
   import type { RatingProps } from './rating.types.ts';
 
   import {
@@ -281,7 +282,7 @@
     >
       {label}
       {#if resolvedRequired}
-        <span class="cinder-_required-marker" aria-hidden="true"></span>
+        <RequiredMarker />
       {/if}
     </span>
   {/if}

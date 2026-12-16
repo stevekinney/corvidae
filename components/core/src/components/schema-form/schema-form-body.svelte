@@ -6,6 +6,7 @@
   This component is NOT part of the public API. Import SchemaForm instead.
 -->
 <script lang="ts">
+  import RequiredMarker from '../../_internal/required-marker.svelte';
   import { tick, untrack, type Snippet } from 'svelte';
 
   import { classNames } from '../../utilities/class-names.ts';
@@ -624,7 +625,7 @@
   <legend class="cinder-schema-form__legend">
     {textOf(field)}
     {#if field.required}
-      <span class="cinder-_required-marker" aria-hidden="true"></span>
+      <RequiredMarker />
     {/if}
   </legend>
   {#if field.description}
@@ -1074,7 +1075,7 @@
             <span class="cinder-schema-form__legend">
               {textOf(field)}
               {#if field.required}
-                <span class="cinder-_required-marker" aria-hidden="true"></span>
+                <RequiredMarker />
               {/if}
             </span>
           {/if}
@@ -1103,7 +1104,7 @@
         <span class="cinder-schema-form__group-label cinder-group-label">
           {field.label}
           {#if field.required}
-            <span class="cinder-_required-marker" aria-hidden="true"></span>
+            <RequiredMarker />
           {/if}
         </span>
         {#if !open}

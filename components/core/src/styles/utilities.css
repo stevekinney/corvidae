@@ -3,7 +3,14 @@
  * flow: inside a scrolling region with no containing block of its own, an
  * in-flow position sat outside the region's clipping and made the whole
  * document taller than the screen. Only the block axis is pinned. The
- * focusable variant below sets its own position when revealed. */
+ * focusable variant below sets its own position when revealed.
+ *
+ * Decision (kept, recorded after a review asked for the pin to go): a layout
+ * probe that measures a hidden span at the top of the page is measuring a 1px
+ * clipped box nobody sees, whereas removing the pin brings back the taller
+ * document, which people do see. A component that wants the hidden text
+ * anchored near its own content makes its wrapper `position: relative`, as the
+ * required marker does (_field-label.css). */
 .cinder-sr-only {
   position: absolute;
   inset-block-start: 0;
