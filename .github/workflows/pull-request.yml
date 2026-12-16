@@ -3,9 +3,9 @@
 # affected in-process tests (`affected-tests.ts --fast-only`). The isolated lanes
 # (`*.slow.test.ts`, `*.integration.test.ts`) and the Playwright browser suites (`browser-suites.yml`)
 # run in the nightly `main.yml` run, not here (owner decision, 2026-11-29: every workspace is
-# pre-1.0, and pre-1.0 software runs its heavy and flaky suites nightly). The one exception: a
-# change under `scripts/chef/` also runs the root slow and integration tests it reaches
-# (`--isolated-chef`, owner decision, 2026-11-30). For a focused browser
+# pre-1.0, and pre-1.0 software runs its heavy and flaky suites nightly). The one exception: the
+# root workspace's own slow and integration tests (`test:self:slow`) run on every pull request
+# (owner decision, 2026-12-16). For a focused browser
 # spec while a change is in progress, dispatch `targeted-checks.yml` through `targeted-run.ts`.
 #
 # Opt-in (owner decision, 2026-11-29): the jobs run only while the pull request carries the `ci`
@@ -229,15 +229,21 @@ jobs:
       - run: bun scripts/chef/ci-replay.ts run -- bash scripts/chef/prepare-postgres-path.sh
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
-      # `--fast-only`: the isolated lanes stay out even when the change edits one of their files;
-      # they run nightly. `--isolated-chef` is the one exception (owner decision, 2026-11-30): a
-      # change under `scripts/chef/` also runs the root slow and integration tests it reaches,
-      # because Chef's delivery rules are enforced only there (#1435 broke the `deliver` test
-      # and merged untested). Review in a month: drop it if it has caught nothing.
+      # `--fast-only`: the workspaces' isolated lanes stay out even when the change edits one of
+      # their files; they run nightly.
       - name: Run affected tests
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
-        run: bun scripts/chef/ci-replay.ts run -- bun scripts/affected-tests.ts run --fast-only --isolated-chef --base "$TURBO_SCM_BASE"
+        run: bun scripts/chef/ci-replay.ts run -- bun scripts/affected-tests.ts run --fast-only --base "$TURBO_SCM_BASE"
+      # The root workspace's own slow and integration tests, all of them, whatever the change
+      # touches (owner decision, 2026-12-16): they check `turbo.json`, the workspace contracts and
+      # Chef's delivery rules by reading files, so no import graph says which change reaches them.
+      # Five broke on `main` in two days behind pull requests that ran only the step above.
+      - name: Run the root slow and integration tests
+        if: ${{ !cancelled() }}
+        env:
+          CI_REPLAY_TOKEN: ${{ github.token }}
+        run: bun scripts/chef/ci-replay.ts run -- bunx turbo run test:self:slow
       - name: Retain first-failure replay record
         id: replay
         if: ${{ failure() }}
