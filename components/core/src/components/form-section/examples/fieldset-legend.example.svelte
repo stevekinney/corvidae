@@ -24,6 +24,12 @@
     <Input id="city" bind:value={city} placeholder="Springfield" />
   </FormField>
   <FormField id="postal-code" label="Postal code">
-    <Input id="postal-code" bind:value={postalCode} placeholder="12345" />
+    <Input
+      id="postal-code"
+      bind:value={postalCode}
+      placeholder="12345"
+      inputmode="numeric"
+      autocomplete="postal-code"
+    />
   </FormField>
 </FormSection>
