@@ -394,7 +394,7 @@ describe('JsonSchemaToolbar — validation messages', () => {
           keyword: 'type',
         })),
         compilable: null,
-      } as JsonSchemaValidationResult,
+      },
     });
   }
 
