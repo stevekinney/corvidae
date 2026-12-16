@@ -1,5 +1,6 @@
-import { watch } from "node:fs";
+import { watch, type FSWatcher } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
+import { changedPaths, takeSnapshot } from "../development/watch.ts";
 import { generateRouteTypes } from "../types/index.ts";
 import { buildRouteManifest, createClientManifest } from "./index.ts";
 import type { ClientRouteManifest, RouteManifest } from "./manifest-types.ts";
@@ -9,12 +10,21 @@ export type RoutePublication = {
   client: ClientRouteManifest;
 };
 
+/** The development server's poll interval (`development/host.ts`). */
+const pollMilliseconds = 100;
+
 /** Rescan file changes serially, regenerate types, then synchronously publish one manifest. */
 export async function synchronizeRoutes(options: {
   routesDirectory: string;
   typesDirectory: string;
   publish: (publication: RoutePublication) => void;
   onError: (error: unknown) => void;
+  /** Internal: replaces `node:fs.watch`, so a test can inject a watcher that drops changes. */
+  watch?: (
+    path: string,
+    options: { recursive: true },
+    listener: () => void,
+  ) => Pick<FSWatcher, "close" | "on">;
 }) {
   const routesDirectory = resolve(options.routesDirectory);
   const typesDirectory = resolve(options.typesDirectory);
@@ -73,8 +83,28 @@ export async function synchronizeRoutes(options: {
     pending = pending.then(update).catch(options.onError);
   };
   // Subscribe before the initial scan so changes during discovery cannot be lost.
-  const watcher = watch(routesDirectory, { recursive: true }, schedule);
+  const watcher = (options.watch ?? watch)(
+    routesDirectory,
+    { recursive: true },
+    schedule,
+  );
   watcher.on("error", options.onError);
+  // Bun's recursive `fs.watch` can drop events, so snapshots of the directory are polled as well.
+  // A change either one sees goes through the same serial chain, so publications stay in order.
+  let applied = await takeSnapshot(routesDirectory, []);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const poll = async () => {
+    timer = undefined;
+    if (closed) return;
+    const next = await takeSnapshot(routesDirectory, []);
+    if (closed) return;
+    if (changedPaths(applied, next).length) {
+      applied = next;
+      schedule();
+    }
+    timer = setTimeout(poll, pollMilliseconds);
+  };
+  const stopPolling = () => clearTimeout(timer);
   pending = update();
   try {
     await pending;
@@ -83,6 +113,7 @@ export async function synchronizeRoutes(options: {
     watcher.close();
     throw error;
   }
+  timer = setTimeout(poll, pollMilliseconds);
 
   return {
     get current() {
@@ -90,6 +121,7 @@ export async function synchronizeRoutes(options: {
     },
     async close() {
       closed = true;
+      stopPolling();
       watcher.close();
       await pending;
     },
