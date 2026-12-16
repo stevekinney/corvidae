@@ -23,7 +23,7 @@ async function runScenario(file: string, verified: string, ...extra: string[]) {
   }
 }
 
-const [scenario, guardrails] = await Promise.all([
+const [scenario, guardrails, memory] = await Promise.all([
   // The bundled script runs from a temporary directory, so it takes the recorded history by path.
   outcomeOf(() =>
     runScenario(
@@ -38,6 +38,9 @@ const [scenario, guardrails] = await Promise.all([
       'Bureau Temporal guardrails verified.',
     ),
   ),
+  outcomeOf(() =>
+    runScenario('session-memory-scenario.test-support.ts', 'Bureau Temporal memory verified.'),
+  ),
 ]);
 
 test('preserves owned Temporal sessions across whole steps, cancellation and replay', () => {
@@ -46,4 +49,8 @@ test('preserves owned Temporal sessions across whole steps, cancellation and rep
 
 test('applies the pinned revision, Worker policy and session taint to Temporal tool calls', () => {
   rethrow(guardrails);
+});
+
+test('recalls and remembers governed memory in the owner partition across Temporal sessions', () => {
+  rethrow(memory);
 });

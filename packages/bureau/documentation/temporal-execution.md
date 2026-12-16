@@ -18,8 +18,11 @@ Run a Node Worker in the same namespace and task queue. Resolve `@lostgradient/b
 | Scheduling | Admit one UTC occurrence using `schedule`. Use `scheduleOccurrence` to resolve the reference for the original Run chosen by Temporal. |
 | Goal attempt | With `authorizeGoalAttempt` and a Worker `resolveValidator`, admit the initial attempt of an authorized goal. Use `goalAttemptVerdict` to read the pinned validator's verdict. Full goal orchestration reports `unverified`. |
 | Guardrails | Every tool call passes the guardrails of the session's pinned agent revision before it runs, as on Weft. A refused call does not run, and its result is a `GUARDRAIL_BLOCKED` error that names the guardrail. A taint one step raises holds for the session's later steps. |
+| Memory | A session recalls governed memory on its first step and remembers the answer of each step that calls no tool, as a Weft-backed Bureau does. Memory belongs to the session's principal in the Bureau's scope, and the agent is its collection. |
 
 The Worker resolver returns the pinned revision's own guardrails as `guardrails`, with its owner-file and plugin additions as `additionalGuardrails`. A revision changes whenever its guardrails change, so a session keeps the guardrails it was admitted with. Give `createTemporalSessionActivities` a `guardrails` policy to govern agents that declare none of their own: a configuration replaces Operative's preset and `false` opts them out. An agent's own declaration takes precedence over that policy, and the preset applies when neither is set. Guardrails that cannot be built fail the step with the non-retryable `BUREAU_GUARDRAILS_UNAVAILABLE` before any tool runs.
+
+For memory, give `createTemporalSessionActivities` the Worker's `GovernedMemory` as `memory`, and optionally the deployment's grant as `memoryAuthority`. The host supplies it, built over storage that the host process's `bureau.memory` and every Worker process can reach, such as one shared database: an entry a session remembers on one Worker is recalled by a later session on another, and an entry written through `bureau.memory` is recalled by a session. A Worker given no memory attaches no memory behavior. A step's recalled evidence travels in its result, so it stays in the Run's Workflow history after a later deletion of the entry.
 
 `bureau.execution.capabilities` reports seventeen keys, each `supported`, `unsupported` or `unverified`. An operation key describes a driver call. A feature key describes what a session on that engine can use, not whether this Bureau configured it.
 
@@ -28,8 +31,8 @@ The Worker resolver returns the pinned revision's own guardrails as `guardrails`
 | `start`, `input`, `wait`, `cancel`, `result`, `review`, `schedule` | Operation keys: the driver call is served. | `supported` |
 | `goalAttempt` | Operation key: the initial attempt of an authorized goal. | `supported` with `authorizeGoalAttempt`, otherwise `unsupported` |
 | `goal` | Operation key: full goal orchestration. | `unverified` |
-| `guardrails` | Feature key: the engine applies guardrails to a session. | `supported` |
-| `memory`, `toolApproval`, `expiringWait`, `recurringSchedule`, `childAgents`, `tasks`, `existingContext` | Feature keys: the engine provides memory, tool approval, an expiring human wait, a repeating schedule, child agents, tasks, and an existing context for a session. | `unsupported` |
+| `memory`, `guardrails` | Feature keys: the engine provides memory and applies guardrails to a session. | `supported` |
+| `toolApproval`, `expiringWait`, `recurringSchedule`, `childAgents`, `tasks`, `existingContext` | Feature keys: the engine provides tool approval, an expiring human wait, a repeating schedule, child agents, tasks, and an existing context for a session. | `unsupported` |
 
 A Bureau built with the Temporal driver still exposes `reviews`, `schedules`, `contexts` and `tasks`. Read an `unsupported` feature key as the statement that these services do not apply to a Temporal session; they belong to the configured Weft application services. The Weft driver reports every feature key `supported` when its `start` key is `supported`. Compare the keys before starting sessions on another engine.
 
@@ -52,7 +55,7 @@ cd packages/bureau
 bun ../../scripts/bun-test.ts src/temporal/session.integration.test.ts
 ```
 
-The test resolves the installed Bureau exports, starts an ordinary local Temporal server and a native Node Worker, and exercises the supported journey with deterministic providers. It verifies ownership, mailbox and review receipts, committed results, exact Run cancellation, a native scheduled occurrence, an initial goal verdict, guardrail refusals and session taint, and Workflow history replay.
+The test resolves the installed Bureau exports, starts an ordinary local Temporal server and a native Node Worker, and exercises the supported journey with deterministic providers. It verifies ownership, mailbox and review receipts, committed results, exact Run cancellation, a native scheduled occurrence, an initial goal verdict, guardrail refusals and session taint, owner-partitioned memory across a Worker restart, and Workflow history replay.
 
 ## Keep recorded histories replaying
 

@@ -160,7 +160,7 @@ export function createTemporalBureauExecution({
       goal: 'unverified',
       goalAttempt: authorizeGoalAttempt === undefined ? 'unsupported' : 'supported',
       schedule: 'supported',
-      memory: 'unsupported',
+      memory: 'supported',
       guardrails: 'supported',
       toolApproval: 'unsupported',
       expiringWait: 'unsupported',

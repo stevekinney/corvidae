@@ -130,7 +130,7 @@ try {
         schedule: 'supported',
         goalAttempt: 'supported',
         goal: 'unverified',
-        memory: 'unsupported',
+        memory: 'supported',
         guardrails: 'supported',
         toolApproval: 'unsupported',
         expiringWait: 'unsupported',

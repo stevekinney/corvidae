@@ -14,7 +14,7 @@ const operations = {
 } as const;
 
 const features = {
-  memory: 'unsupported',
+  memory: 'supported',
   guardrails: 'supported',
   toolApproval: 'unsupported',
   expiringWait: 'unsupported',

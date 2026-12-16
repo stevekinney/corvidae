@@ -1,4 +1,5 @@
-import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
+import { createDefaultRuntimeServices, HookRegistry } from '@lostgradient/lifecycle';
+import type { GovernedMemory } from '@lostgradient/memory';
 import {
   assertGuardrailsBuild,
   createAgent,
@@ -9,14 +10,22 @@ import {
   stopWhen,
   toJsonSafe,
   type GuardrailsOptions,
+  type OperativeHookMap,
   type PersistedSessionTaint,
   type RunResult,
   type Validator,
 } from '@lostgradient/operative';
 import { Context } from '@temporalio/activity';
 import { ApplicationFailure } from '@temporalio/client';
+import type { ToolRequestContext } from 'armorer';
 import { Conversation } from 'conversationalist';
 
+import type { BureauMemoryAuthorityOptions } from '../bureau-types/options';
+import {
+  createMemoryPersistHook,
+  createMemoryRecallHook,
+  createRunMemoryAuthority,
+} from '../run-memory';
 import type {
   GoalValidationRequest,
   SessionActivities,
@@ -52,6 +61,71 @@ export interface TemporalSessionActivityOptions {
    * agent out. An agent's own declaration takes precedence over it.
    */
   readonly guardrails?: GuardrailsOptions | false;
+  /**
+   * The governed memory a step recalls from and remembers its answer in, as a Weft-backed Bureau's
+   * `memory` is. The host supplies it, built over storage both the host's `bureau.memory` and every
+   * Worker process reach. Left out, a step has no memory.
+   */
+  readonly memory?: GovernedMemory;
+  /** The deployment's grant to a step's memory, as a Weft-backed Bureau's `memoryAuthority`. */
+  readonly memoryAuthority?: BureauMemoryAuthorityOptions;
+}
+
+/**
+ * The request authority of a step, from the Workflow's trusted identity and never from input: the
+ * session's principal acting in the Bureau's scope, with Weft's default grant for a run whose
+ * caller states none.
+ */
+function stepRequestContext(request: StepRequest): ToolRequestContext {
+  return {
+    authority: {
+      principalId: request.principal,
+      tenantId: request.scope,
+      ownerId: request.principal,
+      capabilities: ['tools:execute'],
+      authorizationRevision: 'bureau:1',
+    },
+    agentId: request.agentName,
+    runId: request.executionId,
+  };
+}
+
+/**
+ * A step's memory hooks, as Weft registers them for a run (COR-41, COR-1546): the Bureau's scope is
+ * the tenant, the session's principal the owner and the agent the collection. A Temporal step is a
+ * one-step run, so each hook reads the session's step: recall runs on the session's first step,
+ * the answer of a step with no tool calls is remembered, and the write's dedupe key is the Run and
+ * the session step, so a repeated step writes once and a later step is never taken for it.
+ */
+function memoryHooks(
+  memory: GovernedMemory,
+  request: StepRequest,
+  options: BureauMemoryAuthorityOptions | undefined,
+): HookRegistry<OperativeHookMap> {
+  const authority = createRunMemoryAuthority(
+    stepRequestContext(request),
+    { runId: request.executionId, tenantId: request.scope, ownerId: request.principal },
+    options,
+  );
+  // The driver names a session by its Workflow ID, the part of the Run's execution ID before `@`.
+  const sessionId = request.executionId.slice(0, request.executionId.lastIndexOf('@'));
+  const target = { collection: request.agentName, sessionId };
+  const recall = createMemoryRecallHook(memory, authority, target);
+  const persist = createMemoryPersistHook(memory, authority, target, request.executionId);
+  const hooks = new HookRegistry<OperativeHookMap>();
+  hooks.on('prepareStep', (context) => recall({ ...context, step: request.step - 1 }), {
+    id: 'bureau:memory-recall',
+    replay: 'effectful',
+  });
+  hooks.on(
+    'onStep',
+    async (context) => {
+      if (context.toolCalls.length > 0) return;
+      await persist({ ...context, step: request.step });
+    },
+    { id: 'bureau:memory-persist', replay: 'effectful' },
+  );
+  return hooks;
 }
 
 /**
@@ -141,7 +215,19 @@ export function createTemporalSessionActivities({
   resolveAgent,
   resolveValidator,
   guardrails,
+  memory,
+  memoryAuthority,
 }: TemporalSessionActivityOptions): SessionActivities {
+  // Initialized once per Worker, as a Weft-backed Bureau initializes its memory once; a failed
+  // initialization is tried again by the next step.
+  let memoryReady: Promise<void> | undefined;
+  const initializeMemory = (governed: GovernedMemory) => {
+    memoryReady ??= governed.init().catch((error: unknown) => {
+      memoryReady = undefined;
+      throw error;
+    });
+    return memoryReady;
+  };
   return {
     async bureauValidateGoalAttempt(request) {
       return runCancellableActivity(async (signal) => {
@@ -188,9 +274,11 @@ export function createTemporalSessionActivities({
           );
         }
         assertStepGuardrails(definition, guardrails);
+        if (memory !== undefined) await initializeMemory(memory);
         const { generate } = definition;
         const agent = createAgent({
           ...definition,
+          ...(memory === undefined ? {} : { hooks: memoryHooks(memory, request, memoryAuthority) }),
           generate: (context) => generate({ ...context, step: request.step - 1 }),
           maximumSteps: 1,
           stopWhen: stopWhen.maximumSteps(1),
