@@ -31,7 +31,7 @@ describe('Popover examples', () => {
   test('a docked popover sheet is lifted off the page by an upward shadow', async () => {
     const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\[data-cinder-sheet='docked'\] \{[^}]*box-shadow: 0 -0\.5rem 1\.5rem -0\.25rem/s,
+      /\[data-cinder-sheet='docked'\] \{[^}]*box-shadow:\s*0 -0\.5rem 1\.5rem -0\.25rem/s,
     );
   });
 });

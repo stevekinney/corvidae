@@ -57,6 +57,34 @@
     transition: opacity var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  /* The arrow is a square turned 45 degrees in the chip's own colour, half of it hidden behind
+   * the chip. Floating UI writes its offset along the chip's edge (`left` for a top or bottom
+   * placement, `top` for a left or right one), so the edge it sits on is set physically here. */
+  .cinder-tooltip__arrow {
+    position: absolute;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    background: inherit;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  .cinder-tooltip[data-cinder-placement^='top'] .cinder-tooltip__arrow {
+    bottom: -0.25rem;
+  }
+
+  .cinder-tooltip[data-cinder-placement^='bottom'] .cinder-tooltip__arrow {
+    top: -0.25rem;
+  }
+
+  .cinder-tooltip[data-cinder-placement^='left'] .cinder-tooltip__arrow {
+    right: -0.25rem;
+  }
+
+  .cinder-tooltip[data-cinder-placement^='right'] .cinder-tooltip__arrow {
+    left: -0.25rem;
+  }
+
   /* A contextual tooltip may deliberately coexist with the popover its trigger opens. Elevate
    * only that paired composition, leaving the default tooltip layer below every other popover and
    * below modal backdrops. */

@@ -6,7 +6,8 @@
     top: 0;
     z-index: var(--cinder-z-popover);
     min-width: 10rem;
-    max-width: min(90vw, 28rem);
+    /* Inset by the same 8px per side the positioning keeps from the viewport edge. */
+    max-width: min(28rem, calc(100vw - var(--cinder-space-4)));
     padding: var(--cinder-space-3);
     border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
@@ -42,10 +43,45 @@
     visibility: visible;
     pointer-events: auto;
     opacity: 1;
-    /* The sheet leaves its trigger, and the page stays usable behind it (focus is preserved), so
-     * there is no scrim. An upward shadow lifts the edge off the page instead. Black, not a theme
-     * colour, because a shadow is darkness in both themes. */
-    box-shadow: 0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);
+    /* The sheet is full width: the anchored panel's own cap would otherwise leave a strip of page
+     * beside it, and every component that docks a Popover had to repeat this reset. */
+    max-inline-size: none;
+    /* The sheet left its trigger, so it reads as a dialog-like surface: an upward shadow lifts
+     * its edge, and a shadow spread past the viewport dims the page behind it with the scrim a
+     * Modal sheet uses. A shadow paints no hit area, so focus stays on the trigger and the page
+     * stays reachable; an outside press still dismisses the sheet. */
+    box-shadow:
+      0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%),
+      0 0 0 100vmax var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop));
+  }
+
+  /* A grabber marks the sheet's top edge, as on a Drawer and a Dropdown sheet. */
+  .cinder-popover[data-cinder-sheet='docked']::before {
+    content: '';
+    display: block;
+    inline-size: 2.25rem;
+    block-size: 0.25rem;
+    margin: var(--cinder-space-1) auto var(--cinder-space-2);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-border-contrast);
+  }
+
+  /* The trigger's label heads the sheet, so the person can see which control it belongs to once
+   * the sheet has left it. */
+  .cinder-popover__sheet-title {
+    padding-inline: var(--cinder-space-2);
+    padding-block-end: var(--cinder-space-2);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-default);
+    overflow-wrap: anywhere;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-popover[data-cinder-sheet='docked'] {
+      box-shadow: none;
+    }
   }
 
   /* Exit transition (OVERLAY-POLICY.md § "Transition lifecycle"): the

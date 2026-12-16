@@ -112,6 +112,43 @@ describe('Popover sheetBelow', () => {
     expect(document.body.querySelector('dialog.cinder-drawer')).toBeNull();
   });
 
+  test('a docked sheet is headed by the label of the control that opened it', async () => {
+    setTestViewportWidth(375);
+    openPopover({ focusManagement: 'preserve', role: 'group', label: 'Time zone' });
+
+    await waitFor(() => {
+      if (!document.body.querySelector('.cinder-popover__sheet-title')) {
+        throw new Error('sheet title not rendered');
+      }
+    });
+    const title = document.body.querySelector('.cinder-popover__sheet-title')!;
+    expect(title.textContent).toBe('Time zone');
+    expect(title.closest('.cinder-popover')?.getAttribute('data-cinder-sheet')).toBe('docked');
+    // The panel's accessible name already carries the label, so the visible copy is hidden.
+    expect(title.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('an anchored popover has no sheet title', async () => {
+    setTestViewportWidth(768);
+    openPopover({ focusManagement: 'preserve', role: 'group', label: 'Time zone' });
+
+    await waitFor(() => {
+      if (!document.body.querySelector('.cinder-popover')) throw new Error('panel not rendered');
+    });
+    expect(document.body.querySelector('.cinder-popover__sheet-title')).toBeNull();
+  });
+
+  test('the docked sheet css spans the viewport, dims the page and draws a handle', async () => {
+    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    const docked = css.slice(css.indexOf(".cinder-popover[data-cinder-sheet='docked'] {"));
+    const rule = docked.slice(0, docked.indexOf('}'));
+    expect(rule).toContain('max-inline-size: none;');
+    expect(rule).toContain(
+      '0 0 0 100vmax var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop))',
+    );
+    expect(css).toContain(".cinder-popover[data-cinder-sheet='docked']::before {");
+  });
+
   test('at tablet width the popover stays anchored', async () => {
     setTestViewportWidth(768);
     openPopover();
