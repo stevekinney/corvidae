@@ -15,10 +15,10 @@
     { value: 'oklch', label: 'oklch' },
   ];
   let selectedFormat = $state<ColorPickerFormat>('oklch');
-  let current = $state('');
+  let current = $state('#22c55e');
 </script>
 
-<div style="display: flex; flex-direction: column; gap: 0.75rem; max-width: 20rem;">
+<div style="display: grid; gap: var(--cinder-space-3); max-inline-size: 20rem;">
   <Select
     id="picker-format"
     bind:value={selectedFormat}
@@ -26,15 +26,8 @@
     label="Output format"
   />
 
-  <ColorPicker
-    value="#22c55e"
-    label="Accent color"
-    format={selectedFormat}
-    onValueChange={(color) => {
-      current = color;
-    }}
-  />
-  {#if current}
-    <p style="font-size: 0.75rem; color: var(--cinder-text-muted);">Current: {current}</p>
-  {/if}
+  <ColorPicker bind:value={current} label="Accent color" format={selectedFormat} />
+  <p style="font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);">
+    Current: {current}
+  </p>
 </div>

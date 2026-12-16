@@ -119,6 +119,7 @@
   aria-valuemin={0}
   aria-valuemax={359}
   aria-valuenow={hueAriaValue}
+  aria-valuetext="{hueAriaValue} degrees"
   aria-disabled={disabled ? 'true' : undefined}
   tabindex={disabled ? -1 : 0}
   class="cinder-color-picker__hue"
@@ -190,6 +191,7 @@
       class="cinder-color-picker__format"
       disabled={!internalValue || disabled}
     >
+      <span class="cinder-color-picker__format-label">HEX</span>
       <span class="cinder-color-picker__hex-value">{hexValue || '—'}</span>
     </CopyButton>
     <CopyButton
@@ -199,7 +201,8 @@
       class="cinder-color-picker__format"
       disabled={!internalValue || disabled}
     >
-      <span>RGB {formatRgb}</span>
+      <span class="cinder-color-picker__format-label">RGB</span>
+      <span class="cinder-color-picker__format-value">{formatRgb}</span>
     </CopyButton>
     <CopyButton
       value={formatHsl}
@@ -208,7 +211,8 @@
       class="cinder-color-picker__format"
       disabled={!internalValue || disabled}
     >
-      <span>HSL {formatHsl}</span>
+      <span class="cinder-color-picker__format-label">HSL</span>
+      <span class="cinder-color-picker__format-value">{formatHsl}</span>
     </CopyButton>
   </div>
 </div>

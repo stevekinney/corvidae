@@ -215,3 +215,45 @@ describe('color picker text hierarchy', () => {
     expect(colorPickerCss).not.toContain('--cinder-text-secondary');
   });
 });
+
+describe('color picker format rows', () => {
+  test('a long value wraps inside its column instead of being cut off', () => {
+    for (const selector of [
+      '.cinder-color-picker__format-value',
+      '.cinder-color-picker__hex-value',
+    ]) {
+      expect(ruleDeclarationValue(colorPickerCss, selector, 'overflow-wrap')).toBe('anywhere');
+    }
+    expect(colorPickerCss).not.toContain('text-overflow: ellipsis');
+  });
+
+  test('the copy icon never shrinks beside a long value', () => {
+    expect(
+      ruleDeclarationValue(
+        colorPickerCss,
+        '.cinder-color-picker .cinder-color-picker__format .cinder-copy-button__icon',
+        'flex-shrink',
+      ),
+    ).toBe('0');
+  });
+
+  test('every row has a label column, so the values share one start edge', () => {
+    expect(
+      ruleDeclarationValue(
+        colorPickerCss,
+        '.cinder-color-picker .cinder-color-picker__format .cinder-copy-button__word',
+        'grid-template-columns',
+      ),
+    ).toBe('2.25rem minmax(0, 1fr)');
+  });
+
+  test('the sliders show a pointer', () => {
+    expect(
+      ruleDeclarationValue(
+        colorPickerCss,
+        '.cinder-color-picker__hue,\n  .cinder-color-picker__alpha',
+        'cursor',
+      ),
+    ).toBe('pointer');
+  });
+});

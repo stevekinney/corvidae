@@ -13,8 +13,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-2);
-    width: 100%;
-    max-width: 280px;
+    inline-size: 100%;
+    max-inline-size: 20rem;
 
     /* structural-pattern: the thumb sits over arbitrary picked colors, so the
      * white ring and dark edge stay fixed; dark chrome gets one extra outer ring. */
@@ -95,6 +95,7 @@
     border-radius: var(--cinder-radius-full);
     outline: none;
     touch-action: none;
+    cursor: pointer;
   }
 
   .cinder-color-picker__hue {
@@ -203,7 +204,7 @@
   .cinder-color-picker .cinder-color-picker__format {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: var(--cinder-space-2);
     min-width: 0;
     /* WCAG 2.5.8: the three stacked format buttons are 24 CSS px tall at least. */
@@ -219,10 +220,38 @@
     cursor: pointer;
   }
 
-  .cinder-color-picker .cinder-color-picker__format span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* A value that wraps keeps its lines apart. */
+  .cinder-color-picker__format-value,
+  .cinder-color-picker__hex-value {
+    line-height: var(--cinder-leading-snug);
+  }
+
+  /* Each row is a small grid: the copy icon, a fixed label column, then the value from one start
+     edge. The icon never shrinks, and a long value (an hsla with a fraction, an oklch) wraps
+     inside its column instead of being cut off, so what is copied can always be read. */
+  .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__icon {
+    flex-shrink: 0;
+  }
+
+  .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__words {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  .cinder-color-picker .cinder-color-picker__format .cinder-copy-button__word {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    column-gap: var(--cinder-space-2);
+    align-items: baseline;
+    min-inline-size: 0;
+  }
+
+  .cinder-color-picker__format-label {
+    font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-color-picker__format-value {
+    overflow-wrap: anywhere;
   }
 
   .cinder-color-picker .cinder-color-picker__format:hover:not(:disabled),
@@ -240,11 +269,8 @@
     font-family: var(--cinder-font-mono, monospace);
     font-size: var(--cinder-text-xs, 0.75rem);
     color: var(--cinder-text-muted);
-    line-height: 1;
     user-select: all;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   /* ── Swatches (via ColorSwatchPicker composition) ─────────────────────── */
