@@ -209,6 +209,10 @@
 
   .cinder-tab[data-cinder-disabled] {
     color: var(--cinder-text-disabled);
+    /* Disabled and idle text colours sit about 8 lightness points apart because both stay readable
+       (COR-2303), so a disabled tab also drops a weight: a second cue that is not colour (Loupe
+       audit decisions, 2026-12-15). */
+    font-weight: var(--cinder-font-normal);
     cursor: not-allowed;
   }
 

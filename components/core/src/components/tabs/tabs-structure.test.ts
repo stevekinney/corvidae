@@ -292,3 +292,12 @@ describe('Tabs sibling id isolation', () => {
     }
   });
 });
+
+describe('Tabs disabled weight (Loupe audit decisions, 2026-12-15)', () => {
+  test('a disabled tab drops to regular weight while an idle tab stays at medium', () => {
+    const idle = tabsCss.match(/\.cinder-tab \{[^}]*\}/)?.[0] ?? '';
+    const disabled = tabsCss.match(/\.cinder-tab\[data-cinder-disabled\] \{[^}]*\}/)?.[0] ?? '';
+    expect(idle).toContain('font-weight: var(--cinder-font-medium);');
+    expect(disabled).toContain('font-weight: var(--cinder-font-normal);');
+  });
+});
