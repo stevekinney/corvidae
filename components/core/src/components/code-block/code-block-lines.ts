@@ -211,10 +211,52 @@ export const allowBreaksAtPunctuation: Attachment<HTMLElement> = (container) => 
     }
     node.replaceWith(fragment);
   }
+  const moves = boxes.flatMap((box) => {
+    const move = joinClosingPunctuation(container, box);
+    return move === undefined ? [] : [move];
+  });
   return () => {
+    for (const { node, parent, before } of moves.toReversed()) {
+      parent.insertBefore(node, before);
+      parent.normalize();
+    }
     for (const box of boxes) box.replaceWith(box.textContent);
   };
 };
+
+/** Punctuation that closes what comes before it, with no letter, digit or space: `,`, `);`, `"]`. */
+const CLOSING_PUNCTUATION = /^[^\s\p{L}\p{N}]+/u;
+
+/**
+ * A highlighter gives a comma after a string a token of its own, outside the string's box. A URL
+ * wider than the row fills its box, so that token could only start the next row, alone. Moves the
+ * punctuation that directly follows `box` into it, in its own token so it keeps its colour, and says
+ * where it came from so the cleanup can put it back.
+ */
+function joinClosingPunctuation(
+  container: HTMLElement,
+  box: HTMLElement,
+): { node: Node; parent: Node; before: Node | null } | undefined {
+  const last = box.lastChild;
+  if (last === null) return undefined;
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  walker.currentNode = last;
+  const next = walker.nextNode();
+  if (!(next instanceof Text) || next.parentElement?.closest(`${KEEP_WHOLE}, .${wordClass}`)) {
+    return undefined;
+  }
+  const punctuation = CLOSING_PUNCTUATION.exec(next.data)?.[0];
+  if (punctuation === undefined) return undefined;
+  if (punctuation.length < next.data.length) next.splitText(punctuation.length);
+  const token = next.parentElement;
+  const node =
+    token !== null && token !== container && token.childNodes.length === 1 ? token : next;
+  const parent = node.parentNode;
+  if (parent === null) return undefined;
+  const before = node.nextSibling;
+  box.append(node);
+  return { node, parent, before };
+}
 
 /**
  * How far a line is indented, in the two units a stylesheet can measure: spaces, and tabs (a tab is
