@@ -19,7 +19,7 @@
 <span {...rest} {id} class={classNames('cinder-policy-lock', className)}>
   <Tooltip text={description}>
     <button type="button" class="cinder-policy-lock__explanation" aria-label="Policy details">
-      <Lock size={14} aria-hidden="true" />
+      <Lock size={16} aria-hidden="true" />
     </button>
   </Tooltip>
   <span id={`${id}-description`} class="cinder-sr-only">{description}</span>

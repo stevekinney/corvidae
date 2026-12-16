@@ -186,3 +186,37 @@ describe('NewsletterSignup', () => {
     expect(root.classList.contains('my-signup')).toBe(true);
   });
 });
+
+describe('NewsletterSignup label and outcome', () => {
+  test('the label is drawn by default and only hidden when the caller opts out', () => {
+    const shown = render(NewsletterSignup, {});
+    const shownField = required<HTMLInputElement>(shown.container, 'input');
+    expect(
+      shown.container
+        .querySelector(`label[for="${shownField.id}"]`)
+        ?.classList.contains('cinder-sr-only'),
+    ).toBe(false);
+    cleanup();
+    const hidden = render(NewsletterSignup, { labelVisible: false });
+    const hiddenField = required<HTMLInputElement>(hidden.container, 'input');
+    expect(
+      hidden.container
+        .querySelector(`label[for="${hiddenField.id}"]`)
+        ?.classList.contains('cinder-sr-only'),
+    ).toBe(true);
+  });
+
+  test('a successful sign-up shows a check beside the message', async () => {
+    const { container } = render(NewsletterSignup, { onSubmit: () => {} });
+    await submitWith(container, 'ada@example.com');
+    await waitUntil(() => container.querySelector('.cinder-newsletter-signup__success') !== null);
+    expect(container.querySelector('.cinder-newsletter-signup__success-icon')).not.toBeNull();
+  });
+
+  test('the form takes a definite width capped by its container so a shrink-to-fit parent cannot narrow it', async () => {
+    const css = await Bun.file(new URL('./newsletter-signup.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-newsletter-signup \{[^}]*inline-size: 26rem;[^}]*max-inline-size: 100%;/s,
+    );
+  });
+});

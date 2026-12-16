@@ -33,6 +33,15 @@
     height: 44px;
     transform: translate(-50%, -50%);
   }
+  /* The lock answers hover and press, so it reads as the control that explains the policy. */
+  @media (hover: hover) {
+    .cinder-policy-lock__explanation:hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+  .cinder-policy-lock__explanation:active {
+    background: var(--cinder-surface-pressed);
+  }
   .cinder-policy-lock__explanation:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);

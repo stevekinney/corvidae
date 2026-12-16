@@ -33,6 +33,12 @@ test('policy details button has a 44px hit-area pseudo-element', async () => {
   );
 });
 
+test('the lock button changes on hover and press', async () => {
+  const css = await Bun.file(new URL('./policy-lock.css', import.meta.url)).text();
+  expect(css).toMatch(/__explanation:hover \{\s*background: var\(--cinder-surface-hover\)/);
+  expect(css).toMatch(/__explanation:active \{\s*background: var\(--cinder-surface-pressed\)/);
+});
+
 test('joins the reason and source with a full stop whatever the reason ends with', () => {
   const descriptionOf = (reason: string) => {
     const { container, unmount } = render(PolicyLock, {

@@ -361,6 +361,17 @@ describe('Rating error / required / disabled', () => {
   });
 });
 
+test('an empty star is drawn as an outline over a pale body, not a solid grey star', async () => {
+  const css = await Bun.file(new URL('./rating.css', import.meta.url)).text();
+  expect(css).toMatch(/\.cinder-rating__star \{[^}]*background: var\(--cinder-surface-recessed\)/);
+  expect(css).toMatch(/\.cinder-rating__star::before \{[^}]*--_cinder-rating-outline/);
+});
+
+test('half-step mode renders larger stars so each half is a usable target', () => {
+  const { container } = render(Rating, { props: { id: 'h', label: 'Rate', precision: 'half' } });
+  expect(container.querySelector('.cinder-rating--half')).not.toBeNull();
+});
+
 test('a coarse pointer gets a larger star so each half-star is a usable target', async () => {
   const css = await Bun.file(new URL('./rating.css', import.meta.url)).text();
   expect(css).toMatch(
