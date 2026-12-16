@@ -6,6 +6,9 @@
     container: cinder-key-value-editor / inline-size;
     display: grid;
     gap: var(--cinder-space-2);
+    /* A name and a value are short strings: a bare editor is bounded, not stretched across a wide
+       form with the boxes hundreds of pixels long. A parent that wants more sets its own width. */
+    max-inline-size: 40rem;
   }
   .cinder-key-value-editor__label {
     color: var(--cinder-text-default);
@@ -52,6 +55,15 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
+  }
+
+  /* On a phone the name box gets as much room as the value box, so a name such as GITHUB_TOKEN is
+     read whole instead of filling a 2fr sliver. */
+  @container cinder-key-value-editor (max-width: 30rem) {
+    .cinder-key-value-editor__headings,
+    .cinder-key-value-editor__row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--cinder-control-height-md);
+    }
   }
 
   /* A very narrow container stacks the key over the value; Remove stays at the inline end of the

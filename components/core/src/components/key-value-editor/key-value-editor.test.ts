@@ -454,3 +454,17 @@ describe('KeyValueEditor as a labelled group (row 33q)', () => {
     }
   });
 });
+
+describe('KeyValueEditor stylesheet contract', () => {
+  const css = readFileSync(new URL('./key-value-editor.css', import.meta.url), 'utf8');
+
+  test('a bare editor is bounded instead of stretching its boxes across a wide form', () => {
+    expect(css).toMatch(/\.cinder-key-value-editor \{[^}]*max-inline-size: 40rem/);
+  });
+
+  test('a phone-width editor gives the name box as much room as the value box', () => {
+    expect(css).toMatch(
+      /@container cinder-key-value-editor \(max-width: 30rem\) \{[^@]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\) var\(--cinder-control-height-md\)/,
+    );
+  });
+});
