@@ -48,6 +48,11 @@
     block-size: 1rem;
   }
 
+  /* The loading cue: the spinner's own ring, drawn beside the words in place of a state glyph. */
+  .cinder-capability-gate__progress {
+    align-self: center;
+  }
+
   .cinder-capability-gate__glyph > svg {
     inline-size: 100%;
     block-size: 100%;

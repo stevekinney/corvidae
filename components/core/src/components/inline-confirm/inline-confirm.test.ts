@@ -477,3 +477,32 @@ describe('InlineConfirm', () => {
     },
   );
 });
+
+describe('InlineConfirm legibility defaults', () => {
+  test('both strip buttons use the shared small size, not a 12px extra-small pill', () => {
+    const { container } = render(InlineConfirm, {
+      prompt: 'Remove?',
+      confirmLabel: 'Remove',
+      destructive: true,
+      open: true,
+    });
+    const buttons = container.querySelectorAll('.cinder-inline-confirm__actions .cinder-button');
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button.classList.contains('button-size-small')).toBe(true);
+    }
+  });
+
+  test('the dismissing X is a 16px glyph in the strip tone', () => {
+    const css = readFileSync(new URL('./inline-confirm.css', import.meta.url), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(
+      /\[data-cinder-inline-cancel\] > svg \{ inline-size: 1rem; block-size: 1rem; \}/,
+    );
+    expect(css).toMatch(
+      /\[data-cinder-inline-cancel\] \{ color: var\(--cinder-status-danger-text\)/,
+    );
+  });
+});

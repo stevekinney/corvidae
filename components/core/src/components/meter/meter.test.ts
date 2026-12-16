@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -674,6 +675,18 @@ describe('Meter segments', () => {
 
     expect(shares.map((share) => share.style.inlineSize)).toEqual(['80%', '20%', '0%']);
     expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('100');
+  });
+
+  test('keeps the legend within reach of its values and separates neighbouring shares', async () => {
+    const css = await Bun.file(new URL('./meter.css', import.meta.url)).text();
+    const legend = declarationsFor(css, '.cinder-meter__legend');
+    expect(legend.get('max-inline-size')).toBe('28rem');
+    expect(legend.get('align-self')).toBe('flex-start');
+    expect(
+      declarationsFor(css, '.cinder-meter__share + .cinder-meter__share').get(
+        'border-inline-start',
+      ),
+    ).toContain('var(--cinder-surface)');
   });
 
   test('gives every share past the fourth the lightest tone but keeps it in the legend', () => {

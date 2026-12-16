@@ -68,6 +68,22 @@
     align-items: center;
   }
 
+  /* A gated action's label is words the page wrote: at a large text size it wraps inside its
+   * button instead of running out of it, as the actions in a capability gate do. */
+  :is(.cinder-access-gate__inline-content, .cinder-access-gate__passthrough) .cinder-button {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.cinder-access-gate__inline-content, .cinder-access-gate__passthrough) .cinder-button__label {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
   .cinder-access-gate__inline-content [data-cinder-access-gate-control] {
     color: var(--cinder-text-disabled);
     cursor: not-allowed;
@@ -118,6 +134,10 @@
     align-items: center;
     text-align: center;
     inline-size: 100%;
+    /* A card around a short centred message stops at a readable width and centres in its region,
+     * instead of stretching a 350px column of words across a 1200px page. */
+    max-inline-size: 40rem;
+    margin-inline: auto;
     box-sizing: border-box;
     padding-block: var(--cinder-space-5);
     padding-inline: var(--cinder-space-6);
@@ -135,6 +155,10 @@
     block-size: var(--cinder-space-10);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-surface-inset);
+    /* In the dark theme the inset fill is nearly the card's own colour, so the disc keeps a visible
+     * edge of its own. */
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    box-sizing: border-box;
     color: var(--cinder-text-muted);
   }
 
@@ -150,7 +174,7 @@
 
   .cinder-access-gate__section-reason {
     margin: 0;
-    margin-block-start: var(--cinder-space-0-5);
+    margin-block-start: var(--cinder-space-2);
     max-inline-size: 23.75rem;
   }
 
@@ -163,7 +187,7 @@
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
-    color: var(--cinder-text-subtle);
+    color: var(--cinder-text-muted);
     overflow-wrap: anywhere;
   }
 
@@ -183,6 +207,7 @@
     justify-content: center;
     min-block-size: 100%;
     padding-block: var(--cinder-space-2) var(--cinder-space-4);
+    max-inline-size: none;
     border: 0;
     border-radius: 0;
     background: transparent;

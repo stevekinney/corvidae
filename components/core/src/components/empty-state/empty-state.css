@@ -177,6 +177,17 @@
     text-wrap: balance;
   }
 
+  /* A list in the details is a block of its own: centred as a whole under the words and read from
+   * the start inside, with its numbers or bullets beside their text instead of at the far edge of
+   * a centred line. Any page that puts steps in the children gets this without knowing it. */
+  .cinder-empty-state-details :is(ol, ul) {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    margin-inline: auto;
+    text-align: start;
+    text-wrap: pretty;
+  }
+
   /* A details snippet that renders nothing this time (its content is conditional) leaves no block:
    * an empty one would keep its margin and the stack's gap, and lift the stack off the centre. */
   .cinder-empty-state-details:empty {

@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { ErrorState } from '@lostgradient/cinder';
+  import { ErrorState, Text } from '@lostgradient/cinder';
 
   let attempts = $state(0);
 </script>
@@ -15,4 +15,6 @@
   detail="E_TIMEOUT"
   onRetry={() => (attempts += 1)}
 />
-<p>Retried {attempts} times.</p>
+<div style="text-align: center;">
+  <Text variant="caption">Retried {attempts} times.</Text>
+</div>

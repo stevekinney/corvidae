@@ -50,8 +50,8 @@ export const statusDotWordTones = {
   Failed: 'danger',
   'Failed for good': 'danger',
   'Gave up': 'danger',
-  "Can't load": 'danger',
-  "Can't find workflow": 'danger',
+  'Can’t load': 'danger',
+  'Can’t find workflow': 'danger',
   'Not loaded': 'danger',
   Canceled: 'neutral',
   Stopped: 'neutral',
@@ -80,7 +80,7 @@ export const statusDotWordTones = {
   Live: 'info',
   'Reconnecting…': 'pending',
   'Check met': 'success',
-  "Couldn't check": 'danger',
+  'Couldn’t check': 'danger',
   'No verdict': 'neutral',
   Blocked: 'neutral',
   Warned: 'neutral',
@@ -117,11 +117,12 @@ const qualifierSeparator = ', ';
  * The phrase is tried whole first; otherwise the part before the first `, ` is tried, so
  * `'Running, checking the result'` and `'Missed runs, 4'` resolve to their base word. A
  * qualifier on `Done` is the one qualifier that moves the tone: a finished run whose task was not
- * achieved (`'Done, refund not issued'`, or any other `'Done, …'`) is neutral, never green. A typographic apostrophe is read as a straight
- * one, so `'Can’t load'` finds `'Can't load'`.
+ * achieved (`'Done, refund not issued'`, or any other `'Done, …'`) is neutral, never green. The
+ * table spells its words with the typographic apostrophe, the house style, and a straight one is
+ * read as a typographic one, so `'Can't load'` finds `'Can’t load'`.
  */
 export function statusForStatusDotWord(word: string): StatusDotStatus | undefined {
-  const phrase = word.trim().replaceAll('’', "'");
+  const phrase = word.trim().replaceAll("'", '’');
   const whole = toneByWord.get(phrase);
   if (whole !== undefined) return whole;
   const separatorIndex = phrase.indexOf(qualifierSeparator);

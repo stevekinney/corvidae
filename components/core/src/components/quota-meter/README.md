@@ -16,7 +16,7 @@
 
 The label and a figure such as "72 of 100" sit above the bar, and numbers are formatted for the locale. Pass `labelVisible={false}` when a heading next to the meter already names it; the label stays the meter's accessible name.
 
-A hard limit stops something when it is reached, so the bar fills in the danger tone. A fair-use guide stops nothing: pass `limitKind="soft"` and the figure reads "of about", and going past it fills the bar in the warning tone and adds "2,400 over" to the accessible value. Put what going over means in `children`, under the bar.
+The last tenth of a limit (`data-cinder-quota-state="near"`) fills the bar in the warning tone and adds "nearly full" to the accessible value, so a nearly full quota warns without the page writing it. A hard limit stops something when it is reached, so the bar fills in the danger tone. A fair-use guide stops nothing: pass `limitKind="soft"` and the figure reads "of about", and going past it fills the bar in the warning tone and adds "2,400 over" to the accessible value. Put what going over means in `children`, under the bar.
 
 ```svelte
 <script lang="ts">

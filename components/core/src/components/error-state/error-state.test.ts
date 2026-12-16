@@ -108,6 +108,19 @@ describe('ErrorState alert semantics', () => {
   });
 });
 
+describe('ErrorState text defaults', () => {
+  test('a centred sentence is balanced and the fault text is a centred inset block', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-error-state-description').get('text-wrap')).toBe(
+      'balance',
+    );
+    expect(declarationsFor(css, '.cinder-error-state-title').get('text-wrap')).toBe('balance');
+    const detail = declarationsFor(css, '.cinder-error-state-detail');
+    expect(detail.get('background')).toBe('var(--cinder-surface-inset)');
+    expect(detail.get('margin-inline')).toBe('auto');
+  });
+});
+
 describe('ErrorState retry', () => {
   test('renders no button without onRetry', () => {
     const { container } = render(ErrorState, { props: { title: 'Failed', description: 'Nope.' } });

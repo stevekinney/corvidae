@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Microphone permission gate';
   export const description =
-    'Shows the capability gate in each state for a microphone permission request.';
+    'Shows the capability gate in each state for a microphone permission request. A denied gate explains how to get access back without being told to, and a loading gate shows a spinner.';
 </script>
 
 <script lang="ts">
@@ -61,7 +61,8 @@
     {#each states as s (s)}
       <Button
         size="sm"
-        variant={capabilityState === s ? 'secondary' : 'ghost'}
+        variant={capabilityState === s ? 'primary' : 'secondary'}
+        aria-pressed={capabilityState === s}
         onclick={() => {
           capabilityState = s;
         }}

@@ -30,6 +30,18 @@ function atRuleDeclarations(name: string, params: string, selector: string): Map
 }
 
 describe('Banner layout', () => {
+  test('a stacked feature banner puts its dismiss button on the actions row, last on screen', () => {
+    // The dismiss button is last in the document; on a phone it stays last on screen, at the
+    // trailing end of the actions row, so Tab never runs backwards (UI-118).
+    const dismiss = atRuleDeclarations(
+      'container',
+      'cinder-banner (max-width: 34.99rem)',
+      ".cinder-banner[data-cinder-variant='feature'] > .cinder-banner__dismiss",
+    );
+    expect(dismiss.get('grid-row')).toBe('2');
+    expect(dismiss.get('grid-column')).toBe('3');
+  });
+
   test('the glyph, the message, the actions and the dismiss button share the first row', () => {
     const root = declarationsFor(css, '.cinder-banner');
     expect(root.get('display')).toBe('grid');

@@ -77,7 +77,7 @@ The actions sit at the inline end of the message's row, before the dismiss butto
 
 ### Feature
 
-`variant="feature"` announces something new or invites the person to try a feature. It is calm and has no images: the flair comes from an indigo wash over the surface, a soft glow at the inline end, glyph art and type. It draws a rounded block with no border and no status colour. `art` holds one icon, drawn in a 48px accent disc with an 8px translucent halo and hidden from assistive technology. The `title` is 16px bold, with one muted line of words under it, and the actions trail at the inline end. A feature banner is dismissible like any other, through `dismissible` and `onDismiss`.
+`variant="feature"` announces something new or invites the person to try a feature. It is calm and has no images: the flair comes from an indigo wash over the surface, a soft glow at the inline end, glyph art and type. It draws a rounded block with no border and no status colour. `art` holds one icon, drawn in a 48px accent disc with an 8px translucent halo and hidden from assistive technology. The `title` is 16px bold, with one muted line of words under it, and the actions trail at the inline end. A feature banner is dismissible like any other, through `dismissible` and `onDismiss`; give it one way out, the dismiss button, rather than a second "Not now" action beside it. The dismiss button is last in the document and last on screen at every width (on a phone it sits at the trailing end of the actions' row), so Tab never runs backwards.
 
 ```svelte
 <script lang="ts">
@@ -92,7 +92,6 @@ The actions sit at the inline end of the message's row, before the dismiss butto
   {/snippet}
   {#snippet actions()}
     <Button variant="primary" size="sm" label="Start a plan" />
-    <Button variant="ghost" size="sm" label="Not now" />
   {/snippet}
 </Banner>
 ```

@@ -526,9 +526,21 @@ describe('Callout icon', () => {
     expect(container.querySelector('.cinder-callout--with-icon')).toBeNull();
   });
 
-  test('the message wraps with text-wrap: pretty so it never ends on a lone word', async () => {
+  test('the message wraps balanced so a short message never ends on a lone word', async () => {
+    // `pretty` left a long hyphenated word alone on a second line; a callout is a few lines at
+    // most, which is what `balance` handles.
     const css = await Bun.file(new URL('./callout.css', import.meta.url)).text();
-    expect(declarationsFor(css, '.cinder-callout__content').get('text-wrap')).toBe('pretty');
+    expect(declarationsFor(css, '.cinder-callout__content').get('text-wrap')).toBe('balance');
+    expect(
+      declarationsFor(css, '.cinder-callout__message > .cinder-callout__content').get('text-wrap'),
+    ).toBe('balance');
+  });
+
+  test('inline code in the title keeps the title size', async () => {
+    const css = await Bun.file(new URL('./callout.css', import.meta.url)).text();
+    expect(declarationsFor(css, '.cinder-callout__title :where(code)').get('font-size')).toBe(
+      '1em',
+    );
   });
 });
 

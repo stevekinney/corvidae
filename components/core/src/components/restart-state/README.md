@@ -56,10 +56,11 @@ The card is drawn inside a chromeless [`Modal`](../modal/README.md), so it gets 
 | `maxAttempts` | `number` | no | `8` | How many attempts there are. The meter has this many segments. |
 | `open` | `boolean` | yes | — | Whether the state is showing. It never closes itself: nothing the person can press dismisses it, because the host is not answering and the page behind it would show nothing true. The page closes it when the host is back, and says what applied in a banner. |
 | `phase` | `"restarting"` \| `"reconnecting"` \| `"failed"` | yes | — | Which of the three states to show. |
+| `productName` | `string` | no | `"the server"` | What the restarting thing is called in the default heading and steps: "Interborough" gives "Restarting Interborough", "Waiting for Interborough" and "Interborough didn’t come back". |
 | `retryInSeconds` | `number` | no | — | Seconds until the next automatic attempt in `reconnecting`. Adds "Trying again in 4 s." |
 | `retryLabel` | `string` | no | `"Try again"` | Label of the button that tries at once in `reconnecting`: "Try again", Cinder's one word for asking again. |
-| `steps` | `string`[] | no | `["Saved your choice","Stopped the server","Starting Interborough","Checking plugins"]` | The labels of the steps, in order, for `restarting`. |
-| `title` | `string` | no | — | Heading of the state. Defaults to the phase's own words: "Restarting Interborough", "Waiting for Interborough", "Interborough didn’t come back". |
+| `steps` | `string`[] | no | `["Saved your choice","Stopped the server","Starting the server","Checking that it answers"]` | The labels of the steps, in order, for `restarting`. |
+| `title` | `string` | no | — | Heading of the state. Defaults to the phase's own words, built from `productName`: "Restarting the server", "Waiting for the server", "The server didn’t come back". |
 | `details` | `(opaque)` | no | — | The error behind a failure, shown behind the `detailsLabel` disclosure in `failed`. Left out, the disclosure does not show. Not expressible in JSON Schema; see the component types for the signature. |
 | `onKeepWaiting` | `(opaque)` | no | — | Fired when the person chooses to keep waiting. The button shows only when this is set. Not expressible in JSON Schema; see the component types for the signature. |
 | `onRetry` | `(opaque)` | no | — | Fired when the person asks to try at once. The button shows only when this is set. Not expressible in JSON Schema; see the component types for the signature. |

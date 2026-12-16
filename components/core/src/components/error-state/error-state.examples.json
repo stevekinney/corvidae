@@ -7,7 +7,7 @@
       "id": "with-retry",
       "title": "With retry",
       "description": "A failed query with a fault code and a retry button.",
-      "code": "<script lang=\"ts\">\n  import { ErrorState } from '@lostgradient/cinder';\n\n  let attempts = $state(0);\n</script>\n\n<ErrorState\n  title=\"Couldn’t load runs\"\n  description=\"The server did not respond in time.\"\n  detail=\"E_TIMEOUT\"\n  onRetry={() => (attempts += 1)}\n/>\n<p>Retried {attempts} times.</p>\n"
+      "code": "<script lang=\"ts\">\n  import { ErrorState, Text } from '@lostgradient/cinder';\n\n  let attempts = $state(0);\n</script>\n\n<ErrorState\n  title=\"Couldn’t load runs\"\n  description=\"The server did not respond in time.\"\n  detail=\"E_TIMEOUT\"\n  onRetry={() => (attempts += 1)}\n/>\n<div style=\"text-align: center;\">\n  <Text variant=\"caption\">Retried {attempts} times.</Text>\n</div>\n"
     },
     {
       "id": "without-retry",
@@ -49,7 +49,7 @@
       "id": "not-found",
       "title": "Not found",
       "description": "The neutral tone for a thing that doesn’t exist: nothing failed, so it is not announced as an alert. A page that offers a way forward gives the primary button its own label and glyph with retryLabel and retryIcon, then a secondary action beside it.",
-      "code": "<script lang=\"ts\">\n  import { Button, ErrorState } from '@lostgradient/cinder';\n  import SquarePen from '@lucide/svelte/icons/square-pen';\n</script>\n\n<ErrorState\n  tone=\"neutral\"\n  title=\"This run doesn’t exist\"\n  description=\"It may have been deleted. The address might also be mistyped.\"\n>\n  {#snippet secondaryAction()}\n    <Button variant=\"secondary\" label=\"Back to Runs\" />\n  {/snippet}\n</ErrorState>\n\n<ErrorState\n  tone=\"neutral\"\n  title=\"Chat not found\"\n  description=\"It may have been deleted. The address might also be mistyped.\"\n  retryLabel=\"New chat\"\n  onRetry={() => {}}\n>\n  {#snippet retryIcon()}\n    <SquarePen />\n  {/snippet}\n  {#snippet secondaryAction()}\n    <Button variant=\"secondary\" label=\"Back to chats\" />\n  {/snippet}\n</ErrorState>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, ErrorState } from '@lostgradient/cinder';\n  import SquarePen from '@lucide/svelte/icons/square-pen';\n</script>\n\n<ErrorState\n  tone=\"neutral\"\n  title=\"This run doesn’t exist\"\n  description=\"It may have been deleted. The address might also be mistyped.\"\n>\n  {#snippet secondaryAction()}\n    <Button variant=\"secondary\" label=\"Back to runs\" />\n  {/snippet}\n</ErrorState>\n\n<ErrorState\n  tone=\"neutral\"\n  title=\"Chat not found\"\n  description=\"It may have been deleted. The address might also be mistyped.\"\n  retryLabel=\"New chat\"\n  onRetry={() => {}}\n>\n  {#snippet retryIcon()}\n    <SquarePen />\n  {/snippet}\n  {#snippet secondaryAction()}\n    <Button variant=\"secondary\" label=\"Back to chats\" />\n  {/snippet}\n</ErrorState>\n"
     },
     {
       "id": "under-header",

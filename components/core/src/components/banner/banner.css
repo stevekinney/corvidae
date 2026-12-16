@@ -535,8 +535,17 @@
       grid-row: 2;
     }
 
+    /* The dismiss button is last in the document, so it is last on screen too: at the trailing end
+     * of the actions' row, not above them. With no actions it takes the title's line instead. */
     .cinder-banner[data-cinder-variant='feature'] > .cinder-banner__dismiss {
       grid-column: 3;
+      grid-row: 2;
+      align-self: center;
+      margin-block: 0;
+    }
+
+    .cinder-banner[data-cinder-variant='feature']:not(:has(> .cinder-banner__actions))
+      > .cinder-banner__dismiss {
       grid-row: 1;
       align-self: start;
       margin-block-start: calc((2rem - 1.5rem) / 2);

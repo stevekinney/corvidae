@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Lines and card';
   export const description =
-    'lines stacks text bars; variant="card" draws a heading bar and lines inside a card.';
+    'lines stacks text bars; variant="card" draws a heading bar and lines inside a card. Both are shown in one 24rem column, the width a text block or a card takes on a page.';
 </script>
 
 <script lang="ts">

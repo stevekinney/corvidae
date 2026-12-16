@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { EmptyState } from '@lostgradient/cinder';
+  import { EmptyState, Text } from '@lostgradient/cinder';
 
   let cleared = $state(0);
 </script>
@@ -16,4 +16,6 @@
   description="Try adjusting your filters or search query."
   onClearFilters={() => (cleared += 1)}
 />
-<p>Filters cleared {cleared} times.</p>
+<div style="text-align: center;">
+  <Text variant="caption">Filters cleared {cleared} times.</Text>
+</div>

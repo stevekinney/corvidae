@@ -6,6 +6,9 @@
     flex-direction: column;
     gap: var(--cinder-space-1-5);
     width: 100%;
+    /* A label at one edge and its figure 1200px away at the other cannot be read as a pair, so a
+       quota meter never grows past a readable width on its own. */
+    max-inline-size: 28rem;
   }
 
   .cinder-quota-meter__head {
@@ -28,6 +31,12 @@
   .cinder-quota-meter__description {
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
+  }
+
+  /* The last tenth of any limit warns before it is reached, so "nearly full" does not depend on
+     the page writing it. */
+  .cinder-quota-meter[data-cinder-quota-state='near'] .cinder-meter__fill {
+    background: var(--cinder-status-warning-indicator);
   }
 
   /* A hard limit reached stops something: danger. A soft guide passed stops nothing: warning. */

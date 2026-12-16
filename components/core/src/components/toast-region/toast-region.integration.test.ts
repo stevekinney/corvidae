@@ -145,6 +145,22 @@ describe('ToastRegion structure', () => {
 });
 
 describe('useToast api', () => {
+  test('show and dismiss are safe to call inside an effect', async () => {
+    const { default: EffectFixture } =
+      await import('../../test/fixtures/toast-effect-fixture.svelte');
+    let done = 0;
+    const { container, getByTestId } = render(EffectFixture, {
+      onDone: () => {
+        done += 1;
+      },
+    });
+    await waitFor(() => expect(container.querySelector('[role="status"]')).not.toBeNull());
+    // Before the fix this threw effect_update_depth_exceeded: the effect read the stacks it wrote.
+    await fireEvent.click(getByTestId('open'));
+    await waitFor(() => expect(container.textContent).toContain('Still open'));
+    expect(done).toBe(1);
+  });
+
   test('stamps the selected viewport position', async () => {
     const { container } = render(Wrapper, { position: 'top-center' });
     await waitFor(() => {

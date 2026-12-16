@@ -220,6 +220,34 @@ describe('CapabilityGate', () => {
     ).toContain('margin-inline-start: auto');
   });
 
+  test('a denied gate with no body of its own says how to recover', () => {
+    const { container } = render(CapabilityGate, {
+      feature: 'Microphone',
+      state: 'permission-denied',
+    });
+    expect(container.querySelector('.cinder-capability-gate__content')?.textContent).toContain(
+      'site settings',
+    );
+  });
+
+  test('a denied gate keeps the page’s own body instead of the default recovery copy', () => {
+    const { container } = render(CapabilityGate, {
+      feature: 'Microphone',
+      state: 'permission-denied',
+      children: snippet('Ask your administrator'),
+    });
+    const content = container.querySelector('.cinder-capability-gate__content');
+    expect(content?.textContent).toContain('Ask your administrator');
+    expect(content?.textContent).not.toContain('site settings');
+  });
+
+  test('a loading gate draws a decorative spinner beside its words', () => {
+    const { container } = render(CapabilityGate, { feature: 'Camera', state: 'loading' });
+    const spinner = container.querySelector('.cinder-capability-gate__progress');
+    expect(spinner?.getAttribute('aria-hidden')).toBe('true');
+    expect(spinner?.classList.contains('cinder-spinner')).toBe(true);
+  });
+
   test('omits the content wrapper entirely when no children are passed', () => {
     const { container } = render(CapabilityGate, {
       feature: 'MIDI',

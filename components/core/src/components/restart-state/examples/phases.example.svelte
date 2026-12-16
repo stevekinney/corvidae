@@ -7,6 +7,9 @@
 <script lang="ts">
   import { Button, RestartState, restartRetryDelaySeconds } from '@lostgradient/cinder';
   import type { RestartStatePhase } from '@lostgradient/cinder';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import WifiOff from '@lucide/svelte/icons/wifi-off';
 
   let phase = $state<RestartStatePhase | undefined>(undefined);
   let attempt = $state(3);
@@ -20,12 +23,22 @@
 </script>
 
 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-  <Button label="Restarting" variant="secondary" onclick={() => (phase = 'restarting')} />
-  <Button label="Reconnecting" variant="secondary" onclick={() => (phase = 'reconnecting')} />
-  <Button label="Failed" variant="soft-danger" onclick={() => (phase = 'failed')} />
+  <Button variant="secondary" onclick={() => (phase = 'restarting')}>
+    {#snippet leadingIcon()}<RotateCw />{/snippet}
+    Restarting
+  </Button>
+  <Button variant="secondary" onclick={() => (phase = 'reconnecting')}>
+    {#snippet leadingIcon()}<WifiOff />{/snippet}
+    Reconnecting
+  </Button>
+  <Button variant="soft-danger" onclick={() => (phase = 'failed')}>
+    {#snippet leadingIcon()}<TriangleAlert />{/snippet}
+    Failed
+  </Button>
 </div>
 
 <RestartState
+  productName="Interborough"
   open={phase !== undefined}
   phase={phase ?? 'restarting'}
   description={phase === 'restarting'

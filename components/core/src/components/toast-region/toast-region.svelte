@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { Attachment } from 'svelte/attachments';
 
@@ -640,7 +640,17 @@
     };
   }
 
-  setToastContext({ show, dismiss, dismissAll, dismissUndo, promise });
+  // The context's methods read the stacks to place and remove toasts, then write them. Called from
+  // an `$effect` or an attachment, which is where a consumer opens a toast on mount, an unwrapped
+  // call made that effect depend on the stacks it was writing, so it reran forever
+  // (`effect_update_depth_exceeded`). Reading untracked here makes the call safe wherever it runs.
+  setToastContext({
+    show: (message, options) => untrack(() => show(message, options)),
+    dismiss: (id) => untrack(() => dismiss(id)),
+    dismissAll: () => untrack(() => dismissAll()),
+    dismissUndo: () => untrack(() => dismissUndo()),
+    promise: (promiseToTrack, options) => untrack(() => promise(promiseToTrack, options)),
+  });
 
   // The dismiss button's accessible name embeds the message so stacked toasts
   // have distinguishable controls ("Dismiss: File saved" vs "Dismiss: Upload

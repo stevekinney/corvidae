@@ -27,6 +27,9 @@
     position: relative;
     width: 100%;
     background: var(--cinder-fill-track);
+    /* The dark track fill sits close to the surface it is on, so the track keeps an edge of its
+       own, painted under the fill. */
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     overflow: hidden;
     isolation: isolate;
@@ -88,35 +91,48 @@
     background: var(--cinder-accent-solid);
   }
 
+  /* The steps are even in the dark theme (100, 76, 52, 28 percent of the accent), where the old
+     uneven ones (62, 36, 20) left the second and third tones two near-identical pale blues. */
   .cinder-meter__share[data-cinder-tier='1'],
   .cinder-meter__swatch[data-cinder-tier='1'] {
-    background: color-mix(
-      in oklch,
-      var(--cinder-accent-solid) 62%,
-      var(--_cinder-meter-tint-ground)
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-accent-solid) 62%, var(--_cinder-meter-tint-ground)),
+      color-mix(in oklch, var(--cinder-accent-solid) 76%, var(--_cinder-meter-tint-ground))
     );
   }
 
   .cinder-meter__share[data-cinder-tier='2'],
   .cinder-meter__swatch[data-cinder-tier='2'] {
-    background: color-mix(
-      in oklch,
-      var(--cinder-accent-solid) 36%,
-      var(--_cinder-meter-tint-ground)
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-accent-solid) 36%, var(--_cinder-meter-tint-ground)),
+      color-mix(in oklch, var(--cinder-accent-solid) 52%, var(--_cinder-meter-tint-ground))
     );
   }
 
   .cinder-meter__share[data-cinder-tier='3'],
   .cinder-meter__swatch[data-cinder-tier='3'] {
-    background: color-mix(
-      in oklch,
-      var(--cinder-accent-solid) 20%,
-      var(--_cinder-meter-tint-ground)
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-accent-solid) 20%, var(--_cinder-meter-tint-ground)),
+      color-mix(in oklch, var(--cinder-accent-solid) 28%, var(--_cinder-meter-tint-ground))
     );
   }
 
+  /* A hairline of the page between neighbouring shares, so two tones that are close in one theme
+     still read as two shares. */
+  .cinder-meter__share + .cinder-meter__share {
+    box-sizing: border-box;
+    border-inline-start: var(--cinder-space-0-5) solid var(--cinder-surface);
+  }
+
   .cinder-meter__legend {
-    align-self: stretch;
+    /* A label and its value stay within reach of each other: the legend never runs wider than a
+       readable table, so a value is never 1200px from its label. */
+    align-self: flex-start;
+    inline-size: 100%;
+    max-inline-size: 28rem;
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-0-5);

@@ -11,27 +11,37 @@
 <ToastRegion>
   {#snippet children()}
     {@const toast = useToast()}
-    <div
-      style="min-block-size: 16rem;"
+    <p
       {@attach () => {
-        const identifiers = [
-          toast.show('A new version is available.', { variant: 'info', duration: 0 }),
-          toast.show('Saved your changes.', {
-            variant: 'success',
-            duration: 0,
-            action: { label: 'View', onAction: () => {} },
-          }),
-          toast.show('Your session expires in 5 minutes.', { variant: 'warning', duration: 0 }),
-          toast.show('Couldn’t export memories', {
-            variant: 'danger',
-            duration: 0,
-            action: { label: 'Try again', onAction: () => {} },
-          }),
-        ];
+        // A region takes toasts once it has mounted, a moment after its children, so the first
+        // call waits one microtask. The region is fixed to the viewport corner, so the toasts
+        // appear there rather than in this paragraph.
+        let cancelled = false;
+        let identifiers: string[] = [];
+        queueMicrotask(() => {
+          if (cancelled) return;
+          identifiers = [
+            toast.show('A new version is available.', { variant: 'info', duration: 0 }),
+            toast.show('Saved your changes.', {
+              variant: 'success',
+              duration: 0,
+              action: { label: 'View', onAction: () => {} },
+            }),
+            toast.show('Your session expires in 5 minutes.', { variant: 'warning', duration: 0 }),
+            toast.show('Couldn’t export memories', {
+              variant: 'danger',
+              duration: 0,
+              action: { label: 'Try again', onAction: () => {} },
+            }),
+          ];
+        });
         return () => {
+          cancelled = true;
           for (const identifier of identifiers) toast.dismiss(identifier);
         };
       }}
-    ></div>
+    >
+      Four toasts are open in the corner of the page.
+    </p>
   {/snippet}
 </ToastRegion>

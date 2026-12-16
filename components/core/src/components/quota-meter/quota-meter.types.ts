@@ -1,8 +1,11 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
-/** Whether usage is under its limit or at and past it. Surfaced as `data-cinder-quota-state`. */
-export type QuotaMeterState = 'under' | 'over' | 'unlimited';
+/**
+ * Whether usage is under its limit, within the last tenth of it (`near`, drawn in the warning
+ * tone) or at and past it. Surfaced as `data-cinder-quota-state`.
+ */
+export type QuotaMeterState = 'under' | 'near' | 'over' | 'unlimited';
 
 /** Props for the QuotaMeter component. */
 export type QuotaMeterProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
