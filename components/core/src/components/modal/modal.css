@@ -233,9 +233,13 @@
     /* Rendered last in DOM order so the close button isn't the first focusable
      element on dialog open — but visually positioned in the header corner. */
     position: absolute;
-    /* 8px from the corner on both edges: the 36px button's centre then sits on the title's line
-       (12px of header padding plus half the title's line box). */
-    inset-block-start: var(--cinder-space-2);
+    /* The 36px button's centre sits on the centre of the title's first line: the header's block
+       padding plus half the difference between the title's line box and the button. A docked
+       sheet adds the grabber's height (its margins plus its bar), which pushes the title down. */
+    inset-block-start: calc(
+      var(--_cinder-modal-grabber-height, 0px) + var(--cinder-space-3) +
+        (var(--cinder-text-lg) * var(--cinder-leading-snug) - 2.25rem) / 2
+    );
     inset-inline: 0;
     margin-inline: auto var(--cinder-space-2);
 
@@ -446,6 +450,8 @@
     inset-inline: 0;
     margin: 0;
     max-width: none;
+    /* The grabber's margin above, bar and margin below; the close button clears it. */
+    --_cinder-modal-grabber-height: calc(var(--cinder-space-2) + 0.25rem + var(--cinder-space-1));
     max-height: calc(90dvh - var(--_cinder-keyboard-inset, 0px));
     border-radius: 0;
   }

@@ -63,7 +63,9 @@
   busyLabel="Deleting…"
   closeOnConfirm={false}
   {busy}
-  error={failed ? 'Nothing was deleted.' : undefined}
+  error={failed
+    ? 'Nothing was deleted. The server did not answer, so press Delete agent to try again.'
+    : undefined}
   errorTitle={failed ? 'Couldn’t delete the agent.' : undefined}
   onConfirm={confirm}
   onCancel={() => clearTimeout(timer)}
