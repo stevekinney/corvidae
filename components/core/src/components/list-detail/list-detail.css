@@ -305,6 +305,16 @@
     padding-inline-start: var(--cinder-space-2);
   }
 
+  /* A group heading's words start where the rows' words start (the row's inset plus its own
+     padding), and its rule runs between the same two edges the selected row's fill does. */
+  .cinder-list-detail__rows .cinder-data-list-group__header {
+    padding-inline-start: calc(var(--cinder-space-2) * 2);
+  }
+
+  .cinder-list-detail__rows .cinder-data-list-group__header.cinder-group-label--ruled::after {
+    inset-inline: var(--cinder-space-2);
+  }
+
   .cinder-list-detail__row
     .cinder-selectable-row:not(.cinder-selectable-row--has-trailing-actions)
     > .cinder-selectable-row__primary {
@@ -383,15 +393,21 @@
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
-  /* One pane at a time: the Back button's arrow starts on the list's own inline inset, the edge the
-   * rows' text starts on (`--cinder-data-list-inline-inset`, which an EdgeToEdgeList sets to the
-   * page's gutter). The button's own side padding is pulled back so its arrow, not its hit area,
-   * sits there. A flush list has no inset of its own, so the arrow sits on the pane's edge. */
+  /* One pane at a time: the Back button's arrow starts on the detail pane's own inline inset, the
+   * edge the detail's title and body start on, so the way back and the view it leaves line up. The
+   * button's own side padding is pulled back so its arrow, not its hit area, sits there. A flush
+   * detail has no inset, so the arrow keeps the list's inline inset (`--cinder-data-list-inline-inset`,
+   * which an EdgeToEdgeList sets to the page's gutter), the edge the rows' text starts on. */
   .cinder-list-detail[data-cinder-layout='stacked'] .cinder-list-detail__back {
+    padding-inline: var(--cinder-list-detail-detail-padding, var(--cinder-space-4)) 0;
+  }
+
+  .cinder-list-detail[data-cinder-layout='stacked'][data-cinder-flush-detail]
+    .cinder-list-detail__back {
     padding-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3)) 0;
   }
 
-  .cinder-list-detail[data-cinder-layout='stacked'][data-cinder-flush-list]
+  .cinder-list-detail[data-cinder-layout='stacked'][data-cinder-flush-detail][data-cinder-flush-list]
     .cinder-list-detail__back {
     padding-inline: var(--cinder-data-list-inline-inset, 0px) 0;
   }
