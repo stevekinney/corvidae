@@ -70,6 +70,11 @@
       "dependsOn": ["transit", "^types"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/typecheck-contracts.ts"]
     },
+    "@lostgradient/tokens#typecheck": {
+      "outputs": [],
+      "dependsOn": ["transit", "^types", "metadata"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/typecheck-contracts.ts"]
+    },
     "@lostgradient/cinder#types": {
       "outputs": [".types/**"],
       "dependsOn": ["transit", "^types", "metadata"]
