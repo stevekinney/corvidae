@@ -11,4 +11,10 @@
   let policyId = $derived(`${mountIdPrefix ?? uid}-retention-policy`);
 </script>
 
-<PolicyLock id={policyId} reason="Managed by your organization" source="Security policy" />
+<PolicyLock
+  id={policyId}
+  label="Retention policy"
+  reason="Managed by your organization"
+  source="Security policy"
+  showReason
+/>

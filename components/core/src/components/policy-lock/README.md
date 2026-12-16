@@ -22,8 +22,10 @@ PolicyLock explains why a setting is managed, names the policy source when avail
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class merged with the component's root class. |
 | `id` | `string` | yes | — | Stable id for the lock explanation. |
+| `label` | `string` | no | — | Accessible name of the lock button. Name what is locked ("Retention policy") when a form carries several locks, so they are not all announced alike. Defaults to "Policy details". |
 | `reason` | `string` | yes | — | Required explanation of why the setting is managed. |
 | `scope` | `string` | no | — | Policy scope, rendered as a Badge when non-empty—`scope=""` renders nothing, the same as omitted (`{#if scope}`). |
+| `showReason` | `boolean` | no | — | Write the reason beside the lock instead of only in the tooltip, so touch users and anyone who never hovers can read why a setting is managed. |
 | `source` | `string` | no | — | Name of the policy source, when the host can name it. |
 
 <!-- generated:props:end -->

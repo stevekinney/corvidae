@@ -8,6 +8,14 @@
     align-items: center;
     gap: var(--cinder-space-1);
   }
+  /* The reason written out beside the lock, for a lock that must not depend on a hover. */
+  .cinder-policy-lock__reason {
+    min-inline-size: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    overflow-wrap: anywhere;
+  }
   .cinder-policy-lock__explanation {
     display: inline-flex;
     position: relative;
