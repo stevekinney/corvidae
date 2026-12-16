@@ -19,14 +19,14 @@
  * `applications/interborough/tests/e2e` and visits three kinds of literal:
  *
  *   - a string literal, or a template literal, read by its cooked text, so an escape such as
- *     ` ` is already the character it names and is accepted;
+ *     `\u00a0` is already the character it names and is accepted;
  *   - each span of a template literal with substitutions, read the same way;
- *   - a regular-expression literal, read by its source text, so `\s` and ` ` stay
+ *   - a regular-expression literal, read by its source text, so `\s` and `\u00a0` stay
  *     as written and are accepted, and `\d`, `\d+` or `\d{1,2}` count as a digit.
  *
  * A finding is a digit, then exactly one plain U+0020 space, then `AM` or `PM` in any case that is
  * not followed by a letter. `9 AMPS` and `5 pmd` are words and are not reported. Accepted forms:
- * ` `, a literal U+00A0 and, in a regular expression, `\s`. Comments are never literals, so a
+ * `\u00a0`, a literal U+00A0 and, in a regular expression, `\s`. Comments are never literals, so a
  * comment that says `9:40 AM` is not reported. A finding is `file:line:column` of the literal's
  * first character. There is no allowlist: a literal that names a plain space on purpose is a
  * literal that cannot match what Interborough renders.
@@ -76,7 +76,7 @@ function isTypedInput(node: ts.Node): boolean {
       ts.isTemplateExpression(node)) &&
     call !== undefined &&
     ts.isCallExpression(call) &&
-    call.arguments.includes(node as ts.Expression) &&
+    call.arguments.includes(node) &&
     ts.isPropertyAccessExpression(call.expression) &&
     INPUT_METHODS.has(call.expression.name.text)
   );
