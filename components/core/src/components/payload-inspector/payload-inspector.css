@@ -19,6 +19,9 @@
 
     display: flex;
     flex-direction: column;
+    /* The card fills its container: a flex or grid parent that shrinks its children would
+       otherwise leave a 175px card holding a path that breaks mid-word. */
+    inline-size: 100%;
     min-inline-size: 0;
     border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
@@ -329,7 +332,14 @@
    * never pushes every value to the right: the column is as wide as the widest short key, or this
    * cap, whichever is larger. */
   .cinder-payload-inspector__long-key {
-    display: block;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    /* Three lines and an ellipsis, however long the key: the wrap is bounded, so a 2,000-character
+     * key can never push its own value, or the next row, thousands of pixels away. The whole key
+     * is in the tooltip, which a keyboard user reaches by focusing the key. */
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
     max-inline-size: 10rem;
     overflow-wrap: anywhere;
     border-radius: var(--cinder-radius-sm);
@@ -567,8 +577,20 @@
     min-inline-size: 0;
   }
 
+  /* A table is never wider than a readable measure, so its numbers stay near their labels, and
+     it asks for 16rem, which a phone-width card holds without scrolling. When more columns do not
+     fit it scrolls inside its frame, and the fade at its edge is drawn in the card's own surface
+     (the Table's default is the raised surface, which this card is not), so it is visible. */
+  .cinder-payload-inspector__table {
+    max-inline-size: 40rem;
+  }
+
+  .cinder-payload-inspector__table .cinder-table-scroll {
+    --_cinder-scroll-fade-color: var(--cinder-surface);
+  }
+
   .cinder-payload-inspector__table .cinder-payload-inspector__table-element {
-    min-inline-size: 22rem;
+    min-inline-size: 16rem;
   }
 
   .cinder-payload-inspector__cell[data-cinder-token] {

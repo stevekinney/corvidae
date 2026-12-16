@@ -1,0 +1,67 @@
+/**
+ * Round two of the design audit. Round one let a long key wrap inside a 10rem column with no line
+ * cap, so one 2,000-character key became a column 1,700px tall; the card shrank to 175px in a flex
+ * parent; a nested table's edge fade was drawn in a surface the card does not use; and a comma
+ * could begin a wrapped line. Asserted against the stylesheet and the markup, since layout is not
+ * computed.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { setupHappyDom } from '@lostgradient/testing';
+
+import { declarationsFor } from '../../test/css-declarations.test-support.ts';
+
+setupHappyDom();
+
+const { cleanup, render } = await import('@testing-library/svelte');
+const { default: PayloadInspector } = await import('./payload-inspector.svelte');
+
+afterEach(() => cleanup());
+
+const stylesheet = new URL('./payload-inspector.css', import.meta.url);
+
+describe('PayloadInspector stylesheet', () => {
+  test('a long key is clamped to three lines with an ellipsis', () => {
+    const key = declarationsFor(stylesheet, '.cinder-payload-inspector__long-key');
+    expect(key.get('-webkit-line-clamp')).toBe('3');
+    expect(key.get('line-clamp')).toBe('3');
+    expect(key.get('overflow')).toBe('hidden');
+  });
+
+  test('the card fills its container instead of shrinking to its content', () => {
+    expect(declarationsFor(stylesheet, '.cinder-payload-inspector').get('inline-size')).toBe(
+      '100%',
+    );
+  });
+
+  test('a nested table has a readable maximum width and a fade in the card’s own surface', () => {
+    expect(
+      declarationsFor(stylesheet, '.cinder-payload-inspector__table').get('max-inline-size'),
+    ).toBe('40rem');
+    expect(
+      declarationsFor(stylesheet, '.cinder-payload-inspector__table .cinder-table-scroll').get(
+        '--_cinder-scroll-fade-color',
+      ),
+    ).toBe('var(--cinder-surface)');
+    expect(
+      declarationsFor(
+        stylesheet,
+        '.cinder-payload-inspector__table .cinder-payload-inspector__table-element',
+      ).get('min-inline-size'),
+    ).toBe('16rem');
+  });
+});
+
+describe('PayloadInspector inline pairs', () => {
+  test('a word joiner keeps each comma on the pair before it', () => {
+    const { container } = render(PayloadInspector, {
+      value: { url: 'https://example.com/a/very/long/path', width: 640, height: 480 },
+      label: 'Result',
+    });
+    const separators = [...container.querySelectorAll('.cinder-payload-inspector__inline > span')]
+      .map((node) => node.textContent ?? '')
+      .filter((text) => text.includes(','));
+    expect(separators.length).toBeGreaterThan(0);
+    for (const separator of separators) expect(separator.startsWith('⁠')).toBe(true);
+  });
+});

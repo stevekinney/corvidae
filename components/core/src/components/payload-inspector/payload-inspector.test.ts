@@ -213,7 +213,8 @@ describe('PayloadInspector', () => {
         container.querySelector('.cinder-payload-inspector__inline'),
         HTMLElement,
       );
-      expect(inline.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
+      // A word joiner (U+2060) before each comma keeps it on the pair before it.
+      expect(inline.textContent?.replaceAll('⁠', '').replaceAll(/\s+/g, ' ').trim()).toBe(
         'Order ID 4471, Amount $42.00',
       );
       expect(
@@ -1152,7 +1153,7 @@ describe('PayloadInspector', () => {
       const scroll = requiredInstance(container.querySelector('.cinder-table-scroll'), HTMLElement);
       expect(scroll.classList.contains('cinder-_scroll-fade-inline-end')).toBe(true);
       expect(scroll.querySelector('table')).not.toBeNull();
-      expect(readCss()).toMatch(/__table-element\s*\{[^}]*min-inline-size:\s*22rem/s);
+      expect(readCss()).toMatch(/__table-element\s*\{[^}]*min-inline-size:\s*16rem/s);
       expect(readCss()).toMatch(/__panel\s*\{[^}]*overflow:\s*auto/s);
     });
 
