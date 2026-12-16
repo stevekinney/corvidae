@@ -735,3 +735,17 @@ describe('Steps — narrow horizontal fallback (CSS contract)', () => {
     expect(body).toMatch(/padding-block-start:\s*0;/);
   });
 });
+
+describe('Steps — interactive body ring room (CSS contract)', () => {
+  // The focus ring and hover fill used to hug the label text, touching "Account" in the vertical
+  // layout. The body takes inline padding, and a matching negative start margin keeps the label put.
+  test('a vertical interactive step pads its body inline and hands the room back at the start', () => {
+    const match = stepsCss.match(
+      /\.cinder-steps\[data-cinder-orientation='vertical'\]\s*\.cinder-steps__interactive\.cinder-steps__body\s*\{(?<body>[^}]*)\}/,
+    );
+    expect(match?.groups?.['body']).toContain('padding-inline: var(--cinder-space-2);');
+    expect(match?.groups?.['body']).toContain(
+      'margin-inline-start: calc(-1 * var(--cinder-space-2));',
+    );
+  });
+});

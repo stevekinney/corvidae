@@ -321,6 +321,10 @@
 
   .cinder-steps[data-cinder-orientation='vertical'] .cinder-steps__interactive.cinder-steps__body {
     padding-bottom: var(--cinder-space-4);
+    /* The focus ring and hover fill sit a step's padding outside the words, not on their edge, and
+       the negative start margin hands the room back, so the label stays where a static step has it. */
+    padding-inline: var(--cinder-space-2);
+    margin-inline-start: calc(-1 * var(--cinder-space-2));
   }
 
   @media (hover: hover) {
@@ -480,6 +484,7 @@
 
   .cinder-steps[data-cinder-variant='checklist'] .cinder-steps__interactive.cinder-steps__body {
     padding: 0;
+    margin-inline-start: 0;
     inline-size: auto;
   }
 
@@ -758,6 +763,9 @@
       align-self: stretch;
       margin-block-start: 0;
       padding-block-start: 0;
+      /* As in the vertical layout: room between the words and the ring, handed back at the start. */
+      padding-inline: var(--cinder-space-2);
+      margin-inline-start: calc(-1 * var(--cinder-space-2));
     }
   }
 
