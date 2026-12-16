@@ -7,6 +7,9 @@
    * earlier, not a self-computed guess. See shortcut-field.svelte and COR-443.
    */
   import { getFormFieldContext } from '../../_internal/form-field-context.ts';
+  import Lock from '@lucide/svelte/icons/lock';
+
+  import Button from '../button/button.svelte';
   import Kbd from '../kbd/kbd.svelte';
 
   let {
@@ -104,11 +107,16 @@
       class="cinder-shortcut-field__placeholder"
       >{armed ? 'Press a key combination' : 'Click to record shortcut'}</span
     >{/if}
+  {#if context?.disabled}<Lock
+      size={14}
+      aria-hidden="true"
+      class="cinder-shortcut-field__lock"
+    />{/if}
 </div>
-{#if value.length && !context?.disabled}<button
-    type="button"
+{#if value.length && !context?.disabled}<Button
+    variant="secondary"
     class="cinder-shortcut-field__clear"
     aria-label="Clear shortcut"
-    onclick={clear}>Clear</button
+    onclick={clear}>Clear</Button
   >{/if}
 <div class="cinder-sr-only" aria-live="polite">{message}</div>

@@ -189,3 +189,32 @@ describe('ShortcutField', () => {
     expect(css).toContain("@import '../form-field/form-field.css';");
   });
 });
+
+describe('ShortcutField label, Clear button and locked state', () => {
+  test('the label is a caption, not a label for a div, and the textbox is named by it', () => {
+    const { container } = render(ShortcutField, { id: 'named-shortcut', label: 'Open palette' });
+    expect(container.querySelector('label')).toBeNull();
+    const field = container.querySelector('[role="textbox"]')!;
+    const labelId = field.getAttribute('aria-labelledby');
+    expect(container.querySelector(`#${labelId}`)?.textContent).toContain('Open palette');
+  });
+
+  test('Clear is a Button, so it shares the control height and text size of every Button', () => {
+    const { container } = render(ShortcutField, { value: ['Control', 'B'] });
+    const clear = container.querySelector('[aria-label="Clear shortcut"]')!;
+    expect(clear.classList.contains('cinder-button')).toBe(true);
+  });
+
+  test('a locked field draws a lock glyph', () => {
+    const { container } = render(ShortcutField, { value: ['Control', 'L'], disabled: true });
+    expect(container.querySelector('.cinder-shortcut-field__lock')).not.toBeNull();
+  });
+
+  test('the field is an Input tall and hugs its keys instead of stretching', async () => {
+    const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
+    const rule = /\.cinder-shortcut-field__control \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('min-block-size: var(--_cinder-painted-height-md)');
+    expect(rule).toContain('flex: 0 1 auto');
+    expect(css).toContain("@import '../button/button.css';");
+  });
+});

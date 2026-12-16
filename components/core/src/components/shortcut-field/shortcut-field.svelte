@@ -37,6 +37,7 @@
   {id}
   {label}
   {labelVisible}
+  labelAsCaption
   {disabled}
   error={validationError}
   errorMountedOnDemand
