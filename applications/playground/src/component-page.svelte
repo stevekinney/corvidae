@@ -287,6 +287,9 @@
   // mount, which needs a module namespace the server never has) so both sides
   // render the same tree on first pass.
   let isHydrated = $state(false);
+  // The phone's bottom bar wraps onto more rows at a large text size, so the page reserves
+  // exactly the room the bar takes rather than a fixed 4rem.
+  let navBarHeight = $state(0);
 
   /*
    * Adopt the real theme and flip the hydration flag once the client is live.
@@ -1022,6 +1025,7 @@
       ]}
       data-component-page
       data-page-hydrated={isHydrated ? '' : undefined}
+      style:--dx-nav-bar-height={navBarHeight > 0 ? `${navBarHeight}px` : undefined}
     >
       <!-- ===== Top bar ===== -->
 
@@ -1985,7 +1989,12 @@
         every time and the reader lost their place.
 
 -->
-      <nav class="dx-nav" aria-label="Components" {@attach persistScrollPosition}>
+      <nav
+        class="dx-nav"
+        aria-label="Components"
+        bind:offsetHeight={navBarHeight}
+        {@attach persistScrollPosition}
+      >
         <a class="dx-nav__brand" href="/">CINDER</a>
         <ComponentSearch components={sidebarComponents} />
         <div class="dx-nav__filter">
@@ -2325,6 +2334,9 @@
       inset-inline: 0;
       width: auto;
       flex-direction: row;
+      /* At a large text size the controls no longer fit one row; they wrap onto more rows
+         instead of squeezing the search button's label to a column of single letters. */
+      flex-wrap: wrap;
       align-items: center;
       gap: var(--cinder-space-2);
       overflow: visible;
@@ -2339,7 +2351,7 @@
     }
 
     .dx-nav :global(.dx-nav__search) {
-      flex: 1;
+      flex: 1 1 5rem;
       min-width: 0;
       padding: 0;
     }
@@ -2392,7 +2404,9 @@
 
     .dx--with-sidebar {
       margin-inline-start: 0;
-      padding-block-end: calc(4rem + env(safe-area-inset-bottom));
+      padding-block-end: calc(
+        max(4rem, var(--dx-nav-bar-height, 0px)) + env(safe-area-inset-bottom)
+      );
     }
   }
 

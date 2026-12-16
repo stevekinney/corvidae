@@ -29,6 +29,38 @@ test('the component navigation stays within reach at the bottom edge', async ({ 
   expect(overlap).toBeLessThanOrEqual(0);
 });
 
+test('at twice the text size the bar wraps instead of squeezing the search label, and the page clears it', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  const search = page
+    .getByRole('navigation', { name: 'Components' })
+    .getByRole('button', { name: /search/i });
+  await expect(search).toBeVisible();
+  const metrics = await page.evaluate(() => {
+    const navigation = document.querySelector('.dx-nav')!.getBoundingClientRect();
+    const button = [...document.querySelectorAll('.dx-nav button')].find((candidate) =>
+      /search/i.test(candidate.textContent ?? ''),
+    )!;
+    const label = button.querySelector('.cinder-button__label')!.getBoundingClientRect();
+    const fontSize = parseFloat(
+      getComputedStyle(button.querySelector('.cinder-button__label')!).fontSize,
+    );
+    return {
+      navigationHeight: navigation.height,
+      labelWidthInEms: label.width / fontSize,
+      reserved: parseFloat(getComputedStyle(document.querySelector('.dx')!).paddingBottom),
+    };
+  });
+  // The longer word, "components", is about five ems wide; squeezed, the label was a column of
+  // single letters.
+  expect(metrics.labelWidthInEms).toBeGreaterThanOrEqual(4);
+  expect(metrics.reserved).toBeGreaterThanOrEqual(metrics.navigationHeight);
+});
+
 test('the preview controls fit at 320px and open and exit the expanded stage', async ({ page }) => {
   await resizeAndSettle(page, { width: 320, height: 640 });
   await page.goto('/page/button');
