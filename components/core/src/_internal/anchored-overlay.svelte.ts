@@ -67,6 +67,19 @@ export function getAnchoredOverlayWidthStyle(
   return 'max-inline-size: min(28rem, calc(100vw - var(--cinder-space-4)));';
 }
 
+/**
+ * The collision options `flip`, `size` and `shift` share, so the three always judge "does it fit"
+ * against the same inset box. `flip` once ran with no padding while `shift` kept the panel 8px
+ * inside the viewport: a panel that fit the space below by a few pixels stayed below, then `shift`
+ * pushed it back up over its own trigger instead of `flip` choosing the side with room.
+ */
+export function getAnchoredOverlayCollisionOptions(
+  boundary: Element | null | undefined,
+  padding: number,
+): { boundary?: Element; padding: number } {
+  return { ...(boundary ? { boundary } : {}), padding };
+}
+
 export function getAnchoredOverlayAvailableHeightStyle(availableHeight: number): string {
   return `${Math.max(0, availableHeight)}px`;
 }
@@ -253,13 +266,12 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         const activePlacement = lockedPlacement ?? placement;
         const middleware: Middleware[] = [offsetMiddleware(offset)];
         if (lockedPlacement === undefined) {
-          middleware.push(flip(boundary ? { boundary } : undefined));
+          middleware.push(flip(getAnchoredOverlayCollisionOptions(boundary, shiftPadding)));
         }
         if (sizeEnabled) {
           middleware.push(
             sizeMiddleware({
-              ...(boundary ? { boundary } : {}),
-              padding: shiftPadding,
+              ...getAnchoredOverlayCollisionOptions(boundary, shiftPadding),
               apply({ availableHeight }) {
                 if (!isAnchoredOverlayWriteCurrent(currentGeneration, generation, cancelled))
                   return;
@@ -274,8 +286,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         }
         middleware.push(
           shift({
-            ...(boundary ? { boundary } : {}),
-            padding: shiftPadding,
+            ...getAnchoredOverlayCollisionOptions(boundary, shiftPadding),
             crossAxis: shiftCrossAxis,
           }),
         );

@@ -6,6 +6,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 import {
   applyAnchoredOverlayMaxBlockSize,
   getAnchoredOverlayAvailableHeightStyle,
+  getAnchoredOverlayCollisionOptions,
   getAnchoredOverlayMaxBlockSizeStyle,
   getAnchoredOverlayWidthStyle,
   isAnchoredOverlayWriteCurrent,
@@ -182,7 +183,7 @@ describe('anchored overlay width styles', () => {
     const sourcePath = `${import.meta.dir}/anchored-overlay.svelte.ts`;
     const source = await Bun.file(sourcePath).text();
     expect(source).toContain('sizeMiddleware({');
-    expect(source).toContain('padding: shiftPadding');
+    expect(source).toContain('getAnchoredOverlayCollisionOptions(boundary, shiftPadding)');
     const moduleSource = new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
     const result = compileModule(moduleSource, {
       filename: sourcePath,
@@ -278,6 +279,32 @@ describe('anchored overlay width styles', () => {
     expect(style).not.toContain('top:');
     expect(style).not.toContain('bottom:');
     expect(style).not.toContain('right:');
+  });
+});
+
+describe('anchored overlay collision options', () => {
+  test('carry one padding so flip, size and shift judge the same inset box', () => {
+    expect(getAnchoredOverlayCollisionOptions(undefined, 8)).toEqual({ padding: 8 });
+    expect(getAnchoredOverlayCollisionOptions(null, 12)).toEqual({ padding: 12 });
+  });
+
+  test('add the boundary only when one is given', () => {
+    const boundary = document.createElement('div');
+    expect(getAnchoredOverlayCollisionOptions(boundary, 8)).toEqual({ boundary, padding: 8 });
+  });
+
+  test('flip receives the same padding shift uses', async () => {
+    render(AnchoredOverlayBoundaryFixture, {});
+    await waitFor(() => {
+      expect(computePositionSpy.mock.calls.length).toBeGreaterThan(0);
+    });
+    const computeOptions = computePositionSpy.mock.calls[0]?.[2] as
+      { middleware?: Array<{ name?: string; options?: { padding?: number } }> } | undefined;
+    const middleware = computeOptions?.middleware ?? [];
+    const flipPadding = middleware.find((entry) => entry.name === 'flip')?.options?.padding;
+    const shiftPadding = middleware.find((entry) => entry.name === 'shift')?.options?.padding;
+    expect(flipPadding).toBe(8);
+    expect(flipPadding).toBe(shiftPadding);
   });
 });
 
