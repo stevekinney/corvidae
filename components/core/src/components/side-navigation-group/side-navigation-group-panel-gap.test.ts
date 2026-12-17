@@ -13,3 +13,9 @@ test('a static section has no trigger, so its list takes no gap above it', () =>
     /\[data-cinder-static\] > \.cinder-side-navigation-group__panel\s*\{[^}]*padding-block-start:\s*0;/,
   );
 });
+
+test('nested rows take the same row gap as the top level', () => {
+  expect(css).toMatch(
+    /\.cinder-side-navigation-group__panel\s*\{[^}]*gap:\s*var\(--cinder-side-navigation-list-gap, var\(--cinder-space-1\)\);/,
+  );
+});

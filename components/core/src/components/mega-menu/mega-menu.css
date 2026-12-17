@@ -235,8 +235,9 @@
   }
 
   .cinder-mega-menu__sub > .cinder-mega-menu__submenu-list {
+    /* No width cap: when the flyout wraps beneath, the rows fill the panel so their hover pill and
+       chevron reach its edge; beside the flyout the row is its 10rem basis and grows with room. */
     flex: 1 1 10rem;
-    max-inline-size: 14rem;
   }
 
   .cinder-mega-menu__sub > .cinder-mega-menu__submenu-panel {
