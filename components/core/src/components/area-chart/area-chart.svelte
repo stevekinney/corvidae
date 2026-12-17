@@ -195,14 +195,27 @@
   {#if legendVisible(legendPosition, series.length) && legendPosition === 'top'}
     <div class="cinder-area-chart__legend" aria-label="Series">
       {#each series as item, index (item.id)}
-        <button
-          type="button"
-          aria-pressed={!hiddenSeriesIds.includes(item.id)}
-          onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
-          ><span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
-          ></span>{item.label}</button
-        >
+        {#if series.length === 1}
+          <!-- Hiding the only series would blank the chart, so it is a plain key, not a toggle. -->
+          <div class="cinder-area-chart__legend-key">
+            <span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}
+          </div>
+        {:else}
+          <button
+            type="button"
+            aria-pressed={!hiddenSeriesIds.includes(item.id)}
+            onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
+            ><span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}</button
+          >
+        {/if}
       {/each}
+      {#if mode === 'stacked'}
+        <small class="cinder-area-chart__legend-note"
+          >Stacked: each band adds to the one below.</small
+        >
+      {/if}
     </div>
   {/if}
   <div
@@ -480,14 +493,27 @@
   {#if legendVisible(legendPosition, series.length) && legendPosition === 'bottom'}
     <div class="cinder-area-chart__legend" aria-label="Series">
       {#each series as item, index (item.id)}
-        <button
-          type="button"
-          aria-pressed={!hiddenSeriesIds.includes(item.id)}
-          onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
-          ><span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
-          ></span>{item.label}</button
-        >
+        {#if series.length === 1}
+          <!-- Hiding the only series would blank the chart, so it is a plain key, not a toggle. -->
+          <div class="cinder-area-chart__legend-key">
+            <span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}
+          </div>
+        {:else}
+          <button
+            type="button"
+            aria-pressed={!hiddenSeriesIds.includes(item.id)}
+            onclick={() => (hiddenSeriesIds = interaction.toggleSeries(hiddenSeriesIds, item.id))}
+            ><span style:background={item.color ?? chartPaletteColor(index, model.theme.palette)}
+            ></span>{item.label}</button
+          >
+        {/if}
       {/each}
+      {#if mode === 'stacked'}
+        <small class="cinder-area-chart__legend-note"
+          >Stacked: each band adds to the one below.</small
+        >
+      {/if}
     </div>
   {/if}
 </figure>

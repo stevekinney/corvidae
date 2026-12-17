@@ -18,4 +18,12 @@
   ];
 </script>
 
-<BarChart label="Support ticket volume" {data} categoryKey="week" {series} mode="stacked" />
+<BarChart
+  label="Support ticket volume"
+  {data}
+  categoryKey="week"
+  {series}
+  mode="stacked"
+  yAxis={{ label: 'Tickets' }}
+  dataTableVisibility="visible"
+/>

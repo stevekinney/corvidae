@@ -6,7 +6,9 @@
 @layer cinder.components {
   .cinder-waveform {
     display: grid;
-    gap: var(--cinder-space-2);
+    /* The caption, the plot and its data table sit a clear step apart: at one step less the wave
+       reads as part of the table. */
+    gap: var(--cinder-space-4);
     min-inline-size: 0;
     max-inline-size: 100%;
     color: var(--_cinder-chart-foreground, currentColor);

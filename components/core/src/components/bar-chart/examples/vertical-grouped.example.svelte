@@ -17,4 +17,11 @@
   ];
 </script>
 
-<BarChart label="Plan usage" {data} categoryKey="plan" {series} dataTableVisibility="visible" />
+<BarChart
+  label="Plan usage"
+  {data}
+  categoryKey="plan"
+  {series}
+  yAxis={{ label: 'Users' }}
+  dataTableVisibility="visible"
+/>

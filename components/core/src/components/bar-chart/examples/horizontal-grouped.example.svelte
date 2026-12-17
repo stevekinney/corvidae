@@ -23,4 +23,6 @@
   categoryKey="severity"
   {series}
   orientation="horizontal"
+  xAxis={{ label: 'Incidents' }}
+  dataTableVisibility="visible"
 />

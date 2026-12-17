@@ -43,7 +43,7 @@
     dataTableVisibility = 'screen-reader-only',
     maximumInteractivePoints = 500,
     theme,
-    tooltip = false,
+    tooltip = true,
     mark,
     class: customClassName,
     empty,

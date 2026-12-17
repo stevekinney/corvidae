@@ -15,10 +15,10 @@
   }
 
   .cinder-map-legend__items {
-    /* A grid of equal columns, so a legend that does not fit one row breaks into balanced rows
-       and never leaves a single entry stranded alone on the last one. */
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9rem, max-content));
+    /* Entries size to their content with one gap between them, so a long label never leaves a
+       wider gap than a short one; a legend that does not fit one row wraps. */
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--cinder-space-1-5) var(--cinder-space-4);
     margin: 0;
     padding: 0;

@@ -28,4 +28,9 @@
   ];
 </script>
 
-<AreaChart label="Retained accounts" {series} mode="stacked" />
+<AreaChart
+  label="Retained accounts"
+  {series}
+  mode="stacked"
+  yAxis={{ label: 'Accounts retained' }}
+/>

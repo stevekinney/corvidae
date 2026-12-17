@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Performance heatmap';
   export const description =
-    'Team performance scores across quarters, colored with a diverging scale.';
+    'Team performance scores across quarters, colored with a sequential scale because every score is positive.';
 </script>
 
 <script lang="ts">
@@ -34,6 +34,7 @@
   xField="quarter"
   yField="team"
   valueField="score"
-  colorScale="diverging"
+  legendLabel="Score"
+  rowHeader="Team"
   dataTableVisibility="visible"
 />

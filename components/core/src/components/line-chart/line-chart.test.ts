@@ -570,3 +570,18 @@ describe('LineChart', () => {
     expect(container.querySelectorAll('[role="img"][tabindex="0"]').length).toBe(0);
   });
 });
+
+describe('LineChart legend', () => {
+  test('a one-series legend is a plain key, since hiding its only series would blank the chart', () => {
+    const { container } = render(LineChart, { label: 'Revenue', series: [series[0]!] });
+    expect(container.querySelector('.cinder-line-chart__legend-key')?.textContent).toContain(
+      'Revenue',
+    );
+    expect(container.querySelector('.cinder-line-chart__legend button')).toBeNull();
+  });
+
+  test('several series keep their toggles', () => {
+    const { container } = render(LineChart, { label: 'Revenue', series });
+    expect(container.querySelectorAll('.cinder-line-chart__legend button')).toHaveLength(2);
+  });
+});

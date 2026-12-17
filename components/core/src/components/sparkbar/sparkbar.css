@@ -107,8 +107,10 @@
   .cinder-sparkbar__plot {
     position: relative;
     box-sizing: border-box;
-    /* Room at the right and left for half the end dot and half the stroke. */
-    margin-inline: 0.25rem;
+    /* Edge to edge, the same edges as the bars above and below it. The end dot and the stroke's
+       half width hang over the edge (the svg's overflow is visible) rather than insetting the
+       whole plot. */
+    margin-inline: 0;
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-faint);
   }
 
@@ -172,7 +174,7 @@
   .cinder-sparkbar__axis {
     /* The same inset as the plot, so each end label's edge lines up with the baseline's edge and
        the last label does not hang past the end of the line. */
-    margin-inline: 0.25rem;
+    margin-inline: 0;
     display: flex;
     justify-content: space-between;
     gap: var(--cinder-space-3);

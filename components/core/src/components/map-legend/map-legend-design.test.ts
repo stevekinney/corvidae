@@ -20,11 +20,12 @@ describe('MapLegend swatches', () => {
 });
 
 describe('MapLegend rows and swatches', () => {
-  test('entries sit in a balanced grid, not a ragged flex wrap', () => {
+  test('entries size to their content with one gap, so a long label never widens one gap', () => {
     const legendCss = readFileSync(new URL('./map-legend.css', import.meta.url), 'utf8');
     const items = legendCss.match(/\.cinder-map-legend__items \{[^}]*\}/)?.[0] ?? '';
-    expect(items).toContain('display: grid');
-    expect(items).not.toContain('flex-wrap');
+    expect(items).toContain('display: flex');
+    expect(items).toContain('flex-wrap: wrap');
+    expect(items).not.toContain('grid-template-columns');
   });
 
   test('the selected swatch copies the marker: the same edge, no focus-ring colour', () => {

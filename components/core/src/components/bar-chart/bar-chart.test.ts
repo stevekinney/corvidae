@@ -294,6 +294,17 @@ describe('BarChart', () => {
     expect(container.querySelectorAll('.cinder-bar-chart__bar').length).toBeGreaterThan(0);
   });
 
+  test('a focused bar shows its value without the tooltip prop being set', async () => {
+    const { getByRole, queryByText } = render(BarChart, {
+      label: 'Revenue by month',
+      data,
+      categoryKey: 'month',
+      series,
+    });
+    await fireEvent.focus(getByRole('img', { name: 'Revenue, Jan, 120' }));
+    expect(queryByText('Jan: 120')).toBeTruthy();
+  });
+
   test('loading state clears an active tooltip', async () => {
     const { getByRole, queryByText, rerender } = render(BarChart, {
       label: 'Revenue by month',
