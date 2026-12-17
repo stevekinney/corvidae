@@ -55,7 +55,12 @@ describe('tool call rail round two', () => {
 
   test('every column track of a row may shrink, so zoomed text cannot overflow the rail', () => {
     const row = /\n {2}\.cinder-tool-call-rail__row \{[^}]*\}/.exec(css)?.[0] ?? '';
-    const columns = /grid-template-columns:([^;]*);/.exec(row)?.[1]?.replaceAll(/\s+/g, ' ').trim();
+    const columns = /grid-template-columns:([^;]*);/
+      .exec(row)?.[1]
+      ?.replaceAll(/\s+/g, ' ')
+      .replaceAll('( ', '(')
+      .replaceAll(' )', ')')
+      .trim();
     expect(columns).toMatch(/^minmax\(0, var\(--cinder-tool-call-rail-name-width/);
     expect(columns).toMatch(/minmax\(0, var\(--cinder-tool-call-rail-duration-width[^)]*\)\)$/);
   });
@@ -70,5 +75,17 @@ describe('tool call rail round two', () => {
   test('the summary toggle answers hover and press', () => {
     expect(flat).toContain('button.cinder-tool-call-rail__summary:hover');
     expect(flat).toContain('button.cinder-tool-call-rail__summary:active');
+  });
+});
+
+describe('tool call rail column alignment', () => {
+  test('a badged row keeps the shared name and input tracks; the name column grows to hold the badge', () => {
+    // A badged name that spanned the name and input columns pushed that row's arguments into the
+    // result column, about 130px right of the rows around it. The badge stays after the name
+    // (COR-2438); the name column is measured wide enough for it instead.
+    expect(css).not.toMatch(/__name\[data-cinder-badged\] \{\s*grid-column: 1 \/ 3/);
+    expect(css).not.toMatch(/\[data-cinder-status='waiting'\] \.cinder-tool-call-rail__input \{/);
+    const row = /\n {2}\.cinder-tool-call-rail__row \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(row.replaceAll(/\s+/g, ' ')).toContain('--_cinder-tool-call-rail-name-fit');
   });
 });

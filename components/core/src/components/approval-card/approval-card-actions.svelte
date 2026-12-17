@@ -23,6 +23,8 @@
     toolName: string;
     /** Whether approving requires a second press. */
     irreversible?: boolean;
+    /** Whether the request is high risk: its Approve wears the danger face even when it can be undone. */
+    dangerous?: boolean;
     /** The checkbox's scope ("the rest of this chat"), or `undefined` when the tool never offers it. */
     rememberScope: string | undefined;
     /** A host-owned decision note. */
@@ -48,6 +50,7 @@
     requestKey,
     toolName,
     irreversible = false,
+    dangerous = false,
     rememberScope,
     reason = $bindable(''),
     noteInitiallyOpen = false,
@@ -247,7 +250,7 @@
         {:else}
           <Button
             type="button"
-            variant="primary"
+            variant={dangerous ? 'danger' : 'primary'}
             data-cinder-approval-approve
             mutating
             disabled={isBusy && resolving !== 'approve'}

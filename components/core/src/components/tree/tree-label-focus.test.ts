@@ -1,19 +1,24 @@
 import { describe, expect, test } from 'bun:test';
 
-// A cut tree label showed its full text only through a title attribute, which never shows on touch.
-// The row that has focus now wraps its whole label. The unlayered truncate utility would outrank
-// the layer, so the tree item no longer carries it.
+// A cut tree label showed its full text only through a title attribute, which never shows on touch,
+// so two sibling rows that differ only at the end could not be told apart. Every label now wraps;
+// only a virtualized tree, whose rows are one fixed height, keeps the ellipsis. The unlayered
+// truncate utility would outrank the layer, so the tree item no longer carries it.
 
 const css = await Bun.file(new URL('./tree.css', import.meta.url)).text();
 const itemMarkup = await Bun.file(new URL('../tree-item/tree-item.svelte', import.meta.url)).text();
 
 describe('tree labels', () => {
-  test('end in an ellipsis until the row has focus, then wrap', () => {
+  test('wrap at rest, so a long label is readable without focus or hover', () => {
     expect(css).toMatch(
-      /\n {2}\.cinder-tree-item__label \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/s,
+      /\n {2}\.cinder-tree-item__label \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/s,
     );
+    expect(css).not.toMatch(/\n {2}\.cinder-tree-item__label \{[^}]*text-overflow: ellipsis/s);
+  });
+
+  test('end in an ellipsis only in a virtualized tree, whose rows are one fixed height', () => {
     expect(css).toMatch(
-      /\.cinder-tree-item:focus-visible > \.cinder-tree-item__row \.cinder-tree-item__label,[^{]*\{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/s,
+      /\.cinder-tree\[data-cinder-virtualized\] \.cinder-tree-item__label \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/s,
     );
   });
 

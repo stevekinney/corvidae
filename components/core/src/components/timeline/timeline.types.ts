@@ -104,7 +104,7 @@ export type TimelineProps = Omit<
    * @schemaObject
    */
   entries: TimelineEntry[];
-  /** Layout orientation. @default "vertical" */
+  /** Layout orientation. A horizontal timeline in a box narrower than 30rem draws vertically, so no step is cut off on a phone. @default "vertical" */
   orientation?: TimelineOrientation | undefined;
   /** Rail with connectors, compact rows with none, or a rail whose rows `children` draws whole. @default "rail" */
   variant?: TimelineVariant | undefined;
@@ -141,7 +141,7 @@ export interface TimelineSchemaProps {
    * @schemaObject
    */
   entries: TimelineEntry[];
-  /** Layout orientation. @default "vertical" */
+  /** Layout orientation. A horizontal timeline in a box narrower than 30rem draws vertically, so no step is cut off on a phone. @default "vertical" */
   orientation?: TimelineOrientation | undefined;
   /** Rail with connectors, compact rows with none, or a rail whose rows `children` draws whole. @default "rail" */
   variant?: TimelineVariant | undefined;

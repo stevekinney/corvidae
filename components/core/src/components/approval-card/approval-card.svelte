@@ -859,6 +859,7 @@
           requestKey={idempotencyKey}
           toolName={tool.label ?? tool.name}
           irreversible={tool.irreversible === true}
+          dangerous={tool.risk === 'high'}
           {rememberScope}
           bind:reason
           {noteInitiallyOpen}
@@ -1055,6 +1056,8 @@
             idBase={rootId}
             requestKey={idempotencyKey}
             toolName={tool.label ?? tool.name}
+            irreversible={tool.irreversible === true}
+            dangerous={tool.risk === 'high'}
             {rememberScope}
             bind:reason
             {noteInitiallyOpen}
