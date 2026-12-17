@@ -24,13 +24,15 @@ describe('SegmentedControl track edge', () => {
       css,
       '.cinder-segmented-control[data-cinder-detached] .cinder-segmented-control-option',
     );
-    expect(rule.get('border')).toBe('var(--cinder-border-width) solid var(--cinder-border-control)');
+    expect(rule.get('border')).toBe(
+      'var(--cinder-border-width) solid var(--cinder-border-control)',
+    );
   });
 
   test('a detached track and a tablist have no track edge', () => {
-    expect(declarationsFor(css, '.cinder-segmented-control[data-cinder-detached]').get('box-shadow')).toBe(
-      'none',
-    );
+    expect(
+      declarationsFor(css, '.cinder-segmented-control[data-cinder-detached]').get('box-shadow'),
+    ).toBe('none');
     expect(
       declarationsFor(
         css,
