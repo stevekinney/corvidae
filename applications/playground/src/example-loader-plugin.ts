@@ -56,7 +56,7 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
  * playground-owned stylesheet and a dependency's keep bundling. Naming the packages instead
  * left each extracted family's CSS in the initial payload of every route (COR-2087).
  */
-export const ROUTE_STYLES_FILTER = new RegExp(
+const ROUTE_STYLES_FILTER = new RegExp(
   `^${escapeRegularExpression(join(REPOSITORY_ROOT, 'components'))}[/\\\\][^/\\\\]+[/\\\\]src[/\\\\].*\\.css$`,
 );
 

@@ -92,6 +92,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/check-documentation-code-blocks.ts",
         "$TURBO_ROOT$/scripts/check-documentation-coverage.ts",
+        "$TURBO_ROOT$/packages/component-tooling/src/manifest.meta.ts",
         "$TURBO_ROOT$/scripts/workspace-exports.ts",
         "$TURBO_ROOT$/scripts/published-exports.json"
       ]
