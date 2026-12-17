@@ -215,7 +215,8 @@ describe('a change naming an incarnation', () => {
       const { driver, context, holdNextRecord } = harness();
       const contexts = driver.contexts!;
       const contextId = await context('root');
-      const stale = (await contexts.get(contextId))?.incarnation;
+      const read = await contexts.get(contextId);
+      const stale = read?.incarnation;
       const record = holdNextRecord();
       const changing =
         change === 'archive'

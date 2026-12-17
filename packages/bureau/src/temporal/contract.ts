@@ -235,13 +235,13 @@ export const RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS = SAVED_RESULT_TTL_MIL
  * How long each attempt of a session's Activities may run, the goal validator's included: the
  * `startToCloseTimeout` of `activityOptions` in `workflow.ts`.
  */
-export const SESSION_ACTIVITY_START_TO_CLOSE_MILLISECONDS = 5 * 60 * 1000;
+const SESSION_ACTIVITY_START_TO_CLOSE_MILLISECONDS = 5 * 60 * 1000;
 
 /**
  * How much longer than its goal's validator timeout a validation Activity may run (COR-3186): time
  * to resolve the validator and report its verdict after the timeout ends it.
  */
-export const VALIDATOR_ACTIVITY_MARGIN_MILLISECONDS = 60 * 1000;
+const VALIDATOR_ACTIVITY_MARGIN_MILLISECONDS = 60 * 1000;
 
 /**
  * The start-to-close timeout of a goal attempt's validation Activity when its goal's validator
