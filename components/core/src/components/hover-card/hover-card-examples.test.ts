@@ -28,9 +28,14 @@ describe('HoverCard round-two fixes', () => {
 
   // Round three: a card mounted open stayed open under every other state, so two floating cards
   // showed at once and the card covered the next link at 375px.
-  test('the arrow example starts closed and reserves room below the row, not above it', async () => {
+  // Round four: a preview that starts closed shows no card and no arrow, so both open-state
+  // examples start open and reserve room below the row so the card covers no sibling.
+  test('the arrow and controlled examples start open and reserve room below the row', async () => {
+    const controlled = await read('controlled');
+    expect(controlled).toContain('let open = $state(true)');
+    expect(controlled).toContain('padding-block-end');
     const source = await read('arrow-surface-probe');
-    expect(source).toContain('let open = $state(false)');
+    expect(source).toContain('let open = $state(true)');
     expect(source).toContain('padding-block-end');
     expect(source).not.toContain('padding-block-start');
   });
