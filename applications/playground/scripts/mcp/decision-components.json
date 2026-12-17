@@ -13,6 +13,7 @@
   "banner-message-measure-and-pretty-wrap": ["banner"],
   "data-list-row-hairline-inset": ["data-list"],
   "tool-call-rail-waiting-badge-after-name": ["tool-call-rail"],
+  "tool-call-rail-disclosure-chevron-present-at-375": ["tool-call-rail"],
   "approval-card-metadata-gap-and-weight": ["approval-card"],
   "dark-control-edges-3to1-structural-quiet": [],
   "disabled-never-fades-with-opacity": [],

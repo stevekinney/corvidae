@@ -327,6 +327,29 @@
         "lane": "forms-a-b",
         "class": "pinned-by-test"
       }
+    },
+    {
+      "id": "tool-call-rail-disclosure-chevron-present-at-375",
+      "decision": "The tool-call-rail group summary ('Used N tools') and its 'Show N more' rows show a disclosure chevron at the 375 px touch width, pointing right when collapsed and down when expanded. Plain tool rows are not disclosures and correctly carry no chevron. A finding that the 375 px rail has no chevron is a misread when the chevron is visible on the group summary.",
+      "kind": "reviewed",
+      "source": "independent review, round 4, proposal tool-call-rail:10138b96",
+      "decidedBy": "independent review, round 4",
+      "decidedAt": "2026-12-17",
+      "subject": "tool-call-rail",
+      "where": {
+        "pages": ["tool-call-rail*"],
+        "elements": ["Used 30 tools", "Show 10 more"]
+      },
+      "conditions": [
+        "capture width is 375 px",
+        "the capture shows a chevron on the group summary and on the Show N more rows"
+      ],
+      "meta": {
+        "proposal": "tool-call-rail:10138b96",
+        "component": "tool-call-rail",
+        "lane": "timelines",
+        "class": "judge-misread"
+      }
     }
   ]
 }
