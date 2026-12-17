@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { throwingRejectionOf } from '@lostgradient/testing';
+
 import { writeDecisionsMetadata } from './generate-decisions.ts';
 import { DECISIONS_LEDGER_PATH } from './lib/decisions-ledger.ts';
 import { decisionsMetadataPath } from './lib/metadata-files.ts';
@@ -41,7 +43,9 @@ describe('the ledger Cinder ships as ./decisions', () => {
       subject: 'Button',
     };
     const packageRoot = repositoryWith(JSON.stringify({ version: 1, decisions: [entry, entry] }));
-    await expect(writeDecisionsMetadata(packageRoot)).rejects.toThrow('"same" is a duplicate');
+    expect(await throwingRejectionOf(writeDecisionsMetadata(packageRoot))).toThrow(
+      '"same" is a duplicate',
+    );
     expect(await Bun.file(decisionsMetadataPath(packageRoot)).exists()).toBe(false);
   });
 });

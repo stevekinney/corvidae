@@ -112,7 +112,8 @@ describe('the tokens a component reads', () => {
 
   test('lists a component that reads nothing, so a missing entry means a missing component', async () => {
     const { root, partials } = packageOf(component('bare'));
-    expect((await buildTokenReaders(root, partials)).components).toEqual({ bare: [] });
+    const { components } = await buildTokenReaders(root, partials);
+    expect(components).toEqual({ bare: [] });
   });
 });
 

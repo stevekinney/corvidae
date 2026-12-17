@@ -14,10 +14,10 @@ import { join } from 'node:path';
 
 /** The kinds of decision Loupe's schema allows. */
 export const DECISION_KINDS = ['owner', 'design', 'accepted-debt', 'reviewed'] as const;
-export type DecisionKind = (typeof DECISION_KINDS)[number];
+type DecisionKind = (typeof DECISION_KINDS)[number];
 
 /** One entry of the ledger: the fields the MCP reads, and the rest passed through unchanged. */
-export type LedgerDecision = {
+type LedgerDecision = {
   id: string;
   decision: string;
   kind: DecisionKind;

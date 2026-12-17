@@ -29,7 +29,7 @@ import { discoverComponentDirectories } from '../discover-component-directories.
 export type TokenReaders = { components: Record<string, string[]> };
 
 /** The foundation workspace's shared partials, from a component package's root. */
-export function foundationPartialsDirectory(packageRoot: string): string {
+function foundationPartialsDirectory(packageRoot: string): string {
   return resolve(packageRoot, '..', 'foundation', 'src', 'styles', 'components');
 }
 
@@ -99,7 +99,7 @@ function readsOfStylesheet(
 }
 
 /** The tokens the stylesheets of the component in `directory` read, sorted. */
-export function tokensReadBy(directory: string, partials: string): string[] {
+function tokensReadBy(directory: string, partials: string): string[] {
   const reads = new Set<string>();
   const seen = new Set<string>();
   const partialsUsed = new Set<string>();
