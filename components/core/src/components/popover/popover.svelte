@@ -42,6 +42,7 @@
     arrowVisible = false,
     label,
     ariaLabelledby,
+    titleVisible = true,
     triggerRef = null,
     trigger,
     children,
@@ -658,7 +659,7 @@
     style={sheetForm === 'docked' ? undefined : resolvedPositionStyle}
     tabindex="-1"
   >
-    {#if sheetForm === 'docked' && label}
+    {#if sheetForm === 'docked' && label && titleVisible}
       <!-- The panel already carries `label` as its accessible name; the visible title repeats it. -->
       <div class="cinder-popover__sheet-title" aria-hidden="true">{label}</div>
     {/if}

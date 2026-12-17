@@ -128,6 +128,30 @@ describe('Popover sheetBelow', () => {
     expect(title.getAttribute('aria-hidden')).toBe('true');
   });
 
+  test('titleVisible false keeps the label as the name but draws no sheet heading', async () => {
+    setTestViewportWidth(375);
+    openPopover({
+      focusManagement: 'preserve',
+      role: 'group',
+      label: 'Guidance',
+      titleVisible: false,
+    });
+
+    await waitFor(() => {
+      if (!document.body.querySelector('.cinder-popover')) throw new Error('panel not rendered');
+    });
+    const panel = document.body.querySelector('.cinder-popover')!;
+    expect(panel.getAttribute('aria-label')).toBe('Guidance');
+    expect(document.body.querySelector('.cinder-popover__sheet-title')).toBeNull();
+  });
+
+  test('the sheet title adds no inline padding past the panel padding', async () => {
+    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-popover__sheet-title {');
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).not.toContain('padding-inline');
+  });
+
   test('an anchored popover has no sheet title', async () => {
     setTestViewportWidth(768);
     openPopover({ focusManagement: 'preserve', role: 'group', label: 'Time zone' });

@@ -57,9 +57,9 @@
   }
 
   /* The trigger's label heads the sheet, so the person can see which control it belongs to once
-   * the sheet has left it. */
+   * the sheet has left it. It adds no inline padding: the panel's padding already insets it, and
+   * extra padding pushed it 8px past the content below. */
   .cinder-popover__sheet-title {
-    padding-inline: var(--cinder-space-2);
     padding-block-end: var(--cinder-space-2);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-semibold);
