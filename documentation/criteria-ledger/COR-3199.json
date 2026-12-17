@@ -1,74 +1,74 @@
 {
   "issue": "COR-3199",
-  "branch": "cor-3199",
-  "checkedAt": "cee2f68682d99ace6d8a72ba75e85ee315342d41",
-  "briefVersion": "cf36212acff3",
+  "branch": "cor-3199-round1",
+  "checkedAt": "a3596676f9240c8e53b7fdde532bd558920a390a",
+  "briefVersion": "58a691889f0c",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts 'lists exactly the three tools, each read-only with an output schema', on both lanes under workerd"
+      "evidence": "mcp-endpoint.integration.test.ts tool list on both lanes under workerd"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts 'names the server and tells the model to look a component up before it builds one', both lanes"
+      "evidence": "mcp-endpoint.integration.test.ts names the server; discovery method recorded per lane: server/discover on 2026-07-28, initialize on 2025-11-25"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts search tests, one per package, comparing package, importSpecifier and version with COMPONENT_SOURCES. The version is the repo's 'workspace' sentinel because no package.json carries a version (release stamps it at pack time)."
+      "evidence": "mcp-endpoint.integration.test.ts one search test per package with distinct injected publishedVersion (11.0.0, 12.0.0, 13.0.0, null for Terminal); latest-published-version.test.ts for the lookup (200, 404, error, bad body, silent)"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts get_component tests, including the unknown id tool error with near-match suggestions and the largest component within the result cap"
+      "evidence": "mcp-endpoint.integration.test.ts get_component incl. every component with constraints, unknown id, largest component; operations.test.ts ambiguity"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts compare_components tests, including unknown id and fewer than two distinct components"
+      "evidence": "mcp-endpoint.integration.test.ts and operations.test.ts compare_components, every unknown identifier listed, ambiguity"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts 'every successful result carries structured content that conforms to its output schema, and the same JSON as text' (the client validates against the listed outputSchema; ranking and manifest fields asserted absent)"
+      "evidence": "mcp-endpoint.integration.test.ts the client validates every result against the listed output schema; text equals structured content; open schemas asserted on the wire on both lanes"
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts GET and DELETE answer 405: the SDK's stateless handler answers it, no Worker code; the card test shows the card does not change it"
+      "evidence": "mcp-endpoint.integration.test.ts GET and DELETE answer 405"
     },
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "origin-policy.test.ts (18-row matrix) and the mcp-endpoint.integration.test.ts Origin check block under workerd"
+      "evidence": "origin-policy.test.ts and the Origin matrix of the integration test"
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts malformed-input matrix: 413 oversize, 400 -32700 non-JSON, -32602 unknown tool, isError for failing arguments and limit 51"
+      "evidence": "malformed-input matrix in mcp-endpoint.integration.test.ts"
     },
     {
       "id": "AC10",
-      "status": "needs-decision",
-      "evidence": "The test reads compatibility_date and flags from wrangler.jsonc and starts the Worker with exactly those flags (exactCompatibilityFlags). The date is clamped: wrangler.jsonc declares 2026-12-08, the installed workerd (miniflare 4.20260730.0) refuses any date after 2026-08-06, so the test runs 2026-08-06. Options for the coordinator: bump miniflare in the catalog, lower the wrangler date, or accept the clamp."
+      "status": "met-on-branch",
+      "evidence": "flags read from wrangler.jsonc and exact; declared date 2026-12-08 run as 2026-08-06 under the named clampToInstalledWorkerd; the test 'is clamped only because the installed workerd refuses the declared date' starts the declared date and fails once workerd accepts it; observed refusal: newest date supported by this server binary is 2026-08-06"
     },
     {
       "id": "AC11",
-      "status": "needs-decision",
-      "evidence": "test:production starts Playwright, which the charter forbids on this host; not run. build exits 0 and test:slow exits 0 (static-export.integration.test.ts asserts the /mcp-knowledge files are written and rendered). Needs the CI run."
+      "status": "not-met",
+      "evidence": "test:production is Playwright and runs in CI (delivery main.yml with heavy suites); not run on this host"
     },
     {
       "id": "AC12",
       "status": "not-met",
-      "evidence": "coordinator, after deploy"
+      "evidence": "after deploy, by the coordinator: one tools/list request against https://cinder.website/mcp"
     },
     {
       "id": "AC13",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts 'lists the tools the server serves and the lanes it negotiates' and 'does not change what GET /mcp answers'"
+      "evidence": "mcp-endpoint.integration.test.ts server card test, now with title and description, and the unchanged 405 on GET /mcp"
     }
   ]
 }
