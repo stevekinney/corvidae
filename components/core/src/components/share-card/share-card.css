@@ -48,8 +48,15 @@
      the tail of a URL, which is the part that tells two links apart. `anywhere` lets an
      unbreakable URL break at any character, and the resize handle is dropped because the field
      is sized to its content and never edited. */
-  .cinder-share-card__value {
+  /* Doubled class: the Textarea's own sheet (6rem minimum height, vertical resize) sits in this
+     same layer and loads in whichever order a bundle imports it, so a single class tied with it
+     and lost (round four: a one-line URL sat in a four-line box with a resize grip). The extra
+     class wins in every import order. `text-wrap: pretty` keeps a wrapped URL from ending in a
+     lone character where the engine has a choice. */
+  .cinder-textarea.cinder-share-card__value {
     overflow-wrap: anywhere;
+    text-wrap: pretty;
+    min-block-size: 0;
     resize: none;
     cursor: text;
   }

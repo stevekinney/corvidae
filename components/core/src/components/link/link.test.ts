@@ -552,3 +552,12 @@ describe('Link focus ring room and inline code', () => {
     expect(declarationsFor(css, '.cinder-link code').get('font-size')).toBe('inherit');
   });
 });
+
+describe('Link focus ring room', () => {
+  test('the focused link pads its words inside the ring and hands the room back with a margin', async () => {
+    const css = await Bun.file(new URL('./link.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-link:focus-visible \{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/padding-inline:\s*var\(--cinder-space-0-5\)/);
+    expect(rule).toMatch(/margin-inline:\s*calc\(-1 \* var\(--cinder-space-0-5\)\)/);
+  });
+});

@@ -233,7 +233,7 @@
         <circle cx="12" cy="12" r="10" />
         <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
       </svg>
-      <span>{label} couldn’t be loaded. Check the address of the source, then try again.</span>
+      <span>{label} isn’t available right now.</span>
     </p>
   {/if}
   <MediaControls

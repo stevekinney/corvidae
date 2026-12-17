@@ -7,7 +7,7 @@
       "id": "details",
       "title": "Details trigger",
       "description": "A compact labelled trigger controls detail owned by its host.",
-      "code": "<script lang=\"ts\">\n  import { DisclosureTrigger } from '@lostgradient/cinder';\n\n  const detailsId = $props.id();\n  let open = $state(false);\n</script>\n\n<DisclosureTrigger {open} controls={detailsId} onclick={() => (open = !open)}\n  >Details</DisclosureTrigger\n>\n<p id={detailsId} hidden={!open}>More detail.</p>\n"
+      "code": "<script lang=\"ts\">\n  import { DisclosureTrigger } from '@lostgradient/cinder';\n\n  const detailsId = $props.id();\n  let open = $state(true);\n</script>\n\n<DisclosureTrigger {open} controls={detailsId} onclick={() => (open = !open)}\n  >Details</DisclosureTrigger\n>\n<p id={detailsId} hidden={!open}>The sync ran 14 jobs, and every one finished.</p>\n"
     },
     {
       "id": "basic",

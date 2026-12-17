@@ -182,6 +182,10 @@
   .cinder-link:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
+    /* Air between the ring and the words, so a descender and the underline never touch it. The
+       negative margin hands the room back, so focusing a link shifts nothing. */
+    padding-inline: var(--cinder-space-0-5);
+    margin-inline: calc(-1 * var(--cinder-space-0-5));
   }
 
   /* For underline='hover' and underline='none', keyboard focus must restore the

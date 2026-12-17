@@ -15,13 +15,17 @@
   let key = $state('');
 </script>
 
-<FormField
-  id={fieldId}
-  label="API key"
-  description="Tested against the provider before it is saved."
->
-  <ButtonGroup ariaLabelledby={labelId}>
-    <Input id={fieldId} bind:value={key} placeholder="sk-…" />
-    <Button variant="secondary">Test a key</Button>
-  </ButtonGroup>
-</FormField>
+<!-- A key is about fifty characters: the field stops at a width that fits it instead of running the
+     whole page. -->
+<div style="max-inline-size: 28rem;">
+  <FormField
+    id={fieldId}
+    label="API key"
+    description="Tested against the provider before it is saved."
+  >
+    <ButtonGroup ariaLabelledby={labelId}>
+      <Input id={fieldId} bind:value={key} placeholder="sk-…" />
+      <Button variant="secondary">Test a key</Button>
+    </ButtonGroup>
+  </FormField>
+</div>

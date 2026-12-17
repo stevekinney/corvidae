@@ -88,6 +88,11 @@
      the text colour, and a press mutes the whole control for as long as it is held. Hover is
      wrapped so a touch tap does not leave it stuck on. */
   @media (hover: hover) {
+    /* The painted box is the 4px-padded trigger, so a hover surface shows where the target is. */
+    .cinder-disclosure-trigger:hover {
+      background: var(--cinder-surface-hover);
+    }
+
     .cinder-disclosure-trigger:hover .cinder-disclosure-trigger__label {
       text-decoration: underline;
       text-underline-offset: 0.2em;

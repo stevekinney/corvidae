@@ -19,8 +19,10 @@
     <Text variant="caption">size="md" (the default)</Text>
   </span>
 
-  <span style="display: inline-flex; gap: 0.25rem; align-items: center;">
-    <Kbd size="sm" label="Shift" /><span aria-hidden="true">+</span><Kbd size="sm" label="Tab" />
+  <span style="display: inline-flex; gap: 0.5rem; align-items: center;">
+    <span style="display: inline-flex; gap: 0.25rem; align-items: center;">
+      <Kbd size="sm" label="Shift" /><span aria-hidden="true">+</span><Kbd size="sm" label="Tab" />
+    </span>
     <Text variant="caption">size="sm"</Text>
   </span>
 </div>

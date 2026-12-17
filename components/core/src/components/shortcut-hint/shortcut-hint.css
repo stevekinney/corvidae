@@ -5,7 +5,9 @@
     /* The label's words and the key chips share one text baseline, so the chips do not sit a little
        below the words beside them. */
     align-items: baseline;
-    gap: var(--cinder-space-1);
+    /* A word and its keys are two things: a step wider than the keys' own gap, so "Cancel" never
+       runs into "Escape". */
+    gap: var(--cinder-space-2);
   }
 
   .cinder-shortcut-hint__label {
