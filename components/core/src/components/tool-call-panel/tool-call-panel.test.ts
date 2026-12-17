@@ -570,3 +570,12 @@ describe('ToolCallPanel action row', () => {
     expect(css).toMatch(/__retry \{\s*min-inline-size: 0;\s*white-space: normal;/);
   });
 });
+
+describe('ToolCallPanel status dot', () => {
+  test('a finished call reads green like an approved one, not grey', async () => {
+    const css = await Bun.file(new URL('./tool-call-panel.css', import.meta.url)).text();
+    expect(css.replace(/\s+/g, ' ')).toMatch(
+      /\[data-cinder-status='done'\] \.cinder-tool-call-panel__dot \{ background: var\(--cinder-status-success-solid\);/,
+    );
+  });
+});

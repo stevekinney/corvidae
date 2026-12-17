@@ -821,3 +821,25 @@ describe('ToolCallRail narrow and large text', () => {
     expect(root).toContain('overflow-clip-margin');
   });
 });
+
+describe('ToolCallRail round-three rules', () => {
+  const flat = cssText.replace(/\s+/g, ' ');
+
+  // A phone row's text, and a row whose text a reader enlarged, ended in an ellipsis or ran past
+  // the row. In the narrow layout the name and the detail wrap and the row grows to hold them.
+  test('the narrow layout wraps the name and the detail instead of clipping them', () => {
+    const narrow = flat.slice(flat.indexOf('@container cinder-tool-call-rail (max-width: 28rem)'));
+    expect(narrow).toMatch(/__detail \{[^}]*white-space: normal;/);
+    expect(narrow).toMatch(/__name \{ white-space: normal; \}/);
+    expect(narrow).toMatch(/__input, \.cinder-tool-call-rail__result \{[^}]*white-space: normal;/);
+    expect(narrow).not.toMatch(/__detail \{[^}]*white-space: nowrap;/);
+  });
+
+  test('a quiet link has a hover and a pressed fill and draws its ring inside its own box', () => {
+    expect(flat).toMatch(/__link:hover \{ background: var\(--cinder-surface-hover\);/);
+    expect(flat).toMatch(/__link:active \{ background: var\(--cinder-surface-pressed\); \}/);
+    expect(flat).toMatch(
+      /__link:focus-visible \{[^}]*box-shadow: inset 0 0 0 var\(--cinder-ring-width\)/,
+    );
+  });
+});

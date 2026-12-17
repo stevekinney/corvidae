@@ -126,7 +126,10 @@
     block-size: 0.875rem;
   }
 
-  .cinder-tool-call-panel__status[data-cinder-status='approved'] .cinder-tool-call-panel__dot {
+  /* A finished call reads green, as an approved one does: a grey dot told a call that finished from
+     one that was skipped or had not started by nothing but its word. */
+  .cinder-tool-call-panel__status[data-cinder-status='approved'] .cinder-tool-call-panel__dot,
+  .cinder-tool-call-panel__status[data-cinder-status='done'] .cinder-tool-call-panel__dot {
     background: var(--cinder-status-success-solid);
   }
 
