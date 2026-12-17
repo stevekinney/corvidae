@@ -112,3 +112,14 @@ describe('ConversationExportActions copy outcomes', () => {
     expect(view.container.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('');
   });
 });
+
+describe('the export trigger names itself', () => {
+  test('shows the word Copy beside its glyph, and its accessible name still contains it', () => {
+    const { getByRole } = render(ConversationExportActions, {
+      id: 'export-label',
+      conversation: createConversationHistory(),
+    });
+    const trigger = getByRole('button', { name: 'Copy conversation' });
+    expect(trigger.textContent?.trim()).toContain('Copy');
+  });
+});

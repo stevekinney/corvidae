@@ -114,13 +114,19 @@
     </SegmentedControl>
     <div class="stats">
       {#if stats.added > 0}
-        <Badge variant="success" size="xs" class="stat-badge">+{stats.added}</Badge>
+        <Badge variant="success" size="xs" class="stat-badge" title="{stats.added} added"
+          >+{stats.added}<span class="cinder-sr-only"> added</span></Badge
+        >
       {/if}
       {#if stats.removed > 0}
-        <Badge variant="danger" size="xs" class="stat-badge">-{stats.removed}</Badge>
+        <Badge variant="danger" size="xs" class="stat-badge" title="{stats.removed} removed"
+          >-{stats.removed}<span class="cinder-sr-only"> removed</span></Badge
+        >
       {/if}
       {#if stats.modified > 0}
-        <Badge variant="accent" size="xs" class="stat-badge">~{stats.modified}</Badge>
+        <Badge variant="accent" size="xs" class="stat-badge" title="{stats.modified} changed"
+          >~{stats.modified}<span class="cinder-sr-only"> changed</span></Badge
+        >
       {/if}
       {#if stats.added === 0 && stats.removed === 0 && stats.modified === 0}
         <span class="no-changes">No changes</span>
@@ -191,7 +197,12 @@
               <ChevronLeft class="cinder-icon-sm" />
             </Button>
           </Tooltip>
-          <span class="change-counter">
+          <span
+            class="change-counter"
+            title={currentChangeIndex >= 0
+              ? `Change ${currentChangeIndex + 1} of ${changeCount}`
+              : `${changeCount} changes`}
+          >
             {currentChangeIndex >= 0 ? currentChangeIndex + 1 : '-'} / {changeCount}
           </span>
           <Tooltip text="Next change (])" placement="bottom">
