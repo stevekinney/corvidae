@@ -33,8 +33,8 @@
  * file exists.
  */
 
-import { existsSync, readdirSync } from 'node:fs';
-import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
 import { exportSourceTarget, isMetadataExport } from './workspace-exports.ts';
@@ -127,30 +127,6 @@ export function parseArguments(argv: readonly string[]): Arguments | string {
   return { mode, entries, alsoOwn };
 }
 
-/** File extensions of an export that ships data or guidance rather than code to document. */
-const ASSET_EXTENSIONS = new Set(['.md', '.html', '.css', '.json']);
-
-/**
- * Whether `entry` exports existing non-code assets (Markdown, HTML, CSS, or JSON), which have no
- * API to document. A `*` target matches the files of one directory and qualifies only when it
- * matches at least one file and every match is an asset; a missing file, or a code file that is not
- * TypeScript, does not qualify, so the caller still fails on it.
- */
-function exportsAssets(directory: string, entry: unknown): boolean {
-  if (typeof entry !== 'string') return false;
-  const star = entry.indexOf('*');
-  if (star === -1) {
-    return ASSET_EXTENSIONS.has(extname(entry)) && existsSync(resolve(directory, entry));
-  }
-  const prefix = entry.slice(0, star);
-  const suffix = entry.slice(star + 1);
-  if (suffix.includes('*') || suffix.includes('/') || !prefix.endsWith('/')) return false;
-  const folder = resolve(directory, dirname(`${prefix}x`));
-  if (!existsSync(folder)) return false;
-  const matches = readdirSync(folder).filter((name) => name.endsWith(suffix));
-  return matches.length > 0 && matches.every((name) => ASSET_EXTENSIONS.has(extname(name)));
-}
-
 /** Reads the TypeScript entries in the workspace’s exports map. */
 export function readEntryPoints(directory: string, exports: unknown): EntryPoint[] {
   const map: Record<string, unknown> =
@@ -158,7 +134,6 @@ export function readEntryPoints(directory: string, exports: unknown): EntryPoint
   const sourceEntries = Object.entries(map).filter(
     ([subpath, entry]) =>
       !isMetadataExport(subpath, entry) &&
-      !exportsAssets(directory, entry) &&
       !(
         subpath.endsWith('.css') &&
         typeof entry === 'string' &&

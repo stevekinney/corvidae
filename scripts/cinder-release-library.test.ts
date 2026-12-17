@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { readdirSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -8,7 +7,6 @@ import {
   editorEntries,
   emitLibrary,
   exportsMapTarget,
-  guidanceReleaseFiles,
   importTargets,
   isExampleDirectory,
   libraryImports,
@@ -463,65 +461,5 @@ describe('the files a vendored workspace would overwrite', () => {
     expect(vendoredCollisions(vendored, (path) => staged.has(path), ['src/tokens/a.ts'])).toEqual([
       'src/index.ts',
     ]);
-  });
-});
-
-describe('the guidance a packed release carries', () => {
-  const exports = {
-    '.': { default: './src/index.ts' },
-    './guidance/brand-book': './scripts/assets/brand-book.md',
-    './guidance/readme': './README.md',
-    './guidance/archetypes/*': './scripts/assets/archetypes/*',
-    './*/schema': './.metadata/*/schema.json',
-  };
-  const listFiles = (directory: string): string[] =>
-    directory === './scripts/assets/archetypes/' ? ['form.html', 'archetype.css'] : [];
-
-  test('carries each file a guidance export names, and every file of a pattern export', () => {
-    expect(guidanceReleaseFiles(exports, listFiles)).toEqual([
-      {
-        entry: './guidance/brand-book',
-        source: './scripts/assets/brand-book.md',
-        staged: './guidance/brand-book.md',
-      },
-      { entry: './guidance/readme', source: './README.md', staged: './guidance/readme.md' },
-      {
-        entry: './guidance/archetypes/archetype.css',
-        source: './scripts/assets/archetypes/archetype.css',
-        staged: './guidance/archetypes/archetype.css',
-      },
-      {
-        entry: './guidance/archetypes/form.html',
-        source: './scripts/assets/archetypes/form.html',
-        staged: './guidance/archetypes/form.html',
-      },
-    ]);
-  });
-
-  test('refuses a guidance export that does not name a file', () => {
-    expect(() =>
-      guidanceReleaseFiles({ './guidance/a': { default: './a.md' } }, listFiles),
-    ).toThrow('must name one file');
-    expect(() => guidanceReleaseFiles({ './guidance/a/*': './a.md' }, listFiles)).toThrow(
-      'must map to a directory',
-    );
-  });
-
-  test('reads the workspace’s own exports, so none is left out of the tarball', async () => {
-    const { default: manifest } = await import('../components/core/package.json');
-    const files = guidanceReleaseFiles(manifest.exports, (directory) =>
-      readdirSync(join(import.meta.dir, '../components/core', directory)),
-    );
-    const named = Object.keys(manifest.exports).filter((entry) => entry.startsWith('./guidance/'));
-    expect(named.length).toBeGreaterThan(0);
-    // A pattern export is carried as the files it covers, a literal one as itself.
-    for (const entry of named.filter((name) => !name.endsWith('/*'))) {
-      expect(files.map((file) => file.entry)).toContain(entry);
-    }
-    for (const { source } of files) {
-      expect(await Bun.file(join(import.meta.dir, '../components/core', source)).exists()).toBe(
-        true,
-      );
-    }
   });
 });

@@ -10,9 +10,11 @@
  * a manifest says a component has examples or constraints that its package does not export.
  */
 
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { z } from 'zod';
 
 import { TOKEN_REGISTRY } from '@lostgradient/cinder/tokens/registry';
 import { CINDER_BASE, evaluateThemeProperties } from '@lostgradient/cinder/tokens/runtime';
@@ -56,60 +58,50 @@ export type WriteKnowledgeAssetsOptions = {
   readonly sources?: readonly KnowledgeSource[];
   /**
    * The text of the authored guidance documents. Defaults to the documents themselves, read
-   * through `@lostgradient/cinder`'s `./guidance/*` exports; a test passes a changed copy.
+   * through `@lostgradient/cinder`'s `./guidance` export; a test passes a changed copy.
    */
   readonly guidanceDocuments?: GuidanceDocuments;
 };
 
-/** The core export that names each authored guidance document. */
-function guidanceSpecifier(name: GuidanceDocumentName): string {
-  return `@lostgradient/cinder/guidance/${name}`;
-}
+/** The core export that carries the authored guidance, which core's `metadata` task writes. */
+const GUIDANCE_SPECIFIER = '@lostgradient/cinder/guidance';
 
-/** The authored guidance documents, each read through its package export. */
-export async function readGuidanceDocuments(): Promise<GuidanceDocuments> {
-  const entries = await Promise.all(
-    GUIDANCE_DOCUMENT_NAMES.map(async (name) => {
-      const specifier = guidanceSpecifier(name);
-      try {
-        return [name, await readFile(fileURLToPath(import.meta.resolve(specifier)), 'utf8')];
-      } catch (error) {
-        throw new Error(
-          `Cannot read ${specifier}, which the guidance topics are projected from: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
-          { cause: error },
-        );
-      }
-    }),
-  );
-  return Object.fromEntries(entries) as GuidanceDocuments;
-}
+/** What `./guidance` holds: each authored document's text, and each archetype page by file name. */
+const guidanceSourcesSchema = z.object({
+  documents: z.object(
+    Object.fromEntries(GUIDANCE_DOCUMENT_NAMES.map((name) => [name, z.string().min(1)])) as Record<
+      GuidanceDocumentName,
+      z.ZodString
+    >,
+  ),
+  archetypes: z
+    .record(z.string(), z.string().min(1))
+    .refine((pages) => Object.keys(pages).length > 0, 'holds no page archetype'),
+});
 
-/**
- * The page archetype pages, by file name, through the `./guidance/archetypes/*` export. The
- * directory is found through the stylesheet every page shares, so a page added there is read
- * without a list here to update.
- */
-export async function readArchetypeSources(): Promise<ArchetypeSources> {
-  const specifier = '@lostgradient/cinder/guidance/archetypes/archetype.css';
+/** The authored guidance documents and archetype pages, read through core's `./guidance` export. */
+async function readGuidanceSources(): Promise<z.infer<typeof guidanceSourcesSchema>> {
   try {
-    const directory = dirname(fileURLToPath(import.meta.resolve(specifier)));
-    const members = await readdir(directory);
-    const files = members.filter((file) => file.endsWith('.html')).toSorted();
-    return Object.fromEntries(
-      await Promise.all(
-        files.map(async (file) => [file, await readFile(join(directory, file), 'utf8')] as const),
-      ),
-    );
+    const text = await readFile(fileURLToPath(import.meta.resolve(GUIDANCE_SPECIFIER)), 'utf8');
+    return guidanceSourcesSchema.parse(JSON.parse(text));
   } catch (error) {
     throw new Error(
-      `Cannot read the page archetypes through ${specifier}: ${
+      `Cannot read ${GUIDANCE_SPECIFIER}, which the guidance topics are projected from (\`bunx turbo run metadata --filter=@lostgradient/cinder\` writes it): ${
         error instanceof Error ? error.message : String(error)
       }`,
       { cause: error },
     );
   }
+}
+
+/** The authored guidance documents, by name. */
+export async function readGuidanceDocuments(): Promise<GuidanceDocuments> {
+  return (await readGuidanceSources()).documents;
+}
+
+/** The page archetype pages, by file name, so a page Cinder adds is read with no list here. */
+export async function readArchetypeSources(): Promise<ArchetypeSources> {
+  return (await readGuidanceSources()).archetypes;
 }
 
 /** The light and dark theme's resolved custom properties, from the evaluated shipped corpus. */

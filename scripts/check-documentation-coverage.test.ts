@@ -45,12 +45,6 @@ const files: Record<string, string> = {
   'package/src/extra.ts':
     "export type { Shared, SharedUndocumented } from './declared.ts';\nexport const onlyHere = 1;\n",
 };
-files['package/guidance/brand-book.md'] = '# Brand book\n';
-files['package/guidance/archetypes/browse.html'] = '<main></main>\n';
-files['package/guidance/archetypes/archetype.css'] = 'main {}\n';
-files['package/guidance/mixed/page.html'] = '<main></main>\n';
-files['package/guidance/mixed/script.js'] = 'export const code = 1;\n';
-files['package/guidance/code.js'] = 'export const code = 1;\n';
 files['members/src/index.ts'] = [
   '/** Documented interface. */',
   'export interface Shape {',
@@ -279,30 +273,6 @@ describe('readEntryPoints', () => {
         './components/*.css': './src/components/*.css',
       }),
     ).toEqual([{ subpath: '.', file: join(directory, 'src/index.ts') }]);
-  });
-
-  test('skips an export of existing Markdown, HTML, CSS, or JSON assets, singly or by pattern', () => {
-    expect(
-      readEntryPoints(directory, {
-        '.': './src/index.ts',
-        './guidance/brand-book': './guidance/brand-book.md',
-        './guidance/archetypes/*': './guidance/archetypes/*',
-        './guidance/pages/*': './guidance/archetypes/*.html',
-      }),
-    ).toEqual([{ subpath: '.', file: join(directory, 'src/index.ts') }]);
-  });
-
-  test('still rejects an export of a missing asset or of a code file that is not TypeScript', () => {
-    for (const exports of [
-      { './guidance/gone': './guidance/gone.md' },
-      { './guidance/gone/*': './guidance/gone/*' },
-      { './guidance/code': './guidance/code.js' },
-      { './guidance/mixed/*': './guidance/mixed/*' },
-    ]) {
-      expect(() => readEntryPoints(directory, exports)).toThrow(
-        'must map to a TypeScript source file',
-      );
-    }
   });
 
   test('rejects a conditional or non-TypeScript export rather than skipping it', () => {
