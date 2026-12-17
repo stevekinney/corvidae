@@ -16,6 +16,12 @@
       "code": "<script lang=\"ts\">\n  import { FormField, TagInput } from '@lostgradient/cinder';\n</script>\n\n<FormField\n  id=\"disabled-tag-input\"\n  label=\"Protected labels\"\n  description=\"This field is disabled while the record is syncing.\"\n  disabled={true}\n>\n  <TagInput value={['Synced', 'Locked']} disabled={true} />\n</FormField>\n"
     },
     {
+      "id": "long-tag",
+      "title": "A long tag",
+      "description": "A tag longer than its row wraps inside its chip instead of overflowing the field, and the remove button stays reachable.",
+      "code": "<script lang=\"ts\">\n  import { FormField, TagInput } from '@lostgradient/cinder';\n\n  let topics = $state<string[]>([\n    'Roadmap',\n    'quarterly-planning-and-prioritisation-review-for-the-platform-and-infrastructure-teams-2027',\n  ]);\n</script>\n\n<div style=\"max-inline-size: 28rem;\">\n  <FormField id=\"long-tag-input\" label=\"Topics\" description=\"Press Enter to add a topic.\">\n    <TagInput\n      value={topics}\n      placeholder=\"Add a topic…\"\n      onValueChange={(nextTopics) => {\n        topics = nextTopics;\n      }}\n    />\n  </FormField>\n</div>\n"
+    },
+    {
       "id": "max",
       "title": "Maximum tag count",
       "description": "Cap the number of committed tags and surface an inline message when the limit is reached.",
