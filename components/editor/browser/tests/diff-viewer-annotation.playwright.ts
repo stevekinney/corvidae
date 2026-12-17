@@ -53,6 +53,8 @@ test.describe('Diff review — DiffViewer annotation hooks', () => {
     // from the keyboard; a pointer lands on the visible new-side control over it.
     const oldSide = control(page, 'example-mount-annotation-first', 'old', 1);
     await oldSide.focus();
+    // The first Enter starts a selection and the second commits it: one line, here.
+    await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     await expect(result).toContainText('"startLine":1');
     await expect(result).toContainText('keep');
@@ -105,6 +107,7 @@ test.describe('Diff review — DiffViewer annotation hooks', () => {
   test('shift-clicking the other side is rejected without moving the origin', async ({ page }) => {
     // The old-side control of an unchanged line is drawn only while it has focus: keyboard first.
     await control(page, 'example-mount-annotation-first', 'old', 1).focus();
+    await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     await control(page, 'example-mount-annotation-first', 'new', 2).click({ modifiers: ['Shift'] });
 
