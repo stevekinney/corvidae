@@ -67,7 +67,7 @@ export type KnowledgeSource = {
 type AvoidWhen = z.infer<typeof avoidWhenSchema>;
 type Accessibility = z.infer<typeof accessibilitySchema>;
 export type RuleClaim = z.infer<typeof ruleClaimSchema>;
-export type SettableVariable = z.infer<typeof settableVariableSchema>;
+type SettableVariable = z.infer<typeof settableVariableSchema>;
 
 /** A claim on a rule and whose it is: a component's, or a package's own (a formatter, a token). */
 export type RuleClaimOwner =

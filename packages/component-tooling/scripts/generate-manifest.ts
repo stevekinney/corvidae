@@ -33,6 +33,7 @@ import {
   type PackageRuleClaim,
   type RuleClaim,
 } from './lib/rule-claims.ts';
+import type { SettableVariable } from './lib/settable-variables.ts';
 import { readTokenNamespaces } from './token-namespaces.ts';
 
 // ---------------------------------------------------------------------------
