@@ -348,6 +348,25 @@
     inline-size: 100%;
   }
 
+  /* In the table's frame the disclosure is its footer row: a hairline above it and the table's own
+     inline padding, so it belongs to the table above it and not to the one below. */
+  .cinder-schema-view__frame
+    > .cinder-schema-view__raw.cinder-collapsible[data-cinder-variant='flat'] {
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  .cinder-schema-view__frame
+    > .cinder-schema-view__raw.cinder-collapsible[data-cinder-variant='flat']
+    > .cinder-collapsible__trigger {
+    padding-inline: var(--cinder-space-4);
+    box-sizing: border-box;
+  }
+
+  .cinder-schema-view__frame > .cinder-schema-view__raw .cinder-schema-view__document {
+    padding-inline: var(--cinder-space-4);
+    padding-block-end: var(--cinder-space-3);
+  }
+
   .cinder-schema-view__document {
     padding-block-start: var(--cinder-space-2);
     user-select: text;

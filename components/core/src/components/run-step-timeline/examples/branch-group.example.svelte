@@ -46,7 +46,7 @@
               status: 'succeeded',
               duration: '52s',
             },
-            { id: 'ew-cancel', label: 'Cancelled after us-east-1 won', status: 'cancelled' },
+            { id: 'ew-cancel', label: 'Canceled after us-east-1 won', status: 'cancelled' },
           ],
         },
         {

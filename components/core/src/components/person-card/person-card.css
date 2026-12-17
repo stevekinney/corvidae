@@ -69,6 +69,9 @@
     /* Initials scale with the portrait up to a cap, so a member without a photo is not a grey slab
        with a speck of text, nor a slab with enormous letters. */
     font-size: clamp(var(--cinder-text-2xl), 14cqi, 3rem);
+    /* Initials are one line in a tile whose height is fixed by the portrait's ratio: a line height
+       of 1 means text enlarged to 200% cannot spill past the tile's edge. */
+    line-height: 1;
   }
 
   .cinder-person-card__portrait .cinder-image__img {

@@ -64,6 +64,11 @@ describe('SourceDiffViewer round four', () => {
     expect(Number(control.get('opacity'))).toBeGreaterThan(0);
   });
 
+  test('the annotation control draws a resting hairline so it reads as a button', () => {
+    const control = declarationsFor(stylesheet, '.cinder-source-diff-viewer__annotation-control');
+    expect(control.get('border')).toBe('var(--cinder-border-width) solid var(--cinder-border)');
+  });
+
   test('the frame clips its corners without becoming a scroll container', () => {
     expect(declarationsFor(stylesheet, '.cinder-source-diff-viewer').get('overflow')).toBe('clip');
   });

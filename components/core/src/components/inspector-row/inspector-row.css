@@ -162,7 +162,9 @@
     flex: none;
     inline-size: 2rem;
     block-size: 1.125rem;
-    margin-inline-end: var(--cinder-space-3);
+    /* The row's own start padding, so the switch sits as far from the card's end edge as the label
+       does from its start edge. */
+    margin-inline-end: var(--cinder-space-4);
     border-radius: var(--cinder-radius-full);
     /* The off track has no other edge, so it is the 3:1 contrast tier, never the quiet control edge. */
     background: var(--cinder-border-contrast);
@@ -232,9 +234,13 @@
     font: inherit;
     font-size: max(1em, var(--_cinder-field-text-floor));
     color: var(--cinder-text-default);
-    background: var(--cinder-control-background);
-    border: var(--cinder-border-width) solid var(--cinder-control-border);
-    border-radius: var(--cinder-control-radius);
+    /* The editor sits inside a bordered card, so it is not a second box: the row's own surface, and
+       one underline in the control edge colour that says "type here". The other edges stay
+       transparent so the field keeps the width the margin above is computed from. */
+    background: transparent;
+    border: var(--cinder-border-width) solid transparent;
+    border-block-end-color: var(--cinder-control-border);
+    border-radius: 0;
   }
 
   /* The inline select drops the browser's heavy arrow for the shared field chevron, so it matches
@@ -326,6 +332,10 @@
     .cinder-inspector-row__field:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: calc(var(--cinder-ring-width) * -1);
+    }
+
+    .cinder-inspector-row__field {
+      border-block-end-color: ButtonText;
     }
 
     .cinder-inspector-row__switch {

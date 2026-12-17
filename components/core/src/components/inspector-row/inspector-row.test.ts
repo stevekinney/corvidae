@@ -285,6 +285,16 @@ describe('InspectorRow popover editor', () => {
     await waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('false'));
   });
 
+  test('the popover lines up with the inline end of the value it edits, so it never overhangs the card', async () => {
+    const { container } = render(EditorFixture, { props: { onCommit: () => {} } });
+    await fireEvent.click(container.querySelector('button') as HTMLButtonElement);
+    await waitFor(() => expect(document.querySelector('[data-testid="pick"]')).not.toBeNull());
+    const panel = document
+      .querySelector('[data-testid="pick"]')
+      ?.closest('[data-cinder-placement]') as HTMLElement;
+    expect(panel.getAttribute('data-cinder-placement')).toStartWith('bottom-end');
+  });
+
   test('a cancel from the editor reports a cancel and never a commit', async () => {
     const commits: unknown[] = [];
     let cancels = 0;
@@ -358,6 +368,20 @@ describe('InspectorRow editor geometry', () => {
     expect(css).toMatch(
       /\.cinder-inspector-row__select \{[^}]*margin-inline-start: calc\(-1 \* \(var\(--cinder-space-2\) \+ var\(--cinder-border-width\)\)\)/,
     );
+  });
+
+  test('the switch sits as far from the end edge as the label does from the start edge', () => {
+    expect(css).toMatch(
+      /\.cinder-inspector-row__switch \{[^}]*margin-inline-end: var\(--cinder-space-4\)/,
+    );
+  });
+
+  test('an editor is one underline on the row, not a second bordered box inside the card', () => {
+    expect(css).toMatch(/\.cinder-inspector-row__field \{[^}]*background: transparent/);
+    expect(css).toMatch(
+      /\.cinder-inspector-row__field \{[^}]*border-block-end-color: var\(--cinder-control-border\)/,
+    );
+    expect(css).toMatch(/\.cinder-inspector-row__field \{[^}]*border-radius: 0/);
   });
 
   test('closing a text editor with Escape puts focus back on that row, not another', async () => {

@@ -38,7 +38,19 @@ describe('RunStepTimeline stylesheet', () => {
       stylesheet,
       ".cinder-run-step-timeline__lane[data-cinder-outcome='won']",
     );
-    expect(won.get('box-shadow')).toContain('var(--cinder-status-success-border)');
+    expect(won.get('border-inline-start')).toContain('var(--cinder-status-success-border)');
+  });
+
+  test('a lane is a flat column with a divider, not a card inside the group', () => {
+    const lane = declarationsFor(stylesheet, '.cinder-run-step-timeline__lane');
+    expect(lane.get('border')).toBe('0');
+    expect(lane.get('border-inline-start')).toContain('var(--cinder-border-width)');
+    expect(lane.has('background')).toBe(false);
+  });
+
+  test('a pending step keeps its title at body text; only the marker is dim', async () => {
+    const text = await Bun.file(stylesheet).text();
+    expect(text).not.toMatch(/data-cinder-status='pending'\]\s*\.cinder-run-step-timeline__label/);
   });
 });
 
@@ -56,9 +68,12 @@ describe('RunStepTimeline round three', () => {
       stylesheet,
       ".cinder-run-step-timeline__details .cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger",
     );
-    // The extra width is exactly the start pull-out, so the trigger's end edge is the step's edge.
+    // The trigger is only as wide as its label and chevron, so the chevron sits beside the label,
+    // and it never reaches past the step's end edge by more than its start pull-out.
     expect(trigger.get('margin-inline')).toBe('calc(-1 * var(--cinder-space-2)) 0');
-    expect(trigger.get('inline-size')).toBe('calc(100% + var(--cinder-space-2))');
+    expect(trigger.get('inline-size')).toBe('fit-content');
+    expect(trigger.get('max-inline-size')).toBe('calc(100% + var(--cinder-space-2))');
+    expect(trigger.get('justify-content')).toBe('flex-start');
   });
 
   test('a detail trigger takes a hover surface, so label and chevron read as one row', () => {

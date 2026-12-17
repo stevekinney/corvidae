@@ -180,6 +180,14 @@
   {/if}
 {/snippet}
 
+{#snippet rawDisclosure()}
+  <Collapsible variant="flat" animated={false} trigger={rawLabel} class="cinder-schema-view__raw">
+    <div class="cinder-schema-view__document">
+      <JsonViewer value={schema} initialDepth={2} />
+    </div>
+  </Collapsible>
+{/snippet}
+
 {#snippet fields()}
   {#if rows.length > 0 && layout === 'rows'}
     {@render fieldRows()}
@@ -243,6 +251,11 @@
       {#if caption}
         <p class="cinder-schema-view__caption">{caption}</p>
       {/if}
+      {#if raw === 'collapsed'}
+        <!-- Inside the table's frame, as its footer row, so the toggle reads as part of the table
+             it governs and never as the heading of the next one. -->
+        {@render rawDisclosure()}
+      {/if}
     </div>
   {:else}
     <p class="cinder-schema-view__empty">{emptyLabel}</p>
@@ -278,17 +291,8 @@
     </div>
   {:else}
     {@render fields()}
-    {#if raw === 'collapsed'}
-      <Collapsible
-        variant="flat"
-        animated={false}
-        trigger={rawLabel}
-        class="cinder-schema-view__raw"
-      >
-        <div class="cinder-schema-view__document">
-          <JsonViewer value={schema} initialDepth={2} />
-        </div>
-      </Collapsible>
+    {#if raw === 'collapsed' && !(rows.length > 0 && layout !== 'rows')}
+      {@render rawDisclosure()}
     {/if}
   {/if}
 </section>

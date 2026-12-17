@@ -16,7 +16,7 @@
         description: 'Free text the agent reads before it answers.',
       },
       trackingCode: {
-        enum: ['QmVkS3Jvbm9zUHJpbWVWZXJ0ZXhDb250cm9sbGVyU2Vzc2lvblRva2VuQmFzZTY0…', 'other'],
+        enum: ['QmVkS3Jvbm9zUHJpbWVWZXJ0ZXhDb250cm9sbGVyU2Vzc2lvblRva2VuQmFzZTY0', 'other'],
         description: 'A carrier’s tracking code, kept exactly as given.',
       },
     },
