@@ -40,6 +40,7 @@
     disabled = false,
     class: className,
     label = 'Color picker',
+    labelVisible = true,
     onValueCommit,
     onValueChange,
   }: ColorPickerProps = $props();
@@ -62,6 +63,7 @@
     return formatHex({ r, g, b, a });
   }
 
+  const labelId = `${pickerId}-label`;
   const gradientId = `${pickerId}-gradient`;
   const hueId = `${pickerId}-hue`;
   const alphaId = `${pickerId}-alpha`;
@@ -626,10 +628,14 @@
   class={classNames('cinder-color-picker', className)}
   data-cinder-disabled={disabled ? '' : undefined}
   data-cinder-alpha={alpha ? '' : undefined}
-  aria-label={label}
+  aria-label={labelVisible ? undefined : label}
+  aria-labelledby={labelVisible ? labelId : undefined}
   role="group"
   id={pickerId}
 >
+  {#if labelVisible}
+    <span id={labelId} class="cinder-color-picker__label">{label}</span>
+  {/if}
   <ColorPickerControls
     {gradientId}
     {hueId}

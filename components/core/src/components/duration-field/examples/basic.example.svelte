@@ -16,7 +16,7 @@
   let renew = $state<number | null>(15_000);
 </script>
 
-<div style="display: grid; gap: 1rem; max-inline-size: 22rem;">
+<div style="display: grid; gap: var(--cinder-space-4); max-inline-size: 22rem;">
   <DurationField
     id={timeoutId}
     label="Timeout"

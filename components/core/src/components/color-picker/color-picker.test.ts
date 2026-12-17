@@ -28,6 +28,24 @@ function shownWords(button: HTMLButtonElement): string | undefined {
   return button.querySelector('[data-cinder-current]')?.textContent?.trim();
 }
 
+describe('ColorPicker caption', () => {
+  test('draws its label as a visible caption that names the group', () => {
+    const { container } = render(ColorPicker, { value: '#22c55e', label: 'Accent color' });
+    const group = q<HTMLElement>(container, '.cinder-color-picker');
+    const caption = q<HTMLElement>(container, '.cinder-color-picker__label');
+    expect(caption.textContent).toBe('Accent color');
+    expect(group.getAttribute('aria-labelledby')).toBe(caption.id);
+    expect(group.hasAttribute('aria-label')).toBe(false);
+  });
+
+  test('labelVisible false keeps the name but draws no caption', () => {
+    const { container } = render(ColorPicker, { value: '#22c55e', labelVisible: false });
+    const group = q<HTMLElement>(container, '.cinder-color-picker');
+    expect(container.querySelector('.cinder-color-picker__label')).toBeNull();
+    expect(group.getAttribute('aria-label')).toBe('Color picker');
+  });
+});
+
 describe('ColorPicker structure', () => {
   test('composes CopyButton through its public component entrypoint', async () => {
     const source = await Bun.file(
@@ -40,7 +58,7 @@ describe('ColorPicker structure', () => {
 
   test('renders a labelled group with gradient, hue slider, and preview', () => {
     const { container } = render(ColorPicker, { value: '#ff0000' });
-    expect(q(container, '[role="group"]').getAttribute('aria-label')).toBe('Color picker');
+    expect(q(container, '.cinder-color-picker__label').textContent).toBe('Color picker');
     expect(q(container, '[role="application"]')).toBeTruthy();
     const sliders = container.querySelectorAll('[role="slider"]');
     expect(sliders.length).toBe(1); // hue only when alpha=false
@@ -129,7 +147,7 @@ describe('ColorPicker structure', () => {
     expect(writeText).toHaveBeenCalledWith('hsl(0, 0%, 0.39%)');
   });
 
-  test('a copied row keeps its label and value on screen beside the check', async () => {
+  test('a copied row keeps its label on screen and says Copied where the value was', async () => {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: mock(async (_value: string) => {}) },
@@ -144,9 +162,9 @@ describe('ColorPicker structure', () => {
     await tick();
     expect(button.hasAttribute('data-cinder-copied')).toBe(true);
     expect(shownWords(button)).toContain('HSL');
-    // The readout is rounded; the copied payload (asserted above) keeps its precision.
-    expect(shownWords(button)).toContain('hsl(0, 0%, 0%)');
-    expect(shownWords(button)).not.toContain('Copied');
+    // The check alone also marks a selected preset, so the word says what happened.
+    expect(shownWords(button)).toContain('Copied');
+    expect(shownWords(button)).not.toContain('hsl(');
   });
 
   test('preserves enough alpha precision to round-trip 8-bit colors', async () => {

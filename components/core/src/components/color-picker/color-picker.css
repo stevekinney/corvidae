@@ -39,6 +39,14 @@
       0 0 0 2px var(--_cinder-color-picker-thumb-shadow-support);
   }
 
+  /* The picker's caption, drawn like a field label so a picker reads as a named control. */
+  .cinder-color-picker__label {
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-default);
+  }
+
   .cinder-color-picker[data-cinder-disabled] {
     color: var(--cinder-text-disabled);
     cursor: not-allowed;
@@ -113,6 +121,15 @@
     /* Half of the 12px the 24px grab area adds to the rail, above and below. */
     inset-block: calc(var(--cinder-space-1-5) * -1);
     inset-inline: 0;
+  }
+
+  /* A finger needs more than a mouse: under a coarse pointer the grab area grows to the touch
+     target minimum, still outside the layout and still centred on the rail. */
+  @media (pointer: coarse) {
+    .cinder-color-picker__hue::before,
+    .cinder-color-picker__alpha::before {
+      inset-block: calc((100% - var(--cinder-touch-target-min)) / 2);
+    }
   }
 
   .cinder-color-picker__hue {
@@ -206,6 +223,13 @@
     gap: var(--cinder-space-2);
   }
 
+  /* Under a coarse pointer every format row is a full touch target. */
+  @media (pointer: coarse) {
+    .cinder-color-picker__footer {
+      --_cinder-color-picker-row-height: var(--cinder-touch-target-min);
+    }
+  }
+
   .cinder-color-picker__preview {
     flex-shrink: 0;
     inline-size: var(--_cinder-color-picker-row-height);
@@ -258,9 +282,9 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--cinder-text-muted);
+    color: var(--cinder-text-default);
     font-family: var(--cinder-font-mono, monospace);
-    font-size: var(--cinder-text-xs, 0.75rem);
+    font-size: var(--cinder-text-sm);
     /* The row's own line height matches its words', so text enlarged to 200% grows the row
        instead of leaving the words standing above its top edge. */
     line-height: var(--cinder-leading-snug);
@@ -287,7 +311,7 @@
     min-inline-size: 0;
     padding-block: calc(
       (
-          var(--_cinder-color-picker-row-height) - var(--cinder-text-xs) *
+          var(--_cinder-color-picker-row-height) - var(--cinder-text-sm) *
             var(--cinder-leading-snug)
         ) /
         2
@@ -304,17 +328,21 @@
 
   .cinder-color-picker__format-label {
     font-weight: var(--cinder-font-medium);
+    color: var(--cinder-text-muted);
+  }
+
+  /* The word that replaces the value for a moment after a copy; the button's success colour
+     carries it, and the value returns when the confirmation ends. */
+  .cinder-color-picker__format-copied {
+    font-weight: var(--cinder-font-medium);
   }
 
   .cinder-color-picker__format-value {
     overflow-wrap: anywhere;
   }
 
-  .cinder-color-picker .cinder-color-picker__format:hover:not(:disabled),
-  .cinder-color-picker .cinder-color-picker__format:focus-visible {
-    color: var(--cinder-text-default);
-    text-decoration: underline;
-  }
+  /* No underline on hover or focus: a copy row is not a link, and the underline outlasted the
+     click while the pointer rested on the row. The copy icon and the focus ring say it acts. */
 
   .cinder-color-picker .cinder-color-picker__format:disabled {
     cursor: default;
@@ -323,8 +351,8 @@
 
   .cinder-color-picker__hex-value {
     font-family: var(--cinder-font-mono, monospace);
-    font-size: var(--cinder-text-xs, 0.75rem);
-    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-default);
     user-select: all;
     overflow-wrap: anywhere;
   }

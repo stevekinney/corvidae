@@ -294,10 +294,15 @@ describe('FileUpload button variant (row 33s)', () => {
 });
 
 describe('FileUpload compact upload row (layout cannot run here)', () => {
-  test('a wrapped text Cancel lines its words, not its padding, up with the file name', async () => {
+  test('the worded Cancel and the icon Remove are the same outlined button, and no drop zone dashes heavier', async () => {
     const css = await Bun.file(new URL('./file-upload.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-file-upload__upload-row \.cinder-file-upload__row-action:not\(\[data-cinder-icon-only\]\) \{[^}]*margin-inline-start: calc\(-1 \* var\(--cinder-button-padding-x-sm\)\)/,
+      /\.cinder-file-upload \.cinder-file-upload__row-action \{\s*border: var\(--cinder-border-width\) solid var\(--cinder-border\);/,
     );
+    expect(css).not.toContain('row-action[data-cinder-icon-only] {');
+    expect(css).toMatch(
+      /\.cinder-file-upload__dropzone \{[^}]*border: var\(--cinder-border-width\) dashed var\(--cinder-file-upload-border-color\)/,
+    );
+    expect(css).not.toContain('2px dashed');
   });
 });

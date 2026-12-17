@@ -263,6 +263,10 @@ describe('Stepper at its bound and disabled frame', () => {
     expect(css).toMatch(
       /\.cinder-input-group:has\(> \.cinder-number-input__input:disabled\) \{\s*border-style: dashed;/,
     );
+    // The dividers inside the frame are dashed with it, matching the unit select beside a duration.
+    expect(css).toMatch(
+      /\.cinder-input-group:has\(> \.cinder-number-input__input:disabled\) \.cinder-number-input__stepper \{\s*border-inline-start-style: dashed;/,
+    );
   });
 });
 

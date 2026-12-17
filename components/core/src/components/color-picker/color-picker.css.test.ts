@@ -201,18 +201,35 @@ describe('color field swatch trigger', () => {
 });
 
 describe('color picker text hierarchy', () => {
-  test('copy formats and the fallback hex value use the declared muted text token', () => {
+  test('readouts are 13px body text in the default colour, with only the format label muted', () => {
+    for (const selector of [
+      '.cinder-color-picker .cinder-color-picker__format',
+      '.cinder-color-picker__hex-value',
+    ]) {
+      expect(ruleDeclarationValue(colorPickerCss, selector, 'color')).toBe(
+        'var(--cinder-text-default)',
+      );
+      expect(ruleDeclarationValue(colorPickerCss, selector, 'font-size')).toBe(
+        'var(--cinder-text-sm)',
+      );
+    }
     expect(
-      ruleDeclarationValue(
-        colorPickerCss,
-        '.cinder-color-picker .cinder-color-picker__format',
-        'color',
-      ),
+      ruleDeclarationValue(colorPickerCss, '.cinder-color-picker__format-label', 'color'),
     ).toBe('var(--cinder-text-muted)');
-    expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker__hex-value', 'color')).toBe(
-      'var(--cinder-text-muted)',
-    );
     expect(colorPickerCss).not.toContain('--cinder-text-secondary');
+  });
+
+  test('a copy row never underlines itself like a link', () => {
+    expect(colorPickerCss).not.toContain('text-decoration: underline');
+  });
+
+  test('a coarse pointer gets 44px format rows and a 44px grab area on the rails', () => {
+    expect(colorPickerCss).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.cinder-color-picker__footer \{\s*--_cinder-color-picker-row-height: var\(--cinder-touch-target-min\);/,
+    );
+    expect(colorPickerCss).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.cinder-color-picker__hue::before,\s*\.cinder-color-picker__alpha::before \{\s*inset-block: calc\(\(100% - var\(--cinder-touch-target-min\)\) \/ 2\);/,
+    );
   });
 });
 

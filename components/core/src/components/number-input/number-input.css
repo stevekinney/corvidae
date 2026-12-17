@@ -104,6 +104,13 @@
     border-style: dashed;
   }
 
+  /* The steppers' dividers are part of that edge: in a disabled number they are dashed too, so the
+     number and the unit select beside it read as one disabled treatment, not a dashed frame with
+     solid rules inside it. */
+  .cinder-input-group:has(> .cinder-number-input__input:disabled) .cinder-number-input__stepper {
+    border-inline-start-style: dashed;
+  }
+
   .cinder-number-input[data-invalid] .cinder-number-input__stepper {
     border-inline-start-color: var(--cinder-control-border-invalid);
   }

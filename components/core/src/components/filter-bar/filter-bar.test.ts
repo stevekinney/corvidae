@@ -630,6 +630,29 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     );
   });
 
+  test('the narrow form names each applied filter on screen, removable, and only there', async () => {
+    const removed: string[] = [];
+    const { container, rerender } = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [AGENT],
+      appliedFilters: [{ key: 'agent', value: 'tool-runner', label: 'Agent' }],
+      onFilterRemove: (key: string) => removed.push(key),
+    });
+    const applied = container.querySelector('.cinder-filter-bar__applied')!;
+    expect(textOf(applied)).toContain('Agent:');
+    await fireEvent.click(applied.querySelector('.cinder-filter-bar__chip-remove')!);
+    expect(removed).toEqual(['agent']);
+    await rerender({ appliedFilters: [] });
+    expect(container.querySelector('.cinder-filter-bar__applied')).toBeNull();
+    await rerender({
+      layout: 'medium',
+      appliedFilters: [{ key: 'agent', value: 'x', label: 'Agent' }],
+    });
+    expect(container.querySelector('.cinder-filter-bar__applied')).toBeNull();
+  });
+
   test('in the narrow form that filter is a row in the Filter menu with its own Remove', async () => {
     const removed: string[] = [];
     const { container } = render(FilterBar, {

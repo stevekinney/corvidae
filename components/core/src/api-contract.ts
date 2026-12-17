@@ -400,7 +400,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       title: {
         optional: true,
         type_kind: 'TSStringKeyword',
-        default: L('Click to upload or drop files'),
+        default: L('Drop files here'),
       },
       description: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       draggingLabel: { optional: true, type_kind: 'TSStringKeyword', default: L('Drop to add') },

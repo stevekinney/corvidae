@@ -11,7 +11,9 @@
     display: grid;
     gap: var(--cinder-space-3);
     justify-items: center;
-    border: 2px dashed var(--cinder-file-upload-border-color);
+    /* One dash weight for every drop target: the full zone and the compact one both draw the
+       hairline, so they differ in size and padding only. */
+    border: var(--cinder-border-width) dashed var(--cinder-file-upload-border-color);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-file-upload-background);
     min-block-size: 12rem;
@@ -437,15 +439,10 @@
     inline-size: 8.75rem;
   }
 
-  /* The text Cancel button has no edge of its own, so its words, not its padding, line up with the
-     file name when a narrow row wraps it onto its own line. */
-  .cinder-file-upload__upload-row .cinder-file-upload__row-action:not([data-cinder-icon-only]) {
-    margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm));
-  }
-
-  /* A row's remove button is a quiet outlined square with a small glyph, not a control-weight
-     button, so a list of them does not shout. */
-  .cinder-file-upload .cinder-file-upload__row-action[data-cinder-icon-only] {
+  /* Every row action, the square Remove and the worded Cancel upload alike, is the same quiet
+     outlined button, so the two read as one kind of control and the Cancel never looks like a
+     stray label. */
+  .cinder-file-upload .cinder-file-upload__row-action {
     border: var(--cinder-border-width) solid var(--cinder-border);
   }
 
