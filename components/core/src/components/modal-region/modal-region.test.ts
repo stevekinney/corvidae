@@ -56,6 +56,15 @@ describe('ModalRegion', () => {
     expect(example).toContain('modal.confirm(');
   });
 
+  test('the delete-project example marks its confirmation destructive, and its trigger as danger', () => {
+    const example = readFileSync(
+      new URL('./examples/basic.example.svelte', import.meta.url),
+      'utf8',
+    );
+    expect(example).toContain('destructive: true');
+    expect(example).toContain('variant="soft-danger"');
+  });
+
   test('deduplicates only unsettled requests and keys exit instances uniquely', () => {
     const source = readFileSync(new URL('./modal-region.svelte', import.meta.url), 'utf8');
     expect(source).toContain('entry.id === id && !entry.settled');
