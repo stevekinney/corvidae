@@ -18,7 +18,11 @@ test('the trigger shows a hover and a pressed state, not only a focus ring', asy
   const css = await Bun.file(new URL('./disclosure-trigger.css', import.meta.url)).text();
 
   expect(css).toMatch(
-    /@media \(hover: hover\)\s*\{\s*\.cinder-disclosure-trigger:hover \.cinder-disclosure-trigger__label\s*\{[^}]*text-decoration:\s*underline/s,
+    /@media \(hover: hover\)\s*\{[\s\S]*?\.cinder-disclosure-trigger:hover \.cinder-disclosure-trigger__label\s*\{[^}]*text-decoration:\s*underline/s,
+  );
+  // The painted box takes a hover surface too (Loupe audit round four, 2026-12-17).
+  expect(css).toMatch(
+    /\.cinder-disclosure-trigger:hover\s*\{[^}]*background:\s*var\(--cinder-surface-hover\)/s,
   );
   expect(css).toMatch(
     /\.cinder-disclosure-trigger:hover \.cinder-disclosure-trigger__chevron\s*\{[^}]*color:\s*var\(--cinder-text-default\)/s,
