@@ -108,3 +108,28 @@ test('a cell scrolled into view stays clear of the end fade and an end-pinned co
   const grid = declarationsFor(css, '.cinder-data-grid[data-cinder-column-overflow]');
   expect(grid.get('scroll-padding-inline-end')).toContain('--_cinder-data-grid-end-pin-width');
 });
+
+test('a pin draws its divider hairline only when the columns overflow', () => {
+  const start = declarationsFor(css, ".cinder-data-grid__cell[data-cinder-pin='left']");
+  const end = declarationsFor(css, ".cinder-data-grid__cell[data-cinder-pin='right']");
+  expect(start.get('--_cinder-data-grid-pin-shadow')).not.toContain('var(--cinder-border)');
+  expect(end.get('--_cinder-data-grid-pin-shadow')).not.toContain('var(--cinder-border)');
+  expect(css).toMatch(
+    /\.cinder-data-grid\[data-cinder-column-overflow\] \{\s*--_cinder-data-grid-pin-edge-start:[^;]+;\s*--_cinder-data-grid-pin-edge-end:/,
+  );
+});
+
+test('a header label wraps so large text never clips it, and a clipped body cell carries its text as a title', () => {
+  expect(css).toMatch(/__header-cell \{[^}]*white-space: normal/);
+  expect(css).toMatch(/__header-content \{[^}]*white-space: normal/);
+  const { container } = render(OrderDataGrid, {
+    rows,
+    columns,
+    getRowId: (row: Order) => row.id,
+    'aria-label': 'Orders',
+  });
+  const cell = container.querySelector(
+    '.cinder-data-grid__cell[data-cinder-column-key="customer"]',
+  );
+  expect(cell?.getAttribute('title')).toBe('Grace Hopper');
+});

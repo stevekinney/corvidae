@@ -145,31 +145,48 @@
     color: var(--cinder-text-muted);
   }
 
-  /* Tone colours the rail marker only — non-text (WCAG 1.4.11), so the status
+  /* Every tone draws the same ink (`accent-contrast`) on a fill deep enough for it in light, so the
+   * markers match. Tone colours the rail marker only — non-text (WCAG 1.4.11), so the status
    * fill tokens are appropriate here; entry text stays on the text ramp and
    * the tone is never the only signal (see FeedEventTone docs). */
   .cinder-feed-event[data-cinder-tone='info'] .cinder-feed-event-rail,
   .cinder-feed-event[data-cinder-tone='info'] .cinder-feed-event-dot {
-    background: var(--cinder-status-info-solid);
-    color: var(--cinder-status-info-contrast);
+    background: color-mix(
+      in oklab,
+      var(--cinder-status-info-solid) 50%,
+      var(--cinder-text-default)
+    );
+    color: var(--cinder-accent-contrast);
   }
 
   .cinder-feed-event[data-cinder-tone='success'] .cinder-feed-event-rail,
   .cinder-feed-event[data-cinder-tone='success'] .cinder-feed-event-dot {
-    background: var(--cinder-status-success-solid);
-    color: var(--cinder-status-success-contrast);
+    background: color-mix(
+      in oklab,
+      var(--cinder-status-success-solid) 50%,
+      var(--cinder-text-default)
+    );
+    color: var(--cinder-accent-contrast);
   }
 
   .cinder-feed-event[data-cinder-tone='warning'] .cinder-feed-event-rail,
   .cinder-feed-event[data-cinder-tone='warning'] .cinder-feed-event-dot {
-    background: var(--cinder-status-warning-indicator);
-    color: var(--cinder-status-warning-contrast);
+    background: color-mix(
+      in oklab,
+      var(--cinder-status-warning-solid) 50%,
+      var(--cinder-text-default)
+    );
+    color: var(--cinder-accent-contrast);
   }
 
   .cinder-feed-event[data-cinder-tone='error'] .cinder-feed-event-rail,
   .cinder-feed-event[data-cinder-tone='error'] .cinder-feed-event-dot {
-    background: var(--cinder-status-danger-solid);
-    color: var(--cinder-status-danger-contrast);
+    background: color-mix(
+      in oklab,
+      var(--cinder-status-danger-solid) 50%,
+      var(--cinder-text-default)
+    );
+    color: var(--cinder-accent-contrast);
   }
 
   /* Each tone has its own marker shape as well as its colour, so a tone survives greyscale and
