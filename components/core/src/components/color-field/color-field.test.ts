@@ -1572,10 +1572,33 @@ describe('ColorField swatch CSS contract (layout cannot run here)', () => {
     expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\)/);
   });
 
-  test('a disabled field dims its swatch', () => {
+  test('a disabled field dims its swatch without greying it, and a read-only one keeps it undimmed', () => {
     expect(colorFieldCss).toMatch(
-      /__swatch-button:disabled \.cinder-color-field__swatch \{[^}]*filter: grayscale\(1\);\s*\}/,
+      /__swatch-button:disabled:not\(\[data-cinder-readonly\]\)\s+\.cinder-color-field__swatch \{[^}]*opacity: 0\.55;\s*\}/,
     );
+    expect(colorFieldCss).not.toContain('grayscale');
+  });
+
+  test('the popover picker keeps a definite 20rem width, since a shrink-to-fit popover measures a percentage as zero', () => {
+    expect(colorFieldCss).toMatch(
+      /\.cinder-color-field__picker\.cinder-color-picker \{[^}]*inline-size: 20rem;/,
+    );
+  });
+
+  test('a read-only swatch button is marked so the stylesheet can keep its colour', () => {
+    const readOnly = render(ColorField, { value: '#22c55e', readonly: true });
+    expect(
+      readOnly.container
+        .querySelector('.cinder-color-field__swatch-button')
+        ?.hasAttribute('data-cinder-readonly'),
+    ).toBe(true);
+    cleanup();
+    const disabled = render(ColorField, { value: '#ef4444', disabled: true });
+    expect(
+      disabled.container
+        .querySelector('.cinder-color-field__swatch-button')
+        ?.hasAttribute('data-cinder-readonly'),
+    ).toBe(false);
   });
 
   test('an enabled swatch button answers a hover on the button itself', () => {

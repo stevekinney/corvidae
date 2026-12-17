@@ -260,7 +260,7 @@ describe('DatePicker', () => {
     cleanup();
     const time = render(DatePicker, { id: 'dp', granularity: 'minute' });
     expect(time.container.querySelector('#dp-description')?.textContent).toBe(
-      'Format: YYYY-MM-DDTHH:mm',
+      'Format: YYYY-MM-DDTHH:mm, with a T between the date and the time',
     );
   });
 

@@ -19,6 +19,9 @@ describe('Checkbox disabled edge', () => {
       '.cinder-checkbox--indicator[data-cinder-disabled]:not([data-cinder-checked])',
     ]) {
       expect(declarationsFor(css, selector).get('border-style')).toBe('dashed');
+      expect(declarationsFor(css, selector).get('border-color')).toBe(
+        'var(--cinder-border-control)',
+      );
     }
   });
 });

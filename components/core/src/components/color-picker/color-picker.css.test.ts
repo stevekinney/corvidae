@@ -258,8 +258,10 @@ describe('color picker format rows', () => {
   });
 });
 
-test('the picker has a definite width so a shrink-to-fit popover does not wrap every readout', () => {
-  expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker', 'inline-size')).toBe('20rem');
+test('the picker follows its host up to 20rem, so a narrow grid or flex host never scrolls sideways', () => {
+  expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker', 'inline-size')).toBe(
+    'min(20rem, 100%)',
+  );
   expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker', 'max-inline-size')).toBe(
     '100%',
   );
@@ -292,4 +294,13 @@ test('the colour field swatch answers a pointer and a press', () => {
   expect(colorFieldCss).toContain(
     '.cinder-color-field__swatch-button:not(:disabled):active .cinder-color-field__swatch',
   );
+});
+
+test('a focused hue or alpha slider rings its thumb in the ring colour, not only the rail', () => {
+  const rule =
+    /\.cinder-color-picker__hue:focus-visible \.cinder-color-picker__hue-thumb,\s*\.cinder-color-picker__alpha:focus-visible \.cinder-color-picker__alpha-thumb \{([^}]*)\}/.exec(
+      colorPickerCss,
+    )?.[1];
+  expect(rule).toContain('var(--cinder-ring-color)');
+  expect(rule).toContain('var(--_cinder-color-picker-thumb-shadow)');
 });

@@ -587,6 +587,7 @@
         class="cinder-color-field__swatch-button"
         aria-label={swatchButtonLabel}
         disabled={disabled || readonly}
+        data-cinder-readonly={readonly && !disabled ? '' : undefined}
         onclick={() => (pickerOpen = !pickerOpen)}
       >
         <span
@@ -616,6 +617,7 @@
       {format}
       disabled={disabled || readonly}
       label="Choose a color"
+      class="cinder-color-field__picker"
       onValueCommit={handlePickerCommit}
     />
   </Popover>

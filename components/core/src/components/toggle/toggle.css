@@ -370,8 +370,9 @@
     );
   }
 
-  >>>>>>>origin/steve/fix-r4-feedback
-    .cinder-toggle[data-cinder-checked]:disabled:not([data-cinder-pending]),
+  /* On is the same fill stepped toward the disabled ink, so the two positions still differ by
+     colour as well as by where the thumb sits. */
+  .cinder-toggle[data-cinder-checked]:disabled:not([data-cinder-pending]),
   .cinder-toggle[data-cinder-checked][aria-disabled='true']:not([data-cinder-pending]) {
     background-color: color-mix(
       in oklch,
