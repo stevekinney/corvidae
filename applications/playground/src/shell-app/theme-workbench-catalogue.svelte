@@ -139,7 +139,7 @@
     workbench.setFilter('');
     workbench.selectGroup(START.group);
     workbench.selectToken(START.path);
-    workbench.openEditorSheet();
+    workbench.openEditorSheet({ takeFocus: true });
   }
 
   function choose(row: CatalogueRow): void {

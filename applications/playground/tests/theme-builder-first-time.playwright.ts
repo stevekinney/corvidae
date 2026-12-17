@@ -66,7 +66,7 @@ test.describe('a first visit', () => {
     // Controls, forms, feedback, data, navigation, writing and overlays, all at once.
     for (const id of [
       'button/variants',
-      'select/accent-tone',
+      'radio-group/basic',
       'callout/variants',
       'data-table/roster',
     ]) {
@@ -87,26 +87,26 @@ test.describe('a first visit', () => {
   test('fits every Everything example to a phone without scrolling it sideways', async ({
     page,
   }) => {
-    await page.setViewportSize(PHONE);
-    await page.goto('/theme-builder/preview');
-    const everything = page.getByTestId('everything');
-    await expect(everything.locator('[data-example="data-table/roster"]')).toBeVisible();
-    // Some controls (SegmentedControl, NavigationBar) keep room for a focus ring on each side and
-    // hand it back with a negative margin, so an example may be that much wider than its slot.
-    const wide = await everything.locator('[data-example]').evaluateAll((nodes) => {
-      const probe = document.createElement('div');
-      probe.style.width =
-        'calc(2 * (var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px)))';
-      document.body.append(probe);
-      const ringRoom = probe.getBoundingClientRect().width;
-      probe.remove();
-      return nodes
-        .filter((node) => node.scrollWidth > node.clientWidth + ringRoom + 1)
-        .map(
-          (node) => `${node.getAttribute('data-example')}: ${node.scrollWidth}/${node.clientWidth}`,
+    for (const width of [320, PHONE.width]) {
+      await page.setViewportSize({ width, height: PHONE.height });
+      await page.goto('/theme-builder/preview');
+      const everything = page.getByTestId('everything');
+      await expect(everything.locator('[data-example="data-table/roster"]')).toBeVisible();
+      // Cinder controls reach a focus ring's width past their box (Breadcrumbs,
+      // SegmentedControl); the example wrapper and the page keep that reach inside their padding,
+      // so neither an example nor the stage is wider than its own box.
+      const wide = await page
+        .locator('main.stage, [data-testid="everything"], [data-example]')
+        .evaluateAll((nodes) =>
+          nodes
+            .filter((node) => node.scrollWidth > node.clientWidth + 1)
+            .map(
+              (node) =>
+                `${node.getAttribute('data-example') ?? node.className}: ${node.scrollWidth}/${node.clientWidth}`,
+            ),
         );
-    });
-    expect(wide).toEqual([]);
+      expect(wide, `at ${width}px`).toEqual([]);
+    }
   });
 
   test('a brand color edit visibly changes Everything and says how many places changed', async ({
@@ -210,6 +210,11 @@ test('375px: the token list says where to start, and opens the editor on the bra
   await start.getByRole('button', { name: 'Edit the brand color' }).click();
   await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
   await expect(page.getByTestId('start-here')).toBeVisible();
+  // The button opened the sheet to edit, so the keyboard lands in it, not behind it.
+  const sheet = page.locator('.cinder-drawer').filter({ has: page.getByTestId('start-here') });
+  await expect
+    .poll(() => sheet.evaluate((element) => element.contains(document.activeElement)))
+    .toBe(true);
   await changeBrandColor(page, 'oklch(0.6 0.2 30)');
   await expect(start).toHaveCount(0);
 });

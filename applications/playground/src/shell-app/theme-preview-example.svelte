@@ -45,6 +45,11 @@
     gap: var(--cinder-space-2);
     min-width: 0;
     overflow-x: auto;
+    /* The scroll box would clip a focus ring at its edge: keep the ring's reach inside it and
+       hand it back with a matching negative margin, as Cinder's SegmentedControl does. */
+    --_example-ring-room: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));
+    padding: var(--_example-ring-room);
+    margin: calc(-1 * var(--_example-ring-room));
   }
   .example__title {
     margin: 0;

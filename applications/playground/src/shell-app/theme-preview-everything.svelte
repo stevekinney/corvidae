@@ -9,20 +9,15 @@
     header: ['navigation-bar/basic'],
     overview: ['banner/basic', 'statistic-group/cards-variant', 'tabs/with-count'],
     activity: ['line-chart/multi-series', 'data-table/roster', 'pagination/with-total'],
-    aside: [
-      'description-list/formatted-values',
-      'meter/segmented-thresholds',
-      'status-dot/statuses',
-      'avatar-group/basic',
-    ],
+    // The details list and the meter are composed below: the examples show a run's identifiers
+    // and dates, or bars with no visible label, which read as a demo beside a dashboard.
+    aside: ['status-dot/statuses', 'avatar-group/basic'],
     // Examples that print their own value back ("Selected: us") read as a demo, not a product,
-    // so the slider is composed below: every slider example prints its value.
+    // so the select and the slider are composed below.
     settings: [
       'form-section/account-settings',
-      'select/accent-tone',
       'radio-group/basic',
       'toggle/basic',
-      'tag-input/pre-populated',
       'form-actions/unsaved-changes',
     ],
     controls: [
@@ -42,7 +37,8 @@
     // Not text/variants: its three heading steps alone would put the page over UI-024's
     // budget of 11 size and weight pairs; the page header and statistics already set headings.
     // Not link/basic, a list of link styles: links show in the breadcrumbs and the navigation.
-    writing: ['kbd/basic', 'code-block/with-language'],
+    // Not kbd/basic, three samples that run together as one line: a sentence below uses Kbd.
+    writing: ['code-block/with-language'],
   } as const;
 </script>
 
@@ -54,7 +50,18 @@
    * overlay tokens around real Cinder content: a dialog, a menu and a tooltip. They are pictures
    * (`inert`), since a real overlay would close on the first click and take the page's focus.
    */
-  import { Breadcrumbs, Button, Input, Kbd, PageHeader, Slider } from '@lostgradient/cinder';
+  import {
+    Breadcrumbs,
+    Button,
+    DescriptionList,
+    Input,
+    Kbd,
+    Link,
+    Meter,
+    PageHeader,
+    Select,
+    Slider,
+  } from '@lostgradient/cinder';
 
   import Example from './theme-preview-example.svelte';
 
@@ -100,6 +107,19 @@
       {@render examples(EVERYTHING_EXAMPLES.activity)}
     </div>
     <div class="everything__aside">
+      <DescriptionList
+        items={[
+          { term: 'Plan', definition: 'Pro' },
+          { term: 'Region', definition: 'United States, east' },
+          { term: 'Renews', definition: 'January 4, 2027' },
+        ]}
+      />
+      <div class="usage">
+        <p class="usage__label" id="everything-storage">
+          Storage <span class="usage__value">38 of 50 GB</span>
+        </p>
+        <Meter value={38} max={50} high={45} ariaLabelledby="everything-storage" />
+      </div>
       {@render examples(EVERYTHING_EXAMPLES.aside)}
     </div>
   </div>
@@ -108,6 +128,16 @@
     <h2 id="everything-settings">Settings</h2>
     <div class="everything__grid">
       {@render examples(EVERYTHING_EXAMPLES.settings)}
+      <Select
+        id="everything-region"
+        label="Region"
+        value="us-east"
+        options={[
+          { value: 'us-east', label: 'United States, east' },
+          { value: 'eu-west', label: 'Europe, west' },
+          { value: 'ap-south', label: 'Asia Pacific, south' },
+        ]}
+      />
       <Slider label="Seats" value={12} min={1} max={50} />
     </div>
   </section>
@@ -154,16 +184,25 @@
   <section class="everything__section" aria-labelledby="everything-writing">
     <h2 id="everything-writing">Writing</h2>
     <div class="everything__grid">
+      <p class="everything__prose">
+        Press <Kbd>⌘</Kbd>
+        <Kbd>K</Kbd> to search every project. Drafts save as you type, and
+        <Link href="#everything-writing">the activity log</Link> keeps every change for 30 days.
+      </p>
       {@render examples(EVERYTHING_EXAMPLES.writing)}
     </div>
   </section>
 </div>
 
 <style>
+  /* Cinder controls reach a focus ring's width past their own box and hand it back with a
+     negative margin (Breadcrumbs, SegmentedControl, the example wrapper). The padding keeps that
+     reach inside the page instead of past the edge of the frame. */
   .everything {
     display: grid;
     gap: var(--cinder-space-6);
     min-width: 0;
+    padding: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));
     color: var(--cinder-text-default);
   }
   .everything__header,
@@ -199,6 +238,27 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-5);
     align-items: start;
+  }
+  .everything__prose {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-relaxed);
+  }
+  .usage {
+    display: grid;
+    gap: var(--cinder-space-2);
+  }
+  .usage__label {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--cinder-space-2);
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+  }
+  .usage__value {
+    font-weight: var(--cinder-font-normal);
+    color: var(--cinder-text-muted);
   }
   .everything__flow {
     display: flex;

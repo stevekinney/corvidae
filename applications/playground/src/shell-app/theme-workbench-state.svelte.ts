@@ -81,6 +81,11 @@ export class ThemeWorkbenchState {
    * strip above it stays in view, and folds to its title bar when the preview is brought forward.
    */
   editorSheetDetent = $state<'peek' | 'medium' | 'large'>('medium');
+  /**
+   * Whether the sheet takes keyboard focus as it opens: yes when a button opened it to edit
+   * (Edit the brand color), no when a token row did, so browsing the list carries on.
+   */
+  editorSheetTakesFocus = $state(false);
   /** Whether the phone layout shows the preview at full height instead of as a strip. */
   previewExpanded = $state(false);
   /** Whether the editor shows the palette generator (COR-263) in place of the selected token. */
@@ -228,7 +233,8 @@ export class ThemeWorkbenchState {
   }
 
   /** Open the phone's editor sheet at half height, under the preview strip. */
-  openEditorSheet(): void {
+  openEditorSheet({ takeFocus = false }: { takeFocus?: boolean } = {}): void {
+    this.editorSheetTakesFocus = takeFocus;
     this.editorSheetDetent = 'medium';
     this.editorSheetOpen = true;
   }

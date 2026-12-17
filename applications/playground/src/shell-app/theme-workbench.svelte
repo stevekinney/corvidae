@@ -109,6 +109,7 @@
       title={workbench.paletteOpen ? 'Create palette' : (selected?.name ?? 'Edit token')}
       placement="bottom"
       modal={false}
+      focusOnOpen={workbench.editorSheetTakesFocus}
     >
       <ThemeWorkbenchEditor {workbench} {editor} {controller} inSheet />
     </Drawer>
