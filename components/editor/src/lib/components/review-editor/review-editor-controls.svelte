@@ -206,6 +206,9 @@
 
     {#if diffStats && (diffStats.added > 0 || diffStats.removed > 0 || diffStats.modified > 0)}
       <div class="controls-diff-statistics">
+        <!-- Bare "+9 ~1" chips say nothing to a first-time reader; the word says what they count.
+             Each chip also names itself in a tooltip ("9 lines added"). In a narrow bar it goes. -->
+        <span class="controls-diff-statistics-label" aria-hidden="true">Changes</span>
         <DiffStatistics
           variant="compact"
           density="toolbar"
@@ -389,7 +392,14 @@
   .controls-diff-statistics {
     display: flex;
     align-items: center;
+    gap: var(--cinder-space-1-5);
     flex: 0 0 auto;
+  }
+
+  .controls-diff-statistics-label {
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+    white-space: nowrap;
   }
 
   .controls-diff-mode {
@@ -480,6 +490,10 @@
   }
 
   @container (max-width: 34rem) {
+    .controls-diff-statistics-label {
+      display: none;
+    }
+
     .controls-formatting {
       flex: 0 0 auto;
     }

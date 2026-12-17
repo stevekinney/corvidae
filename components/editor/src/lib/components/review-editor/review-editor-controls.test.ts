@@ -195,3 +195,21 @@ describe('ReviewEditorControls — live announcer', () => {
     expect(announcer?.textContent?.trim()).toBe('1 comment');
   });
 });
+
+describe('ReviewEditorControls — the change counts say what they count', () => {
+  test('draws the word "Changes" before the chips, hidden from assistive technology that reads the chips', () => {
+    const { container } = render(ReviewEditorControls, {
+      props: {
+        ...BASE_PROPS,
+        activeView: 'diff',
+        commentCount: 0,
+        sidebarOpen: false,
+        diffStats: { added: 9, removed: 0, modified: 1 },
+      },
+    });
+    const label = container.querySelector('.controls-diff-statistics-label');
+    expect(label?.textContent).toBe('Changes');
+    expect(label?.getAttribute('aria-hidden')).toBe('true');
+    expect(label?.nextElementSibling?.getAttribute('aria-label')).toBe('10 lines changed');
+  });
+});
