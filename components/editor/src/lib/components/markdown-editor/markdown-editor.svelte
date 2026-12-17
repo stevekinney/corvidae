@@ -811,20 +811,24 @@
             </div>
           {/if}
 
-          <EditorToolbar
-            id={`${id}-toolbar`}
-            editorId={id}
-            editorContext={toolbarContext.editorContext}
-            activeMarks={toolbarContext.activeMarks}
-            activeBlockType={toolbarContext.activeBlockType}
-            canUndo={toolbarContext.canUndo}
-            canRedo={toolbarContext.canRedo}
-            linkPopoverOpen={toolbarContext.linkPopoverOpen}
-            disabled={!toolbarContext.editorContext}
-            onLinkClick={toolbarContext.onLinkClick}
-            onUndo={toolbarContext.onUndo}
-            onRedo={toolbarContext.onRedo}
-          />
+          <!-- Formatting acts on the rich surface only: in Raw and Preview the row would be a full
+               width of dead, dimmed buttons, so only the mode switch is drawn there. -->
+          {#if currentMode === 'wysiwyg'}
+            <EditorToolbar
+              id={`${id}-toolbar`}
+              editorId={id}
+              editorContext={toolbarContext.editorContext}
+              activeMarks={toolbarContext.activeMarks}
+              activeBlockType={toolbarContext.activeBlockType}
+              canUndo={toolbarContext.canUndo}
+              canRedo={toolbarContext.canRedo}
+              linkPopoverOpen={toolbarContext.linkPopoverOpen}
+              disabled={!toolbarContext.editorContext}
+              onLinkClick={toolbarContext.onLinkClick}
+              onUndo={toolbarContext.onUndo}
+              onRedo={toolbarContext.onRedo}
+            />
+          {/if}
 
           {#if toolbarActions}
             <div class="toolbar-actions">

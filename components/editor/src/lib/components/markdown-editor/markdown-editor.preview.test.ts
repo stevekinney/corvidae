@@ -506,6 +506,18 @@ describe('MarkdownEditor mode control and toolbar context', () => {
     }
   });
 
+  test('Raw mode draws the mode switch without a row of dead formatting buttons', () => {
+    const editor = mountEditor({ toolbarEnabled: true, modeToggleVisible: true, mode: 'source' });
+    try {
+      expect(toggles(editor)).toHaveLength(1);
+      expect(editor.target.querySelector('.editor-toolbar')).toBeNull();
+      editor.set({ mode: 'wysiwyg' });
+      expect(editor.target.querySelector('.editor-toolbar')).not.toBeNull();
+    } finally {
+      editor.teardown();
+    }
+  });
+
   test('readonly keeps exactly one control, outside the formatting toolbar', () => {
     const editor = mountEditor({ toolbarEnabled: true, modeToggleVisible: true, readonly: true });
     try {
