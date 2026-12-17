@@ -10,7 +10,7 @@
     overflow: hidden;
     /* The tile is white in both themes, so on a white page it needs an edge of its own to read as a
        tile and not as a gap. The hairline sits outside the box, so it takes none of the quiet zone. */
-    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);
+    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);
   }
 
   .cinder-qr-code svg {
