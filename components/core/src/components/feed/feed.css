@@ -116,7 +116,7 @@
     padding: var(--cinder-space-1) var(--cinder-space-3);
     background: var(--cinder-surface-inset);
     color: var(--cinder-status-warning-text);
-    font-size: var(--cinder-text-xs);
+    font-size: var(--cinder-text-sm);
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     flex-shrink: 0;
   }

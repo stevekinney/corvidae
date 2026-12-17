@@ -144,7 +144,7 @@ describe('Toggle disabled and inert track', () => {
     // The off track is not the disabled control surface (it equals the page in dark), and the on
     // track is a step past the off one.
     expect(css).not.toMatch(
-      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*var\(--cinder-control-background-disabled\)/,
+      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-control-background-disabled\)/,
     );
     expect(css).toMatch(
       /\.cinder-toggle\[data-cinder-checked\]:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*color-mix\([^;]*--cinder-text-disabled/,

@@ -377,3 +377,12 @@ describe('Feed log arm', () => {
     expect(viewport.scrollTop).toBe(400);
   });
 });
+
+describe('Feed truncation notice size', () => {
+  test('the notice is body size, never a 12px warning line on a grey band', async () => {
+    const css = await Bun.file(new URL('./feed.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-feed-log__truncation-notice \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('font-size: var(--cinder-text-sm)');
+    expect(rule).toContain('color: var(--cinder-status-warning-text)');
+  });
+});

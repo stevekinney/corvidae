@@ -300,3 +300,16 @@ describe('Alert dismiss target', () => {
     expect(declarations.get('margin-block')).toBe('calc(-1 * var(--cinder-space-0-5))');
   });
 });
+
+describe('Alert icon alignment', () => {
+  test('the icon is centred on the first line from the line height, not a fixed nudge', () => {
+    let margin = '';
+    root.walkRules('.cinder-alert__icon', (rule) => {
+      rule.walkDecls('margin-block-start', (declaration) => {
+        margin = declaration.value;
+      });
+    });
+    expect(margin).toContain('var(--cinder-text-sm) * var(--cinder-leading-normal)');
+    expect(margin).not.toBe('1px');
+  });
+});
