@@ -314,6 +314,25 @@ describe('watchThemeAttribute', () => {
     section.remove();
   });
 
+  test('reports a color-scheme set through the root style or the body class', async () => {
+    let changes = 0;
+    const stop = watchThemeAttribute(() => {
+      changes += 1;
+    });
+    document.documentElement.setAttribute('style', 'color-scheme: dark');
+    // load-proof: happy-dom delivers MutationObserver records through the microtask queue, so draining it is the whole wait
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(changes).toBeGreaterThan(0);
+    const seen = changes;
+    document.body.classList.add('dark');
+    // load-proof: happy-dom delivers MutationObserver records through the microtask queue, so draining it is the whole wait
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(changes).toBeGreaterThan(seen);
+    stop();
+    document.documentElement.removeAttribute('style');
+    document.body.classList.remove('dark');
+  });
+
   test('ignores unrelated attributes', async () => {
     let changes = 0;
     const stop = watchThemeAttribute(() => {

@@ -43,10 +43,10 @@ describe('the terminal stylesheet', () => {
 });
 
 describe('the terminal toolbar and screen (round three)', () => {
-  test('the destructive tools wrap as one unit at the inline end', () => {
+  test('the destructive tools wrap as one unit and start at the inline start like the other tools', () => {
     const rule = declarations('.cinder-terminal__inspection-destructive');
     expect(rule).toContain('flex-wrap: wrap');
-    expect(rule).toContain('margin-inline-start: auto');
+    expect(rule).not.toContain('margin-inline-start');
   });
 
   test('the screen is set off from the frame by a hairline above and below', () => {

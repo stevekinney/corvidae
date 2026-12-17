@@ -96,14 +96,32 @@ export function watchWindowResize(onChange: () => void): Unwatch {
   return () => window.removeEventListener('resize', onChange);
 }
 
-/** Calls `onChange` when a `data-theme` attribute changes anywhere in the document. */
+/**
+ * Calls `onChange` when a `data-theme` attribute changes anywhere in the document, or when the
+ * root or body changes its `class` or `style`, which is how a page sets `color-scheme` without a
+ * `data-theme`. Missing that second case left the engine painting the previous theme's colors, a
+ * blank screen in light.
+ */
 export function watchThemeAttribute(onChange: () => void): Unwatch {
   if (typeof MutationObserver !== 'function' || typeof document === 'undefined') return () => {};
-  const observer = new MutationObserver(() => onChange());
-  observer.observe(document.documentElement, {
+  const themeObserver = new MutationObserver(() => onChange());
+  themeObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['data-theme'],
     subtree: true,
   });
-  return () => observer.disconnect();
+  // A second observer: observing one target twice with one observer replaces the first options.
+  const schemeObserver = new MutationObserver(() => onChange());
+  const schemeAttributes = ['class', 'style'];
+  schemeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: schemeAttributes,
+  });
+  if (document.body) {
+    schemeObserver.observe(document.body, { attributes: true, attributeFilter: schemeAttributes });
+  }
+  return () => {
+    themeObserver.disconnect();
+    schemeObserver.disconnect();
+  };
 }
