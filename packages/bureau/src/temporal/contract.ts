@@ -9,9 +9,16 @@ import type {
   SessionInputReceipt,
   StepResult,
 } from '@lostgradient/operative';
-import type { JSONValue, ToolAuthority, ToolExecutionResult } from 'armorer';
+import type {
+  ApprovalBindingPayload,
+  JSONValue,
+  SignedPendingToolApproval,
+  ToolAuthority,
+  ToolExecutionResult,
+} from 'armorer';
 import type { ConversationHistory } from 'conversationalist';
 
+import { canonicalJson } from '../canonical-json';
 import type { GoalState } from '../goal-state';
 
 export const sessionWorkflowName = 'bureauAgentSession';
@@ -48,6 +55,12 @@ export const sessionInputUpdate = 'bureau/session/input';
 export const sessionInputSupersedeUpdate = 'bureau/session/input/supersede';
 export const sessionInputReceiptQuery = 'bureau/session/input/receipt';
 export const sessionReviewUpdate = 'bureau/session/review';
+/**
+ * A decision on a tool call held for approval (COR-3182). A Workflow from before tool approvals
+ * registers no handler for it, so such a Run refuses the Update instead of reading a `reject` as
+ * an approval of the review before its first step.
+ */
+export const sessionApprovalUpdate = 'bureau/session/approval';
 export const sessionReviewReceiptQuery = 'bureau/session/review/receipt';
 export const sessionStateQuery = 'bureau/session/state';
 export const sessionMemoKey = 'bureauAgentSession';
@@ -135,7 +148,17 @@ export interface ReviewCommand {
   readonly id: string;
   readonly reviewId: string;
   readonly revision: number;
-  readonly decision: 'approve' | 'deny';
+  /** `reject` is a `deny` with a required reason; only a tool approval takes it (COR-3182). */
+  readonly decision: 'approve' | 'deny' | 'reject';
+  /** The note a tool approval's decision leaves, which a refused call's error result carries. */
+  readonly reason?: string;
+  /**
+   * The arguments the decider saw (COR-3182): a tool approval's decision that names other
+   * arguments than the held call's is refused, so a decision binds to its call and arguments.
+   */
+  readonly arguments?: JSONValue;
+  /** Who decided a tool approval, which the driver sets from the caller it checked. */
+  readonly principal?: string;
 }
 
 export type ReviewOutcome =
@@ -145,7 +168,63 @@ export type ReviewOutcome =
 export interface ReviewWait {
   readonly reviewId: string;
   readonly revision: number;
+  /** A tool approval's call (COR-3182); absent for the review before the first step. */
+  readonly callId?: string;
+  readonly toolName?: string;
+  readonly arguments?: JSONValue;
 }
+
+/** The review ID of the tool approval that holds `callId` in a Run (COR-3182). */
+export function approvalReviewId(executionId: string, callId: string): string {
+  return `${executionId}/approval/${callId}`;
+}
+
+/** Whether a review ID names a tool approval of the Run `executionId` (COR-3182). */
+export function isApprovalReviewId(executionId: string, reviewId: string): boolean {
+  return reviewId.startsWith(`${executionId}/approval/`);
+}
+
+/**
+ * A tool call held for approval as a Run keeps it (COR-3182): the step's signed pending approval,
+ * with its token and binding, as the step committed it.
+ */
+export type HeldApproval = SignedPendingToolApproval & {
+  readonly approvalBinding: ApprovalBindingPayload;
+};
+
+/** How the owner decided a held call, as the settling Activity is told (COR-3182). */
+interface ApprovalDecision {
+  readonly decision: ReviewCommand['decision'];
+  readonly decidedBy: string;
+  readonly decidedAt: string;
+  readonly reason?: string;
+}
+
+/** What settling a decided tool approval asks a Worker to do (COR-3182). */
+export interface ApprovalSettlementRequest extends StepRequest {
+  /** The step's committed conversation, whose waiting row the outcome replaces. */
+  readonly seed: { readonly conversation: ConversationHistory };
+  /** The call ID of the waiting row, which can differ from the one the approval was signed with. */
+  readonly callId: string;
+  readonly approval: HeldApproval;
+  readonly decision: ApprovalDecision;
+}
+
+/**
+ * What settling a tool approval did (COR-3182): the outcome replaced the waiting row
+ * (`settled`); the resumed call asked for approval again, so the review stays open with the new
+ * approval (`asked-again`); or the call was refused before it ran, so it stays open as it was
+ * (`refused`).
+ */
+export type ApprovalSettlement =
+  | {
+      readonly status: 'settled';
+      readonly conversation: ConversationHistory;
+      /** A taint a guardrail's scan of the approved call's result raised. */
+      readonly taint?: PersistedSessionTaint;
+    }
+  | { readonly status: 'asked-again'; readonly approval: HeldApproval }
+  | { readonly status: 'refused'; readonly message: string };
 
 export interface GoalAttempt {
   readonly goalId: string;
@@ -171,6 +250,8 @@ export interface SessionState {
   readonly review: ReviewWait | undefined;
   readonly result: StoredRunResult | undefined;
   readonly verdict: GoalAttemptVerdict | undefined;
+  /** The tool calls the Run holds for an owner decision (COR-3182), oldest first. */
+  readonly approvals?: readonly ReviewWait[];
 }
 
 export interface StepRequest {
@@ -275,6 +356,20 @@ export interface SessionActivities {
    * step's tools under the default grant or remembering it under the Run's own Workflow ID.
    */
   bureauContextAgentStep(request: StepRequest): Promise<StepOutcome>;
+  /**
+   * A step of a Run that holds a tool call for its owner's approval (COR-3182), with or without a
+   * context, retried as `bureauRetryingAgentStep` is. A call that asks for approval ends the step
+   * with the signed pending approval in its result, which the Workflow holds as a wait. It is its
+   * own Activity type, so a Worker from before tool approvals never runs one: such a Worker would
+   * neither sign the approval for another process nor keep a retry from asking twice.
+   */
+  bureauApprovalAgentStep(request: StepRequest): Promise<StepOutcome>;
+  /**
+   * Settles a decided tool approval (COR-3182): runs the approved call through `resumeApproval`,
+   * or revokes a refused one, and writes the outcome over the call's waiting row. The approval's
+   * binding is the fence: it is consumed once, so a later attempt never runs the call again.
+   */
+  bureauSettleToolApproval(request: ApprovalSettlementRequest): Promise<ApprovalSettlement>;
   bureauValidateGoalAttempt(request: GoalValidationRequest): Promise<GoalAttemptVerdict>;
   /**
    * The goal controller's next move (COR-3186): commits what happened to the goal's record and,
@@ -419,10 +514,13 @@ export function replayInput(prior: InputObservation, command: InputCommand): Inp
       };
 }
 
+/** A repeated decision ID replays its receipt when it asks the same; otherwise it conflicts. */
 export function replayReview(prior: ReviewCommand, command: ReviewCommand): ReviewOutcome {
   return prior.reviewId === command.reviewId &&
     prior.revision === command.revision &&
-    prior.decision === command.decision
+    prior.decision === command.decision &&
+    prior.reason === command.reason &&
+    canonicalJson(prior.arguments) === canonicalJson(command.arguments)
     ? { status: 'replayed', decision: prior.decision }
     : { status: 'conflict' };
 }

@@ -132,7 +132,7 @@ try {
         goal: 'supported',
         memory: 'supported',
         guardrails: 'supported',
-        toolApproval: 'unsupported',
+        toolApproval: 'supported',
         expiringWait: 'unsupported',
         recurringSchedule: 'unsupported',
         childAgents: 'unsupported',

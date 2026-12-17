@@ -21,8 +21,14 @@ import {
 
 import type { ConversationHistory } from 'conversationalist';
 
+import { canonicalJson } from '../canonical-json';
 import type { GoalState } from '../goal-state';
 import {
+  type ApprovalSettlement,
+  approvalReviewId,
+  type HeldApproval,
+  sessionApprovalUpdate,
+  type StepRequest,
   type GoalAttemptOutcome,
   type GoalCancelCommand,
   type GoalAdvance,
@@ -113,6 +119,131 @@ const validatorTimeoutPatch = 'bureau-goal-validator-timeout-v1';
 const supersedeInput = defineUpdate<InputUpdateOutcome, [InputCommand]>(
   sessionInputSupersedeUpdate,
 );
+/**
+ * COR-3182: a Run started after this change holds a tool call that asks for approval as a wait
+ * between steps, and settles the owner's decision before its next step. Its steps run as
+ * `bureauApprovalAgentStep` and each decision as `bureauSettleToolApproval`, Activity types a
+ * Worker from before this change does not register, and it takes decisions through an Update of
+ * their own. A Run recorded before it runs its steps as it did.
+ */
+const toolApprovalPatch = 'bureau-tool-approval-v1';
+const { bureauApprovalAgentStep, bureauSettleToolApproval } = proxyActivities<SessionActivities>({
+  ...activityOptions,
+  scheduleToCloseTimeout: RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
+  retry: { maximumAttempts: 3 },
+});
+const approvalDecision = defineUpdate<ReviewOutcome, [ReviewCommand]>(sessionApprovalUpdate);
+
+/** A tool call a Run holds for its owner's decision, and the decision once one is admitted. */
+interface HeldCall {
+  /** The waiting row's call ID. */
+  readonly callId: string;
+  approval: HeldApproval;
+  wait: ReviewWait;
+  decision?: (ReviewCommand & { readonly decidedAt: string }) | undefined;
+}
+
+/**
+ * The tool calls a Run holds for approval (COR-3182): each is its own review, decided through
+ * {@link sessionApprovalUpdate}, and the step that asked is followed by no other until every call
+ * it held is settled. A decision binds to the review's revision and the call's arguments; one that
+ * names others is refused and leaves the call held. A repeated decision ID replays its receipt,
+ * and a later decision under another ID meets the first: the same decision reads as closed,
+ * another as a conflict, as a resolved review answers on Weft.
+ */
+function createApprovalHold(reviews: Map<string, ReviewCommand>) {
+  const held: HeldCall[] = [];
+  const decided = new Map<string, ReviewCommand>();
+  const decide = (command: ReviewCommand): ReviewOutcome => {
+    const prior = reviews.get(command.id);
+    if (prior !== undefined) return replayReview(prior, command);
+    const open = held.find((entry) => entry.wait.reviewId === command.reviewId);
+    const earlier = open?.decision ?? decided.get(command.reviewId);
+    if (earlier !== undefined) {
+      return { status: earlier.decision === command.decision ? 'closed' : 'conflict' };
+    }
+    if (open === undefined) return { status: held.length === 0 ? 'closed' : 'review-mismatch' };
+    if (
+      command.revision !== open.wait.revision ||
+      (command.arguments !== undefined &&
+        canonicalJson(command.arguments) !== canonicalJson(open.approval.arguments)) ||
+      (command.decision === 'reject' && (command.reason ?? '').trim() === '')
+    ) {
+      return { status: 'review-mismatch' };
+    }
+    open.decision = { ...command, decidedAt: new Date().toISOString() };
+    reviews.set(command.id, command);
+    return { status: 'admitted', decision: command.decision };
+  };
+  return {
+    decide,
+    /** The calls still waiting for a decision, oldest first. */
+    waits: () => held.filter((entry) => entry.decision === undefined).map(({ wait }) => wait),
+    clear: () => {
+      held.length = 0;
+    },
+    /**
+     * Holds each call `step` asked approval for, and settles every one: an approval runs the call
+     * once and its result replaces the waiting row, and a deny or reject writes an error result
+     * carrying the reason. A call asked for approval again, or refused before it ran, stays held
+     * under the review's next revision.
+     */
+    async settle(
+      step: StoredRunResult['steps'][number] | undefined,
+      settle: (
+        entry: HeldCall & { decision: NonNullable<HeldCall['decision']> },
+      ) => Promise<ApprovalSettlement>,
+      executionId: string,
+    ): Promise<void> {
+      for (const asked of step?.results ?? []) {
+        const approval = asked.pendingApproval;
+        if (
+          asked.outcome !== 'action_required' ||
+          approval?.approvalToken === undefined ||
+          approval.approvalBinding === undefined
+        ) {
+          continue;
+        }
+        held.push({
+          callId: asked.callId,
+          approval: approval as HeldApproval,
+          wait: {
+            reviewId: approvalReviewId(executionId, asked.callId),
+            revision: 1,
+            callId: asked.callId,
+            toolName: approval.toolName,
+            arguments: approval.arguments,
+          },
+        });
+      }
+      while (held.length > 0) {
+        await condition(() => held.some((entry) => entry.decision !== undefined));
+        for (const entry of held.filter((candidate) => candidate.decision !== undefined)) {
+          const decision = entry.decision;
+          if (decision === undefined) continue;
+          const settlement = await settle({ ...entry, decision });
+          if (settlement.status === 'settled') {
+            held.splice(held.indexOf(entry), 1);
+            decided.set(entry.wait.reviewId, decision);
+            continue;
+          }
+          // A call asked again is the review's next revision, as Weft's re-gate is its next round;
+          // one refused before it ran stays at its revision, as Weft keeps the round.
+          if (settlement.status === 'asked-again') {
+            entry.approval = settlement.approval;
+            entry.wait = {
+              ...entry.wait,
+              revision: entry.wait.revision + 1,
+              toolName: entry.approval.toolName,
+              arguments: entry.approval.arguments,
+            };
+          }
+          entry.decision = undefined;
+        }
+      }
+    },
+  };
+}
 
 const goalState = defineQuery<GoalState>(goalStateQuery);
 const goalCancel = defineUpdate<GoalCancelResult, [GoalCancelCommand]>(goalCancelUpdate);
@@ -396,12 +527,16 @@ async function runSession(
   const carriesTaint = patched(sessionTaintPatch);
   let taint: PersistedSessionTaint | undefined;
   const retries = patched(stepRetryPatch);
-  const agentStep = contextual
-    ? bureauContextAgentStep
-    : retries
-      ? bureauRetryingAgentStep
-      : bureauAgentStep;
   const supersedes = patched(inputSupersedePatch);
+  const holdsApprovals = patched(toolApprovalPatch);
+  const agentStep = holdsApprovals
+    ? bureauApprovalAgentStep
+    : contextual
+      ? bureauContextAgentStep
+      : retries
+        ? bureauRetryingAgentStep
+        : bureauAgentStep;
+  const approvals = createApprovalHold(reviews);
 
   const admit = (command: InputCommand): InputUpdateOutcome => {
     const prior = admissions.get(command.id);
@@ -422,7 +557,13 @@ async function runSession(
     admissions.set(command.id, { command, receipt: accepted });
     return { outcome: 'admitted', receipt: accepted };
   };
-  setHandler(state, () => ({ review: openReview, result, verdict }));
+  setHandler(state, () => ({
+    review: openReview,
+    result,
+    verdict,
+    ...(holdsApprovals ? { approvals: approvals.waits() } : {}),
+  }));
+  if (holdsApprovals) setHandler(approvalDecision, approvals.decide);
   setHandler(receipt, (id) => admissions.get(id));
   setHandler(reviewReceipt, (id) => reviews.get(id));
   setHandler(input, admit);
@@ -472,20 +613,24 @@ async function runSession(
         settleReceipt(admission, 'expired');
         return false;
       });
-      const outcome = await agentStep({
+      const stepRequest = (seed: StepRequest['seed']): StepRequest => ({
         scope: identity.scope,
         principal: identity.principal,
         agentName: start.agentName,
         revision: definition.revision,
         executionId,
         step,
-        seed: result === undefined ? start.input : { conversation: result.conversation },
-        pending: eligible.map(({ command }) => command.payload),
+        seed,
+        pending: [],
         ...(carriesTaint && taint !== undefined ? { taint } : {}),
         ...(contextual ? { sessionId } : {}),
         ...(contextual && start.requestContext !== undefined
           ? { requestContext: start.requestContext }
           : {}),
+      });
+      const outcome = await agentStep({
+        ...stepRequest(result === undefined ? start.input : { conversation: result.conversation }),
+        pending: eligible.map(({ command }) => command.payload),
       });
       // The first taint holds, as Weft's compare-and-swap keeps the first one a session stores.
       if (carriesTaint) taint ??= outcome.taint;
@@ -499,6 +644,32 @@ async function runSession(
       };
       result = appendStep(result, committed);
       if (finished || result.error !== undefined) break;
+      if (holdsApprovals) {
+        // A decision takes no step of `maximumSteps`, as Weft's `resumeApproval` starts no run.
+        await approvals.settle(
+          committed.steps.at(-1),
+          async ({ callId, approval, decision: decided }) => {
+            const settlement = await bureauSettleToolApproval({
+              ...stepRequest({ conversation: (result ?? committed).conversation }),
+              seed: { conversation: (result ?? committed).conversation },
+              callId,
+              approval,
+              decision: {
+                decision: decided.decision,
+                decidedBy: decided.principal ?? identity.principal,
+                decidedAt: decided.decidedAt,
+                ...(decided.reason === undefined ? {} : { reason: decided.reason }),
+              },
+            });
+            if (settlement.status === 'settled') {
+              result = { ...(result ?? committed), conversation: settlement.conversation };
+              if (carriesTaint) taint ??= settlement.taint;
+            }
+            return settlement;
+          },
+          executionId,
+        );
+      }
       if (atLimit) result = { ...result, finishReason: 'maximum-steps' };
     }
     accepting = false;
@@ -537,6 +708,7 @@ async function runSession(
   } finally {
     accepting = false;
     openReview = undefined;
+    approvals.clear();
     for (const admission of admissions.values()) {
       if (pendingAdmission(admission)) settleReceipt(admission, pendingState);
     }

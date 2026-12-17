@@ -17,7 +17,7 @@ import {
   WorkflowExecutionAlreadyStartedError,
   WorkflowNotFoundError,
 } from '@temporalio/client';
-import type { ToolRequestContext } from 'armorer';
+import type { JSONValue, ToolRequestContext } from 'armorer';
 import { Conversation, isConversationHistory, type ConversationHistory } from 'conversationalist';
 import { z } from 'zod';
 
@@ -61,6 +61,8 @@ import {
   sessionIdOf,
   sessionReviewUpdate,
   sessionReviewReceiptQuery,
+  isApprovalReviewId,
+  sessionApprovalUpdate,
   replayInput,
   replayReview,
   sessionStateQuery,
@@ -193,6 +195,47 @@ function initialInput(value: AgentExecutionStart['input']): SessionSeed {
   return snapshotPayload(parseSessionInputPayload(value));
 }
 
+/**
+ * A review decision as the caller sent it, checked before anything reads the Run: an exact review
+ * and revision, and Weft's rule that a reject carries a reason (COR-3182).
+ */
+function reviewCommandOf(request: ReviewCommand): ReviewCommand {
+  const command = { ...request };
+  if (
+    typeof command.id !== 'string' ||
+    command.id.trim().length === 0 ||
+    typeof command.reviewId !== 'string' ||
+    !Number.isSafeInteger(command.revision) ||
+    (command.decision !== 'approve' && command.decision !== 'deny' && command.decision !== 'reject')
+  ) {
+    toBadRequest('The review decision must identify an exact review and revision');
+  }
+  if (command.reason !== undefined && typeof command.reason !== 'string') {
+    toBadRequest('A review decision’s reason must be a string');
+  }
+  if (command.decision === 'reject' && (command.reason ?? '').trim() === '') {
+    toBadRequest('reject requires a reason');
+  }
+  // The decider's principal is the caller the driver checked, never one the request names.
+  const { principal: _named, ...decision } = command;
+  if (!Object.hasOwn(command, 'arguments') || command.arguments === undefined) {
+    const { arguments: _none, ...named } = decision;
+    return named;
+  }
+  let shown: JSONValue;
+  try {
+    shown = JSON.parse(JSON.stringify(command.arguments)) as JSONValue;
+  } catch {
+    toBadRequest('A review decision’s arguments must be JSON');
+  }
+  return { ...decision, arguments: shown };
+}
+
+/** Whether a decision carries what only a tool approval's decision takes. */
+function hasApprovalFields(command: ReviewCommand): boolean {
+  return command.reason !== undefined || Object.hasOwn(command, 'arguments');
+}
+
 function runResult(
   stored: StoredRunResult | undefined,
   reason: 'aborted' | 'error' | 'elicitation-denied',
@@ -251,7 +294,7 @@ export function createTemporalBureauExecution({
       schedule: 'supported',
       memory: 'supported',
       guardrails: 'supported',
-      toolApproval: 'unsupported',
+      toolApproval: 'supported',
       expiringWait: 'unsupported',
       recurringSchedule: 'unsupported',
       childAgents: 'unsupported',
@@ -821,41 +864,61 @@ export function createTemporalBureauExecution({
         const execution = await owned(reference, principal);
         if (execution === undefined) return missing;
         if (execution.description.status.name !== 'RUNNING') return { status: 'not-waiting' };
-        const { review } = await execution.handle.query<SessionState>(sessionStateQuery);
-        return review === undefined
+        const { review, approvals = [] } =
+          await execution.handle.query<SessionState>(sessionStateQuery);
+        if (review !== undefined) {
+          return {
+            status: 'waiting',
+            waits: [
+              { kind: 'human-wait', reviewId: review.reviewId, signalName: sessionReviewUpdate },
+            ],
+            wakeAt: null,
+            review,
+          };
+        }
+        // Each tool call the Run holds for approval is its own review (COR-3182).
+        const [first] = approvals;
+        return first === undefined
           ? { status: 'not-waiting' }
           : {
               status: 'waiting',
-              waits: [
-                { kind: 'human-wait', reviewId: review.reviewId, signalName: sessionReviewUpdate },
-              ],
+              waits: approvals.map((wait) => ({
+                kind: 'tool-approval',
+                reviewId: wait.reviewId,
+                callId: wait.callId ?? '',
+              })),
               wakeAt: null,
-              review,
+              review: first,
             };
       },
       async review(reference, principal, request) {
-        const command = { ...request };
-        if (
-          typeof command.id !== 'string' ||
-          command.id.trim().length === 0 ||
-          typeof command.reviewId !== 'string' ||
-          !Number.isSafeInteger(command.revision) ||
-          (command.decision !== 'approve' && command.decision !== 'deny')
-        ) {
-          toBadRequest('The review decision must identify an exact review and revision');
-        }
+        const command = reviewCommandOf(request);
         const execution = await owned(reference, principal);
         if (execution === undefined) return missing;
         const { handle, description } = execution;
+        // A tool approval's decision goes to its own Update, which a Run from before tool
+        // approvals does not register (COR-3182); every other review keeps the original one.
+        const approval = isApprovalReviewId(reference.run.id, command.reviewId);
+        if (!approval && (command.decision === 'reject' || hasApprovalFields(command))) {
+          toBadRequest('Only a tool approval takes a reject, a reason or arguments');
+        }
         const observe = () =>
           handle.query<ReviewReceiptQuery, [string]>(sessionReviewReceiptQuery, command.id);
         try {
           const prior = await observe();
           if (prior !== undefined) return replayReview(prior, command);
           if (description.status.name !== 'RUNNING') return { status: 'closed' };
-          return await handle.executeUpdate<ReviewOutcome, [ReviewCommand]>(sessionReviewUpdate, {
-            args: [command],
-            updateId: digest([sessionReviewUpdate, command]),
+          // A Run from before tool approvals holds none, and answers an approval's review ID as
+          // it answers any other review it does not hold.
+          const current = approval
+            ? await handle.query<SessionState>(sessionStateQuery)
+            : undefined;
+          const holds = current?.approvals !== undefined;
+          const update = holds ? sessionApprovalUpdate : sessionReviewUpdate;
+          const decided: ReviewCommand = holds ? { ...command, principal } : command;
+          return await handle.executeUpdate<ReviewOutcome, [ReviewCommand]>(update, {
+            args: [decided],
+            updateId: digest([update, decided]),
           });
         } catch (cause) {
           try {
