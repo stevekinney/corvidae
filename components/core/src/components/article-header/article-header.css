@@ -78,8 +78,14 @@
     font-weight: var(--cinder-font-bold);
     letter-spacing: var(--cinder-tracking-display);
     line-height: var(--cinder-leading-tight);
-    text-wrap: balance;
+    /* Balanced, a start-aligned title wrapped at about half its column and left the rest empty.
+       Only the centred title, which has nothing beside it to be ragged against, balances. */
+    text-wrap: pretty;
     overflow-wrap: break-word;
+  }
+
+  .cinder-article-header:not([data-cinder-align='start']) .cinder-article-header__title {
+    text-wrap: balance;
   }
 
   .cinder-article-header__description {
@@ -185,7 +191,8 @@
   }
 
   .cinder-article-header__caption {
-    color: var(--cinder-text-subtle);
+    /* A caption is read, not skimmed past: muted text at the small step, not the dimmer subtle one. */
+    color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);
     text-wrap: pretty;

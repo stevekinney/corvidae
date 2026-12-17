@@ -76,7 +76,9 @@
 
   .cinder-badge[data-cinder-size='sm'] {
     font-size: var(--cinder-text-xs);
-    padding: 0 var(--cinder-space-1);
+    /* Inline padding steps 4, 6, 8px across xs, sm and md, so the three sizes read as three steps
+       and a small label does not sit tight against the pill edge (round four). */
+    padding: 0 var(--cinder-space-1-5);
     line-height: 1.3333;
     min-block-size: calc(1rem + 2 * var(--cinder-border-width));
   }

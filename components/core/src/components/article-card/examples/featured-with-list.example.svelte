@@ -58,7 +58,7 @@
       author={{ name: 'Priya Raman', role: 'Staff engineer' }}
       image={featured}
     />
-    <Stack gap="var(--cinder-space-4)" style="block-size: 100%">
+    <Stack gap="var(--cinder-space-4)" style="block-size: 100%; display: grid; grid-auto-rows: 1fr">
       {#each recent as post (post.title)}
         <ArticleCard
           layout="horizontal"

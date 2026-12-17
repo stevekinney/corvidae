@@ -590,7 +590,13 @@ describe('Text ring room', () => {
 
   test('the actions span holds the ring room its Link pulls out', () => {
     expect(textCss).toMatch(
-      /\.cinder-text__actions \{\s*min-inline-size: 0;\s*padding-inline-end: var\(--cinder-space-0-5\);/,
+      /\.cinder-text__actions \{\s*min-inline-size: 0;\s*\/\*.*?\*\/\s*padding-inline-end: var\(--cinder-space-1\);/s,
+    );
+  });
+
+  test('the Show more toggle changes colour on hover, not only its underline', () => {
+    expect(textCss).toMatch(
+      /\.cinder-text__toggle:hover \{\s*color: var\(--cinder-accent-text-hover\);/,
     );
   });
 });

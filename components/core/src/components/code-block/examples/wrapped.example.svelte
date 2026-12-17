@@ -16,6 +16,6 @@
 <div
   style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-inline-size: 32rem;"
 >
-  <CodeBlock {code} lineNumbers />
-  <CodeBlock {code} lineNumbers wrap />
+  <CodeBlock {code} language="json" copyable lineNumbers />
+  <CodeBlock {code} language="json" copyable lineNumbers wrap />
 </div>

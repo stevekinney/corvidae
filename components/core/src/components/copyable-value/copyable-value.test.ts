@@ -316,3 +316,12 @@ describe('CopyableValue copy control feedback', () => {
     expect(css).toMatch(/\[data-cinder-copied\] \{\s*color: var\(--cinder-status-success-text\);/);
   });
 });
+
+describe('CopyableValue copy control alignment', () => {
+  test('the tooltip wrapper centres the button and the control carries no line-height strut', () => {
+    expect(css).toMatch(
+      /\.cinder-copyable-value__control > \.cinder-tooltip-wrapper \{[^}]*display: flex;[^}]*align-items: center;/s,
+    );
+    expect(css).toMatch(/\.cinder-copyable-value__control \{[^}]*line-height: 1;/s);
+  });
+});

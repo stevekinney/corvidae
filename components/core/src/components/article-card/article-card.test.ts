@@ -273,3 +273,11 @@ describe('ArticleCard stylesheet contract', () => {
     );
   });
 });
+
+describe('ArticleCard title measure', () => {
+  test('the title fills its line and its link keeps no inline ring room', async () => {
+    const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
+    expect(css).toMatch(/__title \{[^}]*text-wrap: pretty;/);
+    expect(css).toMatch(/__link \{[^}]*padding-inline: 0;[^}]*margin-inline: 0;/);
+  });
+});

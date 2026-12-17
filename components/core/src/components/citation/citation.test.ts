@@ -191,6 +191,15 @@ describe('Citation', () => {
     expect(document.querySelector('section')?.textContent).not.toContain('↗');
   });
 
+  test('a relative path stays on the site, so its row has no open-in-new glyph', async () => {
+    const { container } = render(Citation, {
+      sources: [{ label: 'Guide', url: '/docs/components' }],
+    });
+    await fireEvent.click(container.querySelector('.cinder-citation__marker')!);
+    await waitFor(() => expect(document.querySelector('section ol > li > a')).not.toBeNull());
+    expect(document.querySelector('section ol > li > a svg')).toBeNull();
+  });
+
   test('says why a source has no link, and is not a link', async () => {
     const { container } = render(Citation, {
       sources: [

@@ -13,6 +13,6 @@
   description="Track the current milestone, recent activity, and next steps."
 >
   {#snippet actions()}
-    <Button size="sm" variant="secondary" label="Share" />
+    <Button variant="secondary" label="Share" />
   {/snippet}
 </SectionHeading>

@@ -13,4 +13,4 @@
 const message = greet('world');`;
 </script>
 
-<CodeBlock {code} language="ts" />
+<CodeBlock {code} language="ts" copyable />

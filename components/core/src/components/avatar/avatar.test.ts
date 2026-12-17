@@ -182,6 +182,12 @@ describe('Avatar', () => {
     expect(root).not.toMatch(/\n\s*(width|height|inline-size|block-size):/);
   });
 
+  test('initials use a one-line line box so enlarged text cannot overflow the square box', async () => {
+    const css = await Bun.file(new URL('./avatar.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-avatar__initials \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('line-height: 1;');
+  });
+
   test('sr-only span exposes accessible name to AT when falling back to initials', () => {
     const { container } = render(Avatar, { name: 'Alice' });
     const srOnly = container.querySelector('.cinder-sr-only');
