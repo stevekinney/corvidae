@@ -638,7 +638,24 @@ function pathsOfIssue(issue: IssueSummary, options: BriefOptions): string[] {
 }
 
 const uiPath =
-  /^(?:components\/(?:core|chat)\/src|applications\/interborough\/src\/(?:application|routes|styles)|applications\/playground\/src|testing\/browser-fixtures\/src)\//;
+  /^(?:components\/(?:core|chat|editor|terminal)\/src|applications\/interborough\/src\/(?:application|routes|styles)|applications\/playground\/src|testing\/browser-fixtures\/src)\//;
+
+/**
+ * What an interface brief says about the Cinder MCP: the remote server `.mcp.json` connects, so a
+ * worker building a screen asks it before it writes markup.
+ */
+const cinderMcpLines = [
+  '## Cinder MCP',
+  '',
+  'The Cinder MCP is connected for this repository by `.mcp.json`: a remote server at `https://cinder.website/mcp` with nothing to install. Call it before you write or change interface code, not after:',
+  '',
+  '- `search_components`, `get_component` and `compare_components` to pick a component and read its schema, variables, examples and constraints, instead of guessing from names.',
+  '- `get_guidance` for how to compose a page, and `find_tokens` for the token to use, instead of a raw value.',
+  '- `get_rule_guidance` when a Loupe rule (`UI-NNN`) fails or you are about to work around one.',
+  '',
+  'It describes `main`, which may be newer than the published packages. If the tools are not connected in your session, say so in your report and read the component manifests instead.',
+  '',
+];
 
 function touchesUi(issue: IssueSummary, options: BriefOptions): boolean {
   const files = sectionOf(issue.description ?? '', filesHeading);
@@ -702,6 +719,7 @@ function standingRules(root = join(import.meta.dir, '..', '..')): string[] {
     '',
     ...reviewRules,
     '',
+    ...cinderMcpLines,
   ];
 }
 
