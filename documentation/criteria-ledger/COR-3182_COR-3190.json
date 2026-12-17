@@ -1,7 +1,7 @@
 {
   "issue": "COR-3182_COR-3190",
-  "branch": "bureau-temporal/b4-correction-2",
-  "checkedAt": "25c20a1cef552346c2953a97be4c5fb6536e2e05",
+  "branch": "bureau-temporal/b4-correction-3",
+  "checkedAt": "12ccfce0a430e6a560a01f388ee046ce6669bc34",
   "briefVersion": "11ad17a540c6",
   "status": "READY",
   "criteria": [
@@ -23,12 +23,12 @@
     {
       "id": "COR-3182 AC4",
       "status": "met-on-branch",
-      "evidence": "same test: correction 1 cases still pass; the driver reads the held call's signed approval and agent name through the Query bureau/session/approval/held and asks the policy whether or not the call names an action, so Bureau's real reviewed-tools policy refuses an edit of a reviewed:approval call BAD_REQUEST 'unchanged arguments' with effect 0 and the call still held (red on 66321a3: the edit went through), and an edit of an unprotected call resumes superseded and runs edited"
+      "evidence": "settles Temporal approval decisions as Weft does: correction 1-2 cases pass; another revision answers Weft's round-changed CONFLICT (red on ef62cc6: review-mismatch); under Bureau's real reviewed-tools policy a decision with no reviewer answers BAD_REQUEST and one whose reviewer mayDecide refuses answers NOT_FOUND 'No pending review with id', call held, effect 0 (red on ef62cc6: admitted)"
     },
     {
       "id": "COR-3182 AC5",
       "status": "met-on-branch",
-      "evidence": "same test: repeated decision ID replays, another decision under it conflicts; a superseded approve records no receipt, so its resend answers review-mismatch while the call stays held at revision 2 with effect 0 (red on 66321a3: replayed approve)"
+      "evidence": "same test: a repeated decision ID replays and another decision under it conflicts, during and after the Run (a resend after a cancel-time settlement answers replayed); a resent superseded approve answers the round-changed CONFLICT with the call still held at revision 2 (red on ef62cc6: review-mismatch)"
     },
     {
       "id": "COR-3182 AC6",
@@ -43,7 +43,7 @@
     {
       "id": "COR-3182 AC8",
       "status": "met-on-branch",
-      "evidence": "same test: lost ask retried into one approval; lost repeat-safe result answered from the saved result; a non-repeatable lost settlement and a settlement retried after its binding was purged now answer the approver with ApplicationFailure BUREAU_APPROVED_CALL_NOT_REPEATABLE, record no receipt (resend answers closed), effect 1, never held again (both red on 66321a3: answered admitted); a Run canceled while an approve settles answers closed with its message, no receipt, effect 0 (red on 66321a3: unknown, Workflow cancelled)"
+      "evidence": "same tests: lost ask, lost repeat-safe and lost non-repeatable settlements as before; an attempt that stops after its claim makes the retry fail closed NOT_REPEATABLE to the approver, effect 0 (red on ef62cc6: ran and admitted); an attempt abandoned before its claim while its retry runs never reads the binding, effect 1 (red with ef62cc6's runApproved: it read the binding twice); cancel before the Update is accepted answers closed 'No pending review', effect 0; cancel before the claim and while the call runs answer admitted with the real result in the conversation, effect 1, Run canceled, no ActivityTaskCancelRequested (both red on ef62cc6); a cancel with two accepted approves settles both (red with the snapshot loop); a terminate during settlement answers closed (red on ef62cc6: rethrown failure)"
     },
     {
       "id": "COR-3182 AC9",
@@ -53,7 +53,7 @@
     {
       "id": "COR-3182 AC10",
       "status": "met-on-branch",
-      "evidence": "session.integration replays the 0.1.0 history and the approved, stale-authority, contended, canceled-settlement, edited, policed, failed and purged-settlement histories; agent-engine.integration passes"
+      "evidence": "session.integration replays the 0.1.0 history and every scenario history, including the canceled, paired, abandoned and claimed-stops Runs (exit 0 by hand at 12ccfce0a4); agent-engine.integration passes unchanged (exit 0); step-retry.integration passes (exit 0)"
     },
     {
       "id": "COR-3182 AC11",
@@ -63,7 +63,7 @@
     {
       "id": "COR-3182 AC12",
       "status": "met-on-branch",
-      "evidence": "temporal-execution.md Tool approvals: reviewPolicy reads the signed review from the Run and its reviewer/mayDecide difference, superseded resend answers review-mismatch, a failed settlement answers its failure, a canceled one answers closed, the retry that never reached the call fails closed once its binding expires, the new Query"
+      "evidence": "temporal-execution.md Tool approvals: the outcome matrix in prose (cancel before and after an accepted Update, claim as the fence, signal read only before the claim and not relied on, the Run ends failed with a may-have-run failure even with a cancel pending), reviewer and mayDecide under a matching policy, round-changed CONFLICT, closed with Weft's NOT_FOUND message"
     },
     {
       "id": "COR-3190 AC1",
