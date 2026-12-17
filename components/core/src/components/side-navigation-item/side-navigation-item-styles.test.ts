@@ -49,9 +49,25 @@ describe('vertical navigation item: one 30px control (rows 02m, 02n)', () => {
     );
   });
 
-  test('sets no fixed height, so the row grows with its text (UI-223)', () => {
-    const [base] = rulesFor(navigationItemCss, '.cinder-navigation-item');
-    for (const rule of [row, base]) {
+  // UI-223: the row and the text in it grow with the text. The only fixed block sizes in the row's
+  // stylesheets are the icon box, the count dot, and the label a collapsed rail hides visually.
+  test('sets no fixed height on the row or the text in it, so the row grows with its text', () => {
+    const sideItem = '.cinder-side-navigation-item';
+    const rules = [
+      ...rulesFor(navigationItemCss, VERTICAL),
+      ...rulesFor(navigationItemCss, '.cinder-navigation-item'),
+      ...rulesFor(sideNavigationItemCss, sideItem),
+      ...rulesFor(
+        sideNavigationItemCss,
+        `${sideItem}[data-cinder-reason]:not([data-cinder-collapsed])`,
+      ),
+      ...rulesFor(sideNavigationItemCss, `${sideItem}__label`),
+      ...rulesFor(sideNavigationItemCss, `${sideItem}__text`),
+      ...rulesFor(sideNavigationItemCss, `${sideItem}__reason`),
+    ];
+    // Each selector above is a rule the stylesheets hold, so a rename cannot empty the check.
+    expect(rules.length).toBeGreaterThanOrEqual(7);
+    for (const rule of rules) {
       for (const property of ['block-size', 'height', 'max-block-size', 'max-height']) {
         expect(declaration(rule, property)).toBeUndefined();
       }

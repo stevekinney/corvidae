@@ -95,7 +95,8 @@ export async function readArchetypeSources(): Promise<ArchetypeSources> {
   const specifier = '@lostgradient/cinder/guidance/archetypes/archetype.css';
   try {
     const directory = dirname(fileURLToPath(import.meta.resolve(specifier)));
-    const files = (await readdir(directory)).filter((file) => file.endsWith('.html')).toSorted();
+    const members = await readdir(directory);
+    const files = members.filter((file) => file.endsWith('.html')).toSorted();
     return Object.fromEntries(
       await Promise.all(
         files.map(async (file) => [file, await readFile(join(directory, file), 'utf8')] as const),
