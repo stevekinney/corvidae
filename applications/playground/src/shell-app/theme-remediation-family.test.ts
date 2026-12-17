@@ -7,8 +7,9 @@ import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
 import { evaluator } from './theme-builder-test-support.ts';
 import type { ReportRecord } from './theme-check-types.ts';
 import ThemeRemediationControl from './theme-remediation-control.svelte';
+import { familyRepair } from './theme-remediation-family.ts';
 import { failure } from './theme-remediation-proposal.ts';
-import { familyRepair, type RemediationSubject } from './theme-remediation-subject.ts';
+import type { RemediationSubject } from './theme-remediation-subject.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 setupHappyDom();

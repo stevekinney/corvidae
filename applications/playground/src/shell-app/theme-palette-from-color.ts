@@ -89,7 +89,7 @@ export function paletteDraftState(input: FromColor): EditableState | null {
 }
 
 /** A color mode where the contrast fit had to move the typed color, and where it went. */
-export type MovedAnchor = { colorMode: (typeof PALETTE_COLOR_MODES)[number]; color: DtcgColor };
+type MovedAnchor = { colorMode: (typeof PALETTE_COLOR_MODES)[number]; color: DtcgColor };
 
 export type FittedPalette =
   | { ok: true; state: EditableState; roles: number; moved: MovedAnchor[] }
