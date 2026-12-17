@@ -93,6 +93,12 @@ describe('MultiSelect', () => {
     const panel = container.querySelector('.cinder-multi-select__panel');
     expect(panel?.getAttribute('data-cinder-sheet')).toBe('docked');
     expect(panel?.querySelector('.cinder-multi-select__sheet-title')?.textContent).toBe('Fruits');
+    // A visible Done closes the sheet; the scrim and Escape are not the only way out.
+    const done = panel?.querySelector<HTMLButtonElement>('.cinder-multi-select__sheet-done');
+    expect(done?.textContent?.trim()).toBe('Done');
+    done?.click();
+    flushSync();
+    expect(container.querySelector('.cinder-multi-select__panel')).toBeNull();
   });
 
   test('the filter input has the field inline padding so typed text clears the edge', async () => {

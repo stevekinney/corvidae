@@ -30,6 +30,7 @@
   import { createPortalAttachment } from '../portal/index.ts';
   import { anchorIsInModalDialog } from '../portal/portal.utilities-top-layer.svelte.ts';
   import { findNearestOpenTopLayer } from '../portal/portal.utilities.svelte.ts';
+  import Button from '../button/button.svelte';
   import Tooltip from '../tooltip/tooltip.svelte';
   import type { MultiSelectItem, MultiSelectProps } from './multi-select.types.ts';
 
@@ -547,8 +548,20 @@
         <!-- Once the list has left its trigger, the field's label heads it so the person can tell
              which control it belongs to. Hidden from assistive technology: the listbox already
              takes its name from the label. -->
-        {#if sheet && label}
-          <div class="cinder-multi-select__sheet-title" aria-hidden="true">{label}</div>
+        {#if sheet}
+          <!-- A visible way out: ticking several options leaves a phone person with only the scrim
+               or Escape to dismiss the sheet. -->
+          <div class="cinder-multi-select__sheet-header">
+            {#if label}
+              <div class="cinder-multi-select__sheet-title" aria-hidden="true">{label}</div>
+            {/if}
+            <Button
+              variant="ghost-accent"
+              size="sm"
+              class="cinder-multi-select__sheet-done"
+              onclick={() => closeMenu()}>Done</Button
+            >
+          </div>
         {/if}
         {#if filterable}
           <input
