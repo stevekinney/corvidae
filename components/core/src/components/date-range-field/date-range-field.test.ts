@@ -1178,3 +1178,11 @@ describe('DateRangeField CSS contract (layout cannot run here)', () => {
     expect(coarse).toContain('--cinder-touch-target-min');
   });
 });
+
+describe('DateRangeField disabled preset chips (layout cannot run here)', () => {
+  test('a disabled chip wears the disabled control fill, not the enabled chip surface', () => {
+    const css = readFileSync(new URL('./date-range-field.css', import.meta.url), 'utf8');
+    const rule = /__preset-btn:disabled \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('background: var(--cinder-control-background-disabled)');
+  });
+});

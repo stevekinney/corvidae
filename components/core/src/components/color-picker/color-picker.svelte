@@ -527,6 +527,13 @@
       ? `hsl(${roundFormatChannel(hue)}, ${roundFormatChannel(saturation)}%, ${roundFormatChannel(lightnessValue)}%)`
       : `hsla(${roundFormatChannel(hue)}, ${roundFormatChannel(saturation)}%, ${roundFormatChannel(lightnessValue)}%, ${canonicalAlpha(alphaValue)})`,
   );
+  // The readout is rounded to whole degrees and percents so the longest format (an hsla with an
+  // alpha fraction) fits on one line at the picker's width; the copied value keeps its precision.
+  const displayHsl = $derived(
+    isOpaqueForFormat(alphaValue, format)
+      ? `hsl(${Math.round(hue)}, ${Math.round(saturation)}%, ${Math.round(lightnessValue)}%)`
+      : `hsla(${Math.round(hue)}, ${Math.round(saturation)}%, ${Math.round(lightnessValue)}%, ${canonicalAlpha(alphaValue)})`,
+  );
   function handleSwatchChange(
     selectedColor: Parameters<NonNullable<ColorSwatchPickerProps['onValueChange']>>[0],
   ): void {
@@ -641,6 +648,7 @@
     {hexValue}
     {formatRgb}
     {formatHsl}
+    {displayHsl}
     {handlePosition}
     {hueAriaValue}
     {alphaAriaValue}
@@ -669,7 +677,7 @@
       colors={normalizedSwatchColors}
       value={internalValue !== '' ? currentHexForSwatches.toLowerCase() : ''}
       label="Color swatches"
-      size="sm"
+      size="md"
       {disabled}
       class="cinder-color-picker__swatches"
       onValueChange={handleSwatchChange}

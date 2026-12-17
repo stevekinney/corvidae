@@ -144,7 +144,8 @@ describe('ColorPicker structure', () => {
     await tick();
     expect(button.hasAttribute('data-cinder-copied')).toBe(true);
     expect(shownWords(button)).toContain('HSL');
-    expect(shownWords(button)).toContain('hsl(0, 0%, 0.39%)');
+    // The readout is rounded; the copied payload (asserted above) keeps its precision.
+    expect(shownWords(button)).toContain('hsl(0, 0%, 0%)');
     expect(shownWords(button)).not.toContain('Copied');
   });
 
@@ -1737,5 +1738,17 @@ describe('ColorPicker format switch is not swallowed by controlled-sync (P1 regr
     await rerender({ value: '#00ff00', format: 'hex', name: 'p' });
     await tick();
     expect(hidden.value).toBe('#00ff00');
+  });
+});
+
+describe('ColorPicker HSL readout', () => {
+  test('shows whole degrees and percents so the longest readout fits one line', () => {
+    const { container } = render(ColorPicker, {
+      value: 'hsla(217.22, 91.22%, 59.8%, 0.5)',
+      alpha: true,
+      format: 'hsl',
+    });
+    const hslButton = q<HTMLButtonElement>(container, '[aria-label="Copy HSL format"]');
+    expect(shownWords(hslButton)).toBe('HSL hsla(217, 91%, 60%, 0.5)');
   });
 });

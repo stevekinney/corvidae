@@ -292,3 +292,12 @@ describe('FileUpload button variant (row 33s)', () => {
     );
   });
 });
+
+describe('FileUpload compact upload row (layout cannot run here)', () => {
+  test('a wrapped text Cancel lines its words, not its padding, up with the file name', async () => {
+    const css = await Bun.file(new URL('./file-upload.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-file-upload__upload-row \.cinder-file-upload__row-action:not\(\[data-cinder-icon-only\]\) \{[^}]*margin-inline-start: calc\(-1 \* var\(--cinder-button-padding-x-sm\)\)/,
+    );
+  });
+});

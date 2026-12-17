@@ -10,7 +10,13 @@
   let selected = $state<string[]>(['design', 'data']);
 </script>
 
-<ChoiceGrid multiple ariaLabel="Which topics interest you?" bind:values={selected} columns={2}>
+<p
+  id="choice-grid-topics-label"
+  style="margin: 0 0 var(--cinder-space-2); font-size: var(--cinder-text-sm); font-weight: var(--cinder-font-medium);"
+>
+  Which topics interest you?
+</p>
+<ChoiceGrid multiple ariaLabelledby="choice-grid-topics-label" bind:values={selected} columns={2}>
   <ChoiceGrid.Item value="design">Design</ChoiceGrid.Item>
   <ChoiceGrid.Item value="engineering">Engineering</ChoiceGrid.Item>
   <ChoiceGrid.Item value="product">Product</ChoiceGrid.Item>

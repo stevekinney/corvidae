@@ -4,6 +4,20 @@
  * COLOR SWATCH PICKER
  * ======================================== */
 
+  /* The visible label (`labelVisible`) sits above the swatches, in the size and weight every
+     field label has. */
+  .cinder-color-swatch-picker-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1-5);
+  }
+
+  .cinder-color-swatch-picker__label {
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
+    color: var(--cinder-text-default);
+  }
+
   .cinder-color-swatch-picker {
     display: flex;
     flex-wrap: wrap;

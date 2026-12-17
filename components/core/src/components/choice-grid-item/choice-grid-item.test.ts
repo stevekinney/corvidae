@@ -181,3 +181,30 @@ describe('ChoiceGridItem size CSS contract', () => {
     );
   });
 });
+
+describe('ChoiceGridItem selection, focus and hover cues (layout cannot run here)', () => {
+  async function css(): Promise<string> {
+    return Bun.file(new URL('./choice-grid-item.css', import.meta.url)).text();
+  }
+
+  test('a focused tile keeps its own border, so focus never looks like a pick', async () => {
+    const source = await css();
+    const rule = /\.cinder-choice-grid-item:focus-visible \{([^}]*)\}/.exec(source)?.[1] ?? '';
+    expect(rule).toContain('box-shadow');
+    expect(rule).not.toContain('border-color');
+  });
+
+  test('a picked tile draws a check beside the tint and edge', async () => {
+    const source = await css();
+    expect(source).toMatch(
+      /\[data-cinder-selected\]:not\(\[data-cinder-state\]\):not\(\s*\[data-cinder-variant\]\s*\)::after \{[^}]*mask:/,
+    );
+  });
+
+  test('hovering an unpicked tile changes its fill, not only its border', async () => {
+    const source = await css();
+    expect(source).toMatch(
+      /border-color: var\(--cinder-border-control-hover\);\s*background: var\(--cinder-surface-hover\)/,
+    );
+  });
+});

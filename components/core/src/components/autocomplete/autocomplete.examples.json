@@ -27,6 +27,12 @@
       "title": "Inside FormField",
       "description": "Uses FormField for the label, hint text, and required-state wiring.",
       "code": "<script lang=\"ts\">\n  import { Autocomplete, FormField } from '@lostgradient/cinder';\n\n  const languages = [\n    { value: 'TypeScript', description: 'Typed JavaScript' },\n    { value: 'Svelte', description: 'Compiler-driven UI' },\n    { value: 'Rust', description: 'Systems programming' },\n    { value: 'Zig', description: 'Low-level tooling' },\n  ];\n\n  let value = $state('');\n</script>\n\n<div style=\"max-inline-size: 24rem;\">\n  <FormField\n    id=\"autocomplete-form-field\"\n    label=\"Primary language\"\n    description=\"Start typing and either choose a suggestion or keep your own wording.\"\n    required\n  >\n    <Autocomplete\n      id=\"autocomplete-form-field\"\n      placeholder=\"Type a language\"\n      suggestionSource={(query: string) =>\n        languages.filter((language) => language.value.toLowerCase().includes(query.toLowerCase()))}\n      bind:value\n    />\n  </FormField>\n</div>\n"
+    },
+    {
+      "id": "loading",
+      "title": "Slow source",
+      "description": "A source that takes several seconds to answer: the panel shows a loading row for as long as the request is in flight, and typing again cancels it.",
+      "code": "<script lang=\"ts\">\n  import { Autocomplete } from '@lostgradient/cinder';\n\n  const cities = [\n    { value: 'Austin, Texas', description: 'United States' },\n    { value: 'Auckland, New Zealand', description: 'New Zealand' },\n    { value: 'Aurora, Colorado', description: 'United States' },\n  ];\n\n  let value = $state('');\n\n  async function slowSuggestionSource(query: string, context: { signal: AbortSignal }) {\n    await new Promise<void>((resolve, reject) => {\n      const timeout = setTimeout(resolve, 8000);\n      context.signal.addEventListener(\n        'abort',\n        () => {\n          clearTimeout(timeout);\n          reject(new DOMException('Aborted', 'AbortError'));\n        },\n        { once: true },\n      );\n    });\n\n    return cities.filter((city) => city.value.toLowerCase().includes(query.toLowerCase()));\n  }\n</script>\n\n<div style=\"max-inline-size: 24rem;\">\n  <Autocomplete\n    id=\"field\"\n    label=\"Departure city\"\n    placeholder=\"Type a city\"\n    suggestionSource={slowSuggestionSource}\n    bind:value\n  />\n</div>\n"
     }
   ]
 }

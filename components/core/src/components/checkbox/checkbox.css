@@ -282,6 +282,9 @@
     align-items: center;
     gap: var(--cinder-space-1);
     font-size: var(--cinder-text-sm);
+    /* An option is the answer, in regular weight, as a radio row's label is; the question above a
+       group is the semibold one. */
+    font-weight: var(--cinder-font-normal);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
     cursor: pointer;

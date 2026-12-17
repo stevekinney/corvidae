@@ -19,16 +19,20 @@
   ];
 </script>
 
+<!-- The scroller is tall enough that the bar covers only the part of a field it scrolls under,
+     and the bar spans the frame's full width: the fields carry the padding, not the frame. -->
 <div
-  style="max-block-size: 20rem; max-inline-size: 32rem; overflow: auto; padding: var(--cinder-space-3) var(--cinder-space-3) 0; border: var(--cinder-border-width) solid var(--cinder-border);"
+  style="max-block-size: 28rem; max-inline-size: 32rem; overflow: auto; border: var(--cinder-border-width) solid var(--cinder-border);"
 >
   <Form onSubmit={() => {}} novalidate>
-    {#each fields as field (field)}
-      <FormField label={field} id={`sticky-${field.toLowerCase()}`}>
-        <Input id={`sticky-${field.toLowerCase()}`} value="" />
-      </FormField>
-    {/each}
-    <FormActions sticky label="New agent">
+    <div style="padding: var(--cinder-space-3) var(--cinder-space-3) 0;">
+      {#each fields as field (field)}
+        <FormField label={field} id={`sticky-${field.toLowerCase()}`}>
+          <Input id={`sticky-${field.toLowerCase()}`} value="" />
+        </FormField>
+      {/each}
+    </div>
+    <FormActions sticky label="New agent" style="padding-inline: var(--cinder-space-3);">
       {#snippet summary()}Not saved yet{/snippet}
       {#snippet end()}
         <Button variant="secondary">Cancel</Button>

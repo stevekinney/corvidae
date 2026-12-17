@@ -241,6 +241,7 @@
     initialFocus={focusCalendarDay}
     outsideClickIgnoreRefs={[() => inputElement]}
     widthMode="content"
+    placement="bottom-end"
     class="cinder-date-picker__panel"
   >
     <Calendar

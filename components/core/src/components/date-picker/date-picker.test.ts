@@ -422,3 +422,19 @@ describe('DatePicker disabled frame', () => {
     expect(css).toMatch(/__input:disabled \{[^}]*color: var\(--cinder-text-disabled\)/);
   });
 });
+
+describe('DatePicker calendar placement and button corners (layout cannot run here)', () => {
+  test('the calendar panel lines its end edge up with the field, not past it', async () => {
+    const source = await Bun.file(new URL('./date-picker.svelte', import.meta.url)).text();
+    expect(source).toMatch(/placement="bottom-end"/);
+  });
+
+  test('the calendar button follows the field’s rounded inline end', () => {
+    expect(datePickerCss).toMatch(
+      /\.cinder-date-picker__trigger:where\(\s*:not\([^{]*\{[^}]*border-top-right-radius[^}]*border-bottom-right-radius/,
+    );
+    expect(datePickerCss).toMatch(
+      /\.cinder-date-picker__trigger:where\(\s*:is\(\[dir='rtl'\][^{]*\{[^}]*border-top-left-radius[^}]*border-bottom-left-radius/,
+    );
+  });
+});

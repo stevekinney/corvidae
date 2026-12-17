@@ -1574,7 +1574,13 @@ describe('ColorField swatch CSS contract (layout cannot run here)', () => {
 
   test('a disabled field dims its swatch', () => {
     expect(colorFieldCss).toMatch(
-      /__swatch-button:disabled \.cinder-color-field__swatch \{[^}]*filter: grayscale\(0\.4\)/,
+      /__swatch-button:disabled \.cinder-color-field__swatch \{[^}]*filter: grayscale\(1\);\s*opacity: var\(--cinder-opacity-disabled\)/,
+    );
+  });
+
+  test('an enabled swatch button answers a hover on the button itself', () => {
+    expect(colorFieldCss).toMatch(
+      /__swatch-button:not\(:disabled\):hover \{[^}]*box-shadow:[^}]*--cinder-border-control-hover/,
     );
   });
 });

@@ -784,3 +784,28 @@ describe('ColorSwatchPicker CSS contract (layout cannot run here)', () => {
     expect(coarse).toContain('--cinder-touch-target-min');
   });
 });
+
+describe('ColorSwatchPicker visible label', () => {
+  test('is named by its label as aria-label when the label is not drawn', () => {
+    const { container } = render(ColorSwatchPicker, { colors: palette, label: 'Accent' });
+    const listbox = requiredInstance(container.querySelector('[role="listbox"]'), HTMLElement);
+    expect(listbox.getAttribute('aria-label')).toBe('Accent');
+    expect(container.querySelector('.cinder-color-swatch-picker__label')).toBeNull();
+  });
+
+  test('draws the label as text and names the listbox by it when labelVisible is set', () => {
+    const { container } = render(ColorSwatchPicker, {
+      colors: palette,
+      label: 'Accent',
+      labelVisible: true,
+    });
+    const text = requiredInstance(
+      container.querySelector('.cinder-color-swatch-picker__label'),
+      HTMLElement,
+    );
+    expect(text.textContent).toBe('Accent');
+    const listbox = requiredInstance(container.querySelector('[role="listbox"]'), HTMLElement);
+    expect(listbox.getAttribute('aria-labelledby')).toBe(text.id);
+    expect(listbox.hasAttribute('aria-label')).toBe(false);
+  });
+});

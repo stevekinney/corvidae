@@ -228,7 +228,7 @@ export type ComboboxProps<T extends string = string, AllowCustom extends boolean
   onRetry?: () => void;
   /**
    * The text of the empty panel when nothing matches, or a function of what was typed.
-   * @default "No results"
+   * @default "No results for “<what was typed>”", or "No results" when nothing was typed
    */
   noMatchLabel?: string | ((query: string) => string);
   /**

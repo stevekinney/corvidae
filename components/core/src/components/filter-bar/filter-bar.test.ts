@@ -1792,3 +1792,39 @@ describe('FilterBar disabled and count badge (pinned CSS)', () => {
     );
   });
 });
+
+describe('FilterBar narrow menu rows', () => {
+  test('a collapsed row names no panel it does not render, and an open row names its panel', async () => {
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [AGENT],
+    });
+    await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+    flushSync();
+    await waitFor(() => expect(document.querySelector('.cinder-filter-bar__menu')).not.toBeNull());
+    const row = document.querySelector<HTMLButtonElement>(
+      'button.cinder-filter-bar__menu-row[aria-expanded]',
+    )!;
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    expect(row.hasAttribute('aria-controls')).toBe(false);
+    await fireEvent.click(row);
+    flushSync();
+    const controlled = row.getAttribute('aria-controls');
+    expect(controlled).not.toBeNull();
+    expect(document.getElementById(controlled!)).not.toBeNull();
+  });
+
+  test('a row with nothing applied reserves the remove button’s slot, so chevrons share one edge', () => {
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar__menu-heading:not\(:has\(> \.cinder-filter-bar__chip-remove\)\)::after \{[^}]*inline-size/,
+    );
+  });
+
+  test('a disabled bar fills its segment track with the disabled control fill', () => {
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar__segments\[aria-disabled='true'\] \{[^}]*background: var\(--cinder-control-background-disabled\)/,
+    );
+  });
+});

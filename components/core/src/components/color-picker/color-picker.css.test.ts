@@ -258,10 +258,21 @@ describe('color picker format rows', () => {
   });
 });
 
-test('the picker keeps a width floor so a shrink-to-fit popover does not wrap every readout', () => {
-  expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker', 'min-inline-size')).toBe(
-    'min(16rem, 100%)',
+test('the picker has a definite width so a shrink-to-fit popover does not wrap every readout', () => {
+  expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker', 'inline-size')).toBe('20rem');
+  expect(ruleDeclarationValue(colorPickerCss, '.cinder-color-picker', 'max-inline-size')).toBe(
+    '100%',
   );
+});
+
+test('the hue and alpha rails have a 24px grab area around the 12px rail', () => {
+  expect(
+    ruleDeclarationValue(
+      colorPickerCss,
+      '.cinder-color-picker__hue::before,\n  .cinder-color-picker__alpha::before',
+      'inset-block',
+    ),
+  ).toBe('-6px');
 });
 
 test('the copy icon sits on the first line of a readout that wraps', () => {

@@ -460,6 +460,8 @@ describe('Combobox loading and load error', () => {
     expect(input.getAttribute('aria-busy')).toBe('true');
     expect(input.readOnly).toBe(true);
     expect(container.querySelector('.cinder-combobox__chevron')).not.toBeNull();
+    // A turning ring beside the chevron says the list is on its way.
+    expect(container.querySelector('.cinder-combobox__spinner .cinder-spinner')).not.toBeNull();
     expect(container.querySelector('label[for="workflow"]')).not.toBeNull();
     await fireEvent.focus(input);
     await fireEvent.keyDown(input, { key: 'ArrowDown' });

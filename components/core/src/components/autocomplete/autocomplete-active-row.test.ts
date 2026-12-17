@@ -17,6 +17,16 @@ describe('Autocomplete suggestion rows', () => {
     expect(rule?.[1]).toMatch(/box-shadow:\s*none/);
   });
 
+  test('the active row also carries an accent bar on its inline start, the cue that shows in dark', () => {
+    const rule =
+      /\.cinder-autocomplete__option\.cinder-_option-row\[data-cinder-active\]:not\(\s*\.cinder-autocomplete__status\s*\)::before\s*\{([^}]*)\}/.exec(
+        stylesheet,
+      );
+    expect(rule).not.toBeNull();
+    expect(rule?.[1]).toContain('margin-inline-end: auto');
+    expect(rule?.[1]).toContain('background: var(--cinder-accent-solid)');
+  });
+
   test('the shared row keeps its fill and its ring for every other list, and its forced-colours cursor', () => {
     expect(sharedRows).toMatch(
       /\.cinder-_option-row\[data-cinder-active\]\s*\{\s*box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-ring-color\)/,

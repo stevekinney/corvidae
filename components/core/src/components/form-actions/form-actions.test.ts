@@ -178,3 +178,11 @@ describe('FormActions sticky cue (layout cannot run here)', () => {
     expect(rule).toMatch(/box-shadow:\s*0 calc\(-1 \* var\(--cinder-space-1\)\)/);
   });
 });
+
+describe('FormActions sticky edge (layout cannot run here)', () => {
+  test('a sticky bar draws a strong top edge, the cue that survives a dark page', async () => {
+    const css = await Bun.file(new URL('./form-actions.css', import.meta.url)).text();
+    const rule = /\.cinder-form-actions\[data-cinder-sticky\] \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toMatch(/border-block-start-color:\s*var\(--cinder-border-strong\)/);
+  });
+});

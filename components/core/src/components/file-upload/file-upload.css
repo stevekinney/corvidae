@@ -437,6 +437,12 @@
     inline-size: 8.75rem;
   }
 
+  /* The text Cancel button has no edge of its own, so its words, not its padding, line up with the
+     file name when a narrow row wraps it onto its own line. */
+  .cinder-file-upload__upload-row .cinder-file-upload__row-action:not([data-cinder-icon-only]) {
+    margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm));
+  }
+
   /* A row's remove button is a quiet outlined square with a small glyph, not a control-weight
      button, so a list of them does not shout. */
   .cinder-file-upload .cinder-file-upload__row-action[data-cinder-icon-only] {

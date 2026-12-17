@@ -281,3 +281,12 @@ describe('CheckboxGroup — missing-label dev warning', () => {
     expect(warnings.some((w) => w.includes('[cinder/CheckboxGroup]'))).toBe(false);
   });
 });
+
+describe('CheckboxGroup legend outranks its options (layout cannot run here)', () => {
+  test('the legend is small-body size and semibold, as a RadioGroup legend is', async () => {
+    const css = await Bun.file(new URL('./checkbox-group.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-checkbox-group__legend \{[^}]*font-size: var\(--cinder-text-sm\);[^}]*font-weight: var\(--cinder-font-semibold\);/s,
+    );
+  });
+});
