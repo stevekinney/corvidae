@@ -284,7 +284,9 @@
                       <span
                         class="cinder-tool-picker__meta"
                         data-cinder-tone={item.metaTone === 'danger' ? 'danger' : undefined}
-                        >{#if metaHeading}<span class="cinder-sr-only"
+                        >{#if metaHeading}<span class="cinder-sr-only">{metaHeading}: </span><span
+                            class="cinder-tool-picker__fact-label"
+                            aria-hidden="true"
                             >{metaHeading}:
                           </span>{/if}{item.meta}</span
                       >
@@ -297,6 +299,8 @@
                   {#if showDetail}
                     <span class="cinder-tool-picker__detail"
                       >{#if detailHeading && item.detail}<span class="cinder-sr-only"
+                          >{detailHeading}:
+                        </span><span class="cinder-tool-picker__fact-label" aria-hidden="true"
                           >{detailHeading}:
                         </span>{/if}{item.detail ?? ''}</span
                     >

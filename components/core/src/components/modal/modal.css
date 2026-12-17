@@ -170,7 +170,10 @@
        title has the same room above and below it when the rule is drawn. Unconditional: the rule's
        presence follows the body's overflow, and padding that followed it could change whether the
        body scrolls. */
-    padding-block: var(--cinder-space-3);
+    /* The title's top inset matches its side inset (space-5) so it never reads as jammed against
+       the card's edge; a docked sheet with a grabber takes space-3 because the grabber's own
+       margins supply the rest. The close button reads the same variable. */
+    padding-block: var(--_cinder-modal-header-top, var(--cinder-space-5)) var(--cinder-space-3);
     padding-inline-start: var(--cinder-space-5);
     padding-inline-end: calc(var(--cinder-space-5) + 2.25rem);
     /* The rule is drawn only while the body scrolls (below); a short confirmation has nothing to
@@ -237,7 +240,8 @@
        padding plus half the difference between the title's line box and the button. A docked
        sheet adds the grabber's height (its margins plus its bar), which pushes the title down. */
     inset-block-start: calc(
-      var(--_cinder-modal-grabber-height, 0px) + var(--cinder-space-3) +
+      var(--_cinder-modal-grabber-height, 0px) +
+        var(--_cinder-modal-header-top, var(--cinder-space-5)) +
         (
           var(--cinder-text-lg) * var(--cinder-leading-snug) - var(--cinder-space-8) -
             var(--cinder-space-1)
@@ -456,8 +460,16 @@
     max-width: none;
     /* The grabber's margin above, bar and margin below; the close button clears it. */
     --_cinder-modal-grabber-height: calc(var(--cinder-space-2) + 0.25rem + var(--cinder-space-1));
+    --_cinder-modal-header-top: var(--cinder-space-3);
     max-height: calc(90dvh - var(--_cinder-keyboard-inset, 0px));
     border-radius: 0;
+  }
+
+  /* A sheet that cannot be dismissed by hand (an alertdialog) draws no grabber, so it keeps the
+     centred card's title inset instead of the grabber's. */
+  .cinder-modal[data-cinder-sheet='docked'][data-cinder-grabber='none'] {
+    --_cinder-modal-grabber-height: 0px;
+    --_cinder-modal-header-top: var(--cinder-space-5);
   }
 
   /* The sheet's shape (COR-2322 AC4): a 20px top radius, a square bottom edge that meets the

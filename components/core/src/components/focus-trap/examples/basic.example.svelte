@@ -15,29 +15,38 @@
   closes it and returns focus to the opener.
 </p>
 
-<Button id="focus-trap-opener" onclick={() => (open = !open)}>
-  {open ? 'Close focus trap' : 'Open focus trap'}
-</Button>
+<!-- A column, so the trap's region sits below the opener at every width instead of beside it. -->
+<div style="display: grid; justify-items: start; gap: var(--cinder-space-4);">
+  <Button id="focus-trap-opener" onclick={() => (open = !open)}>
+    {open ? 'Close focus trap' : 'Open focus trap'}
+  </Button>
 
-{#if open}
-  <!--
+  {#if open}
+    <!--
     The trap returns focus to whatever held it when it opened. Safari does not focus a button when
     it is clicked, so nothing would hold it: restoreFallback names the opener so focus always
     comes back to it, in every browser and when the trap is closed from outside.
   -->
-  <FocusTrap
-    restoreFallback="#focus-trap-opener"
-    style="
-      display: inline-flex;
+    <FocusTrap
+      restoreFallback="#focus-trap-opener"
+      data-focus-trap-state="active"
+      style="
+      display: grid;
       gap: var(--cinder-space-3);
-      margin-block-start: var(--cinder-space-4);
       padding: var(--cinder-space-4);
-      border: var(--cinder-border-width) solid var(--cinder-border);
+      border: var(--cinder-border-width) solid var(--cinder-ring-color);
       border-radius: var(--cinder-radius-lg);
       background: var(--cinder-surface-raised);
     "
-  >
-    <Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
-    <Button variant="primary" onclick={() => (open = false)}>Save changes</Button>
-  </FocusTrap>
-{/if}
+    >
+      <!-- The accent border and this line tell an active trap from a plain box. -->
+      <span style="color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">
+        Focus is trapped here.
+      </span>
+      <div style="display: flex; flex-wrap: wrap; gap: var(--cinder-space-3);">
+        <Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
+        <Button variant="primary" onclick={() => (open = false)}>Save changes</Button>
+      </div>
+    </FocusTrap>
+  {/if}
+</div>

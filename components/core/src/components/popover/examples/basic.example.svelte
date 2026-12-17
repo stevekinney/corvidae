@@ -15,10 +15,12 @@
 <!--
   align-items: flex-start prevents the Popover (and its trigger Button) from
   stretching to the full container width. Without it, the trigger Button becomes
-  a wide bar and the panel arrow no longer aligns to the trigger center.
+  a wide bar and the panel arrow no longer aligns to the trigger center. The panel opens below
+  its trigger, so the 12rem under it is reserved and the open panel never lands on the next
+  example.
 -->
 <div
-  style="padding: 4rem; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem;"
+  style="padding: 4rem 4rem 12rem; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem;"
 >
   <!--
     focusManagement="preserve" keeps focus on the trigger after open.

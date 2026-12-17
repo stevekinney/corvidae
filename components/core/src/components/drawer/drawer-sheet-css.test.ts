@@ -268,9 +268,15 @@ describe('Drawer bottom placement width and list inset', () => {
     expect(declared(selector, 'margin-inline')).toBe('auto');
   });
 
-  test('a GroupedList in the body bleeds out by the rows inset so its text meets the title edge', () => {
-    expect(declared('.cinder-drawer__body > .cinder-grouped-list', 'margin-inline')).toBe(
+  // The bleed is on the start edge only: the rows' dividers end where the footer's action ends, not
+  // 16px past it, so they are inset by the same amount at both ends (round three).
+  test('a GroupedList in the body bleeds out at the start by the rows inset, and not at the end', () => {
+    expect(declared('.cinder-drawer__body > .cinder-grouped-list', 'margin-inline-start')).toBe(
       'calc(var(--cinder-space-4) * -1)',
     );
+    expect(
+      declared('.cinder-drawer__body > .cinder-grouped-list', 'margin-inline'),
+    ).toBeUndefined();
+    expect(declared('.cinder-drawer__body > .cinder-grouped-list', 'margin-inline-end')).toBe('0');
   });
 });

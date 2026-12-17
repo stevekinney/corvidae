@@ -104,23 +104,49 @@ describe('Dropdown menu geometry', () => {
     expect(dropdownCss).not.toContain('scrollbar-gutter: ');
   });
 
-  test('a hovered trigger fills with the inset surface, not the near-invisible hover tint', () => {
+  test('a hovered trigger pulls the surface toward the ink, so it moves by more than a few of 255', () => {
     const hover = ruleFor(
       ".cinder-dropdown-trigger:hover:not([aria-expanded='true']):not([aria-disabled='true'])",
     );
-    expect(declaration(hover, 'background')).toBe('var(--cinder-surface-inset)');
+    expect(declaration(hover, 'background')).toBe(
+      'color-mix(in oklch, var(--cinder-surface), var(--cinder-border-ink) 12%)',
+    );
+  });
+
+  test('a group label in the bracketed menu takes the items inline margin, so their text aligns', () => {
+    const label = ruleFor('.cinder-dropdown__menu .cinder-dropdown-label');
+    const item = ruleFor('.cinder-dropdown__menu .cinder-dropdown-item');
+    expect(declaration(label, 'margin-inline')).toBeDefined();
+    expect(declaration(label, 'margin-inline')).toBe(declaration(item, 'margin-inline'));
+  });
+
+  test('a danger item directly after a safe item is divided from it by default', () => {
+    const selector =
+      ".cinder-dropdown-item:not([data-cinder-variant='danger']) + .cinder-dropdown-item[data-cinder-variant='danger']";
+    // The selector wraps across lines in the stylesheet, so match with whitespace collapsed.
+    const flat = (rule: Rule | undefined) => rule?.selector.replace(/\s+/g, ' ');
+    let gap: Rule | undefined;
+    let divider: Rule | undefined;
+    parse(dropdownCss).walkRules((rule) => {
+      if (flat(rule) === selector) gap = rule;
+      if (flat(rule) === `${selector}::before`) divider = rule;
+    });
+    expect(declaration(gap, 'margin-block-start')).toContain('--cinder-space-1');
+    expect(declaration(divider, 'background')).toBe('var(--cinder-border-faint)');
   });
 });
 
 describe('Dropdown open example', () => {
   // The part pages (item, group, label, separator, menu) render the parent's examples, and a menu
-  // only shows its parts while open, so one example mounts the menu open with every part in it.
-  test('an example mounts the menu open with a group, a label, a separator and a danger item', () => {
+  // only shows its parts while open, so one example holds every part. It stays closed until asked:
+  // a menu mounted open is a docked sheet with a page-wide scrim on a phone.
+  test('an example holds a group, a label, a separator and a danger item, and starts closed', () => {
     const source = readFileSync(
       fileURLToPath(new URL('./examples/open-menu.example.svelte', import.meta.url)),
       'utf8',
     );
-    expect(source).toContain('let open = $state(true)');
+    expect(source).not.toMatch(/\$state\(true\)/);
+    expect(source).not.toContain('bind:open');
     for (const part of ['Group', 'Label', 'Separator', 'Item variant="danger"']) {
       expect(source).toContain(`<Dropdown.${part}`);
     }

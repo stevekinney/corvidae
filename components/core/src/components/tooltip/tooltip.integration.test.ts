@@ -84,6 +84,12 @@ const popoverTriggerSnippet = createRawSnippet(() => ({
   setup: () => {},
 }));
 
+const popoverPanelTriggerSnippet = createRawSnippet(() => ({
+  render: () =>
+    '<div class="cinder-popover" data-cinder-portal-owner="test-popover-scope"><button type="button">Hover me</button></div>',
+  setup: () => {},
+}));
+
 const multiDescriptionTriggerSnippet = createRawSnippet(() => ({
   render: () => `<button type="button" aria-describedby="alpha beta">Hover me</button>`,
   setup: () => {},
@@ -254,6 +260,24 @@ describe('Tooltip', () => {
       props: {
         text: 'Tooltip content',
         children: popoverTriggerSnippet,
+      },
+    });
+    const wrapper = requiredInstance(
+      container.querySelector('.cinder-tooltip-wrapper'),
+      HTMLElement,
+    );
+
+    await triggerDelayedTooltipShow(wrapper);
+    flushSync();
+
+    expect(queryTooltip()?.hasAttribute('data-cinder-over-popover')).toBe(true);
+  });
+
+  test('elevates a visible tooltip whose trigger sits inside the open popover panel', async () => {
+    const { container } = render(Tooltip, {
+      props: {
+        text: 'Tooltip content',
+        children: popoverPanelTriggerSnippet,
       },
     });
     const wrapper = requiredInstance(

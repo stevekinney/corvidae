@@ -1,13 +1,13 @@
 <script lang="ts" module>
   export const title = 'Arrow indicator';
   export const description =
-    'Opens with its pointer arrow visible, pointing back at the trigger that opened it.';
+    'Shows its pointer arrow, pointing back at the trigger that opened it. The card opens on hover or focus of the link, or from the Show card button, which is the route a touch screen has; a card is a preview, so what it says is also true of where the link goes.';
 </script>
 
 <script lang="ts">
   import { Button, HoverCard } from '@lostgradient/cinder';
 
-  let open = $state(true);
+  let open = $state(false);
 </script>
 
 <!-- The card opens below its trigger, so the room is reserved under the row, not above it. -->

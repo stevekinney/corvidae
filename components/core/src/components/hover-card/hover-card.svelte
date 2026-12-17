@@ -105,7 +105,9 @@
     placement: () => placement as Placement,
     offset: () => offset,
     arrowVisible: () => arrowVisible,
-    widthMode: () => 'content',
+    // `none`: the card's own stylesheet caps it at 20rem. The `content` mode wrote an inline 28rem
+    // cap that out-ranked it, so on a phone the card spanned the viewport.
+    widthMode: () => 'none',
   });
 
   function clearTimers() {

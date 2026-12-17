@@ -102,11 +102,16 @@
     flex-direction: row;
   }
 
-  .cinder-speed-dial-action[data-cinder-label-placement='start'] {
+  /* An explicit placement wins over the direction's default order. These selectors repeat the
+     direction rules' own, plus the placement attribute, so they outrank them (the plain
+     `.cinder-speed-dial-action[...]` form lost, and `start` had no visible effect). */
+  .cinder-speed-dial__actions[data-cinder-direction]
+    .cinder-speed-dial-action[data-cinder-label-placement='start'] {
     flex-direction: row-reverse;
   }
 
-  .cinder-speed-dial-action[data-cinder-label-placement='end'] {
+  .cinder-speed-dial__actions[data-cinder-direction]
+    .cinder-speed-dial-action[data-cinder-label-placement='end'] {
     flex-direction: row;
   }
 

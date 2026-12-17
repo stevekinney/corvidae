@@ -138,15 +138,17 @@ describe('Popover sheetBelow', () => {
     expect(document.body.querySelector('.cinder-popover__sheet-title')).toBeNull();
   });
 
-  test('the docked sheet css spans the viewport, dims the page and draws a handle', async () => {
+  // The docked sheet is non-modal: nothing behind it is inert and a press outside dismisses it. A
+  // page-wide shadow in the backdrop colour made it read as modal while the page stayed live, and
+  // the handle promised a drag the sheet does not have.
+  test('the docked sheet css spans the viewport, lifts its edge, and neither dims the page nor draws a handle', async () => {
     const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
     const docked = css.slice(css.indexOf(".cinder-popover[data-cinder-sheet='docked'] {"));
     const rule = docked.slice(0, docked.indexOf('}'));
     expect(rule).toContain('max-inline-size: none;');
-    expect(rule).toContain(
-      '0 0 0 100vmax var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop))',
-    );
-    expect(css).toContain(".cinder-popover[data-cinder-sheet='docked']::before {");
+    expect(rule).toContain('box-shadow: 0 -0.5rem 1.5rem -0.25rem');
+    expect(rule).not.toContain('100vmax');
+    expect(css).not.toContain(".cinder-popover[data-cinder-sheet='docked']::before");
   });
 
   test('at tablet width the popover stays anchored', async () => {

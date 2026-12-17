@@ -97,6 +97,10 @@
   const sheetBreakpoint = $derived(readViewportBreakpoint(sheetBelow, 'Modal', 'sheetBelow'));
   const narrowViewport = useViewportBelow(() => sheetBreakpoint);
   const sheet = $derived(narrowViewport.current && !isChromeless);
+  // The grabber invites a person to dismiss the sheet by hand, so it is drawn only when the sheet
+  // can be dismissed that way. An alertdialog refuses a backdrop press, and a handle on it would
+  // promise a gesture that does nothing.
+  const showGrabber = $derived(sheet && dismissOnBackdropClick !== false);
 
   // The body joins the tab order only while it scrolls, so text-only modal content remains
   // reachable by keyboard after a person tabs past the close control.
@@ -287,6 +291,7 @@
     aria-modal="true"
     data-cinder-chrome={isChromeless ? 'none' : undefined}
     data-cinder-sheet={sheet ? 'docked' : undefined}
+    data-cinder-grabber={sheet && !showGrabber ? 'none' : undefined}
     {...isChromeless ? { 'aria-label': ariaLabel } : { 'aria-labelledby': titleId }}
     {...isNonEmptyString(describedById)
       ? { 'aria-describedby': describedById }
@@ -328,7 +333,7 @@
           recoveryFocus: () => bodyElement,
         })}
       >
-        {#if sheet}<div class="cinder-modal__grabber" aria-hidden="true"></div>{/if}
+        {#if showGrabber}<div class="cinder-modal__grabber" aria-hidden="true"></div>{/if}
         {#if !isChromeless}
           <div
             class="cinder-modal__header"

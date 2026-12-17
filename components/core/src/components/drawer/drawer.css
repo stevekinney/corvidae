@@ -365,7 +365,9 @@
    * and labels' text lands on the body's edge, where the title and the footer actions start, not
    * 16px inside it. */
   .cinder-drawer__body > .cinder-grouped-list {
-    margin-inline: calc(var(--cinder-space-4) * -1);
+    margin-inline-start: calc(var(--cinder-space-4) * -1);
+    /* Not at the end: the dividers end where the footer's action ends, so they are inset alike. */
+    margin-inline-end: 0;
   }
 
   .cinder-drawer__body[data-cinder-fit-content] {

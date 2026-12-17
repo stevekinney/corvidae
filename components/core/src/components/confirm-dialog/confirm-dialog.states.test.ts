@@ -299,6 +299,18 @@ describe('ConfirmDialog failure', () => {
     expect(callout.textContent).toContain('Nothing was removed.');
   });
 
+  test('the failure action is the primary, full-size button, so it outweighs Cancel', () => {
+    const { container } = render(ConfirmDialog, {
+      props: { ...base, error: 'It failed.', errorAction: { label: 'Retry', onAction: () => {} } },
+    });
+    const action = requiredInstance(
+      container.querySelector('.cinder-confirm-dialog__failure button'),
+      HTMLButtonElement,
+    );
+    expect(action.classList.contains('button-variant-primary')).toBe(true);
+    expect(action.classList.contains('button-size-sm')).toBe(false);
+  });
+
   test('the action starts at the leading edge, under the message', () => {
     const { container } = render(ConfirmDialog, {
       props: { ...base, error: 'It failed.', errorAction: { label: 'Retry', onAction: () => {} } },

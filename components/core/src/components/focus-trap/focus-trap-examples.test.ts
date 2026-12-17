@@ -27,3 +27,14 @@ describe('FocusTrap basic example', () => {
     expect(await read('basic')).toContain('focus cycles between Cancel and Save changes');
   });
 });
+
+describe('FocusTrap example layout', () => {
+  // Round three: the region sat 4px after the opener on one line at 1280, and an active trap looked
+  // identical to a plain bordered box.
+  test('stacks the region under the opener and marks it as active', async () => {
+    const source = await read('basic');
+    expect(source).toContain('display: grid; justify-items: start;');
+    expect(source).toContain('Focus is trapped here.');
+    expect(source).toContain('border: var(--cinder-border-width) solid var(--cinder-ring-color)');
+  });
+});

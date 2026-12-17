@@ -162,3 +162,13 @@ describe('command-palette.css sheet form', () => {
     expect(cssText).toContain(":root[data-reduced-motion='on']");
   });
 });
+
+describe('CommandPalette listbox gutter', () => {
+  // `scrollbar-gutter: stable` reserved about 15px for a scrollbar that was absent, leaving the
+  // active row 6px from the panel's start edge and 22px from its end.
+  test('reserves no scrollbar gutter, so the rows are inset evenly', () => {
+    const rule = /\.cinder-command-palette__listbox\s*\{([^}]*)\}/.exec(cssText)?.[1] ?? '';
+    expect(rule).toMatch(/scrollbar-gutter:\s*auto;/);
+    expect(rule).not.toContain('scrollbar-gutter: stable');
+  });
+});

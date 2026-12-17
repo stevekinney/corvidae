@@ -15,6 +15,7 @@
     <Dropdown.Menu>
       <Dropdown.Item onclick={() => (selected = 'Copy link')}>Copy link</Dropdown.Item>
       <Dropdown.Item onclick={() => (selected = 'Duplicate')}>Duplicate</Dropdown.Item>
+      <Dropdown.Separator />
       <Dropdown.Item variant="danger" onclick={() => (selected = 'Delete')}>Delete</Dropdown.Item>
     </Dropdown.Menu>
   </Dropdown>
