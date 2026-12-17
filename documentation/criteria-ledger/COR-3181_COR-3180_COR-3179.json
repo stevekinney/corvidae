@@ -1,7 +1,7 @@
 {
   "issue": "COR-3181_COR-3180_COR-3179",
   "branch": "bureau-temporal/b2-correction-2",
-  "checkedAt": "01428b0409071d9dfec339635852ffef15b80cd0",
+  "checkedAt": "a1d0e2910f9c5697ef92d89b473989374add4282",
   "briefVersion": "dae3de2e1e69",
   "status": "READY",
   "criteria": [
@@ -43,7 +43,7 @@
     {
       "id": "COR-3181 AC8",
       "status": "met-on-branch",
-      "evidence": "session-guardrails-scenario tainting agent and session-memory-scenario recaller: step 2 refused after step 1 taint; correction 2: step-retry taint-crash: attempt 1 recall flagged and quarantined, taint written by compare-and-set to the saved-result store before the hook returned, Worker SIGKILLed after the step charge was saved; attempt 2 recall flags nothing, the step result carries the taint, step 2 call refused GUARDRAIL_BLOCKED with 0 effects; red before the fix: step 2 call succeeded. A taint write failure fails BUREAU_STEP_TAINT_UNRECORDED with no tool run; step-calls.test.ts taint record round-trip, first wins, fail closed"
+      "evidence": "session-guardrails-scenario tainting agent and session-memory-scenario recaller: step 2 refused after step 1 taint; correction 2: step-retry taint-crash: attempt 1 recall flagged and quarantined, taint written by compare-and-set to the saved-result store before the hook returned, Worker SIGKILLed after the step charge was saved; attempt 2 recall flags nothing, the step result carries the taint, step 2 call refused GUARDRAIL_BLOCKED with 0 effects; red before the fix: step 2 call succeeded. A taint write failure fails BUREAU_STEP_TAINT_UNRECORDED with no tool run; step-calls.test.ts taint record round-trip, first wins, fail closed; a taint an earlier, still-running attempt records after the later attempt's first read is read again and reported (red before the re-read: outcome taint undefined); focused checks at a1d0e2910f exit 0"
     },
     {
       "id": "COR-3181 AC9",
