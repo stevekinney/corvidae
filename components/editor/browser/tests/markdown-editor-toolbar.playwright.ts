@@ -135,7 +135,8 @@ test('MarkdownEditor settings card keeps toolbar and raw mode usable in a constr
   const modeToggle = toolbarWrapper.getByRole('radiogroup', { name: 'Editor mode' });
   const sourceTextarea = editorWrapper.locator('textarea.markdown-editor.source-mode');
 
-  await expect(toolbar).toBeVisible();
+  // Raw mode draws only the mode switch, not a row of formatting buttons that would do nothing.
+  await expect(toolbar).toHaveCount(0);
   await expect(modeToggle).toBeVisible();
   await expect(sourceTextarea).toBeVisible();
 
@@ -154,17 +155,17 @@ test('MarkdownEditor settings card keeps toolbar and raw mode usable in a constr
   expect(metrics.width).toBeLessThanOrEqual(900);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
 
-  const toolbarBox = await toolbar.boundingBox();
   const modeToggleBox = await modeToggle.boundingBox();
   const textareaBox = await sourceTextarea.boundingBox();
 
-  const toolbarMetrics = requireBox(toolbarBox, 'Toolbar');
   const modeToggleMetrics = requireBox(modeToggleBox, 'Mode toggle');
   const textareaMetrics = requireBox(textareaBox, 'Source textarea');
 
-  expectInsideContentBox(toolbarMetrics, metrics);
   expectInsideContentBox(modeToggleMetrics, metrics);
-  expect(modeToggleMetrics.y - (toolbarMetrics.y + toolbarMetrics.height)).toBeLessThanOrEqual(12);
+  // The switch sits above the text with no more than a small gap between them.
+  expect(textareaMetrics.y - (modeToggleMetrics.y + modeToggleMetrics.height)).toBeLessThanOrEqual(
+    24,
+  );
   expect(textareaMetrics.height).toBeGreaterThanOrEqual(256);
 });
 
