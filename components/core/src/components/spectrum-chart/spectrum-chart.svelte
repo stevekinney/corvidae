@@ -43,7 +43,7 @@
   let measuredWidth = $state(400);
   // The plot loses about this much to the magnitude labels and padding, before they are measured.
   const ESTIMATED_AXIS_MARGIN = 56;
-  const MINIMUM_DEFAULT_HEIGHT = 200;
+  const MINIMUM_DEFAULT_HEIGHT = 240;
   const MAXIMUM_DEFAULT_HEIGHT = 320;
 
   const observeResize = useResizeObserver((entries) => {
@@ -53,7 +53,7 @@
     if (entry && entry.contentRect.width > 0) measuredWidth = entry.contentRect.width;
   });
 
-  // Without a `height` the plot keeps a third of its width, between 200 and 320px, so a wide chart
+  // Without a `height` the plot keeps a third of its width, between 240 and 320px, so a wide chart
   // is never a 9:1 strip of crushed bars and a narrow one is still tall enough to read.
   const resolvedHeight = $derived(
     height ??

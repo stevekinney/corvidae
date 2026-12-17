@@ -259,9 +259,9 @@ describe('RadarChart', () => {
       tooltip: true,
     });
     expect(queryByText('Speed: 73')).toBeNull();
-    await fireEvent.focus(getByRole('button', { name: 'Product A, Speed, 73' }));
+    await fireEvent.focus(getByRole('img', { name: 'Product A, Speed, 73' }));
     expect(queryByText('Speed: 73')).toBeTruthy();
-    await fireEvent.keyDown(getByRole('button', { name: 'Product A, Speed, 73' }), {
+    await fireEvent.keyDown(getByRole('img', { name: 'Product A, Speed, 73' }), {
       key: 'Escape',
     });
     expect(queryByText('Speed: 73')).toBeNull();

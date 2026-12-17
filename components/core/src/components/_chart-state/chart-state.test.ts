@@ -79,3 +79,15 @@ describe('ChartState frame and content', () => {
     expect(container.querySelector('.cinder-chart-state__glyph')).not.toBeNull();
   });
 });
+
+describe('ChartState glyph size', () => {
+  test('the glyph carries its own size and its rule outranks a chart svg rule', () => {
+    const { container } = render(ChartState, { kind: 'empty', message: 'No chart data' });
+    const glyph = container.querySelector('.cinder-chart-state__glyph');
+    expect(glyph?.getAttribute('width')).toBe('32');
+    expect(glyph?.getAttribute('height')).toBe('32');
+    // `.cinder-<chart> svg` has specificity (0,1,1); one class would lose to it and the glyph
+    // would stretch to the chart's width.
+    expect(css).toMatch(/\.cinder-chart-state \.cinder-chart-state__glyph \{[^}]*inline-size/);
+  });
+});

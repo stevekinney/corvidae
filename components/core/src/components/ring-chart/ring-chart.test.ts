@@ -333,3 +333,12 @@ describe('RingChart legend', () => {
     expect(label).toContain('min-inline-size: 0');
   });
 });
+
+describe('RingChart legend beside the graphic', () => {
+  test('wraps beneath the ring when the pair does not fit, with no fixed container threshold', () => {
+    const body = css.match(/\.cinder-ring-chart__body--legend-end \{[^}]*\}/)?.[0] ?? '';
+    expect(body).toContain('flex-wrap: wrap');
+    expect(body).toContain('max-inline-size: 100%');
+    expect(css).not.toMatch(/@container \(inline-size < 22rem\)/);
+  });
+});

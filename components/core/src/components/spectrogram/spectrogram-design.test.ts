@@ -80,8 +80,8 @@ describe('Spectrogram design defaults', () => {
       frames: wide,
       dataTableVisibility: 'visible',
     });
-    // The test width is 400px: (400 - 128) / 64 is 4 columns, fewer than the ten a hidden table keeps.
-    expect(container.querySelectorAll('thead th')).toHaveLength(1 + 4);
+    // The test width is 400px: (400 - 144) / 80 is 3 columns, fewer than the ten a hidden table keeps.
+    expect(container.querySelectorAll('thead th')).toHaveLength(1 + 3);
     expect(container.querySelector('caption')?.textContent).toContain('frames');
   });
 });

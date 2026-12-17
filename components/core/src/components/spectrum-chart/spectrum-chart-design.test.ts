@@ -54,11 +54,11 @@ describe('SpectrumChart design defaults', () => {
     expect(shown.length).toBeLessThan(manyBins.length);
   });
 
-  test('the default height follows the width and never drops below 200px', () => {
+  test('the default height follows the width and never drops below 240px', () => {
     const { container } = render(SpectrumChart, { label: 'Spectrum', bins: manyBins });
     const viewport = container.querySelector<HTMLElement>('.cinder-spectrum-chart__viewport');
-    // The test width is 400px, a third of which is under the 200px floor.
-    expect(viewport?.style.height).toBe('200px');
+    // The test width is 400px, a third of which is under the 240px floor.
+    expect(viewport?.style.height).toBe('240px');
   });
 
   test('an explicit height is respected as given', () => {

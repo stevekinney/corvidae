@@ -210,7 +210,7 @@ describe('AreaChart', () => {
     // interactive descendants (nested-interactive axe violation).
     expect(svg?.getAttribute('role')).toBeNull();
     // The interactive buttons must still be present and focusable.
-    const buttons = container.querySelectorAll('[role="button"][tabindex="0"]');
+    const buttons = container.querySelectorAll('[role="img"][tabindex="0"]');
     expect(buttons.length).toBeGreaterThan(0);
   });
 
@@ -235,7 +235,7 @@ describe('AreaChart', () => {
 
     // The svg itself is aria-hidden while loading; nothing inside it may be
     // reachable by keyboard, or a Tab press lands on a hidden focus target.
-    expect(container.querySelectorAll('[role="button"][tabindex="0"]').length).toBe(0);
+    expect(container.querySelectorAll('[role="img"][tabindex="0"]').length).toBe(0);
     expect(container.querySelectorAll('.cinder-area-chart__area').length).toBe(0);
   });
 
@@ -255,7 +255,7 @@ describe('AreaChart', () => {
       series,
     });
 
-    await fireEvent.focus(getByRole('button', { name: 'Usage, Jan, 30' }));
+    await fireEvent.focus(getByRole('img', { name: 'Usage, Jan, 30' }));
     expect(queryByText('Jan: 30')).toBeTruthy();
 
     await rerender({ label: 'Usage trend', loading: true, tooltip: true, series });
@@ -278,7 +278,7 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Usage, Jan, 30' });
+    const target = getByRole('img', { name: 'Usage, Jan, 30' });
 
     await fireEvent.focus(target);
     expect(queryByText('Jan: 30')).toBeTruthy();
@@ -291,7 +291,7 @@ describe('AreaChart', () => {
     setTestViewportWidth(375);
     try {
       const { getByRole } = render(AreaChart, { label: 'Usage trend', tooltip: true, series });
-      await fireEvent.focus(getByRole('button', { name: 'Usage, Jan, 30' }));
+      await fireEvent.focus(getByRole('img', { name: 'Usage, Jan, 30' }));
       const tooltip = document.body.querySelector('[role="tooltip"]');
       expect(tooltip).not.toBeNull();
       expect(tooltip?.closest('[data-cinder-sheet]')).toBeNull();
@@ -303,7 +303,7 @@ describe('AreaChart', () => {
 
   test('keyboard focus renders one visual-only SVG focus-ring layer', async () => {
     const { container, getByRole } = render(AreaChart, { label: 'Usage trend', series });
-    const target = getByRole('button', { name: 'Usage, Jan, 30' });
+    const target = getByRole('img', { name: 'Usage, Jan, 30' });
 
     await fireEvent.focus(target);
     expect(container.querySelector('.cinder-area-chart__focus-ring-layer')).toBeNull();
@@ -330,7 +330,7 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Usage, Jan, 30' });
+    const target = getByRole('img', { name: 'Usage, Jan, 30' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -351,7 +351,7 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Usage, Jan, 30' });
+    const target = getByRole('img', { name: 'Usage, Jan, 30' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -371,7 +371,7 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const target = getByRole('button', { name: 'Usage, Jan, 30' });
+    const target = getByRole('img', { name: 'Usage, Jan, 30' });
 
     await fireEvent.keyDown(window, { key: 'Tab' });
     await fireEvent.focus(target);
@@ -392,8 +392,8 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const firstTarget = getByRole('button', { name: 'Usage, Jan, 30' });
-    const secondTarget = getByRole('button', { name: 'Storage, Jan, 15' });
+    const firstTarget = getByRole('img', { name: 'Usage, Jan, 30' });
+    const secondTarget = getByRole('img', { name: 'Storage, Jan, 15' });
 
     await fireEvent.focus(firstTarget);
     expect(container.querySelector('.cinder-area-chart__focus-ring-layer')).toBeNull();
@@ -412,8 +412,8 @@ describe('AreaChart', () => {
       tooltip: true,
       series,
     });
-    const focusedTarget = getByRole('button', { name: 'Usage, Jan, 30' });
-    const hoveredTarget = getByRole('button', { name: 'Storage, Jan, 15' });
+    const focusedTarget = getByRole('img', { name: 'Usage, Jan, 30' });
+    const hoveredTarget = getByRole('img', { name: 'Storage, Jan, 15' });
     const hitSurface = container.querySelector('.cinder-area-chart__hit-surface');
 
     await fireEvent.focus(focusedTarget);
@@ -457,5 +457,14 @@ describe('AreaChart', () => {
     await fireEvent.click(getByRole('button', { name: 'Usage' }));
     await fireEvent.click(getByRole('button', { name: 'Storage' }));
     expect(getByText('No chart data')).toBeTruthy();
+  });
+});
+
+describe('AreaChart tooltip placement', () => {
+  test('the readout for a point at the plot start opens toward the plot, clear of the y axis', async () => {
+    const { getByRole } = render(AreaChart, { label: 'Usage trend', tooltip: true, series });
+    await fireEvent.focus(getByRole('img', { name: 'Usage, Jan, 30' }));
+    const panel = document.body.querySelector('[data-cinder-placement]');
+    expect(panel?.getAttribute('data-cinder-placement')).toBe('top-start');
   });
 });

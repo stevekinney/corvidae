@@ -196,6 +196,14 @@
     marginBottom: 0,
     marginLeft: 0,
   };
+  // The axis names sit just outside the plot, so a readout above a point in the upper half would
+  // cover the very label that names the value: it opens toward the centre there, and above the
+  // point everywhere else.
+  const tooltipPlacement = $derived(
+    interaction.activeTarget && interaction.activeTarget.y < model.layout.centerY
+      ? ('bottom' as const)
+      : ('top' as const),
+  );
   const keyboardEnabled = $derived(tooltip !== false && model.targets.length > 0);
   const legendShown = $derived(legendVisible(legendPosition, series.length) && series.length > 1);
   const showPlot = $derived(!loading && !model.empty);
@@ -339,7 +347,7 @@
           {#each model.rings as ring (ring.fraction)}
             <text
               class="cinder-radar-chart__ring-label"
-              x={ring.labelPoint.x + 4}
+              x={ring.labelPoint.x + 6}
               y={ring.labelPoint.y}
               dominant-baseline="middle">{ring.label}</text
             >
@@ -353,7 +361,7 @@
               cy={target.y}
               r="8"
               tabindex="0"
-              role="button"
+              role="img"
               data-cinder-target-id={target.id}
               data-cinder-series-id={target.seriesId}
               aria-label={`${target.seriesLabel}, ${target.xLabel}, ${target.valueLabel}`}
@@ -375,6 +383,7 @@
         id={`${rootId}-tooltip`}
         target={interaction.activeTarget}
         geometry={tooltipGeometry}
+        placement={tooltipPlacement}
         content={tooltip}
       />
     {/if}

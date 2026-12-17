@@ -18,3 +18,24 @@ describe('MapLegend swatches', () => {
     expect(css).toMatch(/data-state='live'\] \{[^}]*var\(--cinder-map-marker-live-fill\)/);
   });
 });
+
+describe('MapLegend rows and swatches', () => {
+  test('entries sit in a balanced grid, not a ragged flex wrap', () => {
+    const legendCss = readFileSync(new URL('./map-legend.css', import.meta.url), 'utf8');
+    const items = legendCss.match(/\.cinder-map-legend__items \{[^}]*\}/)?.[0] ?? '';
+    expect(items).toContain('display: grid');
+    expect(items).not.toContain('flex-wrap');
+  });
+
+  test('the selected swatch copies the marker: the same edge, no focus-ring colour', () => {
+    const legendCss = readFileSync(new URL('./map-legend.css', import.meta.url), 'utf8');
+    const markerCss = readFileSync(
+      new URL('../map-marker/map-marker.css', import.meta.url),
+      'utf8',
+    );
+    const swatch = legendCss.match(/\[data-state='selected'\] \{[^}]*\}/)?.[0] ?? '';
+    expect(swatch).toContain('--cinder-border-contrast');
+    expect(swatch).not.toContain('ring-color');
+    expect(markerCss).toContain('--cinder-border-contrast');
+  });
+});

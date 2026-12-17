@@ -32,7 +32,7 @@
   }
 
   .cinder-spectrogram__cell {
-    stroke: color-mix(in oklch, var(--_cinder-chart-grid, currentColor), transparent 88%);
+    stroke: color-mix(in oklch, var(--_cinder-chart-grid, currentColor), transparent 72%);
     stroke-width: 0.5;
   }
 
@@ -52,6 +52,10 @@
     max-inline-size: 16rem;
     block-size: var(--cinder-space-2);
     border-radius: var(--cinder-radius-full);
+    /* The low end of the ramp is a faint tint that all but vanishes on a white page; a control
+       border keeps the key's whole length visible. */
+    border: var(--cinder-border-width) solid var(--cinder-border-control);
+    box-sizing: content-box;
   }
 
   .cinder-spectrogram__tick-label {

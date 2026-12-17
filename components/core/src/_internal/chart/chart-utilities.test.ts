@@ -270,4 +270,12 @@ describe('scale factories', () => {
     expect(scale('b')).toBeCloseTo(50);
     expect(scale.bandwidth()).toBeCloseTo(50);
   });
+
+  test('createBandScale caps a band and keeps it centred where the full band was', () => {
+    const scale = createBandScale(['a', 'b'], [0, 1000], 0, 120);
+    expect(scale.bandwidth()).toBe(120);
+    // Each full band is 500 wide, so a 120 band is inset by 190 and still centred at 250 and 750.
+    expect(scale('a')! + 60).toBeCloseTo(250);
+    expect(scale('b')! + 60).toBeCloseTo(750);
+  });
 });

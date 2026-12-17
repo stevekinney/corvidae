@@ -384,7 +384,7 @@
                   width="12"
                   height="12"
                   tabindex="0"
-                  role="button"
+                  role="img"
                   data-cinder-target-id={target.id}
                   data-cinder-series-id={target.seriesId}
                   data-cinder-focus-ring-active={barFocusRing && focusRingTarget?.id === target.id

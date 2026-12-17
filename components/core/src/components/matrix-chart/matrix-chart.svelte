@@ -32,6 +32,7 @@
     valueField,
     colorScale = 'sequential',
     cellLabelsVisible = true,
+    legend = true,
     height = 280,
     loading = false,
     dataTableCaption,
@@ -349,6 +350,21 @@
       {/if}
     </svg>
   </div>
+  {#if legend && !loading && !isEmpty && !domain.isEmpty}
+    <!-- The colour key: the ramp the cells use with the values at its ends (and its middle, when
+         diverging), so a darker cell is never an unlabelled shade. The numbers are also in the
+         data table. -->
+    <div class="cinder-matrix-chart__legend" aria-hidden="true">
+      <span class="cinder-matrix-chart__legend-value">{formatValue(domain.min)}</span>
+      <span
+        class="cinder-matrix-chart__legend-ramp"
+        style:background={colorScale === 'diverging'
+          ? `linear-gradient(to right in oklch, ${ramp.negative}, ${ramp.neutral}, ${ramp.positive})`
+          : `linear-gradient(to right in oklch, ${ramp.low}, ${ramp.high})`}
+      ></span>
+      <span class="cinder-matrix-chart__legend-value">{formatValue(domain.max)}</span>
+    </div>
+  {/if}
   {#if hasDataTable}
     <ChartDataTable
       caption={dataTableCaption ?? label}

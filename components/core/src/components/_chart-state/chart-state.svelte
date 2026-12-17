@@ -25,6 +25,8 @@
   {:else}
     <svg
       class="cinder-chart-state__glyph"
+      width="32"
+      height="32"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

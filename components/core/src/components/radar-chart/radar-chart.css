@@ -121,15 +121,15 @@
      * under it; the labels are drawn above the series for the same reason. */
     paint-order: stroke;
     stroke: var(--_cinder-chart-background, var(--cinder-surface-canvas));
-    stroke-width: 3px;
+    stroke-width: 5px;
     stroke-linejoin: round;
   }
 
-  /* The point targets answer the pointer: a hand cursor and a soft disc under it. */
+  /* The point targets answer the pointer with a soft disc under it. They only read out a value, so
+   * they keep the default cursor: a hand would promise an action they do not have. */
   .cinder-radar-chart__focus-target {
     fill: transparent;
     outline: none;
-    cursor: pointer;
   }
 
   .cinder-radar-chart__focus-target:hover {

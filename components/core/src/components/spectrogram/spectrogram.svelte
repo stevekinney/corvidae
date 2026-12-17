@@ -225,13 +225,15 @@
   // For accessibility, sample every-Nth frame and bin so the full range is represented
   // rather than silently truncating to first-N.
   const maxTableBins = 10;
-  // A visible table keeps only as many frame columns as fit its box (about 64px each beside the
-  // frequency column), so no column is ever cut off mid-glyph behind a scroll; the caption says
-  // how many were sampled. A screen-reader table has no width, so it keeps ten.
+  // A visible table keeps only as many frame columns as fit its box, so no column is cut off
+  // mid-glyph behind a scroll; the caption says how many were sampled. The estimate is generous
+  // (a 144px frequency column and 80px per frame column: a header such as "Frequency bin" and a
+  // value such as "0.532" with their cell padding measure wider than the 64px first assumed), and
+  // two columns is the floor. A screen-reader table has no width, so it keeps ten.
   const maxTableFrames = $derived(
     dataTableVisibility === 'screen-reader-only'
       ? 10
-      : Math.min(10, Math.max(3, Math.floor((measuredWidth - 128) / 64))),
+      : Math.min(10, Math.max(2, Math.floor((measuredWidth - 144) / 80))),
   );
   const tableFrameStep = $derived(Math.max(1, Math.ceil(frames.length / maxTableFrames)));
   const tableBinStep = $derived(Math.max(1, Math.ceil(binCount / maxTableBins)));
