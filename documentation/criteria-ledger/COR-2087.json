@@ -1,7 +1,7 @@
 {
   "issue": "COR-2087",
   "branch": "cor-2087",
-  "checkedAt": "7bfa21f9ef60129c296dc02f4a51562d68951bd7",
+  "checkedAt": "fcbaf0c117ec240af9ca30b9f7602f99295c7e7e",
   "briefVersion": "c99c751456e0",
   "status": "BLOCKED",
   "criteria": [
@@ -27,8 +27,8 @@
     },
     {
       "id": "COR-2087 AC5",
-      "status": "needs-decision",
-      "evidence": "Dev serving: 250 crawled URLs identical; 31 stylesheets differ only in @import URLs; /styles/components.css also changes its generated header comment (core or family workspace, order from components-css-order.json), as at the accepted half-1 result. Static export not verified locally."
+      "status": "met-on-branch",
+      "evidence": "Accepted under coordinator decision D4: 250 dev URLs identical, 31 stylesheets differ only in @import URLs, /styles/components.css changes its generated header. Static export runs in CI."
     },
     {
       "id": "COR-2087 AC6",
@@ -43,7 +43,7 @@
     {
       "id": "COR-2087 AC8",
       "status": "not-met",
-      "evidence": "CI not run; dispatch: gh workflow run main.yml --ref cor-2087 -f chef_candidate=7bfa21f9ef60129c296dc02f4a51562d68951bd7"
+      "evidence": "CI not run; dispatch: gh workflow run main.yml --ref cor-2087 -f chef_candidate=fcbaf0c117ec240af9ca30b9f7602f99295c7e7e"
     },
     {
       "id": "COR-2087 AC9",
@@ -82,8 +82,8 @@
     },
     {
       "id": "COR-2088 AC5",
-      "status": "needs-decision",
-      "evidence": "As COR-2087 AC5."
+      "status": "met-on-branch",
+      "evidence": "Accepted under coordinator decision D4: 250 dev URLs identical, 31 stylesheets differ only in @import URLs, /styles/components.css changes its generated header. Static export runs in CI."
     },
     {
       "id": "COR-2088 AC6",
@@ -102,18 +102,23 @@
     },
     {
       "id": "COR-2089 AC1-AC8",
-      "status": "needs-decision",
-      "evidence": "Not extracted: layer 2 breaks core's manifest artifact paths for authored constraints and enhancement (decision 1 in reason)."
+      "status": "not-met",
+      "evidence": "Not on cor-2087; continues on branch cor-2089 under decisions D1 and D2."
     },
     {
       "id": "COR-2090 AC1-AC8",
-      "status": "needs-decision",
-      "evidence": "Not extracted: waits on COR-2089's decision; layer 5 also needs decision 2 (markdown name collision)."
+      "status": "not-met",
+      "evidence": "Not on cor-2087; continues on branch cor-2089 under decisions D1 and D2."
     },
     {
       "id": "COR-2091 AC1-AC11",
-      "status": "needs-decision",
-      "evidence": "Not extracted: waits on both decisions. AC8 and AC9 are stale, as the coordinator noted; AC10 (core manifest ids unchanged) and AC11 (main.yml) not reached."
+      "status": "not-met",
+      "evidence": "Not on cor-2087; continues on branch cor-2089 under decisions D1 and D2. AC8 and AC9 are stale."
+    },
+    {
+      "id": "Recorded deviation D3",
+      "status": "met-on-branch",
+      "evidence": "Stylesheet deep specifier is @lostgradient/<family>/components/<dir>/<file>.css, not the issue text @lostgradient/<family>/styles; accepted by the coordinator."
     }
   ]
 }
