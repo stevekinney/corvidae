@@ -29,7 +29,7 @@ afterAll(async () => {
 });
 
 async function open(name: string): Promise<D1Database> {
-  return (await worker.getD1Database(name)) as D1Database;
+  return worker.getD1Database(name);
 }
 
 async function applyExported(database: D1Database): Promise<void> {
