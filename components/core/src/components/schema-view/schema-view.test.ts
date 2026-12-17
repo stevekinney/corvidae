@@ -354,8 +354,8 @@ describe('SchemaView', () => {
     const label = requiredInstance(field.querySelector('.cinder-schema-view__label'), HTMLElement);
     expect(label.title).toBe(label.textContent);
     expect(label.textContent?.length).toBeGreaterThan(40);
-    // The dot is a sibling after the label, so a long label never removes it.
-    expect(label.nextElementSibling?.getAttribute('aria-label')).toBe('Required');
+    // The dot ends the label's own text flow, so a long label never strands it on the first line.
+    expect(label.lastElementChild?.getAttribute('aria-label')).toBe('Required');
     const css = readFileSync(new URL('./schema-view.css', import.meta.url), 'utf8');
     const labelRule = /\.cinder-schema-view__label\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
     expect(labelRule).toContain('overflow-wrap: break-word');
@@ -603,5 +603,23 @@ describe('SchemaView on a tool page', () => {
         startsOptional: true,
       },
     ]);
+  });
+});
+
+describe('SchemaView required marker flow', () => {
+  test('the required dot sits inside the label, so a wrapped name keeps it after the last word', () => {
+    const { container } = render(SchemaView, {
+      schema: {
+        type: 'object',
+        required: ['name'],
+        properties: { name: { type: 'string' }, other: { type: 'string' } },
+      },
+    });
+    const labels = [...container.querySelectorAll('.cinder-schema-view__label')];
+    const required = labels.filter((label) => label.querySelector('.cinder-schema-view__required'));
+    expect(required).toHaveLength(1);
+    expect(
+      container.querySelectorAll('.cinder-schema-view__field > .cinder-schema-view__required'),
+    ).toHaveLength(0);
   });
 });

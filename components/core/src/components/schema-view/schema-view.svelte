@@ -211,11 +211,15 @@
                 {#if row.ancestors.length > 0}
                   <span class="cinder-sr-only">{`${row.ancestors.join(' › ')} › `}</span>
                 {/if}
-                <span class="cinder-schema-view__label" title={field.label}>{field.label}</span>
-                {#if field.required}
-                  <span class="cinder-schema-view__required" role="img" aria-label="Required"
-                  ></span>
-                {/if}
+                <!-- The dot is inside the label's own text flow, so a name that wraps keeps it after
+                     its last word instead of stranding it at the end of the first line. -->
+                <span class="cinder-schema-view__label" title={field.label}
+                  >{field.label}{#if field.required}<span
+                      class="cinder-schema-view__required"
+                      role="img"
+                      aria-label="Required"
+                    ></span>{/if}</span
+                >
               </div>
               <div class="cinder-schema-view__cell cinder-schema-view__kind" role="cell">
                 <span class="cinder-schema-view__type" data-cinder-kind={field.kind}
