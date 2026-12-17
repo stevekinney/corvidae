@@ -1,64 +1,119 @@
 {
   "issue": "COR-2087",
   "branch": "cor-2087",
-  "checkedAt": "03eb4288509d371473171d13b1e2f01f28ebcde1",
+  "checkedAt": "7bfa21f9ef60129c296dc02f4a51562d68951bd7",
   "briefVersion": "c99c751456e0",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "COR-2087 AC1",
-      "status": "not-met",
-      "evidence": "No move made; blocked on the examples and fixture cycle decision."
+      "status": "met-on-branch",
+      "evidence": "No component directory of the 79 layer-1 families is in git ls-files under components/core/src/components (82 directories checked)."
     },
     {
       "id": "COR-2087 AC2",
-      "status": "not-met",
-      "evidence": "Not run; no change."
+      "status": "met-on-branch",
+      "evidence": "CI=true bunx turbo run lint typecheck test --filter='./components/*' exits 0 at 7bfa21f9, 434/434 tasks (tmp/chef/scratch/COR-2087-c9e3fd33/final/ac2.log)."
     },
     {
       "id": "COR-2087 AC3",
-      "status": "not-met",
-      "evidence": "Not run; no change."
+      "status": "met-on-branch",
+      "evidence": "export-names.ts on core's barrel identical to merged main cfb36853 (tmp/chef/scratch/COR-2087-c9e3fd33/base2 vs final/export-names-head.txt)."
     },
     {
       "id": "COR-2087 AC4",
-      "status": "not-met",
-      "evidence": "Not run; no change."
+      "status": "met-on-branch",
+      "evidence": "css-fingerprint identical to cfb36853; export names identical; resolved theme is part of the fingerprint."
     },
     {
       "id": "COR-2087 AC5",
-      "status": "not-met",
-      "evidence": "Not run; no change."
+      "status": "needs-decision",
+      "evidence": "Dev serving: 250 crawled URLs identical; 31 stylesheets differ only in @import URLs; /styles/components.css also changes its generated header comment (core or family workspace, order from components-css-order.json), as at the accepted half-1 result. Static export not verified locally."
     },
     {
       "id": "COR-2087 AC6",
-      "status": "not-met",
-      "evidence": "Not run; no change."
+      "status": "met-on-branch",
+      "evidence": "cinder exports-surface test passes in the AC2 run."
     },
     {
       "id": "COR-2087 AC7",
-      "status": "not-met",
-      "evidence": "Not run; no change."
+      "status": "met-on-branch",
+      "evidence": "Sharded inherited-key-reads allowlist entries 74, against 74 at cfb36853."
     },
     {
       "id": "COR-2087 AC8",
       "status": "not-met",
-      "evidence": "Not run; no change."
+      "evidence": "CI not run; dispatch: gh workflow run main.yml --ref cor-2087 -f chef_candidate=7bfa21f9ef60129c296dc02f4a51562d68951bd7"
     },
     {
       "id": "COR-2087 AC9",
-      "status": "needs-decision",
-      "evidence": "derive-families does not model @lostgradient/cinder imports from examples and tests, so its map hides the cycle."
+      "status": "met-on-branch",
+      "evidence": "derive-families.ts --check exits 0 at 7bfa21f9; 198 packages in 10 layers, family workspaces counted."
     },
     {
       "id": "COR-2087 AC10",
       "status": "not-met",
-      "evidence": "Not run; no change."
+      "evidence": "Needs a publish=false Cinder release dispatch in CI; pack-cinder-release vendors family sources and their dependencies (qrcode from qr-code)."
     },
     {
       "id": "COR-2087 AC11",
+      "status": "met-on-branch",
+      "evidence": "Dry run after editing divider.css: 34 of 584 task hashes change, in divider and its dependents chat, cinder, editor, examples, terminal, plus foundation#test and tokens#test, whose inputs read every component stylesheet (components/*/src/**) as they read core's before (tmp/chef/scratch/COR-2087-c9e3fd33/final/dry-diff.txt)."
+    },
+    {
+      "id": "COR-2088 AC1",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC1, for meter through the end of layer 1."
+    },
+    {
+      "id": "COR-2088 AC2",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC2."
+    },
+    {
+      "id": "COR-2088 AC3",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC3."
+    },
+    {
+      "id": "COR-2088 AC4",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC4."
+    },
+    {
+      "id": "COR-2088 AC5",
+      "status": "needs-decision",
+      "evidence": "As COR-2087 AC5."
+    },
+    {
+      "id": "COR-2088 AC6",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC6."
+    },
+    {
+      "id": "COR-2088 AC7",
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC7."
+    },
+    {
+      "id": "COR-2088 AC8",
       "status": "not-met",
-      "evidence": "Not run; no change."
+      "evidence": "One main.yml run with COR-2087; not dispatched."
+    },
+    {
+      "id": "COR-2089 AC1-AC8",
+      "status": "needs-decision",
+      "evidence": "Not extracted: layer 2 breaks core's manifest artifact paths for authored constraints and enhancement (decision 1 in reason)."
+    },
+    {
+      "id": "COR-2090 AC1-AC8",
+      "status": "needs-decision",
+      "evidence": "Not extracted: waits on COR-2089's decision; layer 5 also needs decision 2 (markdown name collision)."
+    },
+    {
+      "id": "COR-2091 AC1-AC11",
+      "status": "needs-decision",
+      "evidence": "Not extracted: waits on both decisions. AC8 and AC9 are stale, as the coordinator noted; AC10 (core manifest ids unchanged) and AC11 (main.yml) not reached."
     }
   ]
 }
