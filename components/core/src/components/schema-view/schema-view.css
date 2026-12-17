@@ -179,6 +179,13 @@
    * with a dot of the full hue. The words are the default text colour, so they read whatever the
    * hue. Each kind keeps one hue everywhere: text green, number blue, yes or no amber, object
    * violet, list teal, choice pink. */
+  /* Inside the label the dot is part of the text, centred on the line, a space after the last word. */
+  .cinder-schema-view__label > .cinder-schema-view__required {
+    display: inline-block;
+    margin-inline-start: var(--cinder-space-1-5);
+    vertical-align: middle;
+  }
+
   .cinder-schema-view__type {
     --_cinder-schema-view-hue: var(--cinder-text-subtle);
     display: inline-flex;

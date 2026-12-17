@@ -56,8 +56,18 @@ describe('RunStepTimeline round three', () => {
       stylesheet,
       ".cinder-run-step-timeline__details .cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger",
     );
-    expect(trigger.get('margin-inline-end')).toBe('0');
+    // The extra width is exactly the start pull-out, so the trigger's end edge is the step's edge.
+    expect(trigger.get('margin-inline')).toBe('calc(-1 * var(--cinder-space-2)) 0');
     expect(trigger.get('inline-size')).toBe('calc(100% + var(--cinder-space-2))');
+  });
+
+  test('a detail trigger takes a hover surface, so label and chevron read as one row', () => {
+    const css = Bun.file(stylesheet).text();
+    return css.then((text) => {
+      expect(text).toMatch(
+        /@media \(hover: hover\) \{\s*\.cinder-run-step-timeline__details[^{]*:hover:not\(:disabled\) \{\s*background: var\(--cinder-surface-hover\);/,
+      );
+    });
   });
 
   test('a lane outcome badge never breaks its word and may drop whole to the next line', () => {

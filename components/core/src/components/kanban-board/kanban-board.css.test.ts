@@ -33,3 +33,16 @@ describe('KanbanBoard built-in card layout', () => {
     expect(title.get('padding-inline-end')).toContain('--cinder-space-6');
   });
 });
+
+describe('KanbanBoard collapsed column', () => {
+  test('a collapsed column shrinks to its header and gives its width back to the board', () => {
+    const open = declarationsFor(stylesheet, '.cinder-kanban-board__column');
+    expect(open.get('flex')).toContain('min(var(--cinder-kanban-column-width), 75cqi)');
+    const collapsed = declarationsFor(
+      stylesheet,
+      '.cinder-kanban-board__column:not([data-cinder-expanded])',
+    );
+    expect(collapsed.get('flex')).toBe('0 0 auto');
+    expect(collapsed.get('inline-size')).toBe('14rem');
+  });
+});

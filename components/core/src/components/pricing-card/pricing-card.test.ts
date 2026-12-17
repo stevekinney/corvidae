@@ -416,4 +416,12 @@ describe('PricingCard stylesheet contract', () => {
     );
     expect(text).toMatch(/\.cinder-pricing-card__price \{[^}]*margin-block-start: auto;/);
   });
+
+  test('the card is never a size container, because containment turns its subgrid into a plain grid', async () => {
+    const text = await css;
+    const cardRule = /\n {2}\.cinder-pricing-card \{([^}]*)\}/.exec(text)?.[1] ?? '';
+    expect(cardRule).not.toBe('');
+    expect(cardRule).not.toContain('container-type');
+    expect(text).toMatch(/\.cinder-pricing-card__header \{[^}]*container-type: inline-size;/);
+  });
 });

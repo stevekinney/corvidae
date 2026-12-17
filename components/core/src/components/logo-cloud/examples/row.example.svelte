@@ -18,7 +18,7 @@
   const logos = ['Quillmark', 'Harborline', 'Fernwood', 'Brightloop', 'Tallyhouse'].map(
     (name, index) => {
       const width = name.length * 17 + 12;
-      const markup = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='40' viewBox='0 0 ${width} 40'><text x='${width / 2}' y='28' text-anchor='middle' font-size='24' fill='#5f6a7d' ${faces[index]}>${name}</text></svg>`;
+      const markup = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='40' viewBox='0 0 ${width} 40'><text x='${width / 2}' y='28' text-anchor='middle' font-size='24' fill='#7d8698' ${faces[index]}>${name}</text></svg>`;
       return {
         id: name.toLowerCase(),
         src: `data:image/svg+xml,${encodeURIComponent(markup)}`,

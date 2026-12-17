@@ -468,3 +468,19 @@ describe('KeyValueEditor stylesheet contract', () => {
     );
   });
 });
+
+describe('KeyValueEditor spare row', () => {
+  test('the empty last row invites a new pair in the column names, and filled rows have no placeholder', () => {
+    const { container } = render(KeyValueEditor, {
+      entries: [{ id: 'a', key: 'PORT', value: '80' }],
+      keyLabel: 'Name',
+    });
+    const inputs = [...container.querySelectorAll('input')];
+    expect(inputs.map((input) => input.getAttribute('placeholder'))).toEqual([
+      null,
+      null,
+      'Add name',
+      'Add value',
+    ]);
+  });
+});

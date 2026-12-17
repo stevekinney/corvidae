@@ -88,7 +88,7 @@
   {@const text = labelFor(key)}
   {#if key.length > LONG_KEY_LENGTH}
     {@const open = openKeys.get(key) === true}
-    <Tooltip text={describeLongKey(key)} placement="top">
+    <Tooltip text={describeLongKey(key)} placement="bottom">
       <!-- The label is cut to three lines. Its tooltip carries the whole key for a pointer and a
            keyboard; the button opens it in place, which is the only way to read it on a touch
            screen, where no tooltip shows. -->
@@ -205,7 +205,7 @@
             {options}
             compact
           /></strong
-        >{#if index < entries.length - 1}<span aria-hidden="true">,</span>{/if}</span
+        >{#if index < entries.length - 1}<span aria-hidden="true">&#8288;,</span>{/if}</span
       >{' '}
     {/each}
   </p>

@@ -57,6 +57,8 @@ describe('JsonViewer stylesheet', () => {
       });
     });
     expect(guarded).toBe(true);
+    // The gate sits below the width a phone gives a viewer inside a padded card (about 17rem).
+    expect(readFileSync(stylesheetUrl, 'utf8')).toContain('@container (width >= 14rem) {');
     expect(declarationsFor(stylesheetUrl, '.cinder-json-viewer').get('container-type')).toBe(
       'inline-size',
     );

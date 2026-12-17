@@ -194,8 +194,9 @@
   /* In a viewer wide enough to hold it (a 28-character timestamp at this size needs about 15rem
    * with its key), a timestamp or an id stays on one line and never breaks at a hyphen. In a
    * narrower viewer it wraps like any value: a token cut at a hyphen is better than a value cut
-   * off at the edge. A phone's viewer is at least 20rem, so its timestamps stay whole. */
-  @container (width >= 20rem) {
+   * off at the edge. The gate is 14rem, below what a phone gives a viewer inside a padded card
+   * (about 17rem), so a timestamp there stays whole instead of breaking at a hyphen. */
+  @container (width >= 14rem) {
     .cinder-json-viewer__value[data-cinder-unbreakable] {
       white-space: nowrap;
     }
