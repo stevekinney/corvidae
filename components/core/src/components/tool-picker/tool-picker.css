@@ -264,6 +264,7 @@
      reads at every width. */
   .cinder-tool-picker__fact-label {
     display: none;
+    margin-inline-end: var(--cinder-space-1);
     color: var(--cinder-text-muted);
   }
 
@@ -280,7 +281,7 @@
     }
 
     .cinder-tool-picker__row {
-      grid-template-columns: 1rem minmax(0, 1fr) auto;
+      grid-template-columns: 1rem 8rem minmax(0, 1fr);
       row-gap: var(--cinder-space-1);
     }
 
@@ -296,6 +297,7 @@
     .cinder-tool-picker__detail {
       grid-column: 3;
       inline-size: auto;
+      text-align: start;
     }
   }
 }
