@@ -365,6 +365,7 @@
   function makeContext(options: {
     menuId: string;
     anchorElement: () => HTMLElement | null;
+    fallbackAnchorElement?: () => HTMLElement | null | undefined;
     fallbackPlacement?:
       DropdownContext['fallbackPlacement'] | (() => DropdownContext['fallbackPlacement']);
     isOpen: () => boolean;
@@ -383,6 +384,9 @@
       },
       get anchorElement() {
         return options.anchorElement();
+      },
+      get fallbackAnchorElement() {
+        return options.fallbackAnchorElement?.();
       },
       get fallbackPlacement() {
         return typeof options.fallbackPlacement === 'function'
@@ -406,6 +410,27 @@
 
   function submenuFallbackPlacement(triggerId: string): DropdownContext['fallbackPlacement'] {
     return submenuDirection(triggerId) === 'rtl' ? 'left-start' : 'right-start';
+  }
+
+  /**
+   * Where a submenu anchors. Beside its row when either side of the parent menu has room for it.
+   * On a phone neither does, and a submenu dropped below its own row covered the rows under it
+   * (Delete Workspace and the separator above it), so it anchors to the parent menu and drops
+   * below the whole menu instead. `undefined` keeps the row as the anchor.
+   */
+  function submenuFallbackAnchor(
+    parentMenuKey: string,
+    isOpen: () => boolean,
+  ): HTMLElement | undefined {
+    if (!isOpen()) return undefined;
+    const parent = menuElements.get(parentMenuKey);
+    if (!parent) return undefined;
+    const bounds = parent.getBoundingClientRect();
+    if (bounds.width === 0 && bounds.height === 0) return undefined;
+    // The submenu's own minimum width (menu-bar.css: 12rem), in pixels at the document's font size.
+    const needed = 12 * parseFloat(getComputedStyle(document.documentElement).fontSize || '16');
+    const roomAtEnd = document.documentElement.clientWidth - bounds.right;
+    return roomAtEnd >= needed || bounds.left >= needed ? undefined : parent;
   }
 
   function submenuOpenArrow(triggerId: string): 'ArrowLeft' | 'ArrowRight' {
@@ -933,6 +958,11 @@
                     context={makeContext({
                       menuId: submenuKey,
                       anchorElement: () => findElementById(submenuTrigger),
+                      fallbackAnchorElement: () =>
+                        submenuFallbackAnchor(
+                          topLevelMenuId(menu.id),
+                          () => openSubmenuKey === submenuKey,
+                        ),
                       fallbackPlacement: () => submenuFallbackPlacement(submenuTrigger),
                       isOpen: () => openSubmenuKey === submenuKey,
                       close: () => closeMenuAndFocusTrigger(menu.id),
