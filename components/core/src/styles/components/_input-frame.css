@@ -47,6 +47,32 @@
     cursor: not-allowed;
   }
 
+  /* A disabled field draws a dashed edge. In dark the fill and the colour steps of a disabled field
+     sit a few levels of 255 from an enabled one (the fill, the edge and an empty field's missing
+     text all read alike), so the dash is the cue that does not depend on a tone: it is the same
+     in both themes and for an empty field. One rule lists every text-entry frame, so a new field
+     joins by adding its selector here and `disabled-field-edge.test.ts` fails when a field that
+     paints the disabled edge is missing from it (Loupe audit round three, 2026-12-16). */
+  .cinder-_input-frame:disabled,
+  .cinder-_input-frame[data-disabled],
+  .cinder-input:disabled,
+  .cinder-input-group--disabled,
+  .cinder-textarea:disabled,
+  .cinder-select:disabled,
+  .cinder-select[aria-disabled='true'],
+  .cinder-multi-select__trigger:disabled,
+  .cinder-combobox__input:disabled,
+  .cinder-tag-input[data-disabled] .cinder-tag-input__control,
+  .cinder-date-range-field__date-input:disabled,
+  .cinder-date-range-field__calendar-trigger:disabled {
+    border-style: dashed;
+  }
+
+  /* On its own so a browser without `:has()` keeps the rule above. */
+  .cinder-date-picker__control:has(.cinder-date-picker__input:disabled) {
+    border-style: dashed;
+  }
+
   @supports selector(:user-invalid) {
     .cinder-_input-frame:user-invalid:not([aria-invalid='true']):not([data-invalid]) {
       border-color: var(--cinder-control-border-invalid);
