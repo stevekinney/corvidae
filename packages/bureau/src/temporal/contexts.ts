@@ -1023,13 +1023,14 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
       const fenced = context ?? initial;
       // Every claimed Run the read did not find, so a Run a start brought up meanwhile ends too.
       const known = new Set(fenced.runs.map(({ info }) => info.workflowId));
-      const extra = (
-        await Promise.all(
-          (fenced.record?.claims ?? [])
-            .filter(({ workflowId }) => !known.has(workflowId))
-            .map(({ workflowId }) => describe(workflowId)),
-        )
-      ).flatMap((info) => (info === undefined || refusalOf(info) !== undefined ? [] : [info]));
+      const claimed = await Promise.all(
+        (fenced.record?.claims ?? [])
+          .filter(({ workflowId }) => !known.has(workflowId))
+          .map(({ workflowId }) => describe(workflowId)),
+      );
+      const extra = claimed.flatMap((info) =>
+        info === undefined || refusalOf(info) !== undefined ? [] : [info],
+      );
       const live = [...fenced.runs.map(({ info }) => info), ...extra].filter(
         (info) => info.status.name === 'RUNNING',
       );

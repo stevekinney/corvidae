@@ -506,9 +506,11 @@ try {
       assert(born.status === 'admitted');
       await settled(born.reference);
       const rebornId = born.reference.session.id;
-      const firstLife = (await bureau.contexts.get(rebornId))?.incarnation;
+      const firstRead = await bureau.contexts.get(rebornId);
+      const firstLife = firstRead?.incarnation;
       assert(firstLife !== undefined);
-      assert.equal((await bureau.contexts.delete(rebornId)).deleted, true);
+      const firstDeletion = await bureau.contexts.delete(rebornId);
+      assert.equal(firstDeletion.deleted, true);
       await waitUntil(
         async () => {
           try {
@@ -523,7 +525,8 @@ try {
       const reborn = await start('reborn', 'second life');
       assert(reborn.status === 'admitted');
       await settled(reborn.reference);
-      const secondLife = (await bureau.contexts.get(rebornId))?.incarnation;
+      const secondRead = await bureau.contexts.get(rebornId);
+      const secondLife = secondRead?.incarnation;
       assert(secondLife !== undefined && secondLife !== firstLife);
       const stale = { incarnation: firstLife };
       assert.equal(await bureau.contexts.rename(rebornId, 'Stale', stale), undefined);

@@ -123,7 +123,8 @@ describe('a start on a context racing an archive', () => {
       reason: 'context-busy',
     });
     release.resolve();
-    expect((await pending).status).toBe('admitted');
+    const admitted = await pending;
+    expect(admitted.status).toBe('admitted');
   });
 
   it('refuses a start that stalled past its claim before its Run starts, and every retry of it', async () => {

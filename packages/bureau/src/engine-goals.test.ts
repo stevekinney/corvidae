@@ -240,7 +240,7 @@ describe('a Bureau whose execution engine runs its goals', () => {
       prompt: 'something else',
       validator: { name: 'check', version: '1' },
       bounds: { maximumAttempts: 2, maximumTotalSteps: 10 },
-    } as BureauGoalRequest);
+    });
 
     expect(created).toMatchObject({ outcome: 'conflict', goal: { goalRunId: 'g' } });
     expect(await goals.get('g')).toMatchObject({ goalRunId: 'g', status: 'failed' });

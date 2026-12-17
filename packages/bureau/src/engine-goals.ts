@@ -47,11 +47,11 @@ function unsupported(operation: string): never {
 export function routeEngineGoals<TName extends string>(
   weft: BureauGoals<TName>,
   selected: AgentExecutionGoals | undefined,
-  options: EngineGoalRouting,
+  routing: EngineGoalRouting,
 ): BureauGoals<TName> {
   if (selected === undefined) {
-    if (options.createForPlugin !== undefined) {
-      registerPluginGoalCreator(weft, options.createForPlugin);
+    if (routing.createForPlugin !== undefined) {
+      registerPluginGoalCreator(weft, routing.createForPlugin);
     }
     return weft;
   }
@@ -88,9 +88,9 @@ export function routeEngineGoals<TName extends string>(
     if (goalRunId !== undefined) {
       // A goal ID Weft holds stays Weft's, which answers the repeat or the conflict (COR-3186).
       if ((await weft.get(goalRunId)) !== undefined) {
-        return source === undefined || options.createForPlugin === undefined
+        return source === undefined || routing.createForPlugin === undefined
           ? weft.create(request)
-          : options.createForPlugin(request, source);
+          : routing.createForPlugin(request, source);
       }
       // A goal the engine already holds, under any owner, answers `existing` or `conflict` whatever
       // the catalog holds now, as Weft answers for a stored goal: a configuration the catalog no
@@ -118,7 +118,7 @@ export function routeEngineGoals<TName extends string>(
         readonly options: (source: string | undefined) => AgentExecutionGoalCreateOptions;
       } {
     const named = request.validator;
-    const resolution = options.catalog.resolve({ name: named?.name, version: named?.version });
+    const resolution = routing.catalog.resolve({ name: named?.name, version: named?.version });
     if (!resolution.ok) {
       return {
         refusal:

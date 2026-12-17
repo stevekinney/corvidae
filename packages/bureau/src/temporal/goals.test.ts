@@ -38,7 +38,7 @@ function harness() {
     scope: 'scope',
     client: temporal.client,
     taskQueue: 'queue',
-    definitionOf: async () => ({ revision: 'r1', maximumSteps: 1 }) as never,
+    definitionOf: async () => ({ revision: 'r1', maximumSteps: 1 }),
   });
   /** The one controller each goal ID has, answering its record as a running one does. */
   const controllers = () => {

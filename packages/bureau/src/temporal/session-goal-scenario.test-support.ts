@@ -386,13 +386,15 @@ try {
         await bureau.goals.create(request('continuer', 'continuer', { principal: 'other' })),
         { outcome: 'conflict' },
       );
-      assert.equal((await bureau.goals.get('continuer'))?.principal, principal);
+      const unscoped = await bureau.goals.get('continuer');
+      assert.equal(unscoped?.principal, principal);
       assert.equal(await bureau.goals.get('continuer', { principal: 'other' }), undefined);
       // An ended goal answers a stale revision as stale, before saying it is over, as on Weft.
-      assert.equal(
-        (await bureau.goals.cancel('continuer', { principal, expectedRevision: 0 })).outcome,
-        'stale-revision',
-      );
+      const staleCancel = await bureau.goals.cancel('continuer', {
+        principal,
+        expectedRevision: 0,
+      });
+      assert.equal(staleCancel.outcome, 'stale-revision');
       // The Bureau names a goal's owner from the engine that runs it.
       assert.equal(await bureau.ownerOf({ kind: 'goal', id: 'continuer' }), principal);
       // A resource that is not one rejects, never throws where it is asked.
