@@ -749,3 +749,21 @@ describe('Meter zone tints', () => {
     ).toBe('var(--cinder-border-width) solid var(--cinder-surface)');
   });
 });
+
+describe('Meter stacked tiers', () => {
+  test('the stacked tones step by wide, near even amounts in both themes', async () => {
+    const css = await Bun.file(new URL('./meter.css', import.meta.url)).text();
+    const mixes = (tier: number): number[] => {
+      const block = css.match(
+        new RegExp(`__share\\[data-cinder-tier='${tier}'\\],[^{]*\\{([^}]*)\\}`),
+      )?.[1];
+      return [...(block ?? '').matchAll(/accent-solid\) (\d+)%/g)].map((match) => Number(match[1]));
+    };
+    const light = [100, mixes(1)[0], mixes(2)[0], mixes(3)[0]] as number[];
+    const dark = [100, mixes(1)[1], mixes(2)[1], mixes(3)[1]] as number[];
+    for (const steps of [light, dark]) {
+      const gaps = steps.slice(1).map((value, index) => (steps[index] as number) - value);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(24);
+    }
+  });
+});

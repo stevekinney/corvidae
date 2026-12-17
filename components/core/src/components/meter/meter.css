@@ -115,14 +115,15 @@
     background: var(--cinder-accent-solid);
   }
 
-  /* The steps are even in the dark theme (100, 76, 52, 28 percent of the accent), where the old
-     uneven ones (62, 36, 20) left the second and third tones two near-identical pale blues. */
+  /* The steps are wide and near even in both themes (light 100, 68, 40, 16 percent of the accent;
+     dark 100, 74, 46, 18): three neighbouring tones that differ by under a quarter of the accent
+     (62, 36, 20 in light; 76, 52, 28 in dark) read as one band. */
   .cinder-meter__share[data-cinder-tier='1'],
   .cinder-meter__swatch[data-cinder-tier='1'] {
     /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
     background: light-dark(
-      color-mix(in oklch, var(--cinder-accent-solid) 62%, var(--_cinder-meter-tint-ground)),
-      color-mix(in oklch, var(--cinder-accent-solid) 76%, var(--_cinder-meter-tint-ground))
+      color-mix(in oklch, var(--cinder-accent-solid) 68%, var(--_cinder-meter-tint-ground)),
+      color-mix(in oklch, var(--cinder-accent-solid) 74%, var(--_cinder-meter-tint-ground))
     );
   }
 
@@ -130,8 +131,8 @@
   .cinder-meter__swatch[data-cinder-tier='2'] {
     /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
     background: light-dark(
-      color-mix(in oklch, var(--cinder-accent-solid) 36%, var(--_cinder-meter-tint-ground)),
-      color-mix(in oklch, var(--cinder-accent-solid) 52%, var(--_cinder-meter-tint-ground))
+      color-mix(in oklch, var(--cinder-accent-solid) 40%, var(--_cinder-meter-tint-ground)),
+      color-mix(in oklch, var(--cinder-accent-solid) 46%, var(--_cinder-meter-tint-ground))
     );
   }
 
@@ -139,8 +140,8 @@
   .cinder-meter__swatch[data-cinder-tier='3'] {
     /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of the accent, not a colour literal */
     background: light-dark(
-      color-mix(in oklch, var(--cinder-accent-solid) 20%, var(--_cinder-meter-tint-ground)),
-      color-mix(in oklch, var(--cinder-accent-solid) 28%, var(--_cinder-meter-tint-ground))
+      color-mix(in oklch, var(--cinder-accent-solid) 16%, var(--_cinder-meter-tint-ground)),
+      color-mix(in oklch, var(--cinder-accent-solid) 18%, var(--_cinder-meter-tint-ground))
     );
   }
 

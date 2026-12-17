@@ -999,3 +999,26 @@ test('the bar has its own surface and border, and its triggers are typeset like 
     /\.cinder-menu-bar__trigger\s*\{[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*padding:\s*var\(--cinder-space-1\) var\(--cinder-space-3\);/,
   );
 });
+
+describe('MenuBar submenu on a screen too narrow for a side submenu', () => {
+  test('anchors to the parent menu, so it drops below the whole menu and covers no row', async () => {
+    const { getByRole } = render(MenuBar, { props: { menus: fileEditViewMenus() } });
+    await fireEvent.click(getByRole('menuitem', { name: 'File' }));
+    await tick();
+    const parentMenu = requiredInstance(getByRole('menu', { name: 'File' }), HTMLElement);
+    // A parent that fills a phone: no 12rem of room beside it on either side.
+    parentMenu.getBoundingClientRect = () =>
+      ({ left: 8, top: 40, right: 367, bottom: 300, width: 359, height: 260 }) as DOMRect;
+    computePositionSpy.mockClear();
+
+    const submenuTrigger = getByRole('menuitem', { name: 'Open Recent' });
+    await fireEvent.keyDown(submenuTrigger, { key: 'ArrowRight' });
+
+    await waitFor(() => {
+      const anchoredToParent = computePositionSpy.mock.calls.some(
+        (call) => call.at(0) === parentMenu,
+      );
+      expect(anchoredToParent).toBe(true);
+    });
+  });
+});

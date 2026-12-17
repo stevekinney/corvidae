@@ -380,3 +380,13 @@ describe('sheetBelow in the pickers', () => {
     expect(menu.getAttribute('data-cinder-placement')).not.toBeNull();
   });
 });
+
+describe('Popover docked sheet edge', () => {
+  test('the docked sheet draws its top edge in the strong tier so it shows in light', async () => {
+    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    const docked = css.slice(css.indexOf(".cinder-popover[data-cinder-sheet='docked'] {"));
+    expect(docked.slice(0, docked.indexOf('}'))).toContain(
+      'border-block-start-color: var(--cinder-border-strong);',
+    );
+  });
+});

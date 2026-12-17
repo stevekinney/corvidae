@@ -231,3 +231,15 @@ test('the default label names the one list without promising a source pane', () 
   render(TransferList, { props: { items } });
   expect(screen.getByRole('listbox', { name: 'Items' })).toBeTruthy();
 });
+
+describe('TransferList selected and disabled rows', () => {
+  test('a selected row draws a start bar and a disabled label sits above the disabled ink', async () => {
+    const css = await Bun.file(new URL('./transfer-list.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__option\[aria-selected='true'\]::before \{[^}]*background: var\(--cinder-accent-solid\);/,
+    );
+    expect(css).toMatch(
+      /__option\[aria-disabled='true'\] \{\s*color: color-mix\(in oklab, var\(--cinder-text-disabled\), var\(--cinder-text-muted\) 50%\);/,
+    );
+  });
+});
