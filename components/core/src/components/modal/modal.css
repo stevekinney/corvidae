@@ -309,6 +309,17 @@
     }
   }
 
+  /* A chromeless dialog has no header to sit the close control in and paints no surface behind
+     it, so the control brings its own: a raised, themed chip pinned to the corner. It keeps its
+     contrast over a photograph, a scrim or a card, in light and dark. */
+  .cinder-modal__close[data-cinder-chrome='none'] {
+    inset-block-start: var(--cinder-space-3);
+    margin-inline: auto var(--cinder-space-3);
+    background: var(--cinder-surface-raised);
+    color: var(--cinder-text-default);
+    box-shadow: var(--cinder-shadow-md);
+  }
+
   .cinder-modal__close-icon {
     width: 1.25rem;
     height: 1.25rem;

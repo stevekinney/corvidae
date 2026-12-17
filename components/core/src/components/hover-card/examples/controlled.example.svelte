@@ -7,10 +7,13 @@
 <script lang="ts">
   import { Button, HoverCard } from '@lostgradient/cinder';
 
-  let open = $state(false);
+  let open = $state(true);
 </script>
 
-<div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+<!-- The card opens below its trigger, so the room is reserved under the row. -->
+<div
+  style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-block-end: 9rem;"
+>
   <Button onclick={() => (open = true)}>Show CIN-14 card</Button>
   <Button onclick={() => (open = false)}>Hide CIN-14 card</Button>
 

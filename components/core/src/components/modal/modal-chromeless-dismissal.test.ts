@@ -98,6 +98,21 @@ describe('Modal', () => {
     await fireEvent.click(scrim);
     expect(openValue).toBe(true);
   });
+  test('the chromeless close control brings its own raised surface, and the example keeps it', async () => {
+    const { container } = render(Modal, {
+      props: { open: true, chrome: 'none', 'aria-label': 'Viewer', children: emptySnippet },
+    });
+    const close = container.querySelector('.cinder-modal__close');
+    expect(close?.getAttribute('data-cinder-chrome')).toBe('none');
+    const css = await Bun.file(new URL('./modal.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-modal__close\[data-cinder-chrome='none'\]\s*\{[^}]*background:\s*var\(--cinder-surface-raised\);/s,
+    );
+    const example = await Bun.file(
+      new URL('./examples/chromeless.example.svelte', import.meta.url),
+    ).text();
+    expect(example).not.toContain('closeButtonVisible={false}');
+  });
   test('modal.css reserves no scrollbar gutter, so a chromeless body stays centred', async () => {
     // Regression: `scrollbar-gutter: stable` reserves an inline-end band on classic-scrollbar
     // platforms even when the body does not overflow. On a full-bleed chromeless surface that band

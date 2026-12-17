@@ -390,3 +390,51 @@ describe('Popover docked sheet edge', () => {
     );
   });
 });
+
+describe('Popover docked sheet way out', () => {
+  test('a docked sheet draws a Close button that closes the popover; a listbox surface draws none', async () => {
+    setTestViewportWidth(375);
+    let open = true;
+    render(Popover, {
+      props: {
+        get open() {
+          return open;
+        },
+        set open(value: boolean) {
+          open = value;
+        },
+        label: 'Time zone',
+        focusManagement: 'preserve',
+        role: 'group',
+        trigger: triggerSnippet,
+        children: contentSnippet,
+      },
+    });
+    let close: HTMLButtonElement | null = null;
+    await waitFor(() => {
+      close = document.body.querySelector<HTMLButtonElement>('.cinder-popover__sheet-close');
+      if (!close) throw new Error('close button not rendered');
+    });
+    expect(close!.getAttribute('aria-label')).toBe('Close');
+    await fireEvent.click(close!);
+    await waitFor(() => {
+      if (open) throw new Error('popover still open');
+    });
+  });
+
+  test('a docked listbox surface holds only options, so it draws no Close button', async () => {
+    setTestViewportWidth(375);
+    openPopover({ focusManagement: 'preserve', role: 'listbox' });
+    await waitFor(() => {
+      if (!document.body.querySelector('.cinder-popover')) throw new Error('panel not rendered');
+    });
+    expect(document.body.querySelector('.cinder-popover__sheet-close')).toBeNull();
+  });
+
+  test('the open trigger reads as pressed through a variant-independent overlay', async () => {
+    const css = await Bun.file(new URL('./popover.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-popover__trigger\[data-cinder-portal-owner\]\s*>\s*\[aria-expanded='true'\]\s*\{[^}]*background-image:/s,
+    );
+  });
+});

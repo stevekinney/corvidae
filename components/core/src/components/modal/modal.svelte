@@ -388,6 +388,7 @@
             bind:this={closeButtonElement}
             type="button"
             class="cinder-modal__close"
+            data-cinder-chrome={isChromeless ? 'none' : undefined}
             aria-label="Close"
             onclick={dismiss}
           >
