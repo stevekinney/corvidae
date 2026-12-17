@@ -50,8 +50,11 @@ import {
   type ReviewOutcome,
   type ReviewWait,
   type SessionActivities,
+  type SessionReviewRecord,
+  type SessionReviews,
   type SessionStart,
   type SessionState,
+  sessionReviewsQuery,
   type StoredRunResult,
   sessionInputReceiptQuery,
   sessionInputSupersedeUpdate,
@@ -79,6 +82,13 @@ const receipt = defineQuery<InputReceiptQuery, [string]>(sessionInputReceiptQuer
 const review = defineUpdate<ReviewOutcome, [ReviewCommand]>(sessionReviewUpdate);
 const state = defineQuery<SessionState>(sessionStateQuery);
 const reviewReceipt = defineQuery<ReviewReceiptQuery, [string]>(sessionReviewReceiptQuery);
+/**
+ * COR-3184: a Run started after this change answers {@link sessionReviewsQuery} with every review
+ * it holds or held, which `bureau.reviews` lists and reads. A Run recorded before it registers no
+ * such Query, and the driver reads its pending reviews from the state Query.
+ */
+const sessionReviewsPatch = 'bureau-session-reviews-v1';
+const sessionReviews = defineQuery<SessionReviews>(sessionReviewsQuery);
 const activityOptions = {
   // SESSION_ACTIVITY_START_TO_CLOSE_MILLISECONDS, as every recorded history scheduled it.
   startToCloseTimeout: '5 minutes',
@@ -207,6 +217,8 @@ function settlementFailure(error: unknown): ApplicationFailure {
 interface HeldCall {
   /** The waiting row's call ID. */
   readonly callId: string;
+  /** When the Run began to hold the call, in epoch milliseconds of Workflow time (COR-3184). */
+  readonly requestedAt: number;
   approval: HeldApproval;
   wait: ReviewWait;
   settling?: Settling | undefined;
@@ -253,9 +265,30 @@ function createApprovalHold(
     const at = lapsesAt(entry.approval);
     return expiring && entry.settling === undefined && at !== undefined && at <= now;
   };
+  /** Every call the Run no longer holds, by review ID, as `bureau.reviews` reads it (COR-3184). */
+  const closed = new Map<string, SessionReviewRecord>();
+  const close = (
+    entry: HeldCall,
+    status: SessionReviewRecord['status'],
+    decidedAt: number,
+    command?: ReviewCommand,
+  ) => {
+    closed.set(entry.wait.reviewId, {
+      kind: 'tool-approval',
+      wait: entry.wait,
+      requestedAt: entry.requestedAt,
+      status,
+      approval: entry.approval,
+      decidedAt,
+      ...(status === 'expired' ? { decidedBy: 'system:expiry' } : {}),
+      ...(command?.principal === undefined ? {} : { decidedBy: command.principal }),
+      ...(command?.reason === undefined ? {} : { reason: command.reason }),
+    });
+  };
   const expire = (entry: HeldCall, now: number) => {
     held.splice(held.indexOf(entry), 1);
     expired.set(entry.wait.reviewId, { wait: entry.wait, at: now });
+    close(entry, 'expired', now);
     lapses += 1;
   };
   const answered = async (settling: Settling): Promise<ReviewOutcome> => {
@@ -319,6 +352,17 @@ function createApprovalHold(
     waits: () => held.map(({ wait }) => wait),
     /** The calls whose approval lapsed, oldest first, with when each lapsed. */
     lapsed: () => [...expired.values()],
+    /** Each call the Run holds or held, closed ones first, oldest first (COR-3184). */
+    records: (): SessionReviewRecord[] => [
+      ...closed.values(),
+      ...held.map((entry): SessionReviewRecord => ({
+        kind: 'tool-approval',
+        wait: entry.wait,
+        requestedAt: entry.requestedAt,
+        status: 'pending',
+        approval: entry.approval,
+      })),
+    ],
     /** The call held under `reviewId`, with its signed approval, if the Run holds it. */
     held: (reviewId: string) => {
       const entry = held.find((candidate) => candidate.wait.reviewId === reviewId);
@@ -329,8 +373,11 @@ function createApprovalHold(
      * settlement ended the Run first, as one on a review no longer pending.
      */
     clear: () => {
-      for (const { settling, wait } of held) {
+      const now = Date.now();
+      for (const entry of held) {
+        const { settling, wait } = entry;
         if (settling !== undefined) settling.answer ??= noPendingReview(wait.reviewId);
+        close(entry, 'canceled', now);
       }
       held.length = 0;
     },
@@ -362,6 +409,7 @@ function createApprovalHold(
         const expiresAt = expiring ? lapsesAt(approval as HeldApproval) : undefined;
         held.push({
           callId: asked.callId,
+          requestedAt: Date.now(),
           approval: approval as HeldApproval,
           wait: {
             reviewId: approvalReviewId(executionId, asked.callId),
@@ -429,6 +477,16 @@ function createApprovalHold(
           settling.answer = admitted;
           held.splice(held.indexOf(entry), 1);
           decided.set(entry.wait.reviewId, command);
+          close(
+            entry,
+            command.decision === 'approve'
+              ? 'approved'
+              : command.decision === 'deny'
+                ? 'denied'
+                : 'rejected',
+            Date.parse(settling.command.decidedAt),
+            command,
+          );
           settledAny = true;
           return;
         }
@@ -797,6 +855,41 @@ async function runSession(
     ...(holdsApprovals ? { approvals: approvals.waits() } : {}),
     ...(expiresApprovals ? { expired: approvals.lapsed() } : {}),
   }));
+  // The review before the first step, as `bureau.reviews` reads it: asked when the Run started, and
+  // closed by its decision or by the Run's end (COR-3184).
+  const preStart = openReview;
+  let preStartClosed: SessionReviewRecord | undefined;
+  const closePreStart = (status: SessionReviewRecord['status'], command?: ReviewCommand): void => {
+    if (preStart === undefined || preStartClosed !== undefined) return;
+    preStartClosed = {
+      kind: 'human-wait',
+      wait: preStart,
+      requestedAt: workflowInfo().runStartTime.getTime(),
+      status,
+      decidedAt: Date.now(),
+      ...(command?.principal === undefined ? {} : { decidedBy: command.principal }),
+    };
+  };
+  if (patched(sessionReviewsPatch)) {
+    setHandler(sessionReviews, () => ({
+      agentName: start.agentName,
+      reviews: [
+        ...(preStartClosed !== undefined
+          ? [preStartClosed]
+          : openReview === undefined
+            ? []
+            : [
+                {
+                  kind: 'human-wait',
+                  wait: openReview,
+                  requestedAt: workflowInfo().runStartTime.getTime(),
+                  status: 'pending',
+                } satisfies SessionReviewRecord,
+              ]),
+        ...approvals.records(),
+      ],
+    }));
+  }
   if (holdsApprovals) {
     setHandler(approvalDecision, approvals.decide);
     setHandler(heldApproval, (reviewId) => {
@@ -836,6 +929,7 @@ async function runSession(
     decision = command.decision;
     reviews.set(command.id, command);
     openReview = undefined;
+    closePreStart(decision === 'approve' ? 'approved' : 'denied', command);
     return { status: 'admitted', decision };
   });
 
@@ -956,6 +1050,7 @@ async function runSession(
     throw error;
   } finally {
     accepting = false;
+    if (openReview !== undefined) closePreStart('canceled');
     openReview = undefined;
     approvals.clear();
     for (const admission of admissions.values()) {

@@ -120,43 +120,57 @@ async function runWorkerScenario(name: string, finished: string): Promise<string
 /** The tests the approval and expiry scenarios verified, once each ran. */
 let approvalsVerified: string[] = [];
 let expiryVerified: string[] = [];
-const [scenario, guardrails, memory, contexts, goals, approvals, expiry] = await Promise.all([
-  // The bundled script runs from a temporary directory, so it takes the recorded history by path.
-  outcomeOf(() =>
-    runScenario(
-      'session-scenario.test-support.ts',
-      'Bureau Temporal session verified.',
-      join(import.meta.dir, 'fixtures', 'bureau-temporal-0.1.0-session-history.json'),
+let reviewsVerified: string[] = [];
+const [scenario, guardrails, memory, contexts, goals, approvals, expiry, reviews] =
+  await Promise.all([
+    // The bundled script runs from a temporary directory, so it takes the recorded history by path.
+    outcomeOf(() =>
+      runScenario(
+        'session-scenario.test-support.ts',
+        'Bureau Temporal session verified.',
+        join(import.meta.dir, 'fixtures', 'bureau-temporal-0.1.0-session-history.json'),
+      ),
     ),
-  ),
-  outcomeOf(() =>
-    runScenario(
-      'session-guardrails-scenario.test-support.ts',
-      'Bureau Temporal guardrails verified.',
+    outcomeOf(() =>
+      runScenario(
+        'session-guardrails-scenario.test-support.ts',
+        'Bureau Temporal guardrails verified.',
+      ),
     ),
-  ),
-  outcomeOf(() =>
-    runScenario('session-memory-scenario.test-support.ts', 'Bureau Temporal memory verified.'),
-  ),
-  outcomeOf(() =>
-    runScenario('session-context-scenario.test-support.ts', 'Bureau Temporal contexts verified.'),
-  ),
-  outcomeOf(() =>
-    runScenario('session-goal-scenario.test-support.ts', 'Bureau Temporal goals verified.'),
-  ),
-  outcomeOf(async () => {
-    approvalsVerified = await runWorkerScenario(
-      'session-approval-scenario',
-      'Bureau Temporal approvals verified.',
-    );
-  }),
-  outcomeOf(async () => {
-    expiryVerified = await runWorkerScenario(
-      'session-expiry-scenario',
-      'Bureau Temporal approval expiry verified.',
-    );
-  }),
-]);
+    outcomeOf(() =>
+      runScenario('session-memory-scenario.test-support.ts', 'Bureau Temporal memory verified.'),
+    ),
+    outcomeOf(() =>
+      runScenario('session-context-scenario.test-support.ts', 'Bureau Temporal contexts verified.'),
+    ),
+    outcomeOf(() =>
+      runScenario('session-goal-scenario.test-support.ts', 'Bureau Temporal goals verified.'),
+    ),
+    outcomeOf(async () => {
+      approvalsVerified = await runWorkerScenario(
+        'session-approval-scenario',
+        'Bureau Temporal approvals verified.',
+      );
+    }),
+    outcomeOf(async () => {
+      expiryVerified = await runWorkerScenario(
+        'session-expiry-scenario',
+        'Bureau Temporal approval expiry verified.',
+      );
+    }),
+    outcomeOf(async () => {
+      reviewsVerified = await runWorkerScenario(
+        'session-reviews-scenario',
+        'Bureau Temporal reviews verified.',
+      );
+    }),
+  ]);
+
+/** Passes once the reviews scenario verified the test of this name. */
+function reviewVerified(name: string) {
+  rethrow(reviews);
+  expect(reviewsVerified).toContain(name);
+}
 
 /** Passes once the approval scenario verified the test of this name. */
 function approvalVerified(name: string) {
@@ -205,4 +219,14 @@ for (const name of [
   "keeps a Temporal approval's expiry across a Worker restart",
 ]) {
   test(name, () => expiryVerifiedAs(name));
+}
+
+for (const name of [
+  'lists Temporal reviews through bureau.reviews',
+  'decides a Temporal review through bureau.reviews',
+  'keeps Temporal reviews with their owner',
+  'leaves a decided or expired Temporal review out of the list',
+  'lists Temporal reviews after a host restart',
+]) {
+  test(name, () => reviewVerified(name));
 }

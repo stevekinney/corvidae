@@ -35,6 +35,7 @@ import {
   temporalContextPattern,
 } from './contexts';
 import { createTemporalGoals } from './goals';
+import { createTemporalReviews, type TemporalReviewRun } from './reviews';
 import type {
   AgentExecutionDriver,
   AgentExecutionGoalAttempt,
@@ -447,6 +448,33 @@ export function createTemporalBureauExecution({
         : undefined;
     }
 
+    /**
+     * The Run of a run ID this driver issued, in this Bureau, with its owner and reference, read
+     * from its memo (COR-3184); `undefined` for any other ID.
+     */
+    /**
+     * Who decides a decision `bureau.reviews` routes here, by the command it sends (COR-3184): the
+     * caller the management operations checked, who may hold the cross-owner scope. Only this
+     * driver's own reviews member sets it, so no caller of `review` can name a decider.
+     */
+    const deciders = new WeakMap<ReviewCommand, string>();
+
+    async function runOf(runId: string): Promise<TemporalReviewRun | undefined> {
+      const execution = executionPattern.exec(runId);
+      const workflowId = execution?.[1];
+      const executionRunId = execution?.[2];
+      if (workflowId === undefined || executionRunId === undefined) return undefined;
+      const handle = workflows.getHandle(workflowId, executionRunId, {
+        firstExecutionRunId: executionRunId,
+        followRuns: false,
+      });
+      const description = await describe(handle);
+      if (description === undefined || description.runId !== executionRunId) return undefined;
+      const identity = identityOf(description);
+      if (identity?.scope !== scope) return undefined;
+      return { handle, description, identity, reference: referenceOf(description, identity) };
+    }
+
     function referenceOf(
       description: Pick<WorkflowExecutionDescription, 'workflowId' | 'runId'>,
       identity: SessionIdentity,
@@ -827,6 +855,21 @@ export function createTemporalBureauExecution({
     const driver: AgentExecutionDriver = {
       capabilities,
       goals,
+      // COR-3184: the reviews of this Bureau's Runs, which `bureau.reviews` serves. A decision goes
+      // through `review` below as the Run's owner, after the management operations checked the
+      // caller.
+      reviews: createTemporalReviews({
+        scope,
+        client,
+        ownsRun: (runId) => typeof runId === 'string' && executionPattern.test(runId),
+        run: runOf,
+        decide: (reference, owner, decider, command) => {
+          const { review } = driver;
+          if (review === undefined) return Promise.resolve(unsupported);
+          deciders.set(command, decider);
+          return review(reference, owner, command);
+        },
+      }),
       contexts: {
         owns: (contextId) =>
           typeof contextId === 'string' && temporalContextPattern.test(contextId),
@@ -1010,8 +1053,10 @@ export function createTemporalBureauExecution({
       },
       async review(reference, principal, request) {
         const command = reviewCommandOf(request);
-        // Read once, before anything is awaited: the reviewer a trusted ingress verified.
+        // Read once, before anything is awaited: the reviewer a trusted ingress verified, and who
+        // decides, which is the owner unless `bureau.reviews` decided as another caller.
         const { reviewer } = request;
+        const decider = deciders.get(request) ?? principal;
         const execution = await owned(reference, principal);
         if (execution === undefined) return missing;
         const { handle, description } = execution;
@@ -1048,7 +1093,8 @@ export function createTemporalBureauExecution({
           }
           settles = held !== undefined;
           const update = held === undefined ? sessionReviewUpdate : sessionApprovalUpdate;
-          const decided: ReviewCommand = held === undefined ? command : { ...command, principal };
+          // Every decision names who decided it, which the Run reports on the review (COR-3184).
+          const decided: ReviewCommand = { ...command, principal: decider };
           return await handle.executeUpdate<ReviewOutcome, [ReviewCommand]>(update, {
             args: [decided],
             // A tool approval's decision refused before the call ran is sent again under its own
