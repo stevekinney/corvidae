@@ -611,3 +611,21 @@ describe('resizable-panels sizing', () => {
     expect(updatedSignature).not.toBe(initialSignature);
   });
 });
+
+describe('default pane floor on a narrow group', () => {
+  test('three panes with no minimum fit a group narrower than three floors', () => {
+    const threePanes: ResizablePanelDefinition[] = [
+      { id: 'a', label: 'A', minSize: { value: 60, unit: 'px' } },
+      { id: 'b', label: 'B' },
+      { id: 'c', label: 'C' },
+    ];
+    // The floors shrink to an equal share (90px) instead of holding at 96px, which would have
+    // taken the first pane's share below its own default.
+    const state = createInitialLayoutState(threePanes, 270, 'horizontal');
+    const total = state.panels.reduce((sum, panel) => sum + panel.sizePixels, 0);
+    expect(total).toBeCloseTo(270, 3);
+    for (const panel of state.panels) expect(panel.sizePixels).toBeCloseTo(90, 3);
+    const dragged = applyPairDelta(state, threePanes, 1, -500);
+    expect(dragged.panels[1]!.sizePixels).toBeGreaterThanOrEqual(89.99);
+  });
+});

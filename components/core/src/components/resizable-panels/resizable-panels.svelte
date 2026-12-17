@@ -380,7 +380,21 @@
   }
 
   function handleAriaLabel(handleIndex: number): string {
-    return `Resize ${panes[handleIndex]!.label} and ${panes[handleIndex + 1]!.label}`;
+    const name = `Resize ${panes[handleIndex]!.label} and ${panes[handleIndex + 1]!.label}`;
+    // A collapsed pane leaves only its handle, so the handle says which pane is folded away.
+    const collapsedLabels = [handleIndex, handleIndex + 1]
+      .filter((paneIndex) => paneContext(paneIndex).collapsed)
+      .map((paneIndex) => panes[paneIndex]!.label);
+    return collapsedLabels.length > 0
+      ? `${name} (${collapsedLabels.join(' and ')} collapsed)`
+      : name;
+  }
+
+  /** Which side of a handle holds a collapsed pane, so the grip can point at it. */
+  function collapsedSide(handleIndex: number): 'leading' | 'trailing' | undefined {
+    if (paneContext(handleIndex).collapsed) return 'leading';
+    if (paneContext(handleIndex + 1).collapsed) return 'trailing';
+    return undefined;
   }
 
   function handleAriaOrientation(): 'horizontal' | 'vertical' {
@@ -447,6 +461,7 @@
       <span
         class="cinder-resizable-panels__handle"
         data-cinder-orientation={orientation}
+        data-cinder-collapsed-side={collapsedSide(index)}
         role="separator"
         tabindex="0"
         aria-controls={`${componentId}-${panes[index]!.id} ${componentId}-${panes[index + 1]!.id}`}
