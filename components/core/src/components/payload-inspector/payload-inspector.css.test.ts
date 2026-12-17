@@ -87,3 +87,14 @@ describe('PayloadInspector long-key tooltip', () => {
     expect(source).toMatch(/<Tooltip text=\{describeLongKey\(key\)\} placement="bottom">/);
   });
 });
+
+describe('PayloadInspector JSON view', () => {
+  test('the tree inside the card draws no second filled well', () => {
+    const tree = declarationsFor(
+      new URL('./payload-inspector.css', import.meta.url),
+      '.cinder-payload-inspector__panel > .cinder-json-viewer',
+    );
+    expect(tree.get('background')).toBe('transparent');
+    expect(tree.get('padding')).toBe('0');
+  });
+});

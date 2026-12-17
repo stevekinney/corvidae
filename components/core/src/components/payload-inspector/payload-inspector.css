@@ -216,6 +216,14 @@
     user-select: text;
   }
 
+  /* The card is already the frame: the JSON tree inside it draws no second grey well, so there is
+   * one box with its header and divider, not a box in a box. */
+  .cinder-payload-inspector__panel > .cinder-json-viewer {
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+  }
+
   .cinder-payload-inspector__field-view {
     min-inline-size: 0;
     user-select: text;
