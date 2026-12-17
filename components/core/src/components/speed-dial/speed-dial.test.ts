@@ -1601,4 +1601,19 @@ describe('SpeedDial open example', () => {
     expect(source).toContain('labelPlacement="none"');
     expect(source).toContain('disabled>');
   });
+
+  // The direction rules `.actions[data-cinder-direction] .action` out-ranked the bare placement
+  // rule, so `labelPlacement="start"` had no visible effect under direction="up".
+  test('an explicit label placement outranks the direction rule that orders the row', async () => {
+    const css = await Bun.file(new URL('./speed-dial.css', import.meta.url)).text();
+    const flat = css.replace(/\s+/g, ' ');
+    for (const [placement, order] of [
+      ['start', 'row-reverse'],
+      ['end', 'row'],
+    ] as const) {
+      expect(flat).toContain(
+        `.cinder-speed-dial__actions[data-cinder-direction] .cinder-speed-dial-action[data-cinder-label-placement='${placement}'] { flex-direction: ${order}; }`,
+      );
+    }
+  });
 });
