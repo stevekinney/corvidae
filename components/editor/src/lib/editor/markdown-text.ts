@@ -32,8 +32,8 @@ function holdsCode(marks: readonly Mark[]): boolean {
 /** Whether a link to `href` around `text` is one GFM's autolink literal made of a bare address. */
 function isBareAddressLink(href: unknown, text: string, line: string): boolean {
   const bare = href === text || href === `http://${text}` || href === `mailto:${text}`;
-  // An address written in angle brackets was a link as written.
-  return bare && !line.includes(`<${text}>`);
+  // An address written in angle brackets or as a link's text was a link as written.
+  return bare && !line.includes(`<${text}>`) && !line.includes(`](${String(href)}`);
 }
 
 function withoutBareAddressLink(node: ProseMirrorNode, line: string): ProseMirrorNode {

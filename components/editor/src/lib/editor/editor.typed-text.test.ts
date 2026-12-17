@@ -200,6 +200,15 @@ describe.each(ARRIVALS)('Markdown %s in one piece shows as if typed', (_how, arr
     expect(drawn(state.view)).toEqual([]);
   });
 
+  test.each(['see <https://x.y> now', 'see [https://x.y](https://x.y) now'])(
+    '%p, an address written as a link, stays a link',
+    async (text) => {
+      const state = await editorWith();
+      await arrive(state.view, text);
+      expect(state.view.dom.querySelector('a')?.getAttribute('href')).toBe('https://x.y');
+    },
+  );
+
   test('its spaces at either end stay', async () => {
     const state = await editorWith();
     type(state.view, 'Say');
