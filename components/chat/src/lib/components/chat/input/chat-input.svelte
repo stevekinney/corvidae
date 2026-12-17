@@ -2639,17 +2639,27 @@
     vertical-align: bottom;
   }
 
-  /* Editor container */
-  .chat-input-editor-container {
+  /* Editor container. The attachment strip reads the editor's row height too, so its chips stand as
+   * far under the composer's top edge as the editor's first line does. */
+  .chat-input-editor-container,
+  .chat-input-attachment-strip {
     --_chat-input-row-height: var(--_cinder-painted-height-sm, 1.75rem);
+  }
+
+  .chat-input-editor-container {
     min-block-size: var(--_chat-input-row-height);
+  }
+
+  .chat-input-attachment-strip {
+    padding-block-start: calc((var(--_chat-input-row-height) - 1lh) / 2);
   }
 
   /* On a coarse pointer the editor row itself is a touch target tall. Block padding keeps one line
    * on the centre line Send and Stop share, because the editor and the placeholder both derive
    * their padding from this height. */
   @media (any-pointer: coarse) {
-    .chat-input-editor-container {
+    .chat-input-editor-container,
+    .chat-input-attachment-strip {
       --_chat-input-row-height: var(--cinder-touch-target-min, 44px);
     }
 
