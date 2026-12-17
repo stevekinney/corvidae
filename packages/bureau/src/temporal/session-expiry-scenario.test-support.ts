@@ -62,6 +62,11 @@ const savedResults = savedResultFile(savedPath);
 const LAPSING_TTL_MILLISECONDS = 6_000;
 /** How long an approval lasts on the restart queue: long enough to replace the killed Worker. */
 const RESTART_TTL_MILLISECONDS = 10_000;
+/**
+ * How long an approval lasts on the tie queue: long enough for its workflow Worker to stop and its
+ * held settlement to complete before the other call's lapse timer fires.
+ */
+const TIE_TTL_MILLISECONDS = 15_000;
 
 const EXPIRES = 'expires a held Temporal approval at its binding';
 const ENDS = 'ends a Temporal Run whose approvals all expired';
@@ -367,7 +372,70 @@ try {
         assert.equal(count('effect:transfer:delivered'), 0);
         const deliveredState = await stateOf(waiting);
         assert.equal(deliveredState.expired?.length, 1);
+        // The step that answered the input sees it after the lapsed call's row, which stays as
+        // the step that asked left it.
+        const reading = await lapsing.execution.result(waiting, principal);
+        assert(reading.status === 'completed', JSON.stringify(reading));
+        const messages = reading.result.conversation.getMessages();
+        const rows = messages.filter((message) => message.role === 'tool-result');
+        assert.deepEqual(
+          rows.map((row) => row.toolResult?.outcome),
+          ['action_required'],
+        );
+        const lapsedRow = messages.indexOf(rows[0] as (typeof messages)[number]);
+        const deliveredAt = messages.findIndex(
+          (message) => message.role === 'user' && message.content === 'One more thing.',
+        );
+        assert(deliveredAt > lapsedRow, JSON.stringify(messages));
       });
+
+      // AC4 (correction 2, item 2): input whose own `expiresAt` passed while the Run held the
+      // call is not pending when the call lapses: it settles `expired`, as a step start settles
+      // it, and the Run ends with the step's result and generates nothing more, as an expired
+      // message to a stopped Weft run starts nothing.
+      await check(
+        ENDS,
+        'input that expired while a call was held, then the call lapsed',
+        async () => {
+          const waiting = await start(lapsing, 'approval', 'stale-input');
+          const { review } = await held(lapsing, waiting);
+          const lapsesAt = review.expiresAt;
+          assert(lapsesAt !== undefined);
+          // The input expires before the call lapses, so it has expired when the lapse's timer
+          // fires.
+          const sent = await lapsing.execution.input(waiting, {
+            id: 'stale-input/message',
+            payload: 'Too late.',
+            deliveryMode: 'queue',
+            principal,
+            expiresAt: new Date(lapsesAt - 500).toISOString(),
+          });
+          assert(
+            sent.status === 'recorded' && sent.admission.outcome === 'admitted',
+            JSON.stringify(sent),
+          );
+          await handle(waiting).result();
+          const receipt = await lapsing.execution.inputReceipt(
+            waiting,
+            principal,
+            'stale-input/message',
+          );
+          assert(receipt.status === 'recorded', JSON.stringify(receipt));
+          assert.equal(receipt.receipt.state, 'expired');
+          assert.equal(count('generate:stale-input:0'), 1);
+          assert.equal(count('generate:stale-input:1'), 0);
+          const reading = await lapsing.execution.result(waiting, principal);
+          assert(reading.status === 'completed', JSON.stringify(reading));
+          assert.equal(reading.result.steps.length, 1);
+          assert.deepEqual(
+            reading.result.conversation
+              .getMessages()
+              .filter((message) => message.role === 'tool-result')
+              .map((row) => row.toolResult?.outcome),
+            ['action_required'],
+          );
+        },
+      );
 
       // AC4 (correction 1, item 5): one call decided and settled while the other is still
       // pending, which then lapses: the last call to finish lapsed, so the Run ends with the step's
@@ -480,6 +548,107 @@ try {
         assert.equal(count('effect:transfer:decided:second'), 1);
         const decidedState = await stateOf(decided);
         assert.deepEqual(decidedState.expired, []);
+      });
+
+      // AC4 (correction 2, item 3): one call's settlement and the other call's lapse reach the
+      // Run in one Workflow Task. The Run lets the lapsed call go first and counts the settlement
+      // as finishing last, whatever order the history records the two in within that task, so it
+      // takes its next step. Here the history records the settlement first, which by history
+      // order alone would make the lapse last and end the Run.
+      await check(ENDS, 'a settlement and a lapse in one Workflow Task', async () => {
+        const taskQueue = 'corvidae-expiry-tie';
+        const tie = await bureauOn(taskQueue);
+        const release = Promise.withResolvers<void>();
+        // Only Activities run here, so the settlement completes while no Worker runs the Run.
+        const activityWorker = await Worker.create({
+          connection,
+          taskQueue,
+          activities: approvalActivities({
+            journalPath,
+            approvals,
+            savedResults,
+            approvalBindingTtlMs: TIE_TTL_MILLISECONDS,
+            holdSettlement: (id) => (id === 'tie:first' ? release.promise : Promise.resolve()),
+          }),
+        });
+        const runWorkflows = async (run: () => Promise<void>) =>
+          (await Worker.create({ connection, taskQueue, workflowsPath })).runUntil(run);
+        const events = async (reference: AgentExecutionReference) =>
+          (await handle(reference).fetchHistory()).events ?? [];
+        try {
+          await activityWorker.runUntil(async () => {
+            let reference: AgentExecutionReference | undefined;
+            let second: ReviewWait | undefined;
+            let denied: Promise<unknown> | undefined;
+            await runWorkflows(async () => {
+              reference = await start(tie, 'approval-pair', 'tie');
+              await held(tie, reference, 2);
+              const [heldFirst, heldSecond] = (await stateOf(reference)).approvals ?? [];
+              assert(heldFirst && heldSecond);
+              second = heldSecond;
+              denied = decide(tie, reference, decision(heldFirst, 'tie/deny', 'deny'));
+              await waitUntil(() => count('holding:tie:first') === 1, {
+                message: 'the first call’s settlement to start',
+              });
+            });
+            assert(reference && second && denied);
+            const run = reference;
+            // No Worker runs the Run now: the settlement completes, and then the other call's
+            // lapse timer fires, so one Workflow Task carries both, in that order.
+            release.resolve();
+            const completedAt = async () => {
+              const recorded = await events(run);
+              const scheduled = recorded.find(
+                (event) =>
+                  event.activityTaskScheduledEventAttributes?.activityType?.name ===
+                  'bureauSettleToolApproval',
+              );
+              return scheduled === undefined
+                ? -1
+                : recorded.findIndex(
+                    (event) =>
+                      String(event.activityTaskCompletedEventAttributes?.scheduledEventId) ===
+                      String(scheduled.eventId),
+                  );
+            };
+            await waitUntil(async () => (await completedAt()) >= 0, {
+              message: 'the settlement to complete',
+            });
+            const completed = await completedAt();
+            const firedAt = async () =>
+              (await events(run)).findIndex(
+                (event, index) => index > completed && event.timerFiredEventAttributes != null,
+              );
+            await waitUntil(async () => (await firedAt()) >= 0, {
+              message: 'the other call’s lapse timer to fire',
+            });
+            const fired = await firedAt();
+            const lapsed = second.reviewId;
+            // A Query of the Run needs a Worker that runs it, so this one stays until it answers.
+            await runWorkflows(async () => {
+              await handle(run).result();
+              const state = await stateOf(run);
+              assert.deepEqual(
+                state.expired?.map(({ wait }) => wait.reviewId),
+                [lapsed],
+              );
+            });
+            const history = await events(run);
+            assert(
+              !history
+                .slice(completed, fired)
+                .some((event) => event.workflowTaskStartedEventAttributes != null),
+              'The settlement and the lapse reach the Run in one Workflow Task.',
+            );
+            assert.deepEqual(await denied, { status: 'admitted', decision: 'deny' });
+            assert.equal(count('generate:tie:1'), 1);
+            assert.equal(count('effect:transfer:tie:first'), 0);
+            assert.equal(count('effect:transfer:tie:second'), 0);
+          });
+        } finally {
+          release.resolve();
+          await tie.dispose();
+        }
       });
       verified(EXPIRES);
       verified(ENDS);

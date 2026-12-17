@@ -162,7 +162,10 @@ const heldApproval = defineQuery<HeldApprovalQuery | undefined, [string]>(sessio
  * then, on a timer of Workflow time that runs while another call's decision settles, and a decision
  * that lands after it answers as one on a review no longer pending. A step whose last held call to
  * finish lapsed starts no step for its decisions: the Run ends with the result, or takes its next
- * step only to answer input it admitted meanwhile. A Run recorded before it waits for each
+ * step only to answer input it admitted meanwhile whose own `expiresAt` has not passed; input that
+ * expired settles `expired` and starts no step, after a lapse or a finished step alike. When a
+ * settlement and another call's lapse reach the Run in one Workflow Task, the lapse is taken first
+ * and the settlement finishes last. A Run recorded before it waits for each
  * decision, as it did. No history recorded before the patch was released holds it.
  */
 const approvalExpiryPatch = 'bureau-approval-expiry-v1';
@@ -459,8 +462,12 @@ function createApprovalHold(
       };
       /**
        * Waits for `work`, a settlement, and meanwhile lets each other held call lapse when its
-       * timer fires, so the order the history records the settlement and each lapse in says which
-       * call finished last, and no branch reads the clock.
+       * timer fires, so no branch reads the clock. A lapse in an earlier Workflow Task than the
+       * settlement's completion finishes first, and one in a later task finishes last. When the
+       * settlement's completion and a lapse timer reach the Run in one Workflow Task, whatever
+       * order the history records them in within it, the timer wins this wait: the SDK settles
+       * the timer's promise before it next checks the condition, so the call lapses here, and the
+       * settlement, which finishes once `work` does, always counts as finishing last.
        */
       const lapsingWhile = async <T>(work: Promise<T>): Promise<T> => {
         if (!expiring) return work;
@@ -977,6 +984,25 @@ async function runSession(
     return { status: 'admitted', decision };
   });
 
+  /**
+   * Whether admitted input still waits to be delivered. Under approval expiry (COR-3183), input
+   * whose own `expiresAt` has passed by Workflow time does not wait: it settles `expired` here, as
+   * a step start settles it, so it never starts a step on its own, as an expired message to a Weft
+   * run starts nothing. A Run recorded before that patch counts it, as it did.
+   */
+  const inputWaits = () => {
+    if (!expiresApprovals) return [...admissions.values()].some(pendingAdmission);
+    const now = Date.now();
+    let waits = false;
+    for (const admission of admissions.values()) {
+      if (!pendingAdmission(admission)) continue;
+      const expiry = admission.command.expiresAt;
+      if (expiry !== undefined && Date.parse(expiry) <= now) settleReceipt(admission, 'expired');
+      else waits = true;
+    }
+    return waits;
+  };
+
   let pendingState: 'rejected' | 'canceled' = 'rejected';
   try {
     if (openReview !== undefined) await condition(() => decision !== undefined);
@@ -1013,7 +1039,7 @@ async function runSession(
       // The first taint holds, as Weft's compare-and-swap keeps the first one a session stores.
       if (carriesTaint) taint ??= outcome.taint;
       for (const admission of eligible) settleReceipt(admission, 'promoted');
-      const finished = outcome.finished && ![...admissions.values()].some(pendingAdmission);
+      const finished = outcome.finished && !inputWaits();
       const atLimit = step === definition.maximumSteps;
       const final = finished || atLimit || outcome.result.error !== undefined;
       const committed = {
@@ -1028,7 +1054,8 @@ async function runSession(
         // no input pending, the Run ends with the step's result, as a Weft run that stopped on an
         // approval stays ended when its review expires (COR-3183), and with input it admitted
         // meanwhile, it takes its next step to answer that input, as a new message to a stopped
-        // Weft run starts work, since admitted input is always delivered.
+        // Weft run starts work, since admitted input is always delivered. Input that expired
+        // meanwhile settles `expired` and starts nothing.
         const lapsedLast = await approvals.settle(
           committed.steps.at(-1),
           async ({ callId, approval }, decided) => {
@@ -1053,7 +1080,7 @@ async function runSession(
           },
           executionId,
         );
-        if (lapsedLast && ![...admissions.values()].some(pendingAdmission)) break;
+        if (lapsedLast && !inputWaits()) break;
       }
       if (atLimit) result = { ...result, finishReason: 'maximum-steps' };
     }
