@@ -108,16 +108,16 @@
  * Only the corners that touch the accordion's edge are rounded. The
  * trigger is otherwise full-width with sharp corners on the inner edges. */
   .cinder-accordion-item:first-child .cinder-accordion-item__trigger {
-    border-start-start-radius: var(--_cinder-accordion-inner-radius);
-    border-start-end-radius: var(--_cinder-accordion-inner-radius);
+    border-top-left-radius: var(--_cinder-accordion-inner-radius);
+    border-top-right-radius: var(--_cinder-accordion-inner-radius);
   }
 
   /* Last-item trigger only rounds bottom corners when its panel is collapsed —
  * an expanded panel renders below, so the trigger's bottom must remain square
  * to abut the panel cleanly. */
   .cinder-accordion-item:last-child:not([data-cinder-expanded]) .cinder-accordion-item__trigger {
-    border-end-start-radius: var(--_cinder-accordion-inner-radius);
-    border-end-end-radius: var(--_cinder-accordion-inner-radius);
+    border-bottom-left-radius: var(--_cinder-accordion-inner-radius);
+    border-bottom-right-radius: var(--_cinder-accordion-inner-radius);
   }
 
   @media (forced-colors: active) {
