@@ -49,24 +49,11 @@
     /* The sheet meets the bottom edge, so its last row clears the home indicator, as a Drawer's
      * and a Dropdown sheet's do (Loupe audit round two, 2026-12-16). */
     padding-block-end: max(var(--cinder-space-3), env(safe-area-inset-bottom));
-    /* The sheet left its trigger, so it reads as a dialog-like surface: an upward shadow lifts
-     * its edge, and a shadow spread past the viewport dims the page behind it with the scrim a
-     * Modal sheet uses. A shadow paints no hit area, so focus stays on the trigger and the page
-     * stays reachable; an outside press still dismisses the sheet. */
-    box-shadow:
-      0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%),
-      0 0 0 100vmax var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop));
-  }
-
-  /* A grabber marks the sheet's top edge, as on a Drawer and a Dropdown sheet. */
-  .cinder-popover[data-cinder-sheet='docked']::before {
-    content: '';
-    display: block;
-    inline-size: 2.25rem;
-    block-size: 0.25rem;
-    margin: var(--cinder-space-1) auto var(--cinder-space-2);
-    border-radius: var(--cinder-radius-full);
-    background: var(--cinder-border-contrast);
+    /* The sheet left its trigger, so an upward shadow lifts its edge. It is non-modal: nothing
+     * behind it is inert and a press outside dismisses it, so it does not dim the page (a
+     * page-wide shadow made it read as modal and hid the focused trigger under a grey wash). It
+     * draws no grabber either, because it has no drag to offer. */
+    box-shadow: 0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%);
   }
 
   /* The trigger's label heads the sheet, so the person can see which control it belongs to once
