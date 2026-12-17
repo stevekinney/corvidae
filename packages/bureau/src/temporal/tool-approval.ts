@@ -294,10 +294,14 @@ export interface SettlementDependencies {
   /** Scans an approved call's result with the agent's guardrails, as Weft does (COR-2299). */
   readonly scan: (result: ToolExecutionResult) => Promise<ToolExecutionResult>;
   /**
-   * The settling Activity: its ID, the same in each of its attempts and unique in the Run, and
-   * this attempt's number, from 1.
+   * The settling Activity: its ID, the same in each of its attempts and unique in the Run, this
+   * attempt's number, from 1, and the most attempts its retry policy allows, when the server said.
    */
-  readonly activity: { readonly id: string; readonly attempt: number };
+  readonly activity: {
+    readonly id: string;
+    readonly attempt: number;
+    readonly maximumAttempts?: number | undefined;
+  };
   readonly now?: () => number;
   /** The attempt's abort signal, read only before the attempt claims the call. */
   readonly signal: AbortSignal;
@@ -315,7 +319,12 @@ const SETTLEMENT_RECORD_NAME = 'bureau-temporal/approved-call-settlement';
  */
 function settlementRecord(
   request: ApprovalSettlementRequest,
-  { savedResults, tenant, activity, now = Date.now }: SettlementDependencies,
+  {
+    savedResults,
+    tenant,
+    activity,
+    now = Date.now,
+  }: Pick<SettlementDependencies, 'savedResults' | 'tenant' | 'activity' | 'now'>,
 ) {
   if (savedResults === undefined) {
     return { begun: async () => activity.attempt > 1, claim: async () => true };
@@ -340,8 +349,33 @@ function settlementRecord(
   };
 }
 
+/**
+ * Whether Temporal makes no further attempt of the settlement once this one fails with `error`: the
+ * failure is non-retryable, or this is the last attempt its retry policy allows. Such a failure
+ * answers the approver, so the attempt claims the call before it throws.
+ */
+export function settlementEnds(error: unknown, activity: SettlementDependencies['activity']) {
+  if (error instanceof ApplicationFailure && error.nonRetryable) return true;
+  const { attempt, maximumAttempts } = activity;
+  return maximumAttempts !== undefined && maximumAttempts > 0 && attempt >= maximumAttempts;
+}
+
 function refused(message: string): ApprovalSettlement {
   return { status: 'refused', message };
+}
+
+/**
+ * Takes this settlement's claim of an approved call that it ends before it claimed the call
+ * (B5, carried from COR-3182), so an earlier attempt that stalled before its own claim loses it and
+ * never runs the call once the approver has been answered. A settlement that is not an approve, or
+ * has no saved-result store to claim in, has nothing to fence.
+ */
+export async function fenceApprovedCall(
+  request: ApprovalSettlementRequest,
+  dependencies: Pick<SettlementDependencies, 'savedResults' | 'tenant' | 'activity' | 'now'>,
+): Promise<void> {
+  if (request.decision.decision !== 'approve' || dependencies.savedResults === undefined) return;
+  await settlementRecord(request, dependencies).claim();
 }
 
 /**
@@ -398,10 +432,17 @@ async function savedApprovedResult(
  * The settlement record's compare-and-set is the fence between attempts: an attempt that finds a
  * claim, or loses it, takes the call to have run, whatever its binding reads as, and never reaches
  * the binding, so two attempts alive at once never both run the call, and none answers `Cannot
- * approve` for a call another attempt may have run. Once this attempt holds the claim it reads no
- * abort signal, as Weft's resolve passes `resumeApproval` none: a Run's cancel never reaches it,
- * and a timeout reaches it only through a later heartbeat's answer, so the signal is checked only
- * before the claim, where it ends an attempt that has run nothing.
+ * approve` for a call another attempt may have run. An attempt claims the call before every
+ * refusal, the request authority's included, so an earlier attempt that stalled before its own
+ * claim loses it to the attempt that answered `Cannot approve`, and never runs the call that answer
+ * left held. It asks whether the request authority is current before it claims, so a check that
+ * throws on an attempt Temporal retries leaves no claim and the retry can still run the call that
+ * never ran, and answers the refusal only once it holds the claim. A check that throws on the last
+ * attempt, or throws a non-retryable failure, claims the call before it throws, since that failure
+ * answers the approver. Once this attempt holds the claim it reads no abort signal, as Weft's resolve passes
+ * `resumeApproval` none: a Run's cancel never reaches it, and a timeout reaches it only through a
+ * later heartbeat's answer, so the signal is checked only before the claim, where it ends an
+ * attempt that has run nothing.
  */
 async function runApproved(
   request: ApprovalSettlementRequest,
@@ -416,12 +457,22 @@ async function runApproved(
   const record = settlementRecord(request, dependencies);
   // An earlier attempt claimed the call, and may have run it.
   if (await record.begun()) return mayHaveRun();
-  if (!(await dependencies.authorityCurrent())) {
-    return refused('Cannot approve: the request authority is no longer current.');
+  // Asked before the claim, so a validator that throws leaves the call unclaimed for the retry,
+  // and answered after it, so the attempt that refuses still fences one that stalled. A throw no
+  // later attempt retries answers the approver, so it claims the call first, as a refusal does.
+  let authorized: boolean;
+  try {
+    authorized = await dependencies.authorityCurrent();
+  } catch (error) {
+    if (settlementEnds(error, dependencies.activity)) await record.claim();
+    throw error;
   }
   signal.throwIfAborted();
   // Another attempt claimed the call first, and may have run it.
   if (!(await record.claim())) return mayHaveRun();
+  if (!authorized) {
+    return refused('Cannot approve: the request authority is no longer current.');
+  }
   const state = await approvalStateStore.state(approval.approvalBinding);
   // A binding consumed with no earlier claim of this settlement was consumed by a call that ran.
   if (state === 'consumed') return mayHaveRun();

@@ -77,6 +77,12 @@ export const sessionHeldApprovalQuery = 'bureau/session/approval/held';
  */
 export const APPROVAL_SETTLEMENT_FAILED = 'bureau/session/approval/settlement-failed';
 export const sessionReviewReceiptQuery = 'bureau/session/review/receipt';
+/**
+ * Every review a Run holds or held, with what `bureau.reviews` lists and reads of each (COR-3184):
+ * the review before the first step and each held call, pending or closed. A Run from before it
+ * registers no handler, so the driver reads such a Run's pending reviews from its state Query.
+ */
+export const sessionReviewsQuery = 'bureau/session/reviews';
 export const sessionStateQuery = 'bureau/session/state';
 export const sessionMemoKey = 'bureauAgentSession';
 
@@ -184,6 +190,13 @@ export interface ReviewCommand {
    * driver never sends it to the Run, so no Run history holds it.
    */
   readonly reviewer?: Principal;
+  /**
+   * Set by the driver alone, never by a caller (COR-3183): the driver read the held call's approval
+   * as past its binding's `expiresAt`, as Weft's list leaves an expired review out. The Run then
+   * answers only the decision ID it is already settling, once it settles, and any other decision
+   * on the call as one on a review no longer pending.
+   */
+  readonly pastExpiry?: true;
 }
 
 export type ReviewOutcome =
@@ -221,6 +234,12 @@ export interface ReviewWait {
    * review policy can match it (COR-3182).
    */
   readonly action?: ToolAction;
+  /**
+   * When a held call's approval lapses (COR-3183): its signed binding's `expiresAt`, in epoch
+   * milliseconds, as Weft expires the call's review. Absent for a Run started before approvals
+   * expired, and for the review before the first step, which never expires.
+   */
+  readonly expiresAt?: number;
 }
 
 /** The review ID of the tool approval that holds `callId` in a Run (COR-3182). */
@@ -248,6 +267,35 @@ export interface HeldApprovalQuery {
   readonly approval: HeldApproval;
   /** The agent the Run runs, as Weft names it on the call's review. */
   readonly agentName: string;
+}
+
+/**
+ * One review a Run holds or held, as {@link sessionReviewsQuery} answers it (COR-3184). `status`
+ * is Weft's review status: `pending` while the Run holds it, then how it closed. A decided review
+ * names who decided it and when, with the reason given; an expired one is decided by
+ * `system:expiry` at the binding's expiry, as Weft's expiry pass records it.
+ */
+export interface SessionReviewRecord {
+  /** `tool-approval` for a held call, `human-wait` for the review before the first step. */
+  readonly kind: 'tool-approval' | 'human-wait';
+  readonly wait: ReviewWait;
+  /** When the Run asked, in epoch milliseconds of Workflow time. */
+  readonly requestedAt: number;
+  readonly status: 'pending' | 'approved' | 'denied' | 'rejected' | 'expired' | 'canceled';
+  /** A tool approval's signed approval, as the Run held it. */
+  readonly approval?: HeldApproval;
+  readonly decidedBy?: string;
+  /** When it closed, in epoch milliseconds. */
+  readonly decidedAt?: number;
+  readonly reason?: string;
+}
+
+/** What {@link sessionReviewsQuery} answers (COR-3184). */
+export interface SessionReviews {
+  /** The agent the Run runs, as Weft names it on each review. */
+  readonly agentName: string;
+  /** The review before the first step, then each held call, oldest first. */
+  readonly reviews: readonly SessionReviewRecord[];
 }
 
 /** How the owner decided a held call, as the settling Activity is told (COR-3182). */
@@ -312,6 +360,11 @@ export interface SessionState {
   readonly verdict: GoalAttemptVerdict | undefined;
   /** The tool calls the Run holds for an owner decision (COR-3182), oldest first. */
   readonly approvals?: readonly ReviewWait[];
+  /**
+   * The held calls whose approval lapsed before anyone decided them (COR-3183), oldest first, each
+   * with the Workflow time it lapsed at. Absent for a Run started before approvals expired.
+   */
+  readonly expired?: readonly { readonly wait: ReviewWait; readonly at: number }[];
 }
 
 export interface StepRequest {

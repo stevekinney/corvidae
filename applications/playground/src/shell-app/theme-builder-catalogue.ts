@@ -252,7 +252,16 @@ export function sectionsOf(rows: readonly CatalogueRow[]): readonly CatalogueSec
     list.push({ row, label });
     sections.set(id, list);
   }
-  return [...sections].map(([id, list]) => {
+  // The section of the token the builder opens on comes first: every theme starts there, and a
+  // list that opens on it at the top has nothing to scroll once the page is ready. Further down,
+  // the list jumped to it a frame after the page appeared.
+  const starting = catalogueRowByPath(STARTING_TOKEN_PATH);
+  const startingId =
+    starting === undefined ? undefined : (starting.component ?? starting.path.split('.')[0]!);
+  const ordered = [...sections].toSorted(
+    ([first], [second]) => Number(second === startingId) - Number(first === startingId),
+  );
+  return ordered.map(([id, list]) => {
     const numeric = list
       .filter((entry) => /^\d+(\.\d+)?$/.test(entry.label))
       .toSorted((a, b) => Number(a.label) - Number(b.label));

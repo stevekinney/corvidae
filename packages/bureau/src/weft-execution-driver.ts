@@ -12,6 +12,7 @@ import {
 
 import { BureauError, toBadRequest } from './bureau-errors';
 import type { BureauContexts, ContextDeletionReport } from './bureau-types/contexts';
+import type { BureauReviews, PendingReview } from './bureau-types/reviews';
 import type { GoalState } from './goal-state';
 import type { BureauGoalCreateOutcome, BureauGoalRequest, BureauGoals } from './goal-types';
 import type { BureauTasks, StartTaskOptions, TaskInput } from './bureau-types/tasks';
@@ -129,12 +130,31 @@ export interface AgentExecutionGoals {
   cancel: BureauGoals['cancel'];
 }
 
+/**
+ * The reviews of the runs an execution engine holds itself (COR-3184), which `bureau.reviews`
+ * serves on a Bureau built with that engine. Each member answers as the same `bureau.reviews`
+ * member does on a Weft-backed Bureau and, like it, authorizes no one: the management operations
+ * check each review's owner, which {@link AgentExecutionReviews.owner} answers from the engine.
+ */
+export interface AgentExecutionReviews {
+  /** Whether `id` has the shape of a run or a review of a run this engine holds. */
+  owns(id: string): boolean;
+  /** The owner of record of the run, or of the review's run, or `undefined` when there is none. */
+  owner(id: string): Promise<string | undefined>;
+  /** Every pending review of the engine's runs in this Bureau, as `bureau.reviews.list` lists. */
+  list(): Promise<PendingReview[]>;
+  get: BureauReviews['get'];
+  resolve: BureauReviews['resolve'];
+}
+
 /** The fixed interactions supported by a durable agent execution driver. */
 export interface AgentExecutionDriver {
   /** The contexts this engine holds, when it holds its own rather than Weft's (COR-3189). */
   readonly contexts?: AgentExecutionContexts;
   /** The goals this engine runs, when it runs its own rather than Weft's (COR-3186). */
   readonly goals?: AgentExecutionGoals;
+  /** The reviews of the runs this engine holds, when it holds its own rather than Weft's (COR-3184). */
+  readonly reviews?: AgentExecutionReviews;
   /**
    * Whether this Bureau can serve each durable interaction and which Bureau features a session
    * on this engine can use. An operation key (`start` through `schedule`) describes a driver call.

@@ -61,8 +61,10 @@ import {
 } from './step-calls';
 import {
   createStepAskRecords,
+  fenceApprovedCall,
   isAsk,
   isHeldApproval,
+  settlementEnds,
   settleToolApproval,
   unsettleableApproval,
   unsignedApproval,
@@ -703,15 +705,35 @@ export function createTemporalSessionActivities({
     request: ApprovalSettlementRequest,
     signal: AbortSignal,
   ): Promise<ApprovalSettlement> {
-    const definition = await pinnedDefinition(request, signal);
-    const tools = definition.toolbox;
-    if (
-      approvalStateStore === undefined ||
-      tools === undefined ||
-      !hasSignedApprovalState(tools, approvalStateStore)
-    ) {
-      throw unsettleableApproval(request.approval.toolName);
+    const { activityId, attempt, retryPolicy } = Context.current().info;
+    const activity = { id: activityId, attempt, maximumAttempts: retryPolicy?.maximumAttempts };
+    const tenant = savedResultTenant(request.scope, request.principal);
+    const settleable = async () => {
+      const pinned = await pinnedDefinition(request, signal);
+      const pinnedTools = pinned.toolbox;
+      if (
+        approvalStateStore === undefined ||
+        pinnedTools === undefined ||
+        !hasSignedApprovalState(pinnedTools, approvalStateStore)
+      ) {
+        throw unsettleableApproval(request.approval.toolName);
+      }
+      return { definition: pinned, tools: pinnedTools, approvalStateStore };
+    };
+    let prepared: Awaited<ReturnType<typeof settleable>>;
+    try {
+      prepared = await settleable();
+    } catch (error) {
+      // A failure no later attempt retries, non-retryable or on the last attempt, answers the
+      // approver, so this attempt claims the call first: an earlier attempt that stalled before
+      // its own claim then never runs it. A failure Temporal retries leaves the claim to the
+      // attempt that settles.
+      if (settlementEnds(error, activity)) {
+        await fenceApprovedCall(request, { savedResults, tenant, activity });
+      }
+      throw error;
     }
+    const { definition, tools } = prepared;
     const toolbox = wrappedTools(request, tools, savedResults, requestAuthorityValidator, true);
     const requestContext = stepRequestContext(request, true);
     let raised: PersistedSessionTaint | undefined;
@@ -719,14 +741,13 @@ export function createTemporalSessionActivities({
       raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
     };
     const agent = createAgent({ ...definition, maximumSteps: 1 });
-    const { activityId, attempt } = Context.current().info;
     const settled = await settleToolApproval(request, {
-      activity: { id: activityId, attempt },
+      activity,
       toolbox: toolbox ?? tools,
       tools,
-      approvalStateStore,
+      approvalStateStore: prepared.approvalStateStore,
       savedResults,
-      tenant: savedResultTenant(request.scope, request.principal),
+      tenant,
       requestContext,
       authorityCurrent: async () =>
         request.requestContext === undefined ||

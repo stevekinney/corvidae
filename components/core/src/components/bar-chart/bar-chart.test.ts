@@ -89,7 +89,7 @@ describe('BarChart', () => {
 
     expect(container.querySelectorAll('.cinder-bar-chart__bar').length).toBe(4);
     expect(container.querySelector('[data-cinder-orientation="vertical"]')).not.toBeNull();
-    expect(container.querySelector('table')?.className).not.toContain('cinder-sr-only');
+    expect(container.querySelector('.cinder-sr-only table')).toBeNull();
   });
 
   test('data table supports distinct categories with the same formatted label', () => {

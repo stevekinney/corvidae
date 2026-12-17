@@ -85,6 +85,10 @@
   });
 
   function sendCurrentState(): void {
+    // Nothing until the stored theme has opened (evaluated, or failed and fallen back): the
+    // frame's first message is then the theme itself, and the frame waits for it rather than
+    // showing Cinder's own colors first and the theme's a moment later.
+    if (workbench.openedRevision === null) return;
     host.send({
       revision: workbench.revision,
       context: workbench.context,
@@ -98,10 +102,11 @@
     return () => window.removeEventListener('message', host.handleEvent);
   });
 
-  // Send on every revision. The context, scene, and properties are read untracked: the
-  // revision is the single signal that they changed.
+  // Send on every revision, and once when the theme opens. The context, scene, and properties
+  // are read untracked: the revision is the single signal that they changed.
   $effect(() => {
     void workbench.revision;
+    void workbench.openedRevision;
     void frame;
     untrack(sendCurrentState);
   });

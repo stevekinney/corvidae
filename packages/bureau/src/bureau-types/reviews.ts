@@ -416,6 +416,14 @@ export interface BureauReviews {
   list(): PendingReview[];
 
   /**
+   * COR-3184 — every pending review of this Bureau: those {@link BureauReviews.list} returns, then
+   * those of the runs the Bureau's execution engine holds itself, such as Temporal's, which the
+   * engine reads and so are only listed asynchronously. On a Bureau whose runs are all Weft's it
+   * returns what `list()` does. Like `list()`, it authorizes no one.
+   */
+  listPending(): Promise<PendingReview[]>;
+
+  /**
    * COR-1828 — the reviews a person has decided (approved, denied or rejected) and that
    * `retention.audit` has not retired, newest decision first. `resolvedAfter` keeps only those
    * decided at or after that instant (epoch milliseconds). Reads the Bureau's resolved-review

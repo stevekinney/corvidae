@@ -35,6 +35,7 @@ import {
   temporalContextPattern,
 } from './contexts';
 import { createTemporalGoals } from './goals';
+import { createTemporalReviews, type RoutedDecision, type TemporalReviewRun } from './reviews';
 import type {
   AgentExecutionDriver,
   AgentExecutionGoalAttempt,
@@ -112,6 +113,14 @@ export interface TemporalBureauExecutionOptions {
    * call's arguments, as on Weft.
    */
   readonly reviewPolicy?: ReviewPolicy;
+  /**
+   * How long `bureau.reviews` waits for each Run it lists to be described and to answer the Query
+   * that reads its reviews, in milliseconds, as a client deadline on those calls (COR-3184). A Run
+   * that does not answer in time, such as one no Worker serves, is left out of that listing.
+   * Left out, 5 seconds. At most one hour: a longer one is refused with `BAD_REQUEST` when the
+   * driver is constructed.
+   */
+  readonly reviewListTimeoutMilliseconds?: number;
 }
 
 const missing = { status: 'not-found' } as const;
@@ -231,9 +240,10 @@ function reviewCommandOf(request: ReviewCommand): ReviewCommand {
   if (command.decision === 'reject' && (command.reason ?? '').trim() === '') {
     toBadRequest('reject requires a reason');
   }
-  // The decider's principal is the caller the driver checked, never one the request names, and the
-  // reviewer is the driver's to check, never the Run's to keep in its history.
-  const { principal: _named, reviewer: _reviewer, ...decision } = command;
+  // The decider's principal is the caller the driver checked, never one the request names, the
+  // reviewer is the driver's to check, never the Run's to keep in its history, and only the driver
+  // marks a decision past the call's expiry (COR-3183).
+  const { principal: _named, reviewer: _reviewer, pastExpiry: _pastExpiry, ...decision } = command;
   if (!Object.hasOwn(command, 'arguments') || command.arguments === undefined) {
     const { arguments: _none, ...named } = decision;
     return named;
@@ -291,9 +301,11 @@ function heldCallReview(
  * Refuses a decision a review policy that matches the held call's review refuses, as Weft's
  * `policyForDecision` and `assertPolicyAllows` refuse it, before anything is sent to the Run: one
  * that names no reviewer or edits the call's arguments with Weft's `BAD_REQUEST`, and one whose
- * reviewer the policy's `mayDecide` refuses with Weft's `NOT_FOUND`. The review is read from the
- * Run, never from the caller, and the policy is asked whenever the Run holds the call, as Weft asks
- * it of every decision on a pending review.
+ * reviewer the policy's `mayDecide` refuses with Weft's `NOT_FOUND`. A decision `bureau.reviews`
+ * routed here (`routed`) is refused the same way when its caller named no round, asked for it to
+ * be remembered, or named `arguments` at all, as Weft's `policyForDecision` reads its input. The
+ * review is read from the Run, never from the caller, and the policy is asked whenever the Run
+ * holds the call, as Weft asks it of every decision on a pending review.
  */
 async function refuseUnderPolicy(
   policy: ReviewPolicy | undefined,
@@ -301,6 +313,7 @@ async function refuseUnderPolicy(
   handle: WorkflowHandle,
   command: ReviewCommand,
   reviewer: ReviewCommand['reviewer'],
+  routed: RoutedDecision | undefined,
 ): Promise<void> {
   if (policy === undefined) return;
   const held = await handle.query<HeldApprovalQuery | undefined, [string]>(
@@ -310,7 +323,13 @@ async function refuseUnderPolicy(
   if (held === undefined) return;
   const review = heldCallReview(reference, held);
   if (!policy.matches(review)) return;
-  if (reviewer === undefined || Object.hasOwn(command, 'arguments')) {
+  if (
+    reviewer === undefined ||
+    Object.hasOwn(command, 'arguments') ||
+    routed?.roundNamed === false ||
+    routed?.remember === true ||
+    routed?.argumentsNamed === true
+  ) {
     toBadRequest(
       'Review decision requires reviewer authority, the displayed round, and unchanged arguments',
     );
@@ -357,6 +376,13 @@ function runResult(
   };
 }
 
+/**
+ * The longest review list timeout the driver takes, an hour. Temporal's client refuses a deadline
+ * far enough out with "Deadline is too far in the future", which would leave every Run out of the
+ * listing, so a longer one is refused when the driver is constructed.
+ */
+const MAXIMUM_REVIEW_LIST_TIMEOUT_MILLISECONDS = 3_600_000;
+
 export function createTemporalBureauExecution({
   client,
   taskQueue,
@@ -365,8 +391,21 @@ export function createTemporalBureauExecution({
   requestAuthorityValidator,
   resolveFreshAttemptSource,
   reviewPolicy,
+  reviewListTimeoutMilliseconds,
 }: TemporalBureauExecutionOptions): (scope: string) => AgentExecutionDriver {
   if (taskQueue.trim().length === 0) toBadRequest('A Temporal task queue is required');
+  if (
+    reviewListTimeoutMilliseconds !== undefined &&
+    !(
+      Number.isFinite(reviewListTimeoutMilliseconds) &&
+      reviewListTimeoutMilliseconds > 0 &&
+      reviewListTimeoutMilliseconds <= MAXIMUM_REVIEW_LIST_TIMEOUT_MILLISECONDS
+    )
+  ) {
+    toBadRequest(
+      'A review list timeout must be a positive number of milliseconds, at most one hour',
+    );
+  }
   return (scope) => {
     const workflows = client.workflow;
     const contexts = createTemporalContexts({ scope, client, taskQueue });
@@ -395,7 +434,8 @@ export function createTemporalBureauExecution({
       memory: 'supported',
       guardrails: 'supported',
       toolApproval: 'supported',
-      expiringWait: 'unsupported',
+      // A held call's approval lapses at its binding's expiry, as on Weft (COR-3183).
+      expiringWait: 'supported',
       recurringSchedule: 'unsupported',
       childAgents: 'unsupported',
       tasks: 'unsupported',
@@ -444,6 +484,34 @@ export function createTemporalBureauExecution({
         sessionIdOf(identity, description.workflowId) === sessionId
         ? { handle, description, sessionId, identity }
         : undefined;
+    }
+
+    /**
+     * What `bureau.reviews` routed with each decision it sends here, by the command (COR-3184):
+     * who decides it, the caller the management operations checked, who may hold the cross-owner
+     * scope, and what that caller named, which a matching review policy asks about. Only this
+     * driver's own reviews member sets it, so no caller of `review` can name a decider.
+     */
+    const routedDecisions = new WeakMap<ReviewCommand, RoutedDecision>();
+
+    /**
+     * The Run of a run ID this driver issued, in this Bureau, with its owner and reference, read
+     * from its memo (COR-3184); `undefined` for any other ID.
+     */
+    async function runOf(runId: string): Promise<TemporalReviewRun | undefined> {
+      const execution = executionPattern.exec(runId);
+      const workflowId = execution?.[1];
+      const executionRunId = execution?.[2];
+      if (workflowId === undefined || executionRunId === undefined) return undefined;
+      const handle = workflows.getHandle(workflowId, executionRunId, {
+        firstExecutionRunId: executionRunId,
+        followRuns: false,
+      });
+      const description = await describe(handle);
+      if (description === undefined || description.runId !== executionRunId) return undefined;
+      const identity = identityOf(description);
+      if (identity?.scope !== scope) return undefined;
+      return { handle, description, identity, reference: referenceOf(description, identity) };
     }
 
     function referenceOf(
@@ -826,6 +894,24 @@ export function createTemporalBureauExecution({
     const driver: AgentExecutionDriver = {
       capabilities,
       goals,
+      // COR-3184: the reviews of this Bureau's Runs, which `bureau.reviews` serves. A decision goes
+      // through `review` below as the Run's owner, after the management operations checked the
+      // caller.
+      reviews: createTemporalReviews({
+        scope,
+        client,
+        ownsRun: (runId) => typeof runId === 'string' && executionPattern.test(runId),
+        run: runOf,
+        decide: (reference, owner, routed, command) => {
+          const { review } = driver;
+          if (review === undefined) return Promise.resolve(unsupported);
+          routedDecisions.set(command, routed);
+          return review(reference, owner, command);
+        },
+        ...(reviewListTimeoutMilliseconds === undefined
+          ? {}
+          : { listTimeoutMilliseconds: reviewListTimeoutMilliseconds }),
+      }),
       contexts: {
         owns: (contextId) =>
           typeof contextId === 'string' && temporalContextPattern.test(contextId),
@@ -986,13 +1072,19 @@ export function createTemporalBureauExecution({
             review,
           };
         }
-        // Each tool call the Run holds for approval is its own review (COR-3182).
-        const [first] = approvals;
+        // Each tool call the Run holds for approval is its own review (COR-3182). One whose
+        // approval has lapsed is left out as soon as it lapses, before the Run's timer lets it go,
+        // as Weft's list leaves out an expired review before its expiry pass runs (COR-3183).
+        const now = Date.now();
+        const live = approvals.filter(
+          (wait) => wait.expiresAt === undefined || wait.expiresAt > now,
+        );
+        const [first] = live;
         return first === undefined
           ? { status: 'not-waiting' }
           : {
               status: 'waiting',
-              waits: approvals.map((wait) => ({
+              waits: live.map((wait) => ({
                 kind: 'tool-approval',
                 reviewId: wait.reviewId,
                 callId: wait.callId ?? '',
@@ -1003,8 +1095,11 @@ export function createTemporalBureauExecution({
       },
       async review(reference, principal, request) {
         const command = reviewCommandOf(request);
-        // Read once, before anything is awaited: the reviewer a trusted ingress verified.
+        // Read once, before anything is awaited: the reviewer a trusted ingress verified, and who
+        // decides, which is the owner unless `bureau.reviews` decided as another caller.
         const { reviewer } = request;
+        const routed = routedDecisions.get(request);
+        const decider = routed?.decider ?? principal;
         const execution = await owned(reference, principal);
         if (execution === undefined) return missing;
         const { handle, description } = execution;
@@ -1031,12 +1126,24 @@ export function createTemporalBureauExecution({
             ? await handle.query<SessionState>(sessionStateQuery)
             : undefined;
           const held = current?.approvals;
-          if (held !== undefined) {
-            await refuseUnderPolicy(reviewPolicy, reference, handle, command, reviewer);
+          // A call whose approval has lapsed is no longer offered, as `wait` leaves it out, so a
+          // decision on it answers as one on a review no longer pending, before the Run's timer
+          // lets it go (COR-3183). The Run answers that, since only it knows whether the decision
+          // is the one it is already settling, which it answers once it settles.
+          const expiresAt = held?.find((wait) => wait.reviewId === command.reviewId)?.expiresAt;
+          const pastExpiry = expiresAt !== undefined && expiresAt <= Date.now();
+          // Weft's list leaves an expired review out before its policy is asked.
+          if (held !== undefined && !pastExpiry) {
+            await refuseUnderPolicy(reviewPolicy, reference, handle, command, reviewer, routed);
           }
           settles = held !== undefined;
           const update = held === undefined ? sessionReviewUpdate : sessionApprovalUpdate;
-          const decided: ReviewCommand = held === undefined ? command : { ...command, principal };
+          // Every decision names who decided it, which the Run reports on the review (COR-3184).
+          const decided: ReviewCommand = {
+            ...command,
+            principal: decider,
+            ...(pastExpiry ? { pastExpiry: true } : {}),
+          };
           return await handle.executeUpdate<ReviewOutcome, [ReviewCommand]>(update, {
             args: [decided],
             // A tool approval's decision refused before the call ran is sent again under its own

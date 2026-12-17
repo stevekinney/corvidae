@@ -235,23 +235,27 @@
     </svg>
   </div>
   {#if hasDataTable}
-    <table class={dataTableClass(dataTableVisibility)}>
-      <caption>{dataTableCaption ?? label}</caption>
-      <thead>
-        <tr>
-          <th scope="col">Frequency</th>
-          <th scope="col">Magnitude</th>
-        </tr>
-      </thead>
-      <tbody>
-        <!-- Keyed by index, not label: frequency-bin labels are not guaranteed unique. -->
-        {#each spectrumBars as bar, index (index)}
+    <!-- The hidden class goes on a wrapper: a table ignores width and height, so hiding the table
+         itself would leave it full size and stretch a scroll box around the chart. -->
+    <div class={dataTableClass(dataTableVisibility)}>
+      <table>
+        <caption>{dataTableCaption ?? label}</caption>
+        <thead>
           <tr>
-            <td>{bar.label}</td>
-            <td>{formatNumericValue(bar.value, undefined, undefined, { index })}</td>
+            <th scope="col">Frequency</th>
+            <th scope="col">Magnitude</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          <!-- Keyed by index, not label: frequency-bin labels are not guaranteed unique. -->
+          {#each spectrumBars as bar, index (index)}
+            <tr>
+              <td>{bar.label}</td>
+              <td>{formatNumericValue(bar.value, undefined, undefined, { index })}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   {/if}
 </figure>
