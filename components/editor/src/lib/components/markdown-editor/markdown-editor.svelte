@@ -811,20 +811,24 @@
             </div>
           {/if}
 
-          <EditorToolbar
-            id={`${id}-toolbar`}
-            editorId={id}
-            editorContext={toolbarContext.editorContext}
-            activeMarks={toolbarContext.activeMarks}
-            activeBlockType={toolbarContext.activeBlockType}
-            canUndo={toolbarContext.canUndo}
-            canRedo={toolbarContext.canRedo}
-            linkPopoverOpen={toolbarContext.linkPopoverOpen}
-            disabled={!toolbarContext.editorContext}
-            onLinkClick={toolbarContext.onLinkClick}
-            onUndo={toolbarContext.onUndo}
-            onRedo={toolbarContext.onRedo}
-          />
+          <!-- Formatting acts on the rich surface only: in Raw and Preview the row would be a full
+               width of dead, dimmed buttons, so only the mode switch is drawn there. -->
+          {#if currentMode === 'wysiwyg'}
+            <EditorToolbar
+              id={`${id}-toolbar`}
+              editorId={id}
+              editorContext={toolbarContext.editorContext}
+              activeMarks={toolbarContext.activeMarks}
+              activeBlockType={toolbarContext.activeBlockType}
+              canUndo={toolbarContext.canUndo}
+              canRedo={toolbarContext.canRedo}
+              linkPopoverOpen={toolbarContext.linkPopoverOpen}
+              disabled={!toolbarContext.editorContext}
+              onLinkClick={toolbarContext.onLinkClick}
+              onUndo={toolbarContext.onUndo}
+              onRedo={toolbarContext.onRedo}
+            />
+          {/if}
 
           {#if toolbarActions}
             <div class="toolbar-actions">
@@ -1127,7 +1131,8 @@
     z-index: 0;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-sm);
+    /* A phone's field floor keeps the raw editor at 16px, so focusing it never zooms the page. */
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor, 0px));
     line-height: var(--cinder-leading-normal);
     tab-size: var(--cinder-type-tab-size);
     white-space: pre-wrap;
@@ -1166,6 +1171,23 @@
 
     .toolbar-mode-toggle {
       margin-inline-start: 0;
+    }
+  }
+
+  /* On a phone the mode switch takes its own row under the toolbar, so the formatting controls
+   * share the whole width and keep a run of buttons visible instead of folding every one of them
+   * into the overflow menu beside the switch. */
+  @container cinder-markdown-editor (max-width: 30rem) {
+    .editor-toolbar-wrapper {
+      flex-wrap: wrap;
+    }
+
+    .editor-toolbar-wrapper :global(.editor-toolbar) {
+      flex-basis: 100%;
+    }
+
+    .toolbar-mode-toggle {
+      justify-content: flex-start;
     }
   }
 

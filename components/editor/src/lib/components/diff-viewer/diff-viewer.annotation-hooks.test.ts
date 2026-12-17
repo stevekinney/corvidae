@@ -327,7 +327,8 @@ describe('DiffViewer: the add-comment control is a quiet gutter cell', () => {
   test('the control is hidden at rest, shown on row hover or focus and on touch, and 24px', async () => {
     const source = await Bun.file(new URL('./diff-line.svelte', import.meta.url)).text();
     const rule = /\.diff-annotation-control \{[^}]*\}/.exec(source)?.[0] ?? '';
-    expect(rule).toContain('opacity: 0;');
+    expect(rule).toContain('color: transparent;');
+    expect(rule).not.toContain('opacity: 0;');
     expect(rule).toContain('inline-size: 1.5rem;');
     expect(rule).toContain('min-block-size: 1.5rem;');
     expect(source).toContain('.diff-row:focus-within > .diff-annotation-control:not(:disabled)');

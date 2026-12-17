@@ -723,12 +723,12 @@
   }
 
   .diff-comment-status-resolved {
-    background: var(--cinder-status-success-subtle);
+    background: var(--cinder-status-success-background);
     color: var(--cinder-status-success-text);
   }
 
   .diff-comment-status-outdated {
-    background: var(--cinder-status-warning-subtle);
+    background: var(--cinder-status-warning-background);
     color: var(--cinder-status-warning-text);
   }
 

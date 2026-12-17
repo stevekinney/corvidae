@@ -2,6 +2,9 @@
 @layer cinder.components {
   .cinder-chat-conversation-list {
     display: block;
+    /* Every list reserves the ring's width, scrolling or not, so a row's text starts at the same
+     * inset in each and a focus ring is never cut at the list's edge. */
+    padding: var(--cinder-ring-width);
   }
 
   /* With a load-more handler the list is the scroll container LoadMore observes,
@@ -12,7 +15,6 @@
      padding only: a negative margin would push the list's content past its parent's box. */
   .cinder-chat-conversation-list[data-cinder-conversation-list-scrolls] {
     overflow-y: auto;
-    padding: var(--cinder-ring-width);
   }
 
   /* The stacked list fills the pane the host scrolls, so a state that centres itself in a region of

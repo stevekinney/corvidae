@@ -18,6 +18,9 @@
     --_cinder-chat-text-base: clamp(0.875rem, var(--cinder-chat-font-size), 1.125rem);
     --_cinder-chat-text-lg: clamp(1rem, calc(var(--cinder-chat-font-size) + 0.125rem), 1.25rem);
     position: relative;
+    /* A nested transcript keeps a reading measure at any width, so a user bubble and the reply it
+     * answers never sit a screen apart. */
+    max-inline-size: var(--cinder-content-width-reading);
     font-size: var(--_cinder-chat-text-base, 0.8125rem);
     /* The control edge, not the muted one: the muted hairline vanished on dark surfaces, and the
      * rule is the only thing that says this transcript is nested. */
@@ -27,7 +30,7 @@
 
   .chat-sub-session-heading {
     margin: 0;
-    padding: var(--cinder-space-2) var(--cinder-space-3) 0;
+    padding: var(--cinder-space-2) var(--cinder-space-3) var(--cinder-space-1);
     color: var(--cinder-text-muted);
     font-size: var(--_cinder-chat-text-xs, var(--cinder-text-xs));
     font-weight: var(--cinder-font-semibold);

@@ -462,6 +462,12 @@
       white-space: nowrap;
     }
 
+    /* A wrapped group can end a row on a divider with nothing after it, so the dividers give way
+     * here: the groups are told apart by their gap instead. */
+    .controls-separator {
+      display: none;
+    }
+
     .controls-leading :global([role='tablist'] .cinder-icon-xs) {
       display: none;
     }

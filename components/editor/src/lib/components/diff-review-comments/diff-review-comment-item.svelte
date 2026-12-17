@@ -254,12 +254,12 @@
   }
 
   .diff-review-comment-item-badge-resolved {
-    background: var(--cinder-status-success-subtle);
+    background: var(--cinder-status-success-background);
     color: var(--cinder-status-success-text);
   }
 
   .diff-review-comment-item-badge-outdated {
-    background: var(--cinder-status-warning-subtle);
+    background: var(--cinder-status-warning-background);
     color: var(--cinder-status-warning-text);
   }
 
