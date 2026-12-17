@@ -276,3 +276,24 @@ describe('Region placement (rows 04w, 06x, 15g)', () => {
     );
   });
 });
+
+describe('toast tones and actions', () => {
+  test('success and warning tint the chip like danger does', () => {
+    for (const tone of ['success', 'warning']) {
+      expect(cssText).toMatch(
+        new RegExp(
+          `\\[data-cinder-variant='${tone}'\\]\\s*\\{\\s*--_cinder-toast-surface: color-mix\\(`,
+        ),
+      );
+    }
+  });
+
+  test('the action is one style on every tone: inverse text, underlined', () => {
+    expect(cssText).not.toMatch(
+      /\.cinder-toast\[data-cinder-variant='danger'\] \.cinder-toast__action/,
+    );
+    expect(cssText).toMatch(
+      /\.cinder-toast__action \{[^}]*color: var\(--cinder-text-inverse\);\s*text-decoration: underline;/,
+    );
+  });
+});

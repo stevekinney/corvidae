@@ -355,7 +355,7 @@ describe('useToast api', () => {
     });
   });
 
-  test('maxStack overflow is scoped to the overflowing live-region channel', async () => {
+  test('maxStack caps both channels together and drops a polite toast before a danger one', async () => {
     let api: ToastApi | null = null;
     const { container } = render(Wrapper, {
       maxStack: 2,
@@ -372,7 +372,7 @@ describe('useToast api', () => {
       const politeText = container.querySelector('[role="status"]')?.textContent ?? '';
       const assertiveText = container.querySelector('[role="alert"]')?.textContent ?? '';
       expect(politeText).not.toContain('Info A');
-      expect(politeText).toContain('Info B');
+      expect(politeText).not.toContain('Info B');
       expect(politeText).toContain('Info C');
       expect(assertiveText).toContain('Danger A');
     });
