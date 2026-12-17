@@ -5,13 +5,20 @@
    * the scenes the checks use, or every example of one component. An id that resolves to
    * nothing shows Everything rather than anything the lists do not name.
    */
+  import { tick } from 'svelte';
+
   import Example from './theme-preview-example.svelte';
-  import Everything from './theme-preview-everything.svelte';
+  import Everything, { EVERYTHING_EXAMPLES } from './theme-preview-everything.svelte';
+  import { loadPreviewExample } from './theme-preview-examples.ts';
   import { previewSelectionOrEverything } from './theme-preview-selection.ts';
   import Specimens from './theme-preview-specimens.svelte';
 
-  type Props = { sceneId: string };
-  let { sceneId }: Props = $props();
+  type Props = {
+    sceneId: string;
+    /** Called once the selection's examples have loaded and the page shows them all. */
+    onShown?: (() => void) | undefined;
+  };
+  let { sceneId, onShown }: Props = $props();
 
   const selection = $derived(previewSelectionOrEverything(sceneId));
   const category = $derived(
@@ -31,46 +38,84 @@
   ];
   const prefixOf = (group: string, exampleId: string): string =>
     `preview-${group}-${exampleId.replace('/', '-')}`;
+
+  /*
+   * Every example the selection shows. The page waits for all of them and then appears whole:
+   * each example loads on its own, so drawing them as they arrived built the page piece by piece,
+   * in no set order, pushing what was already there down the frame.
+   */
+  const exampleIds = $derived.by((): readonly string[] => {
+    if (selection.kind === 'everything') return Object.values(EVERYTHING_EXAMPLES).flat();
+    if (selection.kind === 'component') {
+      const { name, scenarios } = selection.component;
+      return scenarios.map((scenario) => `${name}/${scenario}`);
+    }
+    if (selection.id === 'foundations/specimens') return [];
+    if (selection.scene.category === 'Application') {
+      return [...FORM_EXAMPLES, ...SUMMARY_EXAMPLES, ...OVERLAY_EXAMPLES];
+    }
+    return selection.scene.examples;
+  });
+  // Settled, not all: an example that fails shows its own one-line problem in place.
+  const loaded = $derived(Promise.allSettled(exampleIds.map(loadPreviewExample)));
+
+  $effect(() => {
+    const current = loaded;
+    let live = true;
+    void (async () => {
+      await current;
+      // After the examples' own blocks have drawn from the same loads.
+      await tick();
+      if (live) onShown?.();
+    })();
+    return () => {
+      live = false;
+    };
+  });
 </script>
 
 <main class="stage" data-scene={selection.id} data-category={category}>
-  {#if selection.kind === 'everything'}
-    <h1 class="sr-only">Everything</h1>
-    <Everything />
-  {:else}
-    <h1 class="scene-title">{selection.title}</h1>
-    {#if selection.kind === 'component'}
-      {#each selection.component.scenarios as scenario (scenario)}
-        {@const exampleId = `${selection.component.name}/${scenario}`}
-        <Example id={exampleId} prefix={prefixOf('component', exampleId)} titled />
-      {/each}
-    {:else if selection.id === 'foundations/specimens'}
-      <Specimens />
-    {:else if selection.scene.category === 'Application'}
-      <div class="application">
-        {#each applicationGroups as group (group.id)}
-          <section class="application__group" aria-labelledby={`application-${group.id}`}>
-            <h2 id={`application-${group.id}`}>{group.title}</h2>
-            {#each group.examples as exampleId (exampleId)}
-              <Example id={exampleId} prefix={prefixOf(group.id, exampleId)} />
-            {/each}
-          </section>
+  {#await loaded}
+    <p class="stage__loading" role="status">Loading the examples</p>
+  {:then}
+    {#if selection.kind === 'everything'}
+      <h1 class="sr-only">Everything</h1>
+      <Everything />
+    {:else}
+      <h1 class="scene-title">{selection.title}</h1>
+      {#if selection.kind === 'component'}
+        {#each selection.component.scenarios as scenario (scenario)}
+          {@const exampleId = `${selection.component.name}/${scenario}`}
+          <Example id={exampleId} prefix={prefixOf('component', exampleId)} titled />
         {/each}
-      </div>
-      <section class="application__overlays" aria-labelledby="application-overlays">
-        <h2 id="application-overlays">Actions</h2>
-        <div class="overlay-row">
-          {#each OVERLAY_EXAMPLES as exampleId (exampleId)}
-            <Example id={exampleId} prefix={prefixOf('overlay', exampleId)} />
+      {:else if selection.id === 'foundations/specimens'}
+        <Specimens />
+      {:else if selection.scene.category === 'Application'}
+        <div class="application">
+          {#each applicationGroups as group (group.id)}
+            <section class="application__group" aria-labelledby={`application-${group.id}`}>
+              <h2 id={`application-${group.id}`}>{group.title}</h2>
+              {#each group.examples as exampleId (exampleId)}
+                <Example id={exampleId} prefix={prefixOf(group.id, exampleId)} />
+              {/each}
+            </section>
           {/each}
         </div>
-      </section>
-    {:else}
-      {#each selection.scene.examples as exampleId (exampleId)}
-        <Example id={exampleId} prefix={`preview-${exampleId.replace('/', '-')}`} />
-      {/each}
+        <section class="application__overlays" aria-labelledby="application-overlays">
+          <h2 id="application-overlays">Actions</h2>
+          <div class="overlay-row">
+            {#each OVERLAY_EXAMPLES as exampleId (exampleId)}
+              <Example id={exampleId} prefix={prefixOf('overlay', exampleId)} />
+            {/each}
+          </div>
+        </section>
+      {:else}
+        {#each selection.scene.examples as exampleId (exampleId)}
+          <Example id={exampleId} prefix={`preview-${exampleId.replace('/', '-')}`} />
+        {/each}
+      {/if}
     {/if}
-  {/if}
+  {/await}
 </main>
 
 <style>
@@ -78,6 +123,11 @@
     display: grid;
     gap: var(--cinder-space-4);
     min-width: 0;
+  }
+  .stage__loading {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
   }
   .scene-title {
     margin: 0;

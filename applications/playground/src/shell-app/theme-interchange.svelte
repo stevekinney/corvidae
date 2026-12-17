@@ -11,7 +11,8 @@
   import ThemeImportDialog from './theme-import-dialog.svelte';
 
   type Props = {
-    controller: ThemeBuilderController;
+    /** Undefined before the page starts: both buttons stand disabled, so the bar keeps its shape. */
+    controller?: ThemeBuilderController | undefined;
     /** Show the checks, for the export dialog's "Read them in Checks" and "Fix them in Checks". */
     onReviewChecks?: (() => void) | undefined;
     /** Whether the import dialog is open; the phone's More menu opens it too. */
@@ -20,7 +21,7 @@
   let { controller, onReviewChecks, importing = $bindable(false) }: Props = $props();
 
   let exporting = $state(false);
-  const hasTheme = $derived(controller.draft !== null);
+  const hasTheme = $derived((controller?.draft ?? null) !== null);
 </script>
 
 <div class="interchange" role="group" aria-label="Import and export">
@@ -43,7 +44,7 @@
   />
 </div>
 
-{#if exporting}
+{#if exporting && controller !== undefined}
   <ThemeExportDialog
     {controller}
     open={exporting}
@@ -56,7 +57,7 @@
         }}
   />
 {/if}
-{#if importing}
+{#if importing && controller !== undefined}
   <ThemeImportDialog {controller} open={importing} onClose={() => (importing = false)} />
 {/if}
 

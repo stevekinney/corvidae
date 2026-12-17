@@ -45,6 +45,10 @@
     gap: var(--cinder-space-2);
     min-width: 0;
     overflow-x: auto;
+    /* Sideways only. Left at the auto that overflow-x forces, a 1 to 13px reach below an example
+       (a touch target's extension, a grid's trailing margin; blank in every example measured)
+       made the box scroll vertically, with a scrollbar on a wheel and one always on a mouse. */
+    overflow-y: hidden;
     /* The scroll box would clip a focus ring at its edge: keep the ring's reach inside it and
        hand it back with a matching negative margin, as Cinder's SegmentedControl does. */
     --_example-ring-room: calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px));

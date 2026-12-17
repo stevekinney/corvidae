@@ -67,37 +67,52 @@
     {#if controller !== undefined}
       <ThemeWorkbenchLibrary {controller} {workbench} />
     {:else}
-      <span class="app-bar__theme" data-testid="theme-name">{workbench.themeName}</span>
+      <!-- Before the page starts, the theme menu's own trigger stands disabled, so the bar has its
+           final shape from the first paint and nothing moves when the menu turns on. Its look
+           matches theme-workbench-library.svelte. -->
+      <div class="app-bar__library">
+        <Dropdown id="theme-builder-theme-menu-loading">
+          <Dropdown.Trigger
+            variant="secondary"
+            size="sm"
+            disabled
+            aria-label={`Theme: ${workbench.themeName}`}
+          >
+            <span class="app-bar__theme-name" data-testid="theme-name">{workbench.themeName}</span>
+          </Dropdown.Trigger>
+          <Dropdown.Menu></Dropdown.Menu>
+        </Dropdown>
+      </div>
     {/if}
   </div>
 
   <div class="app-bar__end">
-    {#if controller !== undefined}
-      <div class="app-bar__history" role="group" aria-label="History">
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label="Undo"
-          title={controller.undoLabel === null ? 'Undo' : `Undo ${controller.undoLabel}`}
-          disabled={!controller.canUndo}
-          onclick={() => void controller.undo()}
-        >
-          <Undo2 size={16} strokeWidth={1.75} aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label="Redo"
-          title={controller.redoLabel === null ? 'Redo' : `Redo ${controller.redoLabel}`}
-          disabled={!controller.canRedo}
-          onclick={() => void controller.redo()}
-        >
-          <Redo2 size={16} strokeWidth={1.75} aria-hidden="true" />
-        </Button>
-      </div>
-    {/if}
+    <!-- Undo, Redo, Import, Export and the phone's More menu render before the page starts too,
+         disabled, so the bar keeps one shape from the first paint. -->
+    <div class="app-bar__history" role="group" aria-label="History">
+      <Button
+        variant="ghost"
+        size="sm"
+        iconOnly
+        aria-label="Undo"
+        title={controller?.undoLabel == null ? 'Undo' : `Undo ${controller.undoLabel}`}
+        disabled={!controller?.canUndo}
+        onclick={() => void controller?.undo()}
+      >
+        <Undo2 size={16} strokeWidth={1.75} aria-hidden="true" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        iconOnly
+        aria-label="Redo"
+        title={controller?.redoLabel == null ? 'Redo' : `Redo ${controller.redoLabel}`}
+        disabled={!controller?.canRedo}
+        onclick={() => void controller?.redo()}
+      >
+        <Redo2 size={16} strokeWidth={1.75} aria-hidden="true" />
+      </Button>
+    </div>
     <span
       class="app-bar__save"
       data-testid="save-state"
@@ -146,43 +161,42 @@
     >
       {READINESS_LABELS[workbench.exportReadiness]}
     </span>
-    {#if controller !== undefined}
-      <ThemeInterchange
-        {controller}
-        bind:importing
-        onReviewChecks={() => (workbench.checksOpen = true)}
-      />
-      <!-- A phone keeps the bar to one row: Back, Undo, Redo and Import move into this menu.
+    <ThemeInterchange
+      {controller}
+      bind:importing
+      onReviewChecks={() => (workbench.checksOpen = true)}
+    />
+    <!-- A phone keeps the bar to one row: Back, Undo, Redo and Import move into this menu.
            Wider screens hide it and show those on the bar. -->
-      <div class="app-bar__more">
-        <Dropdown id="theme-builder-more">
-          <Dropdown.Trigger
-            variant="ghost"
-            size="sm"
-            iconOnly
-            caretVisible={false}
-            aria-label="More actions"
+    <div class="app-bar__more">
+      <Dropdown id="theme-builder-more">
+        <Dropdown.Trigger
+          variant="ghost"
+          size="sm"
+          iconOnly
+          caretVisible={false}
+          aria-label="More actions"
+        >
+          <Ellipsis size={16} strokeWidth={1.75} aria-hidden="true" />
+        </Dropdown.Trigger>
+        <Dropdown.Menu>
+          <Dropdown.Item disabled={!controller?.canUndo} onclick={() => void controller?.undo()}>
+            {controller?.undoLabel == null ? 'Undo' : `Undo ${controller.undoLabel}`}
+          </Dropdown.Item>
+          <Dropdown.Item disabled={!controller?.canRedo} onclick={() => void controller?.redo()}>
+            {controller?.redoLabel == null ? 'Redo' : `Redo ${controller.redoLabel}`}
+          </Dropdown.Item>
+          <Dropdown.Item
+            disabled={(controller?.draft ?? null) === null}
+            onclick={() => (importing = true)}
           >
-            <Ellipsis size={16} strokeWidth={1.75} aria-hidden="true" />
-          </Dropdown.Trigger>
-          <Dropdown.Menu>
-            <Dropdown.Item disabled={!controller.canUndo} onclick={() => void controller.undo()}>
-              {controller.undoLabel === null ? 'Undo' : `Undo ${controller.undoLabel}`}
-            </Dropdown.Item>
-            <Dropdown.Item disabled={!controller.canRedo} onclick={() => void controller.redo()}>
-              {controller.redoLabel === null ? 'Redo' : `Redo ${controller.redoLabel}`}
-            </Dropdown.Item>
-            <Dropdown.Item disabled={controller.draft === null} onclick={() => (importing = true)}>
-              Import a theme
-            </Dropdown.Item>
-            <Dropdown.Separator />
-            <Dropdown.Item href="/">Back to the components</Dropdown.Item>
-          </Dropdown.Menu>
-        </Dropdown>
-      </div>
-    {:else}
-      <Button label="Export" variant="primary" size="sm" disabled />
-    {/if}
+            Import a theme
+          </Dropdown.Item>
+          <Dropdown.Separator />
+          <Dropdown.Item href="/">Back to the components</Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown>
+    </div>
   </div>
 </header>
 
@@ -239,7 +253,24 @@
     outline: none;
   }
   /* Whole at its own width, and never wider than the bar: a long status breaks inside itself. */
-  .app-bar__theme,
+  /* The disabled theme trigger shown before the page starts: the theme menu's own layout
+     (theme-workbench-library.svelte), so the swap to the live menu moves nothing. */
+  .app-bar__library {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .app-bar__theme-name {
+    display: inline-block;
+    min-width: 0;
+    max-width: 16rem;
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-align: start;
+    line-height: 1.25;
+    margin-block: -0.125em;
+    vertical-align: bottom;
+  }
   .app-bar__save {
     flex-shrink: 0;
     max-width: 100%;
