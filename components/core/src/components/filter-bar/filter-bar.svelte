@@ -989,6 +989,17 @@
     {/if}
   </div>
 
+  <!-- A phone folds every facet into the Filter menu, which would leave an applied filter named
+       only by a count. The applied filters stay on screen, each removable, on a line of their own
+       under the controls. -->
+  {#if layout === 'narrow' && appliedFilters.length > 0}
+    <div class="cinder-filter-bar__applied" role="group" aria-label="Applied filters">
+      {#each appliedFilters as filter (filter.key)}
+        {@render appliedChip(filter)}
+      {/each}
+    </div>
+  {/if}
+
   <!-- Always-in-DOM live region for accessible filter count summary.
        Visibility toggled by content, never by {#if}, so the region is
        registered with ATs before text is injected. -->

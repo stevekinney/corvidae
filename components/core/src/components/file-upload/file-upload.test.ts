@@ -125,8 +125,9 @@ describe('FileUpload rendering', () => {
     expect(container.querySelector('.cinder-file-upload__button')?.textContent).toBe(
       'Browse files',
     );
+    // One call to action each: the title says where to drop, the button is how to browse.
     expect(container.querySelector('.cinder-file-upload__title')?.textContent).toBe(
-      'Click to upload or drop files',
+      'Drop files here',
     );
     expect(container.querySelector('.cinder-file-upload__description')?.textContent).toBe(
       'Any file type',

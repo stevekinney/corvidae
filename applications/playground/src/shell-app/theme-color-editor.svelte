@@ -361,6 +361,7 @@
         <div class="picker" data-testid="color-picker-region">
           <ColorPicker
             label={`Color picker for ${subject}`}
+            labelVisible={false}
             alpha
             format="oklch"
             value={binding.value}

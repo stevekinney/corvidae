@@ -98,7 +98,7 @@ export type FileUploadProps = Omit<
   class?: string;
   /**
    * Visible title for the dropzone.
-   * @default Click to upload or drop files
+   * @default Drop files here
    */
   title?: string;
   /** Visible description below the title. Defaults to a summary derived from `accept`. */

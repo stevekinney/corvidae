@@ -115,6 +115,38 @@
     min-height: var(--_cinder-filter-bar-control-height);
   }
 
+  /* The narrow form's applied filters: a wrapping line under the controls. A long value wraps
+   * inside its chip instead of pushing the bar wider than the phone. */
+  .cinder-filter-bar__applied {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+    margin-block-start: var(--cinder-space-2);
+  }
+
+  .cinder-filter-bar__applied > .cinder-filter-bar__chip[data-cinder-static] {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  .cinder-filter-bar__applied .cinder-filter-bar__chip-trigger {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The Filter and search buttons are painted at the row's height too. A medium Button's own
+   * minimum follows the density (28px in a compact one), which left the Filter pill shorter than
+   * the select beside it; the extra class outranks the Button's size rule in every density. */
+  .cinder-filter-bar .cinder-button.cinder-filter-bar__menu-button,
+  .cinder-filter-bar .cinder-button.cinder-filter-bar__search-button {
+    min-block-size: var(--_cinder-filter-bar-control-height);
+  }
+
+  .cinder-filter-bar .cinder-button[data-cinder-icon-only].cinder-filter-bar__menu-button,
+  .cinder-filter-bar .cinder-button[data-cinder-icon-only].cinder-filter-bar__search-button {
+    min-inline-size: var(--_cinder-filter-bar-control-height);
+  }
+
   /* In the narrow form the select shares the row with the Filter button and takes the rest. It is
    * never narrower than its value (or its prefix, when that is wider): when the two do not fit
    * side by side, as at 200% text on a phone, the Filter button moves under the select instead of

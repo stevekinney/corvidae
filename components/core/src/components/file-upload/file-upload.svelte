@@ -53,7 +53,7 @@
     summary,
     rejectionMessage,
     cancelLabel = 'Cancel upload',
-    title = 'Click to upload or drop files',
+    title = 'Drop files here',
     description,
     draggingLabel = 'Drop to add',
     browseLabel = 'Browse files',

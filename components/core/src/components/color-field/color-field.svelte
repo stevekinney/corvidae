@@ -617,6 +617,7 @@
       {format}
       disabled={disabled || readonly}
       label="Choose a color"
+      labelVisible={false}
       class="cinder-color-field__picker"
       onValueCommit={handlePickerCommit}
     />
