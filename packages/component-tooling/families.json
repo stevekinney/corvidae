@@ -4,7 +4,7 @@
     "packages": 215,
     "multiComponentFamilies": 23,
     "singleComponentFamilies": 188,
-    "layerSizes": [3, 80, 26, 17, 47, 20, 10, 7, 4, 1]
+    "layerSizes": [3, 79, 28, 16, 47, 20, 10, 7, 4, 1]
   },
   "layers": [
     ["foundation", "tokens", "tooling"],
@@ -19,7 +19,6 @@
       "calendar",
       "call-to-action",
       "callout",
-      "capability-gate",
       "card",
       "checkbox-group",
       "click-away-listener",
@@ -42,7 +41,6 @@
       "grid",
       "hero",
       "image",
-      "json-viewer",
       "kbd",
       "label",
       "link",
@@ -86,6 +84,7 @@
       "toggle",
       "toolbar",
       "transfer-list",
+      "tree",
       "virtual-list",
       "visually-hidden",
       "week-schedule"
@@ -93,6 +92,7 @@
     [
       "accordion",
       "avatar",
+      "capability-gate",
       "checkbox",
       "choice-grid",
       "contact-methods",
@@ -111,6 +111,7 @@
       "preview-panel",
       "quota-meter",
       "selection-popover",
+      "share-card",
       "shortcut-hint",
       "skip-link",
       "speed-dial",
@@ -132,7 +133,6 @@
       "person-card",
       "popover",
       "search-field",
-      "share-card",
       "testimonial",
       "text",
       "time-field"
@@ -169,6 +169,7 @@
       "inspector",
       "job-listing",
       "json-editor",
+      "json-viewer",
       "key-value-editor",
       "load-more",
       "newsletter-signup",
@@ -183,7 +184,6 @@
       "side-navigation",
       "sortable-list",
       "source-diff-viewer",
-      "tree",
       "zoom-pan-viewer"
     ],
     [
@@ -431,9 +431,9 @@
     },
     "capability-gate": {
       "kind": "family",
-      "layer": 1,
+      "layer": 2,
       "components": ["capability-gate"],
-      "dependencies": ["foundation"],
+      "dependencies": ["foundation", "spinner"],
       "modules": []
     },
     "card": {
@@ -615,7 +615,7 @@
       "kind": "family",
       "layer": 7,
       "components": ["combobox"],
-      "dependencies": ["button", "foundation", "popover", "search-field", "skeleton"],
+      "dependencies": ["button", "foundation", "popover", "search-field", "skeleton", "spinner"],
       "modules": []
     },
     "command-menu": {
@@ -945,6 +945,7 @@
         "src/styles/components.css",
         "src/styles/components/_form-field-error.test.ts",
         "src/styles/dark-surface-distinctness.test.ts",
+        "src/styles/disabled-field-edge.test.ts",
         "src/styles/field-text-floor.slow.test.ts",
         "src/styles/filled-appearance.test.ts",
         "src/styles/group-label.test.ts",
@@ -1672,7 +1673,7 @@
       "kind": "family",
       "layer": 8,
       "components": ["invocation-rule-builder"],
-      "dependencies": ["checkbox", "combobox", "foundation"],
+      "dependencies": ["checkbox", "combobox", "foundation", "select"],
       "modules": []
     },
     "job-listing": {
@@ -1723,9 +1724,9 @@
     },
     "json-viewer": {
       "kind": "family",
-      "layer": 1,
+      "layer": 4,
       "components": ["json-viewer"],
-      "dependencies": ["foundation"],
+      "dependencies": ["copy-button", "foundation"],
       "modules": []
     },
     "kanban-board": {
@@ -2264,9 +2265,9 @@
     },
     "share-card": {
       "kind": "family",
-      "layer": 3,
+      "layer": 2,
       "components": ["share-card"],
-      "dependencies": ["foundation", "input"],
+      "dependencies": ["foundation", "textarea"],
       "modules": []
     },
     "shortcut-field": {
@@ -2735,9 +2736,9 @@
     },
     "tree": {
       "kind": "family",
-      "layer": 4,
+      "layer": 1,
       "components": ["_tree-expand-all", "_tree-select-all", "tree", "tree-item"],
-      "dependencies": ["button", "foundation"],
+      "dependencies": ["foundation"],
       "modules": [
         "src/_internal/tree-autoscroll.svelte.ts",
         "src/_internal/tree-autoscroll.test.ts",

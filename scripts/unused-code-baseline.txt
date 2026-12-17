@@ -4032,6 +4032,7 @@
 ["files","components/chat/src/lib/components/chat-conversation-header/examples/long-title.example.svelte","components/chat/src/lib/components/chat-conversation-header/examples/long-title.example.svelte"]
 ["files","components/core/src/components/accordion/examples/status-and-count.example.svelte","components/core/src/components/accordion/examples/status-and-count.example.svelte"]
 ["files","components/core/src/components/autocomplete/examples/filled.example.svelte","components/core/src/components/autocomplete/examples/filled.example.svelte"]
+["files","components/core/src/components/autocomplete/examples/loading.example.svelte","components/core/src/components/autocomplete/examples/loading.example.svelte"]
 ["files","components/core/src/components/breadcrumbs/examples/stacked-identifiers.example.svelte","components/core/src/components/breadcrumbs/examples/stacked-identifiers.example.svelte"]
 ["files","components/core/src/components/button/examples/touch-face.example.svelte","components/core/src/components/button/examples/touch-face.example.svelte"]
 ["files","components/core/src/components/callout/examples/title-snippet.example.svelte","components/core/src/components/callout/examples/title-snippet.example.svelte"]

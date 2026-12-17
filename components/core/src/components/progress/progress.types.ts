@@ -31,7 +31,7 @@ export type ProgressProps = ProgressBaseProps &
   );
 
 /** The props of {@link ProgressProps} that do not name the progressbar. */
-export type ProgressBaseProps = {
+type ProgressBaseProps = {
   /** Current progress value. Omit for indeterminate. */
   value?: number;
   /** Maximum value. Defaults to 100. */

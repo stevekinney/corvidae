@@ -259,7 +259,13 @@ describe('warning fills use the same indicator token', () => {
   }
 
   it('keeps the low summary band secondary to the main fill', () => {
-    expect(lowBand).toContain('opacity: 0.32;');
+    // The band is a partial mix of the indicator, never the solid fill: 32% in light, and 60% in
+    // dark, where 32% vanished against the track (Loupe audit round three, 2026-12-16).
+    const amounts = [...lowBand.matchAll(/var\(--cinder-status-warning-indicator\) (\d+)%/g)].map(
+      (match) => Number(match[1]),
+    );
+    expect(amounts).toEqual([32, 60]);
+    expect(lowBand).not.toMatch(/opacity:\s*1\b/);
   });
 });
 

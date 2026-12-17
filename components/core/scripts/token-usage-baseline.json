@@ -8,10 +8,5 @@
     "filePath": "src/components/schema-form/schema-form.css",
     "name": "--cinder-setting-row-max-inline-size",
     "allowedCount": 1
-  },
-  {
-    "filePath": "src/components/table/table.css",
-    "name": "--cinder-scroll-fade-size",
-    "allowedCount": 2
   }
 ]
