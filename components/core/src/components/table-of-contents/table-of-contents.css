@@ -54,12 +54,25 @@
 
   .cinder-table-of-contents__link:hover {
     color: var(--cinder-table-of-contents-link-active-color);
+    background: var(--cinder-surface-hover);
   }
 
+  /* The current section carries three cues that hover and focus do not: the selected fill, a 2px
+     accent bar on its inline start edge, and a heavier weight. Hover alone takes the lighter wash,
+     so current, hovered and focused rows read as different things. */
   .cinder-table-of-contents__link--active {
     color: var(--cinder-table-of-contents-link-active-color);
-    background: var(--cinder-surface-hover);
+    background: var(--cinder-selected-background);
     font-weight: var(--cinder-font-medium);
+  }
+
+  .cinder-table-of-contents__link--active::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 2px;
+    background: var(--cinder-accent-solid);
   }
 
   @media (prefers-reduced-motion: reduce) {
