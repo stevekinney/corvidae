@@ -122,4 +122,14 @@ describe('ShareCard value field cascade', () => {
     expect(rule).toContain('resize: none');
     expect(css).not.toMatch(/^\s*\.cinder-share-card__value \{/m);
   });
+
+  test('the read-only value drops the dashed grey that read as a disabled field', async () => {
+    const css = await Bun.file(new URL('./share-card.css', import.meta.url)).text();
+    const rule =
+      css.match(
+        /\.cinder-textarea\.cinder-share-card__value\[readonly\]:not\(:disabled\) \{([^}]*)\}/,
+      )?.[1] ?? '';
+    expect(rule).toContain('border-style: solid');
+    expect(rule).toContain('background: var(--cinder-surface-inset)');
+  });
 });

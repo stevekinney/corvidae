@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { ActionRowProps } from './action-row.types.ts';
 
@@ -21,6 +22,7 @@
     description,
     meta,
     trailing,
+    chevron = true,
     class: className,
     ...rest
   }: ActionRowProps = $props();
@@ -28,6 +30,7 @@
   const ariaPressed = $derived(selectedState === 'pressed' ? selected : undefined);
   const ariaCurrent = $derived(selectedState === 'current' && selected ? currentValue : undefined);
   const selectedDataAttribute = $derived(selected ? '' : undefined);
+  const hasTrailing = $derived(Boolean(trailing) || chevron);
 </script>
 
 <button
@@ -37,7 +40,7 @@
   class={classNames(
     'cinder-action-row',
     leading && 'cinder-action-row--has-leading',
-    trailing && 'cinder-action-row--has-trailing',
+    hasTrailing && 'cinder-action-row--has-trailing',
     className,
   )}
   data-cinder-selected={selectedDataAttribute}
@@ -61,9 +64,12 @@
         <span class="cinder-action-row__meta">{@render meta()}</span>
       {/if}
     </span>
-    {#if trailing}
+    {#if hasTrailing}
       <span class="cinder-action-row__trailing">
-        {@render trailing()}
+        {#if trailing}{@render trailing()}{/if}
+        {#if chevron}
+          <ChevronRight class="cinder-action-row__chevron" aria-hidden="true" focusable="false" />
+        {/if}
       </span>
     {/if}
   </span>

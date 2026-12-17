@@ -75,3 +75,23 @@ describe('Button dev warnings', () => {
     expect(baselineWarnings).toHaveLength(0);
   });
 });
+
+describe('Button destructive icon guard', () => {
+  let warnMessages: string[] = [];
+  beforeEach(() => {
+    warnMessages = [];
+    console.warn = (...args: unknown[]) => {
+      warnMessages.push(args.join(' '));
+    };
+  });
+
+  test('an icon-only Delete button outside a danger variant warns', () => {
+    render(ButtonWarningConsumer, { props: { mode: 'destructive-icon' } });
+    expect(warnMessages.filter((m) => m.includes('is destructive'))).toHaveLength(1);
+  });
+
+  test('the same button in ghost-danger does not warn', () => {
+    render(ButtonWarningConsumer, { props: { mode: 'destructive-icon-danger' } });
+    expect(warnMessages.filter((m) => m.includes('is destructive'))).toHaveLength(0);
+  });
+});

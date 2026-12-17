@@ -132,6 +132,21 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* The rest-state cue: an unselected row is otherwise plain text, with nothing to say it can be
+     pressed. It mirrors in a right-to-left context so it keeps pointing at the end edge. */
+  .cinder-action-row__chevron {
+    flex-shrink: 0;
+    inline-size: 1em;
+    block-size: 1em;
+  }
+
+  .cinder-action-row:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-action-row__chevron {
+    transform: scaleX(-1);
+  }
+
   .cinder-action-row__title {
     color: inherit;
     /* Medium weight keeps the label ahead of its description and trailing value. */
@@ -148,9 +163,11 @@
     overflow-wrap: anywhere;
   }
 
+  /* The meta line sits on the same 13px step as the description: a 12px line under a 13px one
+     read as a mistake (round four). Colour and order carry the third tier, not a smaller size. */
   .cinder-action-row__meta {
     color: var(--cinder-text-muted);
-    font-size: var(--cinder-action-row-meta-font-size, var(--cinder-text-xs));
+    font-size: var(--cinder-action-row-meta-font-size, var(--cinder-text-sm));
     line-height: var(--cinder-leading-snug);
     overflow-wrap: anywhere;
   }

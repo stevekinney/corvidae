@@ -13,7 +13,7 @@
       "id": "rtl",
       "title": "Right-to-left (RTL)",
       "description": "Logical properties automatically flip collapsed borders and outer corner rounding when the writing direction is RTL.",
-      "code": "<script lang=\"ts\">\n  import {\n    Button,\n    ButtonGroup,\n    Dropdown,\n    DropdownItem,\n    DropdownMenu,\n    DropdownTrigger,\n  } from '@lostgradient/cinder';\n</script>\n\n<div dir=\"rtl\">\n  <ButtonGroup label=\"خيارات الحفظ\">\n    <Button>حفظ</Button>\n    <Dropdown id=\"save-options-rtl\">\n      <DropdownTrigger aria-label=\"المزيد من خيارات الحفظ\" />\n      <DropdownMenu>\n        <DropdownItem>حفظ كمسودة</DropdownItem>\n        <DropdownItem>حفظ ونشر</DropdownItem>\n      </DropdownMenu>\n    </Dropdown>\n  </ButtonGroup>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import {\n    Button,\n    ButtonGroup,\n    Dropdown,\n    DropdownItem,\n    DropdownMenu,\n    DropdownTrigger,\n  } from '@lostgradient/cinder';\n</script>\n\n<div dir=\"rtl\" lang=\"ar\">\n  <ButtonGroup label=\"خيارات الحفظ\">\n    <Button>حفظ</Button>\n    <Dropdown id=\"save-options-rtl\">\n      <DropdownTrigger aria-label=\"المزيد من خيارات الحفظ\" />\n      <DropdownMenu>\n        <DropdownItem>حفظ كمسودة</DropdownItem>\n        <DropdownItem>حفظ ونشر</DropdownItem>\n      </DropdownMenu>\n    </Dropdown>\n  </ButtonGroup>\n</div>\n"
     },
     {
       "id": "split-button",
