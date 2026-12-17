@@ -125,9 +125,12 @@ describe('a row, a track and a divider read against the surface they sit on', ()
 });
 
 describe('a disabled control no longer matches an enabled one', () => {
-  test('a NumberInput stepper at its limit takes the shared disabled fill', async () => {
+  // Loupe audit round four, 2026-12-17: a grey fill on one stepper read as the pressed or selected
+  // one beside its live sibling, so an off stepper paints no fill and takes the disabled glyph.
+  test('a NumberInput stepper at its limit paints no fill and takes the disabled glyph colour', async () => {
     const source = await css('../components/number-input/number-input.css');
     const disabled = rule(source, '.cinder-number-input__stepper:disabled {');
-    expect(disabled).toContain('background: var(--cinder-control-background-disabled)');
+    expect(disabled).toContain('background: transparent');
+    expect(disabled).toContain('color: var(--cinder-text-disabled)');
   });
 });

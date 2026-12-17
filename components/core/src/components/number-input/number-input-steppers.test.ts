@@ -254,11 +254,12 @@ describe('isInternalValueChange stale-flag regression', () => {
 });
 
 describe('Stepper at its bound and disabled frame', () => {
-  test('an off stepper fades its glyph and paints no fill, and a disabled number draws a dashed edge', async () => {
+  test('an off stepper takes the disabled glyph colour and paints no fill, and a disabled number draws a dashed edge', async () => {
     const css = await Bun.file(new URL('./number-input.css', import.meta.url)).text();
     const rule = css.match(/\.cinder-number-input__stepper:disabled \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toContain('background: transparent;');
-    expect(rule).toContain('opacity: 0.5;');
+    expect(rule).toContain('color: var(--cinder-text-disabled);');
+    expect(rule).not.toContain('opacity');
     expect(css).toMatch(
       /\.cinder-input-group:has\(> \.cinder-number-input__input:disabled\) \{\s*border-style: dashed;/,
     );

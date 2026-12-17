@@ -1574,7 +1574,7 @@ describe('ColorField swatch CSS contract (layout cannot run here)', () => {
 
   test('a disabled field dims its swatch without greying it, and a read-only one keeps it undimmed', () => {
     expect(colorFieldCss).toMatch(
-      /__swatch-button:disabled:not\(\[data-cinder-readonly\]\)\s+\.cinder-color-field__swatch \{[^}]*opacity: 0\.55;\s*\}/,
+      /__swatch-button:disabled:not\(\[data-cinder-readonly\]\)\s+\.cinder-color-field__swatch \{[^}]*filter: saturate\(0\.55\);\s*\}/,
     );
     expect(colorFieldCss).not.toContain('grayscale');
   });

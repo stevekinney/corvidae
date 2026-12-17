@@ -358,9 +358,6 @@
     color: var(--cinder-text-disabled);
     background: var(--cinder-control-background-disabled);
     border-color: var(--cinder-control-border-disabled);
-    /* The first move-up and last move-down fade as well as dim: in dark the disabled colours sit a
-       few steps from the live ones, and the buttons read the same as enabled. */
-    opacity: 0.5;
     cursor: not-allowed;
   }
 

@@ -1872,10 +1872,13 @@ describe('InvocationRuleBuilder narrow layout and rule removal (round three)', (
     expect(stylesheet).toMatch(
       /__condition-fixed-operator \{[^}]*min-block-size: var\(--cinder-control-height-sm, 1\.75rem\);[^}]*background: var\(--cinder-surface-inset\);/,
     );
-    // The dashed edge of a disabled field, so it is not a stray label; the disabled move buttons fade.
+    // The dashed edge of a disabled field, so it is not a stray label; the disabled move buttons take the
+    // disabled colour tokens and are never faded with an opacity (COR-2303).
     expect(stylesheet).toMatch(
       /__condition-fixed-operator \{[^}]*border: var\(--cinder-border-width\) dashed var\(--cinder-control-border-disabled\);/,
     );
-    expect(stylesheet).toMatch(/__icon-btn:disabled \{[^}]*opacity: 0\.5;/);
+    const disabledButton = /__icon-btn:disabled \{([^}]*)\}/.exec(stylesheet)?.[1] ?? '';
+    expect(disabledButton).toContain('color: var(--cinder-text-disabled);');
+    expect(disabledButton).not.toContain('opacity');
   });
 });

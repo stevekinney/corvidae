@@ -182,12 +182,12 @@
   }
 
   /* A stepper at its bound, or in a disabled field, is plainly off: its glyph takes the disabled
-     colour and fades, and it paints no surface. A grey fill on one stepper read as the pressed or
-     selected one beside its live sibling (Loupe audit round four), so the cue is the glyph alone. */
+     colour, and it paints no surface. A grey fill on one stepper read as the pressed or selected
+     one beside its live sibling (Loupe audit round four, 2026-12-17), so the cue is the glyph
+     alone. It is never faded with an opacity: a disabled state takes colour tokens (COR-2303). */
   .cinder-number-input__stepper:disabled {
     background: transparent;
     color: var(--cinder-text-disabled);
-    opacity: 0.5;
     cursor: not-allowed;
   }
 

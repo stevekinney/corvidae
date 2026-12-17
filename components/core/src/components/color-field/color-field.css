@@ -87,7 +87,8 @@
      keeps its colour undimmed (its swatch button is only inert, not greyed). */
   .cinder-color-field__swatch-button:disabled:not([data-cinder-readonly])
     .cinder-color-field__swatch {
-    opacity: 0.55;
+    /* A filter, not an opacity: a disabled state is never faded (COR-2303). */
+    filter: saturate(0.55);
   }
 
   /* The popover sizes to its content, which measures the picker's percentage width as zero and
