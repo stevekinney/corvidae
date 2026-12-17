@@ -61,6 +61,16 @@
     cursor: text;
   }
 
+  /* The shared read-only look (a darkened fill and a dashed edge) tells an editable value from a
+     locked one inside a form. Here nothing is ever editable and the value sits above its own
+     Copy button, so the dashed grey read as a disabled field (round four). The link shows as a
+     plain, solid-edged value on the inset surface. The extra attribute and pseudo-class match
+     the read-only rule's specificity so this wins in every import order. */
+  .cinder-textarea.cinder-share-card__value[readonly]:not(:disabled) {
+    background: var(--cinder-surface-inset);
+    border-style: solid;
+  }
+
   .cinder-share-card__actions {
     display: flex;
     flex-wrap: wrap;

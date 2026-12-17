@@ -8,7 +8,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 - Review outcome: Pending. The design-reviewer verdict has not been recorded yet.
 - Nearest neighbours: ApprovalCard, Carousel, ActionRow.
 - Why this component exists: On a phone, a review queue of accept, reject and later buttons reads as a grid of controls with no sense of progress. A stack of decision cards shows one item at a time, lets a swipe stand in for the buttons, and keeps Undo and progress beside it. ApprovalCard resolves one request with its detail, Carousel browses without deciding, and ActionRow is a row of actions with no queue.
-- Findings and resolutions: Reject and accept are the same size and weight, and later is smaller, so neither answer is favoured and a deny is never hidden. The stamps carry their word (Accept, Reject) as well as a colour. A swipe never decides alone: the Undo bar is visible after every decision.
+- Findings and resolutions: Reject, later and accept are the same size, so no answer is favoured and a deny is never hidden. The stamps carry their word (Accept, Reject) as well as a colour. A swipe never decides alone: the Undo bar is visible after every decision.
 
 ## Novel interaction accessibility review
 

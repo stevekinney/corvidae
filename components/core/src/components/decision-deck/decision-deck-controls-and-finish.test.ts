@@ -32,14 +32,10 @@ describe('DecisionDeck round controls', () => {
     expect(css).toMatch(
       /\.cinder-decision-deck__action\.cinder-button\[data-cinder-icon-only\] \{[^}]*inline-size: var\(--_cinder-decision-deck-action-face\);[^}]*block-size: var\(--_cinder-decision-deck-action-face\)/,
     );
-    expect(css).toMatch(
-      /\[data-decision-action='later'\] \{[^}]*inline-size: 2rem;[^}]*block-size: 2rem/,
-    );
+    // Later is the same circle and glyph as the others (round four): no rule sizes it apart.
+    expect(css).not.toMatch(/\[data-decision-action='later'\][^{]*\{[^}]*(?:inline|block)-size/);
     expect(css).toMatch(
       /\[data-cinder-icon-only\]\s*\.cinder-button__icon\s*> svg \{[^}]*inline-size: 1\.25rem/,
-    );
-    expect(css).toMatch(
-      /\[data-decision-action='later'\]\s*\.cinder-button__icon\s*> svg \{[^}]*inline-size: 1rem/,
     );
     expect(css).not.toContain('4.25rem');
   });

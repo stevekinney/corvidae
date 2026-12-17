@@ -257,7 +257,7 @@
   }
 
   /* ----------------------------------------
-   * Round actions: reject and accept are the same size and weight; later is smaller.
+   * Round actions: reject, later and accept are the same size.
    * Host-composed layouts use the smaller painted faces to keep room for their content.
    * Button supplies the 44px coarse-pointer target in both layouts.
    * ---------------------------------------- */
@@ -294,32 +294,15 @@
     border-radius: var(--cinder-radius-full);
   }
 
-  /* The glyph is 20px for reject and accept and 16px for Later, so the clock reads lighter than
-     the decisions. */
+  /* All three glyphs are 20px. Later once drew a smaller circle and a 16px clock, which left a row
+     of three controls visibly unbalanced and a smaller target for a legitimate answer (round
+     four); it is told apart by its quieter colour, not its size. */
   .cinder-decision-deck
     .cinder-decision-deck__action.cinder-button[data-cinder-icon-only]
     .cinder-button__icon
     > svg {
     inline-size: 1.25rem;
     block-size: 1.25rem;
-  }
-
-  /* Drawn compact, reaching the 44px touch target through Button's own hit area (its
-     `data-cinder-hit-target` pseudo-element on a coarse pointer), as every phone control does. */
-  .cinder-decision-deck
-    .cinder-decision-deck__action.cinder-button[data-cinder-icon-only][data-decision-action='later'] {
-    inline-size: 2rem;
-    block-size: 2rem;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-  }
-
-  .cinder-decision-deck
-    .cinder-decision-deck__action.cinder-button[data-cinder-icon-only][data-decision-action='later']
-    .cinder-button__icon
-    > svg {
-    inline-size: 1rem;
-    block-size: 1rem;
   }
 
   .cinder-decision-deck
