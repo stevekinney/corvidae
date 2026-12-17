@@ -34,6 +34,7 @@
     width: 100%;
     /* In dark the track fill is a mid grey the accent fill reads only 2.8:1 against, under the 3:1
        a graphic needs, so the track there is that grey taken part way to the page surface. */
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of a track token, not a colour literal */
     background: light-dark(
       var(--cinder-fill-track),
       color-mix(in oklch, var(--cinder-fill-track) 70%, var(--cinder-surface))
