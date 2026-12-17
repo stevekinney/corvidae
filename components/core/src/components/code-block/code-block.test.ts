@@ -426,7 +426,7 @@ describe('CodeBlock — static structure', () => {
     // So the viewport fades its own end edge (a mask, over the block's same surface) while code
     // lies past it, in either direction, and stops at the scrollport edge the rail margin sets.
     expect(css).toMatch(
-      /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\] \{ mask-image: linear-gradient\( to right, black calc\(100% - var\(--cinder-space-10\)\), transparent 100% \); \}/,
+      /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\] \{ mask-image: linear-gradient\( to right, black calc\(100% - var\(--cinder-space-16\)\), transparent 100% \); \}/,
     );
     expect(css).toMatch(
       /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\]:is\([^{}]*\)[^{}]*\{ mask-image: linear-gradient\( to left,/,

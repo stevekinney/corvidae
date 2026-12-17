@@ -44,12 +44,11 @@
     inline-size: 0.5rem;
     block-size: 0.5rem;
     border-radius: var(--cinder-radius-full);
-    /* The empty track: the shared track fill, visible on the white page and on the dark card
-     * ground, where the faint border step it replaced measured about 1.4:1. */
-    background: var(--cinder-fill-track);
-    /* The track fill alone is about 1.8:1 on the page, under the 3:1 a graphic needs to be seen. An
-     * inset edge in the contrast border gives every empty segment a visible shape, and a filled
-     * one covers it. */
+    /* An empty segment is a hollow ring and a filled one is solid, so the count reads from shape as
+     * well as tone: in dark the track fill and the filled grey measured nearly alike (round four). */
+    background: transparent;
+    /* The ring is the contrast border (3:1, which a graphic needs to be seen); a filled segment
+     * covers it. */
     box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
