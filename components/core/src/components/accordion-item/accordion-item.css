@@ -151,6 +151,15 @@
     min-inline-size: 0;
   }
 
+  /* A neutral chip on the trigger takes a fill a step off the raised header. Its own fill is the
+     page's neutral tint, which in dark is the same grey as the raised header, so the chip vanished
+     into it. */
+  .cinder-accordion-item__meta .cinder-badge[data-cinder-variant='neutral'],
+  .cinder-accordion-item__meta .cinder-badge[data-cinder-variant='info'] {
+    background: color-mix(in oklab, var(--cinder-surface-raised), var(--cinder-text-default) 14%);
+    border-color: color-mix(in oklab, var(--cinder-surface-raised), var(--cinder-text-default) 14%);
+  }
+
   .cinder-accordion-item__label > .cinder-accordion-item__title {
     overflow-wrap: anywhere;
   }

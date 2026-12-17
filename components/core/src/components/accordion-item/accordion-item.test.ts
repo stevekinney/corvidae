@@ -517,3 +517,12 @@ describe('AccordionItem focus treatment inside the accordion clip', () => {
     );
   });
 });
+
+describe('AccordionItem trigger chips', () => {
+  test('a neutral chip in the trigger takes a fill a step off the raised header', async () => {
+    const css = await Bun.file(new URL('./accordion-item.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__meta \.cinder-badge\[data-cinder-variant='neutral'\],\s*\.cinder-accordion-item__meta \.cinder-badge\[data-cinder-variant='info'\] \{\s*background: color-mix\(in oklab, var\(--cinder-surface-raised\), var\(--cinder-text-default\) 14%\);/,
+    );
+  });
+});
