@@ -125,16 +125,18 @@
 
   .cinder-spinner[data-cinder-size='sm'] {
     --cinder-spinner-size: var(--cinder-spinner-size-sm, 1rem);
-    border-width: 1.5px;
+    /* No thinner than 2px: at 1.5px the top arc of a 16px ring was a hairline a person could not
+     * tell from the track in a still frame. */
+    border-width: 2px;
   }
 
   .cinder-spinner[data-cinder-size='md'] {
     --cinder-spinner-size: var(--cinder-spinner-size-md, 1.5rem);
-    border-width: 2px;
+    border-width: 3px;
   }
 
   .cinder-spinner[data-cinder-size='lg'] {
     --cinder-spinner-size: var(--cinder-spinner-size-lg, 2rem);
-    border-width: 2.5px;
+    border-width: 4px;
   }
 }
