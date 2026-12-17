@@ -225,9 +225,8 @@ describe('the token readers of Cinder', () => {
 
   test('resolve every shared class a Cinder component names, or the build fails', async () => {
     // buildTokenReaders throws for a cinder-_* class no foundation stylesheet defines.
-    expect(Object.keys((await buildTokenReaders(CINDER_ROOT)).components).length).toBeGreaterThan(
-      200,
-    );
+    const { components } = await buildTokenReaders(CINDER_ROOT);
+    expect(Object.keys(components).length).toBeGreaterThan(200);
   });
 
   test('reach MarkdownField only through the shared input frame', async () => {
