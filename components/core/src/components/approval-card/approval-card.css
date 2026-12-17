@@ -1636,6 +1636,14 @@
     font-size: var(--cinder-text-sm);
   }
 
+  /* A detail is the page's own content and draws no edge, so two in a stack would run together;
+   * a hairline and the stack gap above it say where one approval ends and the next begins. */
+  .cinder-approval-card--detail + .cinder-approval-card--detail {
+    margin-block-start: var(--cinder-space-6);
+    padding-block-start: var(--cinder-space-6);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
   .cinder-approval-card__detail-header {
     display: flex;
     flex-direction: column;
