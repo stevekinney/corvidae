@@ -455,13 +455,13 @@
           "colorSpace": "oklch",
           "components": [0.92635, 0.00194, 265]
         },
-        "$description": "Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: the inset mixed 3% toward black (92.6%; it was the inset itself until the Loupe audit round three, 2026-12-16, because a filled field draws the inset and was pixel-identical to a disabled one), so a disabled field is quieter than the white enabled one beside it and a step under a filled one (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: the page surface mixed 19% toward black (about oklch(15% 0.019 265)), a step below the 18.5% page and 8.5 points under the 23.5% raised field (it was `surface.inset`, 21%, which Loupe audit round two (2026-12-16) reviewers could not tell from an enabled field, and before that `fill.disabled`, 30%, which read as raised and active); disabled text still clears 7:1 on it and the disabled edge is unchanged, so a disabled field recedes in both themes. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly.",
+        "$description": "Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: the inset mixed 3% toward black (92.6%; it was the inset itself until the Loupe audit round three, 2026-12-16, because a filled field draws the inset and was pixel-identical to a disabled one), so a disabled field is quieter than the white enabled one beside it and a step under a filled one (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: the page surface mixed 38% toward black (about oklch(11.5% 0.015 265); it was 19%, 1.06:1 against the page, until the Loupe audit round three, 2026-12-16, when reviewers still read a disabled dark field as having no fill; now 1.09:1 against the page and 1.22:1 against the raised field), well below the 18.5% page and 12 points under the 23.5% raised field (it was `surface.inset`, 21%, which Loupe audit round two (2026-12-16) reviewers could not tell from an enabled field, and before that `fill.disabled`, 30%, which read as raised and active); disabled text still clears 7:1 on it and the disabled edge is unchanged, so a disabled field recedes in both themes. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-control-background-disabled",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-surface-inset), oklch(0% 0 none) 3%), color-mix(in oklch, var(--cinder-surface), oklch(0% 0 none) 19%))"
+            "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-surface-inset), oklch(0% 0 none) 3%), color-mix(in oklch, var(--cinder-surface), oklch(0% 0 none) 38%))"
           }
         }
       }
@@ -498,15 +498,15 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [0.2, 0.02, 255],
-          "alpha": 0.16
+          "alpha": 0.28
         },
-        "$description": "Disabled control edge. Light arm: the structural tier (`border`), since a disabled control is not an interactive boundary. Dark arm: border ink at 36%, the lowest step that keeps the edge at 3:1 or more against every dark surface (base, raised, inset, canvas) whether it is drawn over the disabled fill or over the surface, a touch under the enabled `border.control` (38%); the structural 12% edge measured 1.1 to 2.3:1 there and a disabled field read as grey on grey.",
+        "$description": "Disabled control edge. Light arm: border ink at 28% (it was the 16% structural tier, 1.4:1, until the Loupe audit round three, 2026-12-16, because a disabled field's edge and fill together were too faint to read as a field at all), still quieter than the enabled `border.control` since a disabled control is not an interactive boundary. Dark arm: border ink at 36%, the lowest step that keeps the edge at 3:1 or more against every dark surface (base, raised, inset, canvas) whether it is drawn over the disabled fill or over the surface, a touch under the enabled `border.control` (38%); the structural 12% edge measured 1.1 to 2.3:1 there and a disabled field read as grey on grey.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-control-border-disabled",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 84%), color-mix(in oklch, var(--cinder-border-ink), transparent 64%))"
+            "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 72%), color-mix(in oklch, var(--cinder-border-ink), transparent 64%))"
           }
         }
       },
@@ -1252,15 +1252,15 @@
       "low": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.965, 0.016, 265]
+          "components": [0.92, 0.045, 265]
         },
-        "$description": "The lowest value of the sequential chart ramp: a faint blue tint.",
+        "$description": "The lowest value of the sequential chart ramp: a light blue tint. It was 96.5% lightness (1.1:1 on a white page, so the low end of a Spectrogram vanished) until the Loupe audit round three, 2026-12-16; 92% is 1.3:1 on white, visibly a tint in light and still the lightest step of the ramp.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-chart-ramp-low",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark(oklch(96.5% 0.016 265), oklch(38% 0.08 265))"
+            "cssRecipe": "light-dark(oklch(92% 0.045 265), oklch(38% 0.08 265))"
           }
         }
       },

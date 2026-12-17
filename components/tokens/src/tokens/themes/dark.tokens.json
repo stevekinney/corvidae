@@ -292,11 +292,11 @@
       "disabled": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.14985, 0.01944, 265]
+          "components": [0.1147, 0.01488, 265]
         },
         "$extensions": {
           "com.lostgradient.cinder": {
-            "cssRecipe": "color-mix(in oklch, var(--cinder-surface), oklch(0% 0 none) 19%)"
+            "cssRecipe": "color-mix(in oklch, var(--cinder-surface), oklch(0% 0 none) 38%)"
           }
         }
       }
@@ -784,6 +784,26 @@
     "$type": "color",
     "system-thumb": {
       "$value": "{fill.track}"
+    },
+    "sky": {
+      "track": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.7, 0.03, 235]
+        }
+      },
+      "border": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.6, 0.035, 235]
+        }
+      },
+      "thumb": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.92, 0.01, 245]
+        }
+      }
     }
   },
   "toggle": {

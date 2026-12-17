@@ -272,11 +272,11 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [0.2, 0.02, 255],
-          "alpha": 0.16
+          "alpha": 0.28
         },
         "$extensions": {
           "com.lostgradient.cinder": {
-            "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 84%)"
+            "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 72%)"
           }
         }
       }
@@ -763,6 +763,26 @@
     "$type": "color",
     "system-thumb": {
       "$value": "{surface.raised}"
+    },
+    "sky": {
+      "track": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.93, 0.04, 235]
+        }
+      },
+      "border": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.84, 0.05, 235]
+        }
+      },
+      "thumb": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [1, 0, 255]
+        }
+      }
     }
   },
   "toggle": {
@@ -833,7 +853,7 @@
       "low": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.965, 0.016, 265]
+          "components": [0.92, 0.045, 265]
         }
       },
       "high": {

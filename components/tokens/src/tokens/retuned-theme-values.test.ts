@@ -299,8 +299,23 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
     // disabled fill is the inset mixed 3% toward black (92.6%), a visible step under the filled
     // fill; its text stays 4.8:1.
     expectColor('light', ['--cinder-control-background-disabled', [0.92635, 0.00194, 265]]);
-    expectColor('dark', ['--cinder-control-background-disabled', [0.14985, 0.01944, 265]]);
+    // Loupe audit round three follow-up, 2026-12-16: 19% toward black (1.06:1 against the page) was
+    // still read as no fill, so the dark fill is the page mixed 38% toward black (oklch(11.5% .015
+    // 265)), 1.09:1 against the page and 1.22:1 against the raised field.
+    expectColor('dark', ['--cinder-control-background-disabled', [0.1147, 0.01488, 265]]);
     expectColor('dark', ['--cinder-surface-raised', [0.235, 0.028, 265]]);
+  });
+
+  // Loupe audit round three follow-up, 2026-12-16: the sky track of a ThemeSwitch set to Light was
+  // 93% lightness in both themes (15:1 against the dark page), so it glared. Dark tones it to 70%
+  // (7:1); the unselected sky icon still clears 4.5:1 on it (4.8:1). The sequential chart ramp
+  // starts at 92% rather than 96.5% so the low end of a Spectrogram shows on a white page.
+  test('the sky track is toned in dark and the chart ramp starts visibly in light', () => {
+    expectColor('light', ['--cinder-theme-switch-sky-track', [0.93, 0.04, 235]]);
+    expectColor('dark', ['--cinder-theme-switch-sky-track', [0.7, 0.03, 235]]);
+    expectColor('dark', ['--cinder-theme-switch-sky-border', [0.6, 0.035, 235]]);
+    expectColor('dark', ['--cinder-theme-switch-sky-thumb', [0.92, 0.01, 245]]);
+    expectColor('light', ['--cinder-chart-ramp-low', [0.92, 0.045, 265]]);
   });
 
   // Dark disabled controls were grey on grey: text 64% (4.0:1 on the fill) and a 12% edge (1.1 to
@@ -314,7 +329,9 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
     // Loupe audit round three, 2026-12-16: the light text is 50% (it was 52%) because the light
     // disabled fill is now 3% darker than the inset (below), and 50% keeps 4.8:1 on it.
     expectColor('light', ['--cinder-text-disabled', [0.5, 0.01, 245]]);
-    expectColor('light', ['--cinder-control-border-disabled', [0.2, 0.02, 255], 0.16]);
+    // Round three follow-up, 2026-12-16: the light edge is border ink at 28% (it was 16%, 1.4:1), so
+    // a disabled field's edge shows as an edge; the fill and the dashed rule carry the rest.
+    expectColor('light', ['--cinder-control-border-disabled', [0.2, 0.02, 255], 0.28]);
   });
 
   // Loupe audit decisions, 2026-12-15: the step rose from 12% to 16% because reviewers read the
