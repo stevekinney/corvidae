@@ -346,7 +346,7 @@ describe('shadow layers', () => {
     await typeInto(input('layer-0-blur-amount'), '9');
     await click('Apply');
     expect(controller.draftValues.get(row.cssProperty)).not.toBe(shipped);
-    await click('Reset field');
+    await click('Reset to Cinder’s value');
     expect(controller.draftValues.get(row.cssProperty)).toBe(shipped);
     expect(controller.draft!.envelope.overrides.light).toEqual({});
     await controller.undo();

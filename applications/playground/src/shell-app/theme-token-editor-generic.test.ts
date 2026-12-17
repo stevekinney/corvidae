@@ -143,7 +143,7 @@ describe('the generic value editor', () => {
     expect(workbench.properties[0]?.value).toBe('4px');
     expect(field().getAttribute('aria-invalid')).toBeNull();
 
-    await click('Reset field');
+    await click('Reset to Cinder’s value');
     expect(controller.history!.entries).toHaveLength(2);
     expect(controller.draft!.envelope.overrides.shared).toEqual({});
     await controller.undo();

@@ -18,13 +18,13 @@
   import ThemeProposalFlow from './theme-proposal-flow.svelte';
   import { proposeCssOverride, type Proposal } from './theme-reference-edits.ts';
   import {
+    fieldReset,
     buildEdit,
     defaultScope,
     editorMode,
     initialValueText,
     overrideScopeFor,
     scopeOptions,
-    sourcePathOf,
     type EditScope,
   } from './theme-token-edit.ts';
   import type { TokenEditorProps } from './theme-token-editors.ts';
@@ -50,6 +50,8 @@
   const committedText = $derived(
     envelope === null ? '' : initialValueText(row, envelope, workbench.context, scope),
   );
+  /** Typed and not applied: Discard draft drops it, leaving the saved value. */
+  const drafted = $derived(buffered !== undefined || text !== committedText);
   const shipped = $derived(
     row.edit === 'css-only' && row.shippedCssValue !== undefined
       ? row.shippedCssValue
@@ -115,9 +117,10 @@
     }
   }
 
+  /** Back to Cinder's value in the scope "Apply to" names (UX audit A1). */
   async function resetField(): Promise<void> {
-    const path = envelope === null ? row.path : sourcePathOf(envelope, row.path);
-    await controller.reset({ kind: 'field', path }, `Reset ${row.path}`);
+    const reset = fieldReset(envelope, row.path, scope);
+    await controller.reset(reset.scope, reset.label);
     controller.clearInputBuffer(key);
     cssProposal = null;
   }
@@ -128,12 +131,17 @@
     if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault();
       void apply();
-    } else if (event.key === 'Escape' && (buffered !== undefined || text !== committedText)) {
+    } else if (event.key === 'Escape' && drafted) {
       event.preventDefault();
       event.stopPropagation();
-      text = committedText;
-      controller.clearInputBuffer(key);
+      discardDraft();
     }
+  }
+
+  /** Drop what was typed and not applied; the saved value stays (UX audit A3). */
+  function discardDraft(): void {
+    text = committedText;
+    controller.clearInputBuffer(key);
   }
 </script>
 
@@ -203,13 +211,24 @@
   {/if}
 
   <div class="actions">
-    <Button label="Apply" variant="primary" disabled={!editable} onclick={() => void apply()} />
     <Button
-      label="Reset field"
-      variant="secondary"
-      disabled={!overridden}
-      onclick={() => void resetField()}
+      label="Apply"
+      variant="primary"
+      disabled={!editable || !drafted}
+      onclick={() => void apply()}
     />
+    <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
+         value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
+    {#if drafted}
+      <Button label="Discard draft" variant="secondary" onclick={discardDraft} />
+    {:else}
+      <Button
+        label="Reset to Cinder’s value"
+        variant="ghost"
+        disabled={!overridden}
+        onclick={() => void resetField()}
+      />
+    {/if}
   </div>
 </div>
 

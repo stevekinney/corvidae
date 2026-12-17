@@ -39,7 +39,8 @@ describe('the examples the theme builder can load', () => {
 
   it('every component left out for drawing nothing still has examples, so a rename shows here', async () => {
     for (const name of DRAWS_NOTHING) {
-      expect((await discoverExamples(name)).length, name).toBeGreaterThan(0);
+      const examples = await discoverExamples(name);
+      expect(examples.length, name).toBeGreaterThan(0);
     }
   });
 

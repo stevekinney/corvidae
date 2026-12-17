@@ -49,6 +49,11 @@ async function showPaletteGenerator(page: Page): Promise<void> {
 }
 
 const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
+
+/** A family's main color sets its whole palette by default; these tests edit one mode. */
+async function oneMode(page: Page): Promise<void> {
+  await page.getByLabel('Apply to').selectOption('color-mode');
+}
 // The app bar's Undo; applying a palette also shows an Undo in its toast.
 const undo = (page: Page) =>
   page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });
@@ -279,11 +284,26 @@ test.describe('on a phone', () => {
   });
 });
 
-test("a family's main color leads to the palette that sets light and dark together", async ({
+test("a family's main color sets light and dark mode, and the colors drawn from it, in one step", async ({
   page,
 }) => {
   await openColors(page);
-  await page.getByRole('button', { name: 'Create a palette from this color' }).click();
+  await expect(page.getByLabel('Apply to')).toHaveValue('palette');
+  await field(page, 'text').fill('oklch(0.6 0.1 250)');
+  await apply(page).click();
+  // Dark mode moves too, and where readable text on the color needed it to move, it says so.
+  await expect(page.getByTestId('compare-dark')).toContainText(/oklch\([\d.]+ 0\.1 250\)/);
+  await expect(page.getByTestId('compare-light')).toContainText(/oklch\([\d.]+ 0\.1 250\)/);
+  await expect(page.getByTestId('color-editor-notice')).toContainText(
+    'To keep text on it readable',
+  );
+  await waitForPreviewApplied(page);
+  // One step: a single Undo takes the whole family back.
+  await undo(page).click();
+  await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.14 270)');
+  await expect(undo(page)).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Adjust each color in the palette' }).click();
   await expect(
     page.getByRole('heading', { name: 'Create a palette from one color' }),
   ).toBeVisible();
@@ -291,6 +311,7 @@ test("a family's main color leads to the palette that sets light and dark togeth
 
 test('light and dark are edited independently and compared side by side', async ({ page }) => {
   await openColors(page);
+  await oneMode(page);
   await field(page, 'text').fill('oklch(0.6 0.1 250)');
   await apply(page).click();
   await expect(page.getByTestId('compare-light')).toContainText('oklch(0.6 0.1 250)');
@@ -448,6 +469,7 @@ test("a later edit withdraws the palette toast's Undo", async ({ page }) => {
 
 test('a locked role and an existing override are never silently replaced', async ({ page }) => {
   await openColors(page);
+  await oneMode(page);
   await field(page, 'text').fill('oklch(0.6 0.1 250)');
   await apply(page).click();
   await expect(authored(page)).toHaveText('oklch(0.6 0.1 250)');

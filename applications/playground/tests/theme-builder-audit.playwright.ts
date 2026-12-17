@@ -25,6 +25,8 @@ test.afterEach(() => {
 
 async function applyAccent(page: Page, value: string): Promise<void> {
   await selectToken(page, 'Colors', 'accent.solid');
+  // One mode, so the value lands exactly as typed; the whole palette is tested elsewhere.
+  await page.getByLabel('Apply to').selectOption('color-mode');
   await page.locator('[id="theme-builder-color-accent-solid-text"]').fill(value);
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(page.getByTestId('color-authored-text')).toHaveText(value);

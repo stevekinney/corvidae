@@ -282,6 +282,33 @@ describe('the Create palette panel', () => {
     expect(light.accent.text.$root.$value).toEqual({ colorSpace: 'srgb', components: [1, 0, 0] });
   });
 
+  test('Replace all includes every existing override, so a second palette can replace the first', async () => {
+    const { controller } = await open();
+    await controller.commit({
+      kind: 'edit',
+      label: 'existing',
+      edit: {
+        kind: 'set-override',
+        scope: 'light',
+        path: 'accent.text.$root',
+        node: { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 0, 0] } },
+      },
+    });
+    await seedWith('#0ea5e9');
+    await press('Replace all 1');
+    // Including a role fits the palette again before it can be applied.
+    await fitted();
+    expect(target.textContent.replace(/\s+/g, ' ')).toContain('Untick a role above to keep it');
+    await press('Apply palette');
+    const light = controller.draft!.envelope.overrides.light as {
+      accent: { text: { $root: { $value: unknown } } };
+    };
+    expect(light.accent.text.$root.$value).not.toEqual({
+      colorSpace: 'srgb',
+      components: [1, 0, 0],
+    });
+  });
+
   test('Cancel discards the proposal without touching the draft', async () => {
     const { controller, closed } = await open();
     await seedWith('#0ea5e9');

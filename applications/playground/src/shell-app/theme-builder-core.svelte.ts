@@ -13,6 +13,7 @@ import {
   type ThemeEvaluation,
   type ThemeEvaluator,
 } from './theme-draft-evaluation.ts';
+import { withoutStaleInput } from './theme-draft-stale-input.ts';
 import {
   contextId,
   editableState,
@@ -488,7 +489,13 @@ export class ThemeBuilderCore {
     }
     this.rejection = null;
     this.evaluationError = null;
-    this.setEntry({ ...entry, draft, history });
+    // A draft typed against a value this transaction changed would resurface with Apply lit
+    // and overwrite the new value, so it goes with the change.
+    this.setEntry({
+      ...entry,
+      draft: withoutStaleInput(entry.draft.envelope, draft),
+      history,
+    });
     this.draftValues = values.map;
     // Landing the context with the map completes a switch whose own request this one superseded.
     const switched = contextId(context) !== contextId(this.workbench.context);

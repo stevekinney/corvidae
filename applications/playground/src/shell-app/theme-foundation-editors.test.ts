@@ -452,10 +452,23 @@ group('the mounted editors', () => {
       await applyImpact();
       expect(entries(controller)).toBe(1);
       expect(input('-amount').value).not.toBe('');
-      await click('Reset field');
+      await click('Reset to Cinder’s value');
       expect(shared(controller)).toEqual({});
     },
   );
+
+  scenario('Apply waits for a change, and Discard draft puts the saved value back', async () => {
+    const { controller } = await open('space.2');
+    expect(button('Apply').disabled).toBe(true);
+    expect(button('Discard draft')).toBeUndefined();
+    await typeInto(input('-amount'), '12');
+    expect(button('Apply').disabled).toBe(false);
+    await click('Discard draft');
+    expect(input('-amount').value).toBe('0.5');
+    expect(button('Apply').disabled).toBe(true);
+    expect(controller.draft!.inputBuffer).toEqual({});
+    expect(entries(controller)).toBe(0);
+  });
 
   scenario('a stale detach proposal cannot be applied', async () => {
     const { controller } = await open('gap.stack');

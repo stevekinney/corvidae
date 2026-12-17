@@ -29,6 +29,7 @@
     type FoundationKind,
   } from './theme-foundation-values.ts';
   import {
+    fieldReset,
     buildEdit,
     defaultScope,
     editorMode,
@@ -36,7 +37,6 @@
     overrideScopeFor,
     overrideValue,
     scopeOptions,
-    sourcePathOf,
     type EditScope,
   } from './theme-token-edit.ts';
   import ThemeDetachControl from './theme-detach-control.svelte';
@@ -107,6 +107,7 @@
   });
 
   const dirty = $derived(serializeFields(fields) !== committedText);
+  const drafted = $derived(buffered !== undefined || dirty);
   const built = $derived(valueFromFields(row, fields));
   const fieldErrors = $derived(dirty && !built.ok ? built.errors : {});
   const runtimeError = $derived(buffered?.error ?? undefined);
@@ -187,9 +188,10 @@
   };
   onDestroy(() => ongesture.end());
 
+  /** Back to Cinder's value in the scope "Apply to" names (UX audit A1). */
   async function resetField(): Promise<void> {
-    const path = envelope === null ? row.path : sourcePathOf(envelope, row.path);
-    await controller.reset({ kind: 'field', path }, `Reset ${row.path}`);
+    const reset = fieldReset(envelope, row.path, scope);
+    await controller.reset(reset.scope, reset.label);
     controller.clearInputBuffer(key);
   }
 
@@ -197,9 +199,14 @@
     // An overlay holding this editor (the phone's editor sheet) already took Escape and closed,
     // which destroyed this component before the key reached it here.
     if (event.defaultPrevented) return;
-    if (event.key !== 'Escape' || (buffered === undefined && !dirty)) return;
+    if (event.key !== 'Escape' || !drafted) return;
     event.preventDefault();
     event.stopPropagation();
+    discardDraft();
+  }
+
+  /** Drop what was typed and not applied; the saved value stays (UX audit A3). */
+  function discardDraft(): void {
     fields = committedFields ?? blankFields(kind);
     controller.clearInputBuffer(key);
   }
@@ -297,13 +304,26 @@
     />
 
     <div class="actions">
-      <Button label="Apply" variant="primary" disabled={!editable} onclick={() => void apply()} />
+      <!-- Apply waits for something typed: an unchanged value has nothing to keep (UX audit B10),
+           while invalid text still answers Apply with its error. -->
       <Button
-        label="Reset field"
-        variant="secondary"
-        disabled={!overridden || locked}
-        onclick={() => void resetField()}
+        label="Apply"
+        variant="primary"
+        disabled={!editable || !drafted}
+        onclick={() => void apply()}
       />
+      <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
+           value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
+      {#if drafted}
+        <Button label="Discard draft" variant="secondary" onclick={discardDraft} />
+      {:else}
+        <Button
+          label="Reset to Cinder’s value"
+          variant="ghost"
+          disabled={!overridden || locked}
+          onclick={() => void resetField()}
+        />
+      {/if}
     </div>
   </div>
 {/if}

@@ -46,7 +46,22 @@
   let gamut = $state<OutputGamut>('srgb');
   let selectedModes = $state<ReadonlySet<PaletteColorMode>>(new Set(PALETTE_COLOR_MODES));
   let included = $state<ReadonlySet<string>>(new Set());
+  /**
+   * Replace every role you set before, including the ones the contrast fit adds after the
+   * proposal is drawn. A mode rather than a set, so the fit (which reads the set) never loops.
+   */
+  let replaceAll = $state(false);
   let previewing = false;
+
+  /** The keys of the roles in a proposal that already carry an override. */
+  function keysOverridden(source: PaletteProposal | null): ReadonlySet<string> {
+    if (source === null) return new Set();
+    return new Set(
+      PALETTE_COLOR_MODES.flatMap((mode) => source.modes[mode])
+        .filter((role) => role.override !== null && role.skipped === null)
+        .map((role) => role.key),
+    );
+  }
   let applying = $state(false);
   let message = $state<string | null>(null);
 
@@ -66,7 +81,7 @@
   let fitTicket = 0;
   $effect(() => {
     const base = generated;
-    const overrides = included;
+    const overrides = replaceAll ? keysOverridden(generated) : included;
     const locked = controller.lockedPaths;
     const revision = controller.draft?.revision ?? 0;
     const ticket = ++fitTicket;
@@ -101,14 +116,14 @@
   });
   const proposal = $derived(fitted ?? generated);
   const seedError = $derived(result !== null && !result.ok ? result.message : undefined);
-  const selection = $derived({ modes: selectedModes, includeOverrides: included });
+  const effectiveIncluded = $derived(replaceAll ? keysOverridden(proposal) : included);
+  const selection = $derived({ modes: selectedModes, includeOverrides: effectiveIncluded });
   const chosen = $derived(proposal === null ? [] : selectedRoles(proposal, selection));
-  const overrideCount = $derived(
-    proposal === null
-      ? 0
-      : PALETTE_COLOR_MODES.flatMap((mode) => proposal.modes[mode]).filter(
-          (role) => role.override !== null && role.skipped === null,
-        ).length,
+  /** Roles that already carry an override, which the palette replaces only when included. */
+  const overriddenKeys = $derived([...keysOverridden(proposal)]);
+  const overrideCount = $derived(overriddenKeys.length);
+  const allIncluded = $derived(
+    replaceAll || overriddenKeys.every((key) => effectiveIncluded.has(key)),
   );
   const familyLabel = $derived(
     PALETTE_FAMILY_OPTIONS.find((option) => option.id === family)?.label,
@@ -284,17 +299,38 @@
           roles={proposal.modes[mode]}
           {mode}
           locked={controller.lockedPaths}
-          {included}
+          included={effectiveIncluded}
           onLock={(path, on) => void controller.setLocked(path, on)}
-          onInclude={(key, on) => (included = toggle(included, key, on))}
+          onInclude={(key, on) => {
+            included = toggle(effectiveIncluded, key, on);
+            replaceAll = false;
+          }}
         />
       </section>
     {/each}
 
     {#if overrideCount > 0}
+      <!-- Setting the main color writes every role of its family, so a second palette would find
+           nothing it may replace and Apply would stay off with no way forward. Replacing them all
+           is one deliberate click; each role can still be kept above. -->
       <Callout variant="warning" title="Existing overrides">
-        Some roles already carry an explicit override. They are listed above and are replaced only
-        when you include them.
+        {#if allIncluded}
+          Every role you set before is included and will be replaced. Untick a role above to keep
+          it.
+        {:else}
+          Some roles already carry a value you set. They are listed above and are replaced only when
+          you include them.
+        {/if}
+        {#if !allIncluded}
+          <div class="callout-action">
+            <Button
+              label={`Replace all ${overrideCount}`}
+              variant="secondary"
+              size="sm"
+              onclick={() => (replaceAll = true)}
+            />
+          </div>
+        {/if}
       </Callout>
     {/if}
 
@@ -418,5 +454,8 @@
   .actions,
   .preview-actions {
     justify-content: flex-start;
+  }
+  .callout-action {
+    margin-block-start: 8px;
   }
 </style>

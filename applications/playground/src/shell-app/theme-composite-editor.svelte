@@ -39,6 +39,7 @@
   import { contextId, inputKey as bufferKey } from './theme-draft-types.ts';
   import ThemeReorderControls from './theme-reorder-controls.svelte';
   import {
+    fieldReset,
     buildEdit,
     defaultScope,
     editorMode,
@@ -48,7 +49,6 @@
     overrideValue,
     resolvedValueOf,
     scopeOptions,
-    sourcePathOf,
     type EditScope,
   } from './theme-token-edit.ts';
   import type { TokenEditorProps } from './theme-token-editors.ts';
@@ -129,6 +129,7 @@
   });
 
   const dirty = $derived(serializeComposite(fields) !== committedText);
+  const drafted = $derived(buffered !== undefined || dirty);
   const built = $derived(compositeToValue(fields));
   const fieldErrors = $derived(dirty && !built.ok ? built.errors : {});
   const problem = $derived(buffered?.error ?? Object.values(fieldErrors)[0]);
@@ -173,9 +174,10 @@
     return false;
   }
 
+  /** Back to Cinder's value in the scope "Apply to" names (UX audit A1). */
   async function resetField(): Promise<void> {
-    const path = envelope === null ? row.path : sourcePathOf(envelope, row.path);
-    await controller.reset({ kind: 'field', path }, `Reset ${row.path}`);
+    const reset = fieldReset(envelope, row.path, scope);
+    await controller.reset(reset.scope, reset.label);
     controller.clearInputBuffer(key);
   }
 
@@ -192,9 +194,14 @@
     // An overlay holding this editor (the phone's editor sheet) already took Escape and closed,
     // which destroyed this component before the key reached it here.
     if (event.defaultPrevented) return;
-    if (event.key !== 'Escape' || (buffered === undefined && !dirty)) return;
+    if (event.key !== 'Escape' || !drafted) return;
     event.preventDefault();
     event.stopPropagation();
+    discardDraft();
+  }
+
+  /** Drop what was typed and not applied; the saved value stays (UX audit A3). */
+  function discardDraft(): void {
     fields = committedFields ?? blankComposite(type);
     controller.clearInputBuffer(key);
   }
@@ -348,12 +355,18 @@
         void apply().then(() => keepFocusAfterApply(button, event));
       }}
     />
-    <Button
-      label="Reset field"
-      variant="secondary"
-      disabled={!overridden || locked}
-      onclick={() => void resetField()}
-    />
+    <!-- While something is drafted the choice is keep it or drop it; going back to Cinder's
+         value is offered once nothing waits, so the two never sit side by side (UX audit A3). -->
+    {#if drafted}
+      <Button label="Discard draft" variant="secondary" onclick={discardDraft} />
+    {:else}
+      <Button
+        label="Reset to Cinder’s value"
+        variant="ghost"
+        disabled={!overridden || locked}
+        onclick={() => void resetField()}
+      />
+    {/if}
   </div>
 </div>
 

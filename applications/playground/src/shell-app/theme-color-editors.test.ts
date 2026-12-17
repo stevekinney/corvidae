@@ -150,6 +150,16 @@ async function press(label: string): Promise<void> {
   await settle();
 }
 
+const ACCENT = 'theme-builder-color-accent-solid';
+
+async function choose(id: string, value: string): Promise<void> {
+  const select = byId<HTMLSelectElement>(id);
+  if (select === null) throw new Error(`no select ${id}`);
+  select.value = value;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+}
+
 const lightOverride = (controller: ThemeBuilderController, path: string) =>
   overrideValue(controller.draft!.envelope, 'light', path);
 
@@ -171,32 +181,103 @@ describe('the color editor', () => {
     ).not.toBeNull();
   });
 
-  test("a family's main color leads with the palette, the single-mode edit coming after it", async () => {
+  test("a family's main color sets its whole palette in light and dark mode as one step", async () => {
+    const { controller } = await open('accent.solid');
+    expect(byId<HTMLSelectElement>(`${ACCENT}-scope`)!.value).toBe('palette');
+    expect(text('palette-suggestion')).toContain('light and dark mode');
+    await type(`${ACCENT}-text`, 'oklch(0.6 0.1 250)');
+    await press('Apply');
+    await until(() => controller.history!.entries.length === 1);
+    const typed = { colorSpace: 'oklch', components: [0.6, 0.1, 250] };
+    expect(lightOverride(controller, 'accent.solid')).toEqual(typed);
+    expect(overrideValue(controller.draft!.envelope, 'dark', 'accent.solid')).toEqual(typed);
+    // The colors drawn from it move with it, so text on the new color stays readable.
+    expect(lightOverride(controller, 'accent.text')).not.toBeUndefined();
+    expect(controller.draft!.inputBuffer).toEqual({});
+    await controller.undo();
+    expect(controller.draft!.envelope.overrides.light).toEqual({});
+    expect(controller.draft!.envelope.overrides.dark).toEqual({});
+  });
+
+  test('a hex typed as the main color stays the hex in both modes', async () => {
+    const { controller } = await open('accent.solid');
+    await type(`${ACCENT}-text`, '#e11d48');
+    await press('Apply');
+    await until(() => controller.history!.entries.length === 1);
+    for (const mode of ['light', 'dark'] as const) {
+      expect(overrideValue(controller.draft!.envelope, mode, 'accent.solid')).toMatchObject({
+        colorSpace: 'srgb',
+        hex: '#e11d48',
+      });
+    }
+    expect(byId<HTMLInputElement>(`${ACCENT}-text`)!.value).toBe('#e11d48');
+  });
+
+  test('a palette drawn while the theme changed underneath it is dropped, not committed', async () => {
+    const { controller } = await open('accent.solid');
+    await type(`${ACCENT}-text`, 'oklch(0.6 0.1 250)');
+    button('Apply')!.click();
+    // Another change lands while the palette is still being fitted to the checks.
+    await controller.commit({
+      kind: 'edit',
+      label: 'other',
+      edit: {
+        kind: 'set-override',
+        scope: 'light',
+        path: 'accent.text',
+        node: { $type: 'color', $value: { colorSpace: 'oklch', components: [0.3, 0.1, 30] } },
+      },
+    });
+    await until(() => text('palette-drawing') === undefined);
+    expect(controller.history!.entries).toHaveLength(1);
+    expect(overrideValue(controller.draft!.envelope, 'dark', 'accent.solid')).toBeUndefined();
+  });
+
+  test('Adjust each color in the palette opens the palette panel', async () => {
     const { workbench } = await open('accent.solid');
-    const editor = target.querySelector('[data-testid="color-token-editor"]')!;
-    const suggestion = editor.querySelector('[data-testid="palette-suggestion"]')!;
-    expect(editor.firstElementChild).toBe(suggestion);
-    const build = button('Create a palette from this color')!;
-    expect(suggestion.contains(build)).toBe(true);
-    expect(build.getAttribute('data-variant') ?? build.className).toContain('primary');
-    expect(button('Apply')!.getAttribute('data-variant') ?? button('Apply')!.className).toContain(
-      'secondary',
-    );
-    build.click();
-    await settle();
+    await press('Adjust each color in the palette');
     expect(workbench.paletteOpen).toBe(true);
   });
 
-  test("a typed value waiting on a family's main color makes Apply the filled action", async () => {
-    await open('accent.solid');
-    const variant = (label: string) =>
-      button(label)!.getAttribute('data-variant') ?? button(label)!.className;
-    await type('theme-builder-color-accent-solid-text', 'oklch(0.62 0.2 30)');
-    expect(variant('Apply')).toContain('primary');
-    expect(variant('Create a palette from this color')).toContain('secondary');
-    // A value that does not parse cannot be kept, so Apply does not lead.
-    await type('theme-builder-color-accent-solid-text', 'not a color');
-    expect(variant('Apply')).toContain('secondary');
+  test('a reset in one color mode leaves the other mode alone', async () => {
+    const { controller } = await open('accent.solid');
+    await choose(`${ACCENT}-scope`, 'color-mode');
+    expect(text('palette-suggestion')).toContain('only accent.solid');
+    for (const scope of ['light', 'dark'] as const) {
+      await controller.commit({
+        kind: 'edit',
+        label: scope,
+        edit: {
+          kind: 'set-override',
+          scope,
+          path: 'accent.solid.$root',
+          node: { $type: 'color', $value: { colorSpace: 'oklch', components: [0.4, 0.1, 30] } },
+        },
+      });
+    }
+    await settle();
+    await press('Reset to Cinder’s value');
+    expect(lightOverride(controller, 'accent.solid')).toBeUndefined();
+    expect(overrideValue(controller.draft!.envelope, 'dark', 'accent.solid')).toEqual({
+      colorSpace: 'oklch',
+      components: [0.4, 0.1, 30],
+    });
+  });
+
+  test('Discard draft drops what was typed and keeps the saved value; typing the saved value back is no draft', async () => {
+    const { controller } = await open('accent.solid');
+    expect(button('Discard draft')).toBeUndefined();
+    await type(`${ACCENT}-text`, 'oklch(0.6 0.1 250)');
+    expect(Object.keys(controller.draft!.inputBuffer)).toHaveLength(1);
+    await press('Discard draft');
+    expect(controller.draft!.inputBuffer).toEqual({});
+    expect(byId<HTMLInputElement>(`${ACCENT}-text`)!.value).toBe('oklch(0.52 0.24 272)');
+    expect(controller.history!.entries).toHaveLength(0);
+
+    await type(`${ACCENT}-text`, 'oklch(0.6 0.1 250)');
+    await type(`${ACCENT}-text`, 'oklch(0.52 0.24 272)');
+    expect(controller.draft!.inputBuffer).toEqual({});
+    expect(button('Discard draft')).toBeUndefined();
   });
 
   test("a color that is not a family's main color has no palette lead and a primary Apply", async () => {
@@ -210,6 +291,7 @@ describe('the color editor', () => {
   test('the text field, the channel fields, and Apply edit one authored value', async () => {
     const { controller } = await open('accent.solid');
     const id = 'theme-builder-color-accent-solid';
+    await choose(`${id}-scope`, 'color-mode');
     await type(`${id}-l-input`, '0.55');
     expect(byId<HTMLInputElement>(`${id}-text`)!.value).toBe('oklch(0.55 0.24 272)');
     await type(`${id}-alpha-input`, '0.5');
@@ -240,6 +322,7 @@ describe('the color editor', () => {
 
   test('light and dark are edited independently and compared without touching the other mode', async () => {
     const { controller, workbench } = await open('accent.solid');
+    await choose(`${ACCENT}-scope`, 'color-mode');
     await type('theme-builder-color-accent-solid-text', 'oklch(0.6 0.1 250)');
     await press('Apply');
     expect(controller.draft!.envelope.overrides.dark).toEqual({});
