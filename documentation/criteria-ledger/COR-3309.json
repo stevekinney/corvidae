@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3309",
+  "branch": "cor-3309",
+  "checkedAt": "f0bbb84cae3ea3b4aac285781399a8d3e48a79b2",
+  "briefVersion": "70074750de8d",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "needs-decision",
+      "evidence": "Generator gap: generate-component-variables.ts collects only declarations, @property and public corpus tokens; var() reads are excluded by design. Probe: hand-adding --cinder-data-list-inline-inset to .metadata/data-list/variables.json makes check-component-variable-registry fail (data-list is a manifest the corpus does not model). A corpus token would emit at :root and change ListDetail fallbacks (space-3, 0px). variables is string[] in knowledge-asset.ts and getOutput, and the meta schema has no variables field, so a description needs a new field and an authored source. Listing every own-prefix read adds 22 other components, several JS-set state (color-picker-hue, avatar-group-index, file-upload-progress, grid-columns)."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "empty-state.css base rule centres every placement; empty-state.test.ts line 291 pins it. purpose, last useWhen, the page example description and README line 22 now say one centred stack; the placement prop text from types JSDoc already said both are centred. metadata task and manifest size budget test pass."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "token-knowledge.ts search needed every word to match, not a phrase. It now falls back, only when no token matches every word, to tokens matching some significant words, most words first, ignoring filler words. New tests in operations.test.ts and token-knowledge.test.ts failed before (2 fail) and pass after; one-word and exact-name tests pass unchanged. Against the real registry, the query in namespace space returns 19 --cinder-space-* tokens."
+    }
+  ]
+}
