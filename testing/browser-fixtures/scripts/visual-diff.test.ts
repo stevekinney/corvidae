@@ -279,11 +279,14 @@ test.each([
 });
 
 const changing = 'segmented-control';
-const componentPath = (name: string) => `components/core/src/components/${name}/${name}.svelte`;
+// The workspace a changed component lives in: core, or the family workspace it moved to.
+let componentWorkspace = 'core';
+const componentPath = (name: string) =>
+  `components/${componentWorkspace}/src/components/${name}/${name}.svelte`;
 const declarations = 'testing/browser-fixtures/src/app-fixture-declarations.ts';
 const packageDeclarations = 'components/chat/browser/fixture-declarations.ts';
 
-const fixturePath = componentPath(changing).replace('.svelte', '-fixtures.ts');
+const fixturePath = (): string => componentPath(changing).replace('.svelte', '-fixtures.ts');
 const validFixture = "export default [{ name: 'primary', props: { label: 'Café' } }];";
 
 function planStructuralChange(
@@ -297,7 +300,7 @@ function planStructuralChange(
   edited = true,
 ) {
   const changed = [
-    ...(edited ? [absentSource === undefined ? componentPath(changing) : fixturePath] : []),
+    ...(edited ? [absentSource === undefined ? componentPath(changing) : fixturePath()] : []),
     ...(mixed ? [componentPath('button')] : []),
     ...moves.flat(),
   ];
@@ -317,7 +320,7 @@ function planStructuralChange(
           stdout = [
             declarations,
             packageDeclarations,
-            ...(absentSource === undefined ? [] : [fixturePath]),
+            ...(absentSource === undefined ? [] : [fixturePath()]),
             ...['button', 'accordion', 'unregistered', changing].map(
               (slug) => `testing/browser-fixtures/src/fixtures/${slug}.svelte`,
             ),
@@ -327,7 +330,9 @@ function planStructuralChange(
           const request = options?.input;
           if (request === undefined) throw new Error('Missing Git batch input');
           expect(args).toEqual(['--batch']);
-          expect([beforeSha, afterSha].map((sha) => `${sha}:${fixturePath}\n`)).toContain(request);
+          expect([beforeSha, afterSha].map((sha) => `${sha}:${fixturePath()}\n`)).toContain(
+            request,
+          );
           const source = request.startsWith(added ? afterSha : beforeSha)
             ? validFixture
             : (absentSource ?? '');
@@ -384,7 +389,7 @@ test.each([
       before: added ? common : withFixture,
       after: added ? withFixture : common,
     });
-    if (absentSource !== undefined) expect(planned.changedInterfacePaths).toContain(fixturePath);
+    if (absentSource !== undefined) expect(planned.changedInterfacePaths).toContain(fixturePath());
     const { args, out, selection } = focusedComparison(planned.armComponentSlugs);
     writeFileSync(selection, JSON.stringify(planned));
     expect(await runVisualDiff(args)).toBe(0);
@@ -412,6 +417,19 @@ test.each([
     }
   },
 );
+
+test('selects a fixture declaration changed inside a family workspace', () => {
+  componentWorkspace = changing;
+  try {
+    const planned = planStructuralChange(false, false, changing, "export const helper = 'Café';");
+    expect(planned.armComponentSlugs).toEqual({ before: [changing], after: [] });
+    expect(planned.changedInterfacePaths).toContain(
+      `components/${changing}/src/components/${changing}/${changing}-fixtures.ts`,
+    );
+  } finally {
+    componentWorkspace = 'core';
+  }
+});
 
 test('refuses a malformed default fixture instead of treating it as absent', () => {
   expect(() => planStructuralChange(false, false, changing, 'export default 42;')).toThrow(
