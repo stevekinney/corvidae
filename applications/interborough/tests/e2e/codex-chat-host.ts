@@ -41,13 +41,19 @@ export async function startCodexChatHost(buildDirectory: string, reconnectable =
   function releaseCommands() {
     for (const release of runningCommands) release();
   }
+  // How many `turn/steer` requests the fake has received. The runner claims a message sent during a
+  // turn on its next poll, so a test that acts on the turn next waits for the steer to arrive.
+  let steers = 0;
+  const onReceived = (method: string) => {
+    if (method === 'turn/steer') steers += 1;
+  };
   let daemon: ReturnType<typeof startFakeDaemon> | undefined;
   try {
     const codexHome = join(home, 'codex', 'sessions');
     await mkdir(codexHome, { recursive: true, mode: 0o700 });
     const realHome = await realpath(codexHome);
     const socket = join(realHome, 'test.sock');
-    daemon = startFakeDaemon(realHome, socket, reconnectable, waitForCommand);
+    daemon = startFakeDaemon(realHome, socket, reconnectable, waitForCommand, onReceived);
     await mkdir(dirname(executable), { recursive: true });
     await mkdir(workspace, { recursive: true });
     await writeFile(
@@ -105,6 +111,7 @@ export async function startCodexChatHost(buildDirectory: string, reconnectable =
         return host.url;
       },
       releaseCommands,
+      steersReceived: () => steers,
       workspace,
       async close() {
         releaseCommands();
@@ -128,6 +135,7 @@ function startFakeDaemon(
   unix: string,
   reconnectable: boolean,
   waitForCommand: () => Promise<void>,
+  onReceived: (method: string) => void,
 ) {
   interface Client {
     input: PassThrough;
@@ -140,6 +148,7 @@ function startFakeDaemon(
       credential: 'fixture-codex-chat-key',
       reconnectable,
       waitForCommand,
+      onReceived,
     });
     output.on('data', (chunk: Buffer) => {
       for (const line of chunk.toString().trimEnd().split('\n')) send(line);

@@ -14,11 +14,12 @@
     controller: ThemeBuilderController;
     /** Show the checks, for the export dialog's "Read them in Checks" and "Fix them in Checks". */
     onReviewChecks?: (() => void) | undefined;
+    /** Whether the import dialog is open; the phone's More menu opens it too. */
+    importing?: boolean;
   };
-  let { controller, onReviewChecks }: Props = $props();
+  let { controller, onReviewChecks, importing = $bindable(false) }: Props = $props();
 
   let exporting = $state(false);
-  let importing = $state(false);
   const hasTheme = $derived(controller.draft !== null);
 </script>
 
@@ -29,6 +30,7 @@
     size="sm"
     disabled={!hasTheme}
     onclick={() => (importing = true)}
+    class="interchange__import"
     data-testid="open-import"
   />
   <Button
@@ -62,5 +64,11 @@
   .interchange {
     display: flex;
     gap: 8px;
+  }
+  /* A phone's app bar keeps one row: Import moves into its More menu. */
+  @media (max-width: 767.98px) {
+    .interchange :global(.interchange__import) {
+      display: none;
+    }
   }
 </style>

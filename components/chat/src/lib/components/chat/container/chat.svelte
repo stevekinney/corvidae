@@ -67,14 +67,20 @@
   import { useChatFollowUpQueue } from './use-chat-follow-up-queue.svelte.ts';
   import { useChatApprovalWait } from './use-chat-approval-wait.svelte.ts';
   import {
+    APPROVAL_PLACEMENT_RELEASE_INPUTS,
     approvalActionRow,
     approvalArrivalBox,
+    approvalPlacementLayoutChanged,
+    approvalPlacementReleased,
+    approvalPlacementRested,
+    approvalPlacementRestTop,
     approvalPlacementShift,
     approvalRowVisible,
     focusPendingApproval,
     holdApprovalPlacement,
     PENDING_APPROVAL_CARD_SELECTOR,
     pendingApprovalCard,
+    releaseApprovalPlacement,
     withLapsedApprovals,
   } from './chat-approval-review.ts';
   import ChatJumpControls from './chat-jump-controls.svelte';
@@ -1879,6 +1885,26 @@
     if (blockSize > 0) approvalReminderBlockSize = blockSize;
     return { shown: true, blockSize: approvalReminderBlockSize };
   }
+  // The band Jump to latest floats in (its size and offset), last read while it was laid out; the
+  // estimate (2rem and `--cinder-space-2`) holds until the first read. Not state, like the reminder's.
+  let jumpBandBlockSize = 40;
+  /**
+   * The room to give the transcript's box back (positive) or take off it (negative) so the row is
+   * judged with the band as it would be with the reminder off: laid out while Jump to latest is
+   * offered (`approvalRowVisible`). Read from the page, as the reminder is.
+   */
+  function jumpBandShift(scroller: HTMLElement): number {
+    const laidOut = containerRef?.hasAttribute('data-jump-visible') === true;
+    if (laidOut) {
+      const room = jumpBandRoom(scroller);
+      if (room > 0) jumpBandBlockSize = room;
+    }
+    const offered = untrack(() => jumpOffered);
+    if (offered === laidOut) return 0;
+    return offered ? -jumpBandBlockSize : jumpBandBlockSize;
+  }
+  // Judges the waiting approval's row again, when what is offered changes without the layout.
+  let rejudgeApprovalRow = (): void => {};
   $effect(() => {
     const scroller = viewport;
     const messageId = approvalWait.messageId;
@@ -1928,8 +1954,10 @@
           viewportBox,
           reminder.shown,
           reminder.blockSize,
+          jumpBandShift(scroller),
         );
       };
+      rejudgeApprovalRow = updateVisibility;
       observer = new IntersectionObserver(updateVisibility, { root: scroller, threshold: 1 });
       resizeObserver = new ResizeObserver(updateVisibility);
       resizeObserver.observe(card);
@@ -1953,8 +1981,15 @@
       resizeObserver?.disconnect();
       detachScroll?.();
       changes.disconnect();
+      rejudgeApprovalRow = () => {};
     };
   });
+  // The reminder for an approval whose decision row is out of reach. While it shows it is the one
+  // way back to the approval: Chat draws no Jump to latest beside it, nor the band that control
+  // floats in, whose edge would wash out the card above the reminder.
+  const approvalReminderShown = $derived(
+    approvalWaiting && approvalArrivalSettled && !approvalFullyVisible,
+  );
 
   // When an approval arrives the transcript settles it into view once: the whole card when it fits
   // the transcript, and otherwise its bottom, Deny and Approve, on the transcript's bottom with the
@@ -1976,45 +2011,73 @@
   // them had left it. Only the scroll is made there: what is drawn from the placement (the
   // reminder, Jump to latest) is still settled by the pass in the next animation frame, so nothing
   // an observer of the layout is told changes the layout it is being told about.
+  //
+  // The person takes the transcript with any of `APPROVAL_PLACEMENT_RELEASE_INPUTS`, and, once the
+  // arrival has settled, with a scroll this placement did not make that leaves the card off its
+  // place (a script scrolling another row into view, as Playwright does before it clicks). The
+  // release is the transcript's, shared with a host's placement (`releaseApprovalPlacement`): no
+  // placement holds it again for the approvals that wait in it, not even this one starting over
+  // when the wait or its message changes (COR-3110). The transcript says where the arrival is in
+  // `data-chat-arrival`: `placing` until a pass finds the card drawn and measured and leaves it
+  // resting (or the person takes the transcript), then `settled`; gone when nothing waits.
   $effect(() => {
     const scroller = viewport;
     const messageId = approvalWait.messageId;
     approvalArrivalSettled = false;
     if (scroller === null || !approvalWaiting || messageId === undefined) return undefined;
     let letGo: (() => void) | undefined;
+    // The person took the transcript during this arrival, or from the approvals that wait in it
+    // now, before it started.
+    let releasedHere = false;
+    const released = (): boolean => releasedHere || approvalPlacementReleased(scroller);
     const hold = (): void => {
-      letGo ??= holdApprovalPlacement(scroller, placeNow);
+      if (!released()) letGo ??= holdApprovalPlacement(scroller, placeNow, letGoForGood);
     };
     const unhold = (): void => {
       letGo?.();
       letGo = undefined;
     };
-    let released = false;
     let frame = 0;
     let observedCard: HTMLElement | null = null;
     // Where the card stood before the last scroll this placement made.
     let movedFrom: number | undefined;
+    // Whether a pass has left a drawn, measured card resting: from then on, a scroll this
+    // placement did not make is the person's.
+    let arrived = false;
     const settled = (): void => {
       approvalArrivalSettled = true;
     };
+    const arrive = (): void => {
+      settled();
+      arrived = true;
+      approvalPlacementRested(scroller);
+      scroller.setAttribute('data-chat-arrival', 'settled');
+    };
     const settle = (): void => {
       frame = 0;
-      if (released) return settled();
+      if (released()) {
+        unhold();
+        return arrive();
+      }
       const card = pendingApprovalCard(containerRef, messageId);
       const actionRow = card === null ? null : approvalActionRow(card);
       // Nothing drawn to place (a row not yet mounted, or a card with no decision row): the
-      // reminder follows what is in view, and the transcript's own pin rests it meanwhile.
+      // reminder follows what is in view, and the transcript's own pin rests it meanwhile. A row
+      // not yet mounted is still arriving; a card with no decision row has nothing to place.
       if (card === null || actionRow === null) {
         unhold();
-        return settled();
+        return card === null ? settled() : arrive();
       }
       hold();
+      // A card drawn after the placement started (a new approval, where the person had taken the
+      // transcript from the one before) is still being placed.
+      if (!arrived) scroller.setAttribute('data-chat-arrival', 'placing');
       if (card !== observedCard) {
         if (observedCard !== null) resizes?.unobserve(observedCard);
         observedCard = card;
         resizes?.observe(card);
       }
-      if (focusIsInside(card, scroller.ownerDocument.activeElement)) return settled();
+      if (focusIsInside(card, scroller.ownerDocument.activeElement)) return arrive();
       // The placement, not the person, holds the transcript off its end, so Jump to latest stays
       // hidden, as it does after a lift: its band would shrink the transcript under the card and
       // feed the placement as the reminder did (COR-2327).
@@ -2031,16 +2094,17 @@
       const shift = approvalPlacementShift(scroller, card) ?? 0;
       if (shift === 0) {
         movedFrom = undefined;
-        return settled();
+        return arrive();
       }
       // The last scroll did not move the card: the transcript is at its end or its start, where it
       // rests. Judged by the card, not by `scrollTop`, which a transcript may report unclamped.
-      if (movedFrom !== undefined && Math.abs(cardBox.top - movedFrom) < 0.5) return settled();
+      if (movedFrom !== undefined && Math.abs(cardBox.top - movedFrom) < 0.5) return arrive();
       movedFrom = cardBox.top;
       const before = scroller.scrollTop;
       scroller.scrollTop += shift;
       attentionLiftedTop = scroller.scrollTop;
-      if (Math.abs(scroller.scrollTop - before) < 0.5) return settled();
+      approvalPlacementRested(scroller);
+      if (Math.abs(scroller.scrollTop - before) < 0.5) return arrive();
       // Look once more after the scroll lands, until a pass moves nothing.
       schedule();
     };
@@ -2053,7 +2117,7 @@
     // before the placement's last scroll says nothing about the new layout.
     const placeNow = (): void => {
       movedFrom = undefined;
-      const card = released ? null : pendingApprovalCard(containerRef, messageId);
+      const card = released() ? null : pendingApprovalCard(containerRef, messageId);
       if (
         card !== null &&
         approvalActionRow(card) !== null &&
@@ -2064,6 +2128,7 @@
         // heard from here (its own, the browser's as the box changed, a host's placement by the
         // same rule) is not the person moving away, so Jump to latest stays hidden.
         attentionLiftedTop = scroller.scrollTop;
+        approvalPlacementRested(scroller);
       }
       schedule();
     };
@@ -2074,7 +2139,7 @@
     // drawn (a mutation, which the browser reports before it lays the card out). Never in
     // `placeNow`, which runs in an observer's callback.
     const lift = (): void => {
-      if (released) return;
+      if (released()) return;
       const card = pendingApprovalCard(
         untrack(() => containerRef),
         messageId,
@@ -2084,15 +2149,51 @@
       attentionLifted = true;
       attentionLiftedTop = scroller.scrollTop;
     };
+    // The person took the transcript, here or from a host's placement: this placement lets go and
+    // places nothing again.
+    function letGoForGood(): void {
+      releasedHere = true;
+      unhold();
+      arrive();
+    }
+    const take = (): void => {
+      releaseApprovalPlacement(scroller);
+      letGoForGood();
+    };
+    // A scroll no placement made, once the arrival has settled, that leaves the card off its
+    // place: something other than a placement moved the transcript (a script scrolling another row
+    // into view, as Playwright does before it clicks), and it is not carried back. A transcript
+    // where a placement, this one or a host's, last left it (`approvalPlacementRested`) was not
+    // moved, however the rows under it changed since; one that leaves the card where the rule puts
+    // it (a host that places by the same rule without saying so, the browser holding the content
+    // as the box changed) takes nothing either.
+    //
+    // Nor does a scroll heard under a layout other than the one a placement last rested the
+    // transcript in (`approvalPlacementLayoutChanged`): the browser scrolls a transcript itself as
+    // its box or its rows change, anchoring a row that need not be the card, and that scroll can be
+    // heard before the observers say the layout changed (a window narrowed, a pointer that turns
+    // coarse, a font). The card is placed again then. A script that scrolls another row into view
+    // changes no layout, and still takes the transcript.
+    const followScroll = (): void => {
+      if (!arrived || released()) return;
+      const placedTop = approvalPlacementRestTop(scroller);
+      if (placedTop !== undefined && Math.abs(scroller.scrollTop - placedTop) <= 2) return;
+      const card = pendingApprovalCard(containerRef, messageId);
+      const shift = card === null ? null : approvalPlacementShift(scroller, card);
+      if (shift === null || Math.abs(shift) <= 0.5) {
+        approvalPlacementRested(scroller);
+        return;
+      }
+      if (approvalPlacementLayoutChanged(scroller)) return placeNow();
+      take();
+    };
+    scroller.setAttribute('data-chat-arrival', released() ? 'settled' : 'placing');
     hold();
     lift();
-    const release = (): void => {
-      released = true;
-      unhold();
-      settled();
-    };
-    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
-    for (const type of inputs) scroller.addEventListener(type, release, { passive: true });
+    for (const type of APPROVAL_PLACEMENT_RELEASE_INPUTS) {
+      scroller.addEventListener(type, take, { passive: true });
+    }
+    scroller.addEventListener('scroll', followScroll, { passive: true });
     const resizes =
       typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule);
     resizes?.observe(scroller);
@@ -2114,7 +2215,11 @@
       if (frame !== 0) cancelAnimationFrame(frame);
       resizes?.disconnect();
       changes.disconnect();
-      for (const type of inputs) scroller.removeEventListener(type, release);
+      for (const type of APPROVAL_PLACEMENT_RELEASE_INPUTS) {
+        scroller.removeEventListener(type, take);
+      }
+      scroller.removeEventListener('scroll', followScroll);
+      scroller.removeAttribute('data-chat-arrival');
     };
   });
 
@@ -2130,9 +2235,18 @@
   // Where the lift, or the arrival placement, left the transcript; moving away from it gives Jump
   // to latest back. Not state: nothing renders from it.
   let attentionLiftedTop = 0;
-  // Whether Jump to latest is drawn. The transcript gives up the band the button floats in while
-  // it shows, so the button never lies on a line of text; the band is not there otherwise.
-  const jumpButtonShown = $derived(scrollState.showJumpButton && !attentionLifted);
+  // Whether Jump to latest is offered: the person has moved the transcript away from its end.
+  const jumpOffered = $derived(scrollState.showJumpButton && !attentionLifted);
+  // Whether Jump to latest is drawn: offered, and no approval reminder is drawn, which is then the
+  // one way back. The transcript gives up the band the button floats in while it shows, so the
+  // button never lies on a line of text; the band is not there otherwise.
+  const jumpButtonShown = $derived(jumpOffered && !approvalReminderShown);
+  // The row is judged with the band as it is while Jump to latest is offered (`jumpBandShift`), so
+  // a change in what is offered, which moves no layout of its own, has it judged again.
+  $effect(() => {
+    void jumpOffered;
+    untrack(() => rejudgeApprovalRow());
+  });
   $effect(() => {
     const scroller = viewport;
     if (scroller === null || typeof ResizeObserver === 'undefined') return undefined;
@@ -2543,7 +2657,16 @@
   // Imperative API
   // ==========================================================================
 
+  // Chat's own scroll commands move the transcript for whoever called them, so a waiting
+  // approval's arrival placement lets go first (COR-3110). Left holding, it would carry the
+  // transcript back: a command may change the layout before it scrolls (rows forced visible to be
+  // measured), and a scroll heard under a changed layout is placed again, as the browser's own.
+  function takeTranscript(): void {
+    if (viewport !== null) releaseApprovalPlacement(viewport);
+  }
+
   export function scrollToBottom(): void {
+    takeTranscript();
     getHistoryRestoration().invalidate();
     // Reaching the bottom — sync both the internal helper and the bindable
     // prop synchronously (matching the submit auto-scroll path) rather than
@@ -2557,6 +2680,7 @@
   }
 
   export function scrollToTop(): void {
+    takeTranscript();
     getHistoryRestoration().invalidate();
     if (isVirtualized) {
       // Leaving the bottom deliberately — but only if the viewport can
@@ -2605,6 +2729,7 @@
 
   /** Scroll a message-aware target, including grouped and virtualized rows. */
   export function scrollToMessage(messageId: string): void {
+    takeTranscript();
     getHistoryRestoration().invalidate();
     const targetIndex = findRenderRowIndexByMessageId(renderRows, messageId);
     const isEarlierMessage = targetIndex >= 0 && targetIndex < renderRows.length - 1;
@@ -3294,7 +3419,7 @@
     <div class="chat-input-wrapper" style:display={composerHidden ? 'none' : undefined}>
       <ChatJumpControls
         showJumpButton={jumpButtonShown}
-        hasNewMessageIndicator={unreadState.newMessageIndicatorVisible}
+        hasNewMessageIndicator={unreadState.newMessageIndicatorVisible && !approvalReminderShown}
         unreadCount={unreadState.unreadCount}
         displayUnreadCount={unreadState.displayUnreadCount}
         hasLargeCount={unreadState.hasLargeCount}
@@ -3324,7 +3449,7 @@
           </div>
         {/if}
         <div class="chat-composer-drawers" data-chat-composer-drawers>
-          {#if approvalWaiting && approvalArrivalSettled && !approvalFullyVisible}
+          {#if approvalReminderShown}
             <ChatApprovalDrawer
               labels={chatLabels}
               draft={composerDraft.trim() !== ''}

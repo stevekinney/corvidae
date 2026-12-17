@@ -331,9 +331,6 @@ export const THEME_PREVIEW_SCENES: readonly ThemePreviewScene[] = [
   },
 ];
 
-/** The builder opens on the richest scene, so most edits show somewhere without choosing one. */
-export const DEFAULT_THEME_PREVIEW_SCENE_ID = 'application/settings-dashboard';
-
 export function themePreviewSceneById(id: string): ThemePreviewScene | undefined {
   return THEME_PREVIEW_SCENES.find((scene) => scene.id === id);
 }

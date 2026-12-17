@@ -16,6 +16,7 @@
   import { untrack } from 'svelte';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
+  import { keepFocusAfterApply } from './theme-editor-focus.ts';
   import ThemeCompositeLayer from './theme-composite-layer.svelte';
   import ThemeCompositeStroke from './theme-composite-stroke.svelte';
   import {
@@ -212,11 +213,11 @@
 >
   <dl class="values">
     <div>
-      <dt>Shipped</dt>
+      <dt>Cinder’s value</dt>
       <dd><code data-testid="shipped-value">{shipped}</code></dd>
     </div>
     <div>
-      <dt>Draft</dt>
+      <dt>Your value</dt>
       <dd><code data-testid="draft-value">{current}</code></dd>
     </div>
   </dl>
@@ -342,7 +343,10 @@
       label="Apply"
       variant="primary"
       disabled={!editable || unreadable || !dirty}
-      onclick={() => void apply()}
+      onclick={(event) => {
+        const button = event.currentTarget;
+        void apply().then(() => keepFocusAfterApply(button, event));
+      }}
     />
     <Button
       label="Reset field"

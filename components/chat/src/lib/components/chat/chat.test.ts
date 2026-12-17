@@ -412,8 +412,9 @@ describe('Chat — scrollFadeVisible', () => {
     const source = text.replace(/\s+/g, ' ');
     // The reminder takes room from the transcript, so it waits for the placement to settle.
     expect(source).toContain(
-      '{#if approvalWaiting && approvalArrivalSettled && !approvalFullyVisible}',
+      'const approvalReminderShown = $derived( approvalWaiting && approvalArrivalSettled && !approvalFullyVisible, );',
     );
+    expect(source).toContain('{#if approvalReminderShown}');
     // The placement is judged against the transcript without the reminder, by one rest rule that
     // agrees with the transcript's end pin, and runs again on the transcript's, the card's and the
     // fonts' layout changes, never on a timer.

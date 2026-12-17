@@ -145,6 +145,15 @@ const tokenDocument = {
       readBy: [],
     },
     {
+      name: '--cinder-space-4',
+      namespace: 'space',
+      category: 'spacing',
+      component: null,
+      description: 'Spacing scale step (16px).',
+      light: '1rem',
+      dark: '1rem',
+    },
+    {
       name: '--cinder-surface-raised',
       namespace: 'surface',
       category: 'color',

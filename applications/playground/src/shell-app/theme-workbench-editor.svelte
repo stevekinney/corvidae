@@ -10,7 +10,11 @@
   import { Button, Collapsible, CopyableValue } from '@lostgradient/cinder';
   import { tick, type Snippet } from 'svelte';
 
-  import { catalogueRowByPath, type CatalogueRow } from './theme-builder-catalogue.ts';
+  import {
+    catalogueRowByPath,
+    startingSelection,
+    type CatalogueRow,
+  } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { editableState } from './theme-draft-types.ts';
   import { resetState } from './theme-draft.ts';
@@ -32,6 +36,8 @@
   let { workbench, editor, controller, inSheet = false }: Props = $props();
 
   const row = $derived(catalogueRowByPath(workbench.selectedTokenPath));
+  /** The token the builder opens on, the brand color: the first change most people make. */
+  const STARTING_PATH = startingSelection().path;
 
   /**
    * The foundation families: each resets every override under its path prefixes as one
@@ -108,7 +114,12 @@
     <p class="muted">Choose a token to edit it.</p>
   {:else}
     <header class="editor__header">
-      <h2 id="editor-heading" class:sr-only={inSheet} data-testid="selected-token-name">
+      <h2
+        id="editor-heading"
+        class:sr-only={inSheet}
+        data-testid="selected-token-name"
+        tabindex="-1"
+      >
         {row.name}
       </h2>
       {#snippet pathFact()}
@@ -129,27 +140,23 @@
           </dd>
         </div>
       {/snippet}
-      <!-- The half-height sheet keeps the path, which says which token this is, and folds the
-           other facts a tap away, so its editor starts near the top. -->
-      {#if inSheet}
-        <dl class="editor__facts">{@render pathFact()}</dl>
-        <Collapsible variant="flat" trigger="Token details">
-          {#snippet children()}
-            <dl class="editor__facts">{@render otherFacts()}</dl>
-            {#if row.description !== ''}
-              <p class="muted">{row.description}</p>
-            {/if}
-          {/snippet}
-        </Collapsible>
-      {:else}
-        <dl class="editor__facts">
-          {@render pathFact()}
-          {@render otherFacts()}
-        </dl>
-        {#if row.description !== ''}
-          <p class="muted">{row.description}</p>
-        {/if}
+      {#if row.path === STARTING_PATH}
+        <p class="editor__start" data-testid="start-here">
+          Start here: this is your brand color, on primary buttons, checked boxes and selected tabs.
+        </p>
       {/if}
+      <!-- What the token is for comes first, then its path, which is how the list names it. The
+           CSS property and type are for someone wiring the theme into code, so they fold a click
+           away and the value editor starts higher, at every width. -->
+      {#if row.description !== ''}
+        <p class="muted">{row.description}</p>
+      {/if}
+      <dl class="editor__facts">{@render pathFact()}</dl>
+      <Collapsible variant="flat" trigger="Details" data-testid="token-details">
+        {#snippet children()}
+          <dl class="editor__facts">{@render otherFacts()}</dl>
+        {/snippet}
+      </Collapsible>
       {#if family?.scale !== undefined && controller !== undefined && editor === undefined}
         <!-- The presets that change the whole scale sit below this token's own editor, where a
              person looking to make every corner rounder did not find them. -->
@@ -247,6 +254,10 @@
   .muted {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
+  }
+  .editor__start {
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
   }
   .editor__facts {
     display: grid;

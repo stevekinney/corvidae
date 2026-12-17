@@ -306,4 +306,100 @@ describe('a chat that opens on an approval', () => {
     await quietFor(250);
     expect(document.activeElement === row).toBe(false);
   });
+
+  test('brings the person to the approval that waits, not to an expired one above it (COR-3110)', async () => {
+    // The thread as a reload reads it: an earlier call whose approval expired, then the run parked
+    // on a new one. Both cards stay open (`data-chat-approval-open`); only the new one waits.
+    const history = [
+      { id: 'input-1', role: 'user', content: 'Approve it' },
+      {
+        id: 'run-0:step:0',
+        role: 'assistant',
+        toolCalls: [
+          {
+            id: 'call-old',
+            type: 'function',
+            function: { name: 'issue-refund', arguments: '{"cents":1}' },
+          },
+        ],
+      },
+      {
+        id: 'run-0:step:0:result:call-old',
+        role: 'tool',
+        toolCallId: 'call-old',
+        content: 'requires approval',
+        metadata: {
+          'conversationalist:toolResult': {
+            outcome: 'action_required',
+            action: {
+              type: 'approval',
+              message: 'Old refund?',
+              risk: 'high',
+              expiresAt: '2000-01-01T00:00:00.000Z',
+              operation: { argsPreview: { cents: 1 }, kind: 'other' },
+              policyVersion: 'policy:1',
+              idempotencyKey: 'approval:old',
+            },
+            content: 'requires approval',
+          },
+          '@lostgradient/bureau': { round: 1 },
+        },
+      },
+    ];
+    const [started, , ...parked] = PARKED;
+    restore = bureau(
+      {
+        'bureau.contexts.get': () => CONTEXT,
+        'bureau.reviews.list': () => ({
+          reviews: [
+            toolApprovalFixture({
+              sessionId: 'session-1',
+              approval: { ...toolApprovalFixture().approval, callId: 'call-refund' },
+            }),
+          ],
+        }),
+      },
+      (url) => {
+        if (url.endsWith('/messages'))
+          return Response.json({ threadId: 'session-1', messages: history });
+        if (url.includes('/threads/'))
+          return sse([started, { type: 'MESSAGES_SNAPSHOT', messages: history }, ...parked]);
+        return undefined;
+      },
+    ).restore;
+    // A laid-out page: every box is measured (Happy DOM measures none), so the placements place.
+    const boxes = spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 0,
+      bottom: 600,
+      left: 0,
+      right: 390,
+      x: 0,
+      y: 0,
+      width: 390,
+      height: 600,
+      toJSON: () => ({}),
+    });
+    try {
+      landAt('/chats/session-1');
+      const { container } = mount();
+
+      const cardOf = (callId: string): HTMLElement | null =>
+        container.querySelector<HTMLElement>(
+          `[data-chat-approval-open][data-cinder-tool-approval-call-id$="${callId}"]`,
+        );
+      await waitFor(() => {
+        expect(cardOf('call-old')?.getAttribute('data-cinder-state')).toBe('expired');
+        expect(cardOf('call-refund')?.getAttribute('data-cinder-state')).toBe('pending');
+      });
+      await quietFor(400);
+      expect(document.activeElement).toBe(cardOf('call-refund'));
+      // The transcript says the arrival is over, which is what the end-to-end spec waits for
+      // before it clicks.
+      expect(
+        cardOf('call-refund')?.closest('.chat-timeline')?.getAttribute('data-chat-arrival'),
+      ).toBe('settled');
+    } finally {
+      boxes.mockRestore();
+    }
+  });
 });
