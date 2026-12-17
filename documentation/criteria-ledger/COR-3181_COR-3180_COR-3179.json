@@ -1,7 +1,7 @@
 {
   "issue": "COR-3181_COR-3180_COR-3179",
-  "branch": "bureau-temporal/b2-guardrails-memory-retries",
-  "checkedAt": "31915acd0c002cc87592c4b2c561026e35bdf37f",
+  "branch": "bureau-temporal/b2-correction-2",
+  "checkedAt": "01428b0409071d9dfec339635852ffef15b80cd0",
   "briefVersion": "dae3de2e1e69",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "COR-3181 AC2",
       "status": "met-on-branch",
-      "evidence": "testing/evaluation/src/fixtures/agent-engine.integration.test.ts 1 pass (sameGuardrail deepEqual Temporal vs Weft)"
+      "evidence": "testing/evaluation/src/fixtures/agent-engine.integration.test.ts 1 pass at 01428b0409 (sameGuardrail deepEqual Temporal vs Weft)"
     },
     {
       "id": "COR-3181 AC3",
@@ -33,7 +33,7 @@
     {
       "id": "COR-3181 AC6",
       "status": "met-on-branch",
-      "evidence": "session.integration.test.ts 3 pass at 31915acd0c, including the bureau-temporal-0.1.0 history replay"
+      "evidence": "session.integration.test.ts 3 pass at 01428b0409, including the bureau-temporal-0.1.0 history replay; correction 2 changed no workflow.ts line"
     },
     {
       "id": "COR-3181 AC7",
@@ -43,12 +43,12 @@
     {
       "id": "COR-3181 AC8",
       "status": "met-on-branch",
-      "evidence": "session-guardrails-scenario tainting agent: step 2 refused after step 1 taint; correction 1: session-memory-scenario recaller: flagged recall in step 1 raises recalled-memory taint, step 2 call refused GUARDRAIL_BLOCKED, recall guardrails told sessionTainted; red run before the fix: step 2 call succeeded"
+      "evidence": "session-guardrails-scenario tainting agent and session-memory-scenario recaller: step 2 refused after step 1 taint; correction 2: step-retry taint-crash: attempt 1 recall flagged and quarantined, taint written by compare-and-set to the saved-result store before the hook returned, Worker SIGKILLed after the step charge was saved; attempt 2 recall flags nothing, the step result carries the taint, step 2 call refused GUARDRAIL_BLOCKED with 0 effects; red before the fix: step 2 call succeeded. A taint write failure fails BUREAU_STEP_TAINT_UNRECORDED with no tool run; step-calls.test.ts taint record round-trip, first wins, fail closed"
     },
     {
       "id": "COR-3181 AC9",
       "status": "met-on-branch",
-      "evidence": "temporal-execution.md Guardrails row and paragraph; memory paragraph states flagged-recall taint from the next step"
+      "evidence": "temporal-execution.md Guardrails row and paragraph; memory paragraph states the durable taint record, BUREAU_STEP_TAINT_UNRECORDED and the storeless closure path"
     },
     {
       "id": "COR-3180 AC1",
@@ -68,7 +68,7 @@
     {
       "id": "COR-3180 AC4",
       "status": "met-on-branch",
-      "evidence": "session-memory-scenario MockActivityEnvironment: step 1 twice gives [1], then step 2 gives [1,2]; red run with hook step failed"
+      "evidence": "session-memory-scenario MockActivityEnvironment: step 1 twice gives [1], then step 2 gives [1,2]"
     },
     {
       "id": "COR-3180 AC5",
@@ -83,12 +83,12 @@
     {
       "id": "COR-3180 AC7",
       "status": "met-on-branch",
-      "evidence": "session.integration.test.ts 0.1.0 replay passes at 31915acd0c; workflow.ts changes behind patched()"
+      "evidence": "session.integration.test.ts 0.1.0 replay passes at 01428b0409; workflow.ts changes behind patched()"
     },
     {
       "id": "COR-3180 AC8",
       "status": "met-on-branch",
-      "evidence": "agent-engine.integration.test.ts 1 pass; no Weft-backed Bureau code changed"
+      "evidence": "agent-engine.integration.test.ts 1 pass at 01428b0409; no Weft-backed Bureau code changed"
     },
     {
       "id": "COR-3180 AC9",
@@ -103,12 +103,12 @@
     {
       "id": "COR-3179 AC1",
       "status": "met-on-branch",
-      "evidence": "step-retry.integration.test.ts: Worker process SIGKILLed after saved result; replacement completes, outcome deduped, one effect; red run without the wrap on attempt 2 failed"
+      "evidence": "step-retry.integration.test.ts: Worker process SIGKILLed after saved result; replacement completes, outcome deduped, one effect"
     },
     {
       "id": "COR-3179 AC2",
       "status": "met-on-branch",
-      "evidence": "step-retry.integration.test.ts unsafe-crash: BUREAU_STEP_NOT_REPEATABLE, one effect; correction 1: storeless-crash (attempt 1 on a Worker given no store, SIGKILLed; attempt 2 with a store) fails BUREAU_STEP_NOT_REPEATABLE with one effect; red run before the fix: attempt 2 ran the effect again and the step succeeded"
+      "evidence": "step-retry.integration.test.ts unsafe-crash and storeless-crash: BUREAU_STEP_NOT_REPEATABLE, one effect"
     },
     {
       "id": "COR-3179 AC3",
@@ -128,7 +128,7 @@
     {
       "id": "COR-3179 AC6",
       "status": "met-on-branch",
-      "evidence": "step-retry.integration.test.ts flaky: 3 attempts; goal validator once; history schedules bureauRetryingAgentStep (retry 3, scheduleToClose 1 hour) and bureauValidateGoalAttempt (retry 1); step-calls.test.ts asserts schedule-to-close under the 24-hour TTL"
+      "evidence": "step-retry.integration.test.ts: flaky runs every attempt through the real Activity and its admission, history attempt 3; goal validator once; scheduled bureauRetryingAgentStep (retry 3, scheduleToClose 1 hour) and bureauValidateGoalAttempt (retry 1); correction 2: unresolved-once agent fails retryably in resolveAgent on attempt 1 and completes on attempt 2 with one effect; red before admission moved ahead of resolveAgent: BUREAU_STEP_NOT_REPEATABLE"
     },
     {
       "id": "COR-3179 AC7",
@@ -138,17 +138,17 @@
     {
       "id": "COR-3179 AC8",
       "status": "met-on-branch",
-      "evidence": "session.integration.test.ts 0.1.0 replay passes with bureauRetryingAgentStep behind bureau-step-retry-v1"
+      "evidence": "session.integration.test.ts 0.1.0 replay passes at 01428b0409 with bureauRetryingAgentStep behind bureau-step-retry-v1"
     },
     {
       "id": "COR-3179 AC9",
       "status": "met-on-branch",
-      "evidence": "agent-engine.integration.test.ts 1 pass; no Weft-backed Bureau code changed"
+      "evidence": "agent-engine.integration.test.ts 1 pass at 01428b0409; no Weft-backed Bureau code changed"
     },
     {
       "id": "COR-3179 AC10",
       "status": "met-on-branch",
-      "evidence": "temporal-execution.md: record lifetime (a day), one-hour bound, upgrade requirement, sibling calls under OUTCOME_UNKNOWN, failed repeat-safe call holds its key; Recover and upgrade step 5"
+      "evidence": "temporal-execution.md: records written with a day lifetime and expiry the host store's responsibility (createToolResultCache never expires a started entry; a failed repeat-safe call holds its key at BUREAU_STEP_TOOL_OUTCOME_UNKNOWN until the host removes it), one-hour bound, admission before agent resolution, NotFoundError row for old Workers, upgrade requirement, sibling calls under OUTCOME_UNKNOWN"
     }
   ]
 }
