@@ -88,6 +88,8 @@ async function runMetadataMode(pkg: ComponentPackage): Promise<void> {
     await writeA2uiCatalogMetadata();
     const { writeGuidanceMetadata } = await import('./generate-guidance.ts');
     await writeGuidanceMetadata(pkg.root);
+    const { writeDecisionsMetadata } = await import('./generate-decisions.ts');
+    await writeDecisionsMetadata(pkg.root);
   }
   process.stdout.write(`metadata — ${pkg.name}: ${components.length} component(s)\n`);
 }

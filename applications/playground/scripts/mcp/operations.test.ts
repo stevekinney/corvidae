@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { ComponentKnowledge } from './component-knowledge.ts';
+import { DecisionKnowledge } from './decision-knowledge.ts';
 import { createKnowledgeHandler } from './mcp-endpoint.ts';
 import type { KnowledgeHost } from './operations.ts';
 import { TokenKnowledge } from './token-knowledge.ts';
@@ -157,8 +158,38 @@ const tokenDocument = {
   ],
 };
 
+/** No entry of the real ledger carries `rules` yet, so the rule lookup is tested on a fixture. */
+const decisions = new DecisionKnowledge(
+  {
+    version: 1,
+    decisions: [
+      {
+        id: 'text-floor-on-touch',
+        decision: 'Fields floor their text at 16px on a touch screen.',
+        kind: 'owner',
+        source: 'COR-2559',
+        decidedAt: '2026-12-01',
+        subject: 'field text',
+        rules: ['UI-125'],
+        conditions: ['pointer: coarse'],
+        meta: { rows: [4] },
+      },
+      {
+        id: 'quiet-card-edge',
+        decision: 'A card edge is quiet.',
+        kind: 'design',
+        source: 'COR-1',
+        decidedAt: '2026-11-01',
+        subject: 'Card',
+      },
+    ],
+  },
+  { 'text-floor-on-touch': ['first-card'], 'quiet-card-edge': [] },
+);
+
 const host: KnowledgeHost = {
   knowledge,
+  decisions,
   readAsset: async () => ({
     props: {},
     variables: [],
@@ -318,6 +349,25 @@ describe('get_rule_guidance', () => {
       expect.objectContaining({ id: 'UI-125', conditions: ['pointer: coarse'] }),
       expect.objectContaining({ id: 'UI-264', decision: expect.any(String) }),
     ]);
+  });
+
+  test('returns the decisions whose rules include the rule, beside its claims, and none for another rule', async () => {
+    const result = await call('get_rule_guidance', { id: 'ui-125' });
+    expect(result.structuredContent.claims).toHaveLength(1);
+    expect(result.structuredContent.decisions).toEqual([
+      {
+        id: 'text-floor-on-touch',
+        decision: 'Fields floor their text at 16px on a touch screen.',
+        kind: 'owner',
+        source: 'COR-2559',
+        decidedAt: '2026-12-01',
+        subject: 'field text',
+        rules: ['UI-125'],
+        conditions: ['pointer: coarse'],
+      },
+    ]);
+    const other = await call('get_rule_guidance', { id: 'UI-002' });
+    expect(other.structuredContent.decisions).toEqual([]);
   });
 
   test('get_component carries the same claims, without their test', async () => {
@@ -554,7 +604,7 @@ describe('the output schemas the server lists', () => {
 
   test('close no object, so a field can be added later', async () => {
     const { tools } = await rpc('tools/list', {});
-    expect(tools).toHaveLength(6);
+    expect(tools).toHaveLength(7);
     for (const tool of tools) {
       expect(additionalPropertiesIn(tool.outputSchema)).not.toContain(false);
       expect(tool.outputSchema.type).toBe('object');

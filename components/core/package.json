@@ -29,6 +29,7 @@
     "./components/*.css": "./src/components/*.css",
     "./manifest": "./.metadata/components.json",
     "./guidance": "./.metadata/guidance.json",
+    "./decisions": "./.metadata/decisions.json",
     "./token-readers": "./.metadata/token-readers.json",
     "./*/schema": "./.metadata/*/schema.json",
     "./*/variables": "./.metadata/*/variables.json",

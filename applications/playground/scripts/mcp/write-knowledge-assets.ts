@@ -26,7 +26,13 @@ import {
   type KnowledgeComponent,
   type KnowledgeSource,
 } from './component-knowledge.ts';
-import { COMPONENT_SOURCES, componentKnowledge } from './component-packages.ts';
+import {
+  COMPONENT_SOURCES,
+  componentKnowledge,
+  DECISION_COMPONENTS,
+  DECISIONS_LEDGER,
+} from './component-packages.ts';
+import { decisionMappingProblems, decisionsLedgerSchema } from './decision-knowledge.ts';
 import {
   GUIDANCE_INDEX_PATH,
   guidanceIndexSchema,
@@ -272,6 +278,21 @@ export async function writeKnowledgeAssets(
   // before it writes anything.
   const knowledge =
     options.sources === undefined ? componentKnowledge() : new ComponentKnowledge(sources);
+  // The settled decisions are bundled into the Worker, not written here, but the build refuses a
+  // ledger and a mapping that disagree, so the Worker is never deployed with a decision that
+  // reaches no component or a row that reaches nothing.
+  if (options.sources === undefined) {
+    const problems = decisionMappingProblems(
+      decisionsLedgerSchema.parse(DECISIONS_LEDGER),
+      DECISION_COMPONENTS,
+      new Set(knowledge.components.map((component) => component.id)),
+    );
+    if (problems.length > 0) {
+      throw new Error(
+        `The settled decisions and their components disagree:\n${problems.join('\n')}`,
+      );
+    }
+  }
   // What each component's stylesheets read, from its package's published `./token-readers`. A
   // component the file does not list fails the build, so a stale file cannot pass as no reads.
   const readers = new Map(

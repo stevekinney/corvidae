@@ -6,11 +6,14 @@
  */
 
 import chatManifest from '@lostgradient/chat/manifest';
+import decisionsLedger from '@lostgradient/cinder/decisions';
 import coreManifest from '@lostgradient/cinder/manifest';
 import editorManifest from '@lostgradient/editor/manifest';
 import terminalManifest from '@lostgradient/terminal/manifest';
 
 import { ComponentKnowledge, type KnowledgeSource } from './component-knowledge.ts';
+import decisionComponents from './decision-components.json';
+import { DecisionKnowledge } from './decision-knowledge.ts';
 
 export const COMPONENT_SOURCES: readonly KnowledgeSource[] = [
   { name: '@lostgradient/cinder', manifest: coreManifest },
@@ -34,4 +37,16 @@ let knowledge: ComponentKnowledge | undefined;
 export function componentKnowledge(): ComponentKnowledge {
   knowledge ??= new ComponentKnowledge(COMPONENT_SOURCES);
   return knowledge;
+}
+
+/** The ledger Cinder's `./decisions` export carries, and the components each decision concerns. */
+export const DECISIONS_LEDGER: unknown = decisionsLedger;
+export const DECISION_COMPONENTS: Readonly<Record<string, readonly string[]>> = decisionComponents;
+
+let decisions: DecisionKnowledge | undefined;
+
+/** The settled decisions, built on first use and kept for the life of the isolate. */
+export function decisionKnowledge(): DecisionKnowledge {
+  decisions ??= new DecisionKnowledge(DECISIONS_LEDGER, DECISION_COMPONENTS);
+  return decisions;
 }

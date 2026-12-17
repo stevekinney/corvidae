@@ -6,7 +6,7 @@
 import { createOperationHandler } from '@lostgradient/backchannel';
 import { createOperationMcpMount } from '@lostgradient/backchannel-mcp';
 
-import { componentKnowledge } from './component-packages.ts';
+import { componentKnowledge, decisionKnowledge } from './component-packages.ts';
 import {
   GUIDANCE_INDEX_PATH,
   guidanceIndexSchema,
@@ -53,6 +53,8 @@ const SERVER_INSTRUCTIONS =
   'Call get_guidance with no topic to list the topics of how Cinder composes an interface, and with one topic to read it, before you lay out a page or write its copy. ' +
   'Call find_tokens with the job in plain words, such as "muted text", to learn which token to use and its light and dark values, rather than writing a color or a length by hand. ' +
   'When Loupe reports a finding with a rule ID such as UI-279, call get_rule_guidance with it to learn whether Cinder already handles the rule, through a named option, or leaves it to the page; get_component lists the claims of one component. ' +
+  'get_component and get_rule_guidance also list the decisions the owner already settled about a component or a rule: do not re-open one or report it as a defect, and call list_decisions, filtered by kind when you like, for the ones that name no component. ' +
+  'find_tokens lists, for each token, the components that read it and what it resolves to in pixels, so check them before you change a shared token. ' +
   ANSWERS_DESCRIBE_MAIN;
 
 /** The tool names the server publishes, in the order it lists them. */
@@ -81,6 +83,7 @@ async function fetchAsset(
 function createAssetHost(assets: AssetBinding): KnowledgeHost {
   return {
     knowledge: componentKnowledge(),
+    decisions: decisionKnowledge(),
     readAsset: async (component, signal) =>
       knowledgeAssetSchema.parse(
         await fetchAsset(assets, knowledgeAssetPath(component.package, component.id), signal),
