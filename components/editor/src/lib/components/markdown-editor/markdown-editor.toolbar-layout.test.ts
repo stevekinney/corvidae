@@ -140,6 +140,27 @@ describe('MarkdownEditor toolbar layout CSS ownership', () => {
     expect(narrowModeToggleBlock).not.toContain('flex-basis');
   });
 
+  it('gives the mode switch its own row on a phone so formatting controls keep the width', async () => {
+    const markdownEditorSource = stripCssComments(await Bun.file(markdownEditorPath).text());
+    const phoneContainer = '@container cinder-markdown-editor (max-width: 30rem)';
+
+    expect(markdownEditorSource).toContain(phoneContainer);
+    expectDeclaration(
+      cssBlockAfter(markdownEditorSource, phoneContainer, '.editor-toolbar-wrapper'),
+      'flex-wrap',
+      'wrap',
+    );
+    expectDeclaration(
+      cssBlockAfter(
+        markdownEditorSource,
+        phoneContainer,
+        '.editor-toolbar-wrapper :global(.editor-toolbar)',
+      ),
+      'flex-basis',
+      '100%',
+    );
+  });
+
   it('keeps the fixed-position link popover outside the query container', async () => {
     const markdownEditorSource = await Bun.file(markdownEditorPath).text();
     const layoutStartIndex = markdownEditorSource.indexOf('<div class="markdown-editor-layout">');

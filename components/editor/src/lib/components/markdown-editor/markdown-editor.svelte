@@ -1169,6 +1169,23 @@
     }
   }
 
+  /* On a phone the mode switch takes its own row under the toolbar, so the formatting controls
+   * share the whole width and keep a run of buttons visible instead of folding every one of them
+   * into the overflow menu beside the switch. */
+  @container cinder-markdown-editor (max-width: 30rem) {
+    .editor-toolbar-wrapper {
+      flex-wrap: wrap;
+    }
+
+    .editor-toolbar-wrapper :global(.editor-toolbar) {
+      flex-basis: 100%;
+    }
+
+    .toolbar-mode-toggle {
+      justify-content: flex-start;
+    }
+  }
+
   /* ProseMirror content area */
   .markdown-editor :global(.ProseMirror) {
     padding: var(--cinder-space-5);
