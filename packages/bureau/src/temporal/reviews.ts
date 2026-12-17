@@ -71,7 +71,7 @@ const SESSION_TYPES = [sessionWorkflowName, contextSessionWorkflowName, goalAtte
   .join(', ');
 
 /** The visibility query that lists every running session Run of the namespace. */
-export const pendingReviewsQuery = `WorkflowType IN (${SESSION_TYPES}) AND ExecutionStatus = 'Running'`;
+const pendingReviewsQuery = `WorkflowType IN (${SESSION_TYPES}) AND ExecutionStatus = 'Running'`;
 
 /** A review ID's Run ID: the part before `/review` or `/approval/<call ID>`. */
 function runIdOf(reviewId: string): string | undefined {
@@ -218,7 +218,8 @@ export function createTemporalReviews(
     async owner(id) {
       const runId = runIdOf(id) ?? id;
       if (!ownsRun(runId)) return undefined;
-      return (await run(runId))?.identity.principal;
+      const found = await run(runId);
+      return found?.identity.principal;
     },
 
     /**
@@ -251,7 +252,8 @@ export function createTemporalReviews(
     },
 
     async get(id) {
-      return (await find(id))?.review;
+      const found = await find(id);
+      return found?.review;
     },
 
     /**

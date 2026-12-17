@@ -245,7 +245,8 @@ try {
       await check([EXPIRES, ENDS], 'a decision once one of two calls lapsed', async () => {
         const mixed = await start(lapsing, 'approval-pair', 'mixed');
         await held(lapsing, mixed, 2);
-        const [first, second] = (await stateOf(mixed)).approvals ?? [];
+        const mixedState = await stateOf(mixed);
+        const [first, second] = mixedState.approvals ?? [];
         assert(first && second);
         const release = Promise.withResolvers<void>();
         holds.set('mixed:first', release.promise);
@@ -313,7 +314,8 @@ try {
         );
         assert.equal(count('generate:unanswered:0'), 1);
         assert.equal(count('generate:unanswered:1'), 0);
-        assert.equal((await stateOf(unanswered)).expired?.length, 2);
+        const unansweredState = await stateOf(unanswered);
+        assert.equal(unansweredState.expired?.length, 2);
       });
 
       // AC3: a decision accepted before the lapse settles as before, and the call runs once. A
@@ -339,7 +341,8 @@ try {
         await handle(decided).result();
         assert.equal(count('effect:transfer:decided:first'), 1);
         assert.equal(count('effect:transfer:decided:second'), 1);
-        assert.deepEqual((await stateOf(decided)).expired, []);
+        const decidedState = await stateOf(decided);
+        assert.deepEqual(decidedState.expired, []);
       });
       verified(EXPIRES);
       verified(ENDS);
@@ -420,7 +423,8 @@ try {
         const expiresAt = before.review.expiresAt;
         assert(expiresAt !== undefined);
         assert.deepEqual(await committedExpiries(lapse), [expiresAt]);
-        const [lapsed] = (await stateOf(lapse)).expired ?? [];
+        const lapseState = await stateOf(lapse);
+        const [lapsed] = lapseState.expired ?? [];
         assert.equal(lapsed?.wait.reviewId, before.review.reviewId);
         assert.equal(lapsed?.wait.expiresAt, expiresAt);
         assert((lapsed?.at ?? 0) >= expiresAt, JSON.stringify(lapsed));

@@ -182,14 +182,17 @@ try {
     assert(reviewId !== undefined);
     return reviewId;
   };
-  const pendingIds = async (on: Bureau) =>
-    (await on.reviews.listPending()).map((review) => review.id);
+  const pendingIds = async (on: Bureau) => {
+    const pending = await on.reviews.listPending();
+    return pending.map((review) => review.id);
+  };
   /** The pending review of this ID, once `listPending` lists it, as visibility catches up. */
   const listed = async (reviewId: string): Promise<PendingReview> => {
     let found: PendingReview | undefined;
     await waitUntil(
       async () => {
-        found = (await bureau.reviews.listPending()).find((review) => review.id === reviewId);
+        const pending = await bureau.reviews.listPending();
+        found = pending.find((review) => review.id === reviewId);
         return found !== undefined;
       },
       { message: `${reviewId} to be listed` },
@@ -280,7 +283,8 @@ try {
           round: 0,
         });
         assert.equal(decided.error?.data?.httpStatus, 404, JSON.stringify(decided));
-        assert.equal((await bureau.reviews.get(approvalId))?.status, 'pending');
+        const stillPending = await bureau.reviews.get(approvalId);
+        assert.equal(stillPending?.status, 'pending');
         const forReader = await listedFor('reader-key');
         assert(forReader.includes(approvalId) && forReader.includes(preStartId), String(forReader));
       });
@@ -411,9 +415,15 @@ try {
         const lapsed = await start(lapsing, 'approval', 'lapsed');
         const lapsedId = await heldReview(lapsing, lapsed);
         await listed(lapsedId);
-        await waitUntil(async () => !(await pendingIds(bureau)).includes(lapsedId), {
-          message: 'the lapsed approval to leave the list',
-        });
+        await waitUntil(
+          async () => {
+            const pending = await pendingIds(bureau);
+            return !pending.includes(lapsedId);
+          },
+          {
+            message: 'the lapsed approval to leave the list',
+          },
+        );
         const read = await bureau.reviews.get(lapsedId);
         assert.equal(read?.status, 'expired');
         assert.equal(read?.resolvedBy, 'system:expiry');
@@ -434,13 +444,19 @@ try {
         try {
           await waitUntil(
             async () => {
-              const before = (await pendingIds(bureau)).toSorted();
-              const after = (await pendingIds(restarted)).toSorted();
-              return after.includes(keptId) && JSON.stringify(before) === JSON.stringify(after);
+              const [before, after] = await Promise.all([
+                pendingIds(bureau),
+                pendingIds(restarted),
+              ]);
+              return (
+                after.includes(keptId) &&
+                JSON.stringify(before.toSorted()) === JSON.stringify(after.toSorted())
+              );
             },
             { message: 'the new host to list the same reviews' },
           );
-          assert.equal((await restarted.reviews.get(keptId))?.status, 'pending');
+          const keptReview = await restarted.reviews.get(keptId);
+          assert.equal(keptReview?.status, 'pending');
           assert.equal(await restarted.ownerOf({ kind: 'review', id: keptId }), ALICE);
           assert.equal(await restarted.ownerOf({ kind: 'run', id: kept.run.id }), ALICE);
           // Settle it, so its history closes for the replay below.
