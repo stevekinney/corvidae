@@ -227,3 +227,38 @@ describe('FeedEvent marker', () => {
     );
   });
 });
+
+describe('FeedEvent tone is never colour alone', () => {
+  test('a toned event carries the tone in words for assistive technology, a neutral one none', () => {
+    const toned = render(FeedEvent, {
+      props: { ...baseProps, variant: 'minimal', tone: 'warning', icon: undefined },
+    });
+    expect(
+      toned.container.querySelector('.cinder-feed-event-content .cinder-sr-only')?.textContent,
+    ).toBe('Warning:');
+    const neutral = render(FeedEvent, {
+      props: { ...baseProps, variant: 'minimal', icon: undefined },
+    });
+    expect(
+      neutral.container.querySelector('.cinder-feed-event-content .cinder-sr-only'),
+    ).toBeNull();
+  });
+});
+
+describe('FeedEvent connector and shapes', () => {
+  test('the connector reaches a following dot and stops at a following icon', async () => {
+    const css = await Bun.file(new URL('./feed-event.css', import.meta.url)).text();
+    expect(css).toContain(
+      ".cinder-feed-event:has(+ [data-cinder-variant='minimal'])[data-cinder-variant='icon']::after",
+    );
+    expect(css).toContain(
+      ".cinder-feed-event:has(+ [data-cinder-variant='icon'])[data-cinder-variant='minimal']::after",
+    );
+  });
+
+  test('warning and error markers have their own shapes, not only their own colours', async () => {
+    const css = await Bun.file(new URL('./feed-event.css', import.meta.url)).text();
+    expect(css).toMatch(/data-cinder-tone='warning'\] \.cinder-feed-event-dot \{[^}]*clip-path/);
+    expect(css).toMatch(/data-cinder-tone='error'\] \.cinder-feed-event-dot \{[^}]*clip-path/);
+  });
+});

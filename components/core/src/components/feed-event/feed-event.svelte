@@ -8,6 +8,14 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { FeedEventProps } from './feed-event.types.ts';
 
+  const TONE_WORDS = {
+    neutral: '',
+    info: 'Information',
+    success: 'Success',
+    warning: 'Warning',
+    error: 'Error',
+  } as const;
+
   let {
     datetime,
     variant = 'icon',
@@ -36,7 +44,11 @@
   </span>
   <div class="cinder-feed-event-body">
     {#if children}
-      <div class="cinder-feed-event-content">{@render children()}</div>
+      <div class="cinder-feed-event-content">
+        <!-- The tone in words for assistive technology, so the marker's colour and shape are never the only signal. -->
+        {#if tone !== 'neutral'}<span class="cinder-sr-only">{TONE_WORDS[tone]}:</span
+          >{' '}{/if}{@render children()}
+      </div>
     {/if}
     <time class="cinder-feed-event-time" {datetime}>
       {#if timestampLabel}{@render timestampLabel()}{:else if timestamp !== undefined}{timestamp}{:else}{datetime}{/if}

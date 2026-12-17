@@ -102,6 +102,23 @@
     );
   }
 
+  /* The connector ends where the next row's marker starts, whichever variant each row is: an icon
+   * row ahead of a dot reaches down to the dot, and a dot ahead of an icon stops at the icon's top
+   * edge, so the rail never ends short of a plain dot or runs into an icon. */
+  .cinder-feed-event:has(+ [data-cinder-variant='minimal'])[data-cinder-variant='icon']::after {
+    inset-block-end: calc(
+      -1 *
+        (
+          var(--cinder-space-4) + var(--_cinder-feed-event-lift) +
+            (var(--cinder-feed-event-rail-size) - var(--_cinder-feed-event-dot-size)) / 2
+        )
+    );
+  }
+
+  .cinder-feed-event:has(+ [data-cinder-variant='icon'])[data-cinder-variant='minimal']::after {
+    inset-block-end: calc(-1 * (var(--cinder-space-4) + var(--_cinder-feed-event-lift)));
+  }
+
   .cinder-feed-event:is([dir='rtl'], [dir='rtl'] *):where(
       :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     )::after {
@@ -153,6 +170,23 @@
   .cinder-feed-event[data-cinder-tone='error'] .cinder-feed-event-dot {
     background: var(--cinder-status-danger-solid);
     color: var(--cinder-status-danger-contrast);
+  }
+
+  /* Each tone has its own marker shape as well as its colour, so a tone survives greyscale and
+   * colour-blindness: info a ring, success a circle, warning a triangle, error a diamond. */
+  .cinder-feed-event[data-cinder-tone='info'] .cinder-feed-event-dot {
+    background: transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-status-info-solid);
+  }
+
+  .cinder-feed-event[data-cinder-tone='warning'] .cinder-feed-event-dot {
+    border-radius: 0;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+
+  .cinder-feed-event[data-cinder-tone='error'] .cinder-feed-event-dot {
+    border-radius: 0;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
   }
 
   /* Minimal-variant rail stays transparent; only the inner dot takes the tone. */
