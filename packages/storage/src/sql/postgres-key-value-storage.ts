@@ -9,7 +9,7 @@ import {
   type Storage,
 } from '../interface.ts';
 import { scopedStorage } from '../scoped-storage.ts';
-import { conditionsHold, writeBatchNetEffect } from './neon-batch.ts';
+import { conditionsHold, keysConditionedAbsent, writeBatchNetEffect } from './neon-batch.ts';
 import {
   affectedRowCount,
   metadataFromWriteTime,
@@ -377,26 +377,33 @@ export class PostgresKeyValueStorage implements Storage {
         ...netEffect.deletes,
       ]),
     ];
+    const absentConditionKeys = keysConditionedAbsent(checkedConditions);
     // One reading for every attempt, so a retried transaction stamps the time the call was made.
     const writtenAt = this.#now();
 
     await this.#ensureTable();
 
-    // Exactly one writer must win a race, including a race to create a key: an
-    // expectedValue of null asserts a key is ABSENT, and a row lock cannot lock a
-    // nonexistent row. So the transaction first takes a transaction-scoped
-    // advisory lock on the hash of every key it reads or writes (sorted, so
-    // overlapping batches cannot deadlock). The lock is on the key name, not a
-    // row, so it covers absent keys too; once it is held, the READ COMMITTED
-    // condition read sees every committed compare-and-swap on those keys, and
-    // nobody else can change them until this transaction ends. SERIALIZABLE was
-    // used before, but SSI tracks reads by index page, so unrelated keys aborted
-    // each other and a burst of writers could exhaust a caller's attempts
-    // (COR-3197); advisory locks make only batches that share a key wait. A
-    // retryable abort still retries the whole transaction, waiting a jittered,
-    // exponentially growing delay between attempts and bounded by the cap.
-    // Plain put/delete/batch take no advisory lock, as before they were not
-    // serialized against compare-and-swap beyond row locks.
+    // Exactly one writer must win a race, including one to create a key: an
+    // expectedValue of null asserts a key is ABSENT, and a row lock cannot lock
+    // a nonexistent row. So the READ COMMITTED transaction first takes advisory
+    // locks on the hash of every key it reads or writes, sorted so overlapping
+    // batches cannot deadlock. They lock the name, not a row, so they cover
+    // absent keys; the condition read then sees every committed compare-and-swap
+    // on those keys. SERIALIZABLE was used before, but SSI tracks reads by index
+    // page, so unrelated keys aborted each other and a burst of writers could
+    // exhaust a caller's attempts (COR-3197). A retryable abort still retries
+    // the whole transaction, with jittered exponential backoff up to the cap.
+    //
+    // Plain put/delete/batch take no advisory lock, and SERIALIZABLE lost no
+    // plain write, so this must not either. Protected against a racing plain
+    // write: (1) a conditioned key that exists is read FOR UPDATE, so an
+    // in-flight plain write is waited for and the condition is checked against
+    // its committed value; (2) a key conditioned absent AND written by the batch
+    // is inserted with ON CONFLICT DO NOTHING, so a plain insert after the read
+    // leaves the insert short and the batch returns false. NOT protected, as
+    // before (SSI ignores plain writers): a key conditioned absent that the
+    // batch does not write, racing a plain insert, and a written key with no
+    // condition.
     let lastError: unknown;
     for (let attempt = 0; attempt < MAX_SERIALIZATION_RETRIES; attempt += 1) {
       try {
@@ -410,7 +417,17 @@ export class PostgresKeyValueStorage implements Storage {
             if (!(await conditionsHold(client, this.#queries, checkedConditions))) {
               return false;
             }
-            await writeBatchNetEffect(client, this.#queries, netEffect, writtenAt);
+            if (
+              !(await writeBatchNetEffect(
+                client,
+                this.#queries,
+                netEffect,
+                writtenAt,
+                absentConditionKeys,
+              ))
+            ) {
+              return false;
+            }
             if (deadline === undefined) return true;
             const result = await client.query(
               'SELECT extract(epoch FROM clock_timestamp()) * 1000 < $1 AS valid',

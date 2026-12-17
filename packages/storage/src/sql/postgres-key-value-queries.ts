@@ -188,7 +188,7 @@ export type PostgresKeyValueQueries = {
   readonly selectKeyPresence: string;
   countKeysByPrefix(prefix: string): PostgresBuiltQuery;
   deleteKeysByPrefix(prefix: string): PostgresBuiltQuery;
-  /** One-statement condition read for `conditionalBatch`: `key = ANY($1)`. */
+  /** One-statement locking condition read for `conditionalBatch`: `key = ANY($1) ... FOR UPDATE`. */
   readonly selectValuesByKeys: string;
   /**
    * The first statement of a `conditionalBatch` transaction: `$1` is the table reference and `$2`
@@ -203,6 +203,12 @@ export type PostgresKeyValueQueries = {
    * stamped with the one write time `$3`.
    */
   readonly upsertValuesByKeys: string;
+  /**
+   * `upsertValuesByKeys` that leaves an existing row alone (`ON CONFLICT DO NOTHING`), so its
+   * affected-row count is the number of keys that were really absent. `conditionalBatch` writes
+   * the keys it conditioned absent with it.
+   */
+  readonly insertAbsentValuesByKeys: string;
   /** One-statement delete for `batch`: `key = ANY($1)`. */
   readonly deleteValuesByKeys: string;
   keyValueRangeSelect(prefix: string, options?: ScanOptions): PostgresBuiltQuery;
@@ -266,7 +272,10 @@ export function buildPostgresKeyValueQueries(tableReference: string): PostgresKe
       const { condition, parameters } = buildPostgresPrefixRange(prefix);
       return { parameters, sql: `DELETE FROM ${tableReference} WHERE ${condition}` };
     },
-    selectValuesByKeys: `SELECT key, value FROM ${tableReference} WHERE key = ANY($1)`,
+    // `FOR UPDATE` in key order: a conditioned row being written by an in-flight plain write is
+    // waited for and re-read at its committed value, and stays locked until this transaction ends.
+    selectValuesByKeys: `SELECT key, value FROM ${tableReference} WHERE key = ANY($1) ORDER BY key FOR UPDATE`,
+    insertAbsentValuesByKeys: `INSERT INTO ${tableReference} (key, value, updated_at) SELECT entry.key, entry.value, $3::bigint FROM unnest($1::text[], $2::bytea[]) AS entry(key, value) ON CONFLICT (key) DO NOTHING`,
     lockKeysForConditionalBatch: `SELECT pg_advisory_xact_lock(hash) FROM (SELECT DISTINCT hashtextextended($1::text || ':' || key, 0) AS hash FROM unnest($2::text[]) AS key) AS hashes ORDER BY hash`,
     upsertValuesByKeys: `INSERT INTO ${tableReference} (key, value, updated_at) SELECT entry.key, entry.value, $3::bigint FROM unnest($1::text[], $2::bytea[]) AS entry(key, value) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at`,
     deleteValuesByKeys: `DELETE FROM ${tableReference} WHERE key = ANY($1)`,

@@ -33,9 +33,13 @@ function scriptedPool(
   const pool: PostgresPool = {
     query: async () => ({ rows: [{ collation: 'C' }] }),
     connect: async () => ({
-      query: async (sql: string) => {
+      query: async (sql: string, parameters?: unknown[]) => {
         statements.push(sql);
         if (sql.includes('clock_timestamp()')) return { rows: [{ valid: deadlineValid }] };
+        if (armed && sql.includes('DO NOTHING')) {
+          // The insert of a key conditioned absent reports every key as inserted.
+          return { rows: [], rowCount: ((parameters ?? [[]])[0] as unknown[]).length };
+        }
         if (armed && sql.startsWith('BEGIN')) {
           const outcome = outcomes[Math.min(began, outcomes.length - 1)];
           began += 1;
