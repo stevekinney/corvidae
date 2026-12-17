@@ -1,7 +1,7 @@
 {
   "issue": "COR-3205",
-  "branch": "cor-3205-rich-composer-correction-3",
-  "checkedAt": "ad1187f1161a46581a8c3f30c30454d7131c514d",
+  "branch": "cor-3205-rich-composer-fix-escape",
+  "checkedAt": "726301c97d949656b243d17c13e6b73e08170b4d",
   "briefVersion": "328f27a64ca7",
   "status": "READY",
   "criteria": [
@@ -43,7 +43,7 @@
     {
       "id": "COR-3205 AC8",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts 'formatting the selection' toolbar and Mod+B/I/E/Shift+K tests and 'Code with no selection covers text that arrives in one piece, all of it'"
+      "evidence": "chat-input-rich-text.test.ts 'formatting the selection' toolbar and Mod+B/I/E/Shift+K tests and 'Code with no selection covers text that arrives in one piece, all of it'; chat-input-rich-text.test.ts \"Escape in the composer closes the link popover and leaves the draft as it was\" (fails at db79661980, passes at the fix)"
     },
     {
       "id": "COR-3205 AC9",
@@ -73,7 +73,7 @@
     {
       "id": "COR-3205 AC14",
       "status": "met-on-branch",
-      "evidence": "awaiting the coordinator design review on the new head. Measured from the c9909ec79b chat-new-workflows capture geometry: the composer strong computes font-weight 600 and nothing resets it; text computed at 600 (Refund order 4471, Chats, Tool runner) and the h1 greeting at 700 draw at regular weight in both the base and head images. Coordinator decision: no faux bold, no capture font change; the design reviewer judges from the images"
+      "evidence": "shell-search 03e capture failure at db79661980 (run 50143823109: Insert Link dialog stayed open after Escape) addressed by the composer Escape fix; awaiting a design-review-compare rerun of shell-search.spec.ts on the new head. awaiting the coordinator design review on the new head. Measured from the c9909ec79b chat-new-workflows capture geometry: the composer strong computes font-weight 600 and nothing resets it; text computed at 600 (Refund order 4471, Chats, Tool runner) and the h1 greeting at 700 draw at regular weight in both the base and head images. Coordinator decision: no faux bold, no capture font change; the design reviewer judges from the images"
     }
   ]
 }
