@@ -1,0 +1,94 @@
+{
+  "issue": "COR-3310_COR-3311_COR-3312_COR-3313",
+  "branch": "cor-3310-3313",
+  "checkedAt": "d1be18d1961b96caf5465ec59d1fed85f5aaf2d8",
+  "briefVersion": "c4f213f68125",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3310-AC1",
+      "status": "met-on-branch",
+      "evidence": "components/ui.decisions.json is byte-identical to git show c9c11dfa46:components/ui.decisions.json (24 entries; the coordinator replaced 459ca7aadd with c9c11dfa46 mid-run); cmp confirmed, and prettier --check leaves it unchanged."
+    },
+    {
+      "id": "COR-3310-AC2",
+      "status": "met-on-branch",
+      "evidence": "scripts/workspace-contract.integration.test.ts passes (56) with the file present, and the whole root slow lane (turbo run test:self:slow) exits 0; no allowance was needed."
+    },
+    {
+      "id": "COR-3310-AC3",
+      "status": "met-on-branch",
+      "evidence": "packages/component-tooling/scripts/lib/decisions-ledger.test.ts (12 tests) parses the real file, requires id, decision, kind in owner/design/accepted-debt/reviewed, source and subject, and rejects a duplicate id or a missing field; it fails with the module absent."
+    },
+    {
+      "id": "COR-3311-AC1",
+      "status": "met-on-branch",
+      "evidence": "core's metadata task (generate-decisions.ts) copies the ledger verbatim to .metadata/decisions.json, exported as @lostgradient/cinder/decisions (also in workspace-exports, pack-cinder-release, ensure-cinder-generated outputs and inputs, turbo inputs); component-packages.ts bundles it; decision-knowledge.test.ts asserts the export equals the file."
+    },
+    {
+      "id": "COR-3311-AC2",
+      "status": "met-on-branch",
+      "evidence": "decision-components.json maps each of the 24 decision ids to component ids; decision-knowledge.test.ts fails for an entry with no row, an unknown decision id and an unknown component id (also enforced at build in write-knowledge-assets.ts); get_component page-header returns page-header-phone-title-full-row and page-header-create-primary-plus; the ledger is not edited."
+    },
+    {
+      "id": "COR-3311-AC3",
+      "status": "met-on-branch",
+      "evidence": "operations.test.ts: get_rule_guidance ui-125 returns the fixture decision whose rules include UI-125 beside its claim, and none for UI-002; matching is case-blind."
+    },
+    {
+      "id": "COR-3311-AC4",
+      "status": "met-on-branch",
+      "evidence": "New tool list_decisions (cinder.decisions.list), filterable by kind, returns every decision with its components, so the cross-cutting no-middle-dot and disabled-never-fades entries are reachable; decision-knowledge.test.ts and mcp-endpoint.integration.test.ts (seven tools on both lanes) cover it."
+    },
+    {
+      "id": "COR-3311-AC5",
+      "status": "met-on-branch",
+      "evidence": "decision-knowledge.test.ts asserts each returned decision equals the ledger's own entry minus the project-private meta (id, decision, kind, source, decidedAt, conditions and every other field); the output schema stays open."
+    },
+    {
+      "id": "COR-3312-AC1",
+      "status": "met-on-branch",
+      "evidence": "rule-claims.ts conditions vocabulary (pointer coarse|fine, hover hover|none, theme light|dark, width free text) validated by generated component-meta and rules-meta schemas and the three manifest schema copies; unknown keys rejected; served unchanged by get_component and get_rule_guidance; rule-claims.test.ts red (10 failed) before and green after."
+    },
+    {
+      "id": "COR-3312-AC2",
+      "status": "met-on-branch",
+      "evidence": "handling departs requires decision (a COR issue or a ledger id, checked by claimsWithUnknownDecision) and forbids test; covered in rule-claims.test.ts and manifest-schema.test.ts."
+    },
+    {
+      "id": "COR-3312-AC3",
+      "status": "met-on-branch",
+      "evidence": "Seeded UI-125 default, pointer: coarse, as a package claim on --_cinder-field-text-floor with components/core/src/styles/field-text-floor.slow.test.ts (postcss: 0px unconditionally, 1rem under @media (pointer: coarse), and the text controls read max(var(--_cinder-field-text-floor, 0px), ...); a 0.8rem mutation fails it); UI-052 default, pointer: coarse, on button with button-hit-area.test.ts (44px under any-pointer: coarse). No dashed disabled edge claim (code only on PR 1762)."
+    },
+    {
+      "id": "COR-3312-AC4",
+      "status": "met-on-branch",
+      "evidence": "Verdicts: Button UI-002 narrowed to a several-word label in a narrower container and re-pointed to testing/browser-fixtures/tests/button-label-wrap.playwright.ts (measures at 200% text); FilterBar UI-002 narrowed to the folded Status select, facet selects not claimed, re-pointed to filter-bar-fit.playwright.ts; SideNavigationItem UI-223 kept and narrowed to the vertical item row, the group trigger beside it not claimed (the unit test pins no fixed height). Audit evidence: the Select-clipped-at-2x finding was declined by the lane (cannot be shown without layout) and the 86 > 80 group trigger probe was a duplicate false positive. Recorded in this criteria ledger, since components/ui.decisions.json must stay byte-identical. The Playwright fixtures were not run here: they are in the CI plan."
+    },
+    {
+      "id": "COR-3312-AC5",
+      "status": "met-on-branch",
+      "evidence": "component-knowledge.test.ts on real data: claimsOn UI-125 has a package claim with conditions [pointer: coarse]; operations.test.ts: get_rule_guidance returns conditions for a conditional claim."
+    },
+    {
+      "id": "COR-3313-AC1",
+      "status": "met-on-branch",
+      "evidence": "token-readers.ts builds .metadata/token-readers.json (exported as ./token-readers) following @import and the cinder-_name foundation partials; token-readers.test.ts and component-knowledge.test.ts show find_tokens --cinder-control-background-disabled lists input, textarea, select, multi-select, combobox, tag-input, pin-input, date-range-field, markdown-field, checkbox and radio-group, markdown-field only through the _input-frame partial."
+    },
+    {
+      "id": "COR-3313-AC2",
+      "status": "met-on-branch",
+      "evidence": "token-projection.ts substitutes var() chains with fallbacks and converts rem to px at 16px; token-knowledge.test.ts and component-knowledge.test.ts: --cinder-text-xs resolves to 12px."
+    },
+    {
+      "id": "COR-3313-AC3",
+      "status": "met-on-branch",
+      "evidence": "get_component returns tokensRead; component-knowledge.test.ts checks textarea and markdown-field (the latter through the shared _input-frame partial)."
+    },
+    {
+      "id": "COR-3313-AC4",
+      "status": "met-on-branch",
+      "evidence": "New fields only (resolved, readBy, tokensRead); operations.test.ts one-word and exact-name find_tokens results unchanged and every earlier field kept (toEqual with the original fields spread)."
+    }
+  ]
+}
