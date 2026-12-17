@@ -26,7 +26,7 @@ We started with forty components and shipped nine. The rest were not bad ideas; 
 Every component took its colours and spacing from tokens, so a later theme would not mean a rewrite.
 
 \`\`\`ts
-const button = { variant: 'primary', size: 'md' };
+const button = { size: 'md' };
 \`\`\`
 
 ## What we would do again

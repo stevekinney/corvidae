@@ -286,3 +286,14 @@ describe('ArticleHeader facts and gutter', () => {
     expect(block).toContain('padding-inline: 0');
   });
 });
+
+describe('ArticleHeader title wrapping', () => {
+  // Layout cannot run here, so the stylesheet contract is pinned: only a centred title balances.
+  test('a start-aligned title wraps with pretty, and only the centred one balances', async () => {
+    const css = await Bun.file(new URL('./article-header.css', import.meta.url)).text();
+    expect(css).toMatch(/__title \{[^}]*text-wrap: pretty;/);
+    expect(css).toMatch(
+      /\.cinder-article-header:not\(\[data-cinder-align='start'\]\) \.cinder-article-header__title \{\s*text-wrap: balance;/,
+    );
+  });
+});

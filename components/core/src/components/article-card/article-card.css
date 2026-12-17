@@ -71,7 +71,9 @@
     font-size: var(--cinder-text-xl);
     font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-tight);
-    text-wrap: balance;
+    /* Balanced, a two-line title shrank to about half the body's measure and left a blank band
+       beside it; `pretty` fills the line and only avoids a one-word last line (round four). */
+    text-wrap: pretty;
     overflow-wrap: break-word;
   }
 
@@ -81,6 +83,10 @@
     position: static;
     color: inherit;
     text-decoration: none;
+    /* The card paints the ring, so the link keeps no ring room: its inline padding and matching
+       negative margin made the title's text overrun its box by a few pixels at a narrow width. */
+    padding-inline: 0;
+    margin-inline: 0;
   }
 
   .cinder-article-card .cinder-article-card__title .cinder-article-card__link::before {
