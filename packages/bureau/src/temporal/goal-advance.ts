@@ -84,7 +84,7 @@ function digest(value: unknown): string {
 }
 
 /** The Workflow ID of a goal's attempt: the one an attempt started on its own derives. */
-export function goalAttemptWorkflowId(
+function goalAttemptWorkflowId(
   scope: string,
   principal: string,
   goalRunId: string,
