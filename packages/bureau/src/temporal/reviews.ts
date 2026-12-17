@@ -46,6 +46,22 @@ export interface TemporalReviewRun {
   readonly reference: AgentExecutionReference;
 }
 
+/**
+ * What a decision `bureau.reviews.resolve` routes to the driver carries beside its command: who
+ * decides it, and what the caller named, which a matching review policy asks about as Weft's
+ * `policyForDecision` does (COR-3184).
+ */
+export interface RoutedDecision {
+  /** The caller `bureau.reviews.resolve` names, which the Run records as the decider. */
+  readonly decider: string;
+  /** Whether the caller named the round it read; the command carries the Run's own otherwise. */
+  readonly roundNamed: boolean;
+  /** Whether the caller asked for the decision to be remembered. */
+  readonly remember: boolean;
+  /** Whether the caller's input names `arguments`, even as `undefined`. */
+  readonly argumentsNamed: boolean;
+}
+
 export interface TemporalReviewsDependencies {
   readonly scope: string;
   readonly client: Pick<Client, 'workflow'>;
@@ -55,15 +71,23 @@ export interface TemporalReviewsDependencies {
   readonly run: (runId: string) => Promise<TemporalReviewRun | undefined>;
   /**
    * The driver's own `review`, which checks the owner, the review policy and the outcome, deciding
-   * as `decider`: the caller `bureau.reviews.resolve` names, which the Run records.
+   * as `routed.decider`, the caller `bureau.reviews.resolve` names, which the Run records.
    */
   readonly decide: (
     reference: AgentExecutionReference,
     owner: string,
-    decider: string,
+    routed: RoutedDecision,
     command: ReviewCommand,
   ) => ReturnType<NonNullable<AgentExecutionDriver['review']>>;
+  /**
+   * How long the listing waits for each Run to be described and to answer its Query, in
+   * milliseconds, before it leaves that Run out; 5 seconds when left out.
+   */
+  readonly listTimeoutMilliseconds?: number;
 }
+
+/** How long the listing waits for each Run by default. */
+const LIST_TIMEOUT_MILLISECONDS = 5_000;
 
 /** The session Workflow types, whose Runs hold reviews. */
 const SESSION_TYPES = [sessionWorkflowName, contextSessionWorkflowName, goalAttemptWorkflowName]
@@ -86,6 +110,40 @@ function runIdOf(reviewId: string): string | undefined {
 /** What a decision on a review no longer pending answers, as Weft's `NOT_FOUND`. */
 function notPending(reviewId: string): BureauError {
   return new BureauError(`No pending review with id "${reviewId}"`, 'NOT_FOUND');
+}
+
+/** The decision a closed review records, or `undefined` for one no one decided. */
+function decisionOf(record: SessionReviewRecord): ReviewCommand['decision'] | undefined {
+  switch (record.status) {
+    case 'approved':
+      return 'approve';
+    case 'denied':
+      return 'deny';
+    case 'rejected':
+      return 'reject';
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Refuses a decision on a review someone already decided otherwise, as Weft's
+ * `refuseLostDecisionOfGoneReview` does: another decision, another decider or another reason
+ * loses to the one recorded. `reason` is the reason the Run would record for this decision. A
+ * review that expired or ended with its Run records no decision, so nothing conflicts with it.
+ */
+function refuseLostDecision(
+  record: SessionReviewRecord,
+  input: ResolveReviewInput,
+  reason: string | undefined,
+): void {
+  const decided = decisionOf(record);
+  if (
+    decided !== undefined &&
+    (decided !== input.decision || record.decidedBy !== input.principal || record.reason !== reason)
+  ) {
+    throw new ReviewAlreadyResolvedError(`Review with id "${input.id}" is already resolved`);
+  }
 }
 
 type ReviewOf = PendingReview & ReviewResolutionFields;
@@ -190,7 +248,14 @@ function isQueryNotRegistered(error: unknown): boolean {
 export function createTemporalReviews(
   dependencies: TemporalReviewsDependencies,
 ): AgentExecutionReviews {
-  const { scope, client, ownsRun, run, decide } = dependencies;
+  const {
+    scope,
+    client,
+    ownsRun,
+    run,
+    decide,
+    listTimeoutMilliseconds = LIST_TIMEOUT_MILLISECONDS,
+  } = dependencies;
 
   /** The Run a review ID names, and the review, read from the Run. */
   async function find(
@@ -224,8 +289,10 @@ export function createTemporalReviews(
 
     /**
      * Every pending review of this Bureau's running session Runs: visibility lists the Runs, and
-     * each Run says which reviews it holds. A Run whose Query fails, such as one no Worker serves,
-     * lists none; one visibility does not list yet is left out until it does.
+     * each Run says which reviews it holds. Each Run is described and asked under a client deadline
+     * of its own, `listTimeoutMilliseconds` from when it is asked, since a Query no Worker answers
+     * waits for one: a Run that misses its deadline or whose Query fails lists none, so it never
+     * holds up the rest. A Run visibility does not list yet is left out until it does.
      */
     async list() {
       const listed: string[] = [];
@@ -237,12 +304,17 @@ export function createTemporalReviews(
       const pending = await Promise.all(
         listed.map(async (runId) => {
           try {
-            const found = await run(runId);
-            if (found === undefined) return [];
-            const { agentName, reviews } = await reviewsOf(found);
-            return reviews
-              .map((record) => reviewOf(found, agentName, record))
-              .filter((review) => review.status === 'pending');
+            return await client.workflow.withDeadline(
+              Date.now() + listTimeoutMilliseconds,
+              async () => {
+                const found = await run(runId);
+                if (found === undefined) return [];
+                const { agentName, reviews } = await reviewsOf(found);
+                return reviews
+                  .map((record) => reviewOf(found, agentName, record))
+                  .filter((review) => review.status === 'pending');
+              },
+            );
           } catch {
             return [];
           }
@@ -285,41 +357,54 @@ export function createTemporalReviews(
       if (input.decision === 'reject' && (input.reason ?? '').trim() === '') {
         throw new BureauError('reject requires a reason', 'BAD_REQUEST');
       }
+      // Weft's `assertDecisionFitsInput`: a grant is what approving a tool gives, so `remember`
+      // fits nothing else, and this is refused before the review is found.
+      const refuseRemember = () => {
+        throw new BureauError(
+          'remember applies to approving a tool approval, and to nothing else',
+          'BAD_REQUEST',
+        );
+      };
+      if (input.remember === true && input.decision !== 'approve') refuseRemember();
       const found = await find(input.id);
       if (found === undefined) throw notPending(input.id);
       const { review, record } = found;
+      // The review before a Run's first step starts the Run or ends it, so it takes an approve or
+      // a deny and nothing else: no answer, no reject and no note. It is a human wait, which Weft
+      // never lets remember a grant.
+      const preStart = review.kind === 'human-wait';
+      /** The reason the Run records for this decision, which the review before it takes none of. */
+      const reason = preStart ? undefined : input.reason;
       if (review.status !== 'pending') {
-        // Weft's resolve on a review already decided: the same decision finds none pending,
-        // another loses to the one recorded.
-        const decided =
-          record.status === 'approved'
-            ? 'approve'
-            : record.status === 'denied'
-              ? 'deny'
-              : record.status === 'rejected'
-                ? 'reject'
-                : undefined;
-        if (decided !== undefined && decided !== input.decision) {
-          throw new ReviewAlreadyResolvedError(`Review with id "${input.id}" is already resolved`);
-        }
+        // Weft's resolve on a review already decided: the same decision, by the same decider,
+        // finds none pending, and any other loses to the one recorded.
+        refuseLostDecision(record, input, reason);
         throw notPending(input.id);
       }
-      // The review before a Run's first step starts the Run or ends it, so it takes an approve or
-      // a deny and nothing else: no answer, no reject and no note.
-      const preStart = review.kind === 'human-wait';
+      if (preStart && input.remember === true) refuseRemember();
       if (preStart && (input.payload !== undefined || input.decision === 'reject')) {
         throw new BureauError(
           'The review before a Run’s first step takes an approve or a deny, and no answer',
           'BAD_REQUEST',
         );
       }
+      // A human wait has no rounds, so it is always at round 0, as Weft's
+      // `assertExpectedReviewRound` reads it.
+      if (preStart && input.round !== undefined && input.round !== 0) {
+        throw new ReviewRoundChangedError(
+          `Review "${input.id}" is at round 0, not the round ${input.round} you read; read it again before deciding`,
+        );
+      }
+      // A caller that names no round decides the round the Run holds, unless a review policy
+      // matches, which the driver asks before anything is decided: it refuses a decision that
+      // names no round, as Weft's `policyForDecision` does.
       const revision = input.round === undefined ? record.wait.revision : input.round + 1;
       const command: ReviewCommand = {
         id: randomUUID(),
         reviewId: input.id,
         revision,
         decision: input.decision,
-        ...(input.reason === undefined || preStart ? {} : { reason: input.reason }),
+        ...(reason === undefined ? {} : { reason }),
         ...(input.arguments === undefined
           ? {}
           : { arguments: input.arguments as NonNullable<ReviewCommand['arguments']> }),
@@ -328,9 +413,24 @@ export function createTemporalReviews(
       const outcome = await decide(
         found.run.reference,
         found.run.identity.principal,
-        input.principal,
+        {
+          decider: input.principal,
+          roundNamed: input.round !== undefined,
+          remember: input.remember === true,
+          argumentsNamed: Object.hasOwn(input, 'arguments'),
+        },
         command,
       );
+      /**
+       * Refuses as Weft refuses a decision on a review another decision settled while this one was
+       * on its way, read again from the Run.
+       */
+      const refuseIfLost = async () => {
+        const now = await find(input.id).catch(() => undefined);
+        if (now !== undefined && now.review.status !== 'pending') {
+          refuseLostDecision(now.record, input, reason);
+        }
+      };
       if (outcome.status === 'admitted' || outcome.status === 'replayed') {
         return {
           id: input.id,
@@ -351,10 +451,14 @@ export function createTemporalReviews(
         if (message.includes(' is at round ')) throw new ReviewRoundChangedError(message);
         throw new BureauError(message, 'CONFLICT');
       }
-      if (outcome.status === 'closed' || outcome.status === 'review-mismatch') {
+      if (
+        outcome.status === 'closed' ||
+        outcome.status === 'review-mismatch' ||
+        outcome.status === 'not-found'
+      ) {
+        await refuseIfLost();
         throw notPending(input.id);
       }
-      if (outcome.status === 'not-found') throw notPending(input.id);
       if (outcome.status === 'unsupported' || outcome.status === 'unverified') {
         throw new BureauError('The Run does not take this decision', 'UNSUPPORTED_CAPABILITY');
       }

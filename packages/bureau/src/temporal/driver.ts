@@ -35,7 +35,7 @@ import {
   temporalContextPattern,
 } from './contexts';
 import { createTemporalGoals } from './goals';
-import { createTemporalReviews, type TemporalReviewRun } from './reviews';
+import { createTemporalReviews, type RoutedDecision, type TemporalReviewRun } from './reviews';
 import type {
   AgentExecutionDriver,
   AgentExecutionGoalAttempt,
@@ -113,6 +113,13 @@ export interface TemporalBureauExecutionOptions {
    * call's arguments, as on Weft.
    */
   readonly reviewPolicy?: ReviewPolicy;
+  /**
+   * How long `bureau.reviews` waits for each Run it lists to be described and to answer the Query
+   * that reads its reviews, in milliseconds, as a client deadline on those calls (COR-3184). A Run
+   * that does not answer in time, such as one no Worker serves, is left out of that listing.
+   * Left out, 5 seconds.
+   */
+  readonly reviewListTimeoutMilliseconds?: number;
 }
 
 const missing = { status: 'not-found' } as const;
@@ -293,9 +300,11 @@ function heldCallReview(
  * Refuses a decision a review policy that matches the held call's review refuses, as Weft's
  * `policyForDecision` and `assertPolicyAllows` refuse it, before anything is sent to the Run: one
  * that names no reviewer or edits the call's arguments with Weft's `BAD_REQUEST`, and one whose
- * reviewer the policy's `mayDecide` refuses with Weft's `NOT_FOUND`. The review is read from the
- * Run, never from the caller, and the policy is asked whenever the Run holds the call, as Weft asks
- * it of every decision on a pending review.
+ * reviewer the policy's `mayDecide` refuses with Weft's `NOT_FOUND`. A decision `bureau.reviews`
+ * routed here (`routed`) is refused the same way when its caller named no round, asked for it to
+ * be remembered, or named `arguments` at all, as Weft's `policyForDecision` reads its input. The
+ * review is read from the Run, never from the caller, and the policy is asked whenever the Run
+ * holds the call, as Weft asks it of every decision on a pending review.
  */
 async function refuseUnderPolicy(
   policy: ReviewPolicy | undefined,
@@ -303,6 +312,7 @@ async function refuseUnderPolicy(
   handle: WorkflowHandle,
   command: ReviewCommand,
   reviewer: ReviewCommand['reviewer'],
+  routed: RoutedDecision | undefined,
 ): Promise<void> {
   if (policy === undefined) return;
   const held = await handle.query<HeldApprovalQuery | undefined, [string]>(
@@ -312,7 +322,13 @@ async function refuseUnderPolicy(
   if (held === undefined) return;
   const review = heldCallReview(reference, held);
   if (!policy.matches(review)) return;
-  if (reviewer === undefined || Object.hasOwn(command, 'arguments')) {
+  if (
+    reviewer === undefined ||
+    Object.hasOwn(command, 'arguments') ||
+    routed?.roundNamed === false ||
+    routed?.remember === true ||
+    routed?.argumentsNamed === true
+  ) {
     toBadRequest(
       'Review decision requires reviewer authority, the displayed round, and unchanged arguments',
     );
@@ -367,8 +383,15 @@ export function createTemporalBureauExecution({
   requestAuthorityValidator,
   resolveFreshAttemptSource,
   reviewPolicy,
+  reviewListTimeoutMilliseconds,
 }: TemporalBureauExecutionOptions): (scope: string) => AgentExecutionDriver {
   if (taskQueue.trim().length === 0) toBadRequest('A Temporal task queue is required');
+  if (
+    reviewListTimeoutMilliseconds !== undefined &&
+    !(Number.isFinite(reviewListTimeoutMilliseconds) && reviewListTimeoutMilliseconds > 0)
+  ) {
+    toBadRequest('A review list timeout must be a positive number of milliseconds');
+  }
   return (scope) => {
     const workflows = client.workflow;
     const contexts = createTemporalContexts({ scope, client, taskQueue });
@@ -450,16 +473,17 @@ export function createTemporalBureauExecution({
     }
 
     /**
+     * What `bureau.reviews` routed with each decision it sends here, by the command (COR-3184):
+     * who decides it, the caller the management operations checked, who may hold the cross-owner
+     * scope, and what that caller named, which a matching review policy asks about. Only this
+     * driver's own reviews member sets it, so no caller of `review` can name a decider.
+     */
+    const routedDecisions = new WeakMap<ReviewCommand, RoutedDecision>();
+
+    /**
      * The Run of a run ID this driver issued, in this Bureau, with its owner and reference, read
      * from its memo (COR-3184); `undefined` for any other ID.
      */
-    /**
-     * Who decides a decision `bureau.reviews` routes here, by the command it sends (COR-3184): the
-     * caller the management operations checked, who may hold the cross-owner scope. Only this
-     * driver's own reviews member sets it, so no caller of `review` can name a decider.
-     */
-    const deciders = new WeakMap<ReviewCommand, string>();
-
     async function runOf(runId: string): Promise<TemporalReviewRun | undefined> {
       const execution = executionPattern.exec(runId);
       const workflowId = execution?.[1];
@@ -864,12 +888,15 @@ export function createTemporalBureauExecution({
         client,
         ownsRun: (runId) => typeof runId === 'string' && executionPattern.test(runId),
         run: runOf,
-        decide: (reference, owner, decider, command) => {
+        decide: (reference, owner, routed, command) => {
           const { review } = driver;
           if (review === undefined) return Promise.resolve(unsupported);
-          deciders.set(command, decider);
+          routedDecisions.set(command, routed);
           return review(reference, owner, command);
         },
+        ...(reviewListTimeoutMilliseconds === undefined
+          ? {}
+          : { listTimeoutMilliseconds: reviewListTimeoutMilliseconds }),
       }),
       contexts: {
         owns: (contextId) =>
@@ -1057,7 +1084,8 @@ export function createTemporalBureauExecution({
         // Read once, before anything is awaited: the reviewer a trusted ingress verified, and who
         // decides, which is the owner unless `bureau.reviews` decided as another caller.
         const { reviewer } = request;
-        const decider = deciders.get(request) ?? principal;
+        const routed = routedDecisions.get(request);
+        const decider = routed?.decider ?? principal;
         const execution = await owned(reference, principal);
         if (execution === undefined) return missing;
         const { handle, description } = execution;
@@ -1092,7 +1120,7 @@ export function createTemporalBureauExecution({
           const pastExpiry = expiresAt !== undefined && expiresAt <= Date.now();
           // Weft's list leaves an expired review out before its policy is asked.
           if (held !== undefined && !pastExpiry) {
-            await refuseUnderPolicy(reviewPolicy, reference, handle, command, reviewer);
+            await refuseUnderPolicy(reviewPolicy, reference, handle, command, reviewer, routed);
           }
           settles = held !== undefined;
           const update = held === undefined ? sessionReviewUpdate : sessionApprovalUpdate;

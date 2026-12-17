@@ -18,6 +18,7 @@ import {
   type AgentExecutionReference,
   type Bureau,
   type PendingReview,
+  type ReviewPolicy,
 } from '@lostgradient/bureau';
 import { createTemporalBureauExecution } from '@lostgradient/bureau/temporal';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -25,11 +26,21 @@ import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 
 import {
+  sessionApprovalUpdate,
+  sessionReviewReceiptQuery,
+  sessionReviewsQuery,
+  type ReviewCommand,
+  type ReviewReceiptQuery,
+  type SessionReviews,
+} from './contract';
+import {
   APPROVAL_AGENTS,
   approvalActivities,
   approvalDefinition,
   approvalStore,
   countOf,
+  POLICY_REVIEWER,
+  reviewedTransferPolicy,
   savedResultFile,
 } from './session-approval-fixtures.test-support';
 import { APPROVAL_VERIFIED } from './session-approval-protocol.test-support';
@@ -63,11 +74,22 @@ const KEYS: Record<string, { readonly subject: string; readonly scopes: string[]
   'resolver-key': { subject: 'resolver', scopes: ['bureau.reviews:resolve'] },
 };
 
-function bureauOn(taskQueue: string, reviewBeforeStart = false): Promise<Bureau> {
+interface BureauSetup {
+  /** Whether each Run holds the review before its first step. */
+  readonly reviewBeforeStart?: boolean;
+  /** The review policy the Bureau and its driver answer to. */
+  readonly reviewPolicy?: ReviewPolicy;
+  /** How long the review listing waits for each Run to answer. */
+  readonly reviewListTimeoutMilliseconds?: number;
+}
+
+function bureauOn(taskQueue: string, setup: BureauSetup = {}): Promise<Bureau> {
+  const { reviewBeforeStart = false, reviewPolicy, reviewListTimeoutMilliseconds } = setup;
   return createBureau({
     id: scope,
     // The management handler serves the asset operations too, so it needs an asset service.
     assets: { storage: createMemoryAssetStorage() },
+    ...(reviewPolicy === undefined ? {} : { reviewPolicy }),
     execution: createTemporalBureauExecution({
       client: environment.client,
       taskQueue,
@@ -75,6 +97,8 @@ function bureauOn(taskQueue: string, reviewBeforeStart = false): Promise<Bureau>
         (APPROVAL_AGENTS as readonly string[]).includes(name)
           ? { ...approvalDefinition, ...(reviewBeforeStart ? { reviewBeforeStart: true } : {}) }
           : undefined,
+      ...(reviewPolicy === undefined ? {} : { reviewPolicy }),
+      ...(reviewListTimeoutMilliseconds === undefined ? {} : { reviewListTimeoutMilliseconds }),
     }),
   });
 }
@@ -103,6 +127,19 @@ function handle(reference: AgentExecutionReference) {
 }
 
 const count = (event: string) => countOf(journalPath, event);
+
+/** The ID of the decision a Run took on a held call, as its history records the Update. */
+async function acceptedDecisionId(reference: AgentExecutionReference): Promise<string> {
+  const history = await handle(reference).fetchHistory();
+  for (const event of history.events ?? []) {
+    const request = event.workflowExecutionUpdateAcceptedEventAttributes?.acceptedRequest;
+    if (request?.input?.name !== sessionApprovalUpdate) continue;
+    const [payload] = request.input.args?.payloads ?? [];
+    if (payload?.data === null || payload?.data === undefined) continue;
+    return (JSON.parse(new TextDecoder().decode(payload.data)) as ReviewCommand).id;
+  }
+  throw new Error(`No decision reached ${reference.run.id}.`);
+}
 /** The Runs whose closed histories the scenario replays at its end. */
 const replays: AgentExecutionReference[] = [];
 
@@ -116,21 +153,40 @@ interface Answer {
 
 /** The code a rejected promise's `BureauError` carries, and its class's name. */
 async function refusal(promise: Promise<unknown>): Promise<{ name: string; code: string }> {
+  const { name, code } = await refusalWithMessage(promise);
+  return { name, code };
+}
+
+/** The code, class name and message a rejected promise's `BureauError` carries. */
+async function refusalWithMessage(
+  promise: Promise<unknown>,
+): Promise<{ name: string; code: string; message: string }> {
   try {
     await promise;
   } catch (error) {
     return {
       name: error instanceof Error ? error.name : typeof error,
       code: String((error as { code?: unknown }).code),
+      message: error instanceof Error ? error.message : String(error),
     };
   }
   throw new Error('The call was not refused.');
 }
 
+/** Weft's `policyForDecision` refusal of a decision a matching review policy protects. */
+const POLICY_REFUSAL = {
+  name: 'BureauError',
+  code: 'BAD_REQUEST',
+  message:
+    'Review decision requires reviewer authority, the displayed round, and unchanged arguments',
+};
+
 try {
   const bureau = await bureauOn('corvidae-reviews');
-  const reviewed = await bureauOn('corvidae-reviews', true);
+  const reviewed = await bureauOn('corvidae-reviews', { reviewBeforeStart: true });
   const lapsing = await bureauOn('corvidae-reviews-lapsing');
+  const protectedPolicy = reviewedTransferPolicy(journalPath, approvals);
+  const policed = await bureauOn('corvidae-reviews', { reviewPolicy: protectedPolicy });
   const handler = createBureauHandler(bureau, {
     authentication: {
       auditSink: () => undefined,
@@ -289,6 +345,128 @@ try {
         assert(forReader.includes(approvalId) && forReader.includes(preStartId), String(forReader));
       });
 
+      // AC3 (correction 1, item 4): the review before the first step is a human wait, always at
+      // round 0, as Weft's `assertExpectedReviewRound` reads one: another round is refused with
+      // Weft's `ReviewRoundChangedError`, and the review stays pending.
+      await check(
+        DECIDES,
+        'refuses another round on the review before the first step',
+        async () => {
+          assert.deepEqual(
+            await refusalWithMessage(
+              bureau.reviews.resolve({
+                id: preStartId,
+                decision: 'approve',
+                round: 1,
+                principal: ALICE,
+              }),
+            ),
+            {
+              name: 'ReviewRoundChangedError',
+              code: 'CONFLICT',
+              message: `Review "${preStartId}" is at round 0, not the round 1 you read; read it again before deciding`,
+            },
+          );
+          assert.equal((await bureau.reviews.get(preStartId))?.status, 'pending');
+        },
+      );
+
+      // AC3 (correction 1, item 4): `remember` fits only the approve of a tool approval, as Weft's
+      // `assertDecisionFitsInput` refuses it before anything is decided: on a deny, and on the
+      // review before the first step, which is a human wait. Each review stays pending.
+      const REMEMBER_REFUSAL = {
+        name: 'BureauError',
+        code: 'BAD_REQUEST',
+        message: 'remember applies to approving a tool approval, and to nothing else',
+      };
+      await check(DECIDES, 'refuses remember on a deny', async () => {
+        const remembered = await start(bureau, 'approval', 'remembered-deny');
+        const rememberedId = await heldReview(bureau, remembered);
+        assert.deepEqual(
+          await refusalWithMessage(
+            bureau.reviews.resolve({
+              id: rememberedId,
+              decision: 'deny',
+              round: 0,
+              remember: true,
+              principal: ALICE,
+            }),
+          ),
+          REMEMBER_REFUSAL,
+        );
+        assert.equal((await bureau.reviews.get(rememberedId))?.status, 'pending');
+        // Settle it, so its history closes for the replay below.
+        await bureau.reviews.resolve({ id: rememberedId, decision: 'deny', principal: ALICE });
+        await handle(remembered).result();
+        assert.equal(count('effect:transfer:remembered-deny'), 0);
+      });
+      await check(DECIDES, 'refuses remember on the review before the first step', async () => {
+        const rememberedStart = await start(reviewed, 'approval', 'remembered-start');
+        const rememberedStartId = await heldReview(reviewed, rememberedStart);
+        assert.deepEqual(
+          await refusalWithMessage(
+            bureau.reviews.resolve({
+              id: rememberedStartId,
+              decision: 'approve',
+              remember: true,
+              principal: ALICE,
+            }),
+          ),
+          REMEMBER_REFUSAL,
+        );
+        assert.equal((await bureau.reviews.get(rememberedStartId))?.status, 'pending');
+        await bureau.reviews.resolve({ id: rememberedStartId, decision: 'deny', principal: ALICE });
+        await handle(rememberedStart).result();
+        assert.equal(count('generate:remembered-start:0'), 0);
+      });
+
+      // AC3 (correction 1, item 1): under the reviewed-tools policy, which protects the held
+      // call, a decision through `bureau.reviews` must name the round it read and may not ask to
+      // be remembered, as Weft's `policyForDecision` requires; either is refused with its
+      // BAD_REQUEST before anything is decided, and the call stays held.
+      const protectedReviewer = principalFromApiKey({ subject: POLICY_REVIEWER, scopes: [] });
+      for (const [name, id, refused] of [
+        ['refuses a protected decision that names no round', 'protected-roundless', {}],
+        [
+          'refuses a protected decision asked to be remembered',
+          'protected-remembered',
+          { round: 0, remember: true },
+        ],
+      ] as const) {
+        await check(DECIDES, name, async () => {
+          // The reviewed-tools policy protects the `transfer` calls of this agent alone.
+          const protectedRun = await start(policed, 'reviewed:approval', id);
+          const protectedId = await heldReview(policed, protectedRun);
+          const shown = await policed.reviews.get(protectedId);
+          assert(shown !== undefined && protectedPolicy.matches(shown), protectedId);
+          assert.deepEqual(
+            await refusalWithMessage(
+              policed.reviews.resolve({
+                id: protectedId,
+                decision: 'approve',
+                principal: ALICE,
+                reviewer: protectedReviewer,
+                ...refused,
+              }),
+            ),
+            POLICY_REFUSAL,
+          );
+          assert.equal((await policed.reviews.get(protectedId))?.status, 'pending');
+          assert.equal(count(`effect:transfer:${id}`), 0);
+          // With the round it read, and no `remember`, the reviewer decides it.
+          const approved = await policed.reviews.resolve({
+            id: protectedId,
+            decision: 'approve',
+            round: 0,
+            principal: ALICE,
+            reviewer: protectedReviewer,
+          });
+          assert.equal(approved.decision, 'approve');
+          await handle(protectedRun).result();
+          assert.equal(count(`effect:transfer:${id}`), 1);
+        });
+      }
+
       // AC3: a decision through `bureau.reviews` is the driver's decision: Weft's rules refuse a
       // reject without a reason and a stale round, an approve runs the call once as one through
       // the driver does, and a decision on a decided review answers as Weft's does.
@@ -409,6 +587,114 @@ try {
         assert.equal(onWire.result?.['status'], 'approved', JSON.stringify(onWire));
       });
 
+      // AC3 (correction 1, item 4): as Weft's `refuseLostDecisionOfGoneReview`, the same decision
+      // on a decided review loses to the recorded one when another principal decides it or it
+      // names another reason.
+      for (const [name, lost] of [
+        [
+          'refuses the decision of another decider on a decided review',
+          { principal: 'api-key:resolver' },
+        ],
+        [
+          'refuses the decision with another reason on a decided review',
+          { principal: ALICE, reason: 'Looks right.' },
+        ],
+      ] as const) {
+        await check(DECIDES, name, async () => {
+          assert.equal((await bureau.reviews.get(approvalId))?.status, 'approved');
+          assert.deepEqual(
+            await refusal(bureau.reviews.resolve({ id: approvalId, decision: 'approve', ...lost })),
+            { name: 'ReviewAlreadyResolvedError', code: 'CONFLICT' },
+          );
+        });
+      }
+
+      // AC3 (correction 1, item 8): approve, deny and reject through `bureau.reviews` have the
+      // same effect, row and receipt as the same decision through the driver: the Run records the
+      // same receipt for each, and the same closed review.
+      await check(DECIDES, 'decides as the driver does for approve, deny and reject', async () => {
+        for (const decided of ['approve', 'deny', 'reject'] as const) {
+          const reason = decided === 'reject' ? { reason: 'Not this one.' } : {};
+          const routedRun = await start(bureau, 'approval', `routed-${decided}`);
+          const routedId = await heldReview(bureau, routedRun);
+          const drivenRun = await start(bureau, 'approval', `driven-${decided}`);
+          const drivenId = await heldReview(bureau, drivenRun);
+          const routed = await call('alice-key', 'bureau.reviews.resolve', {
+            id: routedId,
+            decision: decided,
+            round: 0,
+            ...reason,
+          });
+          assert.equal(routed.result?.['receipt'], 'applied', JSON.stringify(routed));
+          assert(bureau.execution.review);
+          const drivenDecision = `driven-${decided}/decision`;
+          assert.deepEqual(
+            await bureau.execution.review(drivenRun, ALICE, {
+              id: drivenDecision,
+              reviewId: drivenId,
+              revision: 1,
+              decision: decided,
+              ...reason,
+            }),
+            { status: 'admitted', decision: decided },
+          );
+          await Promise.all([handle(routedRun).result(), handle(drivenRun).result()]);
+          // The effect: the call ran once on an approve, and never on a deny or a reject.
+          assert.equal(count(`effect:transfer:routed-${decided}`), decided === 'approve' ? 1 : 0);
+          assert.equal(
+            count(`effect:transfer:routed-${decided}`),
+            count(`effect:transfer:driven-${decided}`),
+          );
+          // The row each decision wrote in place of the waiting one.
+          const rowsOf = async (reference: AgentExecutionReference, id: string) => {
+            const reading = await bureau.execution.result(reference, ALICE);
+            assert(reading.status === 'completed', JSON.stringify(reading));
+            return reading.result.conversation
+              .getMessages()
+              .filter((message) => message.role === 'tool-result')
+              .map((message) => ({
+                outcome: message.toolResult?.outcome,
+                content: String(message.content).replaceAll(id, '<id>'),
+              }));
+          };
+          assert.deepEqual(
+            await rowsOf(routedRun, `routed-${decided}`),
+            await rowsOf(drivenRun, `driven-${decided}`),
+          );
+          // The receipt each Run recorded for its decision, under the decision's own ID.
+          const routedDecision = await acceptedDecisionId(routedRun);
+          const receiptOf = async (reference: AgentExecutionReference, decisionId: string) => {
+            const recorded = await handle(reference).query<ReviewReceiptQuery, [string]>(
+              sessionReviewReceiptQuery,
+              decisionId,
+            );
+            assert(recorded !== undefined, decisionId);
+            const { id: _id, reviewId: _reviewId, ...receipt } = recorded;
+            return receipt;
+          };
+          assert.deepEqual(
+            await receiptOf(routedRun, routedDecision),
+            await receiptOf(drivenRun, drivenDecision),
+          );
+          // The review each Run closed, as `bureau.reviews.get` reads it.
+          const closedOf = async (reference: AgentExecutionReference, reviewId: string) => {
+            const { reviews } = await handle(reference).query<SessionReviews>(sessionReviewsQuery);
+            const found = reviews.find((record) => record.wait.reviewId === reviewId);
+            assert(found !== undefined, reviewId);
+            return {
+              status: found.status,
+              decidedBy: found.decidedBy,
+              reason: found.reason,
+              round: found.wait.revision - 1,
+            };
+          };
+          assert.deepEqual(
+            await closedOf(routedRun, routedId),
+            await closedOf(drivenRun, drivenId),
+          );
+        }
+      });
+
       // AC5: an approval that lapses leaves the list, and `get` reads it as expired, decided by
       // the expiry, before and after its Run ends.
       await check(CLOSED, 'leaves an expired review out of the list', async () => {
@@ -431,6 +717,18 @@ try {
         const after = await bureau.reviews.get(lapsedId);
         assert.equal(after?.status, 'expired');
         assert.equal(after?.resolvedBy, 'system:expiry');
+        // An expired review records no decision, so no decision on it conflicts, as on Weft.
+        assert.deepEqual(
+          await refusal(
+            bureau.reviews.resolve({
+              id: lapsedId,
+              decision: 'deny',
+              reason: 'Too late.',
+              principal: 'api-key:resolver',
+            }),
+          ),
+          { name: 'BureauError', code: 'NOT_FOUND' },
+        );
         assert.equal(count('effect:transfer:lapsed'), 0);
       });
 
@@ -464,6 +762,71 @@ try {
           await handle(kept).result();
         } finally {
           await restarted.dispose();
+        }
+      });
+
+      // AC1 (correction 1, item 7): a Run whose Worker is gone answers no Query, and a listing
+      // given a deadline waits for it only until then: it leaves that Run out and still lists
+      // every other Run's reviews.
+      await check(LISTS, 'lists past a Run whose Worker is gone', async () => {
+        const served = await start(bureau, 'approval', 'served');
+        const servedId = await heldReview(bureau, served);
+        const goneBureau = await bureauOn('corvidae-reviews-gone');
+        const impatient = await bureauOn('corvidae-reviews', {
+          reviewListTimeoutMilliseconds: 1_000,
+        });
+        let gone: AgentExecutionReference | undefined;
+        try {
+          const goneWorker = await Worker.create({
+            connection,
+            taskQueue: 'corvidae-reviews-gone',
+            workflowsPath,
+            activities: approvalActivities({ journalPath, approvals, savedResults }),
+          });
+          let goneId: string | undefined;
+          // The Run holds its call while its Worker runs, and its Worker then stops.
+          await goneWorker.runUntil(async () => {
+            const started = await goneBureau.execution.start({
+              principal: ALICE,
+              agentName: 'approval',
+              commandId: 'gone',
+              input: 'gone',
+            });
+            assert.equal(started.status, 'admitted');
+            gone = started.reference;
+            goneId = await heldReview(goneBureau, started.reference);
+          });
+          assert(gone !== undefined && goneId !== undefined);
+          const goneWorkflowId = handle(gone).workflowId;
+          await waitUntil(
+            async () => {
+              for await (const _info of environment.client.workflow.list({
+                query: `WorkflowId = '${goneWorkflowId}' AND ExecutionStatus = 'Running'`,
+              })) {
+                return true;
+              }
+              return false;
+            },
+            { message: 'visibility to list the Run whose Worker is gone' },
+          );
+          let listedIds: string[] = [];
+          await waitUntil(
+            async () => {
+              const pending = await impatient.reviews.listPending();
+              listedIds = pending.map((review) => review.id);
+              return listedIds.includes(servedId);
+            },
+            { message: 'the served Run’s review to be listed past the one whose Worker is gone' },
+          );
+          assert(!listedIds.includes(goneId), String(listedIds));
+          // Settle the served Run, so its history closes for the replay below.
+          await bureau.reviews.resolve({ id: servedId, decision: 'deny', principal: ALICE });
+          await handle(served).result();
+        } finally {
+          if (gone !== undefined) {
+            await handle(gone).terminate('The scenario ends the Run whose Worker is gone.');
+          }
+          await Promise.all([goneBureau.dispose(), impatient.dispose()]);
         }
       });
     }),
