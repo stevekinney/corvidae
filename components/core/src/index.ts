@@ -1227,6 +1227,7 @@ export type {
   TableProps,
   TableSectionContext,
   TableSort,
+  TableVerticalAlign,
 } from './components/table/index.ts';
 
 export { default as TableBody } from './components/table-body/index.ts';

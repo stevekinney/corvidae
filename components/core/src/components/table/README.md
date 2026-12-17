@@ -165,6 +165,30 @@ By default the columns of a `fit` table share its width equally, so a one-word s
 
 The leaves are also named exports of `@lostgradient/cinder`.
 
+### Top-aligned rows
+
+Body cells are centred in their row. When a row's cells differ in height (a name over its provider, a figure with a note under it, a list of versions), centred cells put each first line at a different height. Set `verticalAlign="top"` on the Table to put every body cell's first line at the top of its row, so a reader follows one line across it. A `TableCell` takes `verticalAlign` too, to set one cell apart from its table. Header cells are not affected.
+
+```svelte
+<Table caption="Models" verticalAlign="top">
+  <Table.Header>
+    <Table.Row>
+      <Table.HeaderCell label="Model">Model</Table.HeaderCell>
+      <Table.HeaderCell label="Failed calls" align="right">Failed calls</Table.HeaderCell>
+    </Table.Row>
+  </Table.Header>
+  <Table.Body>
+    <Table.Row>
+      <Table.Cell>
+        claude-sonnet-5-5
+        {#snippet detail()}<div>Anthropic</div>{/snippet}
+      </Table.Cell>
+      <Table.Cell align="right">1,204</Table.Cell>
+    </Table.Row>
+  </Table.Body>
+</Table>
+```
+
 ## Responsive columns
 
 Set `hideBelow` on a `Table.HeaderCell` to hide the header and its body cells when the table container is narrower than 40rem (`sm`), 56rem (`md`) or 72rem (`lg`). The query measures the scroll box, so opening a drawer can hide columns even on a wide viewport. With scrolling disabled, the query measures the table's outer wrapper.
@@ -193,6 +217,7 @@ Set `labelStackedTitle` on a `fit` Table to show the column's label above each s
 | `sortable` | `boolean` | no | `false` | Set on a `fit` table with a sortable header cell. A stacked `fit` table sorts from one control above its rows, and the server renders that control's row before the header cells it lists, so this prop is how the server knows to keep its place: the first paint already has the row, and hydration fills in its options without moving the rows (COR-2771). DataTable sets it from its columns. A sortable header cell in a `fit` table without it warns in development. |
 | `stackBelow` | `string` \| `false` | no | `"640px"` | Width of the table's own container below which a table whose cells hold controls, or a `fit` table, stacks. With controls, each body row becomes a card: the name and its muted detail on the first line, the controls full width at 44px beneath. A `fit` table stacks into flat rows (see `fit`). A table that is neither `fit` nor holds a `controls` cell never stacks; it scrolls. The width is the table's own container's (`.cinder-table-container`, around the scroll box), not the window's, so a table in a narrow column stacks in a wide window. CSS chooses the form, by a size container query, so the server's HTML is already the stacked form on a phone: each body cell carries its column's label (`Table.HeaderCell`'s `label`), and a `fit` table's card marks and table roles are in that HTML too. A simple CSS length such as `'640px'`; the default lengths and `'640px'` are in Cinder's stylesheet, and any other length brings the same rules in a small `<style>` beside the table, keyed to that length, so a page's content security policy must allow inline styles for it. `false` keeps the table layout at every width. A `fit` table that stacks as flat rows (no cell holds a control that fills it) stacks only below `'26rem'` (416px) by default, because flat rows read well in a narrow column; the control layout keeps 640px. |
 | `stickyHeader` | `boolean` | no | `false` | When true, the header sticks to the top of the scrolling container. |
+| `verticalAlign` | `"top"` \| `"middle"` | no | `"middle"` | Where every body cell's content sits in its row. `middle` centres each cell. `top` puts each cell's first line at the top of the row, so a row whose cells differ in height (a name over its provider, a figure with a note under it) keeps one line a reader can follow across it. A `TableCell`'s own `verticalAlign` overrides it for that cell. Header cells are not affected. |
 | `children` | `(opaque)` | yes | — | TableHeader, TableBody, etc. Not expressible in JSON Schema; see the component types for the signature. |
 | `scrollContainerProps` | `(opaque)` | no | — | Attributes forwarded to the generated `.cinder-table-scroll` wrapper when `scrollable` is true. The wrapper is focusable by default so keyboard users can scroll read-only wide tables. When the table has a caption, or when `aria-label` or `aria-labelledby` is provided here, the wrapper becomes a named `region`; pass `role` or `tabindex` here to override those defaults. Not expressible in JSON Schema; see the component types for the signature. |
 | `sort` | `(opaque)` | no | — | Bound sort state. When the user activates a sortable header, this prop is updated to reflect the new column / direction. Pass `undefined` initially when no column is sorted; the component will never write back `undefined` itself (sort always toggles to a column). Not expressible in JSON Schema; see the component types for the signature. |

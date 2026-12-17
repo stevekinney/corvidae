@@ -7,6 +7,7 @@
     TableProps,
     TableSectionContext,
     TableSort,
+    TableVerticalAlign,
   } from './table.types.ts';
 </script>
 
@@ -44,6 +45,7 @@
     caption,
     stickyHeader = false,
     density = 'comfortable',
+    verticalAlign = 'middle',
     selectable = false,
     scrollable = true,
     frameless: framelessProp = false,
@@ -445,6 +447,7 @@
     class={classNames('cinder-table', className)}
     data-cinder-sticky-header={stickyHeader || undefined}
     data-cinder-density={density}
+    data-cinder-vertical-align={verticalAlign === 'top' ? 'top' : undefined}
     data-cinder-selectable={selectable || undefined}
     data-cinder-stacked={stacked || undefined}
     data-cinder-stack-card={stackCard || undefined}

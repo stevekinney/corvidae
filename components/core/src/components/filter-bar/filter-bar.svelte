@@ -290,10 +290,13 @@
     return appliedFilterFor(key)?.value ?? '';
   }
 
-  /** A select facet as a list of options that begins with the row that clears it. */
+  /**
+   * A select facet as a list of options that begins with the row that clears it. Each option keeps
+   * its `code`, which Select draws in the monospace face in the list and on the control.
+   */
   function selectOptions(
     facet: SelectFacet,
-  ): { value: string; label: string; disabled?: boolean }[] {
+  ): { value: string; label: string; disabled?: boolean; code?: boolean }[] {
     return [{ value: toControlValue(''), label: facet.placeholder ?? 'All' }, ...facet.options];
   }
 
@@ -593,10 +596,15 @@
 {/snippet}
 
 {#snippet selectControl(facet: SelectFacet)}
+  <!-- A facet holding a value other than its clearing row reads as set, the way a tinted chip does:
+       its value in the accent, and the control marked applied. -->
+  {@const applied = resolveFacetValue(facet.key) !== ''}
   <Select
     id={triggerId(facet.key)}
     class="cinder-filter-bar__select"
     presentation="listbox"
+    tone={applied ? 'accent' : 'default'}
+    data-cinder-applied={applied ? '' : undefined}
     data-cinder-compact-touch=""
     label={facet.label}
     labelVisible={false}

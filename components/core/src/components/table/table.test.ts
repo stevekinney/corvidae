@@ -781,6 +781,60 @@ describe('Table density', () => {
   });
 });
 
+describe('Table verticalAlign (cinder#1633)', () => {
+  test('is middle by default and writes nothing, so a default table renders as before', () => {
+    const { container } = render(Wrapper, { columns, rows });
+    expect(container.querySelector('table')?.hasAttribute('data-cinder-vertical-align')).toBe(
+      false,
+    );
+    expect(container.querySelector('tbody td')?.hasAttribute('data-cinder-vertical-align')).toBe(
+      false,
+    );
+  });
+
+  test('verticalAlign="top" marks the table, and a cell can set its own value', () => {
+    const top = render(Wrapper, { columns, rows, verticalAlign: 'top' });
+    expect(top.container.querySelector('table')?.getAttribute('data-cinder-vertical-align')).toBe(
+      'top',
+    );
+    cleanup();
+    const override = render(Wrapper, {
+      columns,
+      rows,
+      verticalAlign: 'top',
+      cellProps: { verticalAlign: 'middle' },
+    });
+    expect(
+      override.container.querySelector('tbody td')?.getAttribute('data-cinder-vertical-align'),
+    ).toBe('middle');
+  });
+
+  test('a top table aligns its body cells to the top, after the selection and fit-control cells centre theirs, and a cell overrides it', () => {
+    const rules: { selector: string; value: string }[] = [];
+    parse(tableCss).walkRules((rule) => {
+      rule.walkDecls('vertical-align', (declaration) => {
+        for (const selector of rule.selectors) rules.push({ selector, value: declaration.value });
+      });
+    });
+    const at = (selector: string) => rules.findIndex((rule) => rule.selector === selector);
+    const tableTop = at(".cinder-table[data-cinder-vertical-align='top'] .cinder-table__cell");
+    const cellTop = at(".cinder-table .cinder-table__cell[data-cinder-vertical-align='top']");
+    const cellMiddle = at(".cinder-table .cinder-table__cell[data-cinder-vertical-align='middle']");
+    expect(rules[tableTop]?.value).toBe('top');
+    expect(rules[cellTop]?.value).toBe('top');
+    expect(rules[cellMiddle]?.value).toBe('middle');
+    // Equal specificity (0,3,0): source order decides, so a cell's `middle` beats the table's `top`.
+    expect(cellMiddle).toBeGreaterThan(tableTop);
+    for (const selector of [
+      '.cinder-table[data-cinder-selectable] .cinder-table__cell--selection',
+      ".cinder-table__cell[data-cinder-controls='fit']",
+    ]) {
+      expect(at(selector)).toBeGreaterThanOrEqual(0);
+      expect(at(selector)).toBeLessThan(tableTop);
+    }
+  });
+});
+
 describe('Table selection — structure', () => {
   test('selectable=true adds data-cinder-selectable to the table element', () => {
     const { container } = render(Wrapper, { columns, rows, selectable: true });
