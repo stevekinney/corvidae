@@ -27,16 +27,23 @@
     list-style: none;
     /* Room inside the list's clip for hit areas and focus rings, given back by a
        matching negative margin so the trail's layout does not move. */
-    padding: var(--_cinder-breadcrumbs-list-padding) var(--_cinder-breadcrumbs-focus-reach);
+    --_cinder-breadcrumbs-list-inline: calc(
+      var(--_cinder-breadcrumbs-focus-reach) + var(--cinder-space-1)
+    );
+
+    /* The first crumb's box starts a link-padding (space-1) outside the list's content edge, and its
+       ring reaches further past that box: the inline room covers both, so the ring is never cut flat
+       on the inline-start edge. */
+    padding: var(--_cinder-breadcrumbs-list-padding) var(--_cinder-breadcrumbs-list-inline);
     margin: calc(var(--_cinder-breadcrumbs-list-padding) * -1)
-      calc(var(--_cinder-breadcrumbs-focus-reach) * -1);
+      calc(var(--_cinder-breadcrumbs-list-inline) * -1);
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
     font-size: var(--cinder-text-sm);
     /* The type scale's 20px line for 13px text, as the navigation rows use: the page's 1.5 would
        make every crumb a 19.5px box whose centre sits on a half pixel beside the selector. */
-    line-height: 1.25rem;
+    line-height: 1.5385;
     color: var(--cinder-text-muted);
     /* A long trail never wraps to a second row: earlier ancestors fold into the "…" menu
      (`maxVisible`), and what is left clips with an ellipsis. */
