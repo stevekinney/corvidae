@@ -56,12 +56,14 @@
     margin-inline-start: auto;
   }
 
-  /* The way out of a destructive prompt must not be missed: the quiet X is a 16px glyph in the
-   * strip's own tone, not a faint 8px mark in the default text colour. The wider selector outranks
-   * the Button's size-based glyph rule. */
+  /* The way out of a destructive prompt must not be missed: the X is a 16px glyph in the strip's
+   * own tone, not a faint mark in the default text colour. Button wraps an icon in
+   * `.cinder-button__icon`, so the glyph is that span's child, not the button's; the wider
+   * selector outranks the Button's size-based glyph rule. */
   .cinder-inline-confirm
     .cinder-inline-confirm__actions
     .cinder-button[data-cinder-inline-cancel]
+    .cinder-button__icon
     > svg {
     inline-size: 1rem;
     block-size: 1rem;

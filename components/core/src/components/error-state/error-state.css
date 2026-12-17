@@ -120,8 +120,10 @@
     font-size: var(--cinder-text-base);
   }
 
+  /* The retry is separated from the words by the same space as in every other size, so a compact
+   * state does not crowd its one action against the sentence. */
   .cinder-error-state[data-cinder-size='compact'] .cinder-error-state-action {
-    margin-block-start: var(--cinder-space-2);
+    margin-block-start: var(--cinder-space-3);
   }
 
   .cinder-error-state-title {
@@ -234,6 +236,9 @@
     margin-block-start: var(--cinder-space-3);
     max-inline-size: 23.75rem;
     font-size: var(--cinder-text-xs);
+    /* A narrow pane never lets the disclosure's words run out of the state (UI-001). */
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   /* Retry comes before Details. Keep the shared disclosure target out of Retry's press area by

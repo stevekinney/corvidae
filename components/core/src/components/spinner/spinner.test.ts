@@ -133,6 +133,19 @@ describe('Spinner', () => {
     );
   });
 
+  test('the ring is never thinner than 2px, and thickens with size, so its arc reads in a still frame', async () => {
+    const css = await Bun.file(new URL('./spinner.css', import.meta.url)).text();
+    const width = (size: string) =>
+      Number(
+        new RegExp(`data-cinder-size='${size}'\\] \\{[^}]*border-width: ([\\d.]+)px`, 'u').exec(
+          css,
+        )?.[1],
+      );
+    expect(width('sm')).toBeGreaterThanOrEqual(2);
+    expect(width('md')).toBeGreaterThan(width('sm'));
+    expect(width('lg')).toBeGreaterThan(width('md'));
+  });
+
   test('the arc never shrinks below a quarter turn', async () => {
     const css = await Bun.file(new URL('./spinner.css', import.meta.url)).text();
     const circumference = 56.55;

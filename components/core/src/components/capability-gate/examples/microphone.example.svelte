@@ -23,9 +23,7 @@
 <div style="display: flex; flex-direction: column; gap: 1rem;">
   {#if needsAction}
     <CapabilityGate feature="Microphone" state={capabilityState}>
-      <p style="font-size: 0.875rem; color: var(--cinder-text-muted); margin: 0;">
-        Microphone access is needed for voice input. Your audio is never stored or shared.
-      </p>
+      Microphone access is needed for voice input. Your audio is never stored or shared.
 
       {#snippet actions()}
         <Button
@@ -50,7 +48,11 @@
     <CapabilityGate feature="Microphone" state={capabilityState} />
   {/if}
 
-  <span id="microphone-state-label" style="font-size: 0.875rem; color: var(--cinder-text-muted);">
+  <!-- The preview picker is documentation, not part of the gate: a rule and a caption set it apart. -->
+  <span
+    id="microphone-state-label"
+    style="font-size: 0.875rem; color: var(--cinder-text-muted); padding-block-start: var(--cinder-space-3); border-block-start: var(--cinder-border-width) solid var(--cinder-border);"
+  >
     Preview the Microphone gate in each state
   </span>
   <div

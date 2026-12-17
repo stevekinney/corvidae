@@ -83,6 +83,15 @@
     filter: grayscale(0.6);
   }
 
+  /* The select-all box in the header is the one live checkbox (the rows' are disabled), and a
+   * greyscale filter does nothing to a dark outline, so it takes the disabled opacity the rows'
+   * boxes already wear. */
+  .cinder-skeleton-group[data-cinder-variant='table']
+    .cinder-table__header-cell--selection
+    .cinder-table__selection-checkbox {
+    opacity: var(--cinder-opacity-disabled);
+  }
+
   .cinder-skeleton-group[data-cinder-variant='table']
     :is(.cinder-table__cell--selection, .cinder-table__header-cell--selection)
     > label {
@@ -161,7 +170,8 @@
     padding: var(--cinder-density-pad-card);
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-surface);
-    background: var(--cinder-surface);
+    /* The loaded Card's own surface, so the card does not change shade when the data arrives. */
+    background: var(--cinder-surface-raised);
   }
 
   /* List variant: the placeholder for a status-first list. Each row is a two-line StackedListItem's

@@ -30,15 +30,15 @@ function atRuleDeclarations(name: string, params: string, selector: string): Map
 }
 
 describe('Banner layout', () => {
-  test('a stacked feature banner puts its dismiss button on the actions row, last on screen', () => {
-    // The dismiss button is last in the document; on a phone it stays last on screen, at the
-    // trailing end of the actions row, so Tab never runs backwards (UI-118).
+  test('a stacked feature banner puts its dismiss button in the top trailing corner', () => {
+    // The dismiss button is last in the document (UI-118) and the grid places it on the title's
+    // line, in a column of its own, so it is not detached from the title on a phone.
     const dismiss = atRuleDeclarations(
       'container',
       'cinder-banner (max-width: 34.99rem)',
       ".cinder-banner[data-cinder-variant='feature'] > .cinder-banner__dismiss",
     );
-    expect(dismiss.get('grid-row')).toBe('2');
+    expect(dismiss.get('grid-row')).toBe('1');
     expect(dismiss.get('grid-column')).toBe('3');
   });
 
@@ -136,7 +136,7 @@ describe('Banner layout', () => {
     const outside = css.replace(/@container cinder-banner[^{]*\{[\s\S]*?\n {2}\}\n/g, '');
     expect(outside).not.toContain("[data-cinder-variant='feature'] > .cinder-banner__actions");
     expect(css).toMatch(
-      /@container cinder-banner \(max-width: 34\.99rem\)\s*\{[\s\S]*?\.cinder-banner\[data-cinder-variant='feature'\] > \.cinder-banner__actions\s*\{[^}]*grid-column: 1 \/ 3;/,
+      /@container cinder-banner \(max-width: 34\.99rem\)\s*\{[\s\S]*?\.cinder-banner\[data-cinder-variant='feature'\] > \.cinder-banner__actions\s*\{[^}]*grid-column: 1 \/ -1;/,
     );
   });
 

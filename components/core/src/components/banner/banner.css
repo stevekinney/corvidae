@@ -531,24 +531,19 @@
     }
 
     .cinder-banner[data-cinder-variant='feature'] > .cinder-banner__actions {
-      grid-column: 1 / 3;
+      grid-column: 1 / -1;
       grid-row: 2;
     }
 
-    /* The dismiss button is last in the document, so it is last on screen too: at the trailing end
-     * of the actions' row, not above them. With no actions it takes the title's line instead. */
+    /* The dismiss button stays last in the document (so Tab reaches it after the actions) and is
+     * placed in the top trailing corner on the title's line by the grid, where a person looks for
+     * it. The title row reserves its column. */
     .cinder-banner[data-cinder-variant='feature'] > .cinder-banner__dismiss {
       grid-column: 3;
-      grid-row: 2;
-      align-self: center;
-      margin-block: 0;
-    }
-
-    .cinder-banner[data-cinder-variant='feature']:not(:has(> .cinder-banner__actions))
-      > .cinder-banner__dismiss {
       grid-row: 1;
       align-self: start;
-      margin-block-start: calc((2rem - 1.5rem) / 2);
+      margin-block: calc((2rem - 1.5rem) / 2) 0;
+      margin-inline-start: var(--cinder-space-2);
     }
   }
 

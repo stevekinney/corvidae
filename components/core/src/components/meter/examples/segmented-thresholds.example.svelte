@@ -12,7 +12,7 @@
   <div style="display: grid; gap: 0.25rem;">
     <div style="display: flex; justify-content: space-between; gap: 1rem;">
       <Text variant="caption" id="meter-bands-busy">CPU utilization, primary server</Text>
-      <Text variant="caption">82%, above the recommended range</Text>
+      <Text variant="caption">82%</Text>
     </div>
     <Meter
       value={82}
@@ -22,11 +22,12 @@
       ariaLabelledby="meter-bands-busy"
       ariaValueText="82 percent, above the recommended range"
     />
+    <Text variant="caption">Above the recommended range</Text>
   </div>
   <div style="display: grid; gap: 0.25rem;">
     <div style="display: flex; justify-content: space-between; gap: 1rem;">
       <Text variant="caption" id="meter-bands-calm">CPU utilization, replica</Text>
-      <Text variant="caption">48%, in the recommended range</Text>
+      <Text variant="caption">48%</Text>
     </div>
     <Meter
       value={48}
@@ -36,5 +37,6 @@
       ariaLabelledby="meter-bands-calm"
       ariaValueText="48 percent, in the recommended range"
     />
+    <Text variant="caption">In the recommended range</Text>
   </div>
 </div>

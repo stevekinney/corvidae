@@ -86,9 +86,9 @@
     children || actions ? undefined : DEFAULT_RECOVERY_TEXT[availabilityState],
   );
   const isLoading = $derived(availabilityState === 'loading');
-  const isError = $derived(
-    availabilityState === 'permission-denied' || availabilityState === 'unsupported',
-  );
+  // Only a denial is an error: a browser that lacks a feature is a fact about the browser, told in
+  // the neutral info tone so a stack of gates does not paint a capability gap as a failure.
+  const isError = $derived(availabilityState === 'permission-denied');
   const isWarning = $derived(
     availabilityState === 'permission-needed' || availabilityState === 'permission-limited',
   );

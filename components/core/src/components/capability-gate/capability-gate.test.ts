@@ -275,6 +275,20 @@ describe('CapabilityGate', () => {
     expect(root?.getAttribute('data-cinder-variant')).toBe('error');
   });
 
+  test('an unsupported gate is neutral info, not an error', () => {
+    const { container } = render(CapabilityGate, {
+      feature: 'Offline storage',
+      state: 'unsupported',
+    });
+    const root = container.querySelector('.cinder-capability-gate');
+    expect(root?.getAttribute('data-cinder-variant')).toBe('info');
+  });
+
+  test("the entry point loads the spinner's stylesheet, so a loading gate draws its ring alone", async () => {
+    const entry = await Bun.file(new URL('./index.ts', import.meta.url)).text();
+    expect(entry).toContain("import '../spinner/spinner.css';");
+  });
+
   test('status region has role=status and aria-live=polite', () => {
     const { container } = render(CapabilityGate, {
       feature: 'Camera',

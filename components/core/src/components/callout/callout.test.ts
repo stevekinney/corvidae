@@ -212,7 +212,8 @@ describe('Callout neutral variant and action', () => {
     const neutral = declarationsFor(css, ".cinder-callout[data-cinder-variant='neutral']");
     expect(neutral.get('align-items')).toBeUndefined();
     expect(neutral.get('background')).toBe('var(--cinder-surface-inset)');
-    expect(neutral.get('border-color')).toBe('var(--cinder-border-muted)');
+    // The edge is painted in the fill, as every status tone's is.
+    expect(neutral.get('border-color')).toBe('var(--cinder-surface-inset)');
     // Neutral never overrides the shared inset, so no tone is a bare row.
     expect(neutral.get('padding-inline')).toBeUndefined();
     expect(declarationsFor(css, '.cinder-callout').get('padding-inline')).toBe(
@@ -526,14 +527,14 @@ describe('Callout icon', () => {
     expect(container.querySelector('.cinder-callout--with-icon')).toBeNull();
   });
 
-  test('the message wraps balanced so a short message never ends on a lone word', async () => {
-    // `pretty` left a long hyphenated word alone on a second line; a callout is a few lines at
-    // most, which is what `balance` handles.
+  test('the message wraps with `pretty`, which keeps full-width lines, not `balance`', async () => {
+    // `balance` halved a message that only just overflowed the 68ch measure into two lines about
+    // 275px wide in a wide container.
     const css = await Bun.file(new URL('./callout.css', import.meta.url)).text();
-    expect(declarationsFor(css, '.cinder-callout__content').get('text-wrap')).toBe('balance');
+    expect(declarationsFor(css, '.cinder-callout__content').get('text-wrap')).toBe('pretty');
     expect(
       declarationsFor(css, '.cinder-callout__message > .cinder-callout__content').get('text-wrap'),
-    ).toBe('balance');
+    ).toBe('pretty');
   });
 
   test('inline code in the title keeps the title size', async () => {

@@ -266,6 +266,20 @@ describe('Skeleton table selection placeholders', () => {
       /\[data-cinder-variant='table'\]\s*\.cinder-table__selection-checkbox\s*\{\s*filter: grayscale\(0\.6\)/,
     );
   });
+
+  test('dims the live select-all box in the header, where greyscale does nothing to a dark outline', async () => {
+    const css = await Bun.file(new URL('./skeleton.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-table__header-cell--selection\s*\.cinder-table__selection-checkbox\s*\{\s*opacity: var\(--cinder-opacity-disabled\)/,
+    );
+  });
+
+  test('the card placeholder wears the loaded Card surface', async () => {
+    const css = await Bun.file(new URL('./skeleton.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\[data-cinder-variant='card'\] > \.cinder-skeleton-lines \{[^}]*background: var\(--cinder-surface-raised\)/,
+    );
+  });
 });
 
 describe('Skeleton loading timing', () => {
