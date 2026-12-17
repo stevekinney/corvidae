@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+
 import type { SessionSummary } from '@lostgradient/operative';
 
 import type { BureauContexts } from '../bureau-types/contexts';
@@ -58,7 +60,7 @@ describe('routeEngineContexts', () => {
     expect(await contexts.rename('engine-1', 'title')).toBe('engine' as never);
     expect(await contexts.delete('engine-1')).toBe('engine' as never);
     expect(await contexts.get('weft-1')).toBe('weft' as never);
-    await expect(contexts.steer('engine-1', {} as never)).rejects.toMatchObject({
+    expect(await rejectionOf(contexts.steer('engine-1', {} as never))).toMatchObject({
       code: 'UNSUPPORTED_CAPABILITY',
     });
     expect(() => contexts.subscribeEvents('engine-1', () => undefined)).toThrow(
