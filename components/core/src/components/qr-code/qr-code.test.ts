@@ -55,7 +55,7 @@ describe('QrCode', () => {
   test('the white tile has a hairline edge outside its box, so it reads as a tile on a white page', async () => {
     const css = await Bun.file(qrCodeCssPath).text();
     expect(css).toMatch(
-      /\.cinder-qr-code \{[^}]*box-shadow: 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-muted\)/s,
+      /\.cinder-qr-code \{[^}]*box-shadow: 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-strong\)/s,
     );
   });
 

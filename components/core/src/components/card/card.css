@@ -60,7 +60,7 @@
     }
 
     .cinder-card[data-cinder-edge='shadow'][data-cinder-interactive]:hover {
-      box-shadow: var(--cinder-shadow-md);
+      box-shadow: var(--cinder-shadow-md), var(--_cinder-card-edge-ring);
     }
   }
 
@@ -78,7 +78,8 @@
   .cinder-card[data-cinder-edge='shadow'][data-cinder-interactive]:has(
       .cinder-card__action:focus-visible
     ) {
-    box-shadow: var(--_cinder-focus-ring-shadow), var(--cinder-shadow-md);
+    box-shadow:
+      var(--_cinder-focus-ring-shadow), var(--cinder-shadow-md), var(--_cinder-card-edge-ring);
   }
 
   @media (forced-colors: active) {
@@ -141,8 +142,12 @@
 
   /* The shadow edge: no visible border, one soft shadow. After the danger rule above so it wins. */
   .cinder-card[data-cinder-edge='shadow'] {
+    /* On a dark page a shadow cannot be seen, so the edge would vanish and the card would lose its
+       grouping cue. A muted one-pixel ring sits in the shadow stack (not as a border, so the box
+       does not change size) and keeps the edge readable in both themes. */
+    --_cinder-card-edge-ring: 0 0 0 var(--cinder-border-width) var(--cinder-border-muted);
     border-color: transparent;
-    box-shadow: var(--cinder-shadow-sm);
+    box-shadow: var(--cinder-shadow-sm), var(--_cinder-card-edge-ring);
   }
 
   .cinder-card[data-cinder-tone='danger'] > .cinder-card__header,
