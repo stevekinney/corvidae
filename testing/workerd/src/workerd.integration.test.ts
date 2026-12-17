@@ -401,8 +401,15 @@ test('adds nodejs_compat unless the flags are exact', async () => {
 });
 
 test('runs with exactly the flags it is given, so a flag the Worker needs and lacks fails it', async () => {
+  // From 2026-08-04 workerd turns `nodejs_compat` on by default, so a flag the Worker lacks only
+  // fails it on an earlier date.
   const failure = await rejectionOf(
-    answer({ entry: nodeImportEntry, compatibilityFlags: [], exactCompatibilityFlags: true }),
+    answer({
+      entry: nodeImportEntry,
+      compatibilityDate: '2026-08-03',
+      compatibilityFlags: [],
+      exactCompatibilityFlags: true,
+    }),
   );
   expect((failure as Error).message).toContain('node:async_hooks');
 });

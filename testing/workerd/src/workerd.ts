@@ -1,4 +1,4 @@
-import { Miniflare } from 'miniflare';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { builtinModules } from 'node:module';
 
 import { readWranglerOptions } from './wrangler.ts';
@@ -264,7 +264,6 @@ function mainWorkerOptions(options: ResolvedWorkerOptions, main: WorkerScript) {
           assets: {
             directory: options.assets,
             binding: 'ASSETS',
-            workerName: MAIN_WORKER_NAME,
             routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
           },
         }),
@@ -311,6 +310,23 @@ function auxiliaryWorkerOptions(
 }
 
 /**
+ * Miniflare 5 reaches the runtime through an undici dispatcher that rewrites the request's origin.
+ * Bun answers `import 'undici'` with its own fetch, which ignores a dispatcher, so a request to
+ * the host the caller named would go to that host. This rewrites the URL to the runtime's own
+ * address first, as Miniflare 4 did, and Miniflare sends it from there.
+ */
+function dispatchFetchToRuntime(miniflare: Miniflare): Miniflare['dispatchFetch'] {
+  return async (input, init, options) => {
+    const runtime = await miniflare.ready;
+    const forward = new Request(input as never, init as never);
+    const url = new URL(forward.url);
+    url.protocol = runtime.protocol;
+    url.host = runtime.host;
+    return miniflare.dispatchFetch(new Request(url, forward) as never, undefined, options);
+  };
+}
+
+/**
  * Start an already bundled script under workerd through Miniflare. `auxiliaryScripts` holds each
  * auxiliary Worker's bundle, keyed by name. The caller owns disposal.
  */
@@ -339,24 +355,30 @@ export function startBundledWorker(
   // that `dispatchFetch` and the binding accessors address.
   // Port 0 lets workerd take a free port, so parallel test files never collide.
   const inspectorOption = options.inspector === true ? { inspectorPort: 0 } : {};
-  const miniflare = new Miniflare({
-    ...(auxiliaries.length === 0 ? main : { workers: [main, ...auxiliaries] }),
-    ...inspectorOption,
-    // With a handler Miniflare writes nothing itself, so this echoes each entry. It must return
-    // nothing, or Miniflare refuses it.
-    handleStructuredLogs: ({ level, message }: WorkerLogEntry): void => {
-      entries.push({ level, message });
-      // eslint-disable-next-line no-console -- the echo that keeps the Worker's output visible.
-      const print = level === 'warn' || level === 'error' ? console.error : console.log;
-      print(message);
-    },
-  });
+  // Miniflare 5 takes its own options shape, with every Worker under `workers`. The options this
+  // module builds are Miniflare's v4 shape, so `convertV4MiniflareOptions` (Miniflare's own
+  // migration path) maps them. It also keeps the dev registry off, so parallel test files never
+  // see each other's Workers.
+  const miniflare = new Miniflare(
+    convertV4MiniflareOptions({
+      ...(auxiliaries.length === 0 ? main : { workers: [main, ...auxiliaries] }),
+      ...inspectorOption,
+      // With a handler Miniflare writes nothing itself, so this echoes each entry. It must return
+      // nothing, or Miniflare refuses it.
+      handleStructuredLogs: ({ level, message }: WorkerLogEntry): void => {
+        entries.push({ level, message });
+        // eslint-disable-next-line no-console -- the echo that keeps the Worker's output visible.
+        const print = level === 'warn' || level === 'error' ? console.error : console.log;
+        print(message);
+      },
+    }),
+  );
   return {
     logs: () => [...entries],
     clearLogs: () => {
       entries.length = 0;
     },
-    dispatchFetch: miniflare.dispatchFetch.bind(miniflare),
+    dispatchFetch: dispatchFetchToRuntime(miniflare),
     getD1Database: miniflare.getD1Database.bind(miniflare),
     getR2Bucket: miniflare.getR2Bucket.bind(miniflare),
     getKVNamespace: miniflare.getKVNamespace.bind(miniflare),

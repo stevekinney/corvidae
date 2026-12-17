@@ -1,23 +1,17 @@
 /**
  * The Cinder MCP server, end to end: the Worker's own entry bundled and run under workerd, with
- * exactly the compatibility flags `wrangler.jsonc` declares (so a flag the code needs and the
- * deployment lacks fails here), that file's compatibility date clamped to the newest date the
- * installed workerd runs (see `clampToInstalledWorkerd`), and the per-component assets the build
- * writes, answering a real MCP client on both protocol lanes.
+ * exactly the compatibility date and flags `wrangler.jsonc` declares (so a flag the code needs and
+ * the deployment lacks fails here), and the per-component assets the build writes, answering a
+ * real MCP client on both protocol lanes.
  */
 
-import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { rejectionOf } from '@lostgradient/testing';
-import {
-  startWorker,
-  withWorker,
-  WORKERD_COMPATIBILITY_DATE,
-  type RunningWorker,
-} from '@lostgradient/workerd-testing';
+import { startWorker, type RunningWorker } from '@lostgradient/workerd-testing';
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -65,18 +59,6 @@ async function declaredConfiguration(): Promise<{ date: string; flags: string[] 
   return { date: config.compatibility_date, flags: config.compatibility_flags ?? [] };
 }
 
-/**
- * THE CLAMP: the compatibility date this test runs the Worker on. It is the date the deployment
- * declares, unless the installed workerd is older than that date. Such a workerd refuses to start
- * a Worker on a date past its own build, and the newest date it runs is the harness's
- * `WORKERD_COMPATIBILITY_DATE`, so that date stands in until the workspace's Miniflare catches up
- * with the deployment (a workspace-wide upgrade). The flags are never clamped: they are exactly the
- * declared ones.
- */
-function clampToInstalledWorkerd(declared: string): string {
-  return declared <= WORKERD_COMPATIBILITY_DATE ? declared : WORKERD_COMPATIBILITY_DATE;
-}
-
 /** The versions the registry lookup answers: distinct per package, and none for an unpublished one. */
 const publishedVersions: Readonly<Record<string, string | null>> = {
   '@lostgradient/cinder': '11.0.0',
@@ -98,7 +80,7 @@ beforeAll(async () => {
   worker = await startWorker({
     entry,
     assets: assetDirectory,
-    compatibilityDate: clampToInstalledWorkerd(date),
+    compatibilityDate: date,
     compatibilityFlags: flags,
     exactCompatibilityFlags: true,
   });
@@ -542,46 +524,6 @@ describe('GET /mcp/server-card', () => {
   test('does not change what GET /mcp answers', async () => {
     expect(await statusOf('/mcp')).toBe(405);
     expect(await statusOf(SERVER_CARD_PATH, { method: 'POST', body: '{}' })).toBe(405);
-  });
-});
-
-describe('the compatibility date the Worker runs on', () => {
-  // The clamp stands in only while the installed workerd refuses the declared date. This fails
-  // once the workspace's Miniflare accepts it, which is the cue to delete `clampToInstalledWorkerd`
-  // and run on the declared date alone.
-  test('is clamped only because the installed workerd refuses the declared date', async () => {
-    const { date, flags } = await declaredConfiguration();
-    if (clampToInstalledWorkerd(date) === date) {
-      // Nothing is clamped: the Worker already runs on the declared date.
-      expect(date <= WORKERD_COMPATIBILITY_DATE).toBe(true);
-      return;
-    }
-    // workerd refuses the date when the Worker first runs, not when it is configured. The harness
-    // echoes the refusal to `console.error`, which is the one line this test expects, so it is
-    // captured here instead of reaching the terminal.
-    const echoed = spyOn(console, 'error').mockImplementation(() => {});
-    let failure: unknown;
-    let echo = '';
-    try {
-      failure = await rejectionOf(
-        withWorker(
-          {
-            entry,
-            assets: assetDirectory,
-            compatibilityDate: date,
-            compatibilityFlags: flags,
-            exactCompatibilityFlags: true,
-          },
-          ({ dispatchFetch }) => dispatchFetch(new URL(SERVER_CARD_PATH, origin).href),
-        ),
-      );
-    } finally {
-      echo = echoed.mock.calls.flat().join('\n');
-      echoed.mockRestore();
-    }
-    expect((failure as Error).message).toContain(date);
-    expect(echo).toContain(date);
-    expect(clampToInstalledWorkerd(date)).toBe(WORKERD_COMPATIBILITY_DATE);
   });
 });
 
