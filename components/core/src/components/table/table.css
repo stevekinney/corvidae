@@ -78,9 +78,10 @@
     background: var(--cinder-surface-raised);
     /* The fade is opaque in the surface color; see _scroll-fade.css rule 1. */
     --_cinder-scroll-fade-color: var(--cinder-surface-raised);
-    /* The cue is wider than the shared 1.5rem fade: a table clips whole words and numerals, and a
-     * 1.5rem ramp left them looking merely cut (round three, 375px captures). */
-    --_cinder-table-scroll-cue-size: var(--cinder-space-16);
+    /* The cue is the last 1rem only: a wider ramp washed the numbers beside the edge pale and
+     * hid a sorted column's caret (round four, 375px captures). The darkened edge shadow carries
+     * the rest of the signal. */
+    --_cinder-table-scroll-cue-size: var(--cinder-space-4);
     /* A shadow is darkness in both themes, never text ink, which glows in dark mode. */
     --_cinder-table-scroll-cue-edge: var(--cinder-scroll-shadow-color);
   }
@@ -118,7 +119,7 @@
     background: linear-gradient(
       to right,
       transparent calc(100% - var(--_cinder-table-scroll-cue-size)),
-      var(--_cinder-scroll-fade-color) calc(100% - var(--cinder-space-4))
+      var(--_cinder-scroll-fade-color) calc(100% - var(--cinder-space-1))
     );
     box-shadow: inset calc(-1 * var(--cinder-space-1)) 0 var(--cinder-space-2)
       calc(-1 * var(--cinder-space-1)) var(--_cinder-table-scroll-cue-edge);
@@ -131,7 +132,7 @@
     background: linear-gradient(
       to left,
       transparent calc(100% - var(--_cinder-table-scroll-cue-size)),
-      var(--_cinder-scroll-fade-color) calc(100% - var(--cinder-space-4))
+      var(--_cinder-scroll-fade-color) calc(100% - var(--cinder-space-1))
     );
     box-shadow: inset var(--cinder-space-1) 0 var(--cinder-space-2) calc(-1 * var(--cinder-space-1))
       var(--_cinder-table-scroll-cue-edge);
@@ -315,6 +316,8 @@
     /* A header never wraps (COR-2311): a table that does not fit scrolls sideways in its wrapper. */
     white-space: nowrap;
     text-wrap: nowrap;
+    /* Scrolling a header into view stops short of the scroll fade at the inline end. */
+    scroll-margin-inline: var(--cinder-space-4);
   }
 
   .cinder-table__header-cell[aria-sort='ascending'],

@@ -133,9 +133,12 @@
     'aria-description': nextSortDescription,
   });
 
-  function handleClick(): void {
+  function handleClick(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
     if (!sortable || !column) return;
     table.onSortChange(column);
+    // A sorted column at the edge of a scrolling table would leave its direction caret under the
+    // scroll fade, so the header scrolls fully into view (its scroll margin clears the fade).
+    event.currentTarget.closest('th')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   }
 </script>
 

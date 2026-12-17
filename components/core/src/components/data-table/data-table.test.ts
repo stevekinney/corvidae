@@ -1724,3 +1724,21 @@ describe('DataTable selection checkbox alignment', () => {
     expect(body).not.toContain('inline-block');
   });
 });
+
+describe('a virtualized data table does not trap the page scroll', () => {
+  test('contains its overscroll sideways only, so a touch scroll chains to the page at the ends', () => {
+    const css = readFileSync(new URL('./data-table.css', import.meta.url), 'utf8');
+    const start = css.indexOf('.cinder-data-table[data-cinder-virtualized] {');
+    const body = css.slice(start, css.indexOf('}', start));
+    expect(body).toContain('overscroll-behavior-inline: contain;');
+    expect(body).not.toMatch(/overscroll-behavior:\s*contain/);
+  });
+
+  test('the sortable example fits its container, so a phone sees cards and a Sort by control', () => {
+    const source = readFileSync(
+      new URL('./examples/sortable.example.svelte', import.meta.url),
+      'utf8',
+    );
+    expect(source).toMatch(/<DataTable[^>]*\bfit\b/s);
+  });
+});
