@@ -150,7 +150,10 @@
             aria-current={cited ? 'true' : undefined}
           >
             <span class="cinder-citation__row-text">{@render sourceRow(entry)}</span>
-            <ExternalLink class="cinder-citation__glyph" aria-hidden="true" />
+            <!-- The open-in-new glyph promises leaving the site, so a relative path, which stays on it, has none. -->
+            {#if link.host !== undefined}
+              <ExternalLink class="cinder-citation__glyph" aria-hidden="true" />
+            {/if}
           </a>
         {:else}
           <div class="cinder-citation__row" aria-current={cited ? 'true' : undefined}>
