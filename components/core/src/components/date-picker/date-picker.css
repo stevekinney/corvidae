@@ -160,6 +160,14 @@
     color: var(--cinder-text-muted);
   }
 
+  /* The glyph and the message sit on one line: this restates the shared error layout on the
+     component's own class so no ancestor display rule can stack the glyph above the words. */
+  .cinder-date-picker__error.cinder-form-field__error {
+    display: flex;
+    align-items: flex-start;
+    column-gap: var(--cinder-space-1-5);
+  }
+
   .cinder-date-picker__error {
     margin: 0;
     font-size: var(--cinder-text-xs);

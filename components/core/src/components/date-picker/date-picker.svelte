@@ -66,7 +66,12 @@
   // The placeholder vanishes once there is a value, and a typed field gives no other cue about what
   // it accepts, so the format stays on the page under the field unless the consumer says more.
   const resolvedDescription = $derived(
-    description ?? (placeholder === 'YYYY-MM-DD' ? `Format: ${resolvedPlaceholder}` : undefined),
+    description ??
+      (placeholder !== 'YYYY-MM-DD'
+        ? undefined
+        : granularity === 'day'
+          ? `Format: ${resolvedPlaceholder}`
+          : `Format: ${resolvedPlaceholder}, with a T between the date and the time`),
   );
 
   function updateInputValidity(element: HTMLInputElement): void {
