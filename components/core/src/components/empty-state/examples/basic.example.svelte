@@ -16,6 +16,6 @@
   description="Try adjusting your filters or search query."
   onClearFilters={() => (cleared += 1)}
 />
-<div style="text-align: center;">
+<div style="text-align: center; color: var(--cinder-text-muted);">
   <Text variant="caption">Filters cleared {cleared} times.</Text>
 </div>

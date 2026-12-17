@@ -30,7 +30,7 @@
     description="Model switcher has no runs. Try another agent."
     onClearFilters={() => (cleared += 1)}
   />
-  <div style="text-align: center;">
+  <div style="text-align: center; color: var(--cinder-text-muted);">
     <Text variant="caption">Filters cleared {cleared} times.</Text>
   </div>
   <EmptyState
@@ -55,6 +55,6 @@
     kind="not-found"
     title="This run doesn’t exist"
     description="It may have been deleted. The address might also be mistyped."
-    actions={[{ label: 'Back to Runs', href: '#runs', variant: 'secondary' }]}
+    actions={[{ label: 'Back to runs', href: '#runs', variant: 'secondary' }]}
   />
 </div>
