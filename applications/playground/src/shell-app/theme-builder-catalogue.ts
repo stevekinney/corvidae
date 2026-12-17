@@ -282,11 +282,12 @@ export function catalogueRowByPath(path: string | null): CatalogueRow | undefine
 const ROW_BY_PROPERTY = new Map(catalogueRows.map((row) => [row.cssProperty, row]));
 
 /**
- * The list's short form of a color that reads other properties, which the list cannot draw
- * (it would resolve against this page's tokens, not the theme's): the tokens it is made from,
- * named as the list names them. A literal color is returned as it is.
+ * The list's short form of a value that reads other properties: the tokens it is made from,
+ * named as the list names them ("same as radius.medium", "from accent.solid"), never a CSS
+ * name such as var(--cinder-radius-md), which does not match the path (UX audit C3). A literal
+ * value is returned as it is.
  */
-export function describeColorValue(value: string): string {
+export function describeValue(value: string): string {
   const properties = [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]!);
   if (properties.length === 0) return value;
   const names = [...new Set(properties)].map(

@@ -6,7 +6,7 @@ import {
   CATALOGUE_GROUPS,
   catalogueRowByPath,
   catalogueRows,
-  describeColorValue,
+  describeValue,
   filterRows,
   filterRowsBy,
   NO_FILTERS,
@@ -123,24 +123,24 @@ describe('the token catalogue', () => {
   });
 });
 
-describe('describeColorValue', () => {
+describe('describeValue', () => {
   it('names the tokens a derived color is made from, by their paths', () => {
-    expect(describeColorValue('var(--cinder-surface-raised)')).toBe('same as surface.raised');
-    expect(describeColorValue('oklch(from var(--cinder-accent-solid) calc(l - 0.08) c h)')).toBe(
+    expect(describeValue('var(--cinder-surface-raised)')).toBe('same as surface.raised');
+    expect(describeValue('oklch(from var(--cinder-accent-solid) calc(l - 0.08) c h)')).toBe(
       'from accent.solid',
     );
     expect(
-      describeColorValue(
-        'color-mix(in oklch, var(--cinder-accent-solid) 12%, var(--cinder-surface))',
-      ),
+      describeValue('color-mix(in oklch, var(--cinder-accent-solid) 12%, var(--cinder-surface))'),
     ).toBe('accent.solid + surface.base');
     // A mix with one token is still derived from it, not the token itself.
-    expect(
-      describeColorValue('color-mix(in oklch, var(--cinder-accent-solid) 30%, transparent)'),
-    ).toBe('from accent.solid');
+    expect(describeValue('color-mix(in oklch, var(--cinder-accent-solid) 30%, transparent)')).toBe(
+      'from accent.solid',
+    );
   });
 
   it('keeps a literal color as it is', () => {
-    expect(describeColorValue('oklch(45% 0.22 272)')).toBe('oklch(45% 0.22 272)');
+    expect(describeValue('oklch(45% 0.22 272)')).toBe('oklch(45% 0.22 272)');
+    // Any type: a radius alias reads as the path the list shows, not its CSS name.
+    expect(describeValue('var(--cinder-radius-md)')).toBe('same as radius.medium');
   });
 });

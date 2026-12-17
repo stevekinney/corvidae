@@ -304,14 +304,16 @@ describe('environment-dependent fonts', () => {
 
 group('the mounted editors', () => {
   scenario(
-    'a dimension editor labels every control with the token and context and edits with units',
+    'a dimension editor labels each control for its part, not the whole address, and edits with units',
     async () => {
       const { controller, row } = await open('space.2');
       for (const element of target.querySelectorAll<HTMLElement>('input, select')) {
         const label = target.querySelector(`label[for="${element.id}"]`)?.textContent ?? '';
         if (element.id.endsWith('-scope') || element.id.endsWith('-locked')) continue;
-        expect(label).toContain(row.path);
-        expect(label).toContain('shared');
+        // UX audit C2: the editor's heading names the token and "Apply to" the scope.
+        expect(label).not.toBe('');
+        expect(label).not.toContain(row.path);
+        expect(label).not.toContain('shared');
       }
       expect(input('-amount').value).toBe('0.5');
       await typeInto(input('-amount'), '12');

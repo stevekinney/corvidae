@@ -65,14 +65,10 @@
   const options = $derived(scopeOptions(workbench.context));
   const overridden = $derived(controller.changedPaths.has(row.path));
 
-  const contextLabel = $derived(
-    scopeChoice === 'shared'
-      ? 'shared, all modes'
-      : scopeChoice === 'color-mode'
-        ? `${workbench.context.colorMode} mode`
-        : `${workbench.context.motion} motion`,
-  );
-  const fieldLabel = (part: string): string => `${row.name} ${part} (${row.path}, ${contextLabel})`;
+  // The editor's heading names the token and "Apply to" names the scope, so a field says only
+  // which part it is ("Value", "Unit"), not the whole address again (UX audit C2).
+  const fieldLabel = (part: string): string =>
+    part === 'slider' ? 'Value slider' : part.charAt(0).toUpperCase() + part.slice(1);
 
   const committedValue = $derived.by(() => {
     if (envelope === null) return undefined;
@@ -245,7 +241,8 @@
 
     {#if mode === 'alias'}
       <p class="note" data-testid="alias-note">
-        This token is an alias{row.aliases.length > 0 ? ` of ${row.aliases.join(', ')}` : ''}.
+        <!-- One target per mode is listed once; "same as" is the list's word for it. -->
+        This token is the same as {[...new Set(row.aliases)].join(', ') || 'another token'}.
         Replacing it with a literal shows every change first; it is never severed silently.
       </p>
       <ThemeDetachControl {controller} {workbench} {row} {scope} disabled={locked} />

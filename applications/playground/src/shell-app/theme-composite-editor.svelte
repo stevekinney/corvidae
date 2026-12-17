@@ -77,14 +77,8 @@
   const overridden = $derived(controller.changedPaths.has(row.path));
   const sourceOnly = $derived(row.cssProperty === '');
 
-  const contextLabel = $derived(
-    scopeChoice === 'shared'
-      ? 'shared, all modes'
-      : scopeChoice === 'color-mode'
-        ? `${workbench.context.colorMode} mode`
-        : `${workbench.context.motion} motion`,
-  );
-  const subject = $derived(`${row.name} (${row.path}, ${contextLabel})`);
+  // The heading names the token and "Apply to" the scope; a field needs only the name (UX audit C2).
+  const subject = $derived(row.name);
 
   const committedValue = $derived.by(() => {
     if (envelope === null) return undefined;

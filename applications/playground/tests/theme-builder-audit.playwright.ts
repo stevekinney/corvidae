@@ -182,3 +182,16 @@ test('B2: a derived color shows the color it resolves to, and follows its source
   await applyAccent(page, 'oklch(0.45 0.2 20)');
   await expect.poll(swatch).not.toBe(before);
 });
+
+test('C3: the token list names what a value reads by its path, never by a CSS name', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  for (const category of ['Foundations', 'Colors', 'Components'] as const) {
+    await chooseCategory(page, category);
+    const values = page.getByTestId('row-value');
+    await expect(values.first()).toBeVisible();
+    const raw = (await values.allTextContents()).filter((text) => text.includes('var('));
+    expect(raw, category).toEqual([]);
+  }
+});

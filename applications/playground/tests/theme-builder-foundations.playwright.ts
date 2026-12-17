@@ -97,7 +97,7 @@ test.describe('number, weight and bezier tokens', () => {
     await expect(field(page, 'opacity.disabled')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByText('Cinder limit', { exact: false }).first()).toBeVisible();
     await field(page, 'opacity.disabled').fill('0.55');
-    const slider = page.getByRole('slider', { name: /Opacity disabled slider/ });
+    const slider = page.getByRole('slider', { name: 'Value slider' });
     await slider.focus();
     await page.keyboard.down('ArrowLeft');
     await page.keyboard.down('ArrowLeft');
@@ -388,7 +388,8 @@ test.describe('scale presets', () => {
 });
 
 test.describe('labels and layout', () => {
-  test('every editor control has a programmatic label naming the token and context', async ({
+  // UX audit C2: each control names its part; the editor's heading names the token.
+  test('every editor control has a programmatic label of its own, without the token’s address', async ({
     page,
   }) => {
     for (const path of [
@@ -414,7 +415,8 @@ test.describe('labels and layout', () => {
       });
       expect(names.length, path).toBeGreaterThan(0);
       for (const { id: controlId, name } of names) {
-        expect(name, `${path}: ${controlId}`).toContain(path);
+        expect(name, `${path}: ${controlId}`).not.toBe('');
+        expect(name, `${path}: ${controlId}`).not.toContain(path);
       }
     }
   });

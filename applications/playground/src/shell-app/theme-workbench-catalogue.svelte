@@ -21,7 +21,7 @@
   import {
     CATALOGUE_GROUPS,
     catalogueRows,
-    describeColorValue,
+    describeValue,
     filterRows,
     filterRowsBy,
     rowsForView,
@@ -451,11 +451,7 @@
                     <!-- A derived color names the tokens it comes from; the editor shows the
                          full expression. -->
                     <span class="row__text" data-testid="row-value"
-                      >{value === undefined
-                        ? '…'
-                        : row.type === 'color'
-                          ? describeColorValue(value)
-                          : value}</span
+                      >{value === undefined ? '…' : describeValue(value)}</span
                     >
                     {#if isChanged(row) && shippedOf(row) !== undefined && shippedOf(row) !== value}
                       <span class="sr-only">, shipped value {shippedOf(row)}</span>

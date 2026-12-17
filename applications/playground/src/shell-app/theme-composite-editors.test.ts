@@ -244,7 +244,8 @@ const lightNode = (controller: ThemeBuilderController, path: string) =>
 const entries = (controller: ThemeBuilderController) => controller.history!.entries.length;
 
 describe('shadow layers', () => {
-  test('every member of every layer is a labeled field with the token and scope in its name', async () => {
+  // UX audit C2: a field names its part, not the token's whole address again.
+  test('every member of every layer is a labeled field named for its part', async () => {
     await open('fx.shadow', 'shadow');
     const layers = target.querySelectorAll('[data-testid="composite-layer"]');
     expect(layers).toHaveLength(2);
@@ -258,7 +259,7 @@ describe('shadow layers', () => {
     const blur = input('layer-0-blur-amount');
     const label = target.querySelector(`label[for="${blur.id}"]`)!.textContent;
     expect(label).toContain('Fx shadow');
-    expect(label).toContain('fx.shadow');
+    expect(label).not.toContain('fx.shadow');
     expect(label).toContain('layer 1');
     expect(label).toContain('blur');
   });
@@ -301,9 +302,7 @@ describe('shadow layers', () => {
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonObject[])[1]!['offsetX']).toBe(
       '{fx.a}',
     );
-    await click(
-      'Replace Fx shadow (fx.shadow, light mode) shadow layer 2 offset x reference with a literal',
-    );
+    await click('Replace Fx shadow shadow layer 2 offset x reference with a literal');
     expect(input('layer-1-offsetX-amount').value).toBe('4');
     await click('Apply');
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonObject[])[1]!['offsetX']).toEqual({
@@ -327,7 +326,7 @@ describe('shadow layers', () => {
   test('Add layer appends a layer; Apply then Undo restores the exact overrides', async () => {
     const { controller } = await open('fx.shadow', 'shadow');
     const before = controller.draft!.envelope.overrides;
-    await click('Add a shadow layer to Fx shadow (fx.shadow, light mode)');
+    await click('Add a shadow layer to Fx shadow');
     expect(target.querySelectorAll('[data-testid="composite-layer"]')).toHaveLength(3);
     await click('Apply');
     expect((lightNode(controller, 'fx.shadow')!['$value'] as JsonValue[]).length).toBe(3);
@@ -358,7 +357,7 @@ describe('the other composites', () => {
   test('border: width, color and style are all editable and style survives', async () => {
     const { controller } = await open('fx.border', 'border');
     await typeInto(input('width-amount'), '3');
-    await click('Replace Fx border (fx.border, light mode) color reference with a literal');
+    await click('Replace Fx border color reference with a literal');
     await typeInto(input('color-text'), 'oklch(0.5 0.2 270)');
     await choose(target.querySelector<HTMLSelectElement>('select[id$="style-named"]')!, 'dashed');
     await click('Apply');
@@ -418,7 +417,7 @@ describe('the other composites', () => {
 
   test('strokeStyle: the dash array reorders and keeps its reference', async () => {
     const { controller } = await open('fx.stroke', 'strokeStyle');
-    await click('Move Fx stroke (fx.stroke, light mode) stroke dash 3 up');
+    await click('Move Fx stroke stroke dash 3 up');
     await click('Apply');
     expect(lightNode(controller, 'fx.stroke')!['$value']).toEqual({
       dashArray: [{ value: 2, unit: 'px' }, { value: 6, unit: 'px' }, '{fx.a}'],
