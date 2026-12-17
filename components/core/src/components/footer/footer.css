@@ -111,6 +111,9 @@
        keeps the words on the column's edge. */
     padding-inline: var(--cinder-space-1);
     margin-inline: calc(var(--cinder-space-1) * -1);
+    /* The same room above and below: an inline box adds no layout height, so the ring clears the
+       letters' tops and bottoms without moving anything. */
+    padding-block: var(--cinder-space-0-5);
     border-radius: var(--cinder-radius-sm);
   }
 
@@ -193,6 +196,13 @@
     display: inline-flex;
     gap: var(--cinder-space-3);
     flex-wrap: wrap;
+  }
+
+  /* The foundation gives every list item a bottom margin. In this row it made the links' box four
+     pixels taller than the copyright's, so the centred row put the links two pixels above the
+     copyright. The row's gap spaces the items; the items carry no margin of their own. */
+  .cinder-footer__legal-links > li {
+    margin: 0;
   }
 
   /* A logo sits above the brand text, kept to a legible height. */

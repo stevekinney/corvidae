@@ -414,3 +414,15 @@ describe('Footer', () => {
     });
   });
 });
+
+describe('Footer legal row alignment', () => {
+  test('the legal links carry no list-item margin, so their box matches the copyright', async () => {
+    const css = await Bun.file(new URL('./footer.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-footer__legal-links > li\s*\{[^}]*margin:\s*0/);
+  });
+
+  test('a footer link pads its focus ring above and below the words', async () => {
+    const css = await Bun.file(new URL('./footer.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-footer__link\s*\{[^}]*padding-block:\s*var\(--cinder-space-0-5\)/);
+  });
+});

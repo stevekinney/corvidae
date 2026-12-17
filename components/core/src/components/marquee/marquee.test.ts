@@ -463,3 +463,21 @@ describe('Marquee', () => {
     }
   });
 });
+
+describe('Marquee layout rules', () => {
+  test('the pause control sits at the inline start, beside the first words', async () => {
+    const css = await Bun.file(marqueeCssPath).text();
+    const baseRule = css.match(/\.cinder-marquee__control\s*\{[^}]*\}/)?.[0];
+    expect(baseRule).not.toContain('margin-inline-start: auto');
+  });
+
+  test('a sideways strip fades at both ends and shows its focus ring unmasked', async () => {
+    const css = await Bun.file(marqueeCssPath).text();
+    expect(css).toMatch(
+      /\.cinder-marquee:not\(\[data-cinder-direction='vertical'\]\) \.cinder-marquee__viewport\s*\{[^}]*mask-image:\s*linear-gradient/,
+    );
+    expect(css).toMatch(
+      /\.cinder-marquee \.cinder-marquee__viewport:focus-visible\s*\{[^}]*mask-image:\s*none/,
+    );
+  });
+});

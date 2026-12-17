@@ -11,6 +11,23 @@
     position: relative;
   }
 
+  /* A strip that scrolls sideways fades out at both ends, so a word is never cut mid-letter at the
+     edge. The gradient is symmetric, so a right-to-left page needs no flipped copy. */
+  .cinder-marquee:not([data-cinder-direction='vertical']) .cinder-marquee__viewport {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      canvas var(--cinder-space-6),
+      canvas calc(100% - var(--cinder-space-6)),
+      transparent 100%
+    );
+  }
+
+  /* A mask would also cut the focus ring drawn outside the viewport. */
+  .cinder-marquee .cinder-marquee__viewport:focus-visible {
+    mask-image: none;
+  }
+
   /* The pause button is drawn: moving text that runs for more than five seconds needs a way to stop
      it that a pointer or touch user can find (WCAG 2.2.2). It sits in its own row above the
      viewport at the inline end, outside the clip, so it never paints over the scrolling content and
@@ -20,8 +37,9 @@
     align-items: center;
     inline-size: fit-content;
     min-block-size: var(--_cinder-compact-control-height);
+    /* At the inline start, above the first words: the strip fills its container, and a control
+       pushed to the far end sat a container's width from the text it stops. */
     margin: 0 0 var(--cinder-space-2);
-    margin-inline-start: auto;
     padding: var(--cinder-space-1) var(--cinder-space-3);
     border: var(--cinder-border-width) solid var(--cinder-border-strong, currentColor);
     /* Fallbacks retained: this rule is forced-colors-defensive throughout (--cinder-surface,
@@ -158,6 +176,7 @@
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
       .cinder-marquee__viewport {
       overflow: auto;
+      mask-image: none;
     }
 
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
@@ -175,6 +194,7 @@
   :root:is([data-cinder-reduced-motion='true'], [data-reduced-motion='on'])
     .cinder-marquee__viewport {
     overflow: auto;
+    mask-image: none;
   }
 
   :root:is([data-cinder-reduced-motion='true'], [data-reduced-motion='on']) .cinder-marquee__track {
