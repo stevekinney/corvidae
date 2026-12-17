@@ -94,7 +94,7 @@ export type PricingCardProps = SharedHtmlAttributes &
      * rendered inside a `<p>` — emit phrasing content only (text, inline
      * formatting, links), never block elements.
      */
-    caveat?: string | Snippet;
+    caveat?: string | Snippet | undefined;
     /**
      * Whether this card represents the currently selected plan.
      * Sets `data-cinder-selected` and `aria-current="true"` on the root element. Word the
@@ -142,7 +142,7 @@ export interface PricingCardSchemaProps {
   /** `rel` for the CTA anchor. Only applied when `href` is set. */
   rel?: HTMLAnchorAttributes['rel'];
   /** Optional footnote or caveat beneath the features list; the runtime API also accepts a template-only snippet (e.g. a terms link). */
-  caveat?: string;
+  caveat?: string | undefined;
   /**
    * Whether this card is the currently selected plan.
    * @default false

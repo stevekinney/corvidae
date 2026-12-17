@@ -15,7 +15,7 @@ describe('ToolCallRail round three', () => {
 
   test('the summary and show-more rings are inset', () => {
     expect(css).toMatch(
-      /button\.cinder-tool-call-rail__summary:focus-visible,\s*\.cinder-tool-call-rail__more:focus-visible \{[^}]*outline-offset: calc\(-1 \* var\(--cinder-ring-width\)\);[^}]*box-shadow: inset 0 0 0/s,
+      /button\.cinder-tool-call-rail__summary:focus-visible,\s*\.cinder-tool-call-rail__more:focus-visible[^{]*\{[^}]*outline-offset: calc\(-1 \* var\(--cinder-ring-width\)\);[^}]*box-shadow: inset 0 0 0/s,
     );
   });
 });

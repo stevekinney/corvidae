@@ -102,14 +102,14 @@
     --color-border-primary,
     light-dark(
       color-mix(in oklch, var(--cinder-border-ink), transparent 84%),
-      color-mix(in oklch, var(--cinder-border-ink), transparent 88%)
+      color-mix(in oklch, var(--cinder-border-ink), transparent 76%)
     )
   );
   --cinder-border-muted: var(
     --color-border-secondary,
     light-dark(
       color-mix(in oklch, var(--cinder-border-ink), transparent 91%),
-      color-mix(in oklch, var(--cinder-border-ink), transparent 92%)
+      color-mix(in oklch, var(--cinder-border-ink), transparent 86%)
     )
   );
   --cinder-status-info-border: var(

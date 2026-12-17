@@ -243,12 +243,12 @@
     z-index: 2;
   }
 
-  /* The ring stands off the thumb as its own halo. Drawn tight, it merged with the thumb's accent
-     border and read as a thicker border, hard to tell from the thumbs beside it. */
+  /* The ring stands off the thumb as its own halo, the filled-control formula: a page-coloured gap,
+     then the ring. Drawn tight, it merged with the thumb's accent border and read as a thicker
+     border, hard to tell from the thumbs beside it. */
   .cinder-slider__thumb:focus-visible {
-    outline: var(--cinder-ring-width) solid var(--cinder-ring-color);
-    outline-offset: var(--cinder-space-0-5);
-    box-shadow: var(--cinder-shadow-sm);
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: var(--_cinder-focus-ring-filled-shadow), var(--cinder-shadow-sm);
   }
 
   @media (forced-colors: active) {

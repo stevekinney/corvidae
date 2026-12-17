@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe('Form with a JSON setting that breaks its schema (rows 29w, 29x)', () => {
   test('valid JSON that breaks the setting schema marks its line and takes focus on submit', async () => {
-    const message = 'Line 3: timeoutSeconds must be a number';
+    const message = 'timeoutSeconds must be a number';
     const { container } = render(Harness, { props: { jsonDiagnostics: [{ line: 3, message }] } });
     await waitFor(() => expect(container.querySelector('.cm-editor')).not.toBeNull());
     const button = requiredInstance(
@@ -38,8 +38,10 @@ describe('Form with a JSON setting that breaks its schema (rows 29w, 29x)', () =
     const content = requiredInstance(container.querySelector('#goal-settings'), HTMLElement);
     expect(content.getAttribute('aria-invalid')).toBe('true');
     await waitFor(() => expect(document.activeElement === content).toBe(true));
-    // The toolbar keeps saying what the editor itself knows: the text parses.
-    expect(container.querySelector('[role="status"]')?.textContent?.trim()).toBe('Valid JSON');
+    // The status names the marked line in place of "Valid JSON" (Loupe audit round three).
+    expect(container.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      `Line 3: ${message}`,
+    );
     expect(button.disabled).toBe(false);
   });
 });

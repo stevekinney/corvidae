@@ -95,7 +95,7 @@ describe('Dropdown menu geometry', () => {
   // 2026-12-16), so the menu needs no override of its own and its rows run the full width.
   test('a menu reserves no scrollbar gutter, so its rows run the full width', async () => {
     const shared = await Bun.file(
-      new URL('../../styles/components/_floating-surface.css', import.meta.url),
+      new URL(import.meta.resolve('@lostgradient/foundation/components/_floating-surface.css')),
     ).text();
     expect(shared).toMatch(
       /\.cinder-_floating-surface:where\(\[role='listbox'\]\)\s*\{[^}]*scrollbar-gutter:\s*stable;/,

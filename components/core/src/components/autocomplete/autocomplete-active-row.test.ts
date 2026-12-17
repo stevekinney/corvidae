@@ -29,7 +29,7 @@ describe('Autocomplete suggestion rows', () => {
 
   test('the shared row keeps its fill and its ring for every other list, and its forced-colours cursor', () => {
     expect(sharedRows).toMatch(
-      /\.cinder-_option-row\[data-cinder-active\]\s*\{\s*box-shadow:\s*inset 0 0 0 var\(--cinder-border-width\) var\(--cinder-ring-color\)/,
+      /\.cinder-_option-row\[data-cinder-active\]\s*\{\s*box-shadow:\s*inset 0 0 0 var\(--cinder-ring-width\) var\(--cinder-ring-color\)/,
     );
     expect(sharedRows).toMatch(/outline:\s*1px solid Highlight/);
   });

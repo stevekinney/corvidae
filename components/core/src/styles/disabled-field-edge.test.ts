@@ -13,7 +13,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-const SHARED = new URL('./components/_input-frame.css', import.meta.url);
+const SHARED = new URL(import.meta.resolve('@lostgradient/foundation/components/_input-frame.css'));
 
 /** The stylesheets of the fields that draw their own boxed edge. */
 const FIELD_STYLESHEETS = [
@@ -35,6 +35,9 @@ const NOT_A_FIELD_BOX = new Set([
   '.cinder-multi-select__checkbox-box[data-cinder-disabled]',
   // A chip inside a disabled tag field repaints flat on the field's own dashed edge.
   '.cinder-tag-input[data-disabled] .cinder-tag-input__chip',
+  // A preset chip is a button beside the date boxes; it wears the disabled control fill and edge
+  // so a disabled range reads as one control, but it is not a box text is typed into.
+  '.cinder-date-range-field__preset-btn:disabled',
 ]);
 
 function selectorsOf(prelude: string): string[] {

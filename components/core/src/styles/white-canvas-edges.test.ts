@@ -37,17 +37,16 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
     );
   });
 
-  // The default card drew the page hairline in light only until Loupe audit round three
-  // (2026-12-16, commit 92ccd17bac): three review rounds saw edgeless tiles in dark, so it draws the
-  // structural border in both themes.
-  test('a card with the default edge draws the structural hairline, in both themes', () => {
+  // The default card draws the page edge: a hairline in light and none in dark, where it parts
+  // from the page by fill (owner decision COR-2697; COR-2311 holds a card borderless by default).
+  test('a card with the default edge draws the page edge', () => {
     expect(
       declarations(
         css('../components/card/card.css'),
         ".cinder-card[data-cinder-edge='none']",
         'border-color',
       ),
-    ).toContain('var(--cinder-border)');
+    ).toContain('var(--_cinder-page-edge)');
   });
 
   // The edge must take no layout, in light or dark (design review round 1): a real border is 1px wide

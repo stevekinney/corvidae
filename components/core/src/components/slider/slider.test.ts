@@ -343,7 +343,7 @@ describe('Slider (single)', () => {
   test('the focus ring stands off the thumb as its own halo', () => {
     const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
     expect(styles).toMatch(
-      /\.cinder-slider__thumb:focus-visible\s*\{[^}]*outline:\s*var\(--cinder-ring-width\) solid var\(--cinder-ring-color\);[^}]*outline-offset:\s*var\(--cinder-space-0-5\);/,
+      /\.cinder-slider__thumb:focus-visible\s*\{[^}]*outline:\s*var\(--cinder-ring-width\) solid transparent;[^}]*box-shadow:\s*var\(--_cinder-focus-ring-filled-shadow\)/,
     );
   });
 
