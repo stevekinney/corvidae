@@ -515,7 +515,7 @@ The value ramps every scale-coloured chart shares, MatrixChart and Spectrogram a
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-chart-ramp-low` | `light-dark(oklch(96.5% 0.016 265), oklch(30% 0.06 265))` | The lowest value of the sequential chart ramp: a faint blue tint. |
+| `--cinder-chart-ramp-low` | `light-dark(oklch(96.5% 0.016 265), oklch(38% 0.08 265))` | The lowest value of the sequential chart ramp: a faint blue tint. |
 | `--cinder-chart-ramp-high` | `light-dark(oklch(48% 0.24 265), oklch(78% 0.11 265))` | The highest value of the sequential chart ramp: a vivid, saturated blue. |
 | `--cinder-chart-ramp-negative` | `light-dark(oklch(50% 0.22 265), oklch(74% 0.12 265))` | The negative end of the diverging chart ramp: a bright blue. |
 | `--cinder-chart-ramp-neutral` | `light-dark(oklch(97.5% 0.008 265), oklch(28% 0.01 265))` | The middle of the diverging chart ramp, where a value is zero: near white, or near the surface in the dark theme. |

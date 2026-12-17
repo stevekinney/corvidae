@@ -1260,7 +1260,7 @@
             "cssProperty": "--cinder-chart-ramp-low",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark(oklch(96.5% 0.016 265), oklch(30% 0.06 265))"
+            "cssRecipe": "light-dark(oklch(96.5% 0.016 265), oklch(38% 0.08 265))"
           }
         }
       },
