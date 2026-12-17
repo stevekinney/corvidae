@@ -271,12 +271,11 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   ],
   'components/core/src/components/data-grid/data-grid.css': [
     {
-      declaration: 'inset -1px 0 0 var(--cinder-border),',
+      declaration: '--_cinder-data-grid-pin-edge-start: inset -1px 0 0 var(--cinder-border);',
       category: 'hairline',
     },
     {
-      declaration:
-        'inset 1px 0 0 var(--cinder-border), var(--_cinder-data-grid-pin-soft-end, 0 0 0 0 transparent);',
+      declaration: '--_cinder-data-grid-pin-edge-end: inset 1px 0 0 var(--cinder-border);',
       category: 'hairline',
     },
   ],
