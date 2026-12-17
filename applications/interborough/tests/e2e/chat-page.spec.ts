@@ -205,6 +205,16 @@ test.describe('an open chat on the sample world', () => {
       state: 'details sheet at 375',
       source: SOURCE,
     });
+    // At the smallest phone the approval that waits is placed again in view, so no reminder of it
+    // is drawn. The browser's own scroll as the layout changed (a coarse pointer, a narrower
+    // window) was once taken for the person taking the transcript, and the card was left out of
+    // view at 320 behind a reminder. The card counts as in the viewport even under the sheet, so
+    // the reminder is what tells a placed card from a released one.
+    await resizeAndSettle(page, { width: 320, height: 640 });
+    await expect(
+      page.locator('[data-chat-approval-open][data-cinder-state="pending"]'),
+    ).toBeInViewport();
+    await expect(page.locator('[data-chat-approval-drawer]')).toHaveCount(0);
   });
 
   test('opens the Permissions select with a help line under each option (17g)', async ({

@@ -16,7 +16,11 @@ import {
   appendUserMessage,
   createConversationHistory,
 } from './builders.ts';
-import { holdApprovalPlacement } from './container/chat-approval-review.ts';
+import {
+  approvalActionRow,
+  approvalPlacementRested,
+  holdApprovalPlacement,
+} from './container/chat-approval-review.ts';
 import { keepCommandFailureInView } from './container/command-failure-reveal.ts';
 import { resolveTurnOutcome, turnStateOf } from './message/turn-outcome.ts';
 import { CINDER_NOTES_METADATA_KEY } from './utilities/index.ts';
@@ -501,6 +505,14 @@ describe('Chat — a waiting approval is placed again in the frame its layout ch
       frame?.();
     }
   };
+  /**
+   * Runs the frames asked for, wherever they stand in the list, and the ones those ask for, until
+   * none is left (at most ten rounds). `runFrames` stops at the sixtieth slot, which a run of many
+   * files can fill with frames other renders asked for and cancelled.
+   */
+  const drainFrames = (): void => {
+    for (let round = 0; round < 10 && frames.some(Boolean); round += 1) runOneFrame();
+  };
   /** Runs the frames asked for so far, and not the ones those ask for: one frame of the page. */
   const runOneFrame = (): void => {
     const asked = frames.length;
@@ -664,6 +676,254 @@ describe('Chat — a waiting approval is placed again in the frame its layout ch
     expect(state.scrollTop).toBe(40);
   });
 
+  test('a transcript the person took is not held again when the same approval starts waiting again (COR-3110)', async () => {
+    const { view, timeline, state, rowAbove, changed } = await renderApproval({
+      content: 600,
+      cardTop: 300,
+    });
+    changed(timeline);
+    drainFrames();
+    expect(state.scrollTop).toBe(200);
+    timeline.dispatchEvent(new Event('wheel'));
+    state.scrollTop = 40;
+    timeline.dispatchEvent(new Event('scroll'));
+    drainFrames();
+    // The composer is blocked a moment and then free again, as a run's status arrives after a
+    // reload: the wait starts over with the same card waiting. That is not a new arrival.
+    await view.rerender({ composerStatus: { kind: 'blocked', reason: 'Reconnecting' } });
+    await corrected();
+    drainFrames();
+    expect(state.scrollTop).toBe(40);
+    await view.rerender({ composerStatus: undefined });
+    await corrected();
+    expect(view.container.querySelector('.cinder-approval-card')).toBe(
+      view.container.querySelector('.cinder-approval-card[data-cinder-state="pending"]'),
+    );
+    drainFrames();
+    expect(state.scrollTop).toBe(40);
+    state.content = 670;
+    state.cardTop = 370;
+    changed(rowAbove);
+    drainFrames();
+    expect(state.scrollTop).toBe(40);
+  });
+
+  test('a scroll the placement did not make, once the arrival has settled, takes the transcript (COR-3110)', async () => {
+    const { timeline, state, rowAbove, changed } = await renderApproval({
+      content: 600,
+      cardTop: 300,
+    });
+    expect(timeline.getAttribute('data-chat-arrival')).toBe('placing');
+    changed(timeline);
+    drainFrames();
+    expect(state.scrollTop).toBe(200);
+    expect(timeline.getAttribute('data-chat-arrival')).toBe('settled');
+    // A script scrolls a row above the card into view, as Playwright does before it clicks: no
+    // wheel, touch, press or key. Then the rows above take their size.
+    state.scrollTop = 40;
+    timeline.dispatchEvent(new Event('scroll'));
+    state.content = 670;
+    state.cardTop = 370;
+    changed(rowAbove);
+    drainFrames();
+    expect(state.scrollTop).toBe(40);
+  });
+
+  test('once the arrival has settled, a box that shrinks and rows that reflow with no input place the card again and take nothing, whichever is heard first', async () => {
+    for (const heardFirst of ['the scroll', 'the observers'] as const) {
+      const { timeline, state, rowAbove, changed } = await renderApproval({
+        content: 600,
+        cardTop: 300,
+      });
+      changed(timeline);
+      drainFrames();
+      expect(state.scrollTop, heardFirst).toBe(200);
+      expect(timeline.getAttribute('data-chat-arrival'), heardFirst).toBe('settled');
+      // The window narrows (375 to 320): the transcript's box is 60 shorter, and the rows above
+      // the card wrap to 80 more. The browser keeps the card's row where it stood on screen
+      // (scroll anchoring), so the transcript scrolls by those 80, and its scroll is heard either
+      // before the observers are told of the layout (a layout forced between frames) or after.
+      state.clientHeight = 340;
+      state.content = 680;
+      state.cardTop = 380;
+      state.scrollTop = 280;
+      if (heardFirst === 'the scroll') timeline.dispatchEvent(new Event('scroll'));
+      changed(timeline);
+      changed(rowAbove);
+      if (heardFirst === 'the observers') timeline.dispatchEvent(new Event('scroll'));
+      drainFrames();
+      // Placed again at the transcript's new end, and still the arrival's, not the person's.
+      expect(state.scrollTop, heardFirst).toBe(340);
+      expect(timeline.getAttribute('data-chat-arrival'), heardFirst).toBe('settled');
+      // Nothing released it: a row that grows after is placed again too.
+      state.content = 730;
+      state.cardTop = 430;
+      changed(rowAbove);
+      timeline.dispatchEvent(new Event('scroll'));
+      drainFrames();
+      expect(state.scrollTop, heardFirst).toBe(390);
+      cleanup();
+      observers.length = 0;
+    }
+  });
+
+  test('once the arrival has settled, a box that grows past where a card taller than it was placed brings it to its new end, and the card is placed again, whichever is heard first', async () => {
+    for (const heardFirst of ['the scroll', 'the observers'] as const) {
+      const { timeline, state, rowAbove, changed, card } = await renderApproval({
+        content: 620,
+        cardTop: 400,
+      });
+      // A card taller than the box is placed by its decision row, its last 40.
+      const actionRow = approvalActionRow(card);
+      if (actionRow === null) throw new Error('The card drew no decision row.');
+      actionRow.getBoundingClientRect = () =>
+        ({
+          top: state.cardTop + 160 - state.scrollTop,
+          bottom: state.cardTop + 200 - state.scrollTop,
+          height: 40,
+        }) as DOMRect;
+      state.clientHeight = 150;
+      changed(timeline);
+      drainFrames();
+      // The decision row's bottom with its clearance on the box's bottom: 600 + 12 - 150.
+      expect(state.scrollTop, heardFirst).toBe(462);
+      expect(timeline.getAttribute('data-chat-arrival'), heardFirst).toBe('settled');
+      // The box grows by 30, so the transcript's end (440) is above where it stood: the browser
+      // brings it to that end, which leaves the row 8 above where the rule puts it.
+      state.clientHeight = 180;
+      state.scrollTop = 440;
+      if (heardFirst === 'the scroll') timeline.dispatchEvent(new Event('scroll'));
+      changed(timeline);
+      if (heardFirst === 'the observers') timeline.dispatchEvent(new Event('scroll'));
+      drainFrames();
+      expect(state.scrollTop, heardFirst).toBe(432);
+      expect(timeline.getAttribute('data-chat-arrival'), heardFirst).toBe('settled');
+      // Nothing released it: a row that grows after is placed again too.
+      state.content = 670;
+      state.cardTop = 450;
+      changed(rowAbove);
+      drainFrames();
+      expect(state.scrollTop, heardFirst).toBe(482);
+      cleanup();
+      observers.length = 0;
+    }
+  });
+
+  // The layouts a design-review capture's run of chat-page.spec.ts logged, in Chromium, as the
+  // browser scrolled the transcript itself and that scroll was heard before the observers said the
+  // layout changed. Its anchor was not the card, so the card moved on screen, and the scroll was
+  // taken for the person: the card was left 26 short of its place at 375 and out of view at 320.
+  const browserScrolls = [
+    {
+      name: 'a coarse pointer (touch emulation) grows the composer and the rows above the card',
+      before: { content: 799, clientHeight: 597, cardTop: 508, rest: 202 },
+      after: { content: 815, clientHeight: 581, cardTop: 524, scrollTop: 208, rest: 234 },
+    },
+    {
+      name: 'the window narrows from 375 to 320 and the rows above the card wrap',
+      before: { content: 805, clientHeight: 597, cardTop: 514, rest: 208 },
+      after: { content: 902, clientHeight: 597, cardTop: 570, scrollTop: 297, rest: 305 },
+    },
+  ] as const;
+  for (const { name, before, after } of browserScrolls) {
+    test(`once the arrival has settled, the browser's own scroll as the layout changes is not the person: ${name}`, async () => {
+      for (const heardFirst of ['the scroll', 'the observers'] as const) {
+        const { timeline, state, rowAbove, changed } = await renderApproval({
+          content: before.content,
+          cardTop: before.cardTop,
+        });
+        state.clientHeight = before.clientHeight;
+        changed(timeline);
+        drainFrames();
+        expect(state.scrollTop, heardFirst).toBe(before.rest);
+        expect(timeline.getAttribute('data-chat-arrival'), heardFirst).toBe('settled');
+        state.content = after.content;
+        state.clientHeight = after.clientHeight;
+        state.cardTop = after.cardTop;
+        state.scrollTop = after.scrollTop;
+        if (heardFirst === 'the scroll') timeline.dispatchEvent(new Event('scroll'));
+        changed(timeline);
+        changed(rowAbove);
+        if (heardFirst === 'the observers') timeline.dispatchEvent(new Event('scroll'));
+        drainFrames();
+        expect(state.scrollTop, heardFirst).toBe(after.rest);
+        expect(timeline.getAttribute('data-chat-arrival'), heardFirst).toBe('settled');
+        // Nothing released it: a row that grows after is placed again too.
+        state.content += 40;
+        state.cardTop += 40;
+        changed(rowAbove);
+        drainFrames();
+        expect(state.scrollTop, heardFirst).toBe(after.rest + 40);
+        cleanup();
+        observers.length = 0;
+      }
+    });
+  }
+
+  test("Chat's own scroll to the top takes the transcript from the placement, though it changes the layout before it scrolls", async () => {
+    const { view, timeline, state, rowAbove, changed } = await renderApproval({
+      content: 600,
+      cardTop: 300,
+    });
+    changed(timeline);
+    drainFrames();
+    expect(state.scrollTop).toBe(200);
+    expect(timeline.getAttribute('data-chat-arrival')).toBe('settled');
+    // scrollToTop forces every row's real layout before it scrolls (`withForcedLayout`): the rows
+    // above the card take 50 more than their estimate, and then the transcript goes to its start.
+    timeline.scrollTo = ((options: ScrollToOptions) => {
+      state.content = 650;
+      state.cardTop = 350;
+      timeline.scrollTop = options.top ?? 0;
+    }) as typeof timeline.scrollTo;
+    (view.component as unknown as { scrollToTop: () => void }).scrollToTop();
+    timeline.dispatchEvent(new Event('scroll'));
+    changed(timeline);
+    drainFrames();
+    // Where the caller asked, not carried back to the card.
+    expect(state.scrollTop).toBe(0);
+    state.content = 700;
+    state.cardTop = 400;
+    changed(rowAbove);
+    drainFrames();
+    expect(state.scrollTop).toBe(0);
+  });
+
+  test('a scroll a host placement made and said so is not the person, though the rows moved after it', async () => {
+    const { timeline, state, rowAbove, changed } = await renderApproval({
+      content: 600,
+      cardTop: 300,
+    });
+    changed(timeline);
+    drainFrames();
+    expect(state.scrollTop).toBe(200);
+    // The rows above grow by 100, and the host places the card by the same rule before Chat
+    // does: it scrolls to the new end and says where it left the transcript.
+    state.content = 700;
+    state.cardTop = 400;
+    state.scrollTop = 300;
+    approvalPlacementRested(timeline);
+    // They grow by 50 more before that scroll is heard: the card is off its place, but the
+    // transcript is where a placement left it.
+    state.content = 750;
+    state.cardTop = 450;
+    timeline.dispatchEvent(new Event('scroll'));
+    changed(rowAbove);
+    drainFrames();
+    expect(state.scrollTop).toBe(350);
+  });
+
+  test('a scroll heard while the arrival is still placing is not the person: the card is placed', async () => {
+    const { timeline, state, changed } = await renderApproval({ content: 600, cardTop: 300 });
+    expect(timeline.getAttribute('data-chat-arrival')).toBe('placing');
+    state.scrollTop = 40;
+    timeline.dispatchEvent(new Event('scroll'));
+    changed(timeline);
+    drainFrames();
+    expect(state.scrollTop).toBe(200);
+    expect(timeline.getAttribute('data-chat-arrival')).toBe('settled');
+  });
+
   test('while the placement holds the transcript, a move it did not make itself does not bring Jump to latest', async () => {
     // 1000 in a box of 400, the card from 300 to 500: it rests with its bottom clear, at 112, far
     // from the transcript's end.
@@ -763,6 +1023,102 @@ describe('Chat — a waiting approval is placed again in the frame its layout ch
     expect(container.hasAttribute('data-jump-visible')).toBe(false);
   });
 
+  test('while the reminder shows it is the one way back: no Jump to latest beside it, and once no approval waits Jump to latest is offered', async () => {
+    // 1000 in a box of 400, the card from 300 to 500: it rests with its bottom clear, at 112.
+    const { view, timeline, state, changed } = await renderApproval({
+      content: 1000,
+      cardTop: 300,
+    });
+    const container = view.container.querySelector<HTMLElement>('.chat-container')!;
+    changed(timeline);
+    runFrames();
+    await tick();
+    expect(timeline.getAttribute('data-chat-arrival')).toBe('settled');
+    // The person takes the transcript back to its start (they chose a row above the card): Deny and
+    // Approve are out of reach, 600 from the transcript's end, far enough for Jump to latest.
+    timeline.dispatchEvent(new Event('wheel'));
+    state.scrollTop = 0;
+    timeline.dispatchEvent(new Event('scroll'));
+    runFrames();
+    await tick();
+    const drawn = (selector: string): boolean => view.container.querySelector(selector) !== null;
+    expect(drawn('[data-chat-approval-drawer]')).toBe(true);
+    expect(drawn('.chat-jump-button')).toBe(false);
+    // Nor the band the control floats in, whose faded edge would wash out the card above it.
+    expect(container.hasAttribute('data-jump-visible')).toBe(false);
+
+    // The run goes on and no approval waits any more, with the transcript where the person left it.
+    await view.rerender({
+      conversation: appendAssistantMessage(
+        appendUserMessage(createConversationHistory({ id: 'pinned' }), 'refund it'),
+        'Refunded.',
+      ),
+    });
+    await corrected();
+    runFrames();
+    await tick();
+    expect(state.scrollTop).toBe(0);
+    expect(drawn('[data-chat-approval-drawer]')).toBe(false);
+    expect(drawn('.chat-jump-button')).toBe(true);
+    expect(container.hasAttribute('data-jump-visible')).toBe(true);
+  });
+
+  test('a decision row the band would cover keeps the reminder through every pass, and never shows under the band without it', async () => {
+    // 1000 in a box of 400, the card from 300 to 500, its Deny and Approve from 452 to 488.
+    const { view, timeline, card, state, changed } = await renderApproval({
+      content: 1000,
+      cardTop: 300,
+    });
+    const container = view.container.querySelector<HTMLElement>('.chat-container')!;
+    // The transcript's box as the page lays it out: 400, less the reminder's 70 while it shows and
+    // the band's 40 while Jump to latest does.
+    Object.defineProperty(state, 'clientHeight', {
+      get: () =>
+        400 -
+        (view.container.querySelector('[data-chat-approval-drawer]') === null ? 0 : 70) -
+        (container.hasAttribute('data-jump-visible') ? 40 : 0),
+    });
+    timeline.getBoundingClientRect = () =>
+      ({
+        top: 0,
+        bottom: state.clientHeight,
+        left: 0,
+        right: 300,
+        width: 300,
+        height: state.clientHeight,
+      }) as DOMRect;
+    approvalActionRow(card)!.getBoundingClientRect = () =>
+      ({
+        top: 452 - state.scrollTop,
+        bottom: 488 - state.scrollTop,
+        left: 10,
+        right: 290,
+        width: 280,
+        height: 36,
+      }) as DOMRect;
+    changed(timeline);
+    runFrames();
+    await tick();
+    // The person scrolls up so the row ends 380 into the box: inside it with no band, under the
+    // band (from 360) while Jump to latest is offered, 512 from the transcript's end.
+    timeline.dispatchEvent(new Event('wheel'));
+    state.scrollTop = 108;
+    timeline.dispatchEvent(new Event('scroll'));
+    runFrames();
+    await tick();
+    const seen: string[] = [];
+    for (let pass = 0; pass < 4; pass += 1) {
+      changed(timeline);
+      changed(card);
+      runFrames();
+      await tick();
+      seen.push(
+        `${view.container.querySelector('[data-chat-approval-drawer]') === null ? 'no reminder' : 'reminder'}, ${container.hasAttribute('data-jump-visible') ? 'band' : 'no band'}`,
+      );
+    }
+    expect(seen).toEqual(Array.from({ length: 4 }, () => 'reminder, no band'));
+  });
+
   test('a host that holds the transcript is told of every change, wherever its placement left the transcript, until it lets go', async () => {
     const { view, conversation, timeline, state, boxChanged, rowChanged, layOut, rowGrows, rests } =
       renderChat({ scrollHeight: 580, clientHeight: 400, scrollTop: 0 }, MASKED);
@@ -832,6 +1188,43 @@ describe('Chat — a waiting approval is placed again in the frame its layout ch
     refusalCleared();
     rowChanged();
     expect(placed).toBe(1);
+  });
+});
+
+describe('Chat — a finished reply that grows its action row stays in view', () => {
+  test('a delivered follow-up after a finished turn rests with the reply’s action row in view, though the browser’s scroll is heard first', async () => {
+    // Replayed from the direct Codex capture at 375 (COR-3110): no approval waits. The transcript
+    // rests with the steered reply's text on the end of the reading box, rows ending 1040 in a box
+    // of 650.
+    const { view, state, boxChanged, rowChanged, layOut, rowGrows } = renderChat(
+      { scrollHeight: 1100, clientHeight: 650, scrollTop: 0 },
+      MASKED,
+    );
+    const container = view.container.querySelector<HTMLElement>('.chat-container')!;
+    const timeline = view.container.querySelector<HTMLElement>('.chat-timeline')!;
+    rowGrows(1040);
+    layOut();
+    boxChanged();
+    expect(state.scrollTop).toBe(390);
+    // The turn finishes: the reply's time, Reply details and Branch row come in (96 more) as the
+    // composer takes 16 more. The browser scrolls the transcript 48 toward the end, holding a row in
+    // place, and that scroll is heard before the observers say the layout changed.
+    rowGrows(1136);
+    state.clientHeight = 634;
+    state.scrollTop = 438;
+    timeline.dispatchEvent(new Event('scroll'));
+    boxChanged();
+    rowChanged();
+    // Pinned in the frame the layout changed: the reply's last row ends on the end of the reading
+    // box, its action row in view. Nothing else is owed to rest it later: in the capture, nothing
+    // did, and the frame was taken 64 short with no Jump to latest (68 from the end, under 200).
+    const reply = [...timeline.querySelectorAll<HTMLElement>('.chat-message-wrapper')].at(-1)!;
+    expect(state.scrollTop).toBe(1136 - 634);
+    expect(reply.getBoundingClientRect().bottom).toBe(634);
+    await tick();
+    expect(state.scrollTop).toBe(1136 - 634);
+    // Nothing is left to jump to.
+    expect(container.hasAttribute('data-jump-visible')).toBe(false);
   });
 });
 

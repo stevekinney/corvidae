@@ -287,18 +287,35 @@ export function designReviewSlug(
  * capture runs twice produced whole-page shots whose table and code frames were empty, a false
  * witness on exactly the screens a Markdown change touches. Each node is scrolled into view, so a
  * browser that defers offscreen paint renders it, given two frames, and then held to visible cell
- * text or settled, non-empty code. The outlet's scroll position is put back afterwards, so the shot
- * is of the page as its specification left it. A page with no Markdown node returns at once.
+ * text or settled, non-empty code. The outlet's scroll position is put back afterwards
+ * ({@link markdownScrollBoxes}). A page with no Markdown node returns at once.
+ *
+ * A transcript where an approval waits (`[data-chat-arrival]`) is never scrolled: once the arrival
+ * has settled, Chat takes a scroll that no placement made for the person taking the transcript,
+ * and stops placing the card for good, so a screen captured after it (the same state at 320) loses
+ * the card. Putting the position back afterwards cannot undo that, because the scroll is heard in
+ * the frame the node is held in view for, and nor is the transcript put back. Its nodes are held to
+ * the same text where they stand in the transcript's box, which the browser paints as it is on
+ * screen, and the ones outside it are skipped: a transcript clips them out of every shot, and a
+ * full-page shot calls this again after the page is stretched.
  */
 export async function waitForMarkdownPaint(page: Page): Promise<void> {
   const nodes = page.locator('[data-cinder-markdown-node]:visible');
   const count = await nodes.count();
   if (count === 0) return;
-  const outlet = page.locator('main.weft-shell-outlet');
-  const scrollTop = await outlet.evaluate((element) => element.scrollTop);
+  // No root: in the page it reads the page's own document.
+  const positions = await page.evaluateHandle(markdownScrollBoxes, undefined);
   for (let index = 0; index < count; index += 1) {
     const node = nodes.nth(index);
-    await node.scrollIntoViewIfNeeded();
+    const place = await node.evaluate((element) => {
+      const transcript = element.closest('[data-chat-arrival]');
+      if (transcript === null) return 'free';
+      const box = element.getBoundingClientRect();
+      const view = transcript.getBoundingClientRect();
+      return box.bottom > view.top && box.top < view.bottom ? 'in view' : 'clipped';
+    });
+    if (place === 'clipped') continue;
+    if (place === 'free') await node.scrollIntoViewIfNeeded();
     await nextFrame(page);
     const kind = await node.getAttribute('data-cinder-markdown-node');
     if (kind === 'table') {
@@ -310,10 +327,45 @@ export async function waitForMarkdownPaint(page: Page): Promise<void> {
       await expect(block.locator('pre code').first()).toBeVisible();
     }
   }
-  await outlet.evaluate((element, top) => {
-    element.scrollTop = top;
-  }, scrollTop);
+  await positions.evaluate(restoreScrollBoxes);
+  await positions.dispose();
   await nextFrame(page);
+}
+
+/** Where a box stood: its `scrollTop`. */
+export interface ScrollBoxPosition {
+  readonly top: number;
+}
+
+/**
+ * The boxes {@link waitForMarkdownPaint} puts back, with where they stand now: the shell's outlet
+ * (`main.weft-shell-outlet`), and nothing else. Every other box a node was scrolled into view in,
+ * a transcript among them, stays where the wait left it, so a transcript rests on the last Markdown
+ * node it showed, as the screens on `main` were captured; putting it back where the app left it
+ * moved a finished run's transcript off its last reply, under the composer. A transcript where an
+ * approval waits (`[data-chat-arrival]`) is never recorded, and the wait never scrolls it. Runs in
+ * the page, so it names nothing outside it.
+ */
+export function markdownScrollBoxes(root: ParentNode = document): Map<Element, ScrollBoxPosition> {
+  const boxes = new Map<Element, ScrollBoxPosition>();
+  const outlet = root.querySelector('main.weft-shell-outlet');
+  if (outlet !== null && outlet.closest('[data-chat-arrival]') === null) {
+    boxes.set(outlet, { top: outlet.scrollTop });
+  }
+  return boxes;
+}
+
+/**
+ * Puts every box {@link markdownScrollBoxes} recorded back where it stood. A box that has come to
+ * be, or to sit inside, a transcript where an approval waits since is left alone: an older position
+ * written back would be a scroll no placement made, which Chat takes for the person taking the
+ * transcript. Runs in the page.
+ */
+export function restoreScrollBoxes(boxes: ReadonlyMap<Element, ScrollBoxPosition>): void {
+  for (const [box, { top }] of boxes) {
+    if (box.closest('[data-chat-arrival]') !== null) continue;
+    box.scrollTop = top;
+  }
 }
 
 /**

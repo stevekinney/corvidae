@@ -97,6 +97,23 @@ async function assertCanonicalCallPair(page: Page, rawCallId: string, reviewId: 
   return { card, callId, railKey, row };
 }
 
+/**
+ * Waits for a page that opens on a waiting approval to finish bringing the person to it: the card
+ * waits, and the transcript says its arrival placement has settled (`data-chat-arrival`). From then
+ * on a scroll the placement did not make (Playwright's scroll into view before a click) takes the
+ * transcript, and no placement carries it back. Before COR-3110 the page placed the expired card
+ * above while Chat placed the waiting one, so the closed group header above them never stood still
+ * and an approval row took the tap (the coarse-phone runs 48048880804 and 48112764546).
+ */
+async function waitForApprovalArrival(page: Page, rawCallId: string): Promise<void> {
+  const card = approvalCard(page, rawCallId);
+  await expect(card).toHaveAttribute('data-cinder-state', 'pending');
+  await expect(page.locator('.chat-timeline', { has: card })).toHaveAttribute(
+    'data-chat-arrival',
+    'settled',
+  );
+}
+
 /** Traverses the live approval card with real Tab events until a decision control is focused. */
 async function reachApprovalDecision(page: Page, card: Locator): Promise<void> {
   const focusableSelector =
@@ -715,6 +732,7 @@ for (const viewport of VIEWPORTS) {
       // The retry is a real server run. Reread its durable transcript so the new approval is pending
       // while the old receipt remains expired history.
       await page.reload();
+      await waitForApprovalArrival(page, 'expiring-approval-2');
       const reloadedExpiredCall = await assertCanonicalCallPair(
         page,
         'expiring-approval-1',

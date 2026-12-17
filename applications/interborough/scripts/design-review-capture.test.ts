@@ -17,13 +17,16 @@ import {
   designReviewSlug,
   designReviewWorld,
   drawnColorScheme,
+  markdownScrollBoxes,
   nextFrame,
   ownsCapturePass,
   proveWitnessFrame,
+  restoreScrollBoxes,
   settleForCapture,
   withPointerCleanup,
 } from '~/tests/e2e/design-review-capture.ts';
 import { E2E_FIRST_RUN_PORT, E2E_PORT, E2E_SHOWCASE_PORT } from '~/tests/e2e/e2e-constants.ts';
+import { waitingStepReachable } from '~/tests/e2e/waiting-step.ts';
 import {
   captureCount,
   captureDesignReview,
@@ -495,6 +498,94 @@ describe('capture file names', () => {
         expect(widths).toEqual([1280, 1920]);
       });
     });
+  });
+});
+
+describe('the boxes the Markdown paint wait puts back', () => {
+  /** The outlet holding a transcript, with Markdown in it, and with `arrival` an approval waiting. */
+  function markdownPage(arrival: boolean) {
+    const document = new Window().document as unknown as Document;
+    document.body.innerHTML = `
+      <main class="weft-shell-outlet">
+        <div class="chat-timeline"${arrival ? ' data-chat-arrival="settled"' : ''}>
+          <article class="chat-message"><div data-cinder-markdown-node="code-block"></div></article>
+        </div>
+      </main>`;
+    const outlet = document.querySelector('main');
+    const transcript = document.querySelector('.chat-timeline');
+    if (outlet === null || transcript === null) throw new Error('No outlet or transcript.');
+    return { document, outlet, transcript };
+  }
+
+  test('puts the outlet back and leaves a finished transcript on the Markdown it was scrolled to, as on main', () => {
+    const { document, outlet, transcript } = markdownPage(false);
+    outlet.scrollTop = 30;
+    transcript.scrollTop = 400;
+    const boxes = markdownScrollBoxes(document);
+    // The wait scrolls a Markdown node into view: the outlet and the transcript both move.
+    outlet.scrollTop = 90;
+    transcript.scrollTop = 326;
+    restoreScrollBoxes(boxes);
+    expect(outlet.scrollTop).toBe(30);
+    // Put back at 400, a finished run's transcript sat 74px higher than main's screens, with the
+    // command output it showed cut off under the composer.
+    expect(transcript.scrollTop).toBe(326);
+  });
+
+  test('never touches a transcript where an approval waits, though its placement moved it meanwhile', () => {
+    const { document, outlet, transcript } = markdownPage(true);
+    outlet.scrollTop = 30;
+    transcript.scrollTop = 200;
+    const boxes = markdownScrollBoxes(document);
+    expect(boxes.has(transcript)).toBe(false);
+    // While the wait holds a node beside it, the rows settle and the approval's placement moves
+    // the transcript to the card's new place.
+    outlet.scrollTop = 90;
+    transcript.scrollTop = 240;
+    restoreScrollBoxes(boxes);
+    expect(outlet.scrollTop).toBe(30);
+    // Written back to 200, the transcript would be a scroll no placement made: Chat would take it
+    // for the person and never place the card again.
+    expect(transcript.scrollTop).toBe(240);
+  });
+});
+
+describe('the waiting step a phone capture waits to reach', () => {
+  test('is checked where a person scrolls to it, and the transcript is back where it stood before the browser reports the scroll', () => {
+    const document = new Window().document as unknown as Document;
+    document.body.innerHTML = `
+      <main class="weft-shell-outlet">
+        <div class="chat-timeline" data-chat-arrival="settled">
+          <div data-cinder-tool-call-status="waiting">
+            <div class="chat-tool-call-row">
+              <span class="chat-tool-call-label">Using Issue refund 4471</span>
+              <span class="chat-tool-call-status">Waiting for approval</span>
+            </div>
+          </div>
+        </div>
+      </main>`;
+    const outlet = document.querySelector('main')!;
+    const transcript = document.querySelector<HTMLElement>('.chat-timeline')!;
+    const row = document.querySelector<HTMLElement>('.chat-tool-call-row')!;
+    // Where the approval's placement left the transcript, as the capture's ready step runs.
+    transcript.scrollTop = 234;
+    // Centring the step scrolls the transcript (and the outlet) as a browser would.
+    let scrolledTo: number | undefined;
+    row.scrollIntoView = () => {
+      transcript.scrollTop = 179;
+      outlet.scrollTop = 12;
+    };
+    document.elementFromPoint = () => {
+      scrolledTo = transcript.scrollTop;
+      return row;
+    };
+    expect(waitingStepReachable(document)).toBe(true);
+    // Measured at the scrolled position...
+    expect(scrolledTo).toBe(179);
+    // ...and put back in the same task: left at 179, Chat would hear a scroll no placement made
+    // and take the transcript for the person, and every screen after would lose the card.
+    expect(transcript.scrollTop).toBe(234);
+    expect(outlet.scrollTop).toBe(0);
   });
 });
 

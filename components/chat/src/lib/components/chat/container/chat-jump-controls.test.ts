@@ -75,7 +75,10 @@ describe('Jump to latest on a phone', () => {
 
   test('stays hidden while the transcript sits where a waiting item lifted it', () => {
     expect(chat).toContain(
-      'const jumpButtonShown = $derived(scrollState.showJumpButton && !attentionLifted);',
+      'const jumpOffered = $derived(scrollState.showJumpButton && !attentionLifted);',
+    );
+    expect(chat).toContain(
+      'const jumpButtonShown = $derived(jumpOffered && !approvalReminderShown);',
     );
     expect(chat).toContain('showJumpButton={jumpButtonShown}');
     // The lift sets it; only the transcript moving from where the lift left it, or nothing
