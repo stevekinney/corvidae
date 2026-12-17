@@ -140,7 +140,10 @@
     block-size: 1em;
   }
 
-  .cinder-action-row:dir(rtl) .cinder-action-row__chevron {
+  .cinder-action-row:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-action-row__chevron {
     transform: scaleX(-1);
   }
 
