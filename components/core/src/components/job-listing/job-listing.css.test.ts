@@ -18,3 +18,12 @@ describe('JobListing stylesheet', () => {
     expect(cover.get('border-radius')).toBe('var(--cinder-radius-md)');
   });
 });
+
+describe('JobListing header slot', () => {
+  test('is inset by the rows own padding so it shares their left edge', () => {
+    const intro = declarationsFor(stylesheet, '.cinder-job-listing__intro');
+    const item = declarationsFor(stylesheet, '.cinder-job-listing__item');
+    expect(intro.get('padding-inline')).toBe('var(--cinder-space-4)');
+    expect(intro.get('padding-inline')).toBe(item.get('padding-inline'));
+  });
+});

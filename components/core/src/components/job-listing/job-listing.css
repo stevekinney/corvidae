@@ -10,6 +10,12 @@
     font-family: var(--cinder-font-sans);
   }
 
+  /* The header slot starts where the rows' titles do, not at the list's hairlines. */
+  .cinder-job-listing__intro {
+    margin-block-end: var(--cinder-space-6);
+    padding-inline: var(--cinder-space-4);
+  }
+
   .cinder-job-listing__list {
     margin: 0;
     padding: 0;

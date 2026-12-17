@@ -22,6 +22,7 @@
     items,
     groupBy = 'none',
     headingLevel = 3,
+    header,
     emptyMessage = 'No open positions right now.',
     class: customClassName,
     ...rest
@@ -118,6 +119,9 @@
   class={classNames('cinder-job-listing', customClassName)}
   data-cinder-grouped={grouped ? '' : undefined}
 >
+  {#if header}
+    <div class="cinder-job-listing__intro">{@render header()}</div>
+  {/if}
   {#if renderableItems.length === 0}
     <p class="cinder-job-listing__empty">{emptyMessage}</p>
   {:else if grouped}

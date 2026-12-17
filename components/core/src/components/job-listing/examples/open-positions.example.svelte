@@ -64,12 +64,14 @@
   ];
 </script>
 
-<Section
-  size="display"
-  align="start"
-  eyebrow="Careers"
-  title="Open positions"
-  description="Join a small team that cares a great deal about the details."
->
-  <JobListing {items} headingLevel={3} />
-</Section>
+<JobListing {items} headingLevel={3}>
+  {#snippet header()}
+    <Section
+      size="display"
+      align="start"
+      eyebrow="Careers"
+      title="Open positions"
+      description="Join a small team that cares a great deal about the details."
+    />
+  {/snippet}
+</JobListing>

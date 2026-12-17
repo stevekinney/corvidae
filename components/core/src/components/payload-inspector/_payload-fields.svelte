@@ -27,7 +27,6 @@
   import InlineLoading from '../inline-loading/inline-loading.svelte';
   import SourceDiffViewer from '../source-diff-viewer/source-diff-viewer.svelte';
   import { countPatchChanges } from '../source-diff-viewer/source-diff-viewer.utilities.ts';
-  import Tooltip from '../tooltip/tooltip.svelte';
   import { humanizeIdentifier } from '@lostgradient/foundation/utilities/humanize-identifier.ts';
   import { readPayloadEntries, isUnifiedPatch } from './payload-inspector-fields.ts';
   import {
@@ -88,20 +87,19 @@
   {@const text = labelFor(key)}
   {#if key.length > LONG_KEY_LENGTH}
     {@const open = openKeys.get(key) === true}
-    <Tooltip text={describeLongKey(key)} placement="bottom">
-      <!-- The label is cut to three lines. Its tooltip carries the whole key for a pointer and a
-           keyboard; the button opens it in place, which is the only way to read it on a touch
-           screen, where no tooltip shows. -->
-      <button
-        type="button"
-        class="cinder-payload-inspector__long-key"
-        aria-expanded={open}
-        data-cinder-open={open ? '' : undefined}
-        onclick={() => openKeys.set(key, !open)}
-      >
-        {text}
-      </button>
-    </Tooltip>
+    <!-- The label is cut to three lines. The button opens the whole key in place, for a pointer, a
+         keyboard and a touch screen alike. Its native title states the length and never opens a
+         floating panel that could cover the card's header. -->
+    <button
+      type="button"
+      class="cinder-payload-inspector__long-key"
+      title={describeLongKey(key)}
+      aria-expanded={open}
+      data-cinder-open={open ? '' : undefined}
+      onclick={() => openKeys.set(key, !open)}
+    >
+      {text}
+    </button>
   {:else}
     {text}
   {/if}
