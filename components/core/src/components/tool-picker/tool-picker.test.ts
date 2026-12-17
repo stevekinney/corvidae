@@ -698,10 +698,8 @@ describe('ToolPicker round-two fixes', () => {
     const prefixes = [...row.querySelectorAll('.cinder-tool-picker__fact-label')];
     expect(prefixes.map((node) => node.textContent?.trim())).toEqual(['Risk:', 'Asks first:']);
     for (const node of prefixes) expect(node.getAttribute('aria-hidden')).toBe('true');
-    const css = (await Bun.file(new URL('./tool-picker.css', import.meta.url)).text()).replace(
-      /\s+/g,
-      ' ',
-    );
+    const source = await Bun.file(new URL('./tool-picker.css', import.meta.url)).text();
+    const css = source.replace(/\s+/g, ' ');
     expect(css).toMatch(/__fact-label \{ display: none;/);
     const narrow = css.slice(css.indexOf('@container (max-width: 30rem)'));
     expect(narrow).toMatch(/__fact-label \{ display: inline; \}/);
