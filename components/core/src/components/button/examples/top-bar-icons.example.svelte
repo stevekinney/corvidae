@@ -17,7 +17,9 @@
     <Button iconOnly quiet variant="ghost" aria-label={`Notifications, ${unread} unread`}>
       {#snippet leadingIcon()}<Bell size={16} aria-hidden="true" />{/snippet}
     </Button>
-    <span style="position: absolute; inset-block-start: -4px; inset-inline-end: -4px">
+    <span
+      style="position: absolute; inset-block-start: calc(-1 * var(--cinder-space-1-5)); inset-inline-end: calc(-1 * var(--cinder-space-1-5)); pointer-events: none"
+    >
       <Badge variant="accent" size="xs">{unread}</Badge>
     </span>
   </span>

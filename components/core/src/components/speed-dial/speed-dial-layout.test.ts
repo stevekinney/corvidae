@@ -26,6 +26,22 @@ describe('SpeedDial layout', () => {
   });
 });
 
+describe('SpeedDial vertical rows', () => {
+  test('a vertical action row keeps its circle in the middle column whatever side its label takes', () => {
+    expect(css).toContain('grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)');
+    const start = declarationsFor(
+      css,
+      ".cinder-speed-dial__actions[data-cinder-direction='up'] .cinder-speed-dial-action[data-cinder-label-placement='start'] .cinder-speed-dial-action__label",
+    );
+    expect(start.get('grid-column')).toBe('1');
+    const circle = declarationsFor(
+      css,
+      ".cinder-speed-dial__actions[data-cinder-direction='up'] .cinder-speed-dial-action > button",
+    );
+    expect(circle.get('grid-column')).toBe('2');
+  });
+});
+
 describe('SpeedDial open surface and disabled rows', () => {
   test('the actions surface pads its contents a step inside its edge', () => {
     expect(declarationsFor(css, '.cinder-speed-dial__actions').get('padding')).toBe(

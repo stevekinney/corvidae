@@ -107,8 +107,10 @@
     display: inline-block;
     width: 0.75em;
     height: 0.75em;
-    border: 2px solid currentColor;
-    border-inline-end-color: transparent;
+    /* A faint full ring with a bright arc on it, so a frozen frame (reduced motion) still reads as
+       a ring being worked and never as a stray letter C. */
+    border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-inline-end-color: currentColor;
     border-radius: 50%;
     animation: cinder-button-spin var(--cinder-duration-spin) linear infinite;
   }
