@@ -197,10 +197,12 @@ for (const width of [320, 375, 1280] as const) {
         expect(geometry).toHaveLength(BASE_RECTS[width].length);
         geometry.forEach((rect, index) => {
           rect.forEach((coordinate, axis) => {
-            expect(
-              Math.abs(coordinate - BASE_RECTS[width][index]![axis]!),
-              `Rectangle ${index}, ${['x', 'y', 'width', 'height'][axis]}`,
-            ).toBeLessThanOrEqual(0.5);
+            expect
+              .soft(
+                Math.abs(coordinate - BASE_RECTS[width][index]![axis]!),
+                `Rectangle ${index}, ${['x', 'y', 'width', 'height'][axis]} is ${coordinate}`,
+              )
+              .toBeLessThanOrEqual(0.5);
           });
         });
 
