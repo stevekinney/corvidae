@@ -81,10 +81,9 @@ describe('Card CSS contract', () => {
   test('a default-edge card draws the page hairline, and a plain card still draws none (COR-2697)', async () => {
     const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
     const noneBlock = css.match(/\.cinder-card\[data-cinder-edge='none'\]\s*\{[^}]*\}/)?.[0] ?? '';
-    // The structural hairline in both themes: in dark the page edge was transparent and the fill
-    // step alone left a default card's edge a hair from the page (reviewed three rounds running).
-    expect(noneBlock).toContain('border-color: var(--cinder-border)');
-    expect(noneBlock).not.toContain('--_cinder-page-edge');
+    // The page hairline: drawn in light, transparent in dark, where the surface step parts a card
+    // from the page (owner decision, COR-2697). A structural border on the root would break COR-2311.
+    expect(noneBlock).toContain('border-color: var(--_cinder-page-edge)');
     // The plain variant's transparent border comes later at the same specificity, so it wins.
     const plainIndex = css.indexOf(".cinder-card[data-cinder-variant='plain'] {");
     expect(plainIndex).toBeGreaterThan(css.indexOf(".cinder-card[data-cinder-edge='none'] {"));

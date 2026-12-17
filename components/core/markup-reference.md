@@ -196,36 +196,38 @@ Attributes: `data-cinder-control-align="stretch"`, `data-cinder-full-width`, `da
 Example `setting-row/basic`:
 
 ```html
-<div class="cinder-setting-row" data-cinder-control-align="stretch">
-  <div class="cinder-form-field cinder-setting-row__field">
-    <label id="display-name-label" for="display-name" class="cinder-form-field__label"
-      >Display name
-    </label>
-    <div
-      data-cinder-variant="default"
-      class="cinder-form-field cinder-input-field"
-      data-cinder-full-width=""
-    >
-      <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
-        <input
-          id="display-name"
-          type="text"
-          placeholder="Ada Lovelace"
-          value=""
-          class="cinder-input"
-          data-cinder-full-width="true"
-          data-cinder-variant="default"
-          data-cinder-size="md"
-          aria-describedby="display-name-description"
-        />
+<div style="max-inline-size: 44rem;">
+  <div class="cinder-setting-row" data-cinder-control-align="stretch">
+    <div class="cinder-form-field cinder-setting-row__field">
+      <label id="display-name-label" for="display-name" class="cinder-form-field__label"
+        >Display name
+      </label>
+      <div
+        data-cinder-variant="default"
+        class="cinder-form-field cinder-input-field"
+        data-cinder-full-width=""
+      >
+        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+          <input
+            id="display-name"
+            type="text"
+            placeholder="Ada Lovelace"
+            value=""
+            class="cinder-input"
+            data-cinder-full-width="true"
+            data-cinder-variant="default"
+            data-cinder-size="md"
+            aria-describedby="display-name-description"
+          />
+        </div>
+        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
       </div>
-      <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+      <p id="display-name-description" class="cinder-form-field__description">
+        Shown to collaborators.
+      </p>
+      <div class="cinder-setting-row__status" role="status"></div>
+      <p class="cinder-form-field__error" aria-live="polite"></p>
     </div>
-    <p id="display-name-description" class="cinder-form-field__description">
-      Shown to collaborators.
-    </p>
-    <div class="cinder-setting-row__status" role="status"></div>
-    <p class="cinder-form-field__error" aria-live="polite"></p>
   </div>
 </div>
 ```
@@ -930,7 +932,7 @@ The bar docks to the bottom of the page, flush, with a top border. On a short pa
 
 Classes: `cinder-button`, `cinder-docked-action-bar`, `cinder-docked-action-bar__actions`, `cinder-docked-action-bar__content`, `cinder-docked-action-bar__row`, `cinder-docked-action-bar__status`, `cinder-form-field`, `cinder-form-field__control`, `cinder-form-field__error`, `cinder-form-field__label`, `cinder-input`, `cinder-input-field`, `cinder-input-field__error`, `cinder-input-host`, `cinder-sr-only`, `cinder-stale-region`.
 
-Modifier classes: `button-size-medium`, `button-variant-secondary`.
+Modifier classes: `button-size-medium`, `button-variant-primary`, `button-variant-soft-danger`.
 
 Attributes: `data-cinder-full-width`, `data-cinder-full-width="true"`, `data-cinder-hit-target="44"`, `data-cinder-size="md"`, `data-cinder-variant="default"`, `data-cinder-variant="strip"`.
 
@@ -982,17 +984,17 @@ Example `docked-action-bar/basic`:
           <div class="cinder-docked-action-bar__actions">
             <button
               type="button"
-              class="cinder-button button-variant-secondary button-size-medium"
-              data-cinder-hit-target="44"
-            >
-              Send a message
-            </button>
-            <button
-              type="button"
-              class="cinder-button button-variant-secondary button-size-medium"
+              class="cinder-button button-variant-soft-danger button-size-medium"
               data-cinder-hit-target="44"
             >
               Cancel run
+            </button>
+            <button
+              type="button"
+              class="cinder-button button-variant-primary button-size-medium"
+              data-cinder-hit-target="44"
+            >
+              Send a message
             </button>
           </div>
         </div>
@@ -1054,17 +1056,17 @@ Example `docked-action-bar/basic`:
           <div class="cinder-docked-action-bar__actions">
             <button
               type="button"
-              class="cinder-button button-variant-secondary button-size-medium"
-              data-cinder-hit-target="44"
-            >
-              Send a message
-            </button>
-            <button
-              type="button"
-              class="cinder-button button-variant-secondary button-size-medium"
+              class="cinder-button button-variant-soft-danger button-size-medium"
               data-cinder-hit-target="44"
             >
               Cancel run
+            </button>
+            <button
+              type="button"
+              class="cinder-button button-variant-primary button-size-medium"
+              data-cinder-hit-target="44"
+            >
+              Send a message
             </button>
           </div>
         </div>
@@ -1134,7 +1136,7 @@ While the stream is reconnecting the bar is off. Buttons that opt in with mutati
 
 Classes: `cinder-button`, `cinder-docked-action-bar`, `cinder-docked-action-bar__actions`, `cinder-docked-action-bar__content`, `cinder-docked-action-bar__reason`, `cinder-docked-action-bar__row`, `cinder-docked-action-bar__status`, `cinder-form-field`, `cinder-form-field__control`, `cinder-form-field__error`, `cinder-form-field__label`, `cinder-input`, `cinder-input-field`, `cinder-input-field__error`, `cinder-input-host`, `cinder-sr-only`, `cinder-stale-region`.
 
-Modifier classes: `button-size-medium`, `button-variant-secondary`.
+Modifier classes: `button-size-medium`, `button-variant-primary`, `button-variant-secondary`, `button-variant-soft-danger`.
 
 Attributes: `data-cinder-full-width`, `data-cinder-full-width="true"`, `data-cinder-hit-target="44"`, `data-cinder-off`, `data-cinder-size="md"`, `data-cinder-stale`, `data-cinder-variant="card"`, `data-cinder-variant="default"`.
 
@@ -1182,21 +1184,21 @@ Example `docked-action-bar/off`:
         <div class="cinder-docked-action-bar__actions">
           <button
             type="button"
-            class="cinder-button button-variant-secondary button-size-medium"
-            data-cinder-hit-target="44"
-            aria-disabled="true"
-            aria-describedby="s1"
-          >
-            Send a message
-          </button>
-          <button
-            type="button"
-            class="cinder-button button-variant-secondary button-size-medium"
+            class="cinder-button button-variant-soft-danger button-size-medium"
             data-cinder-hit-target="44"
             aria-disabled="true"
             aria-describedby="s1"
           >
             Cancel run
+          </button>
+          <button
+            type="button"
+            class="cinder-button button-variant-primary button-size-medium"
+            data-cinder-hit-target="44"
+            aria-disabled="true"
+            aria-describedby="s1"
+          >
+            Send a message
           </button>
         </div>
       </div>
@@ -2018,203 +2020,216 @@ Example `form-actions/sticky`:
 
 ```html
 <div
-  style="max-block-size: 20rem; max-inline-size: 32rem; overflow: auto; padding: var(--cinder-space-3) var(--cinder-space-3) 0; border: var(--cinder-border-width) solid var(--cinder-border);"
+  style="max-block-size: 28rem; max-inline-size: 32rem; overflow: auto; border: var(--cinder-border-width) solid var(--cinder-border);"
 >
   <form novalidate="" class="cinder-form" data-cinder-reading-column="">
-    <div class="cinder-form-field">
-      <label id="sticky-name-label" for="sticky-name" class="cinder-form-field__label">Name </label>
-      <div
-        data-cinder-variant="default"
-        class="cinder-form-field cinder-input-field"
-        data-cinder-full-width=""
-      >
-        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
-          <input
-            id="sticky-name"
-            type="text"
-            value=""
-            class="cinder-input"
-            data-cinder-full-width="true"
-            data-cinder-variant="default"
-            data-cinder-size="md"
-          />
+    <div style="padding: var(--cinder-space-3) var(--cinder-space-3) 0;">
+      <div class="cinder-form-field">
+        <label id="sticky-name-label" for="sticky-name" class="cinder-form-field__label"
+          >Name
+        </label>
+        <div
+          data-cinder-variant="default"
+          class="cinder-form-field cinder-input-field"
+          data-cinder-full-width=""
+        >
+          <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+            <input
+              id="sticky-name"
+              type="text"
+              value=""
+              class="cinder-input"
+              data-cinder-full-width="true"
+              data-cinder-variant="default"
+              data-cinder-size="md"
+            />
+          </div>
+          <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
         </div>
-        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+        <p class="cinder-form-field__error" aria-live="polite"></p>
       </div>
-      <p class="cinder-form-field__error" aria-live="polite"></p>
-    </div>
-    <div class="cinder-form-field">
-      <label id="sticky-description-label" for="sticky-description" class="cinder-form-field__label"
-        >Description
-      </label>
-      <div
-        data-cinder-variant="default"
-        class="cinder-form-field cinder-input-field"
-        data-cinder-full-width=""
-      >
-        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
-          <input
-            id="sticky-description"
-            type="text"
-            value=""
-            class="cinder-input"
-            data-cinder-full-width="true"
-            data-cinder-variant="default"
-            data-cinder-size="md"
-          />
+      <div class="cinder-form-field">
+        <label
+          id="sticky-description-label"
+          for="sticky-description"
+          class="cinder-form-field__label"
+          >Description
+        </label>
+        <div
+          data-cinder-variant="default"
+          class="cinder-form-field cinder-input-field"
+          data-cinder-full-width=""
+        >
+          <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+            <input
+              id="sticky-description"
+              type="text"
+              value=""
+              class="cinder-input"
+              data-cinder-full-width="true"
+              data-cinder-variant="default"
+              data-cinder-size="md"
+            />
+          </div>
+          <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
         </div>
-        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+        <p class="cinder-form-field__error" aria-live="polite"></p>
       </div>
-      <p class="cinder-form-field__error" aria-live="polite"></p>
-    </div>
-    <div class="cinder-form-field">
-      <label id="sticky-model-label" for="sticky-model" class="cinder-form-field__label"
-        >Model
-      </label>
-      <div
-        data-cinder-variant="default"
-        class="cinder-form-field cinder-input-field"
-        data-cinder-full-width=""
-      >
-        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
-          <input
-            id="sticky-model"
-            type="text"
-            value=""
-            class="cinder-input"
-            data-cinder-full-width="true"
-            data-cinder-variant="default"
-            data-cinder-size="md"
-          />
+      <div class="cinder-form-field">
+        <label id="sticky-model-label" for="sticky-model" class="cinder-form-field__label"
+          >Model
+        </label>
+        <div
+          data-cinder-variant="default"
+          class="cinder-form-field cinder-input-field"
+          data-cinder-full-width=""
+        >
+          <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+            <input
+              id="sticky-model"
+              type="text"
+              value=""
+              class="cinder-input"
+              data-cinder-full-width="true"
+              data-cinder-variant="default"
+              data-cinder-size="md"
+            />
+          </div>
+          <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
         </div>
-        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+        <p class="cinder-form-field__error" aria-live="polite"></p>
       </div>
-      <p class="cinder-form-field__error" aria-live="polite"></p>
-    </div>
-    <div class="cinder-form-field">
-      <label
-        id="sticky-instructions-label"
-        for="sticky-instructions"
-        class="cinder-form-field__label"
-        >Instructions
-      </label>
-      <div
-        data-cinder-variant="default"
-        class="cinder-form-field cinder-input-field"
-        data-cinder-full-width=""
-      >
-        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
-          <input
-            id="sticky-instructions"
-            type="text"
-            value=""
-            class="cinder-input"
-            data-cinder-full-width="true"
-            data-cinder-variant="default"
-            data-cinder-size="md"
-          />
+      <div class="cinder-form-field">
+        <label
+          id="sticky-instructions-label"
+          for="sticky-instructions"
+          class="cinder-form-field__label"
+          >Instructions
+        </label>
+        <div
+          data-cinder-variant="default"
+          class="cinder-form-field cinder-input-field"
+          data-cinder-full-width=""
+        >
+          <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+            <input
+              id="sticky-instructions"
+              type="text"
+              value=""
+              class="cinder-input"
+              data-cinder-full-width="true"
+              data-cinder-variant="default"
+              data-cinder-size="md"
+            />
+          </div>
+          <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
         </div>
-        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+        <p class="cinder-form-field__error" aria-live="polite"></p>
       </div>
-      <p class="cinder-form-field__error" aria-live="polite"></p>
-    </div>
-    <div class="cinder-form-field">
-      <label id="sticky-tools-label" for="sticky-tools" class="cinder-form-field__label"
-        >Tools
-      </label>
-      <div
-        data-cinder-variant="default"
-        class="cinder-form-field cinder-input-field"
-        data-cinder-full-width=""
-      >
-        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
-          <input
-            id="sticky-tools"
-            type="text"
-            value=""
-            class="cinder-input"
-            data-cinder-full-width="true"
-            data-cinder-variant="default"
-            data-cinder-size="md"
-          />
+      <div class="cinder-form-field">
+        <label id="sticky-tools-label" for="sticky-tools" class="cinder-form-field__label"
+          >Tools
+        </label>
+        <div
+          data-cinder-variant="default"
+          class="cinder-form-field cinder-input-field"
+          data-cinder-full-width=""
+        >
+          <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+            <input
+              id="sticky-tools"
+              type="text"
+              value=""
+              class="cinder-input"
+              data-cinder-full-width="true"
+              data-cinder-variant="default"
+              data-cinder-size="md"
+            />
+          </div>
+          <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
         </div>
-        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+        <p class="cinder-form-field__error" aria-live="polite"></p>
       </div>
-      <p class="cinder-form-field__error" aria-live="polite"></p>
-    </div>
-    <div class="cinder-form-field">
-      <label id="sticky-skills-label" for="sticky-skills" class="cinder-form-field__label"
-        >Skills
-      </label>
-      <div
-        data-cinder-variant="default"
-        class="cinder-form-field cinder-input-field"
-        data-cinder-full-width=""
-      >
-        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
-          <input
-            id="sticky-skills"
-            type="text"
-            value=""
-            class="cinder-input"
-            data-cinder-full-width="true"
-            data-cinder-variant="default"
-            data-cinder-size="md"
-          />
+      <div class="cinder-form-field">
+        <label id="sticky-skills-label" for="sticky-skills" class="cinder-form-field__label"
+          >Skills
+        </label>
+        <div
+          data-cinder-variant="default"
+          class="cinder-form-field cinder-input-field"
+          data-cinder-full-width=""
+        >
+          <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+            <input
+              id="sticky-skills"
+              type="text"
+              value=""
+              class="cinder-input"
+              data-cinder-full-width="true"
+              data-cinder-variant="default"
+              data-cinder-size="md"
+            />
+          </div>
+          <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
         </div>
-        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+        <p class="cinder-form-field__error" aria-live="polite"></p>
       </div>
-      <p class="cinder-form-field__error" aria-live="polite"></p>
-    </div>
-    <div class="cinder-form-field">
-      <label id="sticky-memory-label" for="sticky-memory" class="cinder-form-field__label"
-        >Memory
-      </label>
-      <div
-        data-cinder-variant="default"
-        class="cinder-form-field cinder-input-field"
-        data-cinder-full-width=""
-      >
-        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
-          <input
-            id="sticky-memory"
-            type="text"
-            value=""
-            class="cinder-input"
-            data-cinder-full-width="true"
-            data-cinder-variant="default"
-            data-cinder-size="md"
-          />
+      <div class="cinder-form-field">
+        <label id="sticky-memory-label" for="sticky-memory" class="cinder-form-field__label"
+          >Memory
+        </label>
+        <div
+          data-cinder-variant="default"
+          class="cinder-form-field cinder-input-field"
+          data-cinder-full-width=""
+        >
+          <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+            <input
+              id="sticky-memory"
+              type="text"
+              value=""
+              class="cinder-input"
+              data-cinder-full-width="true"
+              data-cinder-variant="default"
+              data-cinder-size="md"
+            />
+          </div>
+          <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
         </div>
-        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+        <p class="cinder-form-field__error" aria-live="polite"></p>
       </div>
-      <p class="cinder-form-field__error" aria-live="polite"></p>
-    </div>
-    <div class="cinder-form-field">
-      <label id="sticky-schedule-label" for="sticky-schedule" class="cinder-form-field__label"
-        >Schedule
-      </label>
-      <div
-        data-cinder-variant="default"
-        class="cinder-form-field cinder-input-field"
-        data-cinder-full-width=""
-      >
-        <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
-          <input
-            id="sticky-schedule"
-            type="text"
-            value=""
-            class="cinder-input"
-            data-cinder-full-width="true"
-            data-cinder-variant="default"
-            data-cinder-size="md"
-          />
+      <div class="cinder-form-field">
+        <label id="sticky-schedule-label" for="sticky-schedule" class="cinder-form-field__label"
+          >Schedule
+        </label>
+        <div
+          data-cinder-variant="default"
+          class="cinder-form-field cinder-input-field"
+          data-cinder-full-width=""
+        >
+          <div class="cinder-form-field__control cinder-input-host" data-cinder-full-width="">
+            <input
+              id="sticky-schedule"
+              type="text"
+              value=""
+              class="cinder-input"
+              data-cinder-full-width="true"
+              data-cinder-variant="default"
+              data-cinder-size="md"
+            />
+          </div>
+          <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
         </div>
-        <p class="cinder-form-field__error cinder-input-field__error" aria-live="polite"></p>
+        <p class="cinder-form-field__error" aria-live="polite"></p>
       </div>
-      <p class="cinder-form-field__error" aria-live="polite"></p>
     </div>
-    <div class="cinder-form-actions" role="group" aria-label="New agent" data-cinder-sticky="">
+    <div
+      style="padding-inline: var(--cinder-space-3);"
+      class="cinder-form-actions"
+      role="group"
+      aria-label="New agent"
+      data-cinder-sticky=""
+    >
       <div class="cinder-form-actions__row">
         <div class="cinder-form-actions__summary" role="status">Not saved yet</div>
         <div class="cinder-form-actions__end">
@@ -2401,7 +2416,7 @@ Example `empty-state/basic`:
     </button>
   </div>
 </div>
-<div style="text-align: center;">
+<div style="text-align: center; color: var(--cinder-text-muted);">
   <p class="cinder-text" data-cinder-variant="caption">Filters cleared 0 times.</p>
 </div>
 ```
@@ -2461,7 +2476,7 @@ Attributes: `data-cinder-selected`.
 Example `action-row/basic`:
 
 ```html
-<div style="display: grid; gap: var(--cinder-space-1); max-inline-size: 28rem;">
+<div style="display: grid; gap: var(--cinder-space-2); max-inline-size: 28rem;">
   <button
     type="button"
     class="cinder-action-row cinder-action-row--has-trailing"
@@ -2471,7 +2486,7 @@ Example `action-row/basic`:
       <span class="cinder-action-row__body"
         ><span class="cinder-action-row__title">Morning sync</span>
         <span class="cinder-action-row__description">Queued</span>
-        <span class="cinder-action-row__meta">Run run-1</span></span
+        <span class="cinder-action-row__meta">Run 1</span></span
       >
       <span class="cinder-action-row__trailing">09:00</span></span
     ></button
@@ -2485,7 +2500,7 @@ Example `action-row/basic`:
       <span class="cinder-action-row__body"
         ><span class="cinder-action-row__title">Webhook replay</span>
         <span class="cinder-action-row__description">Running</span>
-        <span class="cinder-action-row__meta">Run run-2</span></span
+        <span class="cinder-action-row__meta">Run 2</span></span
       >
       <span class="cinder-action-row__trailing">09:12</span></span
     ></button
@@ -2498,7 +2513,7 @@ Example `action-row/basic`:
       <span class="cinder-action-row__body"
         ><span class="cinder-action-row__title">Cleanup sweep</span>
         <span class="cinder-action-row__description">Finished</span>
-        <span class="cinder-action-row__meta">Run run-3</span></span
+        <span class="cinder-action-row__meta">Run 3</span></span
       >
       <span class="cinder-action-row__trailing">09:18</span></span
     >

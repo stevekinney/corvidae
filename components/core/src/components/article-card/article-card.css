@@ -13,7 +13,9 @@
     box-sizing: border-box;
     min-inline-size: 0;
     overflow: clip;
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    /* The page hairline a default Card draws: in light only, where the raised card is as white as
+       the page; in dark the surface step parts it (COR-2697, COR-2311). */
+    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
     box-shadow: var(--cinder-shadow-sm);

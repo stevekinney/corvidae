@@ -106,10 +106,7 @@
    * the page by fill, so it draws the page hairline: `--cinder-border` in light, transparent in dark
    * where the surface step still does the work (COR-2697). */
   .cinder-card[data-cinder-edge='none'] {
-    /* The structural hairline in both themes. In dark the page edge was transparent and the fill
-     * step alone parted a card from the page; three review rounds in a row saw tiles with no edge,
-     * so dark draws the hairline too (it is already tuned per theme). */
-    border-color: var(--cinder-border);
+    border-color: var(--_cinder-page-edge);
   }
 
   /* The border edge is the opt-in for a real panel in both themes. */

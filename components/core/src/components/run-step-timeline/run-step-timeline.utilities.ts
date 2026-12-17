@@ -258,14 +258,14 @@ export function progressPercent(step: RunStep): number {
   return Math.min(100, Math.max(0, Math.round(((step.progress ?? 0) / max) * 100)));
 }
 
-const DURATION_UNITS: Readonly<Record<string, string>> = Object.assign(Object.create(null), {
-  ms: 'ms',
-  s: 's',
-  m: 'min',
-  min: 'min',
-  h: 'h',
-  d: 'd',
-});
+const DURATION_UNITS: ReadonlyMap<string, string> = new Map([
+  ['ms', 'ms'],
+  ['s', 's'],
+  ['m', 'min'],
+  ['min', 'min'],
+  ['h', 'h'],
+  ['d', 'd'],
+]);
 
 /**
  * One spaced form for a duration, whatever form the caller wrote it in: `4s` reads "4 s", `5m`
@@ -279,12 +279,12 @@ export function formatDuration(duration: string): string {
     const piece = pieces[index] ?? '';
     const joined = /^(\d+(?:\.\d+)?)(ms|min|s|m|h|d)$/.exec(piece);
     if (joined !== null) {
-      parts.push(`${joined[1]} ${DURATION_UNITS[joined[2] ?? ''] ?? joined[2]}`);
+      parts.push(`${joined[1]} ${DURATION_UNITS.get(joined[2] ?? '') ?? joined[2]}`);
       continue;
     }
     const next = pieces[index + 1];
-    if (/^\d+(?:\.\d+)?$/.test(piece) && next !== undefined && next in DURATION_UNITS) {
-      parts.push(`${piece} ${DURATION_UNITS[next]}`);
+    if (/^\d+(?:\.\d+)?$/.test(piece) && next !== undefined && DURATION_UNITS.has(next)) {
+      parts.push(`${piece} ${DURATION_UNITS.get(next)}`);
       index += 1;
       continue;
     }

@@ -262,10 +262,10 @@ describe('ArticleCard stylesheet contract', () => {
     );
   });
 
-  test('the card has a hairline border, the media a dark scrim, the author avatar a visible fill', async () => {
+  test('the card draws the page hairline, the media a dark scrim, the author avatar a visible fill', async () => {
     const css = await Bun.file(new URL('./article-card.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-article-card \{[^}]*border: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);/,
+      /\.cinder-article-card \{[^}]*border: var\(--cinder-border-width\) solid var\(--_cinder-page-edge\);/,
     );
     expect(css).toMatch(/__media::after \{[^}]*light-dark\(transparent,/);
     expect(css).toMatch(

@@ -118,7 +118,7 @@ Nineteen sites (twenty declarations: the ColorField hatch has two stops) are a r
 | `command-palette` sheet grabber | `border.contrast` | 36 × 4px, the same pill the bottom drawer draws |
 | `modal` sheet grabber | `border.contrast` | 36 × 4px, the same pill the bottom drawer draws |
 | `dropdown sheet grabber` | `border.contrast` | 36 × 4px, the same pill, on a Dropdown docked as a phone sheet |
-| `popover sheet grabber` | `border.contrast` | 36 × 4px, the same pill, on a Popover docked as a phone sheet |
+| `multi-select sheet grabber` | `border.contrast` | 36 × 4px, the same pill, on a MultiSelect docked as a phone sheet (the docked Popover no longer draws one, since it has no drag to offer) |
 | `slider` tick | `border.contrast` | 2 × 8px, undiluted — the redundant `opacity: 0.6` was removed ([CIN-603](https://linear.app/lost-gradient/issue/CIN-603)) |
 | `color-field` empty hatch | `border.contrast` | a 6px `linear-gradient` repeat across the swatch |
 | `feed-event` dot | `border.contrast` (was `border.strong`) | 8 × 8px |
@@ -130,6 +130,7 @@ Nineteen sites (twenty declarations: the ColorField hatch has two stops) are a r
 | `connection-indicator` reconnecting dot, through `--_cinder-connection-indicator-dot-color` | `border.contrast` | 8 × 8px, still, beside the word "Reconnecting"; the same neutral dot a `status-dot` draws, over the page surface |
 | `slider track` | `border.control` | the full unfilled track, a few pixels thick, with the thumb and the filled range drawn over it; the control's own resting boundary, so it reads like a field edge rather than an indicator |
 | `carousel inactive dot` | `border.control` | the inactive page dot, a circle of `--_cinder-carousel-dot-size`, beside the active one that is drawn in the accent |
+| `diff-viewer scrollbar` (Editor) | `border.control` | the scrollbar thumb, drawn by `scrollbar-color` so a pane cut mid-row always shows that it scrolls |
 | `map-legend cluster dot` | `border.control` | 0.375rem circle inside a swatch that already has its own border, so the dot is decoration of a labelled row, never the only cue |
 | `inspector-row` switch off track | `border.contrast` | the full 32 × 18px track; it read the control tier through `--cinder-control-border` until the control edge went quiet (2026-11-11) |
 

@@ -16,9 +16,13 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-const FLOOR = 'var(--_cinder-field-text-floor)';
+// Either spelling counts: with a fallback, `var(--_cinder-field-text-floor, 0px)`, or without.
+const FLOOR = 'var(--_cinder-field-text-floor';
 const packages = join(import.meta.dir, '..', '..', '..');
-const foundation = await Bun.file(new URL('./foundation.css', import.meta.url)).text();
+// The field text floor is declared in the foundation package's stylesheet.
+const foundation = await Bun.file(
+  join(packages, 'foundation', 'src', 'styles', 'foundation.css'),
+).text();
 
 /** Rules whose selector names a text-entry control that is not named `*input`, `*textarea`, `*select`. */
 const NAMED_CONTROLS: Array<[file: string, selector: string]> = [
@@ -34,7 +38,10 @@ const NAMED_CONTROLS: Array<[file: string, selector: string]> = [
     '.cinder-invocation-rule-builder__condition-value',
   ],
   ['core/src/components/grouped-list/grouped-list.css', '.cinder-grouped-list__add-input'],
-  ['core/src/components/data-grid/data-grid.css', '.cinder-data-grid__cell-editor-input'],
+  [
+    'core/src/components/data-grid/data-grid.css',
+    '.cinder-data-grid__cell[data-cinder-editing] .cinder-data-grid__cell-editor-input',
+  ],
   ['core/src/components/date-picker/date-picker.css', '.cinder-date-picker__input'],
   ['core/src/components/date-picker/date-picker.css', '.cinder-date-picker__time-input'],
 ];

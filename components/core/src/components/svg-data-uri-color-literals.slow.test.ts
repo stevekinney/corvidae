@@ -57,14 +57,27 @@ function unescapeJsonQuoting(text: string): string {
 /**
  * Whether the data URI starting at `start` is the `src` of an image: written
  * directly as `src="…"` / `src={'…'}`, or assigned to a `const` whose every
- * other reference in the same source is a `src={name}` binding. A constant that
- * also feeds CSS or anything else stays checked.
+ * other reference in the same source is a `src={name}` binding, or returned by a
+ * `const` arrow function whose every call is the value of a `src` or `…Src`
+ * property or attribute (an example that draws several placeholder images). A
+ * constant or function that also feeds CSS or anything else stays checked.
  */
 function isImageSourceUri(source: string, start: number): boolean {
   const prefix = unescapeJsonQuoting(
     source.slice(Math.max(0, start - IMAGE_SOURCE_LOOKBEHIND), start),
   );
   if (/\bsrc\s*=\s*\{?\s*["'`]$/.test(prefix)) return true;
+  const factory =
+    /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*\([^)]*\)\s*(?::\s*string\s*)?=>\s*["'`]$/.exec(prefix);
+  if (factory !== null) {
+    const name = factory[1]!.replaceAll('$', '\\$');
+    const unescaped = unescapeJsonQuoting(source);
+    const calls = unescaped.match(new RegExp(`(?<![\\w$])${name}\\s*\\(`, 'g'))?.length ?? 0;
+    const imageCalls =
+      unescaped.match(new RegExp(`(?:\\bsrc|[a-z]Src)\\s*[:=]\\s*\\{?\\s*${name}\\s*\\(`, 'g'))
+        ?.length ?? 0;
+    return calls > 0 && calls === imageCalls;
+  }
   const assignment = /\bconst\s+([A-Za-z_$][\w$]*)\s*(?::\s*string\s*)?=\s*["'`]$/.exec(prefix);
   if (assignment === null) return false;
   const name = assignment[1]!.replaceAll('$', '\\$');
@@ -320,6 +333,18 @@ describe('image source detection', () => {
 
   test('keeps checking a const that reaches src and also feeds CSS', () => {
     const source = `<script>\n  const art = "${uri}";\n</script>\n<img src={art} alt="" />\n<div style="background: url({art})"></div>`;
+    expect(isImageSourceUri(source, source.indexOf('data:'))).toBe(false);
+  });
+
+  test('treats a function whose every call is an image src as image content', () => {
+    const source = `<script>\n  const cover = (hue: string) =>\n    \`${uri}\`;\n  const posts = [{ image: { src: cover('#123') } }, { avatarSrc: cover('#456') }];\n</script>`;
+    expect(isImageSourceUri(source, source.indexOf('data:'))).toBe(true);
+    const code = JSON.stringify({ code: source });
+    expect(isImageSourceUri(code, code.indexOf('data:'))).toBe(true);
+  });
+
+  test('keeps checking a function one of whose calls feeds CSS', () => {
+    const source = `const mark = (hue: string) =>\n  \`${uri}\`;\nconst image = { src: mark('#123') };\nconst style = \`background: url(\${mark('#456')})\`;`;
     expect(isImageSourceUri(source, source.indexOf('data:'))).toBe(false);
   });
 
