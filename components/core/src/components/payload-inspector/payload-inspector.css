@@ -254,7 +254,10 @@
    * more than 40% of the card, so the values line up and no key is stretched across the row. */
   .cinder-payload-inspector__fields[data-cinder-layout='rows'] {
     display: grid;
-    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    /* The column is never narrower than 7rem, so lists of short keys (a card's own fields, a nested
+       group, each history item) all start their values at the same distance from their edge,
+       instead of each sizing to its own longest key. */
+    grid-template-columns: minmax(min(7rem, 40%), fit-content(40%)) minmax(0, 1fr);
     column-gap: var(--cinder-space-3);
     row-gap: var(--cinder-space-1-5);
   }

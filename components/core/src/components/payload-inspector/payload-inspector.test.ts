@@ -1493,7 +1493,7 @@ describe('PayloadInspector tree styling', () => {
     const css = readCss();
 
     expect(css).toMatch(
-      /__fields\[data-cinder-layout='rows'\]\s*\{[^}]*grid-template-columns: fit-content\(40%\) minmax\(0, 1fr\)/,
+      /__fields\[data-cinder-layout='rows'\]\s*\{[^}]*grid-template-columns: minmax\(min\(7rem, 40%\), fit-content\(40%\)\) minmax\(0, 1fr\)/,
     );
     expect(css).toMatch(/> \.cinder-payload-inspector__field\s*\{[^}]*subgrid/);
   });
