@@ -333,6 +333,7 @@ import { purgeChatLedgerEntries } from './chat-ledger-purge';
 import { createNotifications } from './notifications/create-notifications';
 import { createContexts } from './contexts/create-contexts';
 import { routeEngineContexts } from './contexts/engine-contexts';
+import { routeEngineGoals } from './engine-goals';
 import { createTasks } from './tasks/create-tasks';
 import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
@@ -5527,13 +5528,17 @@ async function constructBureau<const D extends AgentDefinitions>(
     peerCalls,
     childApprovals: childApprovals.gate,
     // COR-1707: a goal's history is the `goal` owner of the history the Bureau serves.
-    goals: {
-      ...goalsComposition.goals,
-      events: (goalRunId, eventHistoryOptions) =>
-        readEventHistory({ kind: 'goal', id: goalRunId }, eventHistoryOptions),
-      subscribeEvents: (goalRunId, listener, subscribeOptions) =>
-        subscribeToEventHistory({ kind: 'goal', id: goalRunId }, listener, subscribeOptions),
-    } as BureauGoals<AgentNames<D>>,
+    // COR-3186: a goal the execution engine runs is served by that engine.
+    goals: routeEngineGoals(
+      {
+        ...goalsComposition.goals,
+        events: (goalRunId, eventHistoryOptions) =>
+          readEventHistory({ kind: 'goal', id: goalRunId }, eventHistoryOptions),
+        subscribeEvents: (goalRunId, listener, subscribeOptions) =>
+          subscribeToEventHistory({ kind: 'goal', id: goalRunId }, listener, subscribeOptions),
+      },
+      selectedExecution?.goals,
+    ) as BureauGoals<AgentNames<D>>,
     get assets(): AssetService | undefined {
       return assetServiceInstance;
     },
@@ -5795,7 +5800,10 @@ async function constructBureau<const D extends AgentDefinitions>(
       run: subjectsOfRun,
       agentOfSchedule: (scheduleId) => schedules.agentName(scheduleId),
       agentOfGoal: async (goalRunId, attemptIndex) => {
-        const goal = await goalsComposition.goals.get(goalRunId);
+        // COR-3186: a goal the execution engine runs is read from that engine.
+        const goal =
+          (await selectedExecution?.goals?.get(goalRunId)) ??
+          (await goalsComposition.goals.get(goalRunId));
         if (goal === undefined) return undefined;
         return attemptIndex === undefined
           ? goal.objective.agentName
@@ -6375,7 +6383,13 @@ async function constructBureau<const D extends AgentDefinitions>(
         create: (definition) => createSchedule(definition, undefined, plugin),
         list: (filter) => host.schedules.list(filter),
       },
-      goals: { create: (request) => createGoalForPlugin(goalsComposition.goals, request, plugin) },
+      // COR-3186: a goal the execution engine runs emits no `goal.*` event to carry the plugin.
+      goals: {
+        create: (request) =>
+          selectedExecution?.goals === undefined
+            ? createGoalForPlugin(goalsComposition.goals, request, plugin)
+            : host.goals.create(request),
+      },
       // COR-2204: asked as `plugin:<name>`, whatever principal the plugin passes.
       decisions: {
         decide: createPluginDecide({

@@ -23,7 +23,7 @@ async function runScenario(file: string, verified: string, ...extra: string[]) {
   }
 }
 
-const [scenario, guardrails, memory, contexts] = await Promise.all([
+const [scenario, guardrails, memory, contexts, goals] = await Promise.all([
   // The bundled script runs from a temporary directory, so it takes the recorded history by path.
   outcomeOf(() =>
     runScenario(
@@ -44,6 +44,9 @@ const [scenario, guardrails, memory, contexts] = await Promise.all([
   outcomeOf(() =>
     runScenario('session-context-scenario.test-support.ts', 'Bureau Temporal contexts verified.'),
   ),
+  outcomeOf(() =>
+    runScenario('session-goal-scenario.test-support.ts', 'Bureau Temporal goals verified.'),
+  ),
 ]);
 
 test('preserves owned Temporal sessions across whole steps, cancellation and replay', () => {
@@ -60,4 +63,8 @@ test('recalls and remembers governed memory in the owner partition across Tempor
 
 test('continues, reads and changes an owned Temporal context as a Weft-backed Bureau does', () => {
   rethrow(contexts);
+});
+
+test('runs a goal across attempts on Temporal until its validator accepts or its limit ends it', () => {
+  rethrow(goals);
 });

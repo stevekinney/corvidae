@@ -10,7 +10,7 @@ const operations = {
   result: 'supported',
   review: 'supported',
   schedule: 'supported',
-  goal: 'unverified',
+  goal: 'supported',
 } as const;
 
 const features = {

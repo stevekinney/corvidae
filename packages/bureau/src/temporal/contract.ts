@@ -12,6 +12,8 @@ import type {
 import type { JSONValue, ToolAuthority, ToolExecutionResult } from 'armorer';
 import type { ConversationHistory } from 'conversationalist';
 
+import type { GoalState } from '../goal-state';
+
 export const sessionWorkflowName = 'bureauAgentSession';
 /**
  * A session that continues a context or whose start carries request authority (COR-3189). It is
@@ -233,6 +235,118 @@ export interface SessionActivities {
    */
   bureauContextAgentStep(request: StepRequest): Promise<StepOutcome>;
   bureauValidateGoalAttempt(request: GoalValidationRequest): Promise<GoalAttemptVerdict>;
+  /**
+   * The goal controller's next move (COR-3186): commits what happened to the goal's record and,
+   * when the goal goes on, checks the owner's authority and prepares the next attempt's start. It
+   * starts nothing, so a retry or a lost Worker repeats no effect: the controller starts each
+   * attempt itself, as a child Workflow under the ID this returns. It is its own Activity type, so a
+   * Worker from before goals never runs one.
+   */
+  bureauAdvanceGoal(request: GoalAdvanceRequest): Promise<GoalAdvance>;
+}
+
+/**
+ * A goal's controller (COR-3186): its record is the Workflow's state, read through
+ * {@link goalStateQuery} while it runs and from its result once it ends.
+ */
+export const goalControllerWorkflowName = 'bureauGoalController';
+/**
+ * One attempt of a goal run by a {@link goalControllerWorkflowName} (COR-3186): a session that
+ * validates its own result, as an attempt started on its own does, and returns the verdict with it.
+ */
+export const goalAttemptWorkflowName = 'bureauGoalAttemptSession';
+export const goalStateQuery = 'bureau/goal/state';
+export const goalCancelUpdate = 'bureau/goal/cancel';
+export const goalMemoKey = 'bureauGoal';
+
+/** What a goal controller's memo says of it, so a goal is found without asking a Worker. */
+export interface GoalControllerIdentity {
+  readonly version: 1;
+  readonly scope: string;
+  readonly principal: string;
+  readonly goalRunId: string;
+  /** The digest of the create request, so a repeated create is told from a conflicting one. */
+  readonly digest: string;
+}
+
+/** What every attempt of a goal starts from, fixed when the goal is created (COR-3186). */
+export interface GoalAttemptPlan {
+  readonly definition: TemporalAgentDefinition;
+  /**
+   * The conversation a `fresh-from-artifact` retry starts from: the instructions and the handoff
+   * artifact the host vouched for when the goal was created.
+   */
+  readonly freshConversation?: ConversationHistory | undefined;
+}
+
+export interface GoalControllerStart {
+  readonly identity: GoalControllerIdentity;
+  /** The goal's record as created, with only an attempt bound. */
+  readonly state: GoalState;
+  readonly plan: GoalAttemptPlan;
+}
+
+/** What an attempt of a goal returns: its result and its pinned validator's verdict. */
+export interface GoalAttemptOutcome {
+  readonly result: StoredRunResult | undefined;
+  readonly verdict: GoalAttemptVerdict | undefined;
+  /** The validator could not run: the pinned version was unavailable, or its Activity failed. */
+  readonly validatorFailure?:
+    | {
+        readonly unavailable: boolean;
+        readonly message: string;
+        readonly startedAt: string;
+        readonly completedAt: string;
+      }
+    | undefined;
+}
+
+export type GoalEvent =
+  | { readonly kind: 'begin' }
+  | { readonly kind: 'started'; readonly attemptIndex: number }
+  | { readonly kind: 'start-failed'; readonly message: string }
+  | { readonly kind: 'ended'; readonly attemptIndex: number; readonly outcome: GoalAttemptOutcome }
+  | { readonly kind: 'failed'; readonly attemptIndex: number; readonly message: string }
+  | {
+      readonly kind: 'cancel';
+      readonly marker: {
+        readonly requestedAt: string;
+        readonly principal?: string | undefined;
+        readonly reason?: string | undefined;
+      };
+    };
+
+export interface GoalAdvanceRequest {
+  readonly start: GoalControllerStart;
+  readonly state: GoalState;
+  readonly event: GoalEvent;
+  /** The conversation the last attempt committed, which a `continue` retry starts from. */
+  readonly previous?: ConversationHistory | undefined;
+  /** The conversation attempt 0 committed, which a `fork-from-baseline` retry starts from. */
+  readonly baseline?: ConversationHistory | undefined;
+}
+
+export interface GoalAdvance {
+  readonly state: GoalState;
+  /** The attempt to start next; absent when the goal has ended or waits on its running attempt. */
+  readonly next?:
+    | {
+        readonly attemptIndex: number;
+        readonly workflowId: string;
+        readonly start: SessionStart;
+      }
+    | undefined;
+}
+
+export interface GoalCancelCommand {
+  readonly principal: string;
+  readonly reason?: string | undefined;
+  readonly expectedRevision?: number | undefined;
+}
+
+export interface GoalCancelResult {
+  readonly outcome: 'canceled' | 'already-terminal' | 'stale-revision';
+  readonly goal: GoalState;
 }
 
 export interface InputObservation {

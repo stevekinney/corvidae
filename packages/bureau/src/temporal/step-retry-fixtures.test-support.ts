@@ -235,6 +235,7 @@ export function retryActivities(options: RetryActivityOptions): SessionActivitie
     bureauRetryingAgentStep: (request) => pick(request.agentName).bureauRetryingAgentStep(request),
     bureauContextAgentStep: (request) => pick(request.agentName).bureauContextAgentStep(request),
     bureauValidateGoalAttempt: (request) => guarded.bureauValidateGoalAttempt(request),
+    bureauAdvanceGoal: (request) => guarded.bureauAdvanceGoal(request),
   };
 }
 

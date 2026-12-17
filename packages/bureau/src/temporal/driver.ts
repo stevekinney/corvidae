@@ -4,6 +4,7 @@ import {
   parseSessionInputPayload,
   snapshotPayload,
   type DurableRunReading,
+  type FreshAttemptSourceResolver,
 } from '@lostgradient/operative';
 import {
   type Client,
@@ -30,6 +31,7 @@ import {
   sessionIdentityOf,
   temporalContextPattern,
 } from './contexts';
+import { createTemporalGoals } from './goals';
 import type {
   AgentExecutionDriver,
   AgentExecutionGoalAttempt,
@@ -88,6 +90,11 @@ export interface TemporalBureauExecutionOptions {
    * `createTemporalSessionActivities`'s `requestAuthorityValidator`, for each tool call.
    */
   readonly requestAuthorityValidator?: (context: ToolRequestContext) => boolean | Promise<boolean>;
+  /**
+   * Vouches for a `fresh-from-artifact` goal's handoff artifact when the goal is created (COR-3186),
+   * as a Weft-backed Bureau's `resolveFreshAttemptSource` does. Left out, such a goal is refused.
+   */
+  readonly resolveFreshAttemptSource?: FreshAttemptSourceResolver;
 }
 
 const missing = { status: 'not-found' } as const;
@@ -209,11 +216,24 @@ export function createTemporalBureauExecution({
   resolveAgent,
   authorizeGoalAttempt,
   requestAuthorityValidator,
+  resolveFreshAttemptSource,
 }: TemporalBureauExecutionOptions): (scope: string) => AgentExecutionDriver {
   if (taskQueue.trim().length === 0) toBadRequest('A Temporal task queue is required');
   return (scope) => {
     const workflows = client.workflow;
     const contexts = createTemporalContexts({ scope, client, taskQueue });
+    const goals = createTemporalGoals({
+      scope,
+      client,
+      taskQueue,
+      definitionOf: async (agentName) => {
+        const registered = await resolveAgent(agentName);
+        return registered === undefined
+          ? undefined
+          : (definitionSchema.parse(registered) as TemporalAgentDefinition);
+      },
+      resolveFreshAttemptSource,
+    });
     const capabilities = Object.freeze({
       start: 'supported',
       input: 'supported',
@@ -221,7 +241,7 @@ export function createTemporalBureauExecution({
       cancel: 'supported',
       result: 'supported',
       review: 'supported',
-      goal: 'unverified',
+      goal: 'supported',
       goalAttempt: authorizeGoalAttempt === undefined ? 'unsupported' : 'supported',
       schedule: 'supported',
       memory: 'supported',
@@ -546,6 +566,7 @@ export function createTemporalBureauExecution({
 
     const driver: AgentExecutionDriver = {
       capabilities,
+      goals,
       contexts: {
         owns: (contextId) =>
           typeof contextId === 'string' && temporalContextPattern.test(contextId),

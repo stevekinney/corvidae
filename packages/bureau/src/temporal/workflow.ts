@@ -1,16 +1,36 @@
 import {
   ActivityCancellationType,
+  ActivityFailure,
+  ApplicationFailure,
+  CancellationScope,
+  ChildWorkflowCancellationType,
+  ChildWorkflowFailure,
+  type ChildWorkflowHandle,
   condition,
   defineQuery,
   defineUpdate,
   isCancellation,
+  ParentClosePolicy,
   patched,
   proxyActivities,
   setHandler,
+  startChild,
+  WorkflowIdReusePolicy,
   workflowInfo,
 } from '@temporalio/workflow';
 
+import type { ConversationHistory } from 'conversationalist';
+
+import type { GoalState } from '../goal-state';
 import {
+  type GoalAttemptOutcome,
+  type GoalCancelCommand,
+  type GoalCancelResult,
+  type GoalControllerStart,
+  type GoalEvent,
+  goalCancelUpdate,
+  goalStateQuery,
+  sessionMemoKey,
   type GoalAttemptVerdict,
   type InputCommand,
   type InputReceiptQuery,
@@ -74,9 +94,23 @@ const { bureauRetryingAgentStep, bureauContextAgentStep } = proxyActivities<Sess
  * Update of its own. A Run recorded before it registers no handler for that Update, as it ran.
  */
 const inputSupersedePatch = 'bureau-input-supersede-v1';
+/**
+ * COR-3186: a goal's own attempt hands a validator that could not run to its controller instead of
+ * failing with it. Only `bureauGoalAttemptSession` asks for that, so a Run of any other type,
+ * recorded before or after, never reaches this patch.
+ */
+const goalAttemptPatch = 'bureau-goal-attempt-v1';
 const supersedeInput = defineUpdate<InputUpdateOutcome, [InputCommand]>(
   sessionInputSupersedeUpdate,
 );
+
+const goalState = defineQuery<GoalState>(goalStateQuery);
+const goalCancel = defineUpdate<GoalCancelResult, [GoalCancelCommand]>(goalCancelUpdate);
+/** It starts nothing and reads only the owner's authority, so it may run again until it answers. */
+const { bureauAdvanceGoal } = proxyActivities<SessionActivities>({
+  startToCloseTimeout: '1 minute',
+  retry: { initialInterval: '1 second', maximumInterval: '1 minute' },
+});
 
 interface Admission {
   readonly command: InputCommand;
@@ -129,7 +163,8 @@ function appendStep(previous: StoredRunResult | undefined, next: StoredRunResult
 export async function bureauAgentSession(
   start: SessionStart,
 ): Promise<StoredRunResult | undefined> {
-  return runSession(start, false);
+  const { result } = await runSession(start, false);
+  return result;
 }
 
 /**
@@ -140,7 +175,165 @@ export async function bureauAgentSession(
 export async function bureauContextAgentSession(
   start: SessionStart,
 ): Promise<StoredRunResult | undefined> {
-  return runSession(start, true);
+  const { result } = await runSession(start, true);
+  return result;
+}
+
+/**
+ * Runs one attempt of a goal its controller started (COR-3186): a session whose pinned validator
+ * judges its result, as an attempt started on its own is judged. It returns the verdict with the
+ * result, and a validator that could not run is returned as that, for the controller to decide on.
+ */
+export async function bureauGoalAttemptSession(start: SessionStart): Promise<GoalAttemptOutcome> {
+  let validatorFailure: GoalAttemptOutcome['validatorFailure'];
+  const startedAt = new Date().toISOString();
+  const { result, verdict } = await runSession(start, false, (error) => {
+    const cause = error instanceof ActivityFailure ? error.cause : undefined;
+    validatorFailure = {
+      unavailable:
+        cause instanceof ApplicationFailure && cause.type === 'BUREAU_VALIDATOR_UNAVAILABLE',
+      message: cause?.message ?? error.message,
+      startedAt,
+      completedAt: new Date().toISOString(),
+    };
+  });
+  return { result, verdict, ...(validatorFailure === undefined ? {} : { validatorFailure }) };
+}
+
+/**
+ * The goal record a caller reads: Weft's record, whose attempts name the IDs Weft's decoder derives,
+ * with each attempt's Temporal Run reference and session in their place.
+ */
+function withRunReferences(
+  record: GoalState,
+  references: ReadonlyMap<number, { readonly runId: string; readonly sessionId: string }>,
+): GoalState {
+  const active = record.active;
+  const activeIndex = record.attempts.findIndex(
+    (attempt) => attempt.attemptId === active?.attemptId,
+  );
+  const activeReference = references.get(activeIndex);
+  return {
+    ...record,
+    attempts: record.attempts.map((attempt) => ({
+      ...attempt,
+      ...references.get(attempt.attemptIndex),
+    })),
+    ...(active?.kind === 'attempt' && activeReference !== undefined
+      ? { active: { ...active, runId: activeReference.runId } }
+      : {}),
+  };
+}
+
+/**
+ * Runs a goal across attempts (COR-3186). The goal's record is this Workflow's state. Each move,
+ * the record's next transition and the next attempt's start, is decided by the
+ * `bureauAdvanceGoal` Activity, which starts nothing; this Workflow starts each attempt as a child
+ * under the ID that Activity returned, so an attempt starts once whatever Worker runs a task.
+ */
+export async function bureauGoalController(start: GoalControllerStart): Promise<GoalState> {
+  let record = start.state;
+  const references = new Map<number, { runId: string; sessionId: string }>();
+  const shown = () => withRunReferences(record, references);
+  let cancel: Extract<GoalEvent, { kind: 'cancel' }>['marker'] | undefined;
+  let done = false;
+  let attempt: CancellationScope | undefined;
+  let previous: ConversationHistory | undefined;
+  let baseline: ConversationHistory | undefined;
+  const advanceGoal = async (event: GoalEvent) => {
+    if (event.kind === 'ended' && event.outcome.result !== undefined) {
+      previous = event.outcome.result.conversation;
+      if (event.attemptIndex === 0) baseline = previous;
+    }
+    const advanced = await bureauAdvanceGoal({
+      start,
+      state: record,
+      event,
+      ...(previous === undefined ? {} : { previous }),
+      ...(baseline === undefined ? {} : { baseline }),
+    });
+    record = advanced.state;
+    return advanced.next;
+  };
+  setHandler(goalState, shown);
+  setHandler(goalCancel, async (command): Promise<GoalCancelResult> => {
+    const answer = (): GoalCancelResult => ({
+      outcome: record.status === 'canceled' ? 'canceled' : 'already-terminal',
+      goal: shown(),
+    });
+    if (done) return answer();
+    if (command.expectedRevision !== undefined && command.expectedRevision !== record.revision) {
+      return { outcome: 'stale-revision', goal: shown() };
+    }
+    cancel ??= {
+      requestedAt: new Date().toISOString(),
+      principal: command.principal,
+      ...(command.reason === undefined ? {} : { reason: command.reason }),
+    };
+    attempt?.cancel();
+    await condition(() => done);
+    return answer();
+  });
+  try {
+    let event: GoalEvent = { kind: 'begin' };
+    for (;;) {
+      if (cancel !== undefined) {
+        await advanceGoal({ kind: 'cancel', marker: cancel });
+        break;
+      }
+      const next = await advanceGoal(event);
+      if (next === undefined) break;
+      if (cancel !== undefined) continue;
+      const scope = new CancellationScope();
+      attempt = scope;
+      let child: ChildWorkflowHandle<typeof bureauGoalAttemptSession>;
+      try {
+        child = await scope.run(() =>
+          startChild(bureauGoalAttemptSession, {
+            workflowId: next.workflowId,
+            args: [next.start],
+            memo: { [sessionMemoKey]: next.start.identity },
+            workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
+            parentClosePolicy: ParentClosePolicy.REQUEST_CANCEL,
+            cancellationType: ChildWorkflowCancellationType.WAIT_CANCELLATION_COMPLETED,
+          }),
+        );
+      } catch (error) {
+        attempt = undefined;
+        if (cancel !== undefined && isCancellation(error)) continue;
+        // The SDK's own class lives in `@temporalio/common`, which the Workflow does not import.
+        if (!(error instanceof Error) || error.name !== 'WorkflowExecutionAlreadyStartedError') {
+          throw error;
+        }
+        event = {
+          kind: 'start-failed',
+          message: `attempt ${next.attemptIndex}'s Workflow "${next.workflowId}" already exists`,
+        };
+        continue;
+      }
+      references.set(next.attemptIndex, {
+        runId: `${next.workflowId}@${child.firstExecutionRunId}`,
+        sessionId: next.workflowId,
+      });
+      await advanceGoal({ kind: 'started', attemptIndex: next.attemptIndex });
+      try {
+        event = { kind: 'ended', attemptIndex: next.attemptIndex, outcome: await child.result() };
+      } catch (error) {
+        if (cancel !== undefined && isCancellation(error)) continue;
+        const cause = error instanceof ChildWorkflowFailure ? error.cause : undefined;
+        event = {
+          kind: 'failed',
+          attemptIndex: next.attemptIndex,
+          message: cause?.message ?? (error instanceof Error ? error.message : String(error)),
+        };
+      } finally {
+        attempt = undefined;
+      }
+    }
+  } finally {
+    done = true;
+  }
+  return shown();
 }
 
 /**
@@ -149,10 +342,15 @@ export async function bureauContextAgentSession(
  */
 export async function bureauContextRecord(): Promise<void> {}
 
+/**
+ * Runs a session. `onValidatorFailure` is given a goal attempt's validator failure instead of the
+ * session failing with it; only a goal's own attempt (COR-3186) passes one.
+ */
 async function runSession(
   start: SessionStart,
   contextual: boolean,
-): Promise<StoredRunResult | undefined> {
+  onValidatorFailure?: (error: Error) => void,
+): Promise<{ result: StoredRunResult | undefined; verdict: GoalAttemptVerdict | undefined }> {
   const { identity, definition } = start;
   const { workflowId, runId } = workflowInfo();
   const sessionId = sessionIdOf(identity, workflowId);
@@ -234,7 +432,7 @@ async function runSession(
   let pendingState: 'rejected' | 'canceled' = 'rejected';
   try {
     if (openReview !== undefined) await condition(() => decision !== undefined);
-    if (decision === 'deny') return undefined;
+    if (decision === 'deny') return { result: undefined, verdict };
 
     for (let step = 1; step <= definition.maximumSteps; step += 1) {
       const pending = [...admissions.values()].filter(pendingAdmission);
@@ -276,15 +474,25 @@ async function runSession(
     }
     accepting = false;
     if (start.goalAttempt !== undefined && result?.finishReason === 'stop-condition') {
-      verdict = await bureauValidateGoalAttempt({
+      const validation = bureauValidateGoalAttempt({
         scope: identity.scope,
         principal: identity.principal,
         attempt: start.goalAttempt,
         attemptId: executionId,
         result,
       });
+      if (onValidatorFailure === undefined || !patched(goalAttemptPatch)) {
+        verdict = await validation;
+      } else {
+        try {
+          verdict = await validation;
+        } catch (error) {
+          if (isCancellation(error) || !(error instanceof Error)) throw error;
+          onValidatorFailure(error);
+        }
+      }
     }
-    return result;
+    return { result, verdict };
   } catch (error) {
     if (isCancellation(error)) pendingState = 'canceled';
     throw error;

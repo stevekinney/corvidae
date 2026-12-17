@@ -45,6 +45,7 @@ import {
   contextRecordMemoKey,
   contextRecordWorkflowName,
   contextSessionWorkflowName,
+  goalAttemptWorkflowName,
   sessionIdOf,
   sessionMemoKey,
   sessionStateQuery,
@@ -127,7 +128,11 @@ export type WorkflowExecutionInfo = Pick<
 
 /** The identity a session Run records, for either session Workflow type. */
 export function sessionIdentityOf(info: WorkflowExecutionInfo): SessionIdentity | undefined {
-  if (info.type !== sessionWorkflowName && info.type !== contextSessionWorkflowName) {
+  if (
+    info.type !== sessionWorkflowName &&
+    info.type !== contextSessionWorkflowName &&
+    info.type !== goalAttemptWorkflowName
+  ) {
     return undefined;
   }
   const identity = identitySchema.safeParse(info.memo?.[sessionMemoKey]);
@@ -597,7 +602,12 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
   }
 
   function quotedTypes() {
-    return [sessionWorkflowName, contextSessionWorkflowName, contextRecordWorkflowName]
+    return [
+      sessionWorkflowName,
+      contextSessionWorkflowName,
+      goalAttemptWorkflowName,
+      contextRecordWorkflowName,
+    ]
       .map((name) => `'${name}'`)
       .join(', ');
   }

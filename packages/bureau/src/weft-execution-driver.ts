@@ -12,6 +12,7 @@ import {
 
 import { BureauError, toBadRequest } from './bureau-errors';
 import type { BureauContexts, ContextDeletionReport } from './bureau-types/contexts';
+import type { BureauGoals } from './goal-types';
 import type { BureauTasks, StartTaskOptions, TaskInput } from './bureau-types/tasks';
 import { RunCreationReceiptUnrecordedError, type RunCreationReceipt } from './command-ledger';
 import type { TaskCancelOutcome, TaskOpenWait } from './task-registry';
@@ -95,10 +96,27 @@ export interface AgentExecutionContexts {
   input: BureauContexts['input'];
 }
 
+/**
+ * The goals an execution engine runs itself (COR-3186), which `bureau.goals` serves on a Bureau built
+ * with that engine. Each member answers as the same `bureau.goals` member does on a Weft-backed
+ * Bureau, and a principal that does not own a goal reads it as one that does not exist.
+ */
+export interface AgentExecutionGoals {
+  /** Whether the engine holds the goal, for an owner `principal` may read; omitted is trusted. */
+  holds(goalRunId: string, principal: string | undefined): Promise<boolean>;
+  create: BureauGoals['create'];
+  get: BureauGoals['get'];
+  list: BureauGoals['list'];
+  active: BureauGoals['active'];
+  cancel: BureauGoals['cancel'];
+}
+
 /** The fixed interactions supported by a durable agent execution driver. */
 export interface AgentExecutionDriver {
   /** The contexts this engine holds, when it holds its own rather than Weft's (COR-3189). */
   readonly contexts?: AgentExecutionContexts;
+  /** The goals this engine runs, when it runs its own rather than Weft's (COR-3186). */
+  readonly goals?: AgentExecutionGoals;
   /**
    * Whether this Bureau can serve each durable interaction and which Bureau features a session
    * on this engine can use. An operation key (`start` through `schedule`) describes a driver call.

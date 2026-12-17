@@ -129,7 +129,7 @@ try {
         review: 'supported',
         schedule: 'supported',
         goalAttempt: 'supported',
-        goal: 'unverified',
+        goal: 'supported',
         memory: 'supported',
         guardrails: 'supported',
         toolApproval: 'unsupported',

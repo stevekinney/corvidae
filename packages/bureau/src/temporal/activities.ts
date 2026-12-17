@@ -56,6 +56,7 @@ import {
   type StepRequest,
   type StoredRunResult,
 } from './contract';
+import { advanceGoal, type GoalAttemptAuthorizer } from './goal-advance';
 
 type AgentOptions = Parameters<typeof createAgent>[0];
 type StepAgentOptions = Pick<
@@ -106,6 +107,13 @@ export interface TemporalSessionActivityOptions {
    * workspace, is checked; left out, such an authority runs no tool.
    */
   readonly requestAuthorityValidator?: (context: ToolRequestContext) => boolean | Promise<boolean>;
+  /**
+   * Checks, before each attempt of a goal run across attempts (COR-3186), that the goal's owner may
+   * still run it, and names the validator the owner pinned, as the host's `authorizeGoalAttempt` does
+   * for an attempt started on its own. An answer of `undefined`, or another validator, ends the goal
+   * before the attempt starts. Left out, the Worker runs no goal's next move; another Worker may.
+   */
+  readonly authorizeGoalAttempt?: GoalAttemptAuthorizer;
 }
 
 /**
@@ -420,6 +428,7 @@ export function createTemporalSessionActivities({
   memoryAuthority,
   savedResults,
   requestAuthorityValidator,
+  authorizeGoalAttempt,
 }: TemporalSessionActivityOptions): SessionActivities {
   // Initialized once per Worker, as a Weft-backed Bureau initializes its memory once; a failed
   // initialization is tried again by the next step.
@@ -568,6 +577,7 @@ export function createTemporalSessionActivities({
     bureauAgentStep: agentStep(false),
     bureauRetryingAgentStep: agentStep(false),
     bureauContextAgentStep: agentStep(true),
+    bureauAdvanceGoal: (request) => advanceGoal(request, authorizeGoalAttempt),
     async bureauValidateGoalAttempt(request) {
       return runCancellableActivity(async (signal) => {
         const validator = await resolveValidator?.(request, signal);
