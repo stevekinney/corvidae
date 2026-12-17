@@ -112,7 +112,7 @@ for (const { width, height, touch, scheme } of viewports.filter(
       colorScheme: scheme,
     });
 
-    test('the docked panel meets both sides and the bottom of the viewport', async ({
+    test('the list stays anchored under its input, inside the viewport, and does not dock', async ({
       page,
     }, testInfo) => {
       await openFixture(page, route, scheme);
@@ -121,23 +121,32 @@ for (const { width, height, touch, scheme } of viewports.filter(
       });
       await field.tap();
       const panel = page.locator('.cinder-combobox__panel');
-      await expect(panel).toHaveAttribute('data-cinder-sheet', 'docked');
       await expect(panel).toBeVisible();
+      // A typed field keeps its list attached to the input on a phone; only a picker docks.
+      await expect(panel).not.toHaveAttribute('data-cinder-sheet', /.*/u);
 
       const box = await rect(panel);
-      await testInfo.attach('docked-panel-rect', {
-        body: JSON.stringify(box),
+      const fieldBox = await rect(field);
+      await testInfo.attach('anchored-panel-rect', {
+        body: JSON.stringify({ field: fieldBox, panel: box }),
         contentType: 'application/json',
       });
       if (width === 375) {
-        await testInfo.attach(`docked-combobox-${scheme}`, {
+        await testInfo.attach(`anchored-combobox-${scheme}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
         });
       }
-      expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(box.x + box.width - width)).toBeLessThanOrEqual(1);
-      expect(Math.abs(box.y + box.height - height)).toBeLessThanOrEqual(1);
+      expect(box.x).toBeGreaterThanOrEqual(-1);
+      expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+      expect(box.y).toBeGreaterThanOrEqual(-1);
+      expect(box.y + box.height).toBeLessThanOrEqual(height + 1);
+      const overlaps =
+        box.x < fieldBox.x + fieldBox.width &&
+        box.x + box.width > fieldBox.x &&
+        box.y < fieldBox.y + fieldBox.height &&
+        box.y + box.height > fieldBox.y;
+      expect(overlaps, 'The list panel intersects its input').toBe(false);
     });
   });
 }

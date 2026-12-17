@@ -40,7 +40,7 @@ for (const { width, touch } of profiles) {
           await expect(listbox).toBeHidden();
         }
         if (state === 'empty') {
-          await expect(empty).toHaveText('No results');
+          await expect(empty).toHaveText('No results for “NoSuchAttribute”');
         } else {
           await expect(empty).toHaveCount(0);
         }
