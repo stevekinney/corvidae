@@ -221,7 +221,7 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
     expect(bounds?.width).toBeLessThanOrEqual(Math.min(width, 1152));
     // This sample file declares no title, so its identifier is the name of the link.
     await expect(refund.getByRole('link', { name: 'order-refund', exact: true })).toBeVisible();
-    await expect(refund).toHaveAttribute('data-status', "Can't load");
+    await expect(refund).toHaveAttribute('data-status', 'Can’t load');
     await expect(refund.getByTestId('workflow-problem')).toHaveText(
       'order-refund.json, line 12: expected a comma.',
     );
@@ -243,7 +243,7 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
       );
       await expect(newWorkflow(page)).toHaveAttribute('aria-disabled', 'true');
       await expect(notes.getByRole('link')).toHaveAttribute('href', '/workflows/release-notes');
-      await expect(refund).toHaveAttribute('data-status', "Can't load");
+      await expect(refund).toHaveAttribute('data-status', 'Can’t load');
       await expect(triage).toHaveAttribute('data-status', 'Paused');
       await captureForDesignReview(page, {
         route: '/workflows',

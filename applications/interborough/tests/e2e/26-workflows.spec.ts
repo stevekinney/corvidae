@@ -652,7 +652,7 @@ test.describe('an invalid file', () => {
         WORKFLOW_COPY.page.problem.startOff,
       );
       await expect(root.getByTestId('workflow-issues')).toContainText('steps');
-      await expect(root.getByTestId('workflow-state')).toContainText("Can't load");
+      await expect(root.getByTestId('workflow-state')).toContainText('Can’t load');
       await expect(
         root.getByRole('button', { name: WORKFLOW_COPY.page.startAction }),
       ).toHaveAttribute('aria-disabled', 'true');

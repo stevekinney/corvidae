@@ -341,7 +341,7 @@ for (const width of WIDTHS) {
     const main = page.locator('main');
 
     const cleanup = main.locator('li[data-schedule]', { hasText: 'Weekly cleanup' });
-    await expect(cleanup).toHaveAttribute('data-status-word', "Can't find workflow");
+    await expect(cleanup).toHaveAttribute('data-status-word', 'Can’t find workflow');
     await expect(cleanup).toContainText('weekly-cleanup was deleted');
     // A desktop row sets the identifier small and monospaced; a phone says it on its third line.
     if (width >= 640) await expect(cleanup.locator('code')).toHaveText('weekly-cleanup');

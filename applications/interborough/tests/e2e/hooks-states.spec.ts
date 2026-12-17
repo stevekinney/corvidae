@@ -543,7 +543,7 @@ test.describe('/hooks: the hooks list states', () => {
 
         await expect(row.locator('[data-status-word]')).toHaveAttribute(
           'data-status-word',
-          "Can't load",
+          'Can’t load',
         );
         await expect(row).toContainText('When a run fails, start the Weekly cleanup workflow');
         await captureForDesignReview(page, {

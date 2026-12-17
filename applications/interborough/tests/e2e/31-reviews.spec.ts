@@ -805,7 +805,7 @@ test.describe('a tool approval', () => {
         await expect(pane.getByText(label, { exact: true })).toBeVisible();
       }
       await expect(pane).toContainText('Arrived damaged');
-      await expect(pane).toContainText("Can't be undone.");
+      await expect(pane).toContainText('Can’t be undone.');
       await expect(pane.getByRole('checkbox')).toHaveCount(0);
       await captureApprovalAtWidths(page, 'pending Always approval');
       const viewport = page.viewportSize();
@@ -817,7 +817,7 @@ test.describe('a tool approval', () => {
           state: 'pending approval consequence scrolled',
           source: '31-reviews.spec.ts',
           ready: async () => {
-            await pane.getByText("Can't be undone.").scrollIntoViewIfNeeded();
+            await pane.getByText('Can’t be undone.').scrollIntoViewIfNeeded();
           },
         });
         await captureForDesignReview(page, {
@@ -1297,7 +1297,7 @@ test.describe('a phone tool approval', () => {
         await readAboveActions(input.getByText(argument, { exact: true }));
       }
       await expectConsequenceAfterInput();
-      await expect(pane).toContainText("Can't be undone.");
+      await expect(pane).toContainText('Can’t be undone.');
       await checkActions();
       await captureForDesignReview(page, {
         route: '/reviews',
@@ -1314,7 +1314,7 @@ test.describe('a phone tool approval', () => {
         await readAboveActions(fieldsAt375.getByText(argument, { exact: false }).last());
       }
       await expectConsequenceAfterInput();
-      await expect(pane).toContainText("Can't be undone.");
+      await expect(pane).toContainText('Can’t be undone.');
       await checkActions();
       await captureForDesignReview(page, {
         route: '/reviews',
