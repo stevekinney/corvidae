@@ -221,10 +221,9 @@ describe('fill, paste and setComposerValue send the same Markdown', () => {
   ];
 
   type Arrive = (editor: HTMLElement, instance: ChatInputInstance, text: string) => Promise<void>;
-  const ARRIVE: [string, Arrive][] = [
-    ['set', async (_editor, instance, text) => flushSync(() => instance.setValue(text))],
-    ['pasted', async (editor, _instance, text) => void (await pasteInto(editor, { text }))],
-  ];
+  const set: Arrive = async (_editor, instance, text) => flushSync(() => instance.setValue(text));
+  const pasted: Arrive = async (editor, _instance, text) =>
+    void (await pasteInto(editor, { text }));
 
   async function sentAfter(arrive: Arrive, text: string): Promise<string> {
     const { container, sent, instance, unmount } = renderComposer();
@@ -237,19 +236,16 @@ describe('fill, paste and setComposerValue send the same Markdown', () => {
   }
 
   test.each(CORPUS)('%p', async (text) => {
-    const [[, set], ...others] = ARRIVE;
-    const expected = await sentAfter(set!, text);
-    for (const [how, arrive] of others) {
-      expect({ how, sent: await sentAfter(arrive, text) }).toEqual({ how, sent: expected });
-    }
-    expect(await sentAfter(set!, expected)).toBe(expected);
+    const expected = await sentAfter(set, text);
+    expect(await sentAfter(pasted, text)).toBe(expected);
+    // What is sent, set again, is sent again.
+    expect(await sentAfter(set, expected)).toBe(expected);
     if (TYPED.includes(text)) expect(expected).toBe(text);
   });
 
   // A fill reaches the editor through its DOM, which carries no line break into a paragraph's
   // text, so it is checked on the rows that hold none; the editor's own tests fill every row.
   test.each(CORPUS.filter((text) => !text.includes('\n')))('%p, filled', async (text) => {
-    const [, set] = ARRIVE[0]!;
     expect(await sentAfter((editor, _instance, value) => commitText(editor, value), text)).toBe(
       await sentAfter(set, text),
     );

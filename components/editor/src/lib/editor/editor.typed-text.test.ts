@@ -324,8 +324,10 @@ describe('fill, paste and setMarkdown read text as the same Markdown', () => {
       .join('');
   }
 
-  const ARRIVE: [string, (state: EditorState, text: string) => Promise<void> | void][] = [
-    ['set', (state, text) => state.setMarkdown(text)],
+  type Arrive = (state: EditorState, text: string) => Promise<void> | void;
+  const set: Arrive = (state, text) => state.setMarkdown(text);
+  /** The other ways text arrives, each held to what `set` gives. */
+  const ARRIVE: [string, Arrive][] = [
     ['filled', (state, text) => commit(state.view, text)],
     ['pasted', async (state, text) => void (await pasteInto(state.view.dom, { text }))],
     [
@@ -345,7 +347,7 @@ describe('fill, paste and setMarkdown read text as the same Markdown', () => {
   }
 
   async function arrived(
-    arrive: (state: EditorState, text: string) => Promise<void> | void,
+    arrive: Arrive,
     text: string,
     initialContent = '',
     caret?: number,
@@ -361,20 +363,19 @@ describe('fill, paste and setMarkdown read text as the same Markdown', () => {
   }
 
   test.each(CORPUS)('%p', async (text) => {
-    const [[, set], ...others] = ARRIVE;
-    const expected = await arrived(set!, text);
-    for (const [how, arrive] of others) {
+    const expected = await arrived(set, text);
+    for (const [how, arrive] of ARRIVE) {
       expect({ how, ...(await arrived(arrive, text)) }).toEqual({ how, ...expected });
     }
     // What is sent, set again, gives the same document.
-    expect((await arrived(set!, expected.markdown)).document).toEqual(expected.document);
+    const again = await arrived(set, expected.markdown);
+    expect(again.document).toEqual(expected.document);
     if (TYPED.includes(text)) expect(expected.markdown).toBe(`${text}\n`);
   });
 
-  test.each(ARRIVE.slice(1))(
+  test.each(ARRIVE)(
     '%s between two words gives what the whole line set gives',
     async (_how, arrive) => {
-      const [, set] = ARRIVE[0]!;
       const expected = await arrived(set, 'before **mid** after');
       // The caret after `before `: one past the paragraph's start, then seven characters.
       expect(await arrived(arrive, '**mid** ', 'before after\n', 8)).toEqual(expected);
