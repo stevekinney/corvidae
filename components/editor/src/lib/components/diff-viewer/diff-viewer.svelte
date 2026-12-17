@@ -117,11 +117,19 @@
   // Whether the diff pane has lines past its edge. Only then is it a labelled, focusable region,
   // so a bounded pane can be scrolled from the keyboard and a pane that fits adds no tab stop.
   let contentScrollable = $state(false);
+  // How many whole lines lie below the pane's bottom edge, so a pane cut mid-line says so in words:
+  // a faded last line alone reads as the end of the diff.
+  let linesBelow = $state(0);
   function trackScrollable(node: HTMLElement): (() => void) | undefined {
     const measure = (): void => {
       contentScrollable =
         node.scrollHeight - node.clientHeight > 1 || node.scrollWidth - node.clientWidth > 1;
+      const hiddenBlockSize = node.scrollHeight - node.clientHeight - node.scrollTop;
+      const lineBlockSize = node.querySelector<HTMLElement>('.diff-line')?.offsetHeight ?? 0;
+      linesBelow =
+        hiddenBlockSize > 1 && lineBlockSize > 0 ? Math.ceil(hiddenBlockSize / lineBlockSize) : 0;
     };
+    node.addEventListener('scroll', measure, { passive: true });
     measure();
     const resizeObserver =
       typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
@@ -130,6 +138,7 @@
       typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(measure);
     mutationObserver?.observe(node, { childList: true, subtree: true, characterData: true });
     return () => {
+      node.removeEventListener('scroll', measure);
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
     };
@@ -842,6 +851,12 @@
       />
     {/each}
   </div>
+  {#if linesBelow > 0}
+    <!-- The pane is already a labelled, focusable region, so this is a sighted cue only. -->
+    <div class="diff-more-below" aria-hidden="true">
+      {linesBelow} more {linesBelow === 1 ? 'line' : 'lines'} below
+    </div>
+  {/if}
 </Surface>
 
 <style>
@@ -863,6 +878,17 @@
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
     line-height: 1.5;
+  }
+
+  /* The footer under a pane that is cut mid-line: how many lines are still below. */
+  .diff-more-below {
+    flex: none;
+    padding: var(--cinder-space-1) var(--cinder-space-3);
+    border-block-start: var(--cinder-border-width) solid var(--cinder-border);
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
+    background: var(--cinder-surface-inset);
+    text-align: center;
   }
 
   /* The pane clips its children, so its focus ring is drawn inside it. */
