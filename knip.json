@@ -498,6 +498,7 @@
         "src/temporal/session-scenario.test-support.ts",
         "src/temporal/session-guardrails-scenario.test-support.ts",
         "src/temporal/session-memory-scenario.test-support.ts",
+        "src/temporal/session-context-scenario.test-support.ts",
         "src/temporal/step-retry-scenario.test-support.ts",
         "src/temporal/step-retry-worker.test-support.ts",
         "src/hooks/recipient-recovery-child.ts"

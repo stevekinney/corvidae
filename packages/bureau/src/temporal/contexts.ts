@@ -180,7 +180,7 @@ function recentRuns(
   return recent.length === 0 ? {} : { recent: recent.slice(-RECENT_RUNS) };
 }
 
-export function archivedAtOf(context: ResolvedContext): string | null {
+function archivedAtOf(context: ResolvedContext): string | null {
   return context.record?.archivedAt ?? null;
 }
 
@@ -884,14 +884,7 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
   };
 }
 
-export type TemporalContexts = ReturnType<typeof createTemporalContexts>;
-
 /** Whether a Temporal service call failed because the execution does not exist (gRPC `NOT_FOUND`). */
 function isNotFound(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 5;
-}
-
-/** The digest of a context's identity, for a Workflow ID derived from it. */
-export function contextDigest(value: unknown): string {
-  return digest(value);
 }
