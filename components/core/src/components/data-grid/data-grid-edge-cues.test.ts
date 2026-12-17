@@ -94,16 +94,17 @@ test('a grid whose focus sits on a cell does not ring itself as well', () => {
   expect(declarationsFor(css, '.cinder-data-grid:focus-visible').size).toBe(0);
 });
 
-test('the end-edge cue fades the cells in the grid fill, and steps aside for a right-pinned column', () => {
+test('the end-edge cue fades the cells in the grid fill, and sits beside a right-pinned column instead of vanishing', () => {
   const cue = declarationsFor(
     css,
     '.cinder-data-grid[data-cinder-column-overflow] :is(.cinder-data-grid__header-row, .cinder-data-grid__row)::after',
   );
   expect(cue.get('background')).toContain('var(--_cinder-data-grid-fill)');
-  expect(
-    declarationsFor(
-      css,
-      ".cinder-data-grid[data-cinder-column-overflow]:has([data-cinder-pin='right']) :is(.cinder-data-grid__header-row, .cinder-data-grid__row)::after",
-    ).get('content'),
-  ).toBe('none');
+  expect(cue.get('right')).toContain('--_cinder-data-grid-end-pin-width');
+  expect(css).not.toContain(":has([data-cinder-pin='right'])");
+});
+
+test('a cell scrolled into view stays clear of the end fade and an end-pinned column', () => {
+  const grid = declarationsFor(css, '.cinder-data-grid[data-cinder-column-overflow]');
+  expect(grid.get('scroll-padding-inline-end')).toContain('--_cinder-data-grid-end-pin-width');
 });
