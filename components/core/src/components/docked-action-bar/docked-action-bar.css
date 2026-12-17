@@ -50,8 +50,10 @@
   }
 
   /* Content scrolled under the bar leaves a soft shadow above its edge, so text is never cut off
-   * flush against the rule with nothing saying more lies behind it. The card variant carries its
-   * own shadow. */
+   * flush against the rule with nothing saying more lies behind it. The shade is hidden at rest
+   * and a scroll-driven animation shows it while the nearest scroll container has content below
+   * the bar. The timeline is inactive when nothing overflows, so a short page keeps it hidden, and
+   * a browser without scroll timelines never draws it. The card variant carries its own shadow. */
   .cinder-docked-action-bar:not([data-cinder-variant='card'])::before {
     content: '';
     position: absolute;
@@ -60,6 +62,24 @@
     block-size: var(--cinder-space-3);
     background: linear-gradient(to top, var(--cinder-docked-action-bar-shadow-color), transparent);
     pointer-events: none;
+    opacity: 0;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .cinder-docked-action-bar:not([data-cinder-variant='card'])::before {
+      animation: cinder-docked-action-bar-shade linear both;
+      animation-timeline: scroll(nearest block);
+    }
+  }
+
+  @keyframes cinder-docked-action-bar-shade {
+    0%,
+    98% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
   }
 
   .cinder-docked-action-bar[data-cinder-variant='card'] {

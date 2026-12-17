@@ -330,6 +330,10 @@ describe('docked-action-bar.css', () => {
     expect(cssText).toMatch(
       /\.cinder-docked-action-bar:not\(\[data-cinder-variant='card'\]\)::before \{[^}]*inset-block-end:\s*100%;[^}]*linear-gradient\(to top, var\(--cinder-docked-action-bar-shadow-color\)/s,
     );
+    // The shade is hidden at rest and only a scroll timeline shows it, so a bar with nothing
+    // scrolled under it draws no smudge.
+    expect(cssText).toMatch(/not\(\[data-cinder-variant='card'\]\)::before \{[^}]*opacity:\s*0;/s);
+    expect(cssText).toMatch(/animation-timeline:\s*scroll\(nearest block\)/);
     expect(cssText).toMatch(
       /\[data-cinder-off\] \.cinder-input\.cinder-input,[^{]*\{[^}]*border-color:\s*var\(--cinder-border-strong\)/s,
     );
