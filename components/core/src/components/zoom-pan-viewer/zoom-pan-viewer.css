@@ -46,6 +46,22 @@
     min-block-size: 0;
     overflow: hidden;
   }
+  /* Content wider than the stage fades out at the inline end, so a diagram cut at the edge reads as
+     something to pan to. The stage keeps content at its own size (legible labels), so the cue is
+     the signal; it is drawn only while the content overflows. */
+  .cinder-zoom-pan-viewer__stage[data-cinder-clipped] {
+    mask-image: linear-gradient(to right, black calc(100% - var(--cinder-space-12)), transparent);
+  }
+  .cinder-zoom-pan-viewer__stage[data-cinder-clipped]:is([dir='rtl'], [dir='rtl'] *) {
+    mask-image: linear-gradient(to left, black calc(100% - var(--cinder-space-12)), transparent);
+  }
+  /* A coarse pointer gets the touch-sized controls. */
+  @media (pointer: coarse) {
+    .cinder-zoom-pan-viewer__controls > * {
+      min-inline-size: 2.75rem;
+      min-block-size: 2.75rem;
+    }
+  }
   /* No layer promotion: a promoted layer keeps the content as a bitmap at its first scale, so a
      zoomed diagram was an upscaled, soft image. Left alone, the browser rasterises at the zoomed
      scale. */

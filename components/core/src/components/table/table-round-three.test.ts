@@ -58,3 +58,12 @@ describe('the stacked sort control', () => {
     );
   });
 });
+
+describe('the sortable header hover tint', () => {
+  test('fills the whole header cell, never only the button inside its padding', () => {
+    expect(css).toMatch(
+      /\.cinder-table__header-cell:has\(\s*> \.cinder-table__header-content > \.cinder-table__sort-button:hover\s*\)\s*\{/,
+    );
+    expect(css).not.toMatch(/\.cinder-table__sort-button:hover\s*\{/);
+  });
+});

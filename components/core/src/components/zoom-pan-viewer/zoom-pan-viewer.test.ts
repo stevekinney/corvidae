@@ -264,3 +264,27 @@ describe('ZoomPanViewer controls and rendering', () => {
     expect(css).not.toContain('will-change');
   });
 });
+
+describe('ZoomPanViewer round four', () => {
+  const css = readFileSync(new URL('./zoom-pan-viewer.css', import.meta.url), 'utf8');
+
+  test('the controls bar is a labelled group, so its label is exposed', () => {
+    const { container } = render(ZoomPanViewer, {
+      children: createRawSnippet(() => ({ render: () => '<p>Content</p>' })),
+    });
+    const bar = container.querySelector('.cinder-zoom-pan-viewer__controls');
+    expect(bar?.getAttribute('role')).toBe('group');
+    expect(bar?.getAttribute('aria-label')).toBe('Zoom controls');
+  });
+
+  test('content wider than the stage fades the stage out at its inline end', () => {
+    expect(css).toMatch(
+      /__stage\[data-cinder-clipped\]\s*\{[^}]*mask-image: linear-gradient\(to right/s,
+    );
+    expect(css).toMatch(/__stage\[data-cinder-clipped\]:is\(\[dir='rtl'\][^{]*\{[^}]*to left/s);
+  });
+
+  test('a coarse pointer gets 44px controls', () => {
+    expect(css).toMatch(/@media \(pointer: coarse\)\s*\{[^}]*min-block-size: 2\.75rem/s);
+  });
+});
