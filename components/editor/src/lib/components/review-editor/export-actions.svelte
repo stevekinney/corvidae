@@ -89,11 +89,13 @@
   </div>
 
   <Dropdown {id}>
-    <!-- The caret stays: a bare copy glyph read as a button that copies one thing, not as a menu of
-         five formats. -->
-    <DropdownTrigger class="export-trigger" aria-label="Copy to clipboard">
+    <!-- The caret stays, and the word "Copy as" is drawn beside the glyph: a bare copy glyph read as
+         a button that copies one thing, not as a menu of formats. The word is also the accessible
+         name, so the visible label and the name never differ. In a narrow bar it folds to the glyph
+         alone, still named. -->
+    <DropdownTrigger class="export-trigger">
       <Copy class="cinder-icon-sm" />
-      <span class="cinder-sr-only">Copy</span>
+      <span class="export-trigger-label">Copy as</span>
     </DropdownTrigger>
     <DropdownMenu>
       <!-- Plain content (current markdown) -->
@@ -186,6 +188,26 @@
     border-radius: var(--cinder-radius-sm);
     cursor: pointer;
     transition: background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  .export-trigger-label {
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-medium);
+    white-space: nowrap;
+  }
+
+  /* In the narrow controls bar the word folds to the glyph and stays the button's name. */
+  @container (max-width: 24rem) {
+    .export-trigger-label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   @media (hover: hover) {

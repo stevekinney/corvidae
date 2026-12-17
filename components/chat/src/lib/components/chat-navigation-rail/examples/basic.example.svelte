@@ -55,26 +55,28 @@
   }
 </script>
 
-<div
-  style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: start;"
->
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (The transcript viewport needs keyboard scrolling.) -->
+<div style="container-type: inline-size;">
   <div
-    bind:this={viewport}
-    tabindex="0"
-    role="region"
-    aria-label="Conversation transcript"
-    style="max-block-size: 24rem; overflow: auto; display: grid; gap: 1rem;"
+    style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: start;"
   >
-    {#each messages as message (message.id)}
-      <article
-        data-message-id={message.id}
-        style="padding: 1rem; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md);"
-      >
-        <strong>{message.role === 'user' ? 'You' : 'Assistant'}</strong>
-        <p>{message.content}</p>
-      </article>
-    {/each}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (The transcript viewport needs keyboard scrolling.) -->
+    <div
+      bind:this={viewport}
+      tabindex="0"
+      role="region"
+      aria-label="Conversation transcript"
+      style="max-block-size: 24rem; overflow: auto; display: grid; gap: 1rem;"
+    >
+      {#each messages as message (message.id)}
+        <article
+          data-message-id={message.id}
+          style="padding: 1rem; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-md);"
+        >
+          <strong>{message.role === 'user' ? 'You' : 'Assistant'}</strong>
+          <p>{message.content}</p>
+        </article>
+      {/each}
+    </div>
+    <ChatNavigationRail {messages} {scrollToMessage} {viewport} />
   </div>
-  <ChatNavigationRail {messages} {scrollToMessage} {viewport} />
 </div>

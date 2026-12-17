@@ -304,6 +304,9 @@
       onblur={() => clearFocusPreview()}
     >
       <span class="chat-navigation-rail-label">{index + 1}</span>
+      <!-- A sighted person sees what the numeral jumps to without hovering. Hidden from assistive
+           technology, which already reads the full text through the row's description. -->
+      <span class="chat-navigation-rail-excerpt" aria-hidden="true">{preview(message)}</span>
     </button>
   {/each}
 </nav>

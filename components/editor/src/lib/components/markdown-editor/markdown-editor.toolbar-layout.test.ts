@@ -94,6 +94,15 @@ describe('MarkdownEditor toolbar layout CSS ownership', () => {
     const modeToggleBlock = cssBlock(markdownEditorSource, '.toolbar-mode-toggle');
     expectDeclaration(modeToggleBlock, 'display', 'flex');
     expectDeclaration(modeToggleBlock, 'justify-content', 'flex-end');
+    // The segmented control paints its focus-ring room outside whatever holds it (a negative
+    // margin on both sides), so the box takes that room as padding: without it the box read as
+    // 3px narrower than its content at 320 and 375px (probe UI-001).
+    expectDeclaration(
+      modeToggleBlock,
+      'padding-inline',
+      'calc(var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px))',
+    );
+    expectDeclaration(modeToggleBlock, 'min-inline-size', 'max-content');
     // COR-525 moved the segments into the one built-in mode control component.
     const modeControlSource = await Bun.file(modeControlPath).text();
     expect(modeControlSource).toContain('aria-label="Rich editor"');

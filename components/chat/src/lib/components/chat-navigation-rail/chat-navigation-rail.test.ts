@@ -3,6 +3,7 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import type { Message } from '../chat/conversation-model.ts';
+import { getMessageText } from '../chat/utilities/utilities.ts';
 import {
   clampNavigationIndex,
   navigationIndexFromPointer,
@@ -112,6 +113,28 @@ describe('chat navigation rail mechanics', () => {
 
     expect(capturedPointerId).toBe(7);
     expect(onNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  test('shows what each numeral jumps to, hidden from assistive technology, and folds in a narrow container', async () => {
+    const { container } = render(ChatNavigationRail, {
+      props: {
+        messages: [userMessage('one', 'First message'), userMessage('two', 'Second message')],
+        preview: (message: Message) => `Turn: ${getMessageText(message)}`,
+      },
+    });
+    const excerpts = [
+      ...container.querySelectorAll<HTMLElement>('.chat-navigation-rail-excerpt'),
+    ].map((node) => [node.textContent, node.getAttribute('aria-hidden')]);
+    expect(excerpts).toEqual([
+      ['Turn: First message', 'true'],
+      ['Turn: Second message', 'true'],
+    ]);
+    const stylesheet = await readFile(
+      new URL('./chat-navigation-rail.css', import.meta.url),
+      'utf8',
+    );
+    expect(stylesheet).toContain('@container (max-inline-size: 30rem)');
+    expect(stylesheet).toContain('text-overflow: ellipsis');
   });
 
   test('draws rows that differ from the page, an active fill, an inside focus ring and a top-layer preview', async () => {
