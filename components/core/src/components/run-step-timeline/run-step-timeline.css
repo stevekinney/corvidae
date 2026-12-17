@@ -21,7 +21,8 @@
        inside its box (a filled dot, a ring, a dashed ring), so the connector is measured from the
        box: it leaves the bottom of one marker and meets the top of the next. */
     --_cinder-rst-marker-offset: var(--cinder-space-1);
-    --_cinder-rst-marker-block: 0.625rem;
+    /* The height of a medium StatusDot (12px), the marker the detailed rail draws. */
+    --_cinder-rst-marker-block: 0.75rem;
     --_cinder-rst-depth: 0;
     --_cinder-rst-nested-indent: 1.75rem;
 
