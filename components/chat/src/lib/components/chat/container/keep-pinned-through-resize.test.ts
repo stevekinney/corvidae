@@ -236,6 +236,79 @@ describe('keepPinnedThroughResize', () => {
     expect(state.scrollTop).toBe(150);
   });
 
+  test('the browser scrolling toward the end as the layout changes, heard before the observers, is no one taking the transcript', () => {
+    // Replayed from a phone capture (COR-3110): the transcript rests at 875 (rows end 1525 in a box
+    // of 650). A reply's time and Branch row come in (96 more) as the composer grows (the box is 16
+    // shorter), the browser scrolls the transcript to 923 holding a row in place, and that scroll is
+    // heard before the observers say the layout changed.
+    const { transcript, row, state } = transcriptOf({ rowsEnd: 1525, clientHeight: 650 });
+    state.endSpace = 4;
+    changed(transcript);
+    expect(state.scrollTop).toBe(875);
+    state.rowsEnd = 1621;
+    state.clientHeight = 634;
+    state.scrollTop = 923;
+    transcript.dispatchEvent(new Event('scroll'));
+    changed(transcript);
+    changed(row);
+    // It rests where the layout says: the reply's last row on the end of the reading box.
+    expect(state.scrollTop).toBe(987);
+  });
+
+  test('a scroll under a changed layout is still taking the transcript when a person is behind it, or it heads for the start', () => {
+    const layoutChanges = (state: { rowsEnd: number; clientHeight: number }): void => {
+      state.rowsEnd = 1621;
+      state.clientHeight = 634;
+    };
+    // A wheel turn, then the same scroll toward the end: the person's.
+    const wheeled = transcriptOf({ rowsEnd: 1525, clientHeight: 650 });
+    wheeled.state.endSpace = 4;
+    changed(wheeled.transcript);
+    wheeled.transcript.dispatchEvent(new Event('wheel'));
+    layoutChanges(wheeled.state);
+    wheeled.scrolledTo(923);
+    changed(wheeled.transcript);
+    expect(wheeled.state.scrollTop).toBe(923);
+
+    // A press on a control in a row (a failed call's row, chosen to dock its panel), then the scroll
+    // the browser makes as the narrower transcript lays out: what follows the press is the
+    // person's, so the row they chose is not carried away to the end.
+    const chosen = transcriptOf({ rowsEnd: 1525, clientHeight: 650 });
+    chosen.state.endSpace = 4;
+    changed(chosen.transcript);
+    const rowControl = document.createElement('button');
+    chosen.row.append(rowControl);
+    rowControl.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    layoutChanges(chosen.state);
+    chosen.scrolledTo(923);
+    changed(chosen.transcript);
+    expect(chosen.state.scrollTop).toBe(923);
+
+    // A scroll toward the start with no input (a waiting item's top lifted into view, a scroll to
+    // the top): taken, whatever the layout did meanwhile.
+    const lifted = transcriptOf({ rowsEnd: 1525, clientHeight: 650 });
+    lifted.state.endSpace = 4;
+    changed(lifted.transcript);
+    layoutChanges(lifted.state);
+    lifted.scrolledTo(700);
+    changed(lifted.transcript);
+    expect(lifted.state.scrollTop).toBe(700);
+
+    // A transcript the person let go of by opening a disclosure is not given back by the browser's
+    // scroll toward the end: it only keeps a rest, never makes one.
+    const opened = transcriptOf({ rowsEnd: 1525, clientHeight: 650 });
+    opened.state.endSpace = 4;
+    changed(opened.transcript);
+    const disclosure = document.createElement('button');
+    disclosure.setAttribute('aria-expanded', 'false');
+    opened.row.append(disclosure);
+    disclosure.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    layoutChanges(opened.state);
+    opened.scrolledTo(923);
+    changed(opened.transcript);
+    expect(opened.state.scrollTop).toBe(923);
+  });
+
   test('a person who scrolled up is not moved, by the box or by a row', () => {
     const { transcript, row, state, scrolledTo, asked } = transcriptOf({
       rowsEnd: 1000,

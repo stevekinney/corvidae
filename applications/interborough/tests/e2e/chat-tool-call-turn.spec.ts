@@ -752,6 +752,14 @@ test('sends a message to Codex while a command approval is waiting', async ({ pa
   await composer.press('Enter');
   const approval = page.getByRole('alert').filter({ hasText: 'Run rm -rf build?' });
   await expect(approval).toBeVisible();
+  const steerRequest = page.waitForRequest((candidate) => {
+    if (candidate.method() !== 'POST' || !candidate.url().endsWith('/jsonrpc')) return false;
+    try {
+      return (candidate.postDataJSON() as { method?: unknown }).method === 'bureau.contexts.input';
+    } catch {
+      return false;
+    }
+  });
   const steers = async () => {
     const response = await request.get(`${E2E_BARRIER_URL}/codex-chat/steers`);
     expect(response.ok()).toBe(true);
@@ -764,6 +772,30 @@ test('sends a message to Codex while a command approval is waiting', async ({ pa
   await expect(
     transcript.getByText('Check the project notes first.', { exact: true }),
   ).toBeVisible();
+  // The row shows before the run has the message: the Codex runner takes waiting input on its own
+  // poll, and an input its turn ends without taking is canceled, never steered. A Deny sent first
+  // ended the turn ahead of it (COR-3157, run 49820984788), so the decision waits for the Bureau's
+  // receipt to say the run took the message into the turn, read by an exact replay of the input.
+  const steer = await steerRequest;
+  const steerParams = steer.postDataJSON() as { params?: unknown };
+  await expect
+    .poll(async () => {
+      const response = await request.post(steer.url(), {
+        data: {
+          jsonrpc: '2.0',
+          id: 'steer-receipt',
+          method: 'bureau.contexts.input',
+          params: steerParams.params,
+        },
+      });
+      const body = (await response.json()) as {
+        result?: { receipt?: { state?: string } };
+        error?: unknown;
+      };
+      // A fault is returned whole, so a deadline that passes on one says which.
+      return body.result?.receipt?.state ?? JSON.stringify(body.error ?? body);
+    })
+    .toBe('promoted');
   await expect(approval).toBeVisible();
   // The runner claims a message sent during a turn on its next poll and steers the turn with it.
   // Denied before that, the turn ends first and the message starts a turn of its own instead.
