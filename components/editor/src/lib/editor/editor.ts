@@ -154,7 +154,7 @@ type MarkdownTreeNode = Omit<MinimalEscapeNode, 'children'> & { children?: Markd
  * Read a bare address as the text it is, as typing it leaves it: GFM's literal autolinks become
  * their text. A bare address read as a link would be written back in angle brackets, so a document
  * set to `https://example.com/a_b` would not send what it was given. An address written in angle
- * brackets or as a link stays a link.
+ * brackets or as a link stays a link. Installed only with `bareAddressesAsText`.
  */
 function literalAutolinksAsText(node: MarkdownTreeNode, markdown: string): void {
   if (node.children === undefined) return;
@@ -477,11 +477,13 @@ export async function createEditor(
   builder.config((ctx) =>
     installMinimalEscapes(ctx, core.remarkCtx, core.remarkStringifyOptionsCtx),
   );
-  builder.use(
-    $remark('literalAutolinksAsText', () => () => (tree, file) => {
-      literalAutolinksAsText(tree, String(file.value));
-    }),
-  );
+  if (config.bareAddressesAsText === true) {
+    builder.use(
+      $remark('literalAutolinksAsText', () => () => (tree, file) => {
+        literalAutolinksAsText(tree, String(file.value));
+      }),
+    );
+  }
   builder.config((ctx) => {
     ctx.update(headingIdGenerator.key, (slugOf) => (heading) => {
       const slug = slugOf(heading);

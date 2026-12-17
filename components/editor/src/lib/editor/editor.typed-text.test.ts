@@ -11,7 +11,8 @@ import type { EditorView } from '@milkdown/prose/view';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { TextSelection } from 'prosemirror-state';
 import { createEditor } from './editor.ts';
-import type { EditorState } from './types.ts';
+import { createRichComposer } from './rich-composer.ts';
+import type { EditorConfig, EditorState } from './types.ts';
 
 setupHappyDom();
 
@@ -26,13 +27,47 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-async function editorWith(initialContent = ''): Promise<EditorState> {
+async function editorWith(
+  initialContent = '',
+  config: Omit<EditorConfig, 'initialContent'> = {},
+): Promise<EditorState> {
   const container = document.createElement('div');
   document.body.append(container);
-  const state = await createEditor(container, { initialContent });
+  const state = await createEditor(container, { ...config, initialContent });
   editors.push(state);
   return state;
 }
+
+/** The engine as the message composer (`createRichComposer`) configures it. */
+const COMPOSER: EditorConfig = { bareAddressesAsText: true };
+
+describe('a bare address', () => {
+  test('loads as a link in an editor with the default configuration, as on main', async () => {
+    const state = await editorWith();
+    state.setMarkdown('see https://example.com/a_b now');
+    expect(state.view.dom.querySelector('a')?.getAttribute('href')).toBe('https://example.com/a_b');
+  });
+
+  test('stays text in the composer, which sends it as written', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const composer = await createRichComposer(container, {
+      markdown: '',
+      label: 'Message',
+      readonly: false,
+      onChange: () => {},
+      onKeyDown: () => false,
+      onPaste: () => false,
+    });
+    try {
+      composer.setMarkdown('see https://example.com/a_b now');
+      expect(composer.element.querySelector('a')).toBeNull();
+      expect(composer.getMarkdown()).toBe('see https://example.com/a_b now');
+    } finally {
+      await composer.destroy();
+    }
+  });
+});
 
 /** Types `text` one character at a time through the editor's text input, so input rules run. */
 function type(view: EditorView, text: string): void {
@@ -194,7 +229,7 @@ describe.each(ARRIVALS)('Markdown %s in one piece shows as if typed', (_how, arr
     'a & b',
     '50% (roughly)',
   ])('%p comes back with no backslash and draws nothing', async (text) => {
-    const state = await editorWith();
+    const state = await editorWith('', COMPOSER);
     await arrive(state.view, text);
     expect(state.getMarkdown()).toBe(`${text}\n`);
     expect(drawn(state.view)).toEqual([]);
@@ -285,7 +320,8 @@ test('text that arrives while an input method composes stays as it arrived', asy
 /**
  * One oracle for text that arrives in one piece (COR-3205 round 3): filling it, pasting it as plain
  * text, pasting it from a code editor (HTML that wraps it in spans and blocks) and `setMarkdown`
- * give the same document and send the same Markdown, which set again gives the same document.
+ * give the same document and send the same Markdown, which set again gives the same document. The
+ * engine is configured as the composer configures it.
  */
 describe('fill, paste and setMarkdown read text as the same Markdown', () => {
   const TYPED = [
@@ -352,7 +388,7 @@ describe('fill, paste and setMarkdown read text as the same Markdown', () => {
     initialContent = '',
     caret?: number,
   ): Promise<{ document: unknown; markdown: string }> {
-    const state = await editorWith(initialContent);
+    const state = await editorWith(initialContent, COMPOSER);
     if (caret !== undefined) {
       state.view.dispatch(
         state.view.state.tr.setSelection(TextSelection.create(state.view.state.doc, caret)),

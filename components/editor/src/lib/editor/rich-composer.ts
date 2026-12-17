@@ -283,6 +283,8 @@ export async function createRichComposer(
     initialContent: options.markdown,
     readonly: options.readonly,
     ariaLabel: options.label,
+    // A bare address is sent as written, as typing it leaves it.
+    bareAddressesAsText: true,
     plugins: [$prose(() => composerPlugin(options))],
     onbeforekeydown: options.onKeyDown,
   });
