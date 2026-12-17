@@ -74,7 +74,7 @@
 
     <main style="flex: 1; padding: 1rem;">
       <p>Main content area.</p>
-      <p>Resize the viewport below 640px to see the mobile drawer behavior.</p>
+      <p>Below 640px of viewport width the navigation becomes a drawer.</p>
     </main>
   </div>
 </div>

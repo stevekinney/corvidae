@@ -64,8 +64,9 @@
     max-inline-size: 60ch;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
-    /* Balanced, so a description never leaves a single word alone on its last line. */
-    text-wrap: balance;
+    /* `pretty`, so a start-aligned description fills its measure and never leaves a single word alone
+       on its last line; a centred header balances instead (see the Centred block). */
+    text-wrap: pretty;
   }
 
   .cinder-section__actions {
@@ -149,6 +150,11 @@
     max-inline-size: var(--cinder-content-width-prose);
     font-size: var(--cinder-text-lg);
     line-height: var(--cinder-leading-relaxed);
+  }
+
+  /* A centred description balances its lines into an even block; declared after the sizes so it
+     wins over both. */
+  .cinder-section[data-cinder-align='center'] .cinder-section__description {
     text-wrap: balance;
   }
 

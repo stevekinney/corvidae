@@ -5,6 +5,8 @@
 </script>
 
 <script lang="ts">
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+
   import { Button, Dropdown, ListDetail, SearchField, SelectableRow } from '@lostgradient/cinder';
 
   type Chat = { id: string; title: string; summary: string };
@@ -51,8 +53,13 @@
         {#snippet description()}{chat.summary}{/snippet}
         {#snippet trailingActions()}
           <Dropdown id={`${actionsId}-${chat.id}`}>
-            <Dropdown.Trigger aria-label={`Actions for ${chat.title}`} caretVisible={false}>
-              <span aria-hidden="true">⋯</span>
+            <Dropdown.Trigger
+              aria-label={`Actions for ${chat.title}`}
+              caretVisible={false}
+              iconOnly
+              variant="ghost"
+            >
+              <Ellipsis class="cinder-icon-sm" aria-hidden="true" />
             </Dropdown.Trigger>
             <Dropdown.Menu>
               <Dropdown.Item onclick={() => (renamed = chat.title)}>Rename</Dropdown.Item>
@@ -69,7 +76,9 @@
       </div>
     {/snippet}
     {#snippet detail(chat)}
-      <article class="chats-detail">
+      <!-- The detail pane already insets its body, so the view adds no padding of its own and its
+           heading lines up with the Back button. -->
+      <article>
         <h3>{chat.title}</h3>
         <p>{chat.summary}</p>
         {#if renamed === chat.title}<p>Rename requested.</p>{/if}
@@ -107,9 +116,5 @@
     display: grid;
     justify-items: start;
     gap: var(--cinder-space-2);
-  }
-
-  .chats-detail {
-    padding: var(--cinder-space-4);
   }
 </style>

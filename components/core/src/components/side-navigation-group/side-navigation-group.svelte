@@ -50,6 +50,13 @@
 
   function toggle(): void {
     if (disabled || !collapsible) return;
+    // On the icon rail the group's items have no room to show, so the header opens the sidebar and
+    // the group together instead of toggling a panel nobody can see.
+    if (sidebar?.collapsed) {
+      sidebar.expand();
+      expanded = true;
+      return;
+    }
     expanded = !expanded;
   }
 

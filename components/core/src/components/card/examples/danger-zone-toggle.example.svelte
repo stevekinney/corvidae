@@ -30,7 +30,7 @@
     <Toggle
       id={toggleId}
       bind:checked={paused}
-      label="Pause reviews"
+      label="Stop assigning new reviews"
       onValueChangeRequest={requestPause}
     />
     <p style="margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">

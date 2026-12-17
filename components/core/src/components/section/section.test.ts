@@ -69,13 +69,19 @@ describe('Section', () => {
     ).toBe('0');
   });
 
-  test('balances every description so no size leaves a single word on its last line', () => {
+  test('a start-aligned description fills its measure and a centred one balances', () => {
     const css = readFileSync(new URL('./section.css', import.meta.url), 'utf8');
-    expect(declarationsFor(css, '.cinder-section__description').get('text-wrap')).toBe('balance');
+    expect(declarationsFor(css, '.cinder-section__description').get('text-wrap')).toBe('pretty');
     expect(
       declarationsFor(
         css,
         ".cinder-section[data-cinder-size='display'] .cinder-section__description",
+      ).get('text-wrap'),
+    ).toBeUndefined();
+    expect(
+      declarationsFor(
+        css,
+        ".cinder-section[data-cinder-align='center'] .cinder-section__description",
       ).get('text-wrap'),
     ).toBe('balance');
   });

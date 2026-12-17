@@ -112,6 +112,9 @@
     get collapsed() {
       return collapsed;
     },
+    expand() {
+      collapsed = false;
+    },
   };
   setSidebarContext(context);
 </script>

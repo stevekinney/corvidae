@@ -380,3 +380,12 @@ describe('PricingComparison layout rules', () => {
     );
   });
 });
+
+describe('PricingComparison plan tagline', () => {
+  test('balances its lines so no word stands alone on the last one', async () => {
+    const css = await Bun.file(new URL('./pricing-comparison.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-pricing-comparison__tier-description\s*\{[^}]*text-wrap:\s*balance/,
+    );
+  });
+});

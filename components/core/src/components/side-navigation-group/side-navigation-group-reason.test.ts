@@ -115,3 +115,22 @@ describe('SideNavigation.Group disabledReason', () => {
     expect(row.getAttribute('aria-describedby')?.split(' ')).toContain(reason.id);
   });
 });
+
+describe('a group header on the icon rail', () => {
+  test('opens the sidebar and the group instead of toggling a hidden panel', async () => {
+    const { container } = render(RailHarness);
+    const trigger = container.querySelector<HTMLButtonElement>(
+      '.cinder-side-navigation-group__trigger',
+    )!;
+    expect(container.querySelector('.cinder-sidebar')?.hasAttribute('data-cinder-collapsed')).toBe(
+      true,
+    );
+    trigger.click();
+    await Promise.resolve();
+    await new Promise((resolve) => queueMicrotask(() => resolve(undefined)));
+    expect(container.querySelector('.cinder-sidebar')?.hasAttribute('data-cinder-collapsed')).toBe(
+      false,
+    );
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  });
+});
