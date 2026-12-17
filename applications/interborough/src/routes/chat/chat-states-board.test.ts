@@ -593,7 +593,8 @@ describe('a reply that failed partway (19p)', () => {
     expect(view.container.querySelectorAll('.weft-chat-strip')).toHaveLength(0);
     expect(view.queryByText('The agent did not answer')).toBeNull();
     // A provider is connected, so the composer takes a message.
-    expect((await composerEditor(view.container)).getAttribute('aria-label')).toMatch(/^Message/);
+    const editor = await composerEditor(view.container);
+    expect(editor.getAttribute('aria-label')).toMatch(/^Message/);
     expect(blockedRow(view.container)).toBeNull();
   });
 });

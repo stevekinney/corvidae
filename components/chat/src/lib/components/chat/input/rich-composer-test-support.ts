@@ -10,7 +10,7 @@ import { pressKey, replaceTextIn } from '@lostgradient/testing/content-editable'
 const EDITOR_SELECTOR = '.chat-input-editor[data-ready] .ProseMirror';
 
 /** The composer's editable element in `root` once its editor has loaded, without waiting. */
-export function loadedComposerEditor(root: ParentNode = document): HTMLElement | null {
+function loadedComposerEditor(root: ParentNode = document): HTMLElement | null {
   return root.querySelector<HTMLElement>(EDITOR_SELECTOR);
 }
 
@@ -34,7 +34,8 @@ export async function composerText(root: ParentNode = document): Promise<string>
 
 /** Whether the composer in `root` is disabled. */
 export async function composerDisabled(root: ParentNode = document): Promise<boolean> {
-  return (await composerEditor(root)).getAttribute('aria-disabled') === 'true';
+  const editor = await composerEditor(root);
+  return editor.getAttribute('aria-disabled') === 'true';
 }
 
 /** Replace what the composer in `root` holds with `text`, typed, and press Enter. */

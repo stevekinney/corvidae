@@ -274,7 +274,8 @@ describe('the offline drawer (C5)', () => {
     // It is a drawer, not the line under the box.
     expect(container.querySelector('.chat-input-status')).toBeNull();
 
-    expect((await editorOf(container)).textContent).toBe('Draft about order 4471');
+    const editor = await editorOf(container);
+    expect(editor.textContent).toBe('Draft about order 4471');
     const send = sendOf(container);
     expect(send.disabled).toBe(true);
     expect(send.hasAttribute('data-cinder-icon-only')).toBe(true);
@@ -382,7 +383,8 @@ describe('generic drawer notices', () => {
     await tick();
     await view.rerender({ status: undefined });
     await tick();
-    expect((await editorOf(view.container)).textContent).toBe('Keep this draft.');
+    const editor = await editorOf(view.container);
+    expect(editor.textContent).toBe('Keep this draft.');
     expect(sendOf(view.container).disabled).toBe(false);
     expect(submitted).toBe(0);
   });
@@ -417,7 +419,8 @@ describe('the draft-restored drawer (C7)', () => {
     await fireEvent.click(discard);
     await tick();
 
-    expect((await editorOf(container)).textContent).toBe('');
+    const editor = await editorOf(container);
+    expect(editor.textContent).toBe('');
     expect(discarded).toBe(1);
   });
 });

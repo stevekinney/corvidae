@@ -379,7 +379,8 @@ describe('Chat composer drawer for a waiting approval', () => {
     });
     const card = getByRole(container, 'article', { name: QUESTION });
     const drawer = await settledDrawer(container);
-    (await composerEditor(container)).focus();
+    const editor = await composerEditor(container);
+    editor.focus();
 
     await fireEvent.click(getByRole(drawer, 'button', { name: 'Review approval' }));
     await tick();

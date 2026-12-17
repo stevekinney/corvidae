@@ -66,7 +66,8 @@ async function settle(): Promise<void> {
 
 /** The placeholder the composer's editor names, which an empty composer shows. */
 async function placeholderOf(container: HTMLElement): Promise<string | null> {
-  return (await composerEditor(container)).getAttribute('aria-placeholder');
+  const editor = await composerEditor(container);
+  return editor.getAttribute('aria-placeholder');
 }
 
 async function typeAndSend(container: HTMLElement, text: string): Promise<void> {

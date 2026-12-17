@@ -146,6 +146,7 @@ describe('a new chat with no agent named', () => {
     const agent = await findByRole('combobox', { name: 'Agent' });
     await waitFor(() => expect(agent.textContent).toMatch(/assistant/i));
     expect(container.querySelector('[data-testid="new-chat-loading"]')).toBeNull();
-    expect((await composerEditor(container)).hasAttribute('aria-disabled')).toBe(false);
+    const editor = await composerEditor(container);
+    expect(editor.hasAttribute('aria-disabled')).toBe(false);
   });
 });

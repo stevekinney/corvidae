@@ -103,8 +103,8 @@ describe('Chat — composer API', () => {
     document.body.append(target);
     const { instance } = mountChat(target);
 
-    expect(instance.getEditorElement).toBeUndefined();
-    expect(instance.insertAtRange).toBeUndefined();
+    expect(instance['getEditorElement']).toBeUndefined();
+    expect(instance['insertAtRange']).toBeUndefined();
 
     unmount(instance);
     target.remove();

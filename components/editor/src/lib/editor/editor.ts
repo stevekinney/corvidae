@@ -119,11 +119,6 @@ const PHRASING_TYPES = new Set([
   'text',
 ]);
 
-type StringifyState = {
-  containerFlow: (node: unknown, info: unknown) => string;
-  containerPhrasing: (node: unknown, info: unknown) => string;
-};
-
 /**
  * Write the document as `mdast-util-to-markdown`'s own root handler does, then drop every escape
  * the document parses the same without (`minimal-escapes.ts`). Every serialization goes through the
@@ -134,24 +129,21 @@ function installMinimalEscapes(
   remarkCtx: typeof import('@milkdown/kit/core').remarkCtx,
   remarkStringifyOptionsCtx: typeof import('@milkdown/kit/core').remarkStringifyOptionsCtx,
 ): void {
-  const parse = (markdown: string): MinimalEscapeNode =>
-    ctx.get(remarkCtx).parse(markdown) as unknown as MinimalEscapeNode;
-  const root = (
-    node: { children: { type: string }[] },
-    _parent: unknown,
-    state: StringifyState,
-    info: unknown,
-  ) => {
-    const phrasing = node.children.some((child) => PHRASING_TYPES.has(child.type));
-    const markdown = phrasing
-      ? state.containerPhrasing(node, info)
-      : state.containerFlow(node, info);
-    return minimizeEscapes(markdown, parse);
-  };
-  ctx.update(remarkStringifyOptionsCtx, (options) => ({
-    ...options,
-    handlers: { ...options.handlers, root } as NonNullable<typeof options.handlers>,
-  }));
+  const parse = (markdown: string): MinimalEscapeNode => ctx.get(remarkCtx).parse(markdown);
+  ctx.update(remarkStringifyOptionsCtx, (options) => {
+    const handlers: NonNullable<typeof options.handlers> = {
+      ...options.handlers,
+      root: (node, _parent, state, info) => {
+        const children: readonly { type: string }[] = node.children;
+        const phrasing = children.some((child) => PHRASING_TYPES.has(child.type));
+        const markdown = phrasing
+          ? state.containerPhrasing(node, info)
+          : state.containerFlow(node, info);
+        return minimizeEscapes(markdown, parse);
+      },
+    };
+    return { ...options, handlers };
+  });
 }
 
 function withAriaLabel(

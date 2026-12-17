@@ -343,7 +343,7 @@ describe('a chat started from Workflows when no agent can create workflows', () 
 
     await chooseOption(container, 'Tool runner', 'weft-chat-agent');
 
-    const field = await box(container);
+    await box(container);
     await waitFor(() => expect(composerTextOf(container)).toBe(PREFILL));
     expect(blocked(container)).toBeNull();
     expect(chip(container)?.textContent?.trim()).toBe('Starting from Workflows');

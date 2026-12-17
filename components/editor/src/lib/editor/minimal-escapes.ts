@@ -12,14 +12,14 @@
  * such a link as its text.
  */
 
-/** The parts of an mdast node this module reads. */
+/** The parts of an mdast node this module reads; an mdast `Root` is one. */
 export type MinimalEscapeNode = {
   type: string;
-  value?: string;
-  url?: string;
-  children?: MinimalEscapeNode[];
-  position?: { start: { offset?: number }; end: { offset?: number } };
-  [field: string]: unknown;
+  value?: string | undefined;
+  url?: string | undefined;
+  children?: readonly MinimalEscapeNode[] | undefined;
+  position?:
+    { start: { offset?: number | undefined }; end: { offset?: number | undefined } } | undefined;
 };
 
 /** Parses Markdown the way the document is read back. */

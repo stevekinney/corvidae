@@ -45,6 +45,13 @@ function renderComposer(props: Record<string, unknown> = {}) {
   return { ...result, sent, instance: result.component as unknown as ChatInputInstance };
 }
 
+/** The text a sent message carries; the composer sends text, never parts. */
+function textOf(message: MessageInput | undefined): string {
+  const content = message?.content ?? '';
+  if (typeof content !== 'string') throw new Error('The composer sent content parts');
+  return content;
+}
+
 async function send(editor: HTMLElement): Promise<void> {
   await pressKey(editor, 'Enter', commandModifier());
 }
@@ -136,7 +143,7 @@ describe('text typed as plain characters is sent as typed', () => {
       expect(editor.textContent).toBe(typed);
       await send(editor);
 
-      expect(rendered(sent[0]?.content ?? '')).toEqual({ text: typed, formatted: false });
+      expect(rendered(textOf(sent[0]))).toEqual({ text: typed, formatted: false });
     },
   );
 });
@@ -231,7 +238,7 @@ describe('formatting the selection', () => {
     await selectAllIn(editor);
     await apply(editor, container);
     await send(editor);
-    return sent[0]?.content ?? '';
+    return textOf(sent[0]);
   }
 
   function button(container: HTMLElement, name: string): HTMLButtonElement {
@@ -246,7 +253,9 @@ describe('formatting the selection', () => {
     ['Code', 'e', '`word`'],
   ])('%s, by its button and by its shortcut', async (name, key, markdown) => {
     expect(
-      await formatted(async (_editor, container) => fireEvent.click(button(container, name))),
+      await formatted(async (_editor, container) => {
+        await fireEvent.click(button(container, name));
+      }),
     ).toBe(markdown);
     expect(
       await formatted(async (editor) => {
@@ -257,7 +266,9 @@ describe('formatting the selection', () => {
 
   test('List, by its button', async () => {
     expect(
-      await formatted(async (_editor, container) => fireEvent.click(button(container, 'List'))),
+      await formatted(async (_editor, container) => {
+        await fireEvent.click(button(container, 'List'));
+      }),
     ).toBe('* word');
   });
 

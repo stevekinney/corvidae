@@ -281,6 +281,28 @@ describe('ChatComposerPopover', () => {
     expect(listbox.getAttribute('aria-label')).toBe('Composer suggestions');
   });
 
+  test('anchors the menu to a rich text composer as a caret source, not a text field', async () => {
+    render(ChatComposerPopoverFixture, { richText: true });
+    const composer = document.querySelector<HTMLElement>('#test-chat-input-editor')!;
+    composer.textContent = '/h';
+    const caret = document.createRange();
+    caret.setStart(composer.firstChild!, 2);
+    caret.collapse(true);
+    document.getSelection()?.removeAllRanges();
+    document.getSelection()?.addRange(caret);
+    await fireEvent.input(composer);
+    await tick();
+
+    await waitFor(() => expect(queryListbox()).not.toBeNull());
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+    // A caret source's reference follows the editor's scroll ancestors through `contextElement`;
+    // a text field's measures a textarea mirror, which an editor has no value for.
+    const reference = computePositionSpy.mock.calls.at(-1)?.[0] as { contextElement?: Element };
+    expect(reference.contextElement).toBe(composer);
+    expect(composer.getAttribute('role')).toBe('combobox');
+    expect(composer.hasAttribute('aria-multiline')).toBe(false);
+  });
+
   test('filters suggestions from the active slash token', async () => {
     render(ChatComposerPopoverFixture);
     await typeComposer('/tol');

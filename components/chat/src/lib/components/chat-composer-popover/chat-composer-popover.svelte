@@ -171,6 +171,28 @@
     return null;
   }
 
+  /** The caret's viewport rectangle in a rich text editor, or null when it has none there. */
+  function editorCaretRect(element: HTMLElement): DOMRectReadOnly | null {
+    const selection = element.ownerDocument.getSelection();
+    if (!selection || selection.rangeCount === 0) return null;
+    const range = selection.getRangeAt(0);
+    if (!element.contains(range.endContainer)) return null;
+    const caret = range.cloneRange();
+    caret.collapse(false);
+    const rect = caret.getClientRects()[0] ?? caret.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0 ? rect : null;
+  }
+
+  /**
+   * The menu's anchor: a text control with its caret offset, or, for a rich text editor, a caret
+   * source the menu measures itself.
+   */
+  const menuAnchor = $derived.by(() => {
+    if (anchor === null || isTextControl(anchor)) return { anchor, caretIndex };
+    const element = anchor;
+    return { anchor: { element, getCaretRect: () => editorCaretRect(element) } };
+  });
+
   /** The composer's text: a text control's own value, or the last value it reported. */
   function textOf(composerElement: HTMLElement): string {
     return isTextControl(composerElement) ? composerElement.value : value;
@@ -409,8 +431,7 @@
 {#key sourceGeneration}
   <CommandMenu
     bind:open
-    {anchor}
-    {caretIndex}
+    {...menuAnchor}
     {query}
     {placement}
     {offset}

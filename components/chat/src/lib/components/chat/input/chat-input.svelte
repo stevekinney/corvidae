@@ -599,9 +599,9 @@
       // A paused editor is read-only and keeps focus; a disabled one leaves the tab order.
       tabindex: disabled ? undefined : '0',
     };
-    for (const [name, attributeValue] of Object.entries(attributes)) {
-      if (attributeValue === undefined) element.removeAttribute(name);
-      else element.setAttribute(name, attributeValue);
+    for (const [attribute, attributeValue] of Object.entries(attributes)) {
+      if (attributeValue === undefined) element.removeAttribute(attribute);
+      else element.setAttribute(attribute, attributeValue);
     }
   });
 
@@ -2743,7 +2743,7 @@
   }
 
   .chat-input-editor :global(.ProseMirror code) {
-    padding-inline: var(--cinder-space-0-5, 0.125rem);
+    padding-inline: var(--cinder-space-0-5);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface-inset);
     font-family: var(--cinder-font-mono);

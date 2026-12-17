@@ -142,11 +142,12 @@ function routeGlobalDomEvents(happyWindow: Window): void {
   type Options = Parameters<typeof globalThis.addEventListener>[2];
   target['addEventListener'] = (type: string, listener: Listener, options?: Options) => {
     addNative(type, listener, options);
-    domTarget.addEventListener(type, listener as never, options);
+    domTarget.addEventListener(type, listener as never, options as never);
   };
   target['removeEventListener'] = (type: string, listener: Listener, options?: Options) => {
     removeNative(type, listener, options);
-    domTarget.removeEventListener(type, listener as never, options);
+    // happy-dom removes a listener by its type and function alone.
+    domTarget.removeEventListener(type, listener as never);
   };
   target['dispatchEvent'] = (event: Event) =>
     event instanceof happyWindow.Event ? domTarget.dispatchEvent(event) : dispatchNative(event);

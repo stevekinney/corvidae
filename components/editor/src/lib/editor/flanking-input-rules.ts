@@ -18,12 +18,12 @@ type MarkInputRuleRuntime = {
 };
 
 /** `*text*`, with text that neither starts nor ends with whitespace. */
-export const EMPHASIS_STAR_INPUT_PATTERN = /(?:^|[^*])\*(?=[^\s*])([^*]*?[^\s*])\*$/;
+const EMPHASIS_STAR_INPUT_PATTERN = /(?:^|[^*])\*(?=[^\s*])([^*]*?[^\s*])\*$/;
 /** `**text**` or `__text__`, with text that neither starts nor ends with whitespace. */
-export const STRONG_INPUT_PATTERN =
+const STRONG_INPUT_PATTERN =
   /(?<![\w:/])(?:\*\*|__)(?=[^\s*_])([^*_]*?[^\s*_])(?:\*\*|__)(?![\w/])$/;
 /** `~text~` or `~~text~~`, with text that neither starts nor ends with whitespace. */
-export const STRIKETHROUGH_INPUT_PATTERN = /(?<![\w:/])(~{1,2})(?=\S)(.*?\S)\1(?!\w|\/)$/;
+const STRIKETHROUGH_INPUT_PATTERN = /(?<![\w:/])(~{1,2})(?=\S)(.*?\S)\1(?!\w|\/)$/;
 
 /** The three rules, built on the presets' own mark types once their runtime has loaded. */
 export function createFlankingMarkInputRules(runtime: MarkInputRuleRuntime): MilkdownPlugin[] {

@@ -321,7 +321,8 @@ describe('a session the page is still reading (design rows 17j, 17y)', () => {
     const reason = container.querySelector('.chat-input-paused-reason');
     expect(reason?.textContent?.trim()).toBe(CHAT_COPY.load.sendBlocked);
     expect(send.getAttribute('aria-describedby')).toContain(reason?.id ?? 'missing-reason');
-    expect((await composerEditor(container)).getAttribute('contenteditable')).toBe('true');
+    const editor = await composerEditor(container);
+    expect(editor.getAttribute('contenteditable')).toBe('true');
     const asked = answers;
     // One label for one job (COR-2327 Q1): a canceled read, a failed one and a failing list each
     // offer Try again.

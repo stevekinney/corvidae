@@ -80,8 +80,7 @@ export type HeldText = {
 };
 
 /** Where a popover is drawn: an element, or a rectangle that follows the caret. */
-export type ComposerAnchor =
-  HTMLElement | { getBoundingClientRect(): DOMRect; contextElement?: Element };
+export type ComposerAnchor = NonNullable<ReturnType<typeof resolveLinkPopoverAnchor>>;
 
 /** The mounted editor, as the composer drives it. */
 export type RichComposer = {
@@ -166,7 +165,7 @@ function composerPlugin(options: RichComposerOptions): Plugin<HeldPositions> {
             [...positions].map(([id, position]) => [id, transaction.mapping.map(position, -1)]),
           );
         }
-        const meta = transaction.getMeta(heldPositionsKey) as HoldMeta | undefined;
+        const meta: HoldMeta | undefined = transaction.getMeta(heldPositionsKey);
         if (meta?.toEnd && next.size > 0) {
           const end = transaction.doc.content.size;
           next = new Map([...next.keys()].map((id) => [id, end]));

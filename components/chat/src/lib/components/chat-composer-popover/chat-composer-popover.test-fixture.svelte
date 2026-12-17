@@ -10,6 +10,7 @@
 
 <script lang="ts">
   import type { MessageInput } from '../chat/conversation-model.ts';
+  import RichTextComposer from './chat-composer-popover-rich-text.test-fixture.svelte';
   import TextareaComposer from './chat-composer-popover-textarea.test-fixture.svelte';
   import ChatComposerPopover from './chat-composer-popover.svelte';
   import type {
@@ -27,6 +28,8 @@
     replaceWithSelectedCommand?: boolean;
     replaceWithSelectedCommandImperatively?: boolean;
     throwOnSelected?: boolean;
+    /** A `contenteditable` composer, as Chat's rich text editor is, in place of the textarea. */
+    richText?: boolean;
   };
 
   let {
@@ -39,6 +42,7 @@
     replaceWithSelectedCommand = false,
     replaceWithSelectedCommandImperatively = false,
     throwOnSelected = false,
+    richText = false,
   }: Props = $props();
   const commands = $derived(
     commandItems ?? [
@@ -84,7 +88,11 @@
   onDismiss={onDismissed}
 >
   {#snippet composer(composerProps)}
-    <TextareaComposer bind:this={composerApi} bind:value {composerProps} {onSubmitted} />
+    {#if richText}
+      <RichTextComposer bind:value {composerProps} />
+    {:else}
+      <TextareaComposer bind:this={composerApi} bind:value {composerProps} {onSubmitted} />
+    {/if}
   {/snippet}
 
   {#snippet item({ item })}
