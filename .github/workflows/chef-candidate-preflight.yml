@@ -24,7 +24,7 @@ jobs:
   checks:
     name: Candidate lint and types
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,17 +49,6 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      # Read-only: restores the cache `main.yml`'s "Workspace lint and type-check" job saves from
-      # `main`, and never saves, because this job runs candidate code. It names the pinned action
-      # directly, not `./.github/actions/turbo-cache/restore`, which the candidate checkout could
-      # replace. A hit still needs Turborepo's own task hash to match, so a restored entry never
-      # answers a task whose inputs changed. The key mirrors the restore action's `main-workspaces`.
-      - name: Restore the Turborepo cache (read-only)
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo/cache
-          key: turbo/${{ runner.os }}/${{ runner.arch }}/main-workspaces/${{ github.sha }}
-          restore-keys: turbo/${{ runner.os }}/${{ runner.arch }}/main-workspaces/
       - name: Install and check the candidate
         env:
           CANDIDATE: ${{ inputs.candidate }}
