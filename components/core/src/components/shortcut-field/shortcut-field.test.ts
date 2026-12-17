@@ -235,12 +235,22 @@ describe('ShortcutField label, Clear button and locked state', () => {
     expect(container.querySelector('.cinder-shortcut-field__lock')).not.toBeNull();
   });
 
-  test('the field is an Input tall and hugs its keys instead of stretching', async () => {
+  test('the field is an Input tall and fills its row from a 17rem basis so stacked fields align', async () => {
     const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
     const rule = /\.cinder-shortcut-field__control \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(rule).toContain('min-block-size: var(--_cinder-painted-height-md)');
-    expect(rule).toContain('flex: 0 1 auto');
+    expect(rule).toContain('flex: 1 1 17rem');
     expect(css).toContain("@import '../button/button.css';");
+  });
+
+  test('an invalid field that has focus keeps its danger border under the focus ring', async () => {
+    const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
+    const rule =
+      /\.cinder-shortcut-field__control\[aria-invalid='true'\]:focus-visible\s*\{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? '';
+    expect(rule).toContain('border-color: var(--cinder-control-border-invalid)');
+    expect(rule).not.toContain('transparent');
   });
 });
 

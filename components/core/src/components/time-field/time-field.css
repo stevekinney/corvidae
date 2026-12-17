@@ -20,7 +20,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
-    align-items: center;
+    align-items: end;
     /* The time and the zone are one short answer, so the pair is held to a readable width. */
     max-inline-size: 28rem;
   }
@@ -46,8 +46,21 @@
   .cinder-time-field__timezone-control {
     position: relative;
     display: block;
-    flex: 1 1 12rem;
     min-inline-size: 12rem;
+  }
+
+  /* The zone carries a visible caption above it, so the select is never a bare value; the row
+     aligns to the bottom so the time Input and the select still sit on one line. */
+  .cinder-time-field__timezone-group {
+    display: grid;
+    gap: var(--cinder-space-1);
+    flex: 1 1 12rem;
+  }
+
+  .cinder-time-field__timezone-label {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-medium);
   }
 
   .cinder-time-field__timezone:disabled + .cinder-_field-chevron {

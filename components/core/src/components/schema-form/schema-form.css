@@ -345,6 +345,9 @@
    * places it at the start of its row. */
   .cinder-schema-form__submit {
     justify-self: start;
+    /* The action row opens a gap of its own above the last field, so it reads as the end of the
+       form and not as one more row. */
+    margin-block-start: var(--cinder-space-4);
   }
 
   /* A secret field is a Select of saved keys. A key is an identifier, so it is monospace wherever

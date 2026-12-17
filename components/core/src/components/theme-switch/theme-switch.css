@@ -173,11 +173,13 @@
     --_cinder-theme-switch-icon: var(--cinder-text-disabled);
     --_cinder-theme-switch-icon-hover: var(--cinder-text-disabled);
     --_cinder-theme-switch-icon-selected: var(--cinder-text-muted);
-    --_cinder-theme-switch-thumb: var(--cinder-fill-disabled);
+    --_cinder-theme-switch-thumb: var(--cinder-surface-raised);
   }
 
+  /* The locked thumb is the raised surface on the inset track and keeps a one-border-width ring, so
+     the chosen position stays readable instead of a grey disc on a grey track. */
   .cinder-theme-switch[data-cinder-disabled] .cinder-theme-switch__thumb {
-    box-shadow: none;
+    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);
   }
 
   .cinder-theme-switch__option:disabled {

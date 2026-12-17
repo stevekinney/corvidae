@@ -161,12 +161,16 @@ describe('TimeField', () => {
       /\.cinder-time-field__controls > \.cinder-input-field\s*\{[^}]*flex:\s*1 1 12rem;/,
     );
     // The zone grows into the same basis, so a wrapped pair stacks at one width.
-    expect(css).toMatch(/\.cinder-time-field__timezone-control\s*\{[^}]*flex:\s*1 1 12rem;/);
+    expect(css).toMatch(/\.cinder-time-field__timezone-group\s*\{[^}]*flex:\s*1 1 12rem;/);
+    // The zone names itself with a visible caption, so the select is never an anonymous value.
+    const caption = container.querySelector('.cinder-time-field__timezone-label');
+    expect(caption?.textContent).toBe('Timezone');
+    expect(caption?.classList.contains('cinder-sr-only')).toBe(false);
     // The zone draws the shared Select chevron over an appearance-less native control.
     expect(css).toMatch(/\.cinder-time-field__timezone\s*\{[^}]*appearance:\s*none;/);
     const zone = container.querySelector('.cinder-time-field__timezone');
     expect(zone?.nextElementSibling?.classList.contains('cinder-_field-chevron')).toBe(true);
-    expect(zone?.parentElement?.parentElement).toBe(controls);
+    expect(zone?.parentElement?.parentElement?.parentElement).toBe(controls);
   });
 
   test('keeps hidden serialization and timezone selection on native controls', () => {
@@ -415,7 +419,7 @@ describe('TimeField', () => {
     const labelledBy = timezone.getAttribute('aria-labelledby');
     expect(labelledBy).not.toBeNull();
     expect(timezone.getAttribute('aria-label')).toBeNull();
-    expect(textForLabelledBy(container, labelledBy!)).toBe('Reminder time timezone');
+    expect(textForLabelledBy(container, labelledBy!)).toBe('Reminder time Timezone');
   });
 
   test('qualifies timezone select accessible name with the standalone aria-label', () => {
@@ -451,7 +455,7 @@ describe('TimeField', () => {
     const labelledBy = timezone.getAttribute('aria-labelledby');
     expect(labelledBy).toBe('field-name start-timezone-label');
     expect(timezone.getAttribute('aria-label')).toBeNull();
-    expect(textForLabelledBy(container, labelledBy!)).toBe('Start time timezone');
+    expect(textForLabelledBy(container, labelledBy!)).toBe('Start time Timezone');
   });
 
   test('keeps a generic timezone select label when no field label is available', () => {

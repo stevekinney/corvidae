@@ -326,7 +326,16 @@ describe('ThemeSwitch disabled repaint', () => {
     expect(rule).toContain(
       '--_cinder-theme-switch-track: var(--cinder-control-background-disabled);',
     );
-    expect(rule).toContain('--_cinder-theme-switch-thumb: var(--cinder-fill-disabled);');
+    expect(rule).toContain('--_cinder-theme-switch-thumb: var(--cinder-surface-raised);');
     expect(rule).toContain('--_cinder-theme-switch-icon: var(--cinder-text-disabled);');
+  });
+
+  // The locked thumb matched the grey track; a raised fill and a ring keep the chosen position readable.
+  test('the locked thumb keeps a ring so it reads against the track', () => {
+    const rule =
+      /\.cinder-theme-switch\[data-cinder-disabled\] \.cinder-theme-switch__thumb\s*\{([^}]*)\}/.exec(
+        themeSwitchCss,
+      )?.[1];
+    expect(rule).toContain('var(--cinder-border-contrast)');
   });
 });

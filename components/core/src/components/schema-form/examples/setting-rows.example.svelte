@@ -40,7 +40,9 @@
   }
 </script>
 
-<div style="display: grid; gap: var(--cinder-space-6);">
+<div
+  style="display: grid; gap: var(--cinder-space-6); max-inline-size: var(--cinder-content-width-reading);"
+>
   <SchemaForm
     {schema}
     variant="setting-rows"
@@ -51,6 +53,6 @@
 
   <section style={outputSection}>
     <h3 style={outputHeading}>Last saved</h3>
-    <pre style={outputBlock}>{submitted}</pre>
+    <pre style={outputBlock} role="status">{submitted}</pre>
   </section>
 </div>
