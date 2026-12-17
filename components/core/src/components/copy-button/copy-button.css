@@ -70,8 +70,6 @@
   }
 
   .cinder-copy-button[data-cinder-icon-only] .cinder-copy-button__icon {
-    inline-size: 1em;
-    block-size: 1em;
     flex-shrink: 0;
   }
 
@@ -161,24 +159,22 @@
     user-select: none;
   }
 
-  .cinder-copy-button[data-cinder-appearance='inline'][data-cinder-icon-only] {
-    /* Inline sits in running text, where the quiet glyph stays quiet. */
+  /* Inline sits in running text, where the quiet glyph stays quiet. The selector is wrapped in
+     `:where` so it adds no specificity: at (0,3,0) it out-ranked the hover, pressed and copied
+     colours and the inline glyph never answered a pointer (round four, UI-058). */
+  :where(.cinder-copy-button[data-cinder-appearance='inline'][data-cinder-icon-only]) {
     color: var(--cinder-text-muted);
   }
 
-  .cinder-copy-button[data-cinder-appearance='inline'][data-cinder-icon-only]
-    .cinder-copy-button__icon {
-    inline-size: 1em;
-    block-size: 1em;
+  /* The glyph is one rem in every icon-only face, so it never shrinks with the surrounding text. */
+  .cinder-copy-button[data-cinder-icon-only] .cinder-copy-button__icon {
+    inline-size: 1rem;
+    block-size: 1rem;
   }
 
-  @media (hover: hover) {
-    .cinder-copy-button[data-cinder-appearance='inline']:hover {
-      background: transparent;
-    }
-  }
-
+  /* Hover and press give the inline face a surface like every other copy button; only the
+     text-colour hover from the base rule applies on top. */
   .cinder-copy-button[data-cinder-appearance='inline']:active:not(:disabled) {
-    background: transparent;
+    background: var(--cinder-surface-pressed);
   }
 }

@@ -225,7 +225,7 @@ describe('CopyButton', () => {
       /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*[^-]inline-size: 1em;/s,
     );
     expect(css).toMatch(
-      /\.cinder-copy-button\[data-cinder-icon-only\] \.cinder-copy-button__icon \{[^}]*inline-size: 1em;[^}]*block-size: 1em;/s,
+      /\.cinder-copy-button\[data-cinder-icon-only\] \.cinder-copy-button__icon \{[^}]*inline-size: 1rem;[^}]*block-size: 1rem;/s,
     );
     expect(css).toMatch(
       /\.cinder-copy-button:active:not\(:disabled\) \{[^}]*--cinder-surface-pressed/s,
@@ -433,7 +433,13 @@ describe('CopyButton icon-only glyph strength', () => {
       /\.cinder-copy-button\[data-cinder-icon-only\] \{[^}]*color: var\(--cinder-text-default\);/,
     );
     expect(css).toMatch(
-      /\.cinder-copy-button\[data-cinder-appearance='inline'\]\[data-cinder-icon-only\] \{[^}]*color: var\(--cinder-text-muted\);/,
+      /:where\(\.cinder-copy-button\[data-cinder-appearance='inline'\]\[data-cinder-icon-only\]\) \{[^}]*color: var\(--cinder-text-muted\);/,
+    );
+    // The muted colour adds no specificity, so hover, pressed and copied can still override it, and
+    // the inline face no longer forces a transparent hover or pressed fill.
+    expect(css).not.toMatch(/\[data-cinder-appearance='inline'\]:hover \{[^}]*transparent/);
+    expect(css).not.toMatch(
+      /\[data-cinder-appearance='inline'\]:active:not\(:disabled\) \{[^}]*transparent/,
     );
   });
 });
