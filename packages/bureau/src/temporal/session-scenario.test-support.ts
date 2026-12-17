@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-import { createBureau, type AgentExecutionReference } from '@lostgradient/bureau';
+import {
+  AssetNotFoundError,
+  createAssetService,
+  createBureau,
+  createMemoryAssetStorage,
+  type AgentExecutionReference,
+} from '@lostgradient/bureau';
 import {
   createTemporalBureauExecution,
   createTemporalSessionActivities,
@@ -30,8 +37,15 @@ const config = {
   resolveAgent: (name: string) =>
     name === 'fixture'
       ? { revision: 'fixture-r1', maximumSteps: 3, reviewBeforeStart: true }
-      : undefined,
+      : name === 'artifact'
+        ? { revision: 'artifact-r1', maximumSteps: 2 }
+        : undefined,
 };
+// COR-3190: the host's `bureau.assets` and the Worker's asset service share one storage.
+const assetStorage = createMemoryAssetStorage();
+const workerAssets = await createAssetService({ storage: assetStorage });
+/** The bytes the artifact agent publishes, which only the asset storage may hold. */
+const artifactText = 'Artifact bytes published from a Temporal step.';
 const execution = createTemporalBureauExecution(config);
 const scope = 'corvidae-main';
 const host = () => createBureau({ id: scope, execution });
@@ -44,6 +58,72 @@ function handle(reference: AgentExecutionReference) {
   const [workflowId, runId] = reference.run.id.split('@');
   assert(workflowId && runId);
   return environment.client.workflow.getHandle(workflowId, runId, { followRuns: false });
+}
+
+/** Every payload a value holds, decoded as text, so a history can be searched as it is stored. */
+function payloadTexts(value: unknown): string[] {
+  if (value instanceof Uint8Array) return [new TextDecoder().decode(value)];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.values(value).flatMap(payloadTexts);
+}
+
+/**
+ * COR-3190: a step's tool publishes an artifact through the Worker's asset service, and the owner
+ * reads the same bytes and digest through the host's `bureau.assets`; another principal cannot,
+ * and neither the committed result nor the Workflow history holds the bytes, only the reference.
+ */
+async function publishesArtifact() {
+  const assetHost = await createBureau({
+    id: scope,
+    execution,
+    assets: { storage: assetStorage },
+  });
+  try {
+    const started = await assetHost.execution.start({
+      principal,
+      agentName: 'artifact',
+      commandId: 'artifact',
+      input: 'Publish the artifact.',
+    });
+    assert.equal(started.status, 'admitted');
+    await handle(started.reference).result();
+    const reading = await assetHost.execution.result(started.reference, principal);
+    assert.equal(reading.status, 'completed');
+    const [published] = reading.result.steps.flatMap((step) => step.results);
+    assert.equal(published?.toolName, 'bureau:assets-publish');
+    assert.equal(published.outcome, 'success');
+    const answer = published.result as { status: string; assetId: string };
+    // The tool's result is the reference alone. The model's call arguments still carry the body
+    // it wrote, base64-encoded, as they do on Weft; the published bytes are never decoded into
+    // the result or the history.
+    assert.deepEqual(Object.keys(answer).toSorted(), ['assetId', 'status']);
+    assert.equal(answer.status, 'ok');
+    const { assets } = assetHost;
+    assert(assets);
+    const digest = `sha256:${createHash('sha256').update(artifactText).digest('hex')}`;
+    const resolved = await assets.resolve({ assetId: answer.assetId }, { id: principal });
+    assert(resolved.content.kind === 'bytes');
+    assert.equal(new TextDecoder().decode(resolved.content.bytes), artifactText);
+    assert.equal(resolved.descriptor.digest, digest);
+    const inspected = await assets.inspect(answer.assetId, { id: principal });
+    assert.equal(inspected.digest, digest);
+    await assert.rejects(
+      assets.inspect(answer.assetId, { id: 'another-owner' }),
+      AssetNotFoundError,
+    );
+    await assert.rejects(
+      assets.resolve({ assetId: answer.assetId }, { id: 'another-owner' }),
+      AssetNotFoundError,
+    );
+    const committed = JSON.stringify(reading.result);
+    const history = payloadTexts(await handle(started.reference).fetchHistory()).join('\n');
+    for (const stored of [committed, history]) {
+      assert(stored.includes(answer.assetId));
+      assert(!stored.includes(artifactText));
+    }
+  } finally {
+    await assetHost.dispose();
+  }
 }
 
 try {
@@ -68,7 +148,27 @@ try {
           },
         };
       },
+      assets: workerAssets,
       resolveAgent(request, signal) {
+        if (request.agentName === 'artifact' && request.revision === 'artifact-r1') {
+          return {
+            generate: async ({ step }) =>
+              step === 0
+                ? {
+                    content: '',
+                    toolCalls: [
+                      {
+                        name: 'bureau__assets-publish',
+                        arguments: {
+                          base64: Buffer.from(artifactText).toString('base64'),
+                          mediaType: 'text/plain',
+                        },
+                      },
+                    ],
+                  }
+                : { content: 'Published.', toolCalls: [] },
+          };
+        }
         if (request.agentName !== 'fixture' || request.revision !== 'fixture-r1') return undefined;
         assert.equal(request.scope, scope);
         assert.equal(request.principal, principal);
@@ -406,6 +506,7 @@ try {
         recorded.events?.filter((event) => event.activityTaskCompletedEventAttributes).length,
         2,
       );
+      await publishesArtifact();
       return { history: recorded, workflowId: native.workflowId };
     } finally {
       await Promise.all([bureau.dispose(), other.dispose(), resumed.dispose()]);
@@ -421,5 +522,6 @@ try {
   assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel', 'scheduled', 'goal']);
   process.stdout.write('Bureau Temporal session verified.\n');
 } finally {
+  await workerAssets.shutdown();
   await environment.teardown();
 }

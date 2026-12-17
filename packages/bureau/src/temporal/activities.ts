@@ -27,6 +27,7 @@ import {
 import { Context } from '@temporalio/activity';
 import { ApplicationFailure } from '@temporalio/client';
 import {
+  createToolbox,
   hasSignedApprovalState,
   withToolboxIdempotency,
   type AnyToolbox,
@@ -37,8 +38,13 @@ import {
 } from 'armorer';
 import { Conversation } from 'conversationalist';
 
+import { createAssetTools } from '../asset-tools';
+import type { AssetService } from '../assets/types';
 import type { BureauMemoryAuthorityOptions } from '../bureau-types/options';
+import { BUREAU_PLUGIN_NAME, BUREAU_PLUGIN_VERSION } from '../plugins/bureau-plugin';
+import { pluginTool } from '../plugins/plugin-tools';
 import { withDefaultToolboxRequestContext } from '../run-request-context';
+import { extendToolbox } from '../toolbox-additions';
 import {
   createMemoryPersistHook,
   createMemoryRecallHook,
@@ -138,6 +144,35 @@ export interface TemporalSessionActivityOptions {
    * approval fails with `BUREAU_TOOL_APPROVAL_UNSIGNED`.
    */
   readonly approvalStateStore?: ApprovalStateStore;
+  /**
+   * The asset service a step's tools publish to (COR-3190): built by the Worker's host over storage
+   * that the host's own `bureau.assets` and every Worker process reach, as `memory` is. Given one,
+   * each step's toolbox holds Bureau's `bureau:assets-publish` and `bureau:assets-read`, which act
+   * as the session's principal; left out, a step holds no asset tools.
+   */
+  readonly assets?: AssetService;
+}
+
+/**
+ * `toolbox` with Bureau's asset tools added, as the built-in plugin contributes them on Weft
+ * (COR-3190). An asset they publish or read belongs to the step's principal: the toolbox serves
+ * one step of one Run, so that principal is its Run's owner.
+ */
+function withAssetTools(
+  toolbox: AnyToolbox | undefined,
+  request: StepRequest,
+  assets: AssetService,
+): AnyToolbox {
+  const tools = createAssetTools({
+    assets: () => assets,
+    ownerOfRun: async () => request.principal,
+  }).map((tool) => pluginTool(tool, BUREAU_PLUGIN_NAME, BUREAU_PLUGIN_VERSION));
+  return toolbox === undefined
+    ? createToolbox(tools)
+    : extendToolbox(
+        toolbox,
+        tools.map((tool) => tool.configuration),
+      );
 }
 
 /** Bureau issues `bureau:1` and `bureau:scheduler:1` itself; any other authority a transport issued. */
@@ -494,6 +529,7 @@ export function createTemporalSessionActivities({
   requestAuthorityValidator,
   authorizeGoalAttempt,
   approvalStateStore,
+  assets,
 }: TemporalSessionActivityOptions): SessionActivities {
   // Initialized once per Worker, as a Weft-backed Bureau initializes its memory once; a failed
   // initialization is tried again by the next step.
@@ -529,7 +565,9 @@ export function createTemporalSessionActivities({
       );
     }
     assertStepGuardrails(definition, guardrails);
-    return definition;
+    return assets === undefined
+      ? definition
+      : { ...definition, toolbox: withAssetTools(definition.toolbox, request, assets) };
   }
   async function runStep(
     request: StepRequest,
