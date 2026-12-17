@@ -47,7 +47,9 @@ export function routeEngineGoals<TName extends string>(
 
   return {
     validators: () => weft.validators(),
-    async create(request) {
+    async create(requested) {
+      // The caller owns the request, and it is read again after this call's first await.
+      const request = structuredClone(requested);
       // A goal the engine already holds answers `existing` or `conflict` whatever the catalog
       // holds now, as Weft answers for a stored goal.
       const { goalRunId } = request;

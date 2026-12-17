@@ -319,7 +319,9 @@ export function createTemporalGoals(options: TemporalGoalsOptions): TemporalGoal
       return (await find(goalRunId, principal)) !== undefined;
     },
 
-    async create(request) {
+    async create(requested) {
+      // The caller owns the request, and it is read again after this call's first await.
+      const request = structuredClone(requested);
       refuseUnsupported(request);
       const principal = ownerOrLocal(request.principal);
       const goalRunId = request.goalRunId ?? crypto.randomUUID();
