@@ -283,31 +283,24 @@
     }
   }
 
-  /* Long labels must not force the tree wider than its container or overlap the
-   * checkbox at narrow (mobile) widths. A label ends in an ellipsis until its row has focus. The
-   * virtualized tree's label also carries the shared `cinder-_truncate` utility. */
+  /* A label wraps, so two siblings that differ only at the end can always be told apart: a title
+   * attribute never shows on a touch screen, so a label cut with an ellipsis would be unreadable
+   * there. Wrapping also keeps a long label from forcing the tree wider than its container or
+   * overlapping the checkbox at narrow (mobile) widths. */
   .cinder-tree-item__label {
     flex: 1 1 auto;
     min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* The virtualized tree is the exception: its rows are one fixed height, so a label there ends in
+   * an ellipsis and keeps its title. This lives here, not on the shared truncate utility, because an
+   * unlayered utility would outrank this layer. */
+  .cinder-tree[data-cinder-virtualized] .cinder-tree-item__label {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  /* The row that has focus (or the keyboard's roving stop) shows its whole label, wrapped, instead
-   * of an ellipsis: a title attribute never shows on a touch screen, so reading a long name would
-   * otherwise mean widening the tree. The virtualized tree keeps one-line rows (its rows are a
-   * fixed height) and so keeps its ellipsis and its title. This lives here, not on the shared
-   * truncate utility, because an unlayered utility would outrank this layer. */
-  .cinder-tree-item:focus-visible > .cinder-tree-item__row .cinder-tree-item__label,
-  .cinder-tree:focus-within
-    .cinder-tree-item[data-cinder-focused]
-    > .cinder-tree-item__row
-    .cinder-tree-item__label {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   /* An icon or swatch, then the name with an ellipsis, then a right-aligned count in tabular figures. */
