@@ -155,8 +155,8 @@ type StackedListItemBase = ForwardedLiAttributes & {
    */
   wrapMeta?: boolean;
   /**
-   * How many lines line two (`meta`) may take at a phone width, before an ellipsis. Default `1`.
-   * `2` lets a long line two wrap to a second line where the row is narrower than 640px, so the
+   * How many lines line two (`meta`) may take at a phone width, before an ellipsis. Default `2`,
+   * so a fact is not cut mid-word on a phone; `1` keeps one line. `2` lets a long line two wrap to a second line where the row is narrower than 640px, so the
    * last words of it ("try 3" after a step's name) are not cut off on a phone; wider, it stays one
    * line. Unlike `wrapMeta`, nothing on it is promised to be whole: it ends in an ellipsis past two.
    */
