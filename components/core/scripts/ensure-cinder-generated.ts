@@ -14,7 +14,7 @@
 // pieces it uses (the process lease, the process group and the environment) stay at the repository
 // root. Each workspace is found by its package name, never by its directory.
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import {
   acquireOwnedProcessLease,
@@ -156,9 +156,16 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
     ...families.flatMap((family) => CINDER_GENERATED_OUTPUTS.map((path) => join(family, path))),
     ...CINDER_GENERATED_OUTPUTS.map((path) => join(cinder, path)),
   ];
-  const missing = outputs.find((path) => !existsSync(path));
-  if (missing !== undefined) return `${relative(root, missing)} is missing`;
-  const oldest = Math.min(...outputs.map((path) => statSync(path).mtimeMs));
+  // One read per output: a family's own `metadata` task deletes and rewrites its `.metadata/` while
+  // a test of a package that does not depend on that family starts, so an output that existed a
+  // moment ago can be gone by the time its modification time is read.
+  const modified = outputs.map((path) => ({
+    path,
+    time: statSync(path, { throwIfNoEntry: false })?.mtimeMs,
+  }));
+  const missing = modified.find((output) => output.time === undefined);
+  if (missing !== undefined) return `${relative(root, missing.path)} is missing`;
+  const oldest = Math.min(...modified.map((output) => output.time ?? Infinity));
   const absolute = new Set(outputs);
   const input = Math.max(
     newestInput(join(tokens, 'src'), absolute),
