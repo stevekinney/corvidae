@@ -44,99 +44,37 @@ async function readPart(page: Page, part: string, selector: string, direction: '
   );
 }
 
+/**
+ * A scroll area fades an overflowing edge with a mask over its own content, not with painted
+ * pseudo-elements. The mask's gradient is physical, so an RTL page flips it, and both inline
+ * edges take the same fade size.
+ */
 async function readFades(page: Page, direction: 'ltr' | 'rtl') {
   const wrapper = page.locator(`[data-part="scroll"][data-direction="${direction}"]`);
   await expect(wrapper.locator('.cinder-scroll-area')).toBeVisible();
-  const styles = await wrapper.evaluate(async (container, direction) => {
+  return wrapper.evaluate(async (container, direction) => {
     const scroller = container.querySelector<HTMLElement>('.cinder-scroll-area');
     if (!scroller) throw new Error('Missing horizontal scroller');
     const overflow = scroller.scrollWidth - scroller.clientWidth;
     if (overflow <= 0) throw new Error('Expected horizontal overflow');
     scroller.scrollLeft = (direction === 'rtl' ? -1 : 1) * (overflow / 2);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    return (['::before', '::after'] as const).map((pseudo) => {
-      const style = getComputedStyle(scroller, pseudo);
-      if (style.position !== 'sticky' || style.content === 'none') {
-        throw new Error(`Missing sticky fade ${pseudo}`);
-      }
-      return {
-        left: style.left,
-        right: style.right,
-        gradient: style.maskImage === 'none' ? style.backgroundImage : style.maskImage,
-      };
-    });
+    const style = getComputedStyle(scroller);
+    if (style.maskImage === 'none') throw new Error('Missing scroll fade mask');
+    const size = (name: string) => {
+      const probe = document.createElement('div');
+      probe.style.inlineSize = `var(${name})`;
+      scroller.append(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return width;
+    };
+    return {
+      gradient: style.maskImage,
+      start: size('--_cinder-scroll-fade-inline-start'),
+      end: size('--_cinder-scroll-fade-inline-end'),
+    };
   }, direction);
-
-  const session = await page.context().newCDPSession(page);
-  try {
-    const snapshot = await session.send('DOMSnapshot.captureSnapshot', { computedStyles: [] });
-    const document = snapshot.documents[0];
-    if (!document) throw new Error('Missing snapshot document');
-    const { nodes, layout } = document;
-    const { attributes: nodeAttributes, nodeName, parentIndex, pseudoType } = nodes;
-    if (!nodeAttributes || !nodeName || !parentIndex || !pseudoType) {
-      throw new Error('Incomplete DOM snapshot for rendered scroll fades');
-    }
-    const attributes = (index: number) => {
-      const values = nodeAttributes[index] ?? [];
-      const result = new Map<string, string>();
-      for (let offset = 0; offset < values.length; offset += 2) {
-        result.set(snapshot.strings[values[offset]!]!, snapshot.strings[values[offset + 1]!]!);
-      }
-      return result;
-    };
-    const wrapperIndex = nodeName.findIndex((_, index) => {
-      const attrs = attributes(index);
-      return attrs.get('data-part') === 'scroll' && attrs.get('data-direction') === direction;
-    });
-    const scrollerIndex = nodeName.findIndex((_, index) => {
-      if (!attributes(index).get('class')?.split(/\s+/).includes('cinder-scroll-area'))
-        return false;
-      for (
-        let parent = parentIndex[index];
-        parent !== undefined && parent >= 0;
-        parent = parentIndex[parent]
-      ) {
-        if (parent === wrapperIndex) return true;
-      }
-      return false;
-    });
-    const box = (index: number) => {
-      const layoutIndex = layout.nodeIndex.indexOf(index);
-      const bounds = layout.bounds[layoutIndex];
-      if (index < 0 || layoutIndex < 0 || !bounds)
-        throw new Error(`Missing snapshot box for node ${index}`);
-      return bounds;
-    };
-    const wrapperBox = box(wrapperIndex);
-    return (['before', 'after'] as const).map((pseudo, index) => {
-      const sparseIndex = pseudoType.index.findIndex(
-        (nodeIndex, entry) =>
-          parentIndex[nodeIndex] === scrollerIndex &&
-          snapshot.strings[pseudoType.value[entry]!] === pseudo,
-      );
-      if (scrollerIndex < 0 || sparseIndex < 0)
-        throw new Error(`Missing snapshot pseudo box ::${pseudo}`);
-      const bounds = box(pseudoType.index[sparseIndex]!);
-      const [left, , width] = bounds;
-      if (
-        left === undefined ||
-        width === undefined ||
-        wrapperBox[0] === undefined ||
-        wrapperBox[2] === undefined
-      ) {
-        throw new Error(`Incomplete snapshot box ::${pseudo}`);
-      }
-      return {
-        ...styles[index]!,
-        inset:
-          direction === 'ltr' ? left - wrapperBox[0] : wrapperBox[0] + wrapperBox[2] - left - width,
-        width,
-      };
-    });
-  } finally {
-    await session.detach();
-  }
 }
 
 function gradientAngle(gradient: string): number {
@@ -305,24 +243,15 @@ for (const width of [1280, 375]) {
           });
       }
 
-      const [ltrStart, ltrEnd] = await readFades(page, 'ltr');
-      const [rtlStart, rtlEnd] = await readFades(page, 'rtl');
-      if (!ltrStart || !ltrEnd || !rtlStart || !rtlEnd) throw new Error('Missing inline fades');
-      expect.soft(ltrStart.right).toBe('auto');
-      expect.soft(ltrEnd.left).toBe('auto');
-      expect.soft(rtlStart.left).toBe('auto');
-      expect.soft(rtlEnd.right).toBe('auto');
-      expect
-        .soft([gradientAngle(ltrStart.gradient), gradientAngle(ltrEnd.gradient)])
-        .toEqual([270, 90]);
-      for (const [ltr, rtl] of [
-        [ltrStart, rtlStart],
-        [ltrEnd, rtlEnd],
-      ] as const) {
-        expect.soft(ltr.width).toBeGreaterThan(0);
-        expect.soft(Math.abs(rtl.width - ltr.width)).toBeLessThanOrEqual(1);
-        expect.soft(Math.abs(rtl.inset - ltr.inset)).toBeLessThanOrEqual(1);
-        expect.soft(gradientAngle(rtl.gradient)).toBe((360 - gradientAngle(ltr.gradient)) % 360);
+      const ltrFade = await readFades(page, 'ltr');
+      const rtlFade = await readFades(page, 'rtl');
+      // The mask's gradient runs to the right on a left-to-right page and to the left on a
+      // right-to-left one, so the start edge is the inline start in both.
+      expect.soft(gradientAngle(ltrFade.gradient)).toBe(90);
+      expect.soft(gradientAngle(rtlFade.gradient)).toBe(270);
+      for (const edge of ['start', 'end'] as const) {
+        expect.soft(ltrFade[edge]).toBeGreaterThan(0);
+        expect.soft(Math.abs(rtlFade[edge] - ltrFade[edge])).toBeLessThanOrEqual(1);
       }
 
       if (width === 375) {
