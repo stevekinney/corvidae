@@ -1,7 +1,7 @@
 {
   "issue": "COR-2087",
   "branch": "cor-2087",
-  "checkedAt": "a31cd3a2d7a1147fc695cf34cf9da20abc778317",
+  "checkedAt": "2337e9dcd9b799a0d3182cdddcf7ca4ac4db42be",
   "briefVersion": "fe7c211faf71",
   "status": "BLOCKED",
   "criteria": [
@@ -27,8 +27,8 @@
     },
     {
       "id": "COR-2087 AC5",
-      "status": "not-met",
-      "evidence": "Not re-run after the merge of main. Last served-URL comparison was at 7bfa21f9 (250 dev URLs identical, 31 stylesheets differ only in @import URLs, /styles/components.css header, decision D4). Post-merge proxy: flattened cascade fingerprint and tarball CSS parity above. The static export is the CI run."
+      "status": "met-on-branch",
+      "evidence": "Served-URL comparison against a base recorded at main 6f50af8696, at head a1842013fd (summary in tmp/chef/ac5-a1842013/summary.md, coordinator worktree). Dev mode: 244 URLs, 213 identical, 31 allowed by D4 (@import URLs and the /styles/components.css header), 0 disallowed. Static export: 244 URLs, 172 identical, 71 identical after digest normalisation, 1 allowed header difference, 0 disallowed. The same export then failed the playground's initial-route payload budget; fixed in 072ffd6ce8 (a route-styles filter that named core, chat and editor, so every family's CSS entered the browser registry), with the export building again and per-route decoded payload byte-identical to main (/ 484411, /page/button 888372, /page/chat 2503382)."
     },
     {
       "id": "COR-2087 AC6",
@@ -52,8 +52,8 @@
     },
     {
       "id": "COR-2087 AC10",
-      "status": "not-met",
-      "evidence": "Local reproduction of the dispatch passes after the fix in e8e71a3d05. Pack and lint: pack-cinder-release.ts, publint --strict and attw all exit 0 (scratch publint-head.log, attw-workflow-lines.log). The failure was the attw NoResolution on ./markup-reference (a .md export), identical on main 6f50af8696 and main's own dispatch 49960506528. Installed-tarball verification: verify-cinder-release.ts cinder exits 0 (imports or resolves every one of 1172 exports; SSR renders Button and, new in this change, the moved Divider family with its schema, examples and styles subpaths; browser build with browser and svelte conditions, now importing divider/styles, resolving only from lib; one base stylesheet; npm audit high). Tarball dependencies name no private family workspace (tarball-deps.txt). Dispatch itself not run."
+      "status": "met-on-branch",
+      "evidence": "cinder-npm-release.yml publish=false dispatch, run 49996019139, green at a1842013fd (package and test-package jobs). Locally: pack-cinder-release.ts, publint --strict and attw exit 0; verify-cinder-release.ts cinder exits 0 (imports or resolves every one of 1172 exports; SSR renders Button and the moved Divider family with its schema, examples and styles subpaths; browser build with browser and svelte conditions resolving only from lib; npm audit high). Tarball dependencies name no private family workspace (tarball-deps.txt). Accepted by the coordinator: the workflow's attw step passes --exclude-entrypoints ./markup-reference, because the NoResolution on that .md export is identical on main 6f50af8696 and on main's own dispatch 49960506528."
     },
     {
       "id": "COR-2087 AC11",
@@ -82,8 +82,8 @@
     },
     {
       "id": "COR-2088 AC5",
-      "status": "not-met",
-      "evidence": "As COR-2087 AC5: not re-run after the merge of main."
+      "status": "met-on-branch",
+      "evidence": "As COR-2087 AC5."
     },
     {
       "id": "COR-2088 AC6",
@@ -119,6 +119,21 @@
       "id": "Recorded deviation D3",
       "status": "met-on-branch",
       "evidence": "Stylesheet deep specifier is @lostgradient/<family>/components/<dir>/<file>.css, not the issue text @lostgradient/<family>/styles; accepted by the coordinator."
+    },
+    {
+      "id": "Recorded deviation D5",
+      "status": "met-on-branch",
+      "evidence": "On a family edit, foundation#test, tokens#test and component-tooling#test miss besides the family and its dependents, because they scan every components/*/src stylesheet as they scanned core's before: a real read dependency, accepted by the coordinator (COR-2087 AC11)."
+    },
+    {
+      "id": "Recorded acceptance: attw excludes ./markup-reference",
+      "status": "met-on-branch",
+      "evidence": "cinder-npm-release.yml runs attw with --exclude-entrypoints ./markup-reference. The failure is pre-existing on main 6f50af8696 (NoResolution on a .md export); accepted by the coordinator."
+    },
+    {
+      "id": "Recorded acceptance: ensure-cinder-generated read-once",
+      "status": "met-on-branch",
+      "evidence": "components/core/scripts/ensure-cinder-generated.ts reads each generated file once instead of existsSync then stat, which raced a family's metadata task rewriting its .metadata (fixed in d6c28be3e7; first AC2 run kept as scratch final/ac2-run1-race.log); accepted by the coordinator."
     }
   ]
 }
