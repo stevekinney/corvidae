@@ -45,6 +45,11 @@ export const STORELESS_CRASH_AGENT = 'storeless-crash';
  */
 export const TAINT_CRASH_AGENT = 'taint-crash';
 
+/** The agent whose steps' first attempts fail, retryably, to resolve its definition. */
+export const UNRESOLVED_ONCE_AGENT = 'unresolved-once';
+/** The id of the charge that agent makes once its definition resolves. */
+export const RESOLVED_CHARGE = 'resolved-charge';
+
 /** The definition every scenario agent is admitted with. */
 export const retryDefinition = { revision: 'retry-r1', maximumSteps: 2 } as const;
 
@@ -71,6 +76,7 @@ const plans: ReadonlyMap<string, Plan> = new Map<string, Plan>([
   ['drifting', (attempt) => [[['charge', attempt === 1 ? 'drift-first' : 'drift-later']]]],
   ['shared', () => [[['charge', 'shared-charge']]]],
   ['unrecordable', () => [[['charge', 'never-charged']]]],
+  [UNRESOLVED_ONCE_AGENT, () => [[['charge', RESOLVED_CHARGE]]]],
   ['flaky', () => []],
   ['goal', () => []],
 ]);
@@ -259,7 +265,11 @@ function activitiesOver(options: RetryActivityOptions, withStore: boolean): Sess
     resolveAgent(request) {
       const plan = plans.get(request.agentName);
       if (plan === undefined || request.revision !== retryDefinition.revision) return undefined;
-      const steps = plan(Context.current().info.attempt);
+      const { attempt } = Context.current().info;
+      if (request.agentName === UNRESOLVED_ONCE_AGENT && attempt === 1) {
+        throw new Error('The agent definition store is unreachable.');
+      }
+      const steps = plan(attempt);
       return {
         ...(request.agentName === TAINT_CRASH_AGENT
           ? { guardrails: { taint: { escalatedToolValidators: [quarantine] } } }

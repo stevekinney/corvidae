@@ -23,11 +23,13 @@ import {
   retryActivities,
   retryDefinition,
   retryMemory,
+  RESOLVED_CHARGE,
   savedResultStore,
   seedFlaggedRecall,
   STORELESS_CRASH_AGENT,
   TAINT_CHARGE,
   TAINT_CRASH_AGENT,
+  UNRESOLVED_ONCE_AGENT,
 } from './step-retry-fixtures.test-support';
 import { CRASH_WORKER_KILLED, CRASH_WORKER_REQUEST } from './step-retry-protocol.test-support';
 
@@ -198,11 +200,12 @@ try {
     });
     // Loses a step's result after it ran, the way a Worker that stops reporting does.
     const step: SessionActivities['bureauRetryingAgentStep'] = async (request) => {
+      const outcome = await local.bureauRetryingAgentStep(request);
+      // Every attempt of the flaky step runs, through its admission, and then loses its result.
       if (request.agentName === 'flaky') {
         flakyAttempts += 1;
         throw new Error('The flaky step lost its result.');
       }
-      const outcome = await local.bureauRetryingAgentStep(request);
       if (request.agentName === 'drifting' && Context.current().info.attempt === 1) {
         throw new Error('The drifting step lost its result.');
       }
@@ -244,6 +247,7 @@ try {
           const alice = await start(localBureau, 'shared', 'alice');
           const bob = await start(localBureau, 'shared', 'bob');
           const flaky = await start(localBureau, 'flaky');
+          const unresolved = await start(localBureau, UNRESOLVED_ONCE_AGENT);
           const unrecordable = await start(localBureau, 'unrecordable', 'unrecordable-owner');
           assert(localBureau.execution.startGoalAttempt);
           const goal = await localBureau.execution.startGoalAttempt({
@@ -333,6 +337,13 @@ try {
           // AC6: a step fails after its third attempt, and the goal validator makes one.
           await assert.rejects(handle(flaky).result(), WorkflowFailedError);
           assert.equal(flakyAttempts, 3);
+          assert.deepEqual(await stepAttempts(flaky), [3]);
+          // A step whose first attempt failed to resolve its agent, before anything ran, runs again
+          // and completes: its first attempt was admitted before it resolved the agent. Each of
+          // the Run's two steps fails so once.
+          await handle(unresolved).result();
+          assert.deepEqual(await stepAttempts(unresolved), [2, 2]);
+          assert.equal(effectsOf(RESOLVED_CHARGE).length, 1);
           await assert.rejects(handle(goal.reference).result(), WorkflowFailedError);
           assert.equal(validatorCalls, 1);
           // The step is scheduled as the Activity type only a Worker that guards each attempt

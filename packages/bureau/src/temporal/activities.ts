@@ -258,21 +258,16 @@ function storeResult(result: RunResult, request: StepRequest): StoredRunResult {
 }
 
 /**
- * How one attempt of a step runs its tools (COR-3179). With a saved-result store, Bureau wraps the
- * resolved toolbox itself, so its repeat-safe tools save their results under the principal's own
- * tenant, and the attempt's calls pass the call-list guard before any runs; a toolbox the host
- * wrapped is not trusted as repeat-safe. Before any of that, the attempt records itself, and a later
- * attempt runs only when every earlier one recorded itself too. Without a store, a later attempt
- * fails before anything runs, since nothing shows what an earlier attempt did.
+ * Admits one attempt of a step before it does anything else that can fail or take effect, such as
+ * resolving its agent (COR-3179): the attempt records itself, and a later attempt runs only when
+ * every earlier one recorded itself too. An attempt that fails after it is admitted and before it
+ * generates leaves its record, so the next attempt runs. Without a store, a later attempt fails
+ * before anything runs, since nothing shows what an earlier attempt did. Returns the attempt.
  */
-async function stepAttempt(
+async function admitAttempt(
   request: StepRequest,
-  definition: StepAgentOptions,
   savedResults: ToolResultCache | undefined,
-): Promise<{
-  readonly guard?: CallListGuard;
-  readonly options: { toolbox?: AnyToolbox; executeOptions?: OperativeExecuteOptions };
-}> {
+): Promise<number> {
   const { attempt } = Context.current().info;
   if (savedResults === undefined) {
     if (attempt > 1) {
@@ -281,17 +276,36 @@ async function stepAttempt(
         STEP_FAILURES.notRepeatable,
       );
     }
-    return { options: {} };
+    return attempt;
   }
-  const requestContext = stepRequestContext(request);
-  const tenantId = requestContext.authority.tenantId;
   await admitStepAttempt({
     store: savedResults,
-    tenant: tenantId,
+    tenant: savedResultTenant(request.scope, request.principal),
     executionId: request.executionId,
     step: request.step,
     attempt,
   });
+  return attempt;
+}
+
+/**
+ * How one admitted attempt of a step runs its tools (COR-3179). With a saved-result store, Bureau
+ * wraps the resolved toolbox itself, so its repeat-safe tools save their results under the
+ * principal's own tenant, and the attempt's calls pass the call-list guard before any runs; a
+ * toolbox the host wrapped is not trusted as repeat-safe.
+ */
+function stepTools(
+  request: StepRequest,
+  definition: StepAgentOptions,
+  savedResults: ToolResultCache | undefined,
+  attempt: number,
+): {
+  readonly guard?: CallListGuard;
+  readonly options: { toolbox?: AnyToolbox; executeOptions?: OperativeExecuteOptions };
+} {
+  if (savedResults === undefined) return { options: {} };
+  const requestContext = stepRequestContext(request);
+  const tenantId = requestContext.authority.tenantId;
   const guard = createCallListGuard({
     store: savedResults,
     key: callListKey(tenantId, request.executionId, request.step),
@@ -373,6 +387,7 @@ export function createTemporalSessionActivities({
   };
   const agentStep: SessionActivities['bureauAgentStep'] = async (request) =>
     runCancellableActivity(async (signal) => {
+      const attempt = await admitAttempt(request, savedResults);
       const definition = await resolveAgent(request, signal);
       if (definition === undefined) {
         throw ApplicationFailure.nonRetryable(
@@ -381,7 +396,7 @@ export function createTemporalSessionActivities({
         );
       }
       assertStepGuardrails(definition, guardrails);
-      const { guard, options } = await stepAttempt(request, definition, savedResults);
+      const { guard, options } = stepTools(request, definition, savedResults, attempt);
       // The session's taint starts each step's tracker, and a taint this step raises is carried
       // to the next by the Workflow, as Weft carries it in session metadata. With a saved-result
       // store, a taint a flagged recall raised in an earlier attempt of this step holds for this
