@@ -1,7 +1,7 @@
 {
   "issue": "COR-3182_COR-3190",
-  "branch": "bureau-temporal/b4-correction-1",
-  "checkedAt": "032bdd5ed160b28f610093676693f91866999c7f",
+  "branch": "bureau-temporal/b4-correction-2",
+  "checkedAt": "25c20a1cef552346c2953a97be4c5fb6536e2e05",
   "briefVersion": "11ad17a540c6",
   "status": "READY",
   "criteria": [
@@ -23,12 +23,12 @@
     {
       "id": "COR-3182 AC4",
       "status": "met-on-branch",
-      "evidence": "same test: stale revision and other review answer review-mismatch; revoked, expired and stale-authority approves answer conflict 'Cannot approve: ...', leave the call held and the decision ID unspent (the same ID settles once authority is current); a second decision ID during settlement answers 'already being resolved'; an edited approve resumes with the edit; the always-ask policy re-gates it, so it answers admitted with superseded: true and is held at revision 2 under the same review ID, as Weft review-resolution.ts keepPending/superseded does, then runs edited on the next approve; a matching driver reviewPolicy refuses the edit BAD_REQUEST. All six red on 760e800"
+      "evidence": "same test: correction 1 cases still pass; the driver reads the held call's signed approval and agent name through the Query bureau/session/approval/held and asks the policy whether or not the call names an action, so Bureau's real reviewed-tools policy refuses an edit of a reviewed:approval call BAD_REQUEST 'unchanged arguments' with effect 0 and the call still held (red on 66321a3: the edit went through), and an edit of an unprotected call resumes superseded and runs edited"
     },
     {
       "id": "COR-3182 AC5",
       "status": "met-on-branch",
-      "evidence": "same test: repeated decision ID replays, another decision under it conflicts"
+      "evidence": "same test: repeated decision ID replays, another decision under it conflicts; a superseded approve records no receipt, so its resend answers review-mismatch while the call stays held at revision 2 with effect 0 (red on 66321a3: replayed approve)"
     },
     {
       "id": "COR-3182 AC6",
@@ -43,17 +43,17 @@
     {
       "id": "COR-3182 AC8",
       "status": "met-on-branch",
-      "evidence": "same test: lost ask retried into one approval; lost repeat-safe and non-repeatable results; a settlement retried after its consumed binding was purged fails BUREAU_APPROVED_CALL_NOT_REPEATABLE, effect 1, never held again (red on 760e800); tool-approval.test.ts settlement-record cases (2 red on 760e800)"
+      "evidence": "same test: lost ask retried into one approval; lost repeat-safe result answered from the saved result; a non-repeatable lost settlement and a settlement retried after its binding was purged now answer the approver with ApplicationFailure BUREAU_APPROVED_CALL_NOT_REPEATABLE, record no receipt (resend answers closed), effect 1, never held again (both red on 66321a3: answered admitted); a Run canceled while an approve settles answers closed with its message, no receipt, effect 0 (red on 66321a3: unknown, Workflow cancelled)"
     },
     {
       "id": "COR-3182 AC9",
       "status": "met-on-branch",
-      "evidence": "'carries session taint across a Temporal approval wait' passes; the approved call is scanned at step 0 (red on 760e800: step 1)"
+      "evidence": "'carries session taint across a Temporal approval wait' passes; the approved call is scanned at step 0"
     },
     {
       "id": "COR-3182 AC10",
       "status": "met-on-branch",
-      "evidence": "session.integration replays the 0.1.0 history, the approved Run's history, and the stale-authority, contended, edited and purged-settlement histories; agent-engine.integration passes"
+      "evidence": "session.integration replays the 0.1.0 history and the approved, stale-authority, contended, canceled-settlement, edited, policed, failed and purged-settlement histories; agent-engine.integration passes"
     },
     {
       "id": "COR-3182 AC11",
@@ -63,7 +63,7 @@
     {
       "id": "COR-3182 AC12",
       "status": "met-on-branch",
-      "evidence": "temporal-execution.md Tool approvals: answer after settlement, Cannot approve CONFLICT, already being resolved, edited arguments and reviewPolicy, settlement record, COR-3183 for listing and sweeping"
+      "evidence": "temporal-execution.md Tool approvals: reviewPolicy reads the signed review from the Run and its reviewer/mayDecide difference, superseded resend answers review-mismatch, a failed settlement answers its failure, a canceled one answers closed, the retry that never reached the call fails closed once its binding expires, the new Query"
     },
     {
       "id": "COR-3190 AC1",
@@ -78,17 +78,17 @@
     {
       "id": "COR-3190 AC3",
       "status": "met-on-branch",
-      "evidence": "same: the result deep-equals {status, assetId}; the base64 body is in the history as call arguments but in no tool result row of the committed result or history; mutation proof: echoing the body in the result fails the exact-result assertion, and with it disabled, the no-body assertion"
+      "evidence": "same: the result deep-equals {status, assetId}; the published body is in no tool result row of the committed result or history"
     },
     {
       "id": "COR-3190 AC4",
       "status": "met-on-branch",
-      "evidence": "activities-assets.test.ts: with no asset service both asset tools are offered and publish answers not-found (red on 760e800)"
+      "evidence": "activities-assets.test.ts: with no asset service both asset tools are offered and publish answers not-found"
     },
     {
       "id": "COR-3190 AC5",
       "status": "met-on-branch",
-      "evidence": "agent-engine.integration generated-artifact runs on both engines, projections match"
+      "evidence": "agent-engine.integration generated-artifact runs on both engines, projections match (passes on 25c20a1)"
     },
     {
       "id": "COR-3190 AC6",
@@ -103,7 +103,7 @@
     {
       "id": "COR-3190 AC8",
       "status": "met-on-branch",
-      "evidence": "0.1.0 history replays; workflow.ts unchanged by COR-3190"
+      "evidence": "0.1.0 history replays; workflow.ts changes in this correction are COR-3182's, under bureau-tool-approval-v1"
     },
     {
       "id": "COR-3190 AC9",
