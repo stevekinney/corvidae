@@ -423,6 +423,8 @@ describe('Footer legal row alignment', () => {
 
   test('a footer link pads its focus ring above and below the words', async () => {
     const css = await Bun.file(new URL('./footer.css', import.meta.url)).text();
-    expect(css).toMatch(/\.cinder-footer__link\s*\{[^}]*padding-block:\s*var\(--cinder-space-0-5\)/);
+    expect(css).toMatch(
+      /\.cinder-footer__link\s*\{[^}]*padding-block:\s*var\(--cinder-space-0-5\)/,
+    );
   });
 });
