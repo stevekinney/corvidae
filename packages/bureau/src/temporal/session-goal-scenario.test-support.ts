@@ -390,6 +390,25 @@ try {
       )?.activityTaskScheduledEventAttributes;
       assert.equal(validation?.startToCloseTimeout?.seconds?.toString(), String(11 * 60));
       recordedEarlier.push({ workflowId: patientWorkflow, history: patientHistory });
+      // A goal that set no validator timeout waits on its validator as Weft does, beyond the five
+      // minutes a session Activity may run, while its heartbeat still catches a Worker that stopped.
+      const [configuredWorkflow, configuredRun] = configured.attempts[0]?.runId.split('@') ?? [];
+      assert(configuredWorkflow !== undefined);
+      const configuredHistory = await environment.client.workflow
+        .getHandle(configuredWorkflow, configuredRun)
+        .fetchHistory();
+      const unbounded = configuredHistory.events?.find(
+        (event) =>
+          event.activityTaskScheduledEventAttributes?.activityType?.name ===
+          'bureauValidateGoalAttempt',
+      )?.activityTaskScheduledEventAttributes;
+      // Longer than the patient goal's validator, which may run for ten minutes and one more.
+      assert(
+        Number(unbounded?.startToCloseTimeout?.seconds) >
+          Number(validation?.startToCloseTimeout?.seconds),
+      );
+      assert(Number(unbounded?.heartbeatTimeout?.seconds) > 0);
+      recordedEarlier.push({ workflowId: configuredWorkflow, history: configuredHistory });
       // A goal that requires deterministic validation of a validator that is not ends before any
       // attempt, as on Weft.
       const chance = await bureau.goals.create(

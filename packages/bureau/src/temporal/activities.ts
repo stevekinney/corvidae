@@ -7,9 +7,12 @@ import {
   declaredTaintThreshold,
   DEFAULT_TAINT_THRESHOLD,
   executeValidator,
+  hasDefinitionResolver,
+  OPERATIVE_RESOLVE_RUN_OPTIONS,
   persistedSessionTaintOf,
   projectValidatorResult,
   resolveAgentGuardrails,
+  scanToolResult,
   stopWhen,
   toJsonSafe,
   type GuardrailsOptions,
@@ -24,16 +27,24 @@ import {
 import { Context } from '@temporalio/activity';
 import { ApplicationFailure } from '@temporalio/client';
 import {
+  createToolbox,
+  hasSignedApprovalState,
   withToolboxIdempotency,
   type AnyToolbox,
+  type ApprovalStateStore,
   type ToolExecutionResult,
   type ToolRequestContext,
   type ToolResultCache,
 } from 'armorer';
 import { Conversation } from 'conversationalist';
 
+import { createAssetTools } from '../asset-tools';
+import type { AssetService } from '../assets/types';
 import type { BureauMemoryAuthorityOptions } from '../bureau-types/options';
+import { BUREAU_PLUGIN_NAME, BUREAU_PLUGIN_VERSION } from '../plugins/bureau-plugin';
+import { pluginTool } from '../plugins/plugin-tools';
 import { withDefaultToolboxRequestContext } from '../run-request-context';
+import { extendToolbox } from '../toolbox-additions';
 import {
   createMemoryPersistHook,
   createMemoryRecallHook,
@@ -49,7 +60,18 @@ import {
   type CallListGuard,
 } from './step-calls';
 import {
+  createStepAskRecords,
+  isAsk,
+  isHeldApproval,
+  settleToolApproval,
+  unsettleableApproval,
+  unsignedApproval,
+  withStepAskRecords,
+} from './tool-approval';
+import {
   SAVED_RESULT_TTL_MILLISECONDS,
+  type ApprovalSettlement,
+  type ApprovalSettlementRequest,
   type GoalValidationRequest,
   type SessionActivities,
   type SessionSeed,
@@ -114,6 +136,54 @@ export interface TemporalSessionActivityOptions {
    * before the attempt starts. Left out, the Worker runs no goal's next move; another Worker may.
    */
   readonly authorizeGoalAttempt?: GoalAttemptAuthorizer;
+  /**
+   * The approval state store a step's held tool calls are bound in (COR-3182): the store the
+   * resolved toolbox was built with, with its `approvalSecret`, which must compare and set across
+   * every Worker process, so a call one Worker held for approval is settled by any other. Left out,
+   * or when the resolved toolbox does not sign approvals in it, a step whose call asks for
+   * approval fails with `BUREAU_TOOL_APPROVAL_UNSIGNED`.
+   */
+  readonly approvalStateStore?: ApprovalStateStore;
+  /**
+   * The asset service a step's tools publish to (COR-3190): built by the Worker's host over storage
+   * that the host's own `bureau.assets` and every Worker process reach, as `memory` is. Each
+   * step's toolbox holds Bureau's `bureau:assets-publish` and `bureau:assets-read`, which act as
+   * the session's principal; left out, they answer not-found, as on a Weft-backed Bureau built
+   * without `assets`.
+   */
+  readonly assets?: AssetService;
+}
+
+/**
+ * `toolbox` with Bureau's asset tools added, as the built-in plugin contributes them on Weft
+ * (COR-3190), with or without an asset service: without one they answer not-found, as they do on
+ * a Weft-backed Bureau built without `assets`. An asset they publish or read belongs to the step's
+ * principal: the toolbox serves one step of one Run, so that principal is its Run's owner.
+ */
+function withAssetTools(
+  toolbox: AnyToolbox | undefined,
+  request: StepRequest,
+  assets: AssetService | undefined,
+): AnyToolbox {
+  const tools = createAssetTools({
+    assets: () => assets,
+    ownerOfRun: async () => request.principal,
+  }).map((tool) => pluginTool(tool, BUREAU_PLUGIN_NAME, BUREAU_PLUGIN_VERSION));
+  return toolbox === undefined
+    ? createToolbox(tools)
+    : extendToolbox(
+        toolbox,
+        tools.map((tool) => tool.configuration),
+      );
+}
+
+/** Bureau issues `bureau:1` and `bureau:scheduler:1` itself; any other authority a transport issued. */
+function transportIssued(authority: ToolRequestContext['authority']): boolean {
+  return (
+    authority.workspace !== undefined ||
+    (authority.authorizationRevision !== 'bureau:1' &&
+      authority.authorizationRevision !== 'bureau:scheduler:1')
+  );
 }
 
 /**
@@ -122,7 +192,7 @@ export interface TemporalSessionActivityOptions {
  * agent as Weft binds it (COR-3189). Otherwise it is the session's principal acting in the Bureau's
  * scope, with Weft's default grant for a run whose caller states none, and its tenant names both.
  */
-function stepRequestContext(request: StepRequest): ToolRequestContext {
+function stepRequestContext(request: StepRequest, approvals = false): ToolRequestContext {
   const stated = request.requestContext;
   if (stated !== undefined) {
     return {
@@ -142,6 +212,9 @@ function stepRequestContext(request: StepRequest): ToolRequestContext {
       capabilities: ['tools:execute'],
       authorizationRevision: 'bureau:1',
     },
+    // A step that holds approvals binds each to its audience, which is Weft's default for a run
+    // whose caller states none (COR-3182).
+    ...(approvals ? { audience: 'operator' as const } : {}),
     agentId: request.agentName,
     runId: request.executionId,
   };
@@ -334,53 +407,81 @@ function stepTools(
   savedResults: ToolResultCache | undefined,
   attempt: number,
   validator: TemporalSessionActivityOptions['requestAuthorityValidator'],
+  approvals = false,
 ): {
   readonly guard?: CallListGuard;
   readonly options: { toolbox?: AnyToolbox; executeOptions?: OperativeExecuteOptions };
 } {
-  const requestContext = stepRequestContext(request);
-  // A session's stated authority is checked before each of its tool calls, outside the saved
-  // results, so a call it no longer allows neither runs nor returns a saved result (COR-3189).
-  const checked = (toolbox: AnyToolbox | undefined) =>
-    toolbox === undefined || request.requestContext === undefined
-      ? toolbox
-      : withDefaultToolboxRequestContext(
-          toolbox,
-          requestContext,
-          () => validator,
-          createDefaultRuntimeServices(),
-        );
+  const requestContext = stepRequestContext(request, approvals);
+  const toolbox = wrappedTools(request, definition.toolbox, savedResults, validator, approvals);
+  const options = {
+    ...(toolbox === undefined ? {} : { toolbox }),
+    executeOptions: { requestContext },
+  };
   if (savedResults === undefined) {
-    if (request.requestContext === undefined) return { options: {} };
-    const toolbox = checked(definition.toolbox);
-    return {
-      options: {
-        ...(toolbox === undefined ? {} : { toolbox }),
-        executeOptions: { requestContext },
-      },
-    };
+    // A step that holds approvals always states its request, which binds each approval.
+    return request.requestContext === undefined && !approvals ? { options: {} } : { options };
   }
-  const tenantId = savedResultTenant(request.scope, request.principal);
+  const tenant = savedResultTenant(request.scope, request.principal);
+  const asks = approvals
+    ? createStepAskRecords({
+        store: savedResults,
+        tenant,
+        executionId: request.executionId,
+        step: request.step,
+        toolbox: definition.toolbox,
+      })
+    : undefined;
   const guard = createCallListGuard({
     store: savedResults,
-    key: callListKey(tenantId, request.executionId, request.step),
+    key: callListKey(tenant, request.executionId, request.step),
     attemptId: `${request.executionId}/${request.step}/${attempt}`,
     toolbox: definition.toolbox,
+    ...(asks === undefined
+      ? {}
+      : { asked: async (call, occurrence) => (await asks.read(call, occurrence)) !== undefined }),
   });
-  const toolbox = checked(
-    definition.toolbox === undefined
-      ? undefined
-      : withToolboxIdempotency(definition.toolbox, {
-          cache: savedResults,
-          tenantId,
-          defaultTTL: SAVED_RESULT_TTL_MILLISECONDS,
-          createAttemptId: () => crypto.randomUUID(),
-        }),
-  );
   return {
     guard,
-    options: { ...(toolbox === undefined ? {} : { toolbox }), executeOptions: { requestContext } },
+    options:
+      asks === undefined || toolbox === undefined
+        ? options
+        : { ...options, toolbox: withStepAskRecords(toolbox, asks) },
   };
+}
+
+/**
+ * The step's toolbox as Bureau wraps it: with a saved-result store, its repeat-safe tools save
+ * their results under the principal's own tenant, and a session's stated authority is checked
+ * before each call, outside the saved results, so a call it no longer allows neither runs nor
+ * returns a saved result (COR-3189). An approved call resumes through the same toolbox
+ * (COR-3182).
+ */
+function wrappedTools(
+  request: StepRequest,
+  tools: AnyToolbox | undefined,
+  savedResults: ToolResultCache | undefined,
+  validator: TemporalSessionActivityOptions['requestAuthorityValidator'],
+  approvals: boolean,
+): AnyToolbox | undefined {
+  if (tools === undefined) return undefined;
+  const saving =
+    savedResults === undefined
+      ? tools
+      : withToolboxIdempotency(tools, {
+          cache: savedResults,
+          tenantId: savedResultTenant(request.scope, request.principal),
+          defaultTTL: SAVED_RESULT_TTL_MILLISECONDS,
+          createAttemptId: () => crypto.randomUUID(),
+        });
+  return request.requestContext === undefined
+    ? saving
+    : withDefaultToolboxRequestContext(
+        saving,
+        stepRequestContext(request, approvals),
+        () => validator,
+        createDefaultRuntimeServices(),
+      );
 }
 
 /** Whether a tool started in an earlier attempt and recorded no result. */
@@ -429,6 +530,8 @@ export function createTemporalSessionActivities({
   savedResults,
   requestAuthorityValidator,
   authorizeGoalAttempt,
+  approvalStateStore,
+  assets,
 }: TemporalSessionActivityOptions): SessionActivities {
   // Initialized once per Worker, as a Weft-backed Bureau initializes its memory once; a failed
   // initialization is tried again by the next step.
@@ -443,7 +546,7 @@ export function createTemporalSessionActivities({
   // A step carries a context or request authority only as `bureauContextAgentStep`, which a Worker
   // from before contexts does not register, so no Worker runs such a step without them.
   const agentStep =
-    (contextual: boolean): SessionActivities['bureauAgentStep'] =>
+    (contextual: boolean, approvals = false): SessionActivities['bureauAgentStep'] =>
     async (request) =>
       runCancellableActivity(async (signal) => {
         if (!contextual && (request.requestContext ?? request.sessionId) !== undefined) {
@@ -452,13 +555,10 @@ export function createTemporalSessionActivities({
             'BUREAU_CONTEXT_STEP_MISMATCH',
           );
         }
-        return runStep(request, signal);
+        return runStep(request, signal, approvals);
       });
-  async function runStep(
-    request: StepRequest,
-    signal: AbortSignal,
-  ): ReturnType<SessionActivities['bureauAgentStep']> {
-    const attempt = await admitAttempt(request, savedResults);
+  /** The pinned definition a step or settlement runs, whose guardrails can be built. */
+  async function pinnedDefinition(request: StepRequest, signal: AbortSignal) {
     const definition = await resolveAgent(request, signal);
     if (definition === undefined) {
       throw ApplicationFailure.nonRetryable(
@@ -467,12 +567,22 @@ export function createTemporalSessionActivities({
       );
     }
     assertStepGuardrails(definition, guardrails);
+    return { ...definition, toolbox: withAssetTools(definition.toolbox, request, assets) };
+  }
+  async function runStep(
+    request: StepRequest,
+    signal: AbortSignal,
+    approvals: boolean,
+  ): ReturnType<SessionActivities['bureauAgentStep']> {
+    const attempt = await admitAttempt(request, savedResults);
+    const definition = await pinnedDefinition(request, signal);
     const { guard, options } = stepTools(
       request,
       definition,
       savedResults,
       attempt,
       requestAuthorityValidator,
+      approvals,
     );
     // The session's taint starts each step's tracker, and a taint this step raises is carried
     // to the next by the Workflow, as Weft carries it in session metadata. With a saved-result
@@ -565,6 +675,17 @@ export function createTemporalSessionActivities({
         STEP_FAILURES.outcomeUnknown,
       );
     }
+    // A call held for approval waits for its owner, whichever Worker settles the decision, so its
+    // approval must be one any of them can resume (COR-3182).
+    const unheld = approvals
+      ? result.steps
+          .flatMap((step) => step.results)
+          .find(
+            (settled) =>
+              isAsk(settled) && !isHeldApproval(settled, definition.toolbox, approvalStateStore),
+          )
+      : undefined;
+    if (unheld !== undefined) throw unsignedApproval(unheld.toolName);
     const stored = storeResult(result, request);
     const last = stored.steps.at(-1);
     return {
@@ -573,10 +694,93 @@ export function createTemporalSessionActivities({
       ...(raised === undefined ? {} : { taint: raised }),
     };
   }
+  /**
+   * Settles a decided tool approval (COR-3182) with the toolbox, request authority and guardrails
+   * the step that asked had, so the approval's binding matches and a guardrail scans the approved
+   * call's result as Weft's does.
+   */
+  async function settleApproval(
+    request: ApprovalSettlementRequest,
+    signal: AbortSignal,
+  ): Promise<ApprovalSettlement> {
+    const definition = await pinnedDefinition(request, signal);
+    const tools = definition.toolbox;
+    if (
+      approvalStateStore === undefined ||
+      tools === undefined ||
+      !hasSignedApprovalState(tools, approvalStateStore)
+    ) {
+      throw unsettleableApproval(request.approval.toolName);
+    }
+    const toolbox = wrappedTools(request, tools, savedResults, requestAuthorityValidator, true);
+    const requestContext = stepRequestContext(request, true);
+    let raised: PersistedSessionTaint | undefined;
+    const raise = (event: SessionTaintedEvent) => {
+      raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
+    };
+    const agent = createAgent({ ...definition, maximumSteps: 1 });
+    const { activityId, attempt } = Context.current().info;
+    const settled = await settleToolApproval(request, {
+      activity: { id: activityId, attempt },
+      toolbox: toolbox ?? tools,
+      tools,
+      approvalStateStore,
+      savedResults,
+      tenant: savedResultTenant(request.scope, request.principal),
+      requestContext,
+      authorityCurrent: async () =>
+        request.requestContext === undefined ||
+        !transportIssued(requestContext.authority) ||
+        (requestAuthorityValidator !== undefined &&
+          (await requestAuthorityValidator(requestContext))),
+      // The approved call has run, so its scan reads no abort signal, as Weft's passes none.
+      scan: async (executed) => {
+        if (!hasDefinitionResolver(agent)) return executed;
+        const resolved = await agent[OPERATIVE_RESOLVE_RUN_OPTIONS]('', {
+          agentName: request.agentName,
+          ...(guardrails === undefined ? {} : { inheritedGuardrails: guardrails }),
+          sessionTaint: {
+            ...(request.taint === undefined ? {} : { initial: request.taint }),
+            onTainted: raise,
+          },
+        });
+        // At step 0, as Weft scans an approved call, which runs outside any step of the run.
+        const scanned = await scanToolResult(executed, {
+          hooks: resolved.hooks,
+          conversation: new Conversation(request.seed.conversation),
+          step: 0,
+        });
+        // A result a guardrail refused taints the session, as Weft's scan of an approved call
+        // taints it (COR-2299), when the guardrail that refused it raised none itself.
+        if (scanned.blocked && request.taint === undefined) {
+          raise({
+            reason: 'A guardrail refused the result of an approved call',
+            detector: scanned.tripwire?.guardrailName ?? 'tool-result-scan',
+            category:
+              scanned.tripwire?.category ??
+              (scanned.failed === true ? 'detector-failure' : 'blocked-tool-result'),
+            confidence: scanned.tripwire?.confidence ?? 1,
+            step: 0,
+            provenance: 'tool-result',
+          });
+        }
+        return scanned.result;
+      },
+      signal,
+    });
+    // Its outcome stands whatever the attempt's signal reads now: once the call is claimed, the
+    // settlement runs to its end, as Weft's resolve does.
+    return settled.status === 'settled' && raised !== undefined
+      ? { ...settled, taint: raised }
+      : settled;
+  }
   return {
     bureauAgentStep: agentStep(false),
     bureauRetryingAgentStep: agentStep(false),
     bureauContextAgentStep: agentStep(true),
+    bureauApprovalAgentStep: agentStep(true, true),
+    bureauSettleToolApproval: (request) =>
+      runCancellableActivity((signal) => settleApproval(request, signal)),
     bureauAdvanceGoal: (request) => advanceGoal(request, authorizeGoalAttempt),
     async bureauValidateGoalAttempt(request) {
       return runCancellableActivity(async (signal) => {

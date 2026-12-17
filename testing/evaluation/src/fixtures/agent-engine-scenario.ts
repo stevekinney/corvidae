@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 import {
+  createAssetService,
   createBureau,
+  createMemoryAssetStorage,
   type AgentExecutionDriver,
   type AgentExecutionReference,
+  type AssetService,
   type Bureau,
 } from '@lostgradient/bureau';
 import {
@@ -81,6 +85,60 @@ function scriptedAgents() {
         },
       },
     ]),
+    // Publishes the fixture's bytes through Bureau's asset tool, then a publication it refuses.
+    artifact: createScriptedGenerate([
+      {
+        kind: 'respond',
+        response: {
+          content: '',
+          toolCalls: [
+            {
+              name: 'bureau__assets-publish',
+              arguments: { text: artifact.content, mediaType: artifact.mediaType },
+            },
+            {
+              name: 'bureau__assets-publish',
+              arguments: { base64: 'not base64!', mediaType: artifact.mediaType },
+            },
+          ],
+        },
+      },
+      { kind: 'respond', response: { content: 'Published.', toolCalls: [] } },
+    ]),
+  };
+}
+
+const artifact = agentScenarioFixtures['generated-artifact'].input;
+
+/**
+ * The generated-artifact fixture as an engine observes it (COR-3190): the reference the tool
+ * returned and the one the owner resolves through `bureau.assets`, named by the fixture's ID, with
+ * what the resolved bytes are, and the reference a refused publication left.
+ */
+async function sameArtifact(driver: AgentExecutionDriver, assets: AssetService | undefined) {
+  const reference = await start(driver, 'artifact', artifact.run.id, 'Publish the artifact.');
+  const reading = await terminal(driver, reference);
+  assert.equal(reading.status, 'completed');
+  const [published, refused] = reading.result.steps.flatMap((step) => step.results);
+  const assetIdOf = (result: typeof published) => {
+    const answer = result?.outcome === 'success' ? result.result : undefined;
+    return typeof answer === 'object' && answer !== null && 'assetId' in answer
+      ? String(answer.assetId)
+      : null;
+  };
+  const assetId = assetIdOf(published);
+  assert(assetId !== null && assets !== undefined);
+  const resolved = await assets.resolve({ assetId }, { id: principal });
+  assert(resolved.content.kind === 'bytes');
+  const named = (id: string | null) => (id === assetId ? artifact.artifactId : id);
+  return {
+    run: artifact.run,
+    returnedReference: { scope, id: named(assetId) },
+    resolvedReference: { scope, id: named(resolved.descriptor.assetId) },
+    resolvedMediaType: resolved.descriptor.mediaType,
+    resolvedByteLength: resolved.content.bytes.byteLength,
+    resolvedSha256: createHash('sha256').update(resolved.content.bytes).digest('hex'),
+    referenceAfterRejectedPublication: named(assetIdOf(refused)),
   };
 }
 
@@ -299,11 +357,22 @@ function temporalCounter(client: Client): CountTerminal {
 
 const ordinary = scriptedAgents();
 const storage = new MemoryStorage();
+const weftAssetStorage = createMemoryAssetStorage();
 const openWeft = () =>
   createBureau({
     id: scope,
     storage,
     durable: true,
+    assets: { storage: weftAssetStorage },
+    // An agent holds Bureau's asset tool as the built-in plugin contributes it.
+    agentsWithBureauTools: {
+      artifact: (tools) =>
+        createAgent({
+          generate: ordinary.artifact,
+          toolbox: createToolbox(Object.values(tools)),
+          stopWhen: stopWhen.noToolCalls(),
+        }),
+    },
     agents: {
       mailbox: createAgent({
         generate: ordinary.mailbox,
@@ -321,6 +390,7 @@ const openWeft = () =>
     },
   });
 let weftGuardrail: Awaited<ReturnType<typeof sameGuardrail>> | undefined;
+let weftArtifact: Awaited<ReturnType<typeof sameArtifact>> | undefined;
 try {
   const first = await openWeft();
   let reference: AgentExecutionReference;
@@ -339,6 +409,7 @@ try {
       weftCounter(reopened.internals.runEventFeeds),
     );
     weftGuardrail = await sameGuardrail(reopened.execution, ordinary);
+    weftArtifact = await sameArtifact(reopened.execution, reopened.assets);
   } finally {
     await reopened.dispose();
   }
@@ -358,9 +429,14 @@ function generation(agentName: string) {
   if (agentName === 'pending') return native.pending;
   if (agentName === 'completed') return native.completed;
   if (agentName === 'guarded') return native.guarded;
+  if (agentName === 'artifact') return native.artifact;
   return undefined;
 }
 let temporalGuardrail: Awaited<ReturnType<typeof sameGuardrail>> | undefined;
+let temporalArtifact: Awaited<ReturnType<typeof sameArtifact>> | undefined;
+// The Worker's host supplies the asset service, over storage its own `bureau.assets` reads.
+const temporalAssetStorage = createMemoryAssetStorage();
+const workerAssets = await createAssetService({ storage: temporalAssetStorage });
 
 try {
   const worker = await Worker.create({
@@ -368,6 +444,7 @@ try {
     taskQueue,
     connection: environment.nativeConnection,
     activities: createTemporalSessionActivities({
+      assets: workerAssets,
       resolveAgent(request) {
         const generate = generation(request.agentName);
         if (
@@ -380,6 +457,7 @@ try {
         if (request.agentName === 'guarded') {
           return { generate, toolbox: native.guardedToolbox, guardrails: guardedGuardrails };
         }
+        if (request.agentName === 'artifact') return { generate };
         return { generate, toolbox: native.toolbox };
       },
     }),
@@ -387,6 +465,7 @@ try {
   const openTemporal = () =>
     createBureau({
       id: scope,
+      assets: { storage: temporalAssetStorage },
       execution: createTemporalBureauExecution({
         client: environment.client,
         taskQueue,
@@ -407,13 +486,24 @@ try {
       assert.equal(native.tool.callCount, 1);
       await sameCancellation(reopened.execution, native, temporalCounter(environment.client));
       temporalGuardrail = await sameGuardrail(reopened.execution, native);
+      temporalArtifact = await sameArtifact(reopened.execution, reopened.assets);
     } finally {
       await reopened.dispose();
     }
   });
 } finally {
+  await workerAssets.shutdown();
   await environment.teardown();
 }
+
+// The same tool publication reads back the same bytes on both engines, and a refused one leaves
+// no reference.
+assert.deepEqual(temporalArtifact, weftArtifact);
+assert.equal(
+  matchesAgentScenario('generated-artifact', weftArtifact),
+  true,
+  JSON.stringify(weftArtifact),
+);
 
 // The same agent and guardrail refuse the same call on both engines, and the tool never runs.
 assert.deepEqual(temporalGuardrail, weftGuardrail);

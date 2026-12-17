@@ -1,10 +1,17 @@
 import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { outcomeOf, rethrow, runWithHangGuard } from '@lostgradient/testing';
+import { outcomeOf, rethrow, runWithHangGuard, spawnWithHangGuard } from '@lostgradient/testing';
 import { bundleForNode, resolveNativeNode } from '@lostgradient/testing/node-runtime';
 import { expect, test } from 'bun:test';
+
+import {
+  APPROVAL_VERIFIED,
+  APPROVAL_WORKER_DONE,
+  APPROVAL_WORKER_KILL,
+  APPROVAL_WORKER_START,
+} from './session-approval-protocol.test-support';
 
 const workflow = fileURLToPath(import.meta.resolve('@lostgradient/bureau/temporal/workflow'));
 
@@ -23,7 +30,94 @@ async function runScenario(file: string, verified: string, ...extra: string[]) {
   }
 }
 
-const [scenario, guardrails, memory, contexts, goals] = await Promise.all([
+/**
+ * Runs the tool-approval scenario (COR-3182). It asks for an Activity Worker in a process of its
+ * own, or for the last one to be killed by SIGKILL, and this answers once that is done. Returns
+ * the names of the tests the scenario verified.
+ */
+async function runApprovalScenario(): Promise<string[]> {
+  const binary = await resolveNativeNode();
+  const bundle = await bundleForNode([
+    join(import.meta.dir, 'session-approval-scenario.test-support.ts'),
+    join(import.meta.dir, 'session-approval-worker.test-support.ts'),
+  ]);
+  const workers: ReturnType<typeof spawnWithHangGuard>[] = [];
+  try {
+    const built = (name: string) => {
+      const file = bundle.files.find((path) => basename(path).startsWith(`${name}-`));
+      if (file === undefined) throw new Error(`The ${name} fixture did not build.`);
+      return file;
+    };
+    const scenario = spawnWithHangGuard(
+      [binary, built('session-approval-scenario.test-support'), workflow],
+      { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' },
+    );
+    const diagnostics = new Response(scenario.stderr).text();
+    const decoder = new TextDecoder();
+    let pending = '';
+    let output = '';
+    const answer = () => {
+      void scenario.stdin.write(`${APPROVAL_WORKER_DONE}\n`);
+      void scenario.stdin.flush();
+    };
+    try {
+      for await (const chunk of scenario.stdout) {
+        pending += decoder.decode(chunk, { stream: true });
+        const lines = pending.split('\n');
+        pending = lines.pop() ?? '';
+        for (const line of lines) {
+          output += `${line}\n`;
+          if (line.startsWith(APPROVAL_WORKER_START)) {
+            const workerArguments = JSON.parse(
+              line.slice(APPROVAL_WORKER_START.length),
+            ) as string[];
+            workers.push(
+              spawnWithHangGuard(
+                [binary, built('session-approval-worker.test-support'), ...workerArguments],
+                {
+                  stdin: 'pipe',
+                  stdout: 'ignore',
+                  stderr: 'pipe',
+                },
+              ),
+            );
+            answer();
+          } else if (line === APPROVAL_WORKER_KILL) {
+            const worker = workers.at(-1);
+            if (worker === undefined) throw new Error('The scenario asked to kill no Worker.');
+            worker.kill('SIGKILL');
+            await worker.exited;
+            expect(worker.signalCode).toBe('SIGKILL');
+            answer();
+          }
+        }
+      }
+    } catch (error) {
+      // The scenario waits on the answer it will now never get.
+      scenario.kill();
+      await scenario.exited;
+      throw error;
+    }
+    await scenario.exited;
+    void scenario.stdin.end();
+    expect(scenario.exitCode, await diagnostics).toBe(0);
+    expect(output).toContain('Bureau Temporal approvals verified.');
+    return output
+      .split('\n')
+      .filter((line) => line.startsWith(APPROVAL_VERIFIED))
+      .map((line) => line.slice(APPROVAL_VERIFIED.length));
+  } finally {
+    for (const worker of workers) {
+      if (worker.exitCode === null && worker.signalCode === null) worker.kill('SIGKILL');
+      await worker.exited;
+    }
+    await rm(bundle.directory, { recursive: true, force: true });
+  }
+}
+
+/** The tests the approval scenario verified, once it ran. */
+let approvalsVerified: string[] = [];
+const [scenario, guardrails, memory, contexts, goals, approvals] = await Promise.all([
   // The bundled script runs from a temporary directory, so it takes the recorded history by path.
   outcomeOf(() =>
     runScenario(
@@ -47,7 +141,16 @@ const [scenario, guardrails, memory, contexts, goals] = await Promise.all([
   outcomeOf(() =>
     runScenario('session-goal-scenario.test-support.ts', 'Bureau Temporal goals verified.'),
   ),
+  outcomeOf(async () => {
+    approvalsVerified = await runApprovalScenario();
+  }),
 ]);
+
+/** Passes once the approval scenario verified the test of this name. */
+function approvalVerified(name: string) {
+  rethrow(approvals);
+  expect(approvalsVerified).toContain(name);
+}
 
 test('preserves owned Temporal sessions across whole steps, cancellation and replay', () => {
   rethrow(scenario);
@@ -68,3 +171,12 @@ test('continues, reads and changes an owned Temporal context as a Weft-backed Bu
 test('runs a goal across attempts on Temporal until its validator accepts or its limit ends it', () => {
   rethrow(goals);
 });
+
+for (const name of [
+  'holds a Temporal tool call for approval and runs it once after the owner approves',
+  'settles Temporal approval decisions as Weft does',
+  'keeps a pending Temporal approval across a Worker restart',
+  'carries session taint across a Temporal approval wait',
+]) {
+  test(name, () => approvalVerified(name));
+}
