@@ -220,7 +220,7 @@ describe('Main.dc.html M6: the approval states its action', () => {
       'Refund order call-refund?',
     );
     expect(textOf(card.querySelector('.cinder-approval-card__irreversible'))).toBe(
-      "Can't be undone",
+      'Can’t be undone',
     );
     expect(
       card.querySelector('.cinder-approval-card__facts-line [data-cinder-countdown]'),

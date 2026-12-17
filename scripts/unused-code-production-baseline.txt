@@ -3254,6 +3254,7 @@
 ["files","components/chat/src/lib/test/import-without-dom-globals.ts","components/chat/src/lib/test/import-without-dom-globals.ts"]
 ["files","components/chat/src/lib/test/subscribe-event-log.svelte.ts","components/chat/src/lib/test/subscribe-event-log.svelte.ts"]
 ["files","components/core/src/_internal/chart/chart-interaction-test-target.ts","components/core/src/_internal/chart/chart-interaction-test-target.ts"]
+["files","components/core/src/components/table/examples/attached-row.example.svelte","components/core/src/components/table/examples/attached-row.example.svelte"]
 ["files","components/foundation/src/_internal/constraints.ts","components/foundation/src/_internal/constraints.ts"]
 ["files","components/foundation/src/_internal/cut-layout-stub.ts","components/foundation/src/_internal/cut-layout-stub.ts"]
 ["files","components/foundation/src/_internal/error-scope.test.svelte","components/foundation/src/_internal/error-scope.test.svelte"]

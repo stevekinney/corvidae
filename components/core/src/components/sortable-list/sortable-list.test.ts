@@ -1379,11 +1379,11 @@ describe('SortableList move buttons', () => {
     expect(disabledMoveButtons(requiredValue(rows[2]))).toEqual(['Move Send a message down']);
   });
 
-  test('a single row has both move buttons disabled', async () => {
+  // Buttons keep their place so Up and Down line up down the rows; a single row has no rows to line
+  // up with and nowhere to move, so two disabled arrows would only be noise.
+  test('a single row draws no move buttons', async () => {
     const { container } = await renderSteps({ initial: ['Only step'] });
-    const buttons = [...container.querySelectorAll<HTMLButtonElement>('[data-cinder-move]')];
-    expect(buttons.length).toBe(2);
-    expect(buttons.every((button) => button.disabled)).toBe(true);
+    expect(container.querySelectorAll('[data-cinder-move]').length).toBe(0);
   });
 
   test('buttons mode draws no drag handle, and both mode keeps it', async () => {

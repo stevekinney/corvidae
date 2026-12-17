@@ -12,6 +12,8 @@ function changeCount(count: number): string {
  * where it stopped and reviews wait, so nothing here says that nothing is running.
  */
 export const RESTART_COPY = {
+  /** What RestartState calls the thing restarting, in its headings: "Restarting Interborough". */
+  productName: 'Interborough',
   confirm: {
     title: 'Restart Interborough now?',
     description: (changes: number): string =>

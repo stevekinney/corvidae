@@ -207,10 +207,8 @@
       if (firstDiagnostic) {
         return {
           tone: 'danger',
-          text:
-            invalidStatusLabel ??
-            statusLabel ??
-            `Line ${firstDiagnostic.line}: ${firstDiagnostic.message}`,
+          // The text parses, so the parse-failure label does not apply; the caller's own status does.
+          text: statusLabel ?? `Line ${firstDiagnostic.line}: ${firstDiagnostic.message}`,
           line: firstDiagnostic.line,
         };
       }

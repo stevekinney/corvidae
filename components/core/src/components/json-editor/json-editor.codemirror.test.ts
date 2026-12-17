@@ -521,6 +521,19 @@ describe('JsonEditor — marked lines', () => {
     );
   });
 
+  test('a marked line in text that parses takes statusLabel, not the parse failure label', async () => {
+    const view = render(JsonEditor, {
+      id: 'payload',
+      label: 'Payload',
+      value: '[1, 2]',
+      statusLabel: 'Valid JSON, not a valid workflow',
+      invalidStatusLabel: 'Invalid JSON',
+      diagnostics: [{ line: 1, message: 'A workflow is a JSON object.' }],
+    });
+    await mountedView(view);
+    expect(view.getByRole('status').textContent?.trim()).toBe('Valid JSON, not a valid workflow');
+  });
+
   test('a marked line with no caller label reads its line and message in the status', async () => {
     const view = render(JsonEditor, {
       id: 'payload',

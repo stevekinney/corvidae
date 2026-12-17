@@ -95,7 +95,10 @@
   );
 
   const showHandle = $derived(reorderMode !== 'buttons');
-  const showMoveButtons = $derived(reorderMode !== 'handle' && context.step !== undefined);
+  // A single row has nowhere to move and no other rows to line its buttons up with, so it has none.
+  const showMoveButtons = $derived(
+    reorderMode !== 'handle' && context.step !== undefined && total > 1,
+  );
 
   // A move re-renders the row at its new place, and the button that was pressed may no longer
   // exist there (the second row moved up is the first, which has no Move up). Remember which

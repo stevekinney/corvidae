@@ -2495,6 +2495,7 @@
 ["files","components/core/src/components/table-header/table-header.type-test.ts","components/core/src/components/table-header/table-header.type-test.ts"]
 ["files","components/core/src/components/table-of-contents/examples/derived-headings.example.svelte","components/core/src/components/table-of-contents/examples/derived-headings.example.svelte"]
 ["files","components/core/src/components/table-of-contents/examples/explicit-items.example.svelte","components/core/src/components/table-of-contents/examples/explicit-items.example.svelte"]
+["files","components/core/src/components/table/examples/attached-row.example.svelte","components/core/src/components/table/examples/attached-row.example.svelte"]
 ["files","components/core/src/components/table/examples/empty.example.svelte","components/core/src/components/table/examples/empty.example.svelte"]
 ["files","components/core/src/components/table/examples/selection.example.svelte","components/core/src/components/table/examples/selection.example.svelte"]
 ["files","components/core/src/components/table/examples/sticky-sortable.example.svelte","components/core/src/components/table/examples/sticky-sortable.example.svelte"]

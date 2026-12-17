@@ -55,6 +55,7 @@
 </script>
 
 <RestartState
+  productName={RESTART_COPY.productName}
   open={flow.open && (!failedOnly || flow.phase === 'failed')}
   {phase}
   {description}
