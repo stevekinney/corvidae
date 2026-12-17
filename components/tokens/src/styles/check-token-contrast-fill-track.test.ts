@@ -80,13 +80,18 @@ describe('components that draw a track read the token', () => {
   // class: a bar channel painted with `surface.inset`, which sits about 1.05:1 from the surface.
   // Review on 2027-03-15: it stays only if it has caught a new consumer by then.
   it('every track consumer reads fill.track and none paints a bar channel with surface.inset', async () => {
-    for (const component of ['progress', 'meter', 'ring-chart', 'sparkbar', 'attempts-indicator']) {
+    for (const component of ['progress', 'meter', 'ring-chart', 'sparkbar']) {
       const css = await read(`components/${component}/${component}.css`);
       expect(css, `${component} reads fill.track`).toContain('var(--cinder-fill-track)');
       expect(css, `${component} does not paint with surface.inset`).not.toContain(
         '--cinder-surface-inset',
       );
     }
+    // The attempts indicator draws an empty segment as a hollow ring in the contrast border (round
+    // four), not a track fill, so it reads no fill.track; it still never paints with surface.inset.
+    const attempts = await read('components/attempts-indicator/attempts-indicator.css');
+    expect(attempts).toContain('var(--cinder-border-contrast)');
+    expect(attempts).not.toContain('--cinder-surface-inset');
   });
 
   it('draws a slider rail with the control edge', async () => {

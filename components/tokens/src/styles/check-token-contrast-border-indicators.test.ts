@@ -206,11 +206,6 @@ describe('the warning indicator clears 3:1 on every surface a lone dot sits on',
       'tool-call-rail/tool-call-rail.css',
       "[data-cinder-count='waiting'] .cinder-tool-call-rail__count-dot {",
     ],
-    [
-      'FeedEvent warning dot',
-      'feed-event/feed-event.css',
-      "[data-cinder-tone='warning'] .cinder-feed-event-dot {",
-    ],
   ];
   for (const [name, file, selector] of dotSites) {
     it(`${name} fills with the warning indicator, not the bright solid`, () => {
@@ -219,6 +214,20 @@ describe('the warning indicator clears 3:1 on every surface a lone dot sits on',
       expect(body).not.toContain('var(--cinder-status-warning-solid)');
     });
   }
+
+  // The FeedEvent marker is no lone dot: it carries a glyph in `accent-contrast`, so the fill is the
+  // warning solid deepened toward the text colour until that ink holds contrast (round four), not the
+  // bare solid.
+  it('FeedEvent warning dot fills with the warning solid deepened toward the text colour', () => {
+    const body = ruleBody(
+      readFileSync(join(componentsDirectory, 'feed-event/feed-event.css'), 'utf8'),
+      "[data-cinder-tone='warning'] .cinder-feed-event-dot {",
+    );
+    expect(body).toMatch(
+      /color-mix\(\s*in oklab,\s*var\(--cinder-status-warning-solid\) 50%,\s*var\(--cinder-text-default\)\s*\)/,
+    );
+    expect(body).toContain('color: var(--cinder-accent-contrast);');
+  });
 });
 
 describe('warning fills use the same indicator token', () => {
