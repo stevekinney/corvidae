@@ -458,6 +458,12 @@
       row-gap: var(--cinder-space-1);
     }
 
+    /* When the leading group wraps to a second row the actions stay level with the first row (the
+     * tabs) instead of centring against both, which dropped them 7 to 10px below the tab text. */
+    .controls-trailing {
+      align-self: flex-start;
+    }
+
     .controls-view-mode-label {
       white-space: nowrap;
     }

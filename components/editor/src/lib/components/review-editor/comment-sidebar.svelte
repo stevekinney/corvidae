@@ -614,10 +614,8 @@
   .thread-list {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-2);
     flex: 1;
     overflow-y: auto;
-    padding: var(--cinder-space-2);
   }
 
   .thread-row {
@@ -625,12 +623,13 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: stretch;
     gap: var(--cinder-space-1);
-    /* The row is the card, so its remove control sits inside the card's edge instead of floating
-     * detached beside it. The open button inside fills the card and draws no edge of its own. */
+    /* A flat row divided from the next by a hairline, not a card inside the bordered sidebar: the
+     * remove control sits inside the row's edge and the open button fills the row. Only the active
+     * thread is marked, by an accent edge and tint. */
     padding-inline-end: var(--cinder-space-1);
-    background: var(--cinder-surface);
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
+    background: transparent;
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    border-inline-start: 2px solid transparent;
     transition:
       background var(--cinder-duration-fast) var(--cinder-ease-standard),
       border-color var(--cinder-duration-fast) var(--cinder-ease-standard);
@@ -672,7 +671,7 @@
 
   .thread-row:has(.thread-item[data-active]) {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
-    border-color: var(--cinder-accent-solid);
+    border-inline-start-color: var(--cinder-accent-solid);
   }
 
   .thread-orphaned {
@@ -751,14 +750,7 @@
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
     color: var(--cinder-accent-text);
-    padding: var(--cinder-space-0-5) var(--cinder-space-1-5);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
-    border-radius: var(--cinder-radius-sm);
     width: fit-content;
-  }
-
-  .thread-item[data-document='true'] {
-    border-inline-start: 2px solid var(--cinder-accent-solid);
   }
 
   .thread-row :global(.thread-remove) {
