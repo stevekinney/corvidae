@@ -580,17 +580,17 @@
     const element = composer?.element;
     if (element === undefined) return;
     const role = composerRole ?? 'textbox';
+    // A combobox supports neither `aria-multiline` nor `aria-placeholder`: a host that makes the
+    // editor one (a slash menu) gives both up, and the placeholder is still drawn.
+    const textbox = role !== 'combobox';
     const attributes: Record<string, string | undefined> = {
       id: `${id}-editor`,
       role,
       'aria-label': resolvedComposerLabel,
-      // A combobox's open list is what Enter and the arrows act on, so it is not a multi-line box
-      // while that list shows.
-      'aria-multiline':
-        role === 'combobox' && String(composerAriaExpanded) === 'true' ? undefined : 'true',
+      'aria-multiline': textbox ? 'true' : undefined,
       'aria-disabled': disabled ? 'true' : undefined,
       'aria-describedby': shortcutDescriptionId,
-      'aria-placeholder': resolvedPlaceholder || undefined,
+      'aria-placeholder': textbox ? resolvedPlaceholder || undefined : undefined,
       'aria-expanded':
         composerAriaExpanded === undefined ? undefined : String(composerAriaExpanded),
       'aria-controls': composerAriaControls,

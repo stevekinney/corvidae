@@ -235,6 +235,7 @@ const { values } = parseArgs({
     'markdown-version': { type: 'string' },
     'cinder-version': { type: 'string' },
     'conversationalist-version': { type: 'string' },
+    'editor-version': { type: 'string' },
     outdir: { type: 'string' },
   },
 });
@@ -243,6 +244,8 @@ const version = values.version;
 const markdownVersion = values['markdown-version'];
 const cinderVersion = values['cinder-version'];
 const conversationalistVersion = values['conversationalist-version'];
+// Chat's composer is the Editor's engine, so Chat names the published Editor.
+const editorVersion = values['editor-version'];
 if (
   (name !== 'cinder' && name !== 'editor' && name !== 'chat') ||
   !version ||
@@ -252,10 +255,11 @@ if (
   (name !== 'cinder' && (!cinderVersion || !versionPattern.test(cinderVersion))) ||
   (name === 'chat' &&
     (!conversationalistVersion || !versionPattern.test(conversationalistVersion))) ||
+  (name === 'chat' && (!editorVersion || !versionPattern.test(editorVersion))) ||
   !values.outdir
 ) {
   throw new Error(
-    'Usage: bun scripts/pack-cinder-release.ts --package <cinder|editor|chat> --version <semver> --markdown-version <semver> [--cinder-version <semver>] [--conversationalist-version <semver>] --outdir <directory>',
+    'Usage: bun scripts/pack-cinder-release.ts --package <cinder|editor|chat> --version <semver> --markdown-version <semver> [--cinder-version <semver>] [--conversationalist-version <semver>] [--editor-version <semver>] --outdir <directory>',
   );
 }
 const isCinder = name === 'cinder';
@@ -269,6 +273,7 @@ const publicDependencies = new Map([
   ['@lostgradient/markdown', markdownVersion],
   ['@lostgradient/cinder', cinderVersion],
   ['conversationalist', conversationalistVersion],
+  ['@lostgradient/editor', editorVersion],
 ]);
 const dependencies = new Map<string, string>();
 // Cinder vendors the tokens and foundation workspaces' sources into its own `src`, so it publishes

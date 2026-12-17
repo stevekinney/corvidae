@@ -264,6 +264,26 @@ describe('formatting the selection', () => {
     ).toBe(markdown);
   });
 
+  // A second press at the end of the word just typed ends the format there; it must not take the
+  // word back out of it.
+  test.each([
+    ['Bold', 'b', 'Refund **today** now'],
+    ['Italic', 'i', 'Refund *today* now'],
+  ])(
+    '%s, by its shortcut with no selection, formats only what is typed until pressed again',
+    async (_name, key, markdown) => {
+      const { container, sent } = renderComposer();
+      const editor = await composerEditor(container);
+      await typeInto(editor, 'Refund ');
+      await pressKey(editor, key, commandModifier());
+      await typeInto(editor, 'today');
+      await pressKey(editor, key, commandModifier());
+      await typeInto(editor, ' now');
+      await send(editor);
+      expect(textOf(sent[0])).toBe(markdown);
+    },
+  );
+
   test('List, by its button', async () => {
     expect(
       await formatted(async (_editor, container) => {
@@ -398,15 +418,22 @@ describe('the editor as a textbox', () => {
     expect(editor.hasAttribute('tabindex')).toBe(false);
   });
 
-  test('a combobox host drops aria-multiline only while its list is open', async () => {
+  // axe's aria-allowed-attr: a combobox supports neither, open or closed.
+  test('a combobox host carries no aria-multiline or aria-placeholder, open or closed', async () => {
     const { container, rerender } = renderComposer({
       composerRole: 'combobox',
       composerAriaExpanded: false,
     });
     const editor = await composerEditor(container);
-    expect(editor.getAttribute('aria-multiline')).toBe('true');
-    await rerender({ composerRole: 'combobox', composerAriaExpanded: true });
     expect(editor.getAttribute('role')).toBe('combobox');
     expect(editor.hasAttribute('aria-multiline')).toBe(false);
+    expect(editor.hasAttribute('aria-placeholder')).toBe(false);
+    await rerender({ composerRole: 'combobox', composerAriaExpanded: true });
+    expect(editor.hasAttribute('aria-multiline')).toBe(false);
+    expect(editor.hasAttribute('aria-placeholder')).toBe(false);
+    await rerender({ composerRole: undefined, composerAriaExpanded: undefined });
+    expect(editor.getAttribute('role')).toBe('textbox');
+    expect(editor.getAttribute('aria-multiline')).toBe('true');
+    expect(editor.getAttribute('aria-placeholder')).toBe('Type a message…');
   });
 });

@@ -51,6 +51,9 @@ on:
       conversationalist-version:
         description: Published Conversationalist dependency version for Chat and Operative.
         type: string
+      editor-version:
+        description: Published Editor dependency version for Chat, whose composer is the Editor's engine.
+        type: string
       armorer-version:
         description: Published Armorer dependency version for Conversationalist, Operative, and Agent Fixtures.
         type: string
@@ -112,6 +115,7 @@ jobs:
       MARKDOWN_VERSION: ${{ inputs.markdown-version }}
       CINDER_VERSION: ${{ inputs.cinder-version }}
       CONVERSATIONALIST_VERSION: ${{ inputs.conversationalist-version }}
+      EDITOR_VERSION: ${{ inputs.editor-version }}
       ARMORER_VERSION: ${{ inputs.armorer-version }}
       WEFT_VERSION: ${{ inputs.weft-version }}
       STORAGE_VERSION: ${{ inputs.storage-version }}
@@ -154,6 +158,10 @@ jobs:
           fi
           if [[ "$PACKAGE" == chat && -z "$CONVERSATIONALIST_VERSION" ]]; then
             echo '::error::Set conversationalist-version to the published Conversationalist version.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == chat && -z "$EDITOR_VERSION" ]]; then
+            echo '::error::Set editor-version to the published Editor version.'
             exit 1
           fi
           if [[ "$PACKAGE" == conversationalist && -z "$ARMORER_VERSION" ]]; then
@@ -245,7 +253,7 @@ jobs:
               bun packages/markdown/scripts/pack-release.ts --version "$VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
             cinder|editor|chat)
-              bun scripts/pack-cinder-release.ts --package "$PACKAGE" --version "$VERSION" --markdown-version "$MARKDOWN_VERSION" --cinder-version "$CINDER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --outdir "$output" > "$output/receipt.json"
+              bun scripts/pack-cinder-release.ts --package "$PACKAGE" --version "$VERSION" --markdown-version "$MARKDOWN_VERSION" --cinder-version "$CINDER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --editor-version "$EDITOR_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
             cinder-mcp)
               bun packages/cinder-mcp/scripts/pack-release.ts --version "$VERSION" --cinder-version "$CINDER_VERSION" --outdir "$output" > "$output/receipt.json"

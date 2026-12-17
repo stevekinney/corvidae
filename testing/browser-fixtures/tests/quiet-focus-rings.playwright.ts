@@ -33,6 +33,9 @@ import {
   type RingExpectation,
 } from './quiet-focus-rings-support.ts';
 
+/** Chat's composer: its rich text editor's editable element, once the editor has loaded. */
+const CHAT_COMPOSER = '.chat-input-editor[data-ready] .ProseMirror';
+
 type RingCase = {
   label: string;
   slug: string;
@@ -249,13 +252,13 @@ const FILLED_CASES: readonly RingCase[] = [
     expected: 'gap',
     target: (page) => page.locator('.chat-input-send').first(),
     prepare: async (page) => {
-      await page.locator('.chat-input textarea').first().fill('Hello');
+      await page.locator(CHAT_COMPOSER).first().fill('Hello');
       await expect(page.locator('.chat-input-send').first()).toBeEnabled();
       await expect(page.locator('.chat-input-send').first()).toContainClass(
         'button-variant-primary',
       );
     },
-    walkFrom: (page) => page.locator('.chat-input textarea').first(),
+    walkFrom: (page) => page.locator(CHAT_COMPOSER).first(),
   },
   {
     label: 'primary FloatingAction (pre-existing on-accent ring, unchanged)',

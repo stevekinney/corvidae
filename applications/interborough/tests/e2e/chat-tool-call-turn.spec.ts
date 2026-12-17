@@ -879,5 +879,5 @@ test('reopens interrupted and idle Codex chats on the same thread', async ({ pag
   await restart(chatUrl);
   await expect(replies).toHaveCount(2);
   await expect(closed).toHaveCount(0);
-  await expect(composer).toHaveAttribute('placeholder', 'Message Codex Chat Proof…');
+  await expect(composer).toHaveAttribute('aria-placeholder', 'Message Codex Chat Proof…');
 });

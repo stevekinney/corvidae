@@ -27,6 +27,7 @@ import {
   updateLinkAtCursor,
 } from '@lostgradient/editor';
 import { serializerCtx } from '@milkdown/kit/core';
+import { toggleMark } from '@milkdown/kit/prose/commands';
 import { Fragment, Slice, type Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
 import {
   Plugin,
@@ -146,6 +147,15 @@ type HeldPositions = ReadonlyMap<string, number>;
 type HoldMeta = { hold?: { id: string; position: number }; release?: string; toEnd?: true };
 
 const heldPositionsKey = new PluginKey<HeldPositions>('chat-composer-held-positions');
+
+/**
+ * The schema's mark for each format that, with no selection, applies to what is typed next. Code
+ * is not one: its mark does not extend to the next character typed, so it formats a selection.
+ */
+const STORED_MARK_NAMES: Partial<Record<'bold' | 'italic' | 'code' | 'list', string>> = {
+  bold: 'strong',
+  italic: 'emphasis',
+};
 
 /**
  * Tells the composer about every change of the document as it happens (Milkdown's own listener
@@ -324,7 +334,13 @@ export async function createRichComposer(
       view.someProp('handleKeyDown', (handle) => handle(view, enter));
     },
     toggle(format) {
-      if (format === 'bold') toggleBold(ctx);
+      // With no selection, bold or italic applies to what is typed next until pressed again. The
+      // editor's own bold would take the word at the caret, so a second press unbolded it.
+      const markName = STORED_MARK_NAMES[format];
+      const mark = markName === undefined ? undefined : view.state.schema.marks[markName];
+      if (view.state.selection.empty && mark !== undefined) {
+        toggleMark(mark)(view.state, view.dispatch);
+      } else if (format === 'bold') toggleBold(ctx);
       else if (format === 'italic') toggleItalic(ctx);
       else if (format === 'code') toggleCode(ctx);
       else toggleBulletList(ctx);

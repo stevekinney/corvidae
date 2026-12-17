@@ -478,7 +478,7 @@ The composer is a rich text editor: Markdown typed into it shows formatted, and 
 
 `oncomposerkeydown` runs before Chat's internal Enter-to-send handling for normal composer keydowns. If the callback calls `event.preventDefault()`, Chat skips its internal key handling for that event. Chat does not call the hook during IME composition, so Enter can still confirm the active candidate instead of sending or being consumed by an overlay.
 
-For ARIA combobox patterns, pass the attributes for the composer's editor through the composer-prefixed props. While a combobox's menu is open the editor drops `aria-multiline`:
+For ARIA combobox patterns, pass the attributes for the composer's editor through the composer-prefixed props. A combobox supports neither `aria-multiline` nor `aria-placeholder`, so with `composerRole="combobox"` the editor carries neither; the placeholder is still drawn:
 
 ```svelte
 <Chat
