@@ -14,8 +14,12 @@
 // pieces it uses (the process lease, the process group and the environment) stay at the repository
 // root. Each workspace is found by its package name, never by its directory.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import {
+  PACKAGE_RULES_FILE,
+  ruleClaimRoots,
+} from '../../../packages/component-tooling/scripts/lib/rule-claims.ts';
 import {
   acquireOwnedProcessLease,
   OwnedProcessGroupUnverifiedError,
@@ -111,7 +115,10 @@ function findFamilyDirectories(root: string, cinder: string): string[] {
 }
 
 /** The generated outputs, relative to the Cinder package. The tokens workspace's outputs are `TOKENS_GENERATED_OUTPUTS`. */
-export const CINDER_GENERATED_OUTPUTS = ['.metadata/components.json'];
+export const CINDER_GENERATED_OUTPUTS = ['.metadata/components.json', '.metadata/guidance.json'];
+
+/** The generated outputs of each family workspace: core's `metadata` task alone writes the guidance. */
+const FAMILY_GENERATED_OUTPUTS = ['.metadata/components.json'];
 
 export { TOKENS_GENERATED_OUTPUTS };
 
@@ -153,7 +160,7 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
   const families = findFamilyDirectories(root, cinder);
   const outputs = [
     ...TOKENS_GENERATED_OUTPUTS.map((path) => join(tokens, path)),
-    ...families.flatMap((family) => CINDER_GENERATED_OUTPUTS.map((path) => join(family, path))),
+    ...families.flatMap((family) => FAMILY_GENERATED_OUTPUTS.map((path) => join(family, path))),
     ...CINDER_GENERATED_OUTPUTS.map((path) => join(cinder, path)),
   ];
   // One read per output: a family's own `metadata` task deletes and rewrites its `.metadata/` while
@@ -175,6 +182,18 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
     newestInput(join(tooling, 'scripts'), absolute),
     newestInput(join(tooling, 'src'), absolute),
     ...families.map((family) => newestInput(join(family, 'src'), absolute)),
+    // The guidance `.metadata/guidance.json` carries is read from these too.
+    ...[join(cinder, 'documentation'), join(cinder, 'README.md')]
+      .filter((path) => existsSync(path))
+      .map((path) =>
+        statSync(path).isDirectory() ? newestInput(path, absolute) : statSync(path).mtimeMs,
+      ),
+    // The manifest's package-level rule claims come from `rules.meta.json` at the root of core and of
+    // each workspace it vendors. A workspace with none is normal, so only the ones that exist count.
+    ...ruleClaimRoots(cinder, true)
+      .map((directory) => join(directory, PACKAGE_RULES_FILE))
+      .filter((path) => existsSync(path))
+      .map((path) => statSync(path).mtimeMs),
     ...[
       join(tokens, 'package.json'),
       join(cinder, 'package.json'),

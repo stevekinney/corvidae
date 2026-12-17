@@ -170,7 +170,7 @@ describe('SpectrumChart', () => {
       bins: mockBins,
     });
 
-    expect(container.querySelector('table.cinder-sr-only')).not.toBeNull();
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
   });
 
   test('bin label appears in the frequency data attribute', () => {

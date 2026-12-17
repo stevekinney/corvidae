@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./loupe-rules.index.json": "./src/loupe-rules.index.json",
     "./manifest.meta": "./src/manifest.meta.ts",
     "./schema-types": "./src/schema-types.ts",
     "./scripts/check-component-css.ts": "./scripts/check-component-css.ts",

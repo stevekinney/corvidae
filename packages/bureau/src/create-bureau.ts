@@ -338,6 +338,7 @@ import { createTasks } from './tasks/create-tasks';
 import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
 import { createReviews } from './reviews/create-reviews';
+import { routeEngineReviews } from './reviews/engine-reviews';
 import { createSchedules } from './schedules/create-schedules';
 import { rewriteSavedAgentScheduleReferences } from './saved-agent-schedule-rewrite';
 import {
@@ -5072,9 +5073,13 @@ async function constructBureau<const D extends AgentDefinitions>(
     dispatchGoalEvent: (event) => emitter.dispatch(event),
   });
 
+  // COR-3189: a selected execution engine that holds its own contexts serves `bureau.contexts` for
+  // them, and one that holds its own reviews serves `bureau.reviews` for them (COR-3184); the Weft
+  // driver below is built only when none is selected.
+  const selectedExecution = options.execution?.(bureauId);
   // COR-1577: a `bureau.run()` run's park joins the session reviews in the public list, and
   // resolves through the engine by run id. Every other review resolves exactly as before.
-  const reviews = createReviews({
+  const weftReviews = createReviews({
     listResolved: async (filter) => {
       const held = await resolvedReviewStore.list();
       return held
@@ -5095,6 +5100,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     pendingOf: pendingReviewsOfRun,
     resolve: resolveAnyReview,
   });
+  const reviews = routeEngineReviews(weftReviews, selectedExecution?.reviews);
 
   // COR-1704: the schedule operations stay private implementations that share the durable engine,
   // the emitter, and the transition outbox; `events` reads the `schedule` owner of the history the
@@ -5252,9 +5258,6 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
     }).rename(from, to, expectedHash, target);
   };
-  // COR-3189: a selected execution engine that holds its own contexts serves `bureau.contexts` for
-  // them; the Weft driver below is built only when none is selected.
-  const selectedExecution = options.execution?.(bureauId);
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of
   // the history the Bureau already serves.
@@ -5368,16 +5371,20 @@ async function constructBureau<const D extends AgentDefinitions>(
     notifications: notificationsComposition.notifications,
     internals: {
       reviewPolicy: options.reviewPolicy,
-      reviewedProvenance: (review) =>
-        reviewedProvenanceOf(review, {
-          task: (runId) => tasks.record(runId),
-          session: async (sessionId) => runtime.sessionStore?.load(sessionId),
-          steps: async (runId) => {
-            if (!runtime.durable) throw new Error('No durable checkpoint');
-            return runtime.durable.checkpointStore.loadSteps(runId, { strict: true });
-          },
-          policy: options.reviewPolicy,
-        }),
+      // COR-3184: a review the execution engine holds carries no reviewed provenance of Weft's, so
+      // it reads as an ordinary one, which the review policy alone governs.
+      reviewedProvenance: async (review) =>
+        selectedExecution?.reviews?.owns(review.id) === true
+          ? 'ordinary'
+          : reviewedProvenanceOf(review, {
+              task: (runId) => tasks.record(runId),
+              session: async (sessionId) => runtime.sessionStore?.load(sessionId),
+              steps: async (runId) => {
+                if (!runtime.durable) throw new Error('No durable checkpoint');
+                return runtime.durable.checkpointStore.loadSteps(runId, { strict: true });
+              },
+              policy: options.reviewPolicy,
+            }),
       reviewedRunState: async (runId, expectedSessionId, incarnation) => {
         try {
           const task = await tasks.record(runId);
@@ -5556,6 +5563,13 @@ async function constructBureau<const D extends AgentDefinitions>(
       if (resource.kind === 'goal' && selectedExecution?.goals !== undefined) {
         const goal = await selectedExecution.goals.get(resource.id);
         if (goal !== undefined) return ownerOrLocal(goal.principal);
+      }
+      // COR-3184: a run or review the engine holds has the owner its Run records.
+      if (
+        (resource.kind === 'run' || resource.kind === 'review') &&
+        selectedExecution?.reviews?.owns(resource.id) === true
+      ) {
+        return selectedExecution.reviews.owner(resource.id);
       }
       return ownerOf(resource);
     },

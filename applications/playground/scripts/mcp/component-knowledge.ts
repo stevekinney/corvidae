@@ -1,10 +1,8 @@
 /**
  * What the Cinder MCP server knows about components: the manifests of every package it answers
  * for, parsed once, with the search, lookup and comparison the three tools use. It imports no
- * Node or Bun API, so the Worker bundles it. The ranking follows `@lostgradient/cinder-mcp`'s
- * (`packages/cinder-mcp/src/knowledge/knowledge-search.ts`), which the stdio server keeps until the
- * project's adoption issue removes it; the two are not shared so the published stdio package's
- * surface stays as it is.
+ * Node or Bun API, so the Worker bundles it. The ranking is the one the retired stdio server
+ * used, and this module is now its only copy.
  */
 
 import { z } from 'zod';
@@ -16,6 +14,24 @@ const accessibilitySchema = z.object({
   keyboard: z.array(z.object({ keys: z.string(), action: z.string() })).optional(),
   notes: z.array(z.string()).optional(),
 });
+
+/**
+ * One claim on a Loupe rule, as the manifest states it. `handling` stays a string, so a handling
+ * a later manifest adds does not stop the server. The claim's `test` is the repository's own
+ * evidence and is never served.
+ */
+const ruleClaimSchema = z.object({
+  id: z.string(),
+  handling: z.string(),
+  option: z.string().optional(),
+  note: z.string(),
+  test: z.string().optional(),
+});
+
+/** A CSS variable a page is meant to set on a component, with what it does. */
+const settableVariableSchema = z.object({ name: z.string(), description: z.string() });
+
+const packageRuleClaimSchema = ruleClaimSchema.extend({ subject: z.string() });
 
 const manifestComponentSchema = z.object({
   id: z.string().min(1),
@@ -32,10 +48,13 @@ const manifestComponentSchema = z.object({
   hasExamples: z.boolean(),
   hasConstraints: z.boolean(),
   a11y: accessibilitySchema.optional(),
+  rules: z.array(ruleClaimSchema).optional(),
+  settableVariables: z.array(settableVariableSchema).optional(),
 });
 
 const manifestSchema = z.object({
   overlapFamilies: z.record(z.string(), z.array(z.string())),
+  rules: z.array(packageRuleClaimSchema).optional(),
   components: z.array(manifestComponentSchema),
 });
 
@@ -47,6 +66,22 @@ export type KnowledgeSource = {
 
 type AvoidWhen = z.infer<typeof avoidWhenSchema>;
 type Accessibility = z.infer<typeof accessibilitySchema>;
+export type RuleClaim = z.infer<typeof ruleClaimSchema>;
+type SettableVariable = z.infer<typeof settableVariableSchema>;
+
+/** A claim on a rule and whose it is: a component's, or a package's own (a formatter, a token). */
+export type RuleClaimOwner =
+  | {
+      readonly kind: 'component';
+      readonly component: KnowledgeComponent;
+      readonly claim: RuleClaim;
+    }
+  | {
+      readonly kind: 'package';
+      readonly package: string;
+      readonly subject: string;
+      readonly claim: RuleClaim;
+    };
 
 /** A component as the tools describe it. Every one names the package it belongs to. */
 export type KnowledgeComponent = {
@@ -66,6 +101,10 @@ export type KnowledgeComponent = {
   hasExamples: boolean;
   hasConstraints: boolean;
   accessibility?: Accessibility | undefined;
+  /** The Loupe rules the component claims to satisfy. */
+  rules?: RuleClaim[] | undefined;
+  /** The CSS variables a page is meant to set on the component. */
+  settableVariables?: SettableVariable[] | undefined;
 };
 
 export type SearchHit = KnowledgeComponent & {
@@ -187,12 +226,17 @@ export class ComponentKnowledge {
   readonly components: readonly KnowledgeComponent[];
   readonly #entries: readonly Indexed[];
   readonly #byId: ReadonlyMap<string, Indexed>;
+  readonly #packageClaims: readonly Extract<RuleClaimOwner, { kind: 'package' }>[];
 
   constructor(sources: readonly KnowledgeSource[]) {
     const entries: Indexed[] = [];
     const byId = new Map<string, Indexed>();
+    const packageClaims: Extract<RuleClaimOwner, { kind: 'package' }>[] = [];
     for (const source of sources) {
       const manifest = manifestSchema.parse(source.manifest);
+      for (const { subject, ...claim } of manifest.rules ?? []) {
+        packageClaims.push({ kind: 'package', package: source.name, subject, claim });
+      }
       const families = new Map(Object.entries(manifest.overlapFamilies));
       for (const item of manifest.components) {
         if (byId.has(item.id)) {
@@ -217,7 +261,23 @@ export class ComponentKnowledge {
     this.packages = sources.map(({ name }) => name);
     this.#entries = entries;
     this.#byId = byId;
+    this.#packageClaims = packageClaims;
     this.components = entries.map((entry) => entry.component);
+  }
+
+  /**
+   * Every claim on a Loupe rule, the components' first and then the packages' own, each in the
+   * order the manifests list them. A rule nothing claims has none.
+   */
+  claimsOn(ruleId: string): RuleClaimOwner[] {
+    return [
+      ...this.components.flatMap((component) =>
+        (component.rules ?? [])
+          .filter((claim) => claim.id === ruleId)
+          .map((claim): RuleClaimOwner => ({ kind: 'component', component, claim })),
+      ),
+      ...this.#packageClaims.filter((owner) => owner.claim.id === ruleId),
+    ];
   }
 
   /** The components that best match `query`, best first. A query with no token matches nothing. */

@@ -1,7 +1,8 @@
 /**
- * The three tools of the Cinder MCP server, defined as catalog operations so the MCP mount serves
- * them: `search_components`, `get_component` and `compare_components`. Their names, input schemas
- * and output schemas are a public wire contract.
+ * The tools of the Cinder MCP server, defined as catalog operations so the MCP mount serves
+ * them: `search_components`, `get_component` and `compare_components` for components,
+ * `get_guidance` for how to compose an interface, and `find_tokens` for which token to use. Their
+ * names, input schemas and output schemas are a public wire contract.
  *
  * An output schema names the fields a result carries and closes none of its objects, so a later
  * change can add a field without breaking a client that validates against today's schema. Each
@@ -16,9 +17,13 @@ import {
   hasSearchableWord,
   type ComponentKnowledge,
   type KnowledgeComponent,
+  type RuleClaim,
 } from './component-knowledge.ts';
-import { PACKAGE_NAMES } from './component-packages.ts';
+import { CINDER_PACKAGE_NAME, PACKAGE_NAMES } from './component-packages.ts';
+import type { GuidanceSummary, GuidanceTopic } from './guidance-asset.ts';
 import { constraintsSchema, exampleSchema, type KnowledgeAsset } from './knowledge-asset.ts';
+import { LOUPE_VERSION, loupeRule } from './rule-index.ts';
+import { hasTokenWord, type TokenKnowledge } from './token-knowledge.ts';
 
 /** What the operations read: the parsed manifests, and one component's detail on demand. */
 export type KnowledgeHost = {
@@ -27,6 +32,15 @@ export type KnowledgeHost = {
     component: KnowledgeComponent,
     signal: AbortSignal | undefined,
   ) => Promise<KnowledgeAsset>;
+  /** The guidance topics, each with its summary. */
+  readonly guidanceIndex: (signal: AbortSignal | undefined) => Promise<readonly GuidanceSummary[]>;
+  /** One topic the index named. */
+  readonly guidanceTopic: (
+    topic: string,
+    signal: AbortSignal | undefined,
+  ) => Promise<GuidanceTopic>;
+  /** Every token, with its values in the light and dark themes. */
+  readonly tokens: (signal: AbortSignal | undefined) => Promise<TokenKnowledge>;
   /** Each package's latest npm version when the knowledge was written, or `null`. */
   readonly publishedVersions: (
     signal: AbortSignal | undefined,
@@ -187,9 +201,49 @@ const getInput = z.object({
   ),
 });
 
+/** What a claim says on the wire: the rule, how Cinder answers it, and the note. Never its test. */
+const ruleClaimOutputSchema = z.looseObject({
+  id: z.string().describe('The Loupe rule, such as UI-279.'),
+  handling: z
+    .string()
+    .describe(
+      'How Cinder answers the rule: "default" (with no input), "option" (through the named option) or "caller" (the page must). A new value may follow.',
+    ),
+  option: z.string().optional().describe('The prop or part that satisfies the rule, for "option".'),
+  note: z.string().describe('What Cinder does, or what the page must do.'),
+});
+
+function describeClaim(claim: RuleClaim): z.infer<typeof ruleClaimOutputSchema> {
+  return {
+    id: claim.id,
+    handling: claim.handling,
+    ...(claim.option === undefined ? {} : { option: claim.option }),
+    note: claim.note,
+  };
+}
+
 const getOutput = componentSchema.extend({
+  rules: z
+    .array(ruleClaimOutputSchema)
+    .describe(
+      'The Loupe rules this component claims to satisfy, and how. Empty when it makes no claim, which says nothing either way.',
+    ),
   props: z.record(z.string(), z.unknown()).describe("The component's props as a JSON Schema."),
   variables: z.array(z.string()).describe('The CSS custom properties that restyle the component.'),
+  settableVariables: z
+    .array(
+      z.looseObject({
+        name: z
+          .string()
+          .describe('The CSS custom property, such as --cinder-data-list-inline-inset.'),
+        description: z
+          .string()
+          .describe('What the component does with it, and what setting it changes.'),
+      }),
+    )
+    .describe(
+      'The CSS custom properties a page is meant to set on the component, each with what it does. Empty when the component lists none, which says nothing either way: `variables` still lists what its stylesheet declares.',
+    ),
   examples: z
     .array(exampleSchema)
     .optional()
@@ -237,8 +291,13 @@ const getComponent = defineOperation<typeof getInput, typeof getOutput, Knowledg
     ]);
     return {
       ...describeComponent(component, versions),
+      rules: (component.rules ?? []).map(describeClaim),
       props: asset.props,
       variables: asset.variables,
+      settableVariables: (component.settableVariables ?? []).map(({ name, description }) => ({
+        name,
+        description,
+      })),
       ...(asset.examples === undefined ? {} : { examples: asset.examples }),
       ...(asset.constraints === undefined ? {} : { constraints: asset.constraints }),
     };
@@ -332,12 +391,339 @@ const compareComponents = defineOperation<typeof compareInput, typeof compareOut
   },
 );
 
+/** The most tokens one search returns. */
+export const MAXIMUM_TOKEN_LIMIT = 50;
+
+/** The package a guidance or token answer describes, with its published version. */
+function describeCinderPackage(versions: ReadonlyMap<string, string | null>) {
+  return {
+    package: CINDER_PACKAGE_NAME,
+    publishedVersion: versions.get(CINDER_PACKAGE_NAME) ?? null,
+  };
+}
+
+const packageVersionFields = {
+  package: z.string().describe('The npm package the answer describes, which ships it.'),
+  publishedVersion: z
+    .string()
+    .nullable()
+    .describe(
+      "The package's latest version on npm when this server was built, or null when it is unpublished or the registry could not be reached. The answers describe the main branch, which may be newer.",
+    ),
+};
+
+const componentReferenceSchema = z.looseObject({
+  id: z.string().describe('The component identifier, which get_component takes.'),
+  name: z.string(),
+  exportName: z.string().describe('The name the module exports the component under.'),
+  package: z.string().describe('The npm package the component belongs to.'),
+  importSpecifier: z.string().describe('The module specifier to import the component from.'),
+});
+
+function referenceComponents(
+  ids: readonly string[],
+  host: KnowledgeHost,
+): z.infer<typeof componentReferenceSchema>[] {
+  return ids.flatMap((id) => {
+    const resolution = host.knowledge.resolve(id);
+    if (resolution.kind !== 'found') return [];
+    const { component } = resolution;
+    return [
+      {
+        id: component.id,
+        name: component.name,
+        exportName: component.exportName,
+        package: component.package,
+        importSpecifier: component.importSpecifier,
+      },
+    ];
+  });
+}
+
+const guidanceInput = z.object({
+  topic: text
+    .optional()
+    .describe('A topic from the list this tool returns when it is called with no topic.'),
+});
+
+const guidanceOutput = z.looseObject({
+  ...packageVersionFields,
+  topics: z
+    .array(z.looseObject({ topic: z.string(), summary: z.string() }))
+    .optional()
+    .describe('Every topic with a one-line summary. Present when no topic was asked for.'),
+  topic: z.string().optional().describe('The topic asked for.'),
+  summary: z.string().optional().describe('One line saying what the topic covers.'),
+  sections: z
+    .array(z.string())
+    .optional()
+    .describe("The headings of the authored sections the text is taken from, in the text's order."),
+  text: z
+    .string()
+    .optional()
+    .describe("Cinder's own authored guidance for the topic, as Markdown an agent can act on."),
+  components: z
+    .array(componentReferenceSchema)
+    .optional()
+    .describe('The Cinder components the text names, by identifier.'),
+  archetypes: z
+    .array(
+      z.looseObject({
+        name: z.string(),
+        purpose: z.string().describe('What the page is for.'),
+        components: z.array(componentReferenceSchema).describe('The components the page composes.'),
+        focalElement: z
+          .string()
+          .optional()
+          .describe('What the page leads with, where the authored guidance says.'),
+      }),
+    )
+    .optional()
+    .describe('For the page-archetypes topic: each archetype and the components it composes.'),
+});
+
+function listed(values: readonly string[]): string {
+  return values.map((value) => `"${value}"`).join(', ');
+}
+
+const getGuidance = defineOperation<typeof guidanceInput, typeof guidanceOutput, KnowledgeHost>({
+  ...common,
+  name: 'cinder.guidance.get',
+  summary: 'Get Cinder composition guidance',
+  description:
+    "Read Cinder's own authored guidance on how to compose an interface: composition, content, forms, overlays, states, theming, imports and page archetypes. Call it with no topic to list the topics, then with one topic for its text and the components the text names.",
+  inputSchema: guidanceInput,
+  outputSchema: guidanceOutput,
+  producibleFaults: ['NotFound'],
+  invoke: async ({ input, host, signal }) => {
+    const [index, versions] = await Promise.all([
+      host.guidanceIndex(signal),
+      host.publishedVersions(signal),
+    ]);
+    const described = describeCinderPackage(versions);
+    if (input.topic === undefined) return { ...described, topics: [...index] };
+    const requested = input.topic.trim().toLowerCase();
+    const known = index.find((entry) => entry.topic === requested);
+    if (known === undefined) {
+      const valid = index.map((entry) => entry.topic);
+      throw {
+        code: 'NotFound',
+        message: `Unknown guidance topic "${input.topic}". The topics are ${listed(valid)}.`,
+        data: {
+          resource: 'guidance topic',
+          identifier: input.topic,
+          identifiers: [input.topic],
+          validTopics: valid,
+        },
+        remediation: oneLine(`Call get_guidance with one of ${listed(valid)}, or with no topic.`),
+      };
+    }
+    const topic = await host.guidanceTopic(known.topic, signal);
+    return {
+      ...described,
+      topic: topic.topic,
+      summary: topic.summary,
+      sections: topic.sections,
+      text: topic.text,
+      components: referenceComponents(topic.components, host),
+      ...(topic.archetypes === undefined
+        ? {}
+        : {
+            archetypes: topic.archetypes.map((archetype) => ({
+              name: archetype.name,
+              purpose: archetype.purpose,
+              components: referenceComponents(archetype.components, host),
+              ...(archetype.focalElement === undefined
+                ? {}
+                : { focalElement: archetype.focalElement }),
+            })),
+          }),
+    };
+  },
+});
+
+const tokensInput = z.object({
+  query: text.describe(
+    'Words that describe the token, such as "muted text" or "focus ring", or a custom property name such as "--cinder-accent-text".',
+  ),
+  namespace: text
+    .optional()
+    .describe(
+      'Only tokens in this namespace: the first part of the token path, such as "surface" or "space".',
+    ),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAXIMUM_TOKEN_LIMIT)
+    .optional()
+    .describe('The most tokens to return. Defaults to 10.'),
+});
+
+const tokensOutput = z.looseObject({
+  ...packageVersionFields,
+  tokens: z
+    .array(
+      z.looseObject({
+        name: z.string().describe('The CSS custom property, such as --cinder-accent-text.'),
+        namespace: z.string().describe('The first part of the token path.'),
+        category: z.string().nullable(),
+        component: z.string().nullable().describe('The component that owns a component token.'),
+        description: z.string(),
+        light: z.string().nullable().describe('The value in the light theme.'),
+        dark: z.string().nullable().describe('The value in the dark theme.'),
+      }),
+    )
+    .describe('The best match first.'),
+  total: z.number().int().describe('How many tokens matched, before the limit cut the list.'),
+});
+
+const findTokens = defineOperation<typeof tokensInput, typeof tokensOutput, KnowledgeHost>({
+  ...common,
+  name: 'cinder.tokens.find',
+  summary: 'Find Cinder design tokens',
+  description:
+    'Find the design token for a job, such as the muted text color or the focus ring: each result gives its CSS variable, its light and dark values and what it is for. A query with no match is an empty list.',
+  inputSchema: tokensInput,
+  outputSchema: tokensOutput,
+  producibleFaults: ['NotFound', 'Unprocessable'],
+  invoke: async ({ input, host, signal }) => {
+    if (!hasTokenWord(input.query)) {
+      throw {
+        code: 'Unprocessable',
+        message: 'The query holds no word to search for.',
+        data: { reason: 'query has no letter or digit' },
+        remediation: 'Search with words such as "muted text", or a token name such as "space-4".',
+      };
+    }
+    const [tokens, versions] = await Promise.all([
+      host.tokens(signal),
+      host.publishedVersions(signal),
+    ]);
+    if (input.namespace !== undefined && !tokens.hasNamespace(input.namespace)) {
+      throw {
+        code: 'NotFound',
+        message: `Unknown token namespace "${input.namespace}". The namespaces are ${listed(tokens.namespaces)}.`,
+        data: {
+          resource: 'token namespace',
+          identifier: input.namespace,
+          identifiers: [input.namespace],
+          validNamespaces: tokens.namespaces,
+        },
+        remediation: 'Call find_tokens again with a namespace from data.validNamespaces.',
+      };
+    }
+    const found = tokens.search(input.query, { namespace: input.namespace, limit: input.limit });
+    return {
+      ...describeCinderPackage(versions),
+      tokens: found.tokens.map((token) => ({ ...token })),
+      total: found.total,
+    };
+  },
+});
+
+const ruleInput = z.object({
+  id: text.describe('A Loupe rule ID, such as "UI-279", from a Loupe finding.'),
+});
+
+const ruleOutput = z.looseObject({
+  id: z.string().describe('The rule, upper-cased.'),
+  title: z.string().describe("The rule's title in the Loupe release this server checks against."),
+  loupeVersion: z.string().describe('The Loupe release whose rule index IDs are checked against.'),
+  claimed: z.boolean().describe('Whether any component or package of Cinder claims the rule.'),
+  claims: z
+    .array(
+      z.looseObject({
+        kind: z.string().describe('"component" or "package".'),
+        component: componentReferenceSchema
+          .optional()
+          .describe('For a component claim: the component that makes it.'),
+        subject: z
+          .string()
+          .optional()
+          .describe('For a package claim: the export or token the claim is about.'),
+        package: z.string().describe('The npm package the claim is made in.'),
+        publishedVersion: packageVersionFields.publishedVersion,
+        handling: z
+          .string()
+          .describe(
+            '"default" (with no input), "option" (through the named option) or "caller" (the page must). A new value may follow.',
+          ),
+        option: z.string().optional().describe('For "option": the prop or part.'),
+        note: z.string().describe('What Cinder does, or what the page must do.'),
+      }),
+    )
+    .describe('Every claim on the rule. Empty when nothing claims it.'),
+  message: z
+    .string()
+    .optional()
+    .describe('When nothing claims the rule: that Cinder makes no claim, which says nothing more.'),
+});
+
+const getRuleGuidance = defineOperation<typeof ruleInput, typeof ruleOutput, KnowledgeHost>({
+  ...common,
+  name: 'cinder.rules.get',
+  summary: 'Get how Cinder answers a Loupe rule',
+  description:
+    'Ask whether Cinder already handles a Loupe rule (UI-NNN): every component or package that claims it, with how it does (by default, through a named option, or by leaving it to the page) and a note. A rule no one claims is a successful result saying Cinder makes no claim.',
+  inputSchema: ruleInput,
+  outputSchema: ruleOutput,
+  producibleFaults: ['NotFound'],
+  invoke: async ({ input, host, signal }) => {
+    const id = input.id.trim().toUpperCase();
+    const rule = loupeRule(id);
+    if (rule === undefined) {
+      throw {
+        code: 'NotFound',
+        message: `"${input.id}" is not a rule in the Loupe ${LOUPE_VERSION} index.`,
+        data: { resource: 'rule', identifier: input.id, identifiers: [input.id] },
+        remediation: 'Use a rule ID from a Loupe finding, such as "UI-279".',
+      };
+    }
+    const versions = await host.publishedVersions(signal);
+    const claims = host.knowledge.claimsOn(id).map((owner) => {
+      const packageName = owner.kind === 'component' ? owner.component.package : owner.package;
+      return {
+        kind: owner.kind,
+        ...(owner.kind === 'component'
+          ? { component: referenceComponents([owner.component.id], host)[0]! }
+          : { subject: owner.subject }),
+        package: packageName,
+        publishedVersion: versions.get(packageName) ?? null,
+        ...describeClaim(owner.claim),
+      };
+    });
+    return {
+      id: rule.id,
+      title: rule.title,
+      loupeVersion: LOUPE_VERSION,
+      claimed: claims.length > 0,
+      claims,
+      ...(claims.length > 0
+        ? {}
+        : {
+            message: `Cinder makes no claim on ${rule.id}. That says nothing either way: check the component and the page.`,
+          }),
+    };
+  },
+});
+
 /** The operations, in the order the tools list. */
-export const knowledgeOperations = [searchComponents, getComponent, compareComponents] as const;
+export const knowledgeOperations = [
+  searchComponents,
+  getComponent,
+  compareComponents,
+  getGuidance,
+  findTokens,
+  getRuleGuidance,
+] as const;
 
 /** The public name each operation's tool answers to. */
 export const TOOL_NAMES: Readonly<Record<string, string>> = {
   [searchComponents.name]: 'search_components',
   [getComponent.name]: 'get_component',
   [compareComponents.name]: 'compare_components',
+  [getGuidance.name]: 'get_guidance',
+  [findTokens.name]: 'find_tokens',
+  [getRuleGuidance.name]: 'get_rule_guidance',
 };

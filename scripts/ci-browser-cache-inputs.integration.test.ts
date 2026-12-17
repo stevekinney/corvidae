@@ -2,12 +2,21 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 
+import {
+  PACKAGE_RULES_FILE,
+  ruleClaimRoots,
+} from '../packages/component-tooling/scripts/lib/rule-claims.ts';
 import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { analyzeSource, isCodeFile, resolveSpecifier } from './affected-tests-graph.ts';
 import { discoverWorkspaces } from './affected-tests.ts';
 
 const root = resolve(import.meta.dir, '..');
 const ENSURE_CINDER_GENERATED = 'components/core/scripts/ensure-cinder-generated.ts';
+// The rule files the helper counts: core's and each vendored workspace's, from the roots the
+// manifest reads its package-level claims from rather than a second list.
+const CINDER_RULE_FILES = ruleClaimRoots('components/core', true).map(
+  (directory) => `$TURBO_ROOT$/${directory}/${PACKAGE_RULES_FILE}`,
+);
 const listing = await runWithHangGuard([
   'git',
   '-C',
@@ -152,12 +161,20 @@ describe.each([
           // Cinder family workspace's `src`, reads the tokens workspace's and the families'
           // manifests, and reads the root `workspaces` and the workspace manifests they list only
           // to find the ones named `@lostgradient/cinder`, `@lostgradient/tokens` and the
-          // families Cinder depends on.
-          fingerprint: 'c41249ccce6038a5a2b2b911a7124c25035d8077b4c3313fba5c52f56d31f089',
+          // families Cinder depends on. It also counts `.metadata/guidance.json` among Cinder's
+          // outputs, and reads Cinder's `documentation` directory and `README.md` as inputs of it.
+          // The guidance's other sources (the brand book, the recipe and the page archetypes) sit
+          // under `scripts`. It also reads `rules.meta.json` at the root of core and of each
+          // workspace core vendors (`ruleClaimRoots(cinder, true)`: foundation and tokens),
+          // because the manifest takes its package-level rule claims from them.
+          fingerprint: '0c3ec7614f8228e15e7ecac18abb09d41f59b9bb65ada1a53a69469b8b81e0d3',
           inputs: [
             '$TURBO_ROOT$/components/*/src/**',
             '$TURBO_ROOT$/components/*/package.json',
             '$TURBO_ROOT$/components/{core,tokens}/scripts/**',
+            '$TURBO_ROOT$/components/core/documentation/**',
+            '$TURBO_ROOT$/components/core/README.md',
+            ...CINDER_RULE_FILES,
             '$TURBO_ROOT$/package.json',
             '$TURBO_ROOT$/bun.lock',
           ],

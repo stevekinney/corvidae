@@ -103,6 +103,75 @@
     "composeOnly": {
       "const": true,
       "description": "A compound part with no standalone use: only ever rendered inside its root, so the playground lists it under the root."
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "handling", "note"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^UI-[0-9]{3}$",
+            "description": "A Loupe rule, such as UI-279."
+          },
+          "handling": {
+            "enum": ["default", "option", "caller"],
+            "description": "default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must."
+          },
+          "option": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The prop or part that satisfies the rule. Required for option, and only then."
+          },
+          "note": { "type": "string", "minLength": 1, "maxLength": 280 },
+          "test": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_@.+/-]+$",
+            "description": "The repository path of a test that shows the claim, in any workspace. Required for default and option."
+          }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "handling": { "const": "option" } }, "required": ["handling"] },
+            "then": { "properties": { "option": {} }, "required": ["option"] },
+            "else": { "not": { "properties": { "option": {} }, "required": ["option"] } }
+          },
+          {
+            "if": {
+              "properties": { "handling": { "enum": ["default", "option"] } },
+              "required": ["handling"]
+            },
+            "then": { "properties": { "test": {} }, "required": ["test"] }
+          }
+        ]
+      },
+      "description": "Which Loupe rules the component satisfies, and how: by default, through a named option, or by leaving it to the page."
+    },
+    "settableVariables": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "description"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^--cinder-[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "The custom property, such as --cinder-data-list-inline-inset."
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 280,
+            "description": "What the component does with it, and what setting it changes."
+          }
+        }
+      },
+      "description": "The CSS variables a page is meant to set on the component, each with what it does. List only a variable the component stylesheet reads; never internal or script-set state."
     }
   }
 }

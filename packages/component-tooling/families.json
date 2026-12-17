@@ -925,6 +925,7 @@
         "src/test/fixtures/table-row-invalid-selection-fixture.svelte",
         "src/test/fixtures/toolbar-composition-fixture.svelte",
         "src/test/fixtures/virtualizer-live-fixture.svelte",
+        "src/token-registry.ts",
         "src/token-root-exports.test.ts",
         "src/token-runtime.ts",
         "src/utilities/json-schema-csp.test.ts",

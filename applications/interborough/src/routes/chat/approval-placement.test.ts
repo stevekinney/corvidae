@@ -5,7 +5,11 @@
  * reaches y=167). The placement follows the header's height until the person's first scrolling
  * input; the placement's own scrolling never ends it.
  */
-import { approvalPlacementShift } from '@lostgradient/chat';
+import {
+  approvalPlacementShift,
+  holdApprovalPlacement,
+  releaseApprovalPlacement,
+} from '@lostgradient/chat';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { createApprovalPlacement } from './approval-placement.ts';
@@ -212,5 +216,39 @@ describe('createApprovalPlacement, holding the transcript', () => {
     placeAgain?.();
     expect(placements).toBe(1);
     transcript.remove();
+  });
+
+  test('shares one release with Chat: taken from either, it is placed again by neither (COR-3110)', () => {
+    const { transcript, card } = layout();
+    card.className = 'cinder-approval-card';
+    card.dataset['cinderState'] = 'pending';
+    card.setAttribute('data-cinder-tool-approval-call-id', 'call-refund');
+    let placements = 0;
+    const placement = createApprovalPlacement(() => (placements += 1), holdApprovalPlacement);
+    placement.placed(transcript);
+    // Chat hears the person (a touch that never moved, which only Chat listened for before, or a
+    // scroll neither placement made once the arrival had settled) and lets go of the transcript.
+    releaseApprovalPlacement(transcript);
+    placement.headerChanged();
+    expect(placements).toBe(0);
+    // The arrival places the same approval again later (its row was drawn again): it holds nothing.
+    placement.placed(transcript);
+    placement.headerChanged();
+    expect(placements).toBe(0);
+
+    // And the other way: the person's touch reaches this placement, and Chat's hold is let go too.
+    const other = layout();
+    other.card.className = 'cinder-approval-card';
+    other.card.dataset['cinderState'] = 'pending';
+    let chatReleased = false;
+    holdApprovalPlacement(
+      other.transcript,
+      () => {},
+      () => (chatReleased = true),
+    );
+    const second = createApprovalPlacement(() => {}, holdApprovalPlacement);
+    second.placed(other.transcript);
+    other.transcript.dispatchEvent(new window.Event('touchstart'));
+    expect(chatReleased).toBe(true);
   });
 });

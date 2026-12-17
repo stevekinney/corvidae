@@ -183,15 +183,16 @@ describe('selection', () => {
     expect(workbench.selectedTokenPath).toBe(second.path);
     expect(byTestId('selected-token-name')?.textContent).toBe(second.name);
 
-    const scene = target.querySelector<HTMLSelectElement>('#theme-builder-preview-scene')!;
-    const category = target.querySelector<HTMLSelectElement>('#theme-builder-preview-category')!;
     const revisionBefore = workbench.revision;
-    category.value = 'Forms';
-    category.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(workbench.sceneId).toBe('everything');
+    target.querySelector<HTMLButtonElement>('#theme-builder-preview-show')!.click();
     flushSync();
-    expect(workbench.sceneId).toBe('forms/input-basic');
-    scene.value = 'forms/select-with-error';
-    scene.dispatchEvent(new Event('change', { bubbles: true }));
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (candidate) => candidate.textContent?.trim() === 'Select with an error',
+    );
+    expect(option).toBeDefined();
+    // Combobox chooses on mousedown, before the search field's blur closes the list.
+    option!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     flushSync();
     expect(workbench.sceneId).toBe('forms/select-with-error');
     expect(workbench.revision).toBeGreaterThan(revisionBefore);

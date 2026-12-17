@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3202",
+  "branch": "cor-3202",
+  "checkedAt": "b27c64004495710baefa48e099399510337dd2b7",
+  "briefVersion": "b40fc6ac1d26",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Coordinator-owned and not verified here: .mcp.json is written at the repository root (remote http server https://cinder.website/mcp); the coordinator lists the tools in a session after merge. An enabledMcpjsonServers entry in .claude/settings.json was denied by auto mode, so a session may ask to approve the project server."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "scripts/chef/brief.ts adds components/editor|terminal/src to uiPath and a Cinder MCP section to the UI rules; scripts/chef/brief.test.ts has one test per case (UI, editor, terminal, non-UI, batch with UI, batch without). Shown failing with the section removed. 83 pass."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Coordinator-owned, not run by the worker: the smoke test runs after merge."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/cinder-mcp removed; git grep -n cinder-mcp with the AC4 exclusions prints nothing."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Workflow, consumer check, verifier and workspace contract test no longer name cinder-mcp; workspace-contract.integration.test.ts 56 pass; bunx turbo run test:self:slow 857 pass."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Nothing outside the removed workspace imported it; the playground keeps its own knowledge code (component-knowledge.ts). bun run --filter=@lostgradient/playground test:slow exit 0."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Root README names https://cinder.website/mcp and no longer links the stdio README; workspace-layout.md release order updated; prettier ran in focused-checks."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "bun install --frozen-lockfile and bun run preflight pass; the unused root catalog entry @modelcontextprotocol/sdk was removed (knip)."
+    }
+  ]
+}

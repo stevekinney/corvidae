@@ -84,7 +84,6 @@ const interboroughSourceConfigurations = [
 const libraries = [
   'backchannel',
   'backchannel-mcp',
-  'cinder-mcp',
   'bureau',
   'interborough-plugin',
   'operative',
@@ -142,7 +141,6 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/weft',
   '@lostgradient/velveteen',
   '@lostgradient/cinder',
-  '@lostgradient/cinder-mcp',
   '@lostgradient/tokens',
   '@lostgradient/foundation',
   '@lostgradient/examples',

@@ -2296,6 +2296,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const server = serve({
       host: bunServerHost,
       engine,
+      // The engine runs on the runtime's clock, so the event frames and the fleet feed's
+      // `emittedAtMs` read it too: a sample world's Workflow activity then shows its story's times,
+      // not the real time of the boot (COR-3308).
+      clock: clock.now,
       hostname: LOOPBACK,
       port: 0,
       auth: createLocalAuthentication(key),

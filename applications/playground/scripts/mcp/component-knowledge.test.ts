@@ -8,6 +8,12 @@ import { rejectionOf } from '@lostgradient/testing';
 import { ComponentKnowledge } from './component-knowledge.ts';
 import { COMPONENT_SOURCES, componentKnowledge } from './component-packages.ts';
 import {
+  GUIDANCE_INDEX_PATH,
+  guidanceIndexSchema,
+  guidanceTopicPath,
+  TOKENS_PATH,
+} from './guidance-asset.ts';
+import {
   KNOWLEDGE_PACKAGES_PATH,
   knowledgeAssetPath,
   knowledgeAssetSchema,
@@ -152,7 +158,15 @@ describe('the knowledge assets the build writes', () => {
           ).toBe(true);
         }
       }
-      expect(written.size).toBe(knowledge.components.length + 1);
+      // The components' details, the package list, the guidance index with one file per topic it
+      // names, and the tokens.
+      const index = guidanceIndexSchema.parse(
+        JSON.parse(await readFile(join(directory, GUIDANCE_INDEX_PATH), 'utf8')),
+      );
+      expect(written.has(TOKENS_PATH)).toBe(true);
+      for (const { topic } of index.topics)
+        expect(written.has(guidanceTopicPath(topic))).toBe(true);
+      expect(written.size).toBe(knowledge.components.length + 1 + 1 + index.topics.length + 1);
     });
   });
 

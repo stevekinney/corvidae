@@ -144,18 +144,38 @@ export function keepPinnedThroughResize(
     return side !== null && Math.abs(transcript.scrollTop - side) <= REST_TOLERANCE;
   };
 
+  // The transcript's box and the extent of its rows: what the browser scrolls it by as they change.
+  const layoutNow = (): string =>
+    `${transcript.scrollHeight}:${transcript.clientHeight}:${transcript.clientWidth}`;
+
   // Where the transcript was last left, and whether it rests there (nobody took it away). One that
   // is first seen at its start has not been taken.
   let restingTop = transcript.scrollTop;
   let following = restingTop <= REST_TOLERANCE || atRest();
+  // The layout the transcript was last left in, by a rest or a scroll that was heard; none while it
+  // is not laid out, which says nothing about a layout to change from.
+  let leftIn = transcript.clientHeight > 0 ? layoutNow() : undefined;
 
   // A scroll says whose the transcript is, from where it is now. One that leaves it where it was
   // left says nothing new, whatever the layout has become since: a rest's own scroll is heard a
   // frame late, often after the layout has changed again.
+  //
+  // Nor does one toward the end heard under a layout other than the one the transcript was left
+  // in, with no input from the person in the transcript since (`touched`): the browser scrolls a transcript itself as its box or
+  // its rows change (holding a row in place as the rows above it grow), and that scroll can be
+  // heard before the observers say the layout changed. Read as the person's, it ended the rest,
+  // and the rest the observers asked for next did nothing: a reply's time and Branch row that came
+  // with a smaller composer were left under it, too near the end for Jump to latest (COR-3110). A
+  // scroll toward the end is never anyone taking the transcript away from it; one toward the start
+  // (a lift of a waiting item, a scroll to the top or to an earlier message) still is. It only
+  // keeps a rest, and the rest the observers ask for next puts the transcript where it rests.
   const heard = (): void => {
     const top = transcript.scrollTop;
+    const layout = layoutNow();
+    const browsers = !touched && leftIn !== undefined && layout !== leftIn && top > restingTop;
+    leftIn = layout;
     if (fitsWhole()) following = true;
-    else if (Math.abs(top - restingTop) > REST_TOLERANCE) {
+    else if (Math.abs(top - restingTop) > REST_TOLERANCE && !(browsers && following)) {
       following = atRest();
       // A person who took the transcript to its true end has it there: a scroll that lands at the
       // end, after their input and before the page rested it again, is theirs, and one that leaves
@@ -170,9 +190,14 @@ export function keepPinnedThroughResize(
   // a control in the transcript (a button, a link) is not scrolling it, and neither is a key that
   // does not scroll.
   let input = false;
+  // Any input from the person in the transcript since the page last rested it, a press on a
+  // control or any key too: what follows it (a panel that docks, a row that opens, the scroll the
+  // browser makes as they lay out) is theirs, and a scroll heard then is never the browser's alone.
+  let touched = false;
   // Whether a person took the transcript to its true end, and it has not left it since.
   let toEnd = false;
   const personInput = (event: Event): void => {
+    touched = true;
     if (event.type === 'pointerdown' && event.target !== transcript) return;
     if (event.type === 'keydown') {
       const key = 'key' in event ? event.key : undefined;
@@ -200,7 +225,9 @@ export function keepPinnedThroughResize(
       // as a move: when its scroll event comes, the transcript is already where it was left. So
       // it is read here, as a heard scroll is. Otherwise a transcript the holder left at its own
       // position was still followed if this callback made the last move, and the person's if a
-      // pass in an animation frame or a host's observer did.
+      // pass in an animation frame or a host's observer did. The holder placed against the layout
+      // as it is now, so its scroll is not the browser's.
+      leftIn = layoutNow();
       heard();
       return;
     }
@@ -210,6 +237,7 @@ export function keepPinnedThroughResize(
     }
     if (following) rest();
     restingTop = transcript.scrollTop;
+    leftIn = layoutNow();
   };
 
   // The transcript's own box is watched by what it has room for (its content box: its size, and
@@ -248,15 +276,19 @@ export function keepPinnedThroughResize(
   return {
     rested: () => {
       restingTop = transcript.scrollTop;
+      leftIn = layoutNow();
       following = true;
       input = false;
+      touched = false;
     },
     takenToEnd: () => toEnd,
     following: () => following,
     pageScrolled: () => {
       restingTop = transcript.scrollTop;
+      leftIn = layoutNow();
       following = true;
       input = false;
+      touched = false;
       toEnd = false;
     },
     stop: () => {

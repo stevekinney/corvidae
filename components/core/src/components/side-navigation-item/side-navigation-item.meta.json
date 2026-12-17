@@ -15,5 +15,13 @@
     }
   ],
   "related": ["side-navigation", "side-navigation-group", "navigation-item"],
-  "composeOnly": true
+  "composeOnly": true,
+  "rules": [
+    {
+      "id": "UI-223",
+      "handling": "default",
+      "note": "A vertical row sets a minimum block size and no fixed height, so it grows with its text.",
+      "test": "components/core/src/components/side-navigation-item/side-navigation-item-styles.test.ts"
+    }
+  ]
 }

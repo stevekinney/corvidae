@@ -10,7 +10,7 @@
  *
  * The default mode is each package's `metadata` Turborepo task. It writes only the ignored
  * `.metadata/` directory (see `lib/metadata-files.ts`): each component's schema and variables, a
- * copy of its authored examples and constraints, the package's `components.json`, and Cinder's A2UI catalog, as
+ * copy of its authored examples and constraints, the package's `components.json`, and Cinder's A2UI catalog and guidance, as
  * plain JSON with no Prettier pass. It never writes a committed file, so its outputs cannot
  * invalidate its own cache.
  *
@@ -126,6 +126,8 @@ async function writePackageMetadata(
   if (pkg.isCinder) {
     const { writeA2uiCatalogMetadata } = await import('./generate-a2ui-catalog.ts');
     await writeA2uiCatalogMetadata();
+    const { writeGuidanceMetadata } = await import('./generate-guidance.ts');
+    await writeGuidanceMetadata(pkg.root);
   }
   process.stdout.write(`metadata — ${pkg.name}: ${components.length} component(s)\n`);
 }

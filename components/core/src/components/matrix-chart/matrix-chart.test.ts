@@ -161,7 +161,7 @@ describe('MatrixChart', () => {
     });
 
     expect(container.querySelector('table')).not.toBeNull();
-    expect(container.querySelector('table')?.className).not.toContain('cinder-sr-only');
+    expect(container.querySelector('.cinder-sr-only table')).toBeNull();
     expect(container.querySelector('caption')?.textContent).toBe('Confusion matrix');
   });
 
@@ -188,7 +188,7 @@ describe('MatrixChart', () => {
       dataTableVisibility: 'screen-reader-only',
     });
 
-    expect(container.querySelector('table.cinder-sr-only')).not.toBeNull();
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
   });
 
   test('renders accessible SVG title when data is present', () => {

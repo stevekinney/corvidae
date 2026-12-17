@@ -6,7 +6,7 @@ import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { sourceConditionViolations, type ExportTarget } from './cinder-release-library.ts';
 
 const [name, tarball, ...upstreamTarballs] = process.argv.slice(2);
-if (!name || !['markdown', 'cinder', 'editor', 'chat', 'cinder-mcp'].includes(name) || !tarball) {
+if (!name || !['markdown', 'cinder', 'editor', 'chat'].includes(name) || !tarball) {
   throw new Error(
     'Usage: bun scripts/verify-cinder-release.ts <package> <tarball> [upstream-tarballs...]',
   );
