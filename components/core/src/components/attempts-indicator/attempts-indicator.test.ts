@@ -96,15 +96,13 @@ describe('AttemptsIndicator', () => {
     expect(root).toContain('margin-inline: var(--cinder-space-1)');
     // A definite width that cannot shrink: a flex-basis alone collapsed to the minimum.
     expect(stylesheet).toMatch(
-      /__segment \{[^}]*flex: none;[^}]*inline-size: 0\.625rem;[^}]*block-size: 0\.5rem;/,
+      /__segment \{[^}]*flex: none;[^}]*inline-size: 0\.5rem;[^}]*block-size: 0\.5rem;/,
     );
   });
 
   test('the stylesheet draws neutral by default with a forced-colors fallback', () => {
     const stylesheet = readFileSync(new URL('./attempts-indicator.css', import.meta.url), 'utf8');
-    expect(stylesheet).toContain(
-      '--_cinder-attempts-indicator-fill: var(--cinder-border-contrast)',
-    );
+    expect(stylesheet).toContain('--_cinder-attempts-indicator-fill: var(--cinder-text-default)');
     expect(stylesheet).toContain("[data-cinder-tone='accent']");
     expect(stylesheet).toMatch(/__segment \{[^}]*background: var\(--cinder-fill-track\);/);
     expect(stylesheet).not.toMatch(/__segment \{[^}]*--cinder-surface-inset/);

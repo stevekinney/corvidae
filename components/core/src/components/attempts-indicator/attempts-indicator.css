@@ -8,7 +8,10 @@
  * ======================================== */
 
   .cinder-attempts-indicator {
-    --_cinder-attempts-indicator-fill: var(--cinder-border-contrast);
+    /* A filled segment is the strong foreground, so it reads against an empty one (outlined in the
+     * contrast border) in both themes: in dark the border-contrast fill was the same grey as the
+     * empty segment's edge (round four). */
+    --_cinder-attempts-indicator-fill: var(--cinder-text-default);
     --_cinder-attempts-indicator-gap: var(--cinder-space-0-5);
     display: inline-flex;
     flex-wrap: wrap;
@@ -34,12 +37,13 @@
   }
 
   .cinder-attempts-indicator__segment {
-    /* A definite 10px by 8px box that never shrinks: a flex-basis on an empty item collapsed to its
-     * 4px minimum inside a shrink-to-fit line, so the bar read as dots. The row wraps instead. */
+    /* A definite 8px square that never shrinks (a true dot, so one attempt is a circle and not a
+     * lozenge): a flex-basis on an empty item collapsed to its 4px minimum inside a shrink-to-fit
+     * line. The row wraps instead. */
     flex: none;
-    inline-size: 0.625rem;
+    inline-size: 0.5rem;
     block-size: 0.5rem;
-    border-radius: 0.25rem;
+    border-radius: var(--cinder-radius-full);
     /* The empty track: the shared track fill, visible on the white page and on the dark card
      * ground, where the faint border step it replaced measured about 1.4:1. */
     background: var(--cinder-fill-track);
