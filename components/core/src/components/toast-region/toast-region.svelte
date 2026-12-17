@@ -32,7 +32,7 @@
   } from './toast-region.types.ts';
 
   let {
-    maxStack = 5,
+    maxStack = 3,
     defaultDuration = 5000,
     position = 'bottom-right',
     class: className,
@@ -203,7 +203,8 @@
     const duration = options.duration ?? (undo || variant === 'danger' ? 0 : defaultDuration);
     // An Undo toast has no close button, so Undo is not lost to a stray click.
     const dismissible = options.dismissible ?? !undo;
-    const showIcon = options.showIcon ?? variant === 'danger';
+    // Every variant draws its glyph by default, so a toast is never told apart by its tint alone.
+    const showIcon = options.showIcon ?? true;
     if (!canMutateToasts()) {
       return {
         id,

@@ -54,6 +54,7 @@
   }
 
   .cinder-toast-region[data-cinder-phone] .cinder-toast {
+    inline-size: auto;
     min-inline-size: 0;
     max-inline-size: none;
   }
@@ -115,8 +116,11 @@
     display: flex;
     align-items: center;
     gap: var(--cinder-space-3);
-    min-width: 18rem;
-    max-width: 28rem;
+    /* Every toast in a region is the same width, whatever its words, icon or action, so a stack
+     * reads as one column and a short message never makes a narrower chip beside a longer one. The
+     * viewport caps it where the region has no phone layout. */
+    inline-size: 24rem;
+    max-inline-size: calc(100vw - 2 * var(--cinder-space-4));
     min-block-size: var(--cinder-touch-target-min);
     box-sizing: border-box;
     padding-block: 0;
@@ -270,10 +274,14 @@
     appearance: none;
     background: none;
     border: none;
+    /* A real 32px box, not a 20px one with a larger invisible area: the box is what a person aims
+     * at, and it cannot overflow itself at a large text size. The glyph's strength comes from the
+     * colour, not from an opacity that thins it. */
+    min-inline-size: var(--cinder-space-8);
+    min-block-size: var(--cinder-space-8);
     padding: var(--cinder-space-0-5);
     margin: 0;
-    color: currentColor;
-    opacity: 0.8;
+    color: color-mix(in oklab, var(--cinder-text-inverse) 85%, transparent);
     cursor: pointer;
     border-radius: var(--cinder-radius-sm);
     flex-shrink: 0;
@@ -293,18 +301,20 @@
  * Expand the interactive hit area to 44×44 px (WCAG 2.5.5) without affecting
  * layout. Mirrors the alert dismiss treatment.
  */
-  .cinder-toast__dismiss::after {
-    content: '';
-    position: absolute;
-    inset: 50% auto auto 50%;
-    width: 44px;
-    height: 44px;
-    transform: translate(-50%, -50%);
+  @media (any-pointer: coarse) {
+    .cinder-toast__dismiss::after {
+      content: '';
+      position: absolute;
+      inset: 50% auto auto 50%;
+      inline-size: var(--cinder-touch-target-min);
+      block-size: var(--cinder-touch-target-min);
+      transform: translate(-50%, -50%);
+    }
   }
 
   @media (hover: hover) {
     .cinder-toast__dismiss:hover {
-      opacity: 1;
+      color: var(--cinder-text-inverse);
       background: color-mix(in oklch, currentColor 16%, transparent);
     }
   }

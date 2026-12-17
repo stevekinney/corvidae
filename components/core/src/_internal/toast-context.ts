@@ -48,8 +48,9 @@ export type ToastOptions = {
   icon?: Snippet;
   /**
    * When true, renders a per-variant default icon before the message. Defaults
-   * to false. Has no effect when a custom icon snippet is provided via the icon
-   * prop.
+   * to true, so a variant is never carried by colour alone; pass false to
+   * suppress it. Has no effect when a custom icon snippet is provided via the
+   * icon prop.
    */
   showIcon?: boolean;
   /**
@@ -81,7 +82,7 @@ export type ToastItem = {
   variant: ToastVariant;
   duration: number;
   dismissible: boolean;
-  /** Normalized from ToastOptions.showIcon; defaults to false. */
+  /** Normalized from ToastOptions.showIcon; defaults to true. */
   showIcon: boolean;
   icon?: Snippet;
   action?: { label: string; onAction: () => void; keepOpen?: boolean };
