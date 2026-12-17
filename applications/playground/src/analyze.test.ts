@@ -216,6 +216,10 @@ describe('analyzeComponent — imported prop type aliases', () => {
         'top-end',
         'bottom-start',
         'bottom-end',
+        'right-start',
+        'right-end',
+        'left-start',
+        'left-end',
       ],
     });
   });
