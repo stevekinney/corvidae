@@ -202,10 +202,9 @@ test.describe('nothing moves under a fine pointer', () => {
     try {
       const now = await measure(page);
       const near = (actual: number, expected: number, label: string) =>
-        expect(
-          Math.abs(actual - expected),
-          `${label}: ${actual} against ${expected}`,
-        ).toBeLessThanOrEqual(1);
+        expect
+          .soft(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`)
+          .toBeLessThanOrEqual(1);
       for (const [index, [top, height]] of PINNED.rows.entries()) {
         for (const cell of now.cells[index]!) {
           near(cell[1]!, top, `row ${index} top`);
