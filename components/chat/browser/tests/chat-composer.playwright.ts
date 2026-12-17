@@ -61,4 +61,25 @@ test.describe('the rich text composer', () => {
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
+
+  // A fill arrives in one piece, as Interborough's new-chat spec enters it: its Markdown is read
+  // whole, so the bold it holds is drawn bold, heavier than the words around it, and sent as filled.
+  test('draws the bold in a filled message and sends it as filled', async ({ page }) => {
+    const filled =
+      'Please refund order 4471, it arrived damaged. The carrier flagged it. **Check the photo** first.';
+    await page.goto(fixtureRoute('chat-composer'), { waitUntil: 'load' });
+    const composer = composerOf(page);
+    await composer.fill(filled);
+
+    const strong = composer.locator('strong');
+    await expect(strong).toHaveText('Check the photo');
+    const weights = await strong.evaluate((element) => ({
+      bold: Number(getComputedStyle(element).fontWeight),
+      line: Number(getComputedStyle(element.parentElement!).fontWeight),
+    }));
+    expect(weights.bold).toBeGreaterThan(weights.line);
+
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('chat-composer-submitted')).toHaveText(filled);
+  });
 });
