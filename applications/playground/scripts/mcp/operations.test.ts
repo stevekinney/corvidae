@@ -91,7 +91,7 @@ const guidanceTopics = [
 ];
 
 const tokenDocument = {
-  namespaces: ['accent', 'surface'],
+  namespaces: ['accent', 'space', 'surface'],
   tokens: [
     {
       name: '--cinder-accent-text',
@@ -101,6 +101,15 @@ const tokenDocument = {
       description: 'Accent used as text.',
       light: 'oklch(45% 0.22 270)',
       dark: 'oklch(72% 0.14 270)',
+    },
+    {
+      name: '--cinder-space-4',
+      namespace: 'space',
+      category: 'spacing',
+      component: null,
+      description: 'Spacing scale step (16px).',
+      light: '1rem',
+      dark: '1rem',
     },
     {
       name: '--cinder-surface-raised',
@@ -364,6 +373,30 @@ describe('find_tokens', () => {
     expect(result.structuredContent.publishedVersion).toBe('9.8.7');
   });
 
+  test('answers a plain-language question by its words, though no token holds every one', async () => {
+    const result = await call('find_tokens', {
+      query: 'spacing between page sections',
+      namespace: 'space',
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.tokens.map((token: { name: string }) => token.name)).toEqual([
+      '--cinder-space-4',
+    ]);
+    expect(result.structuredContent.total).toBe(1);
+  });
+
+  test('answers a one-word query, and an exact token name, as before', async () => {
+    const word = await call('find_tokens', { query: 'spacing' });
+    expect(word.structuredContent.tokens.map((token: { name: string }) => token.name)).toEqual([
+      '--cinder-space-4',
+    ]);
+    const exact = await call('find_tokens', { query: '--cinder-space-4' });
+    expect(exact.structuredContent.tokens.map((token: { name: string }) => token.name)).toEqual([
+      '--cinder-space-4',
+    ]);
+    expect(exact.structuredContent.total).toBe(1);
+  });
+
   test('finds a token by the custom property it names, and keeps a value a theme lacks null', async () => {
     const result = await call('find_tokens', { query: '--cinder-surface-raised' });
     expect(result.structuredContent.tokens[0]).toMatchObject({
@@ -392,8 +425,8 @@ describe('find_tokens', () => {
     const result = await call('find_tokens', { query: 'text', namespace: 'colour' });
     expect(result.isError).toBe(true);
     expect(result.structuredContent.code).toBe('NotFound');
-    expect(result.structuredContent.message).toContain('"accent", "surface"');
-    expect(result.structuredContent.data.validNamespaces).toEqual(['accent', 'surface']);
+    expect(result.structuredContent.message).toContain('"accent", "space", "surface"');
+    expect(result.structuredContent.data.validNamespaces).toEqual(['accent', 'space', 'surface']);
   });
 
   test('is a tool error when the query holds no word', async () => {

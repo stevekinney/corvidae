@@ -19,7 +19,7 @@ Placeholder layout for zero-data views, with optional illustration, heading, and
 </EmptyState>
 ```
 
-An empty state is top-aligned under what comes before it, never centred in a tall window or boxed, with the title, sentence and details held to about 60 characters. Its default `placement="content"` follows the leading edge of a list, table, tab, section or panel. Use `placement="page"` only when it fills a whole route or dialog body; that placement centres the stack and its action group. There is no size, alignment, border or row variant. A section or tab that is empty shows the state alone: leave out the section's own heading and description when they would say the same thing.
+An empty state is one centred stack, never boxed: disc, title, sentence and buttons are centred across the region, and in any spare height of a flex column host, a little above the middle. The title is held to 40 characters and the sentence, buttons and details to 52. Its default `placement="content"` suits a list, table, tab, section or panel. Use `placement="page"` only when it fills a whole route or dialog body; it centres in the same way and also holds the state to a band about the window's height. There is no size, alignment, border or row variant. A section or tab that is empty shows the state alone: leave out the section's own heading and description when they would say the same thing.
 
 Pick the `kind` that says why the view is empty. It sets the tint of the 48px disc, and the glyph it shows when you pass no `icon`:
 
