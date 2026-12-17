@@ -350,6 +350,12 @@
    * each reach the shared 44px contact floor through an invisible hit area, rather than making a
    * dense filter row taller or letting the remove action become a narrow icon target. */
   @media (any-pointer: coarse) {
+    /* Each control owns a 44px hit area, 6px past its 32px face on each side, so the applied line
+       keeps 12px from the controls above and the two hit areas never overlap. */
+    .cinder-filter-bar__applied {
+      margin-block-start: var(--cinder-space-3);
+    }
+
     .cinder-filter-bar__chip-trigger,
     .cinder-filter-bar__chip-remove {
       position: relative;
