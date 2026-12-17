@@ -245,6 +245,9 @@
   .cinder-checkbox[aria-disabled='true']:not(:checked):not(:indeterminate),
   .cinder-checkbox--indicator[data-cinder-disabled]:not([data-cinder-checked]) {
     border-style: dashed;
+    /* The dashes take the enabled control edge: the disabled edge tier is faint enough on a dark
+       surface that a 1px dash vanished and the box read as empty space. */
+    border-color: var(--cinder-border-control);
   }
 
   .cinder-checkbox:disabled:checked,
