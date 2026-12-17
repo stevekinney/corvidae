@@ -2469,7 +2469,7 @@ Example `empty-state/with-icon`:
 
 Rows with button semantics for master-detail lists and timeline selections.
 
-Classes: `cinder-action-row`, `cinder-action-row__body`, `cinder-action-row__description`, `cinder-action-row__layout`, `cinder-action-row__meta`, `cinder-action-row__title`, `cinder-action-row__trailing`.
+Classes: `cinder-action-row`, `cinder-action-row__body`, `cinder-action-row__chevron`, `cinder-action-row__description`, `cinder-action-row__layout`, `cinder-action-row__meta`, `cinder-action-row__title`, `cinder-action-row__trailing`, `lucide`, `lucide-chevron-right`, `lucide-icon`.
 
 Modifier classes: `cinder-action-row--has-trailing`.
 
@@ -2490,8 +2490,24 @@ Example `action-row/basic`:
         <span class="cinder-action-row__description">Queued</span>
         <span class="cinder-action-row__meta">Run 1</span></span
       >
-      <span class="cinder-action-row__trailing">09:00</span></span
-    ></button
+      <span class="cinder-action-row__trailing"
+        >09:00
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-chevron-right lucide-icon cinder-action-row__chevron"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="m9 18 6-6-6-6"></path></svg></span
+    ></span></button
   ><button
     type="button"
     class="cinder-action-row cinder-action-row--has-trailing"
@@ -2504,8 +2520,24 @@ Example `action-row/basic`:
         <span class="cinder-action-row__description">Running</span>
         <span class="cinder-action-row__meta">Run 2</span></span
       >
-      <span class="cinder-action-row__trailing">09:12</span></span
-    ></button
+      <span class="cinder-action-row__trailing"
+        >09:12
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-chevron-right lucide-icon cinder-action-row__chevron"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="m9 18 6-6-6-6"></path></svg></span
+    ></span></button
   ><button
     type="button"
     class="cinder-action-row cinder-action-row--has-trailing"
@@ -2517,8 +2549,24 @@ Example `action-row/basic`:
         <span class="cinder-action-row__description">Finished</span>
         <span class="cinder-action-row__meta">Run 3</span></span
       >
-      <span class="cinder-action-row__trailing">09:18</span></span
-    >
+      <span class="cinder-action-row__trailing"
+        >09:18
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-chevron-right lucide-icon cinder-action-row__chevron"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="m9 18 6-6-6-6"></path></svg></span
+    ></span>
   </button>
 </div>
 ```
