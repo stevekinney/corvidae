@@ -29,7 +29,9 @@
   .cinder-data-table[data-cinder-virtualized] {
     block-size: var(--cinder-data-table-height, 24rem);
     overflow: auto;
-    overscroll-behavior: contain;
+    /* Sideways only: a vertical `contain` trapped a touch scroll inside the bounded box, so a
+     * finger that started on the table could not carry on to the page at its first or last row. */
+    overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
     contain: layout paint;
   }

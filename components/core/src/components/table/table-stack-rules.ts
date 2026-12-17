@@ -149,6 +149,22 @@ const STACKED_RULES: readonly StackRule[] = [
     declarations:
       'content: attr(data-cinder-stack-label); order: 1; font-size: var(--cinder-text-sm); color: var(--cinder-text-default);',
   },
+  // A control that fills its cell (a select, an input) names its column before it: the column's
+  // header is hidden when the rows stack, and a control with no visible label of its own would be
+  // a bare box beside nothing.
+  {
+    selectors: [
+      "& .cinder-table__body .cinder-table__cell[data-cinder-controls]:not([data-cinder-controls='fit'])[data-cinder-stack-label]::before",
+    ],
+    declarations:
+      'content: attr(data-cinder-stack-label); flex: 0 0 auto; max-inline-size: 40%; margin-inline-end: var(--cinder-space-2); font-size: var(--cinder-text-sm); color: var(--cinder-text-muted);',
+  },
+  {
+    selectors: [
+      "& .cinder-table__body .cinder-table__cell[data-cinder-controls]:not([data-cinder-controls='fit'])[data-cinder-stack-label] > *",
+    ],
+    declarations: 'flex: 1 1 0; min-inline-size: 0;',
+  },
   // A truncating cell's text asks for no width in a sized table's layout (COR-2769); a stacked cell
   // is no column, so its text takes its own width again.
   {
@@ -459,7 +475,7 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: [
       '& .cinder-table__body .cinder-table__row',
-      '& .cinder-table__body .cinder-table__row:is(:hover, [data-cinder-open], [data-cinder-current])',
+      '& .cinder-table__body .cinder-table__row:is(:hover, [data-cinder-open], [data-cinder-current], [data-cinder-selected])',
     ],
     declarations: 'background: transparent;',
   },
@@ -475,7 +491,7 @@ const CARD_RULES: readonly StackRule[] = [
   },
   {
     selectors: [
-      '& .cinder-table__body .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after',
+      '& .cinder-table__body .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])::after',
     ],
     declarations: 'background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);',
   },
@@ -483,15 +499,15 @@ const CARD_RULES: readonly StackRule[] = [
   // except an open or current row, which keeps its own tint and lends it to its attached row.
   {
     selectors: [
-      '& .cinder-table__body .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(+ .cinder-table__row[data-cinder-attached]:hover)::after',
-      '& .cinder-table__body .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]::after',
+      '& .cinder-table__body .cinder-table__row:not([data-cinder-open], [data-cinder-current], [data-cinder-selected]):has(+ .cinder-table__row[data-cinder-attached]:hover)::after',
+      '& .cinder-table__body .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current], [data-cinder-selected]) + .cinder-table__row[data-cinder-attached]::after',
     ],
     declarations: 'background: var(--_cinder-table-row-hover);',
     media: '(hover: hover)',
   },
   {
     selectors: [
-      '& .cinder-table__body .cinder-table__row:is([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]::after',
+      '& .cinder-table__body .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]) + .cinder-table__row[data-cinder-attached]::after',
     ],
     declarations: 'background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);',
   },
@@ -505,14 +521,14 @@ const CARD_RULES: readonly StackRule[] = [
   },
   {
     selectors: [
-      '& .cinder-table__body .cinder-table__row:is([data-cinder-open], [data-cinder-current])',
+      '& .cinder-table__body .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])',
     ],
     declarations: 'outline: none;',
     media: '(forced-colors: active)',
   },
   {
     selectors: [
-      '& .cinder-table__body .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after',
+      '& .cinder-table__body .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])::after',
     ],
     declarations: 'outline: 1px solid Highlight; outline-offset: -1px;',
     media: '(forced-colors: active)',

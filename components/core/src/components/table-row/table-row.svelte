@@ -128,6 +128,9 @@
   class={classNames('cinder-table__row', className)}
   aria-current={current ? 'true' : rest['aria-current']}
   data-cinder-current={current ? '' : undefined}
+  data-cinder-selected={selected === true || rest['data-cinder-selected'] !== undefined
+    ? ''
+    : undefined}
   data-cinder-attached={attached ? '' : undefined}
   {@attach watchCells}
 >

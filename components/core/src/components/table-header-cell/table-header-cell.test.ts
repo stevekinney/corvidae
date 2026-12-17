@@ -138,4 +138,23 @@ describe('TableHeaderCell', () => {
     // The cinder class must always be present.
     expect(headerCell?.classList.contains('cinder-table__header-cell')).toBe(true);
   });
+
+  // Round 4: a sorted column at a scroll edge had its caret under the fade.
+  test('sorting a column scrolls its header into view, clear of the scroll fade', async () => {
+    const { fireEvent } = await import('@testing-library/svelte');
+    const calls: unknown[] = [];
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options?: unknown) {
+      calls.push([this.tagName, options]);
+    };
+    try {
+      const { container } = render(Fixture, { sortable: true });
+      await fireEvent.click(container.querySelector('button.cinder-table__sort-button')!);
+      expect(calls).toEqual([['TH', { inline: 'nearest', block: 'nearest' }]]);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+    const tableCss = readFileSync(new URL('../table/table.css', import.meta.url), 'utf8');
+    expect(tableCss).toContain('scroll-margin-inline: var(--cinder-space-4);');
+  });
 });
