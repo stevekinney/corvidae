@@ -34,6 +34,12 @@
     font-size: var(--cinder-text-base);
   }
 
+  /* The first and last row of a group take its corner radius (grouped-list.css), so a ring or tint
+     inside the row follows the group's curve. The row itself draws no border. */
+  .cinder-grouped-list-item:where(li) {
+    border-radius: var(--_cinder-grouped-list-row-radius, 0);
+  }
+
   /* ----------------------------------------
  * Leading slot
  * ---------------------------------------- */
@@ -712,6 +718,7 @@
     content: '';
     position: absolute;
     inset: 0;
+    border-radius: var(--_cinder-grouped-list-row-radius, 0);
   }
 
   .cinder-grouped-list-item__link:focus-visible {
@@ -730,13 +737,26 @@
     }
   }
 
+  /* One continuous fill under the whole row, leading slot included, and a bar down the row's
+     start edge: the tint alone is a colour cue, so on a dim screen or in dark a selected row was
+     barely told from its neighbours. The bar is the shape cue that survives greyscale. */
   .cinder-grouped-list-item.cinder-grouped-list-item--selected {
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
+    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+  }
+
+  .cinder-grouped-list-item--selected::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--cinder-space-1);
+    background: var(--cinder-accent-solid);
+    pointer-events: none;
   }
 
   @media (hover: hover) {
     .cinder-grouped-list-item--linked.cinder-grouped-list-item--selected:hover {
-      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
   }
 
@@ -749,6 +769,10 @@
     .cinder-grouped-list-item--selected {
       outline: 1px solid Highlight;
       outline-offset: -1px;
+    }
+
+    .cinder-grouped-list-item--selected::before {
+      background: Highlight;
     }
 
     .cinder-grouped-list-item__content {

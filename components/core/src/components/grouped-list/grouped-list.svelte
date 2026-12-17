@@ -5,6 +5,7 @@
 <script lang="ts">
   import { Plus } from '@lucide/svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import Button from '../button/button.svelte';
   import Link from '../link/link.svelte';
   import type { GroupedListProps } from './grouped-list.types.ts';
 
@@ -16,6 +17,7 @@
     onItemAdd,
     addLabel = 'Add an item',
     addPlaceholder,
+    addSubmitLabel = 'Add',
     class: className,
     ...rest
   }: GroupedListProps = $props();
@@ -51,6 +53,10 @@
             autocomplete="off"
             bind:value={draft}
           />
+          {#if draft.trim() !== ''}
+            <!-- The commit cue: once there is text, the row says how to add it, as Enter alone is invisible on a phone. -->
+            <Button type="submit" size="xs" variant="ghost-accent">{addSubmitLabel}</Button>
+          {/if}
         </form>
       </li>
     {/if}

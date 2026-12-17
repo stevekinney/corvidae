@@ -28,6 +28,12 @@ export type GroupedListProps = Omit<HTMLAttributes<HTMLUListElement>, 'class' | 
   addLabel?: string;
   /** Placeholder text of the quick-add input. Left unset, it shows the label. */
   addPlaceholder?: string;
+  /**
+   * Label of the button that commits the quick-add text. It shows only while the field holds text,
+   * so a person on a phone, with no visible Enter key, can see how to add the entry.
+   * @default 'Add'
+   */
+  addSubmitLabel?: string;
   /** Custom class merged with `.cinder-grouped-list`. */
   class?: string;
 };
