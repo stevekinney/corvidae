@@ -94,7 +94,11 @@ export class ThemeBuilderController extends ThemeBuilderCore {
       this.persistence?.listen((message) => void this.#onRemote(message)) ?? null;
     this.syncStatus();
     this.ready = true;
-    await this.render();
+    // Opening is the stored draft's first paint. An edit made while it evaluates supersedes it,
+    // and is a change: the builder opened on the revision before it.
+    const beforeOpening = this.workbench.revision;
+    const painted = await this.render();
+    this.workbench.openedRevision = painted ?? beforeOpening;
     if (!this.stopped) this.announcement = 'Theme builder';
   }
 

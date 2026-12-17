@@ -25,7 +25,7 @@ import {
 
 import type { ExportReadiness } from './theme-check-types.ts';
 import type { ThemePreviewContext, ThemePreviewProperty } from './theme-preview-message.ts';
-import { DEFAULT_THEME_PREVIEW_SCENE_ID, themePreviewSceneById } from './theme-preview-scenes.ts';
+import { EVERYTHING_PREVIEW_ID, resolvePreviewSelection } from './theme-preview-selection.ts';
 import type { SaveIndicator } from './theme-save-status.ts';
 
 type PreviewPhase = 'loading' | 'ready' | 'error';
@@ -59,7 +59,15 @@ export class ThemeWorkbenchState {
    * requested context so a second change builds on the first instead of undoing it.
    */
   pendingContext = $state.raw<ThemePreviewContext | null>(null);
-  sceneId = $state(DEFAULT_THEME_PREVIEW_SCENE_ID);
+  /** What the preview shows: Everything, a scene or one component (`theme-preview-selection.ts`). */
+  sceneId = $state(EVERYTHING_PREVIEW_ID);
+  /** How many places in the preview the latest edit changed, as the frame measured it. */
+  changeReport = $state.raw<{ revision: number; places: number } | null>(null);
+  /**
+   * The revision the builder opened on, once the stored draft has rendered. Loading is not an
+   * edit, so only revisions after it are reported as changes.
+   */
+  openedRevision = $state<number | null>(null);
   /** The latest revision requested of the preview; it only ever grows. */
   revision = $state(0);
   /** The committed variable map the preview renders. */
@@ -73,6 +81,11 @@ export class ThemeWorkbenchState {
    * strip above it stays in view, and folds to its title bar when the preview is brought forward.
    */
   editorSheetDetent = $state<'peek' | 'medium' | 'large'>('medium');
+  /**
+   * Whether the sheet takes keyboard focus as it opens: yes when a button opened it to edit
+   * (Edit the brand color), no when a token row did, so browsing the list carries on.
+   */
+  editorSheetTakesFocus = $state(false);
   /** Whether the phone layout shows the preview at full height instead of as a strip. */
   previewExpanded = $state(false);
   /** Whether the editor shows the palette generator (COR-263) in place of the selected token. */
@@ -145,9 +158,12 @@ export class ThemeWorkbenchState {
     return origin;
   }
 
-  /** A scene change asks the preview for a new revision and leaves the selected token alone. */
+  /**
+   * A preview change (Everything, a scene, a component) asks the preview for a new revision and
+   * leaves the selected token alone.
+   */
   selectScene(sceneId: string): void {
-    if (themePreviewSceneById(sceneId) === undefined || sceneId === this.sceneId) return;
+    if (resolvePreviewSelection(sceneId) === undefined || sceneId === this.sceneId) return;
     this.sceneId = sceneId;
     this.revision += 1;
   }
@@ -216,8 +232,33 @@ export class ThemeWorkbenchState {
     if (this.editorSheetOpen) this.editorSheetDetent = 'peek';
   }
 
+  /** What the latest edit changed in the view, once the frame has drawn that very revision. */
+  get shownChangeReport(): { revision: number; places: number } | null {
+    const report = this.changeReport;
+    return report !== null &&
+      report.revision === this.revision &&
+      this.openedRevision !== null &&
+      report.revision > this.openedRevision
+      ? report
+      : null;
+  }
+
+  /** Whether the preview has a note: a value previewed or not applied yet, or what a change did. */
+  get hasPreviewNote(): boolean {
+    return this.livePreview || this.previewIsLastValid || this.shownChangeReport !== null;
+  }
+
+  /**
+   * On a phone the note goes in the open editor sheet, under Apply: from the top of the page the
+   * half-height sheet covers the line under the preview strip.
+   */
+  get previewNoteInSheet(): boolean {
+    return this.editorSheetOpen && this.editorSheetDetent !== 'peek';
+  }
+
   /** Open the phone's editor sheet at half height, under the preview strip. */
-  openEditorSheet(): void {
+  openEditorSheet({ takeFocus = false }: { takeFocus?: boolean } = {}): void {
+    this.editorSheetTakesFocus = takeFocus;
     this.editorSheetDetent = 'medium';
     this.editorSheetOpen = true;
   }
@@ -245,8 +286,11 @@ export class ThemeWorkbenchState {
     this.preview = { phase: 'loading', appliedRevision: null, error: null };
   }
 
-  noteApplied(revision: number): void {
+  noteApplied(revision: number, changedPlaces: number | null = null): void {
     this.preview = { phase: 'ready', appliedRevision: revision, error: null };
+    // A measured edit replaces the last report; an unmeasured revision (a new view, a light and
+    // dark switch) clears it, since the count it gave was for another view.
+    this.changeReport = changedPlaces === null ? null : { revision, places: changedPlaces };
   }
 
   /** A rejection keeps the last-valid preview and names the error. */

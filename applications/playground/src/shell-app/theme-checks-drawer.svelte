@@ -31,16 +31,55 @@
     typeof document === 'undefined'
       ? null
       : document.querySelector<HTMLElement>('[data-testid="open-checks"]');
+
+  /*
+   * The drawer opens below the app bar, so the save state and Export stay in view while the
+   * checks say what to fix before exporting (owner decision, 2026-12-16). It follows the bar's
+   * lower edge: on a phone, once the page has scrolled the bar away, the drawer reaches the top.
+   */
+  let barBottom = $state(0);
+  $effect(() => {
+    if (!workbench.checksOpen) return;
+    const bar = document.querySelector<HTMLElement>('[aria-label="Theme builder toolbar"]');
+    if (bar === null) return;
+    const update = (): void => {
+      barBottom = Math.max(0, Math.round(bar.getBoundingClientRect().bottom));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(bar);
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  });
 </script>
 
-<Drawer
-  bind:open={() => workbench.checksOpen, (next) => (workbench.checksOpen = next)}
-  title="Checks"
-  placement="right"
-  size="md"
-  modal={false}
-  focusOnOpen
-  triggerRef={trigger()}
->
-  <ThemeChecksPanel {workbench} {controller} {evaluator} {session} />
-</Drawer>
+<div class="checks-region" style:--_theme-checks-top={`${barBottom}px`}>
+  <Drawer
+    bind:open={() => workbench.checksOpen, (next) => (workbench.checksOpen = next)}
+    title="Checks"
+    placement="right"
+    size="md"
+    modal={false}
+    focusOnOpen
+    triggerRef={trigger()}
+    class="theme-checks-drawer"
+  >
+    <ThemeChecksPanel {workbench} {controller} {evaluator} {session} />
+  </Drawer>
+</div>
+
+<style>
+  .checks-region {
+    display: contents;
+  }
+  /* The drawer's own region, which fills the screen by default, starts under the app bar. */
+  .checks-region :global(.cinder-drawer.theme-checks-drawer) {
+    top: var(--_theme-checks-top, 0px);
+    height: calc(100dvh - var(--_theme-checks-top, 0px));
+  }
+</style>
