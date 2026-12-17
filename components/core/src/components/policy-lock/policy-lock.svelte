@@ -26,7 +26,7 @@
 </script>
 
 <span {...rest} {id} class={classNames('cinder-policy-lock', className)}>
-  <Tooltip text={description}>
+  {#snippet lock()}
     <button
       type="button"
       class="cinder-policy-lock__explanation"
@@ -35,7 +35,15 @@
     >
       <Lock size={16} aria-hidden="true" />
     </button>
-  </Tooltip>
+  {/snippet}
+  <!-- A reason already written out beside the lock needs no bubble repeating it. -->
+  {#if reasonVisible}
+    {@render lock()}
+  {:else}
+    <Tooltip text={description}>
+      {@render lock()}
+    </Tooltip>
+  {/if}
   <span
     id={`${id}-description`}
     class={reasonVisible ? 'cinder-policy-lock__reason' : 'cinder-sr-only'}>{description}</span

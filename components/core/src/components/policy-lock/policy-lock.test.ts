@@ -85,3 +85,15 @@ test('reasonVisible writes the reason beside the lock instead of hiding it for s
   expect(reason?.className).toBe('cinder-policy-lock__reason');
   expect(reason?.textContent).toBe('Managed by policy');
 });
+
+test('reasonVisible draws no tooltip that would repeat the sentence beside the lock', () => {
+  const hidden = render(PolicyLock, { props: { id: 'lock-quiet', reason: 'Managed by policy' } });
+  const quietTrigger = hidden.container.querySelector('.cinder-policy-lock__explanation');
+  expect(quietTrigger?.closest('.cinder-tooltip-wrapper')).not.toBeNull();
+  hidden.unmount();
+  const shown = render(PolicyLock, {
+    props: { id: 'lock-loud', reason: 'Managed by policy', reasonVisible: true },
+  });
+  const loudTrigger = shown.container.querySelector('.cinder-policy-lock__explanation');
+  expect(loudTrigger?.closest('.cinder-tooltip-wrapper')).toBeNull();
+});
