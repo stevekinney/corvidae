@@ -13,7 +13,7 @@
       "id": "in-a-sentence",
       "title": "Markers in a sentence",
       "description": "A marker sits at the end of the claim it supports, and adjacent markers each open their own source list.",
-      "code": "<script lang=\"ts\">\n  import { Citation } from '@lostgradient/cinder';\n</script>\n\n<p>\n  Nightly digests now run at 6 a.m.<Citation\n    sources={[{ label: 'Release notes', url: 'https://example.com/release-notes' }]}\n  />\n  and retry failed sends once<Citation\n    sources={[\n      { label: 'Delivery policy', url: '/docs/delivery' },\n      { label: 'Internal runbook', detail: 'Retries are capped at one.' },\n    ]}\n  /><Citation\n    sources={[{ label: 'Incident review', url: 'https://example.com/incident' }]}\n  />.\n</p>\n"
+      "code": "<script lang=\"ts\">\n  import { Citation } from '@lostgradient/cinder';\n</script>\n\n<p>\n  Nightly digests now run at 6 a.m.<Citation\n    sources={[{ label: 'Release notes', url: 'https://example.com/release-notes' }]}\n  />\n  and retry failed sends once<Citation\n    sources={[\n      { label: 'Delivery policy', url: '/docs/delivery' },\n      { label: 'Internal runbook', detail: 'Retries are capped at one.' },\n    ]}\n  /><Citation sources={[{ label: 'Incident review', url: 'https://example.com/incident' }]} />.\n</p>\n"
     }
   ]
 }

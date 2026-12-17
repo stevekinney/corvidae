@@ -1300,7 +1300,9 @@ describe('ScheduleBuilder Days label, hover and heading spacing', () => {
   test('the day toggles carry a visible Days label, answer hover, and headings sit nearer their lines', () => {
     const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
     expect(css).toMatch(/__weekday-group\s*>\s*\.cinder-chip:hover:not\(:disabled\)/);
-    expect(css).toMatch(/\.cinder-schedule-builder__preview \{[^}]*margin-block-start: var\(--cinder-space-3\)/s);
+    expect(css).toMatch(
+      /\.cinder-schedule-builder__preview \{[^}]*margin-block-start: var\(--cinder-space-3\)/s,
+    );
     const source = readFileSync(
       new URL('./schedule-builder-fields.svelte', import.meta.url),
       'utf8',

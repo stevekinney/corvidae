@@ -17,7 +17,5 @@
       { label: 'Delivery policy', url: '/docs/delivery' },
       { label: 'Internal runbook', detail: 'Retries are capped at one.' },
     ]}
-  /><Citation
-    sources={[{ label: 'Incident review', url: 'https://example.com/incident' }]}
-  />.
+  /><Citation sources={[{ label: 'Incident review', url: 'https://example.com/incident' }]} />.
 </p>
