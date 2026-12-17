@@ -322,7 +322,7 @@ function dispatchFetchToRuntime(miniflare: Miniflare): Miniflare['dispatchFetch'
     const url = new URL(forward.url);
     url.protocol = runtime.protocol;
     url.host = runtime.host;
-    return miniflare.dispatchFetch(new Request(url, forward) as never, undefined, options);
+    return miniflare.dispatchFetch(new Request(url.href, forward) as never, undefined, options);
   };
 }
 
