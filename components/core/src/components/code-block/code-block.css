@@ -667,10 +667,11 @@
    * while it reports, through the attribute its fade attachment keeps, that code lies past that
    * edge. The viewport's margin already stops it before the copy rail, so the cue stands at that
    * edge and the rail is never reserved twice. */
+  /* The fade is 4rem, about eight characters: a line that ends on a token boundary still reads as cut. */
   .cinder-code-block__viewport[data-cinder-overflows-inline-end] {
     mask-image: linear-gradient(
       to right,
-      black calc(100% - var(--cinder-space-10)),
+      black calc(100% - var(--cinder-space-16)),
       transparent 100%
     );
   }
@@ -682,7 +683,7 @@
     ):where(:not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)) {
     mask-image: linear-gradient(
       to left,
-      black calc(100% - var(--cinder-space-10)),
+      black calc(100% - var(--cinder-space-16)),
       transparent 100%
     );
   }
