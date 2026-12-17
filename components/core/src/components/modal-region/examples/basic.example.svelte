@@ -11,12 +11,14 @@
   {#snippet children()}
     {@const modal = useModal()}
     <Button
+      variant="soft-danger"
       onclick={() =>
         modal.confirm({
           title: 'Delete project',
           description: 'The project and its runs are removed for everyone on your team.',
           confirmLabel: 'Delete project',
           cancelLabel: 'Keep project',
+          destructive: true,
         })}>Delete project…</Button
     >
   {/snippet}

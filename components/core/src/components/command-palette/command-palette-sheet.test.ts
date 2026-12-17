@@ -174,3 +174,14 @@ describe('CommandPalette listbox gutter', () => {
     expect(rule).not.toContain('scrollbar-gutter: stable');
   });
 });
+
+describe('CommandPalette sheet height', () => {
+  test('the docked panel has a fixed block size, so typing never moves the search field', () => {
+    const flat = cssText.replace(/\s+/g, ' ');
+    const rule =
+      /\.cinder-command-palette\[data-cinder-sheet='docked'\] \.cinder-command-palette__panel \{([^}]*)\}/.exec(
+        flat,
+      )?.[1] ?? '';
+    expect(rule).toMatch(/block-size: min\(32rem, calc\(90dvh - var\(--_cinder-keyboard-inset/);
+  });
+});

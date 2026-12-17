@@ -571,6 +571,22 @@ describe('ToolCallPanel action row', () => {
   });
 });
 
+describe('ToolCallPanel blocks', () => {
+  test('the Input and Result blocks are flat on the panel; only an error is tinted, with no frame', async () => {
+    const css = await Bun.file(new URL('./tool-call-panel.css', import.meta.url)).text();
+    const flat = css.replace(/\s+/g, ' ');
+    const block = /\.cinder-tool-call-panel__block \{([^}]*)\}/.exec(flat)?.[1] ?? '';
+    expect(block).not.toContain('border');
+    expect(block).not.toContain('background');
+    const danger =
+      /\.cinder-tool-call-panel__block\[data-cinder-tone='danger'\] \{([^}]*)\}/.exec(flat)?.[1] ??
+      '';
+    expect(danger).toContain('background: var(--cinder-status-danger-background)');
+    expect(danger).not.toContain('border-color');
+    expect(danger).not.toContain('border:');
+  });
+});
+
 describe('ToolCallPanel status dot', () => {
   test('a finished call reads green like an approved one, not grey', async () => {
     const css = await Bun.file(new URL('./tool-call-panel.css', import.meta.url)).text();

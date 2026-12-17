@@ -22,6 +22,14 @@ describe('Popover examples', () => {
     expect(source).not.toContain('1px solid');
   });
 
+  test('the transformed-ancestor example draws one frame, reads as documentation and keeps its trigger inside a phone-width scroller', async () => {
+    const source = await read('transformed-ancestor');
+    // Only the scroller is framed: a framed shell around a framed scroller was a box in a box.
+    expect(source.match(/border: var\(--cinder-border-width\) solid/g)).toHaveLength(1);
+    expect(source).not.toContain('fixture');
+    expect(source).not.toMatch(/padding-left: 1[0-9]rem/);
+  });
+
   test('the tooltip-over-popover example keeps its tooltip trigger as wide as the trigger and clear of other triggers', async () => {
     const source = await read('tooltip-over-popover');
     expect(source).toContain('align-items: flex-start; gap: var(--cinder-space-2)');

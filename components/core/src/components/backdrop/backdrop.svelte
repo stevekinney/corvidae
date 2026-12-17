@@ -1,11 +1,10 @@
 <script lang="ts" module>
   /*
    * Backdrop is a low-level primitive: it dims/captures pointer events and locks
-   * body scroll (`scrollLocked`, default true), but it does NOT trap focus or
-   * isolate the content behind it from the keyboard. A keyboard user can still
-   * Tab to page content under an open backdrop. When you need that isolation
-   * (a full-page loading dimmer, a lightbox), apply `inert` to your page-content
-   * container while the backdrop is open and pair it with `@lostgradient/cinder`.
+   * body scroll (`scrollLocked`, default true). It does not trap focus, but by
+   * default (`isolated`) it marks everything outside its own branch of the page
+   * `inert` while it is open, so a keyboard user cannot Tab to, or a screen reader
+   * reach, the content it dims. Pass `isolated={false}` to manage that yourself.
    * Escape dispatches through the shared overlay stack and invokes the scrim's
    * click path when an `onclick` callback is provided.
    */
@@ -25,6 +24,7 @@
     open,
     invisible = false,
     scrollLocked = true,
+    isolated = true,
     transitionDurationMilliseconds = DEFAULT_TRANSITION_DURATION,
     onclick,
     class: className,
@@ -67,6 +67,27 @@
     if (!scrimElement || !scrollLocked) return;
     const release = lockBodyScroll();
     return release;
+  });
+
+  // Isolate the page behind the scrim: every sibling along the scrim's path up to <body> is
+  // marked inert (only those this effect marked are restored), so focus and assistive technology
+  // cannot reach the content the scrim dims.
+  $effect(() => {
+    if (!scrimElement || !isolated) return;
+    const marked: Element[] = [];
+    let branch: Element = scrimElement;
+    while (branch.parentElement && branch !== document.body) {
+      for (const sibling of branch.parentElement.children) {
+        if (sibling === branch || sibling.hasAttribute('inert')) continue;
+        if (['SCRIPT', 'STYLE', 'LINK', 'TEMPLATE'].includes(sibling.tagName)) continue;
+        sibling.setAttribute('inert', '');
+        marked.push(sibling);
+      }
+      branch = branch.parentElement;
+    }
+    return () => {
+      for (const element of marked) element.removeAttribute('inert');
+    };
   });
 </script>
 

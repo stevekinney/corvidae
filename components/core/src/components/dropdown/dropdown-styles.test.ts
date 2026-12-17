@@ -152,3 +152,13 @@ describe('Dropdown open example', () => {
     }
   });
 });
+
+describe('dropdown adjacent groups', () => {
+  test('a group directly after another group is divided from it by a hairline in a larger gap', () => {
+    const gap = ruleFor('.cinder-dropdown-group + .cinder-dropdown-group');
+    expect(declaration(gap, 'margin-block-start')).toContain('var(--cinder-border-width)');
+    const rule = ruleFor('.cinder-dropdown-group + .cinder-dropdown-group::before');
+    expect(declaration(rule, 'background')).toBe('var(--cinder-border-faint)');
+    expect(declaration(rule, 'block-size')).toBe('var(--cinder-border-width)');
+  });
+});

@@ -9,7 +9,7 @@
   let selected = $state('None');
 </script>
 
-<div style="display: grid; gap: 0.75rem;">
+<div style="display: grid; gap: var(--cinder-space-3); justify-items: start;">
   <Dropdown id="dropdown-with-items">
     <Dropdown.Trigger>Document actions</Dropdown.Trigger>
     <Dropdown.Menu>
@@ -19,5 +19,7 @@
       <Dropdown.Item variant="danger" onclick={() => (selected = 'Delete')}>Delete</Dropdown.Item>
     </Dropdown.Menu>
   </Dropdown>
-  <p style="margin: 0; color: var(--cinder-text-muted);">Selected: {selected}</p>
+  <p style="margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">
+    Selected: {selected}
+  </p>
 </div>

@@ -127,7 +127,7 @@
   function groupSummary(section: (typeof visibleSections)[number]): string {
     const count = searching ? section.items.length : section.total;
     if (longList) return `${count} ${itemNoun}`;
-    const parts = [`${count}`];
+    const parts = [`${count} ${itemNoun}`];
     const selectable = section.items.some(isSelectable);
     if (!selectable && section.note) parts.push(section.note);
     else if (selectable && chosenTotal > 0 && chosenCount(section, chosen) === 0) {
@@ -286,9 +286,8 @@
                         data-cinder-tone={item.metaTone === 'danger' ? 'danger' : undefined}
                         >{#if metaHeading}<span class="cinder-sr-only">{metaHeading}: </span><span
                             class="cinder-tool-picker__fact-label"
-                            aria-hidden="true"
-                            >{metaHeading}:
-                          </span>{/if}{item.meta}</span
+                            aria-hidden="true">{metaHeading}:</span
+                          >{/if}{item.meta}</span
                       >
                     {:else}
                       <span class="cinder-tool-picker__meta" role="img" aria-label={emptyMetaLabel}
@@ -301,8 +300,8 @@
                       >{#if detailHeading && item.detail}<span class="cinder-sr-only"
                           >{detailHeading}:
                         </span><span class="cinder-tool-picker__fact-label" aria-hidden="true"
-                          >{detailHeading}:
-                        </span>{/if}{item.detail ?? ''}</span
+                          >{detailHeading}:</span
+                        >{/if}{item.detail ?? ''}</span
                     >
                   {/if}
                 </li>

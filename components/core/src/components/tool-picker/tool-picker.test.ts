@@ -207,18 +207,18 @@ describe('ToolPicker', () => {
       ),
     ).toHaveLength(3);
     expect(headings()).toEqual([
-      'Built in, 6',
-      'GitHub, 3, none chosen',
-      'Skills, 2, they follow the tools they use',
+      'Built in, 6 tools',
+      'GitHub, 3 tools, none chosen',
+      'Skills, 2 tools, they follow the tools they use',
     ]);
   });
 
   test('draws no "none chosen" until something is chosen', () => {
     renderPicker({ selected: [] });
     expect(headings()).toEqual([
-      'Built in, 6',
-      'GitHub, 3',
-      'Skills, 2, they follow the tools they use',
+      'Built in, 6 tools',
+      'GitHub, 3 tools',
+      'Skills, 2 tools, they follow the tools they use',
     ]);
     expect(counter()).toBe('0 of 9 tools chosen');
   });
@@ -274,7 +274,7 @@ describe('ToolPicker', () => {
     await fireEvent.click(checkbox('List issues'));
     expect(checkbox('List issues').checked).toBe(true);
     expect(counter()).toBe('4 of 9 tools chosen');
-    expect(headings()[1]).toBe('GitHub, 3');
+    expect(headings()[1]).toBe('GitHub, 3 tools');
   });
 
   test('the counter is a polite live region', () => {
@@ -320,7 +320,7 @@ describe('ToolPicker search', () => {
   test('narrows the list to what matches and the group counts follow', async () => {
     renderPicker();
     await search('issue');
-    expect(headings()).toEqual(['Built in, 1', 'GitHub, 2, none chosen']);
+    expect(headings()).toEqual(['Built in, 1 tools', 'GitHub, 2 tools, none chosen']);
     expect(dialog().querySelector('input[aria-label="Issue refund"]')).not.toBeNull();
     expect(dialog().querySelector('input[aria-label="Lookup order"]')).toBeNull();
     expect(counter()).toBe('3 of 9 tools chosen');
@@ -696,11 +696,14 @@ describe('ToolPicker round-two fixes', () => {
     renderPicker({ metaHeading: 'Risk', detailHeading: 'Asks first' });
     const row = rowOf('Delete branch');
     const prefixes = [...row.querySelectorAll('.cinder-tool-picker__fact-label')];
-    expect(prefixes.map((node) => node.textContent?.trim())).toEqual(['Risk:', 'Asks first:']);
+    // No trailing whitespace: the gap to the value is a margin, so it cannot collapse away.
+    expect(prefixes.map((node) => node.textContent)).toEqual(['Risk:', 'Asks first:']);
     for (const node of prefixes) expect(node.getAttribute('aria-hidden')).toBe('true');
     const source = await Bun.file(new URL('./tool-picker.css', import.meta.url)).text();
     const css = source.replace(/\s+/g, ' ');
-    expect(css).toMatch(/__fact-label \{ display: none;/);
+    expect(css).toMatch(
+      /__fact-label \{ display: none; margin-inline-end: var\(--cinder-space-1\);/,
+    );
     const narrow = css.slice(css.indexOf('@container (max-width: 30rem)'));
     expect(narrow).toMatch(/__fact-label \{ display: inline; \}/);
   });
