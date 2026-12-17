@@ -127,7 +127,9 @@
 
 {#snippet failureAction()}
   {#if errorAction}
-    <Button variant="secondary" size="sm" onclick={errorAction.onAction}>
+    <!-- The failure's action stands in for the confirm button (see `confirmShown`), so it is drawn
+         as the leading action at the footer buttons' size, not as a small outline beside Cancel. -->
+    <Button variant="primary" onclick={errorAction.onAction}>
       {errorAction.label}
     </Button>
   {/if}
