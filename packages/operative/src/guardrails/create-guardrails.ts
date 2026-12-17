@@ -30,6 +30,32 @@ const OUTPUT_ACTIONS: readonly OutputGuardrailAction[] = ['tripwire', 'block', '
 export const DEFAULT_TAINT_THRESHOLD = 0.9;
 
 /**
+ * Throws the `TypeError` a run under `options` would throw at its first check, for a detector,
+ * validator or tool-call group whose action its family does not know. {@link createGuardrails}
+ * builds each check when it first runs, so a host that must refuse such a configuration before
+ * any tool runs calls this first. It runs no detector or validator.
+ */
+export function assertGuardrailsBuild(options: GuardrailsOptions): void {
+  const { input, output, tools, taint, mode = 'validate' } = options;
+  const tripwire = mode === 'tripwire';
+  guardrailPartitions(
+    input?.detectors ?? [],
+    tripwire ? 'tripwire' : (input?.action ?? 'block'),
+    INPUT_ACTIONS,
+  );
+  guardrailPartitions(
+    output?.validators ?? [],
+    tripwire ? 'tripwire' : (output?.action ?? 'block'),
+    OUTPUT_ACTIONS,
+  );
+  createToolCallGuardrail({
+    ...tools,
+    validators: [...(tools?.validators ?? []), ...(taint?.escalatedToolValidators ?? [])],
+    action: tripwire ? 'tripwire' : tools?.action,
+  });
+}
+
+/**
  * Creates coordinated guardrail hooks (input, tool result, and output) with session tainting.
  *
  * The factory wires together input detectors, output validators, and a session taint

@@ -3,6 +3,7 @@
     TableSort,
     TableDensity,
     TableScrollContainerProps,
+    TableVerticalAlign,
   } from '../../components/table/table.types.ts';
   import type { TableCellProps } from '../../components/table-cell/table-cell.types.ts';
   import type { TableHeaderCellProps } from '../../components/table-header-cell/table-header-cell.types.ts';
@@ -12,6 +13,7 @@
     caption?: string;
     stickyHeader?: boolean;
     density?: TableDensity;
+    verticalAlign?: TableVerticalAlign;
     selectable?: boolean;
     scrollable?: boolean;
     frameless?: boolean;
@@ -31,7 +33,14 @@
         'hideBelow' | 'showOnly'
       >
     >;
-    rows: Array<{ id: string; cells: string[]; selectionDisabled?: boolean; current?: boolean }>;
+    rows: Array<{
+      id: string;
+      cells: string[];
+      selectionDisabled?: boolean;
+      current?: boolean;
+      /** Attach the row to the one before it; it takes no selection props. */
+      attached?: boolean;
+    }>;
     /** Optional extra native attributes forwarded to every TableCell (for passthrough tests). */
     cellProps?: Omit<TableCellProps, 'children'>;
     /** Optional extra native attributes forwarded to TableBody (for passthrough tests). */
@@ -54,6 +63,7 @@
     caption,
     stickyHeader = false,
     density,
+    verticalAlign,
     selectable = false,
     scrollable = true,
     frameless = false,
@@ -72,7 +82,7 @@
     headerProps,
   }: TableFixtureProps = $props();
 
-  const selectableRows = $derived(rows.filter((r) => !r.selectionDisabled));
+  const selectableRows = $derived(rows.filter((r) => !r.selectionDisabled && !r.attached));
   const allSelected = $derived(
     selectableRows.length > 0 && selectableRows.every((r) => selectedIds.has(r.id)),
   );
@@ -101,6 +111,7 @@
   bind:sort
   {...caption !== undefined ? { caption } : {}}
   {...density !== undefined ? { density } : {}}
+  {...verticalAlign !== undefined ? { verticalAlign } : {}}
   {stickyHeader}
   {selectable}
   {scrollable}
@@ -132,7 +143,13 @@
   </TableHeader>
   <TableBody {...bodyProps}>
     {#each rows as row (row.id)}
-      {#if row.selectionDisabled}
+      {#if row.attached}
+        <TableRow attached>
+          {#each row.cells as cell, index (index)}
+            <TableCell {...cellProps}>{cell}</TableCell>
+          {/each}
+        </TableRow>
+      {:else if row.selectionDisabled}
         <TableRow selectionDisabled={true}>
           {#each row.cells as cell, index (index)}
             <TableCell {...cellProps}>{cell}</TableCell>

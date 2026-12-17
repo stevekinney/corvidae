@@ -12,6 +12,7 @@
     "./*/schema": "./.metadata/*/schema.json",
     "./*/variables": "./.metadata/*/variables.json",
     "./*/examples": "./.metadata/*/examples.json",
+    "./*/constraints": "./.metadata/*/constraints.json",
     "./components/*": "./src/components/*"
   },
   "scripts": {

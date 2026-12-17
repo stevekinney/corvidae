@@ -11,10 +11,11 @@
  * .metadata/<id>/schema.json       each component's props schema
  * .metadata/<id>/variables.json    the custom properties it declares
  * .metadata/<id>/examples.json     a copy of its authored <id>.examples.json, when it has one
+ * .metadata/<id>/constraints.json  a copy of its authored <id>.constraints.json, when it has one
  * ```
  *
- * The package exports them as `./manifest`, `./<id>/schema`, `./<id>/variables` and
- * `./<id>/examples`. Read them through this module rather than importing the JSON statically, so
+ * The package exports them as `./manifest`, `./<id>/schema`, `./<id>/variables`,
+ * `./<id>/examples` and `./<id>/constraints`. Read them through this module rather than importing the JSON statically, so
  * a type-check never depends on a generated file and a missing one names the command that makes
  * it.
  */
@@ -46,7 +47,7 @@ export function relocatedJsonDocument(text: string, fromPath: string, toPath: st
 export const METADATA_DIRECTORY = '.metadata';
 
 /** The derived files of one component. */
-export type ComponentMetadataKind = 'schema' | 'variables' | 'examples';
+export type ComponentMetadataKind = 'schema' | 'variables' | 'examples' | 'constraints';
 
 export function metadataRoot(packageRoot: string): string {
   return join(packageRoot, METADATA_DIRECTORY);

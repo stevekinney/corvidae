@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from 'bun:test';
 import { Miniflare } from 'miniflare';
 
+import { rejectionOf } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
 import { readD1Migrations } from './d1-migrations.ts';
@@ -368,4 +369,53 @@ test('drops the entries when the worker is disposed', async () => {
   }
 
   expect(await logsOnceSeen(worker)).toEqual([]);
+});
+
+const plainEntry = fixture('plain-worker.ts');
+const nodeImportEntry = fixture('node-import-worker.ts');
+
+async function answer(options: WorkerOptions): Promise<string> {
+  return withWorker(options, ({ dispatchFetch }) =>
+    responseText(dispatchFetch('https://fixture.test/')),
+  );
+}
+
+test('runs the Worker on the compatibility date it is given', async () => {
+  const failure = await rejectionOf(answer({ entry: plainEntry, compatibilityDate: '2999-01-01' }));
+  // workerd refuses a date past its own build, and names the date it was handed.
+  expect((failure as Error).message).toContain('2999-01-01');
+});
+
+test('adds nodejs_compat unless the flags are exact', async () => {
+  expect(await answer({ entry: nodeImportEntry })).toBe('node');
+  expect(await answer({ entry: nodeImportEntry, compatibilityFlags: ['nodejs_compat'] })).toBe(
+    'node',
+  );
+  expect(
+    await answer({
+      entry: nodeImportEntry,
+      compatibilityFlags: ['nodejs_compat'],
+      exactCompatibilityFlags: true,
+    }),
+  ).toBe('node');
+});
+
+test('runs with exactly the flags it is given, so a flag the Worker needs and lacks fails it', async () => {
+  // From 2026-08-04 workerd turns `nodejs_compat` on by default, so a flag the Worker lacks only
+  // fails it on an earlier date.
+  const failure = await rejectionOf(
+    answer({
+      entry: nodeImportEntry,
+      compatibilityDate: '2026-08-03',
+      compatibilityFlags: [],
+      exactCompatibilityFlags: true,
+    }),
+  );
+  expect((failure as Error).message).toContain('node:async_hooks');
+});
+
+test('runs a Worker that needs no flag with no flag at all', async () => {
+  // The bundle's `require` banner imports `node:module`, which only `nodejs_compat` provides, so
+  // a Worker started without the flag must not carry it.
+  expect(await answer({ entry: plainEntry, exactCompatibilityFlags: true })).toBe('plain');
 });

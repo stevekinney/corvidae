@@ -8,10 +8,12 @@ A single-row filtering toolbar for list views: status segments with counts, face
 
 The bar has four kinds of facet, and each is a single control in the row, except a `toggle` or `custom` facet with `menuOnly: true`, which lives in the Filter menu in every layout and shows in the bar only as a removable chip while its filter is applied:
 
-- **`select`**: an always-visible single-choice select that reads "Kind: All". The value is on the control, so it never becomes a chip. Use it for a short list the person switches between, such as a memory list's kind and writer.
+- **`select`**: an always-visible single-choice select that reads "Kind: All". The value is on the control, so it never becomes a chip. Use it for a short list the person switches between, such as a memory list's kind and writer. A select holding any value but its clearing row reads as set: its value is in the accent (`tone="accent"`) and the control carries `data-cinder-applied`, so "Outcome: Failed" stands apart from "Outcome: All".
 - **`choice`**: an add-facet chip ("+ Started by") that opens a popover. With `multiple` (the default) the popover is a titled list of checkboxes with a count at the end of each row and a footer that reads "Matches any selected" beside a Clear link. With `multiple: false` it is a list of radio rows. A facet with a value becomes a tinted chip that reads "Started by: Chats, Goals" with an x that removes it.
 - **`toggle`**: a chip that is on or off, with a dot and a count ("Missed runs 1"). It sits beside the segments for a warning filter that is not a segment, because a row can be both in a segment and in the filter. `menuOnly` (default `false`) keeps it out of the row.
 - **`custom`**: a consumer-supplied snippet for a control that cannot be expressed as a list, such as a date-range picker. `menuOnly` (default `false`) keeps it out of the row.
+
+An option whose label is an identifier (a price version such as `pv-2026-09`, a model name) sets `code: true`, as a `Select` option does. A select facet draws it in the monospace face in its list and on the control once it is chosen, and a choice facet's popover row and the Filter menu draw its label so too. The row that clears a select facet keeps the default face.
 
 ## Layouts
 

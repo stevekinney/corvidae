@@ -764,6 +764,7 @@ function familyManifest(name: string, lanes: { fast: boolean; slow: boolean }): 
       './*/schema': './.metadata/*/schema.json',
       './*/variables': './.metadata/*/variables.json',
       './*/examples': './.metadata/*/examples.json',
+      './*/constraints': './.metadata/*/constraints.json',
     },
     scripts: {
       types: scripts['types'] ?? '',
