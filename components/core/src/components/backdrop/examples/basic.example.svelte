@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Basic backdrop';
   export const description =
-    'A full-viewport scrim that dims content behind it. Click the backdrop to dismiss it.';
+    'A full-viewport scrim that dims content behind it and makes that content inert, so focus cannot reach it. Click the backdrop, or press Escape, to dismiss it: Escape dismisses only a backdrop that has an onclick.';
 </script>
 
 <script lang="ts">

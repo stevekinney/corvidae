@@ -17,6 +17,12 @@ export type BackdropProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'oncl
    */
   scrollLocked?: boolean;
   /**
+   * Mark the page behind the scrim `inert` while it is open, so keyboard focus and assistive
+   * technology cannot reach the content it dims. Set false when you isolate the page yourself.
+   * @default true
+   */
+  isolated?: boolean;
+  /**
    * Enter/leave animation duration in milliseconds. Collapses to 0 under
    * `prefers-reduced-motion`. Overrides the default when provided.
    */
