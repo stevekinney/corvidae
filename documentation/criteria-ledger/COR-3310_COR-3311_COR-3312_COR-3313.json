@@ -1,7 +1,7 @@
 {
   "issue": "COR-3310_COR-3311_COR-3312_COR-3313",
   "branch": "cor-3310-3313",
-  "checkedAt": "d1be18d1961b96caf5465ec59d1fed85f5aaf2d8",
+  "checkedAt": "9b18c5840eae6da8b4c69957323ff0832bc69d11",
   "briefVersion": "c4f213f68125",
   "status": "READY",
   "criteria": [
@@ -43,7 +43,7 @@
     {
       "id": "COR-3311-AC5",
       "status": "met-on-branch",
-      "evidence": "decision-knowledge.test.ts asserts each returned decision equals the ledger's own entry minus the project-private meta (id, decision, kind, source, decidedAt, conditions and every other field); the output schema stays open."
+      "evidence": "Correction round 1: describeDecision passes every field of the entry, meta included. decision-knowledge.test.ts compares each served decision with the raw file entry (toEqual and the same key set), and a fixture with meta and an unknown field; with the old meta-stripping version three tests failed (red), now green. The output schema stays open."
     },
     {
       "id": "COR-3312-AC1",
@@ -58,7 +58,7 @@
     {
       "id": "COR-3312-AC3",
       "status": "met-on-branch",
-      "evidence": "Seeded UI-125 default, pointer: coarse, as a package claim on --_cinder-field-text-floor with components/core/src/styles/field-text-floor.slow.test.ts (postcss: 0px unconditionally, 1rem under @media (pointer: coarse), and the text controls read max(var(--_cinder-field-text-floor, 0px), ...); a 0.8rem mutation fails it); UI-052 default, pointer: coarse, on button with button-hit-area.test.ts (44px under any-pointer: coarse). No dashed disabled edge claim (code only on PR 1762)."
+      "evidence": "Correction round 1: the UI-125 note is narrowed to Input, Textarea, DurationField, Select and Combobox, the controls the test pins (TimeField's timezone select does not read the floor, so it is not claimed), and field-text-floor.slow.test.ts fails when the note names a core component it does not pin. UI-052 stays on Button only: Modal, DisclosureTrigger, Citation and the other users of hit-target carry no UI-052 claim because no test exercises their hit area under a coarse pointer. Seeded UI-125 default, pointer: coarse, as a package claim on --_cinder-field-text-floor with components/core/src/styles/field-text-floor.slow.test.ts (postcss: 0px unconditionally, 1rem under @media (pointer: coarse), and the text controls read max(var(--_cinder-field-text-floor, 0px), ...); a 0.8rem mutation fails it); UI-052 default, pointer: coarse, on button with button-hit-area.test.ts (44px under any-pointer: coarse). No dashed disabled edge claim (code only on PR 1762)."
     },
     {
       "id": "COR-3312-AC4",
