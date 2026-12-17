@@ -1,30 +1,73 @@
-import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
+import { createDefaultRuntimeServices, HookRegistry } from '@lostgradient/lifecycle';
+import type { GovernedMemory } from '@lostgradient/memory';
 import {
+  assertGuardrailsBuild,
   createAgent,
+  createSessionTaintTracker,
+  declaredTaintThreshold,
+  DEFAULT_TAINT_THRESHOLD,
   executeValidator,
+  persistedSessionTaintOf,
   projectValidatorResult,
+  resolveAgentGuardrails,
   stopWhen,
   toJsonSafe,
+  type GuardrailsOptions,
+  type OperativeExecuteOptions,
+  type OperativeHookMap,
+  type PersistedSessionTaint,
   type RunResult,
+  type SessionTaintedEvent,
+  type SessionTaintTracker,
   type Validator,
 } from '@lostgradient/operative';
 import { Context } from '@temporalio/activity';
 import { ApplicationFailure } from '@temporalio/client';
+import {
+  withToolboxIdempotency,
+  type AnyToolbox,
+  type ToolExecutionResult,
+  type ToolRequestContext,
+  type ToolResultCache,
+} from 'armorer';
 import { Conversation } from 'conversationalist';
 
-import type {
-  GoalValidationRequest,
-  SessionActivities,
-  SessionSeed,
-  StepRequest,
-  StoredRunResult,
+import type { BureauMemoryAuthorityOptions } from '../bureau-types/options';
+import {
+  createMemoryPersistHook,
+  createMemoryRecallHook,
+  createRunMemoryAuthority,
+} from '../run-memory';
+import {
+  admitStepAttempt,
+  callListKey,
+  createCallListGuard,
+  createStepTaintRecord,
+  savedResultTenant,
+  STEP_FAILURES,
+  type CallListGuard,
+} from './step-calls';
+import {
+  SAVED_RESULT_TTL_MILLISECONDS,
+  type GoalValidationRequest,
+  type SessionActivities,
+  type SessionSeed,
+  type StepRequest,
+  type StoredRunResult,
 } from './contract';
 
 type AgentOptions = Parameters<typeof createAgent>[0];
-type StepAgentOptions = Pick<AgentOptions, 'generate' | 'instructions' | 'toolbox'>;
+type StepAgentOptions = Pick<
+  AgentOptions,
+  'generate' | 'instructions' | 'toolbox' | 'guardrails' | 'additionalGuardrails'
+>;
 
 export interface TemporalSessionActivityOptions {
-  /** Load the named, pinned definition in the specified scope, or refuse the step. */
+  /**
+   * Load the named, pinned definition in the specified scope, or refuse the step. Its `guardrails`
+   * and `additionalGuardrails` are the pinned revision's own declaration, with its owner-file and
+   * plugin additions, so a revision changes whenever its guardrails change.
+   */
   readonly resolveAgent: (
     request: StepRequest,
     signal: AbortSignal,
@@ -34,6 +77,152 @@ export interface TemporalSessionActivityOptions {
     request: GoalValidationRequest,
     signal: AbortSignal,
   ) => Validator | undefined | Promise<Validator | undefined>;
+  /**
+   * The Worker's guardrail policy for an agent that declares none of its own, as a Weft-backed
+   * Bureau's `guardrails` is: a configuration replaces Operative's preset and `false` opts such an
+   * agent out. An agent's own declaration takes precedence over it.
+   */
+  readonly guardrails?: GuardrailsOptions | false;
+  /**
+   * The governed memory a step recalls from and remembers its answer in, as a Weft-backed Bureau's
+   * `memory` is. The host supplies it, built over storage both the host's `bureau.memory` and every
+   * Worker process reach. Left out, a step has no memory.
+   */
+  readonly memory?: GovernedMemory;
+  /** The deployment's grant to a step's memory, as a Weft-backed Bureau's `memoryAuthority`. */
+  readonly memoryAuthority?: BureauMemoryAuthorityOptions;
+  /**
+   * The store a step saves its repeat-safe tools' results and its call list in, so it can run again
+   * after a lost Activity result without repeating a tool effect. It must compare-and-set across
+   * every Worker process and keep entries at least as long as a step's attempts. Left out, a step
+   * that may have run any tool keeps one attempt.
+   */
+  readonly savedResults?: ToolResultCache;
+}
+
+/**
+ * The request authority of a step, from the Workflow's trusted identity and never from input: the
+ * session's principal acting in the Bureau's scope, with Weft's default grant for a run whose
+ * caller states none. Its tenant names both, so the step's saved results are the principal's own.
+ */
+function stepRequestContext(request: StepRequest): ToolRequestContext {
+  return {
+    authority: {
+      principalId: request.principal,
+      tenantId: savedResultTenant(request.scope, request.principal),
+      ownerId: request.principal,
+      capabilities: ['tools:execute'],
+      authorizationRevision: 'bureau:1',
+    },
+    agentId: request.agentName,
+    runId: request.executionId,
+  };
+}
+
+/**
+ * A step's memory hooks, as Weft registers them for a run (COR-41, COR-1546): the Bureau's scope is
+ * the tenant, the session's principal the owner and the agent the collection. A Temporal step is a
+ * one-step run, so each hook reads the session's step: recall runs on the session's first step,
+ * the answer of a step with no tool calls is remembered, and the write's dedupe key is the Run and
+ * the session step, so a repeated step writes once and a later step is never taken for it. A
+ * recall a detector flags at or above the threshold taints the session through `taint`, which
+ * `record` stores before the recall hook returns, and every recall guardrail is told whether the
+ * session is tainted now (COR-2107, COR-2197).
+ */
+function memoryHooks(
+  memory: GovernedMemory,
+  request: StepRequest,
+  options: BureauMemoryAuthorityOptions | undefined,
+  taint: {
+    readonly tracker: SessionTaintTracker;
+    readonly threshold: number;
+    readonly sessionTainted: () => boolean;
+    readonly record: () => Promise<void>;
+  },
+): HookRegistry<OperativeHookMap> {
+  const authority = createRunMemoryAuthority(
+    stepRequestContext(request),
+    { runId: request.executionId, tenantId: request.scope, ownerId: request.principal },
+    options,
+  );
+  // The driver names a session by its Workflow ID, the part of the Run's execution ID before `@`.
+  const sessionId = request.executionId.slice(0, request.executionId.lastIndexOf('@'));
+  const target = { collection: request.agentName, sessionId };
+  const { tracker, threshold, sessionTainted, record } = taint;
+  const recall = createMemoryRecallHook(
+    memory,
+    authority,
+    target,
+    async (detection, step) => {
+      if (detection.confidence < threshold) return;
+      tracker.taint({
+        reason: `Recalled memory flagged by ${detection.detector} (${detection.category})`,
+        detector: detection.detector,
+        category: detection.category,
+        confidence: detection.confidence,
+        step,
+        provenance: 'recalled-memory',
+      });
+      await tracker.settled();
+      // The recall quarantined the flagged record, so a later attempt of this step cannot raise the
+      // taint again: it is stored before the hook returns, as Weft stores it (COR-2105).
+      await record();
+    },
+    sessionTainted,
+  );
+  const persist = createMemoryPersistHook(memory, authority, target, request.executionId);
+  const hooks = new HookRegistry<OperativeHookMap>();
+  hooks.on('prepareStep', (context) => recall({ ...context, step: request.step - 1 }), {
+    id: 'bureau:memory-recall',
+    replay: 'effectful',
+  });
+  hooks.on(
+    'onStep',
+    async (context) => {
+      if (context.toolCalls.length > 0) return;
+      await persist({ ...context, step: request.step });
+    },
+    { id: 'bureau:memory-persist', replay: 'effectful' },
+  );
+  return hooks;
+}
+
+/**
+ * The confidence at which a flagged recall taints the session, judged as Weft judges it (COR-2385):
+ * the agent's own declared threshold, then the Worker's policy's, then Operative's default.
+ */
+function recallTaintThreshold(
+  definition: StepAgentOptions,
+  inherited: GuardrailsOptions | false | undefined,
+): number {
+  return (
+    declaredTaintThreshold(definition) ??
+    (inherited === false ? undefined : inherited?.taint?.taintThreshold) ??
+    DEFAULT_TAINT_THRESHOLD
+  );
+}
+
+/**
+ * Fails the step before any tool runs when the guardrails resolved for the pinned revision cannot
+ * be built: guardrails decide what an agent may do, so a step never runs without them.
+ */
+function assertStepGuardrails(
+  definition: StepAgentOptions,
+  inherited: GuardrailsOptions | false | undefined,
+): void {
+  try {
+    const resolved = resolveAgentGuardrails(
+      definition.guardrails,
+      inherited,
+      definition.additionalGuardrails,
+    );
+    if (resolved !== undefined) assertGuardrailsBuild(resolved);
+  } catch (error) {
+    throw ApplicationFailure.nonRetryable(
+      `The guardrails of the pinned Bureau agent revision cannot be built: ${errorMessage(error)}`,
+      'BUREAU_GUARDRAILS_UNAVAILABLE',
+    );
+  }
 }
 
 function errorMessage(error: unknown) {
@@ -68,6 +257,88 @@ function storeResult(result: RunResult, request: StepRequest): StoredRunResult {
   };
 }
 
+/**
+ * Admits one attempt of a step before it does anything else that can fail or take effect, such as
+ * resolving its agent (COR-3179): the attempt records itself, and a later attempt runs only when
+ * every earlier one recorded itself too. An attempt that fails after it is admitted and before it
+ * generates leaves its record, so the next attempt runs. Without a store, a later attempt fails
+ * before anything runs, since nothing shows what an earlier attempt did. Returns the attempt.
+ */
+async function admitAttempt(
+  request: StepRequest,
+  savedResults: ToolResultCache | undefined,
+): Promise<number> {
+  const { attempt } = Context.current().info;
+  if (savedResults === undefined) {
+    if (attempt > 1) {
+      throw ApplicationFailure.nonRetryable(
+        'A step run without a saved-result store cannot run again.',
+        STEP_FAILURES.notRepeatable,
+      );
+    }
+    return attempt;
+  }
+  await admitStepAttempt({
+    store: savedResults,
+    tenant: savedResultTenant(request.scope, request.principal),
+    executionId: request.executionId,
+    step: request.step,
+    attempt,
+  });
+  return attempt;
+}
+
+/**
+ * How one admitted attempt of a step runs its tools (COR-3179). With a saved-result store, Bureau
+ * wraps the resolved toolbox itself, so its repeat-safe tools save their results under the
+ * principal's own tenant, and the attempt's calls pass the call-list guard before any runs; a
+ * toolbox the host wrapped is not trusted as repeat-safe.
+ */
+function stepTools(
+  request: StepRequest,
+  definition: StepAgentOptions,
+  savedResults: ToolResultCache | undefined,
+  attempt: number,
+): {
+  readonly guard?: CallListGuard;
+  readonly options: { toolbox?: AnyToolbox; executeOptions?: OperativeExecuteOptions };
+} {
+  if (savedResults === undefined) return { options: {} };
+  const requestContext = stepRequestContext(request);
+  const tenantId = requestContext.authority.tenantId;
+  const guard = createCallListGuard({
+    store: savedResults,
+    key: callListKey(tenantId, request.executionId, request.step),
+    attemptId: `${request.executionId}/${request.step}/${attempt}`,
+    toolbox: definition.toolbox,
+  });
+  return {
+    guard,
+    options: {
+      ...(definition.toolbox === undefined
+        ? {}
+        : {
+            toolbox: withToolboxIdempotency(definition.toolbox, {
+              cache: savedResults,
+              tenantId,
+              defaultTTL: SAVED_RESULT_TTL_MILLISECONDS,
+              createAttemptId: () => crypto.randomUUID(),
+            }),
+          }),
+      executeOptions: { requestContext },
+    },
+  };
+}
+
+/** Whether a tool started in an earlier attempt and recorded no result. */
+function unknownOutcome(result: RunResult): boolean {
+  return result.steps.some((step) =>
+    step.results.some(
+      (settled: ToolExecutionResult) => settled.idempotency?.outcome === 'unknown-outcome',
+    ),
+  );
+}
+
 function addPendingInput(request: StepRequest, instructions: StepAgentOptions['instructions']) {
   const { seed, pending } = request;
   if (pending.length === 0) return seed;
@@ -99,8 +370,134 @@ function addPendingInput(request: StepRequest, instructions: StepAgentOptions['i
 export function createTemporalSessionActivities({
   resolveAgent,
   resolveValidator,
+  guardrails,
+  memory,
+  memoryAuthority,
+  savedResults,
 }: TemporalSessionActivityOptions): SessionActivities {
+  // Initialized once per Worker, as a Weft-backed Bureau initializes its memory once; a failed
+  // initialization is tried again by the next step.
+  let memoryReady: Promise<void> | undefined;
+  const initializeMemory = (governed: GovernedMemory) => {
+    memoryReady ??= governed.init().catch((error: unknown) => {
+      memoryReady = undefined;
+      throw error;
+    });
+    return memoryReady;
+  };
+  const agentStep: SessionActivities['bureauAgentStep'] = async (request) =>
+    runCancellableActivity(async (signal) => {
+      const attempt = await admitAttempt(request, savedResults);
+      const definition = await resolveAgent(request, signal);
+      if (definition === undefined) {
+        throw ApplicationFailure.nonRetryable(
+          'The pinned Bureau agent definition is unavailable.',
+          'BUREAU_DEFINITION_UNAVAILABLE',
+        );
+      }
+      assertStepGuardrails(definition, guardrails);
+      const { guard, options } = stepTools(request, definition, savedResults, attempt);
+      // The session's taint starts each step's tracker, and a taint this step raises is carried
+      // to the next by the Workflow, as Weft carries it in session metadata. With a saved-result
+      // store, a taint a flagged recall raised in an earlier attempt of this step holds for this
+      // one too; without one, a step makes one attempt and the taint lives in this closure alone.
+      const taintRecord =
+        savedResults === undefined
+          ? undefined
+          : createStepTaintRecord({
+              store: savedResults,
+              tenant: savedResultTenant(request.scope, request.principal),
+              executionId: request.executionId,
+              step: request.step,
+            });
+      const recorded = await taintRecord?.read();
+      let raised: PersistedSessionTaint | undefined = recorded;
+      const raise = (event: SessionTaintedEvent) => {
+        raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
+      };
+      let taintFailure: ApplicationFailure | undefined;
+      let taintStored = recorded !== undefined;
+      const recordTaint = async () => {
+        if (taintRecord === undefined || raised === undefined || taintStored) return;
+        taintStored = true;
+        try {
+          raised = await taintRecord.write(raised);
+        } catch (error) {
+          taintFailure =
+            error instanceof ApplicationFailure
+              ? error
+              : ApplicationFailure.nonRetryable(errorMessage(error), STEP_FAILURES.taintUnrecorded);
+        }
+      };
+      if (memory !== undefined) await initializeMemory(memory);
+      const sessionTaint = request.taint ?? recorded;
+      const hooks =
+        memory === undefined
+          ? undefined
+          : memoryHooks(memory, request, memoryAuthority, {
+              tracker: createSessionTaintTracker({
+                ...(sessionTaint === undefined ? {} : { initial: sessionTaint }),
+                onTainted: raise,
+                runId: request.executionId,
+              }),
+              threshold: recallTaintThreshold(definition, guardrails),
+              // Tainted from an earlier step or attempt, or by any check of this one.
+              sessionTainted: () => request.taint !== undefined || raised !== undefined,
+              record: recordTaint,
+            });
+      const { generate } = definition;
+      const agent = createAgent({
+        ...definition,
+        ...options,
+        ...(hooks === undefined ? {} : { hooks }),
+        // The calls a generation asks for pass the guard before any of them runs, and a step whose
+        // taint could not be recorded generates nothing.
+        generate: async (context) => {
+          if (taintFailure !== undefined) throw taintFailure;
+          if (guard?.failure !== undefined) throw guard.failure;
+          const response = await generate({ ...context, step: request.step - 1 });
+          await guard?.admit(response.toolCalls ?? []);
+          return response;
+        },
+        maximumSteps: 1,
+        stopWhen: stopWhen.maximumSteps(1),
+      });
+      const input = addPendingInput(request, definition.instructions);
+      const result = await agent
+        .run(input, {
+          agentName: request.agentName,
+          signal,
+          ...(guardrails === undefined ? {} : { inheritedGuardrails: guardrails }),
+          sessionTaint: {
+            ...(request.taint === undefined ? {} : { initial: request.taint }),
+            onTainted: raise,
+          },
+        })
+        .result();
+      signal.throwIfAborted();
+      if (taintFailure !== undefined) throw taintFailure;
+      // An earlier attempt still running after Temporal gave up on it can flag the recall, and
+      // quarantine its record, after this attempt read the step's taint: read it again, so the
+      // step never reports an untainted result once a taint is recorded for it.
+      raised ??= await taintRecord?.read();
+      if (guard?.failure !== undefined) throw guard.failure;
+      if (guard !== undefined && unknownOutcome(result)) {
+        throw ApplicationFailure.nonRetryable(
+          'A tool the step started earlier recorded no result, so its effect is unknown.',
+          STEP_FAILURES.outcomeUnknown,
+        );
+      }
+      const stored = storeResult(result, request);
+      const last = stored.steps.at(-1);
+      return {
+        result: stored,
+        finished: stored.error !== undefined || last === undefined || last.toolCalls.length === 0,
+        ...(raised === undefined ? {} : { taint: raised }),
+      };
+    });
   return {
+    bureauAgentStep: agentStep,
+    bureauRetryingAgentStep: agentStep,
     async bureauValidateGoalAttempt(request) {
       return runCancellableActivity(async (signal) => {
         const validator = await resolveValidator?.(request, signal);
@@ -134,38 +531,6 @@ export function createTemporalSessionActivities({
         );
         signal.throwIfAborted();
         return projectValidatorResult({ identity: pinned, ...execution });
-      });
-    },
-    async bureauAgentStep(request) {
-      return runCancellableActivity(async (signal) => {
-        const definition = await resolveAgent(request, signal);
-        if (definition === undefined) {
-          throw ApplicationFailure.nonRetryable(
-            'The pinned Bureau agent definition is unavailable.',
-            'BUREAU_DEFINITION_UNAVAILABLE',
-          );
-        }
-        const { generate } = definition;
-        const agent = createAgent({
-          ...definition,
-          generate: (context) => generate({ ...context, step: request.step - 1 }),
-          maximumSteps: 1,
-          stopWhen: stopWhen.maximumSteps(1),
-        });
-        const input = addPendingInput(request, definition.instructions);
-        const result = await agent
-          .run(input, {
-            agentName: request.agentName,
-            signal,
-          })
-          .result();
-        signal.throwIfAborted();
-        const stored = storeResult(result, request);
-        const last = stored.steps.at(-1);
-        return {
-          result: stored,
-          finished: stored.error !== undefined || last === undefined || last.toolCalls.length === 0,
-        };
       });
     },
   };
