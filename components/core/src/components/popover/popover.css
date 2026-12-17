@@ -40,6 +40,8 @@
    * Floating UI coordinates, so waiting for an anchored position would leave a
    * usable picker hidden on a short screen. */
   .cinder-popover[data-cinder-sheet='docked'] {
+    /* The docked sheet's Close button is this wide; the title and the first content line reserve it. */
+    --_cinder-popover-close-size: 2.25rem;
     visibility: visible;
     pointer-events: auto;
     opacity: 1;
@@ -82,8 +84,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 2.25rem;
-    min-block-size: 2.25rem;
+    inline-size: var(--_cinder-popover-close-size);
+    min-block-size: var(--_cinder-popover-close-size);
     padding: var(--cinder-space-1);
     border: none;
     border-radius: var(--cinder-radius-md);
@@ -120,13 +122,13 @@
     display: flex;
     align-items: center;
     min-block-size: var(--cinder-space-8);
-    padding-inline-end: calc(2.25rem + var(--cinder-space-1));
+    padding-inline-end: calc(var(--_cinder-popover-close-size) + var(--cinder-space-1));
   }
 
   /* With no title (a text-only popover hides it), the first line of content still clears the
    * control. */
   .cinder-popover[data-cinder-sheet='docked']:not(:has(> .cinder-popover__sheet-title)) {
-    padding-block-start: calc(2.25rem + var(--cinder-space-1));
+    padding-block-start: calc(var(--_cinder-popover-close-size) + var(--cinder-space-1));
   }
 
   @media (forced-colors: active) {
