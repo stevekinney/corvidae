@@ -14,6 +14,7 @@ Set `current` to mark the row associated with an open review or detail pane. The
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `attached` | `boolean` | no | `false` | Attaches this body row to the row before it, for a row that belongs to it, such as a full-width note about it (a Callout in a cell that spans every column). No divider falls between the two, so the divider under this row is the pair's. Hovering either row tints both, and the row before's open or current tint covers this row too. In a selectable table an attached row takes no selection props and draws an empty selection cell: the row before it is the one selected. |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-table__row`. |
 | `current` | `boolean` | no | — | Marks the current row. The consumer is responsible for marking only one row current per table. |
 | `selected` | `boolean` | no | — | Whether the row's selection checkbox is checked. Required in selectable tables alongside `onSelectedChange` and `selectionLabel`. |

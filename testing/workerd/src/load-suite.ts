@@ -37,7 +37,11 @@ const standInPath = fileURLToPath(new URL('./in-isolate/bun-test-standin.ts', im
 const runnerPath = fileURLToPath(new URL('./in-isolate/runner-durable-object.ts', import.meta.url));
 const runtimePath = fileURLToPath(new URL('./runtime.ts', import.meta.url));
 
-export type RunSuiteOptions = Omit<WorkerOptions, 'entry'> & {
+/**
+ * What `runSuiteInWorkerd` takes: a Worker's options, but never `exactCompatibilityFlags`, since the
+ * runner's own entry always needs `nodejs_compat`.
+ */
+export type RunSuiteOptions = Omit<WorkerOptions, 'entry' | 'exactCompatibilityFlags'> & {
   /** Absolute path to the in-isolate test module, which imports from `bun:test`. */
   suite: string;
   /** Module specifiers the bundler resolves to the given absolute path instead. */

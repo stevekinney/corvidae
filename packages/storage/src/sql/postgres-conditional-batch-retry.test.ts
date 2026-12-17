@@ -33,9 +33,13 @@ function scriptedPool(
   const pool: PostgresPool = {
     query: async () => ({ rows: [{ collation: 'C' }] }),
     connect: async () => ({
-      query: async (sql: string) => {
+      query: async (sql: string, parameters?: unknown[]) => {
         statements.push(sql);
         if (sql.includes('clock_timestamp()')) return { rows: [{ valid: deadlineValid }] };
+        if (armed && sql.includes('DO NOTHING')) {
+          // The insert of a key conditioned absent reports every key as inserted.
+          return { rows: [], rowCount: ((parameters ?? [[]])[0] as unknown[]).length };
+        }
         if (armed && sql.startsWith('BEGIN')) {
           const outcome = outcomes[Math.min(began, outcomes.length - 1)];
           began += 1;
@@ -162,6 +166,21 @@ describe('PostgresKeyValueStorage conditionalBatch retry lifecycle', () => {
     expect(scripted.statements.some((statement) => statement.startsWith('INSERT INTO'))).toBe(true);
     expect(scripted.statements.at(-1)).toBe('ROLLBACK');
   });
+  it('takes the sorted key locks as the first statement after BEGIN, before any read (COR-3197)', async () => {
+    const scripted = scriptedPool(['proceed']);
+    const storage = new PostgresKeyValueStorage({ pool: scripted.pool }, refusePoolFactory);
+    await scripted.arm(storage);
+    const before = scripted.statements.length;
+
+    await storage.conditionalBatch([...writeIfAbsent[0]], [...writeIfAbsent[1]]);
+
+    const [begin, lock, read] = scripted.statements.slice(before);
+    expect(begin).toBe('BEGIN ISOLATION LEVEL READ COMMITTED');
+    expect(lock).toContain('pg_advisory_xact_lock');
+    expect(lock).toEndWith('ORDER BY hash');
+    expect(read).toStartWith('SELECT key, value');
+  });
+
   it.each(cases)('$name', async ({ outcomes, conditions, expected, attempts, delays }) => {
     const scripted = scriptedPool(outcomes);
     const waited: number[] = [];

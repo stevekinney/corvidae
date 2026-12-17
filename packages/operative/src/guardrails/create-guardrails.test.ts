@@ -4,7 +4,7 @@ import { Conversation } from 'conversationalist';
 
 import { GuardrailTripwireError } from '../errors';
 import type { GuardrailFiring } from '../types';
-import { createGuardrails } from './create-guardrails';
+import { assertGuardrailsBuild, createGuardrails } from './create-guardrails';
 import type {
   DetectionResult,
   InputDetector,
@@ -827,6 +827,35 @@ describe('createGuardrails with an action per guardrail', () => {
     expect(
       await guardrails.prepareStep(createTestContext()).catch((error) => error),
     ).toBeInstanceOf(TypeError);
+  });
+});
+
+describe('assertGuardrailsBuild refuses, before any check runs, what a run would fail on', () => {
+  const refuse = async () => ({ valid: false, category: 'fixture', confidence: 1 });
+
+  it('refuses an unknown action in each family, and an escalated tool validator’s', () => {
+    const detector = createMockDetector('d', triggeredDetection);
+    const validator = createMockValidator('v', { valid: false, category: 'c', confidence: 1 });
+    const unknown = 'explode' as 'block';
+    for (const configuration of [
+      { input: { detectors: [{ guardrail: detector, action: unknown }] } },
+      { output: { validators: [{ guardrail: validator, action: unknown }] } },
+      { tools: { validators: [{ name: 't', action: unknown, validate: refuse }] } },
+      { taint: { escalatedToolValidators: [{ name: 't', action: unknown, validate: refuse }] } },
+    ]) {
+      expect(() => assertGuardrailsBuild(configuration)).toThrow(TypeError);
+    }
+  });
+
+  it('accepts a configuration whose actions are all known, without running it', () => {
+    const validate = mock(refuse);
+    expect(() =>
+      assertGuardrailsBuild({
+        mode: 'tripwire',
+        tools: { validators: [{ name: 't', action: 'block', validate }] },
+      }),
+    ).not.toThrow();
+    expect(validate).not.toHaveBeenCalled();
   });
 });
 

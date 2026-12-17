@@ -62,6 +62,91 @@ test('open and current rows keep their accent tint on hover', () => {
   expect(declarationsFor(tableCss, `${row}:hover`).get('background')).toBe(tint);
 });
 
+describe('Table attached rows (cinder#1635)', () => {
+  test('a row followed by an attached row draws no divider, and the attached row draws the one under the pair', () => {
+    // Every body cell draws the divider; the rule for a row followed by an attached row takes it
+    // away. happy-dom cannot resolve the divider's `var()` shorthand, so the test reads which cells
+    // each rule selects and what the rule declares.
+    const divider = '.cinder-table__cell';
+    const noDivider =
+      '.cinder-table__body .cinder-table__row:has(+ .cinder-table__row[data-cinder-attached]) > .cinder-table__cell';
+    expect(declarationsFor(tableCss, divider).get('border-bottom')).toBe(
+      'var(--cinder-border-width) solid var(--cinder-border-muted)',
+    );
+    expect(declarationsFor(tableCss, noDivider).get('border-bottom')).toBe('0');
+    const { container } = render(Wrapper, {
+      columns: [{ key: 'name', label: 'Name' }],
+      rows: [
+        { id: '1', cells: ['Alice'] },
+        { id: '2', cells: ['Partial data for Alice'], attached: true },
+        { id: '3', cells: ['Bob'] },
+        { id: '4', cells: ['Carol'] },
+      ],
+    });
+    const cells = [...container.querySelectorAll('tbody tr > td')];
+    expect(cells.map((cell) => cell.matches(divider))).toEqual([true, true, true, true]);
+    // Only the row before the attached one loses its divider; the note draws the pair's.
+    expect(cells.map((cell) => cell.matches(noDivider))).toEqual([true, false, false, false]);
+  });
+
+  test('hovering either row of a pair tints both, and an open or current row lends its tint to its attached row', () => {
+    const hover = 'var(--_cinder-table-row-hover)';
+    const tint = 'color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)';
+    expect(
+      declarationsFor(
+        tableCss,
+        '.cinder-table__body .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has( + .cinder-table__row[data-cinder-attached]:hover )',
+      ).get('background'),
+    ).toBe(hover);
+    expect(
+      declarationsFor(
+        tableCss,
+        '.cinder-table__body .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]',
+      ).get('background'),
+    ).toBe(hover);
+    const pair =
+      '.cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]';
+    expect(declarationsFor(tableCss, pair).get('background')).toBe(tint);
+    expect(declarationsFor(tableCss, `${pair}:hover`).get('background')).toBe(tint);
+  });
+
+  test('the stacked forms drop the divider between a row and its attached row too', () => {
+    for (const form of ['control', 'card'] as const) {
+      expect(
+        stackDeclarations(
+          tableCss,
+          form,
+          ' .cinder-table__body .cinder-table__row:has(+ .cinder-table__row[data-cinder-attached])',
+        ).get('border-bottom'),
+      ).toBe('0');
+    }
+  });
+
+  test('the card form, which tints a row on its ::after, tints the pair together too', () => {
+    const background = (suffix: string, media?: string) =>
+      stackDeclarations(tableCss, 'card', ` .cinder-table__body ${suffix}`, media).get(
+        'background',
+      );
+    expect(
+      background(
+        '.cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(+ .cinder-table__row[data-cinder-attached]:hover)::after',
+        '(hover: hover)',
+      ),
+    ).toBe('var(--_cinder-table-row-hover)');
+    expect(
+      background(
+        '.cinder-table__row:hover:not([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]::after',
+        '(hover: hover)',
+      ),
+    ).toBe('var(--_cinder-table-row-hover)');
+    expect(
+      background(
+        '.cinder-table__row:is([data-cinder-open], [data-cinder-current]) + .cinder-table__row[data-cinder-attached]::after',
+      ),
+    ).toBe('color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)');
+  });
+});
+
 describe('Table column visibility', () => {
   test('body cells take visibility from their column, except across a span', () => {
     const { container } = render(Wrapper, {

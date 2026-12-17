@@ -60,6 +60,38 @@ describe('TableRow', () => {
     expect(checkbox?.closest('.cinder-table__selection-hit')).toBeNull();
   });
 
+  test('an attached row is marked, and a row without it is not (cinder#1635)', () => {
+    const { container } = render(Wrapper, {
+      columns,
+      rows: [
+        { id: '1', cells: ['Alice'] },
+        { id: '2', cells: ['Partial data for Alice'], attached: true },
+      ],
+    });
+    const [first, second] = container.querySelectorAll('tbody tr');
+    expect(first?.hasAttribute('data-cinder-attached')).toBe(false);
+    expect(second?.hasAttribute('data-cinder-attached')).toBe(true);
+  });
+
+  test('in a selectable table an attached row needs no selection props and keeps the column with an empty cell (cinder#1635)', () => {
+    const { container } = render(Wrapper, {
+      columns,
+      selectable: true,
+      rows: [
+        { id: '1', cells: ['Alice'] },
+        { id: '2', cells: ['Partial data for Alice'], attached: true },
+      ],
+    });
+    const [first, second] = container.querySelectorAll('tbody tr');
+    expect(first?.querySelector('input[type="checkbox"]')?.getAttribute('aria-label')).toBe(
+      'Select Alice',
+    );
+    const selectionCell = second?.querySelector('.cinder-table__cell--selection');
+    expect(selectionCell).not.toBeNull();
+    expect(selectionCell?.childElementCount).toBe(0);
+    expect(second?.querySelectorAll('td')).toHaveLength(first?.querySelectorAll('td').length ?? 0);
+  });
+
   test('throws when a selectable body row supplies only part of the selection-prop trio', () => {
     expect(() => render(InvalidSelectionFixture, { partialTrio: true })).toThrow(/must supply/);
   });

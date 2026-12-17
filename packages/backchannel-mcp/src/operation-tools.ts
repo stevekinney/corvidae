@@ -61,6 +61,21 @@ export type OperationMcpMountOptions = {
     readonly version: string;
   };
   /**
+   * The name a tool answers to, keyed by operation name, for a tool whose public name cannot be an
+   * operation name (an operation name has lowercase letters and digits between dots, while a tool
+   * name may carry underscores). A call still runs the operation of the original name, and
+   * `toolMeta` stays keyed by the operation name. An entry for an operation that is not served as
+   * a tool is ignored. A tool name must be 1 to 128 characters of letters, digits, `_`, `-` and
+   * `.`, and no two tools may share one.
+   */
+  readonly toolNames?: Readonly<Record<string, string>>;
+  /**
+   * How a model should use this server, which a client reads from the handshake (`instructions` in
+   * the `initialize` result and in the 2026-07-28 `server/discover` result). Absent, the server
+   * sends none.
+   */
+  readonly instructions?: string;
+  /**
    * The most elements one call to a `subscription` tool returns. The tool answers with what is
    * recorded after its `fromCursor`, up to this many, and the cursor to resume from. Defaults to 100.
    */
@@ -202,7 +217,14 @@ export function operationServerFactory(
   const limits = collectionLimits(options);
   const { name, title, version } = options.serverInfo;
   const serverInfo = { name, ...(title === undefined ? {} : { title }), version };
+  const { instructions } = options;
+  if (instructions !== undefined && instructions.trim() === '') {
+    throw new RangeError('createOperationMcpMount: instructions must not be empty');
+  }
   const resources = validatedResources(options.resources ?? []);
+  const toolNames = validatedToolNames(options.toolNames ?? {});
+  const toolNameOf = (operationName: string) =>
+    Object.hasOwn(toolNames, operationName) ? toolNames[operationName]! : operationName;
   const { operationFilter, scopeChallenge } = options;
   const toolMeta = options.toolMeta ?? {};
   const metaOf = (operationName: string) =>
@@ -217,7 +239,27 @@ export function operationServerFactory(
       options.oauth === true,
       scopeChallenge,
       operationFilter,
+      instructions,
+      toolNameOf,
     );
+}
+
+const TOOL_NAME_PATTERN = /^[A-Za-z0-9_.-]{1,128}$/;
+
+function validatedToolNames(
+  toolNames: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  const seen = new Set<string>();
+  for (const toolName of Object.values(toolNames)) {
+    if (!TOOL_NAME_PATTERN.test(toolName)) {
+      throw new RangeError(`createOperationMcpMount: "${toolName}" is not a valid tool name`);
+    }
+    if (seen.has(toolName)) {
+      throw new RangeError(`createOperationMcpMount: tool name "${toolName}" is given twice`);
+    }
+    seen.add(toolName);
+  }
+  return { ...toolNames };
 }
 
 function collectionLimits(options: OperationMcpMountOptions): CollectionLimits {
@@ -311,9 +353,12 @@ function buildServer(
   oauth: boolean,
   scopeChallenge: OperationMcpMountOptions['scopeChallenge'],
   operationFilter: OperationMcpMountOptions['operationFilter'],
+  instructions: string | undefined,
+  toolNameOf: (operationName: string) => string,
 ): McpServer {
   const server = new McpServer(serverInfo, {
     capabilities: resources.length === 0 ? { tools: {} } : { tools: {}, resources: {} },
+    ...(instructions === undefined ? {} : { instructions }),
   });
   registerResources(server, context, resources);
   for (const operation of context.operations) {
@@ -332,7 +377,7 @@ function buildServer(
     )
       continue;
     server.registerTool(
-      operation.name,
+      toolNameOf(operation.name),
       {
         title: operation.summary,
         description: operation.description ?? operation.summary,

@@ -14,8 +14,8 @@ const operations = {
 } as const;
 
 const features = {
-  memory: 'unsupported',
-  guardrails: 'unsupported',
+  memory: 'supported',
+  guardrails: 'supported',
   toolApproval: 'unsupported',
   expiringWait: 'unsupported',
   recurringSchedule: 'unsupported',
@@ -27,7 +27,7 @@ const features = {
 // The driver reads its capabilities without calling Temporal, so the client is an empty double.
 const client = { workflow: {}, schedule: {} } as never;
 
-it('reports every feature key unsupported and keeps the operation keys on the Temporal driver', () => {
+it('reports the Temporal driver feature keys and keeps its operation keys', () => {
   const withoutGoals = createTemporalBureauExecution({
     client,
     taskQueue: 'queue',
