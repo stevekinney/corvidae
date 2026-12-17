@@ -1533,10 +1533,12 @@ describe('JsonSchemaEditor — unknown type and column tracks', () => {
 });
 
 describe('JsonSchemaEditor round-three layout', () => {
-  test('the property table keeps a muted border in both themes, the page-edge hairline being transparent in dark', async () => {
+  test('the property table is frameless inside the editor card, so no box nests in a box', async () => {
+    const source = await Bun.file(new URL('./property-list.svelte', import.meta.url)).text();
+    expect(source).toMatch(/<Table\s+frameless\b/);
     const css = await Bun.file(new URL('./json-schema-editor.css', import.meta.url)).text();
-    expect(css).toMatch(
-      /\.cinder-jse-property-list \.cinder-table-scroll:not\(\[data-cinder-frameless\]\) \{\s*border: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);/,
+    expect(css).not.toMatch(
+      /\.cinder-table-scroll:not\(\[data-cinder-frameless\]\) \{\s*border: var/,
     );
   });
 

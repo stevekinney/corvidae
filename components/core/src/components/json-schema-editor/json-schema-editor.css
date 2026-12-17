@@ -342,15 +342,8 @@
     margin: calc(-1 * var(--cinder-ring-width));
   }
 
-  /* The editor card is the table's surface, so the table's own page-edge hairline (transparent in
-     dark, where it parts nothing) gives way to a muted border that shows in both themes. */
-  .cinder-jse-property-list .cinder-table-scroll:not([data-cinder-frameless]) {
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
-  }
-
-  .cinder-jse-property-list .cinder-table-scroll:not([data-cinder-frameless])::before {
-    content: none;
-  }
+  /* The editor card is the table's surface: the table is frameless (Table's `frameless`), so the
+     card is the only frame and the row hairlines part the rows. A box inside a box reads as clutter. */
 
   /* The one icon menu that holds a row's actions in a narrow container, and the type and
      description under the field's name there: both wait for the container to be narrow. */

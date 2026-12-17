@@ -415,8 +415,8 @@ describe('InvocationRuleBuilder', () => {
     test('displays rule label in the header', () => {
       const { container } = renderBuilder([makeRule()]);
       expect(
-        container.querySelector<HTMLInputElement>(
-          'input[aria-label="Rule name for PR Review Rule"]',
+        container.querySelector<HTMLTextAreaElement>(
+          'textarea[aria-label="Rule name for PR Review Rule"]',
         )?.value,
       ).toBe('PR Review Rule');
     });
@@ -522,6 +522,7 @@ describe('InvocationRuleBuilder', () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
       const removeBtn = container.querySelector<HTMLElement>('[data-irb-rule-remove]')!;
 
+      await fireEvent.click(removeBtn);
       await fireEvent.click(removeBtn);
 
       expect(onValueChange).toHaveBeenCalledTimes(1);
@@ -1850,16 +1851,49 @@ describe('InvocationRuleBuilder narrow layout and rule removal (round three)', (
     );
   });
 
-  test('the rule name takes its own row on a narrow rule and ends in an ellipsis, with a title', () => {
+  test('the rule name takes its own row on a narrow rule and grows to wrap a long name, with a title', () => {
     const { container } = renderBuilder([makeRule()]);
     const input = container.querySelector('.cinder-invocation-rule-builder__rule-label-input');
+    expect(input?.tagName).toBe('TEXTAREA');
     expect(input?.getAttribute('title')).toBe('PR Review Rule');
     expect(stylesheet).toMatch(
       /max-inline-size: 28rem\) \{\s*\.cinder-invocation-rule-builder__rule-label-field \{\s*flex-basis: 100%;/,
     );
-    expect(stylesheet).toMatch(
-      /__rule-label-input \{[^}]*inline-size: 100%;\s*text-overflow: ellipsis;/,
-    );
+    expect(stylesheet).toMatch(/__rule-label-input \{[^}]*field-sizing: content;/);
+    expect(stylesheet).not.toMatch(/__rule-label-input \{[^}]*text-overflow: ellipsis;/);
+  });
+
+  test('a rule name never holds a line break', async () => {
+    const { container } = renderBuilder([makeRule()]);
+    const input = container.querySelector<HTMLTextAreaElement>(
+      '.cinder-invocation-rule-builder__rule-label-input',
+    )!;
+    await fireEvent.input(input, { target: { value: 'Long\nname' } });
+    expect(input.value).toBe('Long name');
+  });
+
+  test('a disabled move arrow draws the dashed disabled edge', () => {
+    expect(stylesheet).toMatch(/__icon-btn:disabled \{[^}]*border-style: dashed;/);
+  });
+
+  test('removing a rule that holds conditions needs a second, confirming press', async () => {
+    const { container, onValueChange } = renderBuilder([makeRule()]);
+    const removeBtn = container.querySelector<HTMLElement>('[data-irb-rule-remove]')!;
+    await fireEvent.click(removeBtn);
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(removeBtn.textContent?.trim()).toBe('Confirm');
+    await fireEvent.keyDown(removeBtn, { key: 'Escape' });
+    expect(removeBtn.textContent?.trim()).toBe('Remove');
+    await fireEvent.click(removeBtn);
+    await fireEvent.click(removeBtn);
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueChange.mock.calls[0]![1].type).toBe('remove-rule');
+  });
+
+  test('an empty rule is removed with one press', async () => {
+    const { container, onValueChange } = renderBuilder([makeRule({ conditions: [], actions: [] })]);
+    await fireEvent.click(container.querySelector<HTMLElement>('[data-irb-rule-remove]')!);
+    expect(onValueChange).toHaveBeenCalledTimes(1);
   });
 
   test('stacked conditions are parted by a hairline, not by a gap alone', () => {

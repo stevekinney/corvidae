@@ -379,6 +379,7 @@
     <p class="cinder-jse-property-list__empty">No properties yet.</p>
   {:else}
     <Table
+      frameless
       class={classNames(
         'cinder-jse-property-table',
         !anyDescription && 'cinder-jse-property-table--no-descriptions',
