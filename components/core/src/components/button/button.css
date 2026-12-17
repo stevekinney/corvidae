@@ -543,6 +543,20 @@
     border-color: var(--cinder-border-muted);
   }
 
+  /* A disabled destructive icon keeps a faint danger hint. The disabled treatment replaces every
+     tone, so a disabled trash beside a disabled pencil drew the same grey circle and the row
+     read as two edit controls (Loupe audit round four). The edge stays in the danger border
+     colour and the glyph is the danger text softened toward the surface, still plainly recessed. */
+  .cinder-button[data-cinder-icon-only].button-variant-ghost-danger:disabled:not(
+      [data-cinder-loading]
+    ),
+  .cinder-button[data-cinder-icon-only].button-variant-ghost-danger[aria-disabled='true']:not(
+      [data-cinder-loading]
+    ) {
+    color: color-mix(in oklch, var(--cinder-status-danger-text), var(--cinder-surface) 45%);
+    border-color: var(--cinder-status-danger-border);
+  }
+
   /* quiet — an icon-only ghost button that rests as the bare glyph, for a toolbar (the shell's
  * top bar). Hover, pressed and focus still paint; a disabled one keeps the disabled chrome. */
   .cinder-button[data-cinder-icon-only].button-variant-ghost[data-cinder-quiet] {

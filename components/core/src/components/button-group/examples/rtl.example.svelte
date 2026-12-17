@@ -15,7 +15,7 @@
   } from '@lostgradient/cinder';
 </script>
 
-<div dir="rtl">
+<div dir="rtl" lang="ar">
   <ButtonGroup label="خيارات الحفظ">
     <Button>حفظ</Button>
     <Dropdown id="save-options-rtl">

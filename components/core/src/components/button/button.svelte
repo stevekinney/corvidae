@@ -309,6 +309,20 @@
         '[cinder/Button] iconOnly=true requires a visible icon — pass leadingIcon, trailingIcon, or children.',
       );
     }
+
+    // Guard 4 — a destructive icon-only button has nothing but its glyph to say so, so an icon
+    // named delete, remove or discard that is not in a danger variant sits beside an Edit icon
+    // looking identical (Loupe audit round four).
+    const iconName = (resolvedAriaLabel ?? (typeof label === 'string' ? label : '')).trim();
+    if (
+      iconOnly &&
+      /\b(delete|remove|discard)\b/i.test(iconName) &&
+      !['danger', 'soft-danger', 'ghost-danger'].includes(resolvedVariant)
+    ) {
+      devWarn(
+        `[cinder/Button] the icon-only button "${iconName}" is destructive: use variant="ghost-danger", "soft-danger" or "danger" so it reads differently from its neighbours.`,
+      );
+    }
   });
 </script>
 

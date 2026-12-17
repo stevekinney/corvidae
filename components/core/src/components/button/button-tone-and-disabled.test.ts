@@ -114,17 +114,25 @@ describe('Button disabled looks disabled in every variant', () => {
     );
   });
 
-  test.each(['ghost', 'ghost-danger'] as const)(
-    'a disabled icon-only %s button reads as disabled, not as its tone',
-    (variant) => {
-      const declarations = disabledDeclarations(variant, true);
-      expect(declarations.get('color')).toBe('var(--cinder-text-disabled)');
-      // Round two of the Loupe audit (2026-12-16): the disabled box keeps its edge and loses its
-      // fill, so it never reads as louder than the enabled wash beside it.
-      expect(declarations.get('background')).toBe('transparent');
-      expect(declarations.get('border-color')).toBe('var(--cinder-border-muted)');
-    },
-  );
+  test('a disabled icon-only ghost button reads as disabled, not as its tone', () => {
+    const declarations = disabledDeclarations('ghost', true);
+    expect(declarations.get('color')).toBe('var(--cinder-text-disabled)');
+    // Round two of the Loupe audit (2026-12-16): the disabled box keeps its edge and loses its
+    // fill, so it never reads as louder than the enabled wash beside it.
+    expect(declarations.get('background')).toBe('transparent');
+    expect(declarations.get('border-color')).toBe('var(--cinder-border-muted)');
+  });
+
+  test('a disabled icon-only ghost-danger button recedes but keeps a danger hint', () => {
+    // Round four of the Loupe audit (2026-12-17): the fully grey disabled trash was identical to
+    // the disabled pencil beside it, so a destructive control read as an edit control. It still
+    // loses its fill, and its glyph is softened toward the surface.
+    const declarations = disabledDeclarations('ghost-danger', true);
+    expect(declarations.get('background')).toBe('transparent');
+    expect(declarations.get('border-color')).toBe('var(--cinder-status-danger-border)');
+    expect(declarations.get('color')).toContain('var(--cinder-status-danger-text)');
+    expect(declarations.get('color')).toContain('var(--cinder-surface) 45%');
+  });
 
   test('no disabled rule paints a status or accent tone', () => {
     const rules: string[] = [];
@@ -137,6 +145,8 @@ describe('Button disabled looks disabled in every variant', () => {
         )
       )
         return;
+      // The one exception: the disabled icon-only ghost-danger hint tested above.
+      if (rule.selector.includes('icon-only].button-variant-ghost-danger')) return;
       rule.walkDecls((declaration) => {
         if (/--cinder-(?:status|accent)-/.test(declaration.value)) {
           rules.push(`${rule.selector} { ${declaration.prop}: ${declaration.value} }`);
