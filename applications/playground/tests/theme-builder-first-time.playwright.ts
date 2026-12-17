@@ -2,6 +2,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { expect, test, type Page } from '@playwright/test';
 
 import { discoverAll, discoverExamples } from '../src/discover.ts';
+import { DRAWS_NOTHING } from '../src/shell-app/theme-preview-draws-nothing.ts';
 import {
   openBuilder,
   openChecks,
@@ -153,15 +154,19 @@ test.describe('a first visit', () => {
     expect(await marks.count()).toBeGreaterThan(0);
   });
 
-  test('the Show picker lists every component that has examples, and shows the one chosen', async ({
+  test('the Show picker lists every component whose examples draw something, and shows the one chosen', async ({
     page,
   }) => {
     const discovered = await discoverAll();
-    const withExamples = discovered.filter((entry) => entry.exampleCount > 0);
+    const shown = discovered.filter(
+      (entry) => entry.exampleCount > 0 && !DRAWS_NOTHING.has(entry.name),
+    );
     await openBuilder(page, DESKTOP);
     await page.locator('#theme-builder-preview-show').click();
     const components = page.getByRole('group', { name: 'Components', exact: true });
-    await expect(components.getByRole('option')).toHaveCount(withExamples.length);
+    await expect(components.getByRole('option')).toHaveCount(shown.length);
+    await expect(components.getByRole('option', { name: 'Click Away Listener' })).toHaveCount(0);
+    await expect(components.getByRole('option', { name: 'Access Gate' })).toHaveCount(1);
     await page.keyboard.press('Escape');
 
     await showInPreview(page, 'Line Chart', 'Components');

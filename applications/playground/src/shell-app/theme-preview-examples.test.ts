@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
 import { discoverExamples } from '../discover.ts';
-import { exampleLoaderIn } from './theme-preview-examples.ts';
+import { DRAWS_NOTHING } from './theme-preview-draws-nothing.ts';
+import { exampleComponentsIn, exampleLoaderIn } from './theme-preview-examples.ts';
 import { THEME_PREVIEW_SCENES } from './theme-preview-scenes.ts';
 import { resolvePreviewSelection } from './theme-preview-selection.ts';
 
@@ -28,6 +29,17 @@ describe('the examples the theme builder can load', () => {
       '',
     ]) {
       expect(exampleLoaderIn(TABLE, id), id).toBeUndefined();
+    }
+  });
+
+  it('lists components that draw something and leaves out those that draw nothing', () => {
+    const table = { ...TABLE, portal: { component: load, scenarios: { basic: load } } };
+    expect(exampleComponentsIn(table).map((component) => component.name)).toEqual(['button']);
+  });
+
+  it('every component left out for drawing nothing still has examples, so a rename shows here', async () => {
+    for (const name of DRAWS_NOTHING) {
+      expect((await discoverExamples(name)).length, name).toBeGreaterThan(0);
     }
   });
 

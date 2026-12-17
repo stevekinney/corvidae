@@ -2,6 +2,7 @@ import type { Component } from 'svelte';
 
 import { exampleLoaders } from '../example-loaders.ts';
 import { humanizeComponentName } from './humanize.ts';
+import { DRAWS_NOTHING } from './theme-preview-draws-nothing.ts';
 
 /**
  * The theme builder's one source of Cinder examples: it lists the components that have examples
@@ -48,11 +49,12 @@ function scenarioLoader(id: string): (() => Promise<unknown>) | undefined {
   return exampleLoaderIn(exampleLoaders, id);
 }
 
-let componentsCache: readonly PreviewExampleComponent[] | undefined;
-
-/** Every component with at least one example, in label order. */
-export function previewExampleComponents(): readonly PreviewExampleComponent[] {
-  componentsCache ??= Object.entries(exampleLoaders)
+/** The components in `table` that have examples and draw something, in label order. */
+export function exampleComponentsIn(
+  table: typeof exampleLoaders,
+): readonly PreviewExampleComponent[] {
+  return Object.entries(table)
+    .filter(([name]) => !DRAWS_NOTHING.has(name))
     .map(([name, entry]) => ({
       name,
       label: humanizeComponentName(name),
@@ -60,6 +62,13 @@ export function previewExampleComponents(): readonly PreviewExampleComponent[] {
     }))
     .filter((component) => component.scenarios.length > 0)
     .toSorted((first, second) => first.label.localeCompare(second.label));
+}
+
+let componentsCache: readonly PreviewExampleComponent[] | undefined;
+
+/** Every component the preview can show: it has examples, and they draw something. */
+export function previewExampleComponents(): readonly PreviewExampleComponent[] {
+  componentsCache ??= exampleComponentsIn(exampleLoaders);
   return componentsCache;
 }
 
