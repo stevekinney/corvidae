@@ -8,7 +8,7 @@ import {
   showInPreview,
   waitForPreviewApplied,
 } from './support/theme-builder.ts';
-import { offScaleText } from './support/type-scale.ts';
+import { offScaleText, typePairs } from './support/type-scale.ts';
 
 /**
  * What a first-time visitor needs from the theme builder: a sentence that says what the page is
@@ -74,6 +74,9 @@ test.describe('a first visit', () => {
     await expect(overlays).toContainText('Rename workspace');
     await expect(overlays).toHaveAttribute('inert', '');
     expect(await offScaleText(everything)).toEqual([]);
+    // The preview is a page of its own: UI-024 allows it 11 size and weight pairs.
+    const pairs = await typePairs(frame.locator('body'));
+    expect(pairs.length, pairs.join('\n')).toBeLessThanOrEqual(11);
   });
 
   test('a brand color edit visibly changes Everything and says how many places changed', async ({
@@ -88,6 +91,8 @@ test.describe('a first visit', () => {
     await expect(report).toContainText(/Changed \d+ places in the preview/);
     expect(Number(await report.getAttribute('data-places'))).toBeGreaterThan(0);
     expect(await offScaleText(page.getByTestId('theme-workbench'))).toEqual([]);
+    const pairs = await typePairs(page.locator('body'));
+    expect(pairs.length, pairs.join('\n')).toBeLessThanOrEqual(11);
     const frame = await previewFrame(page);
     expect(await frame.locator('[data-theme-preview-marks] > *').count()).toBeGreaterThan(0);
   });

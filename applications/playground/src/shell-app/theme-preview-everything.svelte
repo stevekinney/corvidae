@@ -32,7 +32,9 @@
       'skeleton/lines-and-card',
       'empty-state/basic',
     ],
-    writing: ['text/variants', 'link/basic', 'kbd/basic', 'code-block/with-language'],
+    // Not text/variants: its three heading steps alone would put the page over UI-024's
+    // budget of 11 size and weight pairs; the page header and statistics already set headings.
+    writing: ['link/basic', 'kbd/basic', 'code-block/with-language'],
   } as const;
 </script>
 
@@ -157,9 +159,11 @@
     padding-block-start: var(--cinder-space-4);
     border-block-start: 1px solid var(--cinder-border);
   }
+  /* The navigation bar's brand already sets 16px semibold; the headings share it rather than
+     adding a step to the page's type (UI-024's budget is 11 pairs). */
   .everything__section h2 {
     margin: 0;
-    font-size: var(--cinder-text-md);
+    font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-semibold);
   }
   .everything__grid {
@@ -212,7 +216,7 @@
   }
   .overlay__title {
     margin: 0;
-    font-size: var(--cinder-text-md);
+    font-size: var(--cinder-text-base);
     font-weight: var(--cinder-font-semibold);
   }
   .overlay__body {
