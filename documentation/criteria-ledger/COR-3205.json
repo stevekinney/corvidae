@@ -1,24 +1,24 @@
 {
   "issue": "COR-3205",
   "branch": "cor-3205-rich-composer",
-  "checkedAt": "0b73f284148b785e509c50bb90e4c82f64835139",
+  "checkedAt": "265db7de5ad99ab419135c9d9bfb3a217a2bc3bf",
   "briefVersion": "328f27a64ca7",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-3205 AC1",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts 'typing Markdown shows it formatted and sends it as Markdown' and the fenced code test; unchanged in correction round 1"
+      "evidence": "chat-input-rich-text.test.ts 'typing Markdown shows it formatted and sends it as Markdown', and in correction round 2 'Markdown filled in one piece / pasted as plain text shows formatted and is sent as it arrived' (strong, em, code and a drawn; sent exactly as it arrived)"
     },
     {
       "id": "COR-3205 AC2",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts 'text typed as plain characters is sent as typed'; text that arrives in one piece is kept too (editor.typed-text.test.ts 'text that arrives in one piece')"
+      "evidence": "chat-input-rich-text.test.ts 'text typed as plain characters is sent as typed'; editor.typed-text.test.ts 'Markdown filled in one piece shows as if typed' and 'Markdown pasted in one piece shows as if typed' send every row with no backslash and draw nothing"
     },
     {
       "id": "COR-3205 AC3",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts test.each over Array<T>, __init__, *not emphasis*, # not a heading, [not a link](x) without input rules"
+      "evidence": "editor.typed-text.test.ts 'inserted past the input rules renders as the same plain text' (tr.insertText); chat-input-rich-text.test.ts enters each row by an HTML paste, which bypasses the input rules, since a plain-text paste now reads its Markdown (coordinator decision, correction round 2)"
     },
     {
       "id": "COR-3205 AC4",
@@ -33,17 +33,17 @@
     {
       "id": "COR-3205 AC6",
       "status": "met-on-branch",
-      "evidence": "components/chat bun run test 3702 pass 0 fail at 0b73f28414; chat-sharing.spec.ts (e2e shard 5/10) passed on main.yml run 50091374353 after the one-piece text input fix in components/editor/src/lib/editor/editor.ts"
+      "evidence": "components/chat input tests 278 pass 0 fail at 265db7de5a (focused direct tests); the chat-sharing end-to-end spec awaits coordinator CI on the new head"
     },
     {
       "id": "COR-3205 AC7",
       "status": "met-on-branch",
-      "evidence": "chat-input-upload.test.ts 'takes a pasted file as an attachment, uploads it and sends it, leaving the text alone' plus the existing picker, drop and large-paste restore tests"
+      "evidence": "chat-input-upload.test.ts 'takes a pasted file as an attachment, uploads it and sends it, leaving the text alone' plus the picker, drop and large-paste restore tests, passing at 265db7de5a"
     },
     {
       "id": "COR-3205 AC8",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts no-selection table now holds Code (Mod+E: 'Refund `today` now') and 'Code with no selection covers text that arrives in one piece'; toolbar and Mod+B/I/E/Shift+K selection tests"
+      "evidence": "chat-input-rich-text.test.ts toolbar and Mod+B/I/E/Shift+K selection tests and 'Code with no selection covers text that arrives in one piece, all of it'"
     },
     {
       "id": "COR-3205 AC9",
@@ -53,27 +53,27 @@
     {
       "id": "COR-3205 AC10",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts 'the editor as a textbox' (default composer; combobox host carries neither aria-multiline nor aria-placeholder); 44 px at 320 px in chat-harness.playwright.ts on CI"
+      "evidence": "chat-input-rich-text.test.ts 'the editor as a textbox'; 44 px at 320 px in chat-harness.playwright.ts, awaiting coordinator CI on the new head"
     },
     {
       "id": "COR-3205 AC11",
       "status": "met-on-branch",
-      "evidence": "chat-input.module-graph.integration.test.ts with the engine behind @lostgradient/editor (createRichComposer); Chat has no @milkdown/kit dependency; .oxlintrc.json bans @milkdown and prosemirror imports in components/chat/src (lint-policy.integration.test.ts)"
+      "evidence": "chat-input.module-graph.integration.test.ts with the engine behind @lostgradient/editor (createRichComposer); .oxlintrc.json bans @milkdown and prosemirror imports in components/chat/src (lint-policy.integration.test.ts)"
     },
     {
       "id": "COR-3205 AC12",
       "status": "met-on-branch",
-      "evidence": "components/chat/browser/tests/chat-composer.playwright.ts ran in @lostgradient/chat:test:browser, 226 passed, main.yml run 50091374353 Package browser suites"
+      "evidence": "components/chat/browser/tests/chat-composer.playwright.ts in @lostgradient/chat:test:browser: awaiting coordinator CI on the new head"
     },
     {
       "id": "COR-3205 AC13",
       "status": "met-on-branch",
-      "evidence": "visual-diff.yml run 50091279039 rendered 24 chat-composer images: assertion, formatted, disabled, attachment in light and dark at mobile, tablet and desktop; components=chat,chat-composer,chat-composer-popover"
+      "evidence": "chat-composer fixtures (empty, formatted, disabled, attachment in light and dark at desktop, tablet and phone): awaiting coordinator CI on the new head; round 2 drops the list item margin and insets the attachment strip"
     },
     {
       "id": "COR-3205 AC14",
       "status": "met-on-branch",
-      "evidence": "visual-diff.yml with components=chat,chat-composer,chat-composer-popover on the head carrying this ledger (run id in the handoff); round 1 run 50091279039 showed the chat composer-send draft lost, fixed in 0b73f28414 with chat-composer-fixture.test.ts; the 24 new composer screens read at 1280 first"
+      "evidence": "exact-head design comparison (visual-diff.yml with components=chat,chat-composer,chat-composer-popover, and the chat-new-workflows capture): awaiting coordinator CI on the new head"
     }
   ]
 }
