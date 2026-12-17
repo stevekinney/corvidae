@@ -16,6 +16,6 @@
     bind:value={token}
     label="Demo token"
     autocomplete="off"
-    placeholder="demo_1234abcd"
+    placeholder="e.g. demo_1234abcd"
   />
 </div>

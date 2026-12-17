@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { Button, Container, Input } from '@lostgradient/cinder';
+  import { Button, Input } from '@lostgradient/cinder';
 
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
   const uid = $props.id();
@@ -21,7 +21,7 @@
 </script>
 
 <section style="padding-block: var(--cinder-space-10);">
-  <Container maxWidth="wide">
+  <div style="max-inline-size: 48rem;">
     <div
       style="border: 1px solid var(--cinder-border); background: var(--cinder-surface-raised); border-radius: var(--cinder-radius-lg); padding: var(--cinder-space-6); display: grid; gap: var(--cinder-space-4);"
     >
@@ -46,5 +46,5 @@
         No spam. One email per month. Unsubscribe anytime. We respect your inbox and your privacy.
       </p>
     </div>
-  </Container>
+  </div>
 </section>

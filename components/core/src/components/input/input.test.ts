@@ -1335,7 +1335,11 @@ describe('Input bare variant resting edge', () => {
     const rule = css.match(
       /\.cinder-input\[data-cinder-variant='bare'\]:not\(:disabled\):not\(\[readonly\]\)[^{]*\{([^}]*)\}/,
     );
-    expect(rule?.[1]).toContain('border-block-end-color: var(--cinder-border-control-quiet)');
+    // A gradient line inset by the padding, so it never reaches past the container's edge the way
+    // the box's own border does (the title's negative margin pulls that box out by the padding).
+    expect(rule?.[1]).toContain('var(--cinder-border-control-quiet)');
+    expect(rule?.[1]).toContain('background-size: calc(100% - 2 * var(--cinder-space-2))');
+    expect(rule?.[1]).not.toContain('border-block-end-color');
   });
 });
 

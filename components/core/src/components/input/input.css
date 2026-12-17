@@ -319,7 +319,16 @@
   .cinder-input[data-cinder-variant='bare']:not(:disabled):not([readonly]):not(
       [aria-invalid='true']
     ):not(:focus-visible) {
-    border-block-end-color: var(--cinder-border-control-quiet);
+    /* Drawn as a line across the text's own width, not as the border: the title's box reaches past
+       its text by the padding so the tint and ring have room, and a border would carry the line
+       that far too, out past the container's edge (at the viewport's edge on a phone). */
+    background-image: linear-gradient(
+      var(--cinder-border-control-quiet),
+      var(--cinder-border-control-quiet)
+    );
+    background-repeat: no-repeat;
+    background-size: calc(100% - 2 * var(--cinder-space-2)) var(--cinder-border-width);
+    background-position: var(--cinder-space-2) 100%;
   }
 
   @media (hover: hover) {
