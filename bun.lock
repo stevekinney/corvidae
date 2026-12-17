@@ -137,6 +137,7 @@
         "@lostgradient/component-tooling": "workspace:*",
         "@lostgradient/editor": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
+        "@lostgradient/examples": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/velveteen": "workspace:*",
@@ -432,7 +433,6 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -712,7 +712,6 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -908,7 +907,6 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -1080,7 +1078,6 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -1520,7 +1517,6 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -1591,7 +1587,6 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -1682,7 +1677,6 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -1740,7 +1734,6 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
@@ -1836,7 +1829,6 @@
       },
       "devDependencies": {
         "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",

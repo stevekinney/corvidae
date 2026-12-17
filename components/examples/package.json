@@ -4,7 +4,8 @@
   "description": "Every Cinder component's examples, and the tests and fixtures that mount components of more than one family. It depends on Cinder and its families; nothing depends on it.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./components/*": "./src/components/*"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts",

@@ -28,7 +28,6 @@
   },
   "devDependencies": {
     "@lostgradient/component-tooling": "workspace:*",
-    "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@types/bun": "catalog:",
     "oxlint": "catalog:",

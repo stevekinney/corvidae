@@ -62,7 +62,7 @@
         "!src/**/*.bench.ts!",
         "!src/lib/components/chat/host-question-dock-harness.test.svelte!"
       ],
-      "ignoreDependencies": ["@lostgradient/component-tooling", "@lostgradient/testing"]
+      "ignoreDependencies": ["@lostgradient/component-tooling"]
     },
     "components/examples": {
       "entry": [

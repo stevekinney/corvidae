@@ -719,7 +719,8 @@ function examplesManifest(): Manifest {
     description:
       "Every Cinder component's examples, and the tests and fixtures that mount components of more than one family. It depends on Cinder and its families; nothing depends on it.",
     type: 'module',
-    exports: { '.': './src/index.ts' },
+    // The playground loads named examples by specifier (`@lostgradient/examples/components/…`).
+    exports: { '.': './src/index.ts', './components/*': './src/components/*' },
     scripts: {
       lint: `oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src && bun ../../scripts/check-inherited-key-reads.ts`,
       typecheck:
@@ -908,10 +909,13 @@ function knownRanges(plan: Plan): Map<string, string> {
   return ranges;
 }
 
-/** The development tools every split workspace's scripts run. */
+/**
+ * The development tools every split workspace's scripts run. `@lostgradient/testing` is not one:
+ * a workspace declares it when its tests import it (the bunfig preload reaches it through the
+ * tooling).
+ */
 const TOOL_DEPENDENCIES = [
   '@lostgradient/component-tooling',
-  '@lostgradient/testing',
   '@lostgradient/typescript',
   '@types/bun',
   'oxlint',

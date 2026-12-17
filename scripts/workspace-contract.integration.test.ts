@@ -718,7 +718,7 @@ describe('internal workspace architecture', () => {
           {
             declarations: isComponentLibrary,
             assets: ['tokens', 'core', 'foundation', ...cinderFamilies].includes(library),
-            patterns: ['foundation', 'core', ...cinderFamilies].includes(library),
+            patterns: ['foundation', 'core', 'examples', ...cinderFamilies].includes(library),
           },
         ),
         `${library} exports`,

@@ -275,6 +275,16 @@ describe('readEntryPoints', () => {
     ).toEqual([{ subpath: '.', file: join(directory, 'src/index.ts') }]);
   });
 
+  test('excludes a whole source directory exported for deep imports', () => {
+    expect(
+      readEntryPoints(directory, {
+        '.': './src/index.ts',
+        './components/*': './src/components/*',
+        './test/*.svelte': './src/test/*.svelte',
+      }),
+    ).toEqual([{ subpath: '.', file: join(directory, 'src/index.ts') }]);
+  });
+
   test('rejects a conditional or non-TypeScript export rather than skipping it', () => {
     expect(() => readEntryPoints(directory, { '.': { default: './src/index.ts' } })).toThrow(
       'must map to a TypeScript source file',
@@ -381,24 +391,34 @@ describe('--entries mode', () => {
 
 describe('parseArguments', () => {
   test('reads a mode, the entries globs, or both in either order', () => {
-    expect(parseArguments([])).toEqual({ mode: undefined, entries: undefined, alsoOwn: [] });
+    expect(parseArguments([])).toEqual({
+      mode: undefined,
+      entries: undefined,
+      alsoOwn: [],
+      alsoOwnFamilies: false,
+    });
     expect(parseArguments(['--entries', 'a/**/*.ts', '!b.ts', '--seed-members'])).toEqual({
       mode: '--seed-members',
       entries: ['a/**/*.ts', '!b.ts'],
       alsoOwn: [],
+      alsoOwnFamilies: false,
     });
     expect(parseArguments(['--shrink', '--entries', 'a.ts'])).toEqual({
       mode: '--shrink',
       entries: ['a.ts'],
       alsoOwn: [],
+      alsoOwnFamilies: false,
     });
   });
 
   test('reads each --also-own directory and rejects one without a value', () => {
-    expect(parseArguments(['--also-own', '../tokens', '--also-own', '../other'])).toEqual({
+    expect(
+      parseArguments(['--also-own', '../tokens', '--also-own-families', '--also-own', '../other']),
+    ).toEqual({
       mode: undefined,
       entries: undefined,
       alsoOwn: ['../tokens', '../other'],
+      alsoOwnFamilies: true,
     });
     expect(parseArguments(['--also-own'])).toContain('needs a directory');
     expect(parseArguments(['--also-own', '--seed'])).toContain('needs a directory');
