@@ -181,6 +181,19 @@ describe('CommandMenu', () => {
     expect(panel.get('max-block-size')).toContain('20rem');
   });
 
+  test('the panel insets its rows on the sides as well as top and bottom', async () => {
+    // With no side padding the highlighted row's outline sat on the panel's own border.
+    const css = await Bun.file(new URL('./command-menu.css', import.meta.url)).text();
+    let padding: string | undefined;
+    parse(css).walkRules((rule) => {
+      if (rule.selector.trim() !== '.cinder-command-menu') return;
+      rule.each((node) => {
+        if (node.type === 'decl' && node.prop === 'padding') padding = node.value;
+      });
+    });
+    expect(padding).toBe('var(--cinder-space-2) var(--cinder-space-1-5)');
+  });
+
   test('arrow keys scroll the active item into view past a disabled item', async () => {
     const scrolled: Array<{ text: string | null | undefined; options: unknown }> = [];
     const restoreScrollIntoView = stubPrototypeMethod(
