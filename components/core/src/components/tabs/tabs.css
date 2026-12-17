@@ -94,6 +94,10 @@
     max-inline-size: 100%;
     border-bottom: none;
     border-inline-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+    /* The tabs stop short of the divider so a focused tab's ring is not flush with it; the active
+       stripe reaches across this gap to the divider (below). */
+    padding-inline-end: var(--_cinder-tab-list-divider-gap);
+    --_cinder-tab-list-divider-gap: var(--cinder-space-1);
     align-self: stretch;
   }
 
@@ -184,7 +188,7 @@
   .cinder-tab-list[data-cinder-orientation='vertical'] .cinder-tab[data-cinder-active]::after {
     top: 0;
     bottom: 0;
-    right: -1px;
+    right: calc(-1px - var(--_cinder-tab-list-divider-gap, 0px));
     width: 2px;
     height: auto;
   }
