@@ -173,14 +173,21 @@ svg.cinder-icon-lg {
  * competes with the heading that frames it. An editing surface keeps its own heading scale. The
  * `:where()` keeps these at the specificity of the rules above. */
 .cinder-markdown-content:where(.cinder-markdown) :where(h1) {
-  font-size: var(--cinder-text-xl);
+  font-size: var(--cinder-text-2xl);
 }
 
 .cinder-markdown-content:where(.cinder-markdown) :where(h2) {
-  font-size: var(--cinder-text-lg);
+  font-size: var(--cinder-text-xl);
 }
 
-.cinder-markdown-content:where(.cinder-markdown) :where(h3, h4, h5, h6) {
+/* The body is 14px, so a heading one step up (16px) read as body text. The scale is 20, 18, 16,
+ * then body-size semibold for the deeper levels (Loupe audit round four, 2026-12-17). */
+.cinder-markdown-content:where(.cinder-markdown) :where(h3) {
+  font-size: var(--cinder-text-lg);
+  font-weight: var(--cinder-font-semibold);
+}
+
+.cinder-markdown-content:where(.cinder-markdown) :where(h4, h5, h6) {
   font-size: var(--cinder-text-base);
   font-weight: var(--cinder-font-semibold);
 }

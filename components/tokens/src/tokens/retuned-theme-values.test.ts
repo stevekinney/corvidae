@@ -269,8 +269,11 @@ describe('COR-1552 and COR-2308: the structural and control border tiers', () =>
 });
 
 describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and skeleton', () => {
-  test('the inset band sits between the surface and raised (COR-2308: 21%)', () => {
-    expectColor('dark', ['--cinder-surface-inset', [0.21, 0.026, 265]]);
+  // COR-2308 set the inset at 21%. Loupe audit round 4, 2026-12-17: the filled field appearance
+  // drew the inset 1.06:1 from the raised field it replaces and a disabled field the same, so
+  // the inset is 19.5% (1.10:1 under raised, still above the 18.5% page).
+  test('the inset band sits between the surface and raised (19.5%)', () => {
+    expectColor('dark', ['--cinder-surface-inset', [0.195, 0.026, 265]]);
   });
 
   test('the inverse chip is the light text ink, so a tooltip separates from raised popovers', () => {
@@ -305,7 +308,8 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
     // Loupe audit round four, 2026-12-17: two reviewers read every dark disabled field, checkbox
     // and switch track as a black hole darker than the page (the fill was 11.5%). The dark fill is
     // the inset (21%) again, above the page; the dashed edge and the dimmed text carry the cue.
-    expectColor('dark', ['--cinder-control-background-disabled', [0.21, 0.026, 265]]);
+    // Loupe audit round 4 (second wave), 2026-12-17: the inset itself is 19.5%.
+    expectColor('dark', ['--cinder-control-background-disabled', [0.195, 0.026, 265]]);
     expectColor('dark', ['--cinder-surface-raised', [0.235, 0.028, 265]]);
   });
 

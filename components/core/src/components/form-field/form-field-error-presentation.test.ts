@@ -96,7 +96,9 @@ describe('FormField error presentation (rows 42l, 34d, 34m, 34t)', () => {
   });
 
   test('an error message balances its lines so no word is left alone on the last one', async () => {
-    const css = await Bun.file(new URL('./form-field.css', import.meta.url)).text();
+    const css = await Bun.file(
+      new URL(import.meta.resolve('@lostgradient/foundation/components/_form-field-error.css')),
+    ).text();
     const body = /\.cinder-form-field__error-body \{([^}]*)\}/s.exec(css)?.[1] ?? '';
     expect(body).toContain('text-wrap: pretty');
   });
@@ -112,7 +114,10 @@ describe('FormField error presentation (rows 42l, 34d, 34m, 34t)', () => {
   });
 
   test('the error action is an accent link and the glyph shares a block with the words (rows 34d, 47k)', async () => {
-    const css = await Bun.file(new URL('./form-field.css', import.meta.url)).text();
+    // The error row lives in foundation's shared partial (Loupe audit round four, 2026-12-17).
+    const css = await Bun.file(
+      new URL(import.meta.resolve('@lostgradient/foundation/components/_form-field-error.css')),
+    ).text();
     const action =
       /\.cinder-form-field__error :where\(a, button\) \{([^}]*)\}/s.exec(css)?.[1] ?? '';
     expect(action).toContain('color: var(--cinder-accent-text)');
