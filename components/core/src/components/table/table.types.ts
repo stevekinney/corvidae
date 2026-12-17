@@ -87,6 +87,17 @@ export type TableContext = {
   setColumnLabel?: (column: number, label: string | undefined, owner: object) => void;
   /** The label a header cell declared for the column at `column`, if any. */
   columnLabel?: (column: number) => string | undefined;
+  /**
+   * Called by a body cell that sets `align`, with its column position. A header cell that sets no
+   * `align` of its own takes the alignment its column's cells share. Pass `undefined` to withdraw.
+   */
+  setColumnAlign?: (
+    column: number,
+    align: 'left' | 'center' | 'right' | undefined,
+    owner: object,
+  ) => void;
+  /** The alignment the body cells of `column` declared, if any. */
+  columnAlign?: (column: number) => 'left' | 'center' | 'right' | undefined;
 };
 
 /**

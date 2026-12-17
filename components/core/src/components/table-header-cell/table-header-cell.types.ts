@@ -24,7 +24,12 @@ export type TableHeaderCellProps = Omit<
   sortable?: boolean;
   /** When set, hint to assistive tech that the column groups multiple rows. @default "col" */
   scope?: 'col' | 'colgroup';
-  /** Horizontal alignment for the header cell content. Defaults to `'left'`. @default "left" */
+  /**
+   * Horizontal alignment for the header cell content. Left out, the header takes the alignment its
+   * column's body cells declare (`Table.Cell align="right"`), so a numeric heading sits over its
+   * numbers; with none declared it is `'left'`.
+   * @default "left"
+   */
   align?: 'left' | 'center' | 'right';
   /**
    * How this column takes its width in a `fit` table. `'content'` is for a short value (a status

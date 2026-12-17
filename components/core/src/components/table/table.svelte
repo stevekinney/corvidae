@@ -386,7 +386,26 @@
   // stacked, from the server's HTML on (COR-2771).
   const columnLabels = new SvelteMap<number, { owner: object; label: string }>();
 
+  // Each column's body-cell alignment, by the cells that declared it, so a header cell with no
+  // `align` of its own sits over its numbers. Several cells share a column, so each is kept by owner.
+  const columnAlignments = new SvelteMap<number, Map<object, 'left' | 'center' | 'right'>>();
+
   setTableContext({
+    setColumnAlign(column, align, owner) {
+      if (column < 0) return;
+      untrack(() => {
+        const owners = new Map(columnAlignments.get(column));
+        if (align !== undefined) owners.set(owner, align);
+        else owners.delete(owner);
+        // A fresh map on each write, so readers of the column re-run.
+        if (owners.size === 0) columnAlignments.delete(column);
+        else columnAlignments.set(column, owners);
+      });
+    },
+    columnAlign(column) {
+      const owners = column < 0 ? undefined : columnAlignments.get(column);
+      return owners === undefined ? undefined : owners.values().next().value;
+    },
     setColumnPresentation(column, presentation, owner) {
       if (column < 0) return;
       // A write, never a dependency of the effect that calls it.

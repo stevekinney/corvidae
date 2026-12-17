@@ -57,7 +57,11 @@ export type TableCellProps = Omit<HTMLTdAttributes, 'class' | 'align' | 'scope'>
    * @default true
    */
   clamp?: boolean;
-  /** Visual alignment for numeric columns. @default "left" */
+  /**
+   * Visual alignment for numeric columns. A header cell in the same column that sets no `align`
+   * takes this one, so a right-aligned figure never sits under a left-aligned heading.
+   * @default "left"
+   */
   align?: 'left' | 'center' | 'right';
   /**
    * Where this cell's content sits in its row: `top` puts its first line at the top of the row,

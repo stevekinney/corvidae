@@ -42,6 +42,21 @@
     onTransformChange?.({ scale, x, y });
   }
   let viewportElement: HTMLDivElement | undefined = $state();
+  // True while the content is wider than the stage, so the stage fades its inline end: content cut
+  // off at the edge with nothing to say so reads as a broken layout, not as something to pan to.
+  let clipped = $state(false);
+  function watchClipping(stage: HTMLDivElement) {
+    const measure = () => {
+      const content = stage.querySelector<HTMLElement>('.cinder-zoom-pan-viewer__viewport');
+      clipped = content !== null && content.offsetWidth > stage.clientWidth + 1;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    const content = stage.querySelector('.cinder-zoom-pan-viewer__viewport');
+    if (content) observer.observe(content);
+    return () => observer.disconnect();
+  }
   /**
    * A screen point as an offset from the content's transform origin, its untransformed centre. The
    * transform scales about that centre and then translates, so the rendered box's centre sits at
@@ -208,7 +223,7 @@
 >
   <!-- The controls are a bar of their own above the stage, never laid over the content: the stage
        clips the zoomed content, so a panned or zoomed diagram cannot slide under a button. -->
-  <div class="cinder-zoom-pan-viewer__controls" aria-label="Zoom controls">
+  <div class="cinder-zoom-pan-viewer__controls" role="group" aria-label="Zoom controls">
     <Button variant="secondary" iconOnly aria-label="Zoom in" onclick={() => zoomAt(1.2)}
       ><Plus /></Button
     ><Button variant="secondary" iconOnly aria-label="Reset zoom" onclick={() => update(1, 0, 0)}
@@ -217,7 +232,11 @@
       ><Minus /></Button
     >
   </div>
-  <div class="cinder-zoom-pan-viewer__stage">
+  <div
+    class="cinder-zoom-pan-viewer__stage"
+    data-cinder-clipped={clipped || undefined}
+    {@attach watchClipping}
+  >
     <div
       bind:this={viewportElement}
       class="cinder-zoom-pan-viewer__viewport"

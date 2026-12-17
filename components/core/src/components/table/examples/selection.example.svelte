@@ -51,7 +51,7 @@
   }
 </script>
 
-<Table caption="Recent contributors" selectable>
+<Table caption="Recent contributors" selectable fit>
   <Table.Header
     {allSelected}
     {someSelected}
