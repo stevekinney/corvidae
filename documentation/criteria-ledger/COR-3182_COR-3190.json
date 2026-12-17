@@ -1,0 +1,114 @@
+{
+  "issue": "COR-3182_COR-3190",
+  "branch": "bureau-temporal/b4-approval-artifacts",
+  "checkedAt": "7b579a2423",
+  "briefVersion": "11ad17a540c6",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3182 AC1",
+      "status": "met-on-branch",
+      "evidence": "session.integration.test.ts 'holds a Temporal tool call for approval and runs it once after the owner approves' passes (focused checks)"
+    },
+    {
+      "id": "COR-3182 AC2",
+      "status": "met-on-branch",
+      "evidence": "same test: effect count 1, no new generation, result replaces the pending row"
+    },
+    {
+      "id": "COR-3182 AC3",
+      "status": "met-on-branch",
+      "evidence": "'settles Temporal approval decisions as Weft does': deny and reject leave effect 0, next step sees Tool call denied/rejected with reason"
+    },
+    {
+      "id": "COR-3182 AC4",
+      "status": "met-on-branch",
+      "evidence": "same test: stale revision, other review ID and changed arguments answer review-mismatch, call held, effect 0"
+    },
+    {
+      "id": "COR-3182 AC5",
+      "status": "met-on-branch",
+      "evidence": "same test: repeated decision ID replays, other decision under it conflicts"
+    },
+    {
+      "id": "COR-3182 AC6",
+      "status": "met-on-branch",
+      "evidence": "same test: another principal's wait and review answer not-found as an unknown Run; tool never runs"
+    },
+    {
+      "id": "COR-3182 AC7",
+      "status": "met-on-branch",
+      "evidence": "'keeps a pending Temporal approval across a Worker restart': Worker killed while pending and after the decision before the call runs"
+    },
+    {
+      "id": "COR-3182 AC8",
+      "status": "met-on-branch",
+      "evidence": "same test: lost-result ask retried into one approval; approved non-repeatable call ends BUREAU_APPROVED_CALL_NOT_REPEATABLE non-retryable; tool-approval.test.ts key-order regression"
+    },
+    {
+      "id": "COR-3182 AC9",
+      "status": "met-on-branch",
+      "evidence": "'carries session taint across a Temporal approval wait' passes"
+    },
+    {
+      "id": "COR-3182 AC10",
+      "status": "met-on-branch",
+      "evidence": "session.integration replays the 0.1.0 history and the scenario histories; agent-engine.integration.test.ts passes"
+    },
+    {
+      "id": "COR-3182 AC11",
+      "status": "met-on-branch",
+      "evidence": "toolApproval supported in driver.ts; session scenario's 17-key table and driver.test.ts assert it"
+    },
+    {
+      "id": "COR-3182 AC12",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md Tool approvals section, checked line by line against the code"
+    },
+    {
+      "id": "COR-3190 AC1",
+      "status": "met-on-branch",
+      "evidence": "session scenario publishesArtifact: owner resolves the same bytes and digest through bureau.assets"
+    },
+    {
+      "id": "COR-3190 AC2",
+      "status": "met-on-branch",
+      "evidence": "same: another principal's inspect and resolve reject with AssetNotFoundError"
+    },
+    {
+      "id": "COR-3190 AC3",
+      "status": "met-on-branch",
+      "evidence": "same: tool result is exactly {status, assetId}; committed result and closed history hold the reference, never the raw bytes. The model's call arguments still carry the base64 body, as on Weft"
+    },
+    {
+      "id": "COR-3190 AC4",
+      "status": "met-on-branch",
+      "evidence": "activities-assets.test.ts: no asset service, no asset tools. Note: a Weft-backed Bureau registers the asset tools even without assets (they answer not-found), so the criterion's 'as Weft does' clause does not hold"
+    },
+    {
+      "id": "COR-3190 AC5",
+      "status": "met-on-branch",
+      "evidence": "agent-engine.integration.test.ts runs generated-artifact on both engines and projections match"
+    },
+    {
+      "id": "COR-3190 AC6",
+      "status": "met-on-branch",
+      "evidence": "testing/evaluation/README.md Generated artifacts row"
+    },
+    {
+      "id": "COR-3190 AC7",
+      "status": "met-on-branch",
+      "evidence": "no capability key added; existing capability assertions pass"
+    },
+    {
+      "id": "COR-3190 AC8",
+      "status": "met-on-branch",
+      "evidence": "0.1.0 history replays; workflow.ts unchanged by COR-3190"
+    },
+    {
+      "id": "COR-3190 AC9",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md Artifacts paragraph"
+    }
+  ]
+}
