@@ -41,6 +41,21 @@
     y = nextY;
     onTransformChange?.({ scale, x, y });
   }
+  let viewportElement: HTMLDivElement | undefined = $state();
+  /**
+   * A screen point as an offset from the content's transform origin, its untransformed centre. The
+   * transform scales about that centre and then translates, so the rendered box's centre sits at
+   * the origin plus the current translation; the origin is not the viewer's centre once the
+   * controls bar sits above the content or the content is wider than the viewer.
+   */
+  function anchorAt(clientX: number, clientY: number) {
+    if (!viewportElement) return { x: 0, y: 0 };
+    const rect = viewportElement.getBoundingClientRect();
+    return {
+      x: clientX - (rect.left + rect.width / 2 - x),
+      y: clientY - (rect.top + rect.height / 2 - y),
+    };
+  }
   function zoomAt(factor: number, anchor?: { x: number; y: number }) {
     const px = anchor?.x ?? 0;
     const py = anchor?.y ?? 0;
@@ -130,11 +145,10 @@
       }
       const distance = Math.hypot(first.x - second.x, first.y - second.y);
       if (pinchDistance) {
-        const rect = event.currentTarget.getBoundingClientRect();
-        zoomAt(distance / pinchDistance, {
-          x: (first.x + second.x) / 2 - rect.left - rect.width / 2,
-          y: (first.y + second.y) / 2 - rect.top - rect.height / 2,
-        });
+        zoomAt(
+          distance / pinchDistance,
+          anchorAt((first.x + second.x) / 2, (first.y + second.y) / 2),
+        );
       }
       pinchDistance = distance;
     } else if (dragging)
@@ -183,11 +197,7 @@
       return;
     }
     event.preventDefault();
-    const rect = event.currentTarget.getBoundingClientRect();
-    zoomAt(event.deltaY < 0 ? 1.1 : 1 / 1.1, {
-      x: event.clientX - rect.left - rect.width / 2,
-      y: event.clientY - rect.top - rect.height / 2,
-    });
+    zoomAt(event.deltaY < 0 ? 1.1 : 1 / 1.1, anchorAt(event.clientX, event.clientY));
     consumerOnwheel?.(event);
   }}
   onpointerdown={pointerdown}
@@ -209,6 +219,7 @@
   </div>
   <div class="cinder-zoom-pan-viewer__stage">
     <div
+      bind:this={viewportElement}
       class="cinder-zoom-pan-viewer__viewport"
       style={`transform: translate(${x}px, ${y}px) scale(${normalizedScale})`}
     >

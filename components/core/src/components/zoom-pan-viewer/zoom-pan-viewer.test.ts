@@ -154,6 +154,45 @@ describe('ZoomPanViewer', () => {
     expect(viewport.getAttribute('style')).toContain('translate(0px, 0px)');
   });
 
+  test('keeps the point under the wheel fixed when the content is wider than the viewer', async () => {
+    const { container } = render(ZoomPanViewer, { children: textSnippet('diagram') });
+    const viewer = requiredInstance(container.querySelector('[role="region"]'), HTMLDivElement);
+    const viewport = requiredInstance(
+      container.querySelector('.cinder-zoom-pan-viewer__viewport'),
+      HTMLElement,
+    );
+    const rect = (left: number, top: number, width: number, height: number) => () => ({
+      x: left,
+      y: top,
+      left,
+      top,
+      right: left + width,
+      bottom: top + height,
+      width,
+      height,
+      toJSON: () => ({}),
+    });
+    // A 320px viewer with a 40px controls bar, holding 640px content that starts at its edge.
+    viewer.getBoundingClientRect = rect(0, 0, 320, 240);
+    viewport.getBoundingClientRect = rect(0, 40, 640, 200);
+
+    // The pointer is 160px left of the content's centre (320, 140), level with it.
+    // happy-dom's WheelEvent ignores the pointer position in its init, so set it on the event.
+    const wheel = createEvent.wheel(viewer, { deltaY: -100 });
+    Object.defineProperties(wheel, { clientX: { value: 160 }, clientY: { value: 140 } });
+    await fireEvent(viewer, wheel);
+
+    const match = /translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([\d.]+)\)/.exec(
+      viewport.getAttribute('style') ?? '',
+    );
+    expect(match).not.toBeNull();
+    const [x, y, scale] = match!.slice(1).map(Number) as [number, number, number];
+    expect(scale).toBeCloseTo(1.1);
+    // The content point under the pointer, -160px from the centre, stays at -160px on screen.
+    expect(x + scale * -160).toBeCloseTo(-160);
+    expect(y).toBeCloseTo(0);
+  });
+
   test('anchors pinch zoom at the gesture midpoint', async () => {
     const { container } = render(ZoomPanViewer, { children: textSnippet('diagram') });
     const viewer = requiredInstance(container.querySelector('[role="region"]'), HTMLDivElement);
@@ -161,7 +200,7 @@ describe('ZoomPanViewer', () => {
       container.querySelector('.cinder-zoom-pan-viewer__viewport'),
       HTMLElement,
     );
-    viewer.getBoundingClientRect = () => ({
+    viewport.getBoundingClientRect = () => ({
       x: 0,
       y: 0,
       left: 0,

@@ -40,13 +40,16 @@
     return element.scrollHeight - element.scrollTop - element.clientHeight < 2;
   }
 
-  // The log takes a tab stop only while it scrolls, so a keyboard can reach and scroll it. Output
+  // The log takes a tab stop only while it scrolls, either way, so a keyboard can reach and scroll it
+  // (a long line scrolls sideways under `white-space: pre` even when the height fits). Output
   // that fits has nothing to scroll: a stop there is a focus ring around a static block. It starts
   // focusable, so the first paint, or a browser with no ResizeObserver, never loses the stop.
   let scrollable = $state(true);
 
   function measureScrollable(element: HTMLElement) {
-    scrollable = element.scrollHeight - element.clientHeight > 1;
+    scrollable =
+      element.scrollHeight - element.clientHeight > 1 ||
+      element.scrollWidth - element.clientWidth > 1;
   }
 
   function scrollToLatest() {
@@ -80,6 +83,18 @@
     observer.observe(output);
     observer.observe(scrollViewport);
     return () => observer.disconnect();
+  });
+
+  // A line that only grows sideways resizes neither observed box (the content is as wide as the
+  // viewport), so new output measures again once it renders.
+  $effect(() => {
+    void lines;
+    const scrollViewport = viewport;
+    if (!scrollViewport) return;
+    void tick().then(() => {
+      measureScrollable(scrollViewport);
+      return undefined;
+    });
   });
 
   let wasFollowing = followLatest;

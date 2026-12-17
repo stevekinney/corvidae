@@ -29,8 +29,9 @@
 
   // Only 2 to 6 are typed; an untyped caller's other value falls back to 4.
   // A grid never has more columns than logos, so a short set still reaches the inline end.
-  // A logo whose image fails to load shows the company's name instead of an empty tile.
-  let failedLogoIds = $state<string[]>([]);
+  // A logo whose image fails to load shows the company's name instead of an empty tile. The
+  // failure belongs to that source: a logo given a new `src` tries the new image.
+  let failedLogoSources = $state<ReadonlyMap<string, string>>(new Map());
 
   const columnCount = $derived(
     Math.max(1, Math.min(columns >= 2 && columns <= 6 ? Math.trunc(columns) : 4, logos.length)),
@@ -74,7 +75,7 @@
 </div>
 
 {#snippet logoImage(logo: LogoCloudLogo)}
-  {#if failedLogoIds.includes(logo.id)}
+  {#if failedLogoSources.get(logo.id) === logo.src}
     <span class="cinder-logo-cloud__fallback">{logo.alt}</span>
   {:else}
     <img
@@ -86,7 +87,7 @@
       loading="lazy"
       decoding="async"
       onerror={() => {
-        failedLogoIds = [...failedLogoIds, logo.id];
+        failedLogoSources = new Map(failedLogoSources).set(logo.id, logo.src);
       }}
     />
   {/if}
