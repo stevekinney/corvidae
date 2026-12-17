@@ -150,10 +150,10 @@ describe('a claim states when it holds (conditions)', () => {
     ['theme: dark'],
     ['width: container under 32rem'],
     ['pointer: coarse', 'theme: light'],
-  ])('accepts %s, and reads it back unchanged', (...conditions) => {
+  ])('accepts %s, and reads it back unchanged', (...conditions: unknown[]) => {
     expect(validate(valid(conditions))).toBe(true);
     const parsed = parseRuleClaims(valid(conditions).rules, 'rules');
-    expect(parsed).toEqual([{ ...defaultClaim, conditions }]);
+    expect(parsed as unknown).toEqual([{ ...defaultClaim, conditions }]);
   });
 
   test.each([
@@ -193,7 +193,7 @@ describe('a claim may depart from a rule on purpose (departs)', () => {
     for (const decision of ['dark-control-edges-3to1-structural-quiet', 'COR-2440']) {
       const rules = [{ ...departure, decision }];
       expect(validate({ ...component, rules })).toBe(true);
-      expect(parseRuleClaims(rules, 'rules')).toEqual(rules);
+      expect(parseRuleClaims(rules, 'rules') as unknown).toEqual(rules);
     }
   });
 
