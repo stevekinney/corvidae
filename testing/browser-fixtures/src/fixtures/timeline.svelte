@@ -147,7 +147,9 @@
 {/if}
 
 <style>
+  /* Narrower than 30rem a horizontal timeline draws vertically, so the box is just wider than that
+     and its three 12rem entries still run past it and scroll. */
   .horizontal-layout {
-    inline-size: 20rem;
+    inline-size: 31rem;
   }
 </style>
