@@ -105,6 +105,19 @@ describe('ParameterField reset button', () => {
   });
 });
 
+describe('ParameterField typography and edges', () => {
+  test('the unit has one face in read-only and editable modes, and label and footer share the control edge', async () => {
+    const css = await Bun.file(new URL('./parameter-field.css', import.meta.url)).text();
+    expect(css).toMatch(/__unit \{[^}]*font-family: var\(--cinder-font-sans\)/s);
+    expect(css).toMatch(
+      /__header \{\s*padding-inline-start: var\(--_cinder-parameter-field-inset\)/,
+    );
+    expect(css).toMatch(
+      /__footer \{\s*padding-inline-start: var\(--_cinder-parameter-field-inset\)/,
+    );
+  });
+});
+
 describe('ParameterField with a custom editor', () => {
   test('the unit follows the editor, and the default a reset returns to is written out', async () => {
     const { createRawSnippet } = await import('svelte');
