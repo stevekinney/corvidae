@@ -112,3 +112,12 @@ describe('Card plain variant', () => {
     );
   });
 });
+
+describe('Card shadow edge in a dark theme', () => {
+  test('the shadow edge keeps a muted ring in its shadow stack, so it never vanishes against a dark page', async () => {
+    const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-card\[data-cinder-edge='shadow'\] \{[^}]*--_cinder-card-edge-ring: 0 0 0 var\(--cinder-border-width\) var\(--cinder-border-muted\);[^}]*box-shadow: var\(--cinder-shadow-sm\), var\(--_cinder-card-edge-ring\)/s,
+    );
+  });
+});

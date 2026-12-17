@@ -160,7 +160,7 @@ describe('Card CSS contract', () => {
     expect(border.get('border-color')).toBe('var(--cinder-border)');
     expect(border.get('box-shadow')).toBe('none');
     // The shadow edge: a shadow and a transparent border (the 1px stays in the box).
-    expect(shadow.get('box-shadow')).toBe('var(--cinder-shadow-sm)');
+    expect(shadow.get('box-shadow')).toBe('var(--cinder-shadow-sm), var(--_cinder-card-edge-ring)');
     expect(shadow.get('border-color')).toBe('transparent');
   });
 
