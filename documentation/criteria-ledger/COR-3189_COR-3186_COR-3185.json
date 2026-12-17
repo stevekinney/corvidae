@@ -1,14 +1,14 @@
 {
   "issue": "COR-3189_COR-3186_COR-3185",
-  "branch": "bureau-temporal/b3-correction-1",
-  "checkedAt": "6df3c110ae4e7e634f4c0dfc0963b3b4dfdb0a3c",
+  "branch": "bureau-temporal/b3-correction-2",
+  "checkedAt": "6731b9a5bd3cc4253c4b8e556d67b6bbda6d6463",
   "briefVersion": "bd475ad1ac61",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "COR-3189/AC1",
       "status": "met-on-branch",
-      "evidence": "session-context-scenario.test-support.ts via session.integration.test.ts (5 pass at 6df3c110ae)"
+      "evidence": "session-context-scenario via session.integration.test.ts, 5 pass at correction 2 head"
     },
     {
       "id": "COR-3189/AC2",
@@ -38,137 +38,137 @@
     {
       "id": "COR-3189/AC7",
       "status": "met-on-branch",
-      "evidence": "session-context-scenario: input naming an old incarnation gets not-found, not admitted"
+      "evidence": "session-context-scenario: input naming an old incarnation gets not-found; driver.test.ts: a stale archive, rename or delete that loses a revision to a delete and same-command restart leaves the new incarnation untouched (red on efb2665908)"
     },
     {
       "id": "COR-3189/AC8",
       "status": "met-on-branch",
-      "evidence": "0.1.0 fixture and every new context history replay in session.integration.test.ts at 6df3c110ae; correction round 1 changes no workflow.ts line"
+      "evidence": "0.1.0 fixture and every context history replay in session.integration.test.ts; COR-3189 correction 2 changes contexts.ts and driver.ts, no workflow.ts line"
     },
     {
       "id": "COR-3189/AC9",
       "status": "met-on-branch",
-      "evidence": "existingContext supported in driver.test.ts and the 17-key table; agent-engine.integration.test.ts 1 pass at 6df3c110ae"
+      "evidence": "existingContext supported in driver.test.ts and the 17-key table; agent-engine.integration.test.ts passed at 6df3c110ae and correction 2 does not touch the Weft path"
     },
     {
       "id": "COR-3189/AC10",
       "status": "met-on-branch",
-      "evidence": "temporal-execution.md Contexts: conversation committed per closed Run in close order, claim set and archive refusal marker, command hold, corrected mixed-fleet NotFoundError text"
+      "evidence": "temporal-execution.md Contexts: fork cuts the merged conversation, incarnation rechecked after a lost revision, refusal stands only once its archive commits, <run>-<n> Run IDs"
     },
     {
       "id": "COR-3189/AC11",
       "status": "met-on-branch",
-      "evidence": "session-context-scenario: every operation on Temporal; stale-incarnation rename, archive and delete after a same-ID restart leave the new incarnation untouched (red on 21f843da92: stale rename returned a session)"
+      "evidence": "contexts.test.ts: a fork through the second concurrent Run's last reply equals Weft's historyThroughMessage of the merged history (red on efb2665908); session-context-scenario covers every operation"
     },
     {
       "id": "COR-3189/AC12",
       "status": "met-on-branch",
-      "evidence": "session-context-scenario and contexts.test.ts: concurrent Runs keep both turns in close order (red with last-closed-wins); driver.test.ts: archive busy for any live claim, stalled start and its retry refused context-archived, a command ID reused on another context or a new session refused with BureauLedgerConflictError (3 tests red on old code)"
+      "evidence": "driver.test.ts: an archive that loses its revision to another start leaves the stalled start admitted and its retry the same receipt (red: context-archived on efb2665908); a committed archive still refuses the start and every retry"
     },
     {
       "id": "COR-3186/AC1",
       "status": "met-on-branch",
-      "evidence": "session-goal-scenario: continuer rejected then accepted, succeeded/validator-passed"
+      "evidence": "session-goal-scenario: continuer rejected then accepted, succeeded"
     },
     {
       "id": "COR-3186/AC2",
       "status": "met-on-branch",
-      "evidence": "session-goal-scenario: refuser exhausted/attempt-limit-reached after maximumAttempts 2"
+      "evidence": "session-goal-scenario: refuser exhausted at maximumAttempts"
     },
     {
       "id": "COR-3186/AC3",
       "status": "met-on-branch",
-      "evidence": "session-goal-scenario: cancel records the caller and a trusted cancel none (red on old code); goals.test.ts cancel Update args (red); ended goal with stale revision answers stale-revision, as Weft goal-cancellation.ts:79 does (passes on old code by design)"
+      "evidence": "session-goal-scenario and goals.test.ts: attempts, verdicts, cancel"
     },
     {
       "id": "COR-3186/AC4",
       "status": "met-on-branch",
-      "evidence": "session-goal-scenario: owner check before every attempt; denied owner starts no attempt; unavailable pinned validator ends validator-infrastructure-error"
+      "evidence": "session-goal-scenario: owner check before every attempt; unavailable pinned validator ends validator-infrastructure-error"
     },
     {
       "id": "COR-3186/AC5",
       "status": "met-on-branch",
-      "evidence": "session-goal-scenario and goals.test.ts: another owner cannot read, list or cancel; another owner's create of the same goal ID is a conflict with no goal (red on old code); a principal-less get is deterministic"
+      "evidence": "session-goal-scenario and goals.test.ts: another owner cannot read, list or cancel"
     },
     {
       "id": "COR-3186/AC6",
       "status": "met-on-branch",
-      "evidence": "session-goal-scenario restart block; engine-goals.test.ts: a goal ID Weft holds stays Weft's and the engine create is never called (red on old routing); a held engine goal compares the supplied configuration (red on the previous commit)"
+      "evidence": "session-goal-scenario restart block; repeated create returns existing"
     },
     {
       "id": "COR-3186/AC7",
       "status": "met-on-branch",
-      "evidence": "session-goal-scenario: one refusal each for steps, duration, tokens and cost; validator configuration parsed and passed (red without the activity pass-through); validatorTimeoutMs ends as timeout; requireDeterministicValidation ends failed unsupported-validation; goals.test.ts and engine-goals.test.ts red on old code"
+      "evidence": "session-goal-scenario: conversation policies and budget refusals; a 10-minute validatorTimeoutMs goal succeeds and its validation Activity is scheduled with a 660 s start-to-close timeout (red: 300 on efb2665908)"
     },
     {
       "id": "COR-3186/AC8",
       "status": "met-on-branch",
-      "evidence": "0.1.0 fixture and controller and attempt histories replay at 6df3c110ae; no workflow.ts change in correction round 1"
+      "evidence": "workflow.ts change behind patched('bureau-goal-validator-timeout-v1'), reached only when validatorTimeoutMs + 60 s exceeds 5 minutes; 0.1.0 fixture, controllers and attempts (the patched one included) replay in session.integration.test.ts"
     },
     {
       "id": "COR-3186/AC9",
       "status": "met-on-branch",
-      "evidence": "agent-engine.integration.test.ts 1 pass; Weft goal tests unedited and passing in focused checks"
+      "evidence": "Weft goal tests unedited and passing in focused checks; agent-engine.integration.test.ts passed at 6df3c110ae, Weft path untouched since"
     },
     {
       "id": "COR-3186/AC10",
       "status": "met-on-branch",
-      "evidence": "goal supported in driver.test.ts and the 17-key table; guide no longer says unverified"
+      "evidence": "goal supported in driver.test.ts and the 17-key table; guide does not say unverified"
     },
     {
       "id": "COR-3185/AC1",
       "status": "not-met",
-      "evidence": "not implemented pending the decision"
+      "evidence": "out of scope for this batch: ships separately as a Bureau schedule controller"
     },
     {
       "id": "COR-3185/AC2",
       "status": "not-met",
-      "evidence": "not implemented pending the decision"
+      "evidence": "out of scope for this batch"
     },
     {
       "id": "COR-3185/AC3",
       "status": "not-met",
-      "evidence": "not implemented pending the decision"
+      "evidence": "out of scope for this batch"
     },
     {
       "id": "COR-3185/AC4",
       "status": "needs-decision",
-      "evidence": "native Schedule describe keeps only numActionsMissedCatchupWindow and numActionsSkippedOverlap counters; Weft rows carry reason late or dst-gap with instants, windowStart, windowEnd (packages/weft/src/core/engine/schedule-missed-fires.ts)"
+      "evidence": "out of scope for this batch; native Schedule missed counters versus Weft missed rows"
     },
     {
       "id": "COR-3185/AC5",
       "status": "not-met",
-      "evidence": "not implemented pending the decision"
+      "evidence": "out of scope for this batch"
     },
     {
       "id": "COR-3185/AC6",
       "status": "not-met",
-      "evidence": "not implemented pending the decision"
+      "evidence": "out of scope for this batch"
     },
     {
       "id": "COR-3185/AC7",
       "status": "not-met",
-      "evidence": "not implemented pending the decision"
+      "evidence": "out of scope for this batch"
     },
     {
       "id": "COR-3185/AC8",
       "status": "not-met",
-      "evidence": "not implemented pending the decision"
+      "evidence": "out of scope for this batch"
     },
     {
       "id": "COR-3185/AC9",
       "status": "not-met",
-      "evidence": "not implemented pending the decision"
+      "evidence": "out of scope for this batch"
     },
     {
       "id": "COR-3185/AC10",
       "status": "not-met",
-      "evidence": "not implemented pending the decision"
+      "evidence": "out of scope for this batch"
     },
     {
       "id": "COR-3185/AC11",
       "status": "needs-decision",
-      "evidence": "a native Schedule fires twice for a repeated local time and skips a gap silently; Weft fires once (packages/weft/src/core/schedule/cron-zoned.ts)"
+      "evidence": "out of scope for this batch; native Schedule repeated local time versus Weft once"
     }
   ]
 }
