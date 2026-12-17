@@ -458,8 +458,8 @@ describe('StatusDot legibility next to other things', () => {
 
   test('the two sizes are four pixels apart, so the size prop is visible', async () => {
     const source = await css;
-    expect(source).toMatch(/data-cinder-size='sm'\] \{\s*--cinder-status-dot-size: 0\.375rem/);
-    expect(source).toMatch(/data-cinder-size='md'\] \{\s*--cinder-status-dot-size: 0\.625rem/);
+    expect(source).toMatch(/data-cinder-size='sm'\] \{\s*--cinder-status-dot-size: 0\.5rem/);
+    expect(source).toMatch(/data-cinder-size='md'\] \{\s*--cinder-status-dot-size: 0\.75rem/);
   });
 
   test('the word sets the baseline, so the row sits on the line of the text beside it', async () => {

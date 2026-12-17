@@ -262,6 +262,19 @@ describe('status word colour', () => {
   });
 });
 
+describe('dot size floor', () => {
+  test('the smaller dot is never under 8px and the two sizes stay four pixels apart', () => {
+    const size = (name: string) =>
+      Number(
+        new RegExp(
+          `data-cinder-size='${name}'\\] \\{[^}]*--cinder-status-dot-size: ([\\d.]+)rem`,
+        ).exec(statusCss)?.[1],
+      ) * 16;
+    expect(size('sm')).toBeGreaterThanOrEqual(8);
+    expect(size('md') - size('sm')).toBe(4);
+  });
+});
+
 describe('forced colors', () => {
   const forced = statusCss.slice(statusCss.indexOf('@media (forced-colors: active)'));
 
