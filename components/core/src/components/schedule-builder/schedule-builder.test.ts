@@ -1295,3 +1295,17 @@ describe('layout rules that keep the form from breaking', () => {
     expect(css).toMatch(/\.cinder-schedule-builder \{[^}]*max-inline-size: 40rem;/s);
   });
 });
+
+describe('ScheduleBuilder Days label, hover and heading spacing', () => {
+  test('the day toggles carry a visible Days label, answer hover, and headings sit nearer their lines', () => {
+    const css = readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/__weekday-group\s*>\s*\.cinder-chip:hover:not\(:disabled\)/);
+    expect(css).toMatch(/\.cinder-schedule-builder__preview \{[^}]*margin-block-start: var\(--cinder-space-3\)/s);
+    const source = readFileSync(
+      new URL('./schedule-builder-fields.svelte', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain('cinder-schedule-builder__days');
+    expect(source).toContain('aria-label="Days of week"');
+  });
+});

@@ -262,11 +262,34 @@
     padding: 0;
   }
 
+  /* A heading sits nearer the lines it introduces than the block above it: the gap above the Runs
+     and Next runs groups is wider than the gap under their labels. */
   .cinder-schedule-builder__preview {
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-1);
     margin: 0;
+    margin-block-start: var(--cinder-space-3);
+  }
+
+  .cinder-schedule-builder__panel {
+    row-gap: var(--cinder-space-1);
+  }
+
+  /* The day toggles carry a visible label above them, like the Time zone field does. */
+  .cinder-schedule-builder__days {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1);
+    min-inline-size: 0;
+  }
+
+  /* A day answers the pointer, so the group reads as seven buttons and not seven flat labels. */
+  @media (hover: hover) {
+    .cinder-schedule-builder__weekday-group
+      > .cinder-chip:hover:not(:disabled):not([aria-pressed='true']) {
+      background: var(--cinder-surface-hover);
+    }
   }
 
   .cinder-schedule-builder__section-label {

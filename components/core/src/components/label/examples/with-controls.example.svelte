@@ -24,7 +24,7 @@
       <Input
         id={`${prefix}-${field.key}`}
         type={field.type ?? 'text'}
-        value=""
+        value={field.disabled ? 'ACC-20418' : ''}
         disabled={field.disabled ?? false}
       />
     </div>

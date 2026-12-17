@@ -10,7 +10,7 @@
   const uid = $props.id();
   let name = $state('');
   let nickname = $state('');
-  let locked = $state('Read only');
+  let locked = $state('4021 8830 1127');
 </script>
 
 <Stack gap="var(--cinder-space-4)">
