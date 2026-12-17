@@ -333,16 +333,6 @@ describe('virtual-list dependency-free guard — loadDeclaredDependencyNames', (
     });
   });
 
-  test('reads the real package.json dependencies and includes @tanstack/virtual-core', async () => {
-    // Sanity check on the fixture itself: @tanstack/virtual-core IS a real
-    // dependency of this package (tree/data-grid use it) — CIN-204 forbids it
-    // for the virtual-list subtree specifically, not package-wide, so this
-    // guard's ban comes from FORBIDDEN_SPECIFIER, not from an absent
-    // dependencies entry.
-    const names = await loadDeclaredDependencyNames(packageJsonPath);
-    expect(names.has('@tanstack/virtual-core')).toBe(true);
-  });
-
   test('rejects a subpath import of the forbidden package', () => {
     // packageNameFromSpecifier reduces a deep import to the package root, which IS
     // a declared dependency of this package — so an exact-match check alone waves

@@ -126,7 +126,7 @@ describe('startWatcher with watch events that carry no filename', () => {
       watched.push({ path, callback });
       return { close() {} };
     }) as unknown as Parameters<typeof startWatcher>[0]);
-    for (const source of COMPONENT_SOURCES) {
+    for (const source of componentSources()) {
       for (const root of source.exampleRoots()) {
         const entry = watched.find(({ path }) => !relative(path, root).startsWith('..'));
         expect(entry, root).toBeDefined();

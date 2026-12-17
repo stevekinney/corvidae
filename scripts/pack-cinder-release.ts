@@ -287,10 +287,7 @@ const familyWorkspaces = familyPackageRoots(join(repositoryRoot, 'components/cor
     directory,
     manifest: {
       dependencies: {},
-      ...(JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as Omit<
-        VendoredManifest,
-        'dependencies'
-      >),
+      ...JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')),
     } as VendoredManifest,
   }),
 );
@@ -349,10 +346,7 @@ const vendoredSources: {
   {
     manifest: tokensManifest,
     directory: tokensWorkspace,
-    exports: { ...tokensManifest.exports, '.': './src/tokens/runtime/index.ts' } as Record<
-      string,
-      string
-    >,
+    exports: { ...tokensManifest.exports, '.': './src/tokens/runtime/index.ts' },
     ownFiles: ['src/index.ts', '.types/src/index.d.ts'],
   },
   {
