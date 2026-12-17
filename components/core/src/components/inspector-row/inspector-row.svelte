@@ -231,7 +231,7 @@
         bind:open={editing}
         triggerRef={trigger}
         label={resolvedEditLabel}
-        placement="bottom-start"
+        placement="bottom-end"
       >
         {@render editor?.({ commit, cancel, current })}
       </Popover>

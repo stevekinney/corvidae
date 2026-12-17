@@ -162,7 +162,9 @@
     margin-block: calc(-1 * var(--cinder-space-1));
     margin-inline: var(--cinder-space-1);
     padding: 0;
-    border: 0;
+    /* A hairline at rest, so the plus reads as a button and not a stray glyph in the diff text; the
+       row it is on never shifts, because the border is inside the 24px floor. */
+    border: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: var(--cinder-radius-sm);
     background: transparent;
     color: var(--cinder-text-muted);
