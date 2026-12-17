@@ -18,7 +18,7 @@ import type {
   BureauGoalRequest,
   BureauGoals,
 } from './goal-types';
-import { isTerminalGoalStatus } from './goal-state';
+import { isJsonValue, isTerminalGoalStatus } from './goal-state';
 import type { GoalValidatorCatalog } from './goal-validator-catalog';
 import {
   describeConfigurationRefusal,
@@ -86,16 +86,22 @@ export function routeEngineGoals<TName extends string>(
     const settled = settleValidator(request);
     const { goalRunId } = request;
     if (goalRunId !== undefined) {
-      // A goal the engine already holds, under any owner, answers `existing` or `conflict` whatever
-      // the catalog holds now, as Weft answers for a stored goal.
-      if (await held(goalRunId, undefined)) {
-        return engine.create(request, 'options' in settled ? settled.options(source) : { source });
-      }
       // A goal ID Weft holds stays Weft's, which answers the repeat or the conflict (COR-3186).
       if ((await weft.get(goalRunId)) !== undefined) {
         return source === undefined || options.createForPlugin === undefined
           ? weft.create(request)
           : options.createForPlugin(request, source);
+      }
+      // A goal the engine already holds, under any owner, answers `existing` or `conflict` whatever
+      // the catalog holds now, as Weft answers for a stored goal: a configuration the catalog no
+      // longer parses is compared as it was supplied, as Weft compares it.
+      if (await held(goalRunId, undefined)) {
+        if ('options' in settled) return engine.create(request, settled.options(source));
+        const supplied: unknown = request.validator?.configuration;
+        return engine.create(request, {
+          ...(source === undefined ? {} : { source }),
+          ...(isJsonValue(supplied) ? { validatorConfiguration: supplied } : {}),
+        });
       }
     }
     if ('refusal' in settled) return settled.refusal;

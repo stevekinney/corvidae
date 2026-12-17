@@ -139,10 +139,20 @@ describe('a Bureau whose execution engine runs its goals', () => {
 
   it('lets the engine answer for a goal it already holds whatever the catalog holds now', async () => {
     const calls: string[] = [];
-    const goals = services(calls);
+    const created: unknown[][] = [];
+    const goals = services(calls, created);
 
     await goals.create(request('2', 'engine-a'));
-    expect(calls).toEqual(['engine.create']);
+    // A configuration the catalog no longer parses is compared as supplied, as Weft compares it.
+    await goals.create({
+      ...request('1', 'engine-a', 'configured'),
+      validator: { name: 'configured', version: '1', configuration: { threshold: 'high' } },
+    });
+    expect(calls).toEqual(['weft.get', 'engine.create', 'weft.get', 'engine.create']);
+    expect(created.map(([, options]) => options)).toEqual([
+      {},
+      { validatorConfiguration: { threshold: 'high' } },
+    ]);
   });
 
   it("refuses the changes and history an engine's goal does not keep, and sends Weft's goals to Weft", async () => {
