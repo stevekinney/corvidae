@@ -26,15 +26,23 @@ test('the icon face shows its name in a tooltip and both faces keep their width'
     await expect(icon).toHaveAttribute('aria-label', 'Copy install command');
     await expect(icon.locator('svg.lucide-copy')).toHaveCount(1);
     await expect(icon).toHaveText('');
+    // The glyph is one rem in every icon-only face, inside a 24px box.
     const iconGeometry = await icon.evaluate((button) => {
       const glyph = button.querySelector<SVGElement>('.cinder-copy-button__icon');
       if (glyph === null) throw new Error('Missing CopyButton glyph.');
-      const { fontSize } = getComputedStyle(button);
+      const { fontSize } = getComputedStyle(document.documentElement);
       const paint = glyph.getBoundingClientRect();
-      return { fontSize: Number.parseFloat(fontSize), paint: [paint.width, paint.height] };
+      const face = button.getBoundingClientRect();
+      return {
+        fontSize: Number.parseFloat(fontSize),
+        paint: [paint.width, paint.height],
+        face: [face.width, face.height],
+      };
     });
     expect(iconGeometry.paint[0]).toBeCloseTo(iconGeometry.fontSize, 1);
     expect(iconGeometry.paint[1]).toBeCloseTo(iconGeometry.fontSize, 1);
+    expect(iconGeometry.face[0]).toBeGreaterThanOrEqual(24 - 0.5);
+    expect(iconGeometry.face[1]).toBeGreaterThanOrEqual(24 - 0.5);
     await expect(icon).toHaveCSS('border-top-width', '0px');
     await icon.hover();
     await expect(page.getByRole('tooltip')).toHaveText('Copy install command');
@@ -70,14 +78,23 @@ test('the inline copy face fits the text and keeps a visible keyboard ring', asy
   const value = page.getByTestId('hinted-address');
   const button = value.getByRole('button');
   await expect(button).toHaveAttribute('data-cinder-appearance', 'inline');
-  const lineHeight = await value.evaluate((node) =>
-    Number.parseFloat(getComputedStyle(node).lineHeight),
-  );
-  expect((await button.boundingBox())!.height).toBeLessThanOrEqual(lineHeight);
-  await expect(button).toHaveCSS('border-top-width', '0px');
-  await button.hover();
+  // The face keeps the 24px target floor and hands the room beyond the line back through negative
+  // margins, so the control is 24px tall and the line it sits in is no taller than without it.
+  const face = (await button.boundingBox())!;
+  expect(face.height).toBeGreaterThanOrEqual(24 - 0.5);
+  const { lineHeight, marginBlock } = await button.evaluate((node) => ({
+    lineHeight: Number.parseFloat(getComputedStyle(node.parentElement!).lineHeight),
+    marginBlock:
+      Number.parseFloat(getComputedStyle(node).marginTop) +
+      Number.parseFloat(getComputedStyle(node).marginBottom),
+  }));
+  expect(face.height + marginBlock).toBeLessThanOrEqual(lineHeight);
   await expect(button).toHaveCSS('border-top-width', '0px');
   await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await button.hover();
+  await expect(button).toHaveCSS('border-top-width', '0px');
+  // Hover gives the inline face a surface like every other copy button.
+  await expect(button).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(button).toBeFocused();
@@ -87,17 +104,18 @@ test('the inline copy face fits the text and keeps a visible keyboard ring', asy
 test('a DescriptionList identifier has a text-sized ghost copy icon', async ({ page }) => {
   await page.goto(`${fixtureRoute('description-list')}&wrapping=1`, { waitUntil: 'load' });
   const button = page.getByRole('button', { name: 'Copy Run ID' });
-  const { fontSize, face, glyph } = await button.evaluate((node) => {
+  const { rem, face, glyph } = await button.evaluate((node) => {
     const icon = node.querySelector('svg');
     if (icon === null) throw new Error('Missing CopyButton glyph.');
     return {
-      fontSize: Number.parseFloat(getComputedStyle(node).fontSize),
+      rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
       face: node.getBoundingClientRect().height,
       glyph: icon.getBoundingClientRect().height,
     };
   });
-  expect(face).toBeCloseTo(fontSize, 1);
-  expect(glyph).toBeCloseTo(fontSize, 1);
+  // The face is the 24px box and the glyph inside it is one rem, whatever the surrounding text.
+  expect(face).toBeCloseTo(rem * 1.5, 1);
+  expect(glyph).toBeCloseTo(rem, 1);
   await expect(button).toHaveCSS('border-top-width', '0px');
 });
 
