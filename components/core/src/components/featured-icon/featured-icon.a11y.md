@@ -5,7 +5,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 ## Design review (required)
 
 - Reviewer: Cinder maintainers
-- Review outcome: Pending visual review on the integrated branch.
+- Review outcome: Loupe audit round three (2026-12-16) captured every example at 375 and 1280 px in light and dark: 4 of 4 cells passed cold review and neither reviewer recorded a finding.
 - Nearest neighbours: Avatar, Badge, EmptyState, FeatureList.
 - Why this component exists: FeatureList drew its own tinted icon tile, and a hero feature, a contact method, an empty state and a modal each want the same icon in a tinted shape. One component with a tone, an appearance, a shape and a size replaces each hand-built tile.
 - Findings and resolutions: The root is a `span`, so the icon is valid inside a heading, a paragraph or a flex row. The box is fixed per size, so every appearance and tone is the same size. Solid icons use the tone's solid and contrast tokens, which the token-contrast tests already hold above 3:1; the neutral solid is the inverted text and canvas pair. Under forced colours every appearance becomes a bordered glyph, so a solid icon stays visible. EmptyState keeps its own icon: it is a halo-ringed disc with kind-driven tokens, a different pattern.

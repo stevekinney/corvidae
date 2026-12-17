@@ -5,7 +5,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 ## Design review (required)
 
 - Reviewer: Cinder maintainers
-- Review outcome: Pending visual review on the integrated branch.
+- Review outcome: Loupe audit round three (2026-12-16) captured every example at 375 and 1280 px in light and dark: 2 of 4 cells passed cold review, with 2 MEDIUM findings across two reviewers. Each one went to the round-three fix wave, which fixed, decided or declined it; the next audit round's capture shows the result on screen.
 - Nearest neighbours: Progress, Meter, DonutChart.
 - Why this component exists: Progress and Meter present one value as a single `progressbar` or `meter`. Concentric activity rings are a multi-series chart that needs a legend, the chart palette and a data table, which a single-value role cannot express, so RingChart is a new chart rather than an extension of Progress. DonutChart shows parts of one whole, while each ring here has its own maximum.
 - Findings and resolutions: Rings are stroked circles with `pathLength="1"`, so a full ring and an empty ring need no special path. Rings differ by radius and the legend carries their names, so colour is not the only signal. When many rings would not leave room for a hole, the stroke shrinks rather than throwing, and the centre text is hidden when the hole is too small for it. The graphic scales with its container, so there is no horizontal-scroll escape hatch.

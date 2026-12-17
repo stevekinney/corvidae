@@ -5,7 +5,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 ## Design review (required)
 
 - Reviewer: Cinder maintainers
-- Review outcome: Pending visual review on the integrated branch.
+- Review outcome: Loupe audit round three (2026-12-16) captured every example at 375 and 1280 px in light and dark: 4 of 8 cells passed cold review, with 2 MEDIUM findings and 2 LOW findings across two reviewers. Each one went to the round-three fix wave, which fixed, decided or declined it; the next audit round's capture shows the result on screen.
 - Nearest neighbours: Card, Image, Badge, Avatar, Link, Testimonial.
 - Why this component exists: Card's interactive mode wraps the whole card in an overlay button, has no horizontal layout and a fixed title row that cannot hold a byline footer. A blog index needs a post summary whose title is the one real link, with an image, category, excerpt, author, date and reading time, and three layouts for a grid, a lead post and a compact list.
 - Findings and resolutions: Every region is drawn only when its prop is given, so a text-only card has no empty wrappers. The article is the size container, so the card lays out by its own width and never by the viewport. The excerpt is clamped to three lines so cards in a grid row stay level, and the footer sits at the block end. Separators between date and reading time are circles drawn in CSS, never a character in the text. The date follows the locale context rather than the browser's language, so server and client render the same text.

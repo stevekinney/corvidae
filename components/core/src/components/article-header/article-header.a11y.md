@@ -5,7 +5,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 ## Design review (required)
 
 - Reviewer: Cinder maintainers
-- Review outcome: Pending visual review on the integrated branch.
+- Review outcome: Loupe audit round three (2026-12-16) captured every example at 375 and 1280 px in light and dark: 2 of 4 cells passed cold review, with 1 MEDIUM finding and 2 LOW findings across two reviewers. Each one went to the round-three fix wave, which fixed, decided or declined it; the next audit round's capture shows the result on screen.
 - Nearest neighbours: PageHeader, Section, Hero, Image, Badge, Avatar.
 - Why this component exists: PageHeader is the title band of an application page, with actions, breadcrumbs and status, and Hero is a marketing headline with calls to action. A long-form article opens differently: an eyebrow, a title, a standfirst, a byline with date and reading time, tags, and a wide cover picture with a caption. Hand-building it repeats the same heading group, byline and figure wiring on every post.
 - Findings and resolutions: Every region is drawn only when its prop is given. The eyebrow, title and standfirst share one `hgroup`, and a bare title has none. The header sets no width of its own, so it sits in a prose Container or a wide one; its text keeps a reading measure while the cover picture runs the full width. The header is the size container and its padding sits on an inner wrapper, because a container cannot restyle itself. The separators between the byline's facts are circles drawn in CSS, never a character in the text. The date follows the locale context rather than the browser's language, so server and client render the same text.

@@ -5,7 +5,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 ## Design review (required)
 
 - Reviewer: Cinder maintainers
-- Review outcome: Pending visual review on the integrated branch.
+- Review outcome: Loupe audit round three (2026-12-16) captured every example at 375 and 1280 px in light and dark: 1 of 6 cells passed cold review, with 3 MEDIUM findings and 2 LOW findings across two reviewers. Each one went to the round-three fix wave, which fixed, decided or declined it; the next audit round's capture shows the result on screen.
 - Nearest neighbours: LineChart, BarChart, DonutChart.
 - Why this component exists: LineChart owns ordered domains and BarChart owns precise magnitude comparison. Neither shows the shape of a profile across a handful of unordered metrics, which is what a radar chart is for.
 - Findings and resolutions: The grid uses straight-edged polygon rings and the first axis sits at 12 o'clock, running clockwise. Fewer than three axes cannot form a polygon, so the chart shows its empty state. Axis labels are placed outside the plot, wrapped onto at most two lines and truncated with an ellipsis as a last resort, so they never clip; the full text stays in each label's `<title>` and in the data table. Series are told apart by colour, outline dash pattern and legend label, so colour is never the only signal.
