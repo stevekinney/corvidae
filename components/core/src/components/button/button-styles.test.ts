@@ -427,7 +427,7 @@ describe('disabled destructive icon button', () => {
   test('keeps a danger edge and a softened danger glyph so it differs from a disabled Edit', () => {
     const source = readButtonSource();
     expect(source).toMatch(
-      /\.cinder-button\[data-cinder-icon-only\]\.button-variant-ghost-danger\[aria-disabled='true'\]:not\(\s*\[data-cinder-loading\]\s*\) \{\s*color: color-mix\(in oklch, var\(--cinder-status-danger-text\), var\(--cinder-surface\) 45%\);\s*border-color: var\(--cinder-status-danger-border\);/,
+      /\.cinder-button\[data-cinder-icon-only\]\.button-variant-ghost-danger\[aria-disabled='true'\]:not\(\s*\[data-cinder-loading\]\s*\) \{\s*color: color-mix\(in oklab, var\(--cinder-status-danger-text\), var\(--cinder-surface\) 45%\);\s*border-color: var\(--cinder-status-danger-border\);/,
     );
   });
 });
