@@ -135,7 +135,8 @@ describe('discoverExampleOwner over the real packages', () => {
     const empty: string[] = [];
     for (const name of COMPOSE_ONLY_COMPONENTS) {
       const owner = await discoverExampleOwner(name);
-      if ((await discoverExamples(owner)).length === 0) empty.push(name);
+      const examples = await discoverExamples(owner);
+      if (examples.length === 0) empty.push(name);
     }
     expect(empty).toEqual([]);
   });

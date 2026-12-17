@@ -642,7 +642,6 @@ const SOURCE_CEILINGS: Readonly<Record<string, number>> = {
   'chat/chat/message/parts/suggestion-part.svelte': 1,
   'chat/chat/message/tool-call-timeline.svelte': 2,
   'editor/diff-review/diff-review-file-list.svelte': 1,
-  'editor/diff-review/diff-review.svelte': 1,
   'editor/diff-viewer/diff-line.svelte': 6,
   'editor/diff-viewer/front-matter-header.svelte': 1,
   'editor/markdown-editor/editor-toolbar/link-popover.svelte': 1,
