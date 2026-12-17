@@ -175,9 +175,9 @@
 
   @container (width < 640px) {
     .cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger {
-      margin-inline: calc(-1 * var(--cinder-space-2));
+      margin-inline-start: calc(-1 * var(--cinder-space-2));
       padding-inline: var(--cinder-space-2);
-      inline-size: calc(100% + 2 * var(--cinder-space-2));
+      inline-size: calc(100% + var(--cinder-space-2));
       border-radius: var(--cinder-radius-sm);
     }
   }
