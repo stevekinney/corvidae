@@ -356,6 +356,13 @@
       margin-block-start: var(--cinder-space-3);
     }
 
+    /* The search icon ends the row: its hit area grows toward the row only, so the 6px it would
+       hang past the face never widens the row's scroll width on a phone. */
+    .cinder-filter-bar
+      .cinder-button[data-cinder-hit-target='44'].cinder-filter-bar__search-button::before {
+      margin-inline-end: max(0px, calc((var(--cinder-touch-target-min) - 100%) / 2));
+    }
+
     .cinder-filter-bar__chip-trigger,
     .cinder-filter-bar__chip-remove {
       position: relative;
