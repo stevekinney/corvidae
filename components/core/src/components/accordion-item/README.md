@@ -31,7 +31,17 @@ Use the optional `meta` snippet for status and count badges beside the required 
 
 <!-- generated:variables:start -->
 
-This component does not declare any local CSS variables.
+- `--cinder-accordion-item-panel-font-size`
+- `--cinder-accordion-item-panel-inner-padding-block-end`
+- `--cinder-accordion-item-panel-inner-padding-block-start`
+- `--cinder-accordion-item-panel-inner-padding-inline`
+- `--cinder-accordion-item-panel-line-height`
+- `--cinder-accordion-item-trigger-font-size`
+- `--cinder-accordion-item-trigger-font-weight`
+- `--cinder-accordion-item-trigger-gap`
+- `--cinder-accordion-item-trigger-padding-block`
+- `--cinder-accordion-item-trigger-padding-inline`
+
 <!-- generated:variables:end -->
 
 ## Subcomponents

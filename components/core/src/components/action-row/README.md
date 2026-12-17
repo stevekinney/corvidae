@@ -50,5 +50,14 @@ Override these variables on the `ActionRow` root with a `style` attribute or a s
 
 <!-- generated:variables:start -->
 
-This component does not declare any local CSS variables.
+- `--cinder-action-row-body-gap`
+- `--cinder-action-row-description-font-size`
+- `--cinder-action-row-layout-column-gap`
+- `--cinder-action-row-layout-row-gap`
+- `--cinder-action-row-meta-font-size`
+- `--cinder-action-row-padding-block`
+- `--cinder-action-row-padding-inline`
+- `--cinder-action-row-title-font-size`
+- `--cinder-action-row-trailing-gap`
+
 <!-- generated:variables:end -->

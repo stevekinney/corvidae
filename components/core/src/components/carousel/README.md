@@ -59,5 +59,9 @@ Previous and Next are chevron buttons in gutters at the inline start and end of 
 
 <!-- generated:variables:start -->
 
-This component does not declare any local CSS variables.
+- `--cinder-carousel-aspect-ratio`
+- `--cinder-carousel-dot-size`
+- `--cinder-carousel-gap`
+- `--cinder-carousel-slide-size`
+
 <!-- generated:variables:end -->

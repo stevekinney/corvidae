@@ -3181,7 +3181,7 @@ Classes: `cinder-data-list`, `cinder-stacked-list-item`, `cinder-stacked-list-it
 
 Modifier classes: `cinder-stacked-list-item--has-status`, `cinder-stacked-list-item--lines`, `cinder-stacked-list-item--linked`, `cinder-stacked-list-item--selected`, `cinder-stacked-list-item--status-column`, `cinder-stacked-list-item--status-leading`.
 
-Attributes: `data-cinder-density="comfortable"`, `data-cinder-selected`, `data-cinder-size="md"`, `data-cinder-status="success"`, `data-cinder-status="warning"`, `data-cinder-title-lines="2"`.
+Attributes: `data-cinder-density="comfortable"`, `data-cinder-meta-lines="2"`, `data-cinder-selected`, `data-cinder-size="md"`, `data-cinder-status="success"`, `data-cinder-status="warning"`, `data-cinder-title-lines="2"`.
 
 Example `stacked-list-item/selected-row`:
 
@@ -3213,7 +3213,7 @@ Example `stacked-list-item/selected-row`:
         </div>
         <div class="cinder-stacked-list-item__time">1 h ago</div>
         <div class="cinder-stacked-list-item__line-two">
-          <div class="cinder-stacked-list-item__meta">reports queue</div>
+          <div class="cinder-stacked-list-item__meta" data-cinder-meta-lines="2">reports queue</div>
         </div>
       </div>
     </div>
@@ -3241,7 +3241,9 @@ Example `stacked-list-item/selected-row`:
         </div>
         <div class="cinder-stacked-list-item__time">just now</div>
         <div class="cinder-stacked-list-item__line-two">
-          <div class="cinder-stacked-list-item__meta">payments, 3 running</div>
+          <div class="cinder-stacked-list-item__meta" data-cinder-meta-lines="2">
+            payments, 3 running
+          </div>
         </div>
       </div>
     </div>

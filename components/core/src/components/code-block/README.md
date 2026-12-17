@@ -72,7 +72,14 @@ A code block scrolls inside its own box, with a scrollbar that is always painted
 
 <!-- generated:variables:start -->
 
-This component does not declare any local CSS variables.
+- `--cinder-code-block-background`
+- `--cinder-code-block-edge`
+- `--cinder-code-block-font-size`
+- `--cinder-code-block-height`
+- `--cinder-code-block-line-height`
+- `--cinder-code-block-number`
+- `--cinder-code-block-padding`
+
 <!-- generated:variables:end -->
 
 ## Subcomponents

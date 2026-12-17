@@ -116,5 +116,9 @@ The default dropzone keeps a rejection as a row that names the file. File sizes 
 
 <!-- generated:variables:start -->
 
-This component does not declare any local CSS variables.
+- `--cinder-file-upload-background`
+- `--cinder-file-upload-border-color`
+- `--cinder-file-upload-progress-background`
+- `--cinder-file-upload-progress-fill`
+
 <!-- generated:variables:end -->

@@ -27,7 +27,8 @@ Individual timestamped entry within a chronological activity feed.
 
 <!-- generated:variables:start -->
 
-This component does not declare any local CSS variables.
+- `--cinder-feed-event-rail-size`
+
 <!-- generated:variables:end -->
 
 ## Subcomponents

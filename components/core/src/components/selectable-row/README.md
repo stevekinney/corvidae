@@ -93,8 +93,12 @@ Override these variables on the `SelectableRow` root with the `style` prop or a 
 
 <!-- generated:variables:start -->
 
+- `--cinder-selectable-row-column-gap`
+- `--cinder-selectable-row-content-gap`
+- `--cinder-selectable-row-leading-gap`
 - `--cinder-selectable-row-padding-block`
 - `--cinder-selectable-row-padding-inline`
+- `--cinder-selectable-row-trailing-actions-gap`
 
 <!-- generated:variables:end -->
 

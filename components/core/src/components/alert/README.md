@@ -37,7 +37,8 @@ An alert states a result or a condition and carries at most the buttons that act
 
 <!-- generated:variables:start -->
 
-This component does not declare any local CSS variables.
+- `--cinder-alert-info`
+
 <!-- generated:variables:end -->
 
 ## Subcomponents
