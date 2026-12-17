@@ -16,5 +16,14 @@
     { "reason": "Indicating that data is still loading — use skeleton or spinner instead." },
     { "reason": "Reporting a transient error — use alert, banner, or toast-region." }
   ],
-  "related": ["skeleton", "spinner"]
+  "related": ["skeleton", "spinner"],
+  "rules": [
+    {
+      "id": "UI-061",
+      "handling": "option",
+      "option": "kind",
+      "note": "kind=\"filtered\" supplies the Clear filters action as the first action. The sentence saying what will appear is the page's: pass a description, never the title alone.",
+      "test": "components/core/src/components/empty-state/empty-state.test.ts"
+    }
+  ]
 }

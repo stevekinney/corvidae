@@ -38,6 +38,8 @@
         "!$TURBO_ROOT$/components/core/src/**/*.test.ts",
         "$TURBO_ROOT$/components/foundation/src/**",
         "!$TURBO_ROOT$/components/foundation/src/**/*.test.ts",
+        "$TURBO_ROOT$/components/foundation/rules.meta.json",
+        "$TURBO_ROOT$/components/tokens/rules.meta.json",
         "!$TURBO_ROOT$/components/core/src/**/*.example.svelte",
         "$TURBO_ROOT$/packages/component-tooling/scripts/**",
         "!$TURBO_ROOT$/packages/component-tooling/scripts/**/*.test.ts",

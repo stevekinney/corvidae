@@ -17,6 +17,7 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 // Schema loader helper
 // ---------------------------------------------------------------------------
 
+import { ruleClaimsSchema } from './lib/rule-claims.ts';
 import { SYNTHETIC_COMPONENTS, buildSyntheticManifest } from './manifest.test-support.ts';
 const SCHEMA_PATH = join(import.meta.dir, '../src/schemas/manifest.schema.json');
 
@@ -213,6 +214,28 @@ describe('manifest schema', () => {
     delete manifest.package;
     const valid = validateManifest(manifest);
     expect(valid).toBe(false);
+  });
+
+  it('states a rule claim as the metadata files do, which one definition generates', async () => {
+    const schema = (await loadManifestSchema()) as {
+      properties: {
+        rules: Record<string, unknown>;
+        components: { items: { properties: { rules: Record<string, unknown> } } };
+      };
+    };
+    const { description: _packageDescription, ...packageRules } = schema.properties.rules;
+    const { description: _componentDescription, ...componentRules } =
+      schema.properties.components.items.properties.rules;
+    expect(packageRules).toEqual(ruleClaimsSchema(true));
+    expect(componentRules).toEqual(ruleClaimsSchema(false));
+  });
+
+  it('rejects an option claim with no option on a component entry', () => {
+    const manifest = buildSyntheticManifest();
+    manifest.components[0]!.rules = [
+      { id: 'UI-279', handling: 'option', note: 'x', test: 'a.test.ts' },
+    ];
+    expect(validateManifest(manifest)).toBe(false);
   });
 
   it('rejects unexpected top-level properties (additionalProperties: false)', () => {

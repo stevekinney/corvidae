@@ -1,0 +1,1509 @@
+{
+  "loupeVersion": "0.11.0",
+  "rules": [
+    {
+      "id": "UI-001",
+      "title": "Long strings break out of their container",
+      "category": "overflow",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-002",
+      "title": "Fixed-width buttons clip their labels",
+      "category": "overflow",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-003",
+      "title": "Hard clipping hides the part that matters",
+      "category": "overflow",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-004",
+      "title": "A fixed height slices through a line",
+      "category": "overflow",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-005",
+      "title": "A 100vw element makes the page scroll sideways",
+      "category": "overflow",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-006",
+      "title": "Menus clipped by their container",
+      "category": "overflow",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-007",
+      "title": "A count bursts out of a round badge",
+      "category": "overflow",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-008",
+      "title": "Tooltips run off the edge of the screen",
+      "category": "overflow",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-009",
+      "title": "A code block widens the whole card",
+      "category": "overflow",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-010",
+      "title": "A flex item refuses to shrink",
+      "category": "overflow",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-011",
+      "title": "Icons sit off the text's center line",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-012",
+      "title": "Siblings with inconsistent padding",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-013",
+      "title": "Labels and fields on ragged edges",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-014",
+      "title": "Button labels sag below center",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-015",
+      "title": "Uneven gaps between stacked items",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-016",
+      "title": "Cards of uneven height with drifting buttons",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-017",
+      "title": "One orphan stranded in the last row",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-018",
+      "title": "Labels closer to the wrong field",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    { "id": "UI-019", "title": "Stretched avatars", "category": "alignment", "tier": "dom" },
+    {
+      "id": "UI-020",
+      "title": "Nested corners that don't nest",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    { "id": "UI-021", "title": "Lines that run far too long", "category": "type", "tier": "dom" },
+    { "id": "UI-022", "title": "Cramped line height", "category": "type", "tier": "dom" },
+    { "id": "UI-023", "title": "Long passages in all caps", "category": "type", "tier": "dom" },
+    { "id": "UI-024", "title": "Hierarchy soup", "category": "type", "tier": "dom" },
+    { "id": "UI-025", "title": "Centered paragraphs", "category": "type", "tier": "dom" },
+    {
+      "id": "UI-026",
+      "title": "A one-word widow under a headline",
+      "category": "type",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-027",
+      "title": "Underlines on text that isn't a link",
+      "category": "type",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-028",
+      "title": "Justified text with rivers",
+      "category": "type",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-029",
+      "title": "A missing web font falls back to Times",
+      "category": "type",
+      "tier": "static"
+    },
+    {
+      "id": "UI-030",
+      "title": "Straight quotes and double hyphens",
+      "category": "type",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-031",
+      "title": "Low-contrast gray text",
+      "category": "color",
+      "tier": "a11y-engine"
+    },
+    { "id": "UI-032", "title": "Text over a busy image", "category": "color", "tier": "dom" },
+    {
+      "id": "UI-033",
+      "title": "Status shown by color alone",
+      "category": "color",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-034",
+      "title": "Destructive and primary look the same",
+      "category": "color",
+      "tier": "judgment"
+    },
+    { "id": "UI-035", "title": "Colors that vibrate", "category": "color", "tier": "judgment" },
+    {
+      "id": "UI-036",
+      "title": "Links that look like plain text",
+      "category": "color",
+      "tier": "a11y-engine"
+    },
+    {
+      "id": "UI-037",
+      "title": "Every button a different color",
+      "category": "color",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-038",
+      "title": "An unthemed widget in dark mode",
+      "category": "color",
+      "tier": "dom"
+    },
+    { "id": "UI-039", "title": "Focus outline removed", "category": "color", "tier": "behavior" },
+    {
+      "id": "UI-040",
+      "title": "Disabled looks enabled, and enabled looks disabled",
+      "category": "color",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-041",
+      "title": "Placeholders as the only labels",
+      "category": "forms",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-042",
+      "title": "A vague error at the top of the form",
+      "category": "forms",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-043",
+      "title": "Required fields left unmarked",
+      "category": "forms",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-044",
+      "title": "Field widths that ignore the content",
+      "category": "forms",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-045",
+      "title": "A phone number split across boxes",
+      "category": "forms",
+      "tier": "dom"
+    },
+    { "id": "UI-046", "title": "A dropdown for two choices", "category": "forms", "tier": "dom" },
+    {
+      "id": "UI-047",
+      "title": "Password rules revealed only after failure",
+      "category": "forms",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-048",
+      "title": "A Reset button next to Submit",
+      "category": "forms",
+      "tier": "static"
+    },
+    {
+      "id": "UI-049",
+      "title": "Checkboxes you have to hit dead center",
+      "category": "forms",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-050",
+      "title": "Errors that fire while you're still typing",
+      "category": "forms",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-051",
+      "title": "OK and Cancel on a destructive dialog",
+      "category": "controls",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-052",
+      "title": "Touch targets too small and too close",
+      "category": "controls",
+      "tier": "a11y-engine"
+    },
+    {
+      "id": "UI-053",
+      "title": "Controls that don't look clickable",
+      "category": "controls",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-054",
+      "title": "Mystery-meat icon buttons",
+      "category": "controls",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-055",
+      "title": "A toggle whose state is a riddle",
+      "category": "controls",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-056",
+      "title": "Several primary buttons competing",
+      "category": "controls",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-057",
+      "title": "Button order changes between dialogs",
+      "category": "controls",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-058",
+      "title": "No hover or pressed state",
+      "category": "controls",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-059",
+      "title": "No loading state invites double charges",
+      "category": "controls",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-060",
+      "title": "Delete right beside Edit, styled the same",
+      "category": "controls",
+      "tier": "dom"
+    },
+    { "id": "UI-061", "title": "A blank empty state", "category": "feedback", "tier": "behavior" },
+    {
+      "id": "UI-062",
+      "title": "A spinner with no context",
+      "category": "feedback",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-063",
+      "title": "Content jumps when the image arrives",
+      "category": "feedback",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-064",
+      "title": "Error messages in machine language",
+      "category": "feedback",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-065",
+      "title": "Deleting with no way back",
+      "category": "feedback",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-066",
+      "title": "Confirming harmless actions",
+      "category": "feedback",
+      "tier": "judgment"
+    },
+    { "id": "UI-067", "title": "Saving silently", "category": "feedback", "tier": "behavior" },
+    { "id": "UI-068", "title": "A dead-end 404 page", "category": "feedback", "tier": "behavior" },
+    {
+      "id": "UI-069",
+      "title": "A full-page spinner for one slow widget",
+      "category": "feedback",
+      "tier": "behavior"
+    },
+    { "id": "UI-070", "title": "Badges on everything", "category": "feedback", "tier": "judgment" },
+    {
+      "id": "UI-071",
+      "title": "No sign of where you are",
+      "category": "navigation",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-072",
+      "title": "A hamburger menu on a wide screen",
+      "category": "navigation",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-073",
+      "title": "Navigation labels that say nothing",
+      "category": "navigation",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-074",
+      "title": "Sticky chrome that eats the screen",
+      "category": "navigation",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-075",
+      "title": "A modal on top of a modal",
+      "category": "navigation",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-076",
+      "title": "A cookie banner covering the checkout button",
+      "category": "navigation",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-077",
+      "title": "A selected tab you can barely pick out",
+      "category": "navigation",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-078",
+      "title": "Infinite scroll that hides the footer",
+      "category": "navigation",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-079",
+      "title": "A menu hidden behind the next element",
+      "category": "navigation",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-080",
+      "title": "Pagination with no context",
+      "category": "navigation",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-081",
+      "title": "Left-aligned numbers in proportional digits",
+      "category": "data",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-082",
+      "title": "Inconsistent decimals and missing units",
+      "category": "data",
+      "tier": "dom"
+    },
+    { "id": "UI-083", "title": "Ambiguous numeric dates", "category": "data", "tier": "dom" },
+    { "id": "UI-084", "title": "Table jail", "category": "data", "tier": "dom" },
+    { "id": "UI-085", "title": "Truncated column headers", "category": "data", "tier": "dom" },
+    { "id": "UI-086", "title": "Raw, unformatted numbers", "category": "data", "tier": "behavior" },
+    {
+      "id": "UI-087",
+      "title": "A bar chart whose axis doesn't start at zero",
+      "category": "data",
+      "tier": "dom"
+    },
+    { "id": "UI-088", "title": "A pie chart with nine slices", "category": "data", "tier": "dom" },
+    {
+      "id": "UI-089",
+      "title": "Blank cells that could mean anything",
+      "category": "data",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-090",
+      "title": "No sign of how the table is sorted",
+      "category": "data",
+      "tier": "behavior"
+    },
+    { "id": "UI-091", "title": "Confirmshaming", "category": "patterns", "tier": "judgment" },
+    { "id": "UI-092", "title": "Pre-checked consent", "category": "patterns", "tier": "dom" },
+    { "id": "UI-093", "title": "A buried cancel path", "category": "patterns", "tier": "judgment" },
+    { "id": "UI-094", "title": "Fake urgency", "category": "patterns", "tier": "behavior" },
+    {
+      "id": "UI-095",
+      "title": "Double negatives in opt-outs",
+      "category": "patterns",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-096",
+      "title": "A newsletter popup on arrival",
+      "category": "patterns",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-097",
+      "title": "A disabled submit with no reason",
+      "category": "patterns",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-098",
+      "title": "Key information in an autoplaying carousel",
+      "category": "patterns",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-099",
+      "title": "Fees revealed at the last step",
+      "category": "patterns",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-100",
+      "title": "Blocking paste in password fields",
+      "category": "patterns",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-101",
+      "title": "Scrolling a modal scrolls the page behind it",
+      "category": "modals",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-102",
+      "title": "A modal with no way out",
+      "category": "modals",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-103",
+      "title": "One stray click on the backdrop throws away a draft",
+      "category": "modals",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-104",
+      "title": "Focus escapes the dialog",
+      "category": "modals",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-105",
+      "title": "A dialog taller than the screen",
+      "category": "modals",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-106",
+      "title": "A toast parked on top of the Save button",
+      "category": "modals",
+      "tier": "behavior"
+    },
+    { "id": "UI-107", "title": "Two menus open at once", "category": "modals", "tier": "behavior" },
+    {
+      "id": "UI-108",
+      "title": "A modal for a one-field edit",
+      "category": "modals",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-109",
+      "title": "A tooltip that vanishes on the way to its link",
+      "category": "modals",
+      "tier": "behavior"
+    },
+    { "id": "UI-110", "title": "Toasts that pile up", "category": "modals", "tier": "behavior" },
+    {
+      "id": "UI-111",
+      "title": "Icon buttons with no names",
+      "category": "a11y",
+      "tier": "a11y-engine"
+    },
+    {
+      "id": "UI-112",
+      "title": "A div pretending to be a button",
+      "category": "a11y",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-113",
+      "title": "Alt text that's just the filename",
+      "category": "a11y",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-114",
+      "title": "Status changes no one hears",
+      "category": "a11y",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-115",
+      "title": "Motion that ignores reduced-motion settings",
+      "category": "a11y",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-116",
+      "title": "Heading levels picked for their size",
+      "category": "a11y",
+      "tier": "a11y-engine"
+    },
+    { "id": "UI-117", "title": "\"Click here\" links", "category": "a11y", "tier": "dom" },
+    { "id": "UI-118", "title": "Tab order that zigzags", "category": "a11y", "tier": "behavior" },
+    {
+      "id": "UI-119",
+      "title": "A session timeout with no warning",
+      "category": "a11y",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-120",
+      "title": "No way to skip the navigation",
+      "category": "a11y",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-121",
+      "title": "Actions that only appear on hover",
+      "category": "touch",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-122",
+      "title": "The keyboard covers the field you're typing in",
+      "category": "touch",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-123",
+      "title": "A 100vh section hides its button under the toolbar",
+      "category": "touch",
+      "tier": "static"
+    },
+    {
+      "id": "UI-124",
+      "title": "The wrong keyboard for the field",
+      "category": "touch",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-125",
+      "title": "Small input text makes the page zoom",
+      "category": "touch",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-126",
+      "title": "Swipe as the only way to delete",
+      "category": "touch",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-127",
+      "title": "Tabs under the home indicator",
+      "category": "touch",
+      "tier": "static"
+    },
+    {
+      "id": "UI-128",
+      "title": "An embedded map that traps scrolling",
+      "category": "touch",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-129",
+      "title": "Autocorrect mangles an email address",
+      "category": "touch",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-130",
+      "title": "A full-screen \"Get the app\" wall",
+      "category": "touch",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-131",
+      "title": "Tabs sized for English break in German",
+      "category": "i18n",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-132",
+      "title": "Plurals built by gluing strings",
+      "category": "i18n",
+      "tier": "static"
+    },
+    {
+      "id": "UI-133",
+      "title": "A right-to-left language in a left-to-right layout",
+      "category": "i18n",
+      "tier": "static"
+    },
+    {
+      "id": "UI-134",
+      "title": "Forms that require a last name",
+      "category": "i18n",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-135",
+      "title": "Currency formatted for the wrong country",
+      "category": "i18n",
+      "tier": "behavior"
+    },
+    { "id": "UI-136", "title": "Flags for languages", "category": "i18n", "tier": "static" },
+    {
+      "id": "UI-137",
+      "title": "An address form that assumes the US",
+      "category": "i18n",
+      "tier": "behavior"
+    },
+    { "id": "UI-138", "title": "Text baked into an image", "category": "i18n", "tier": "judgment" },
+    { "id": "UI-139", "title": "Times with no time zone", "category": "i18n", "tier": "behavior" },
+    { "id": "UI-140", "title": "Accented names sorted after Z", "category": "i18n", "tier": "dom" },
+    {
+      "id": "UI-141",
+      "title": "Video that autoplays with sound",
+      "category": "media",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-142",
+      "title": "A crop that cuts off the face",
+      "category": "media",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-143",
+      "title": "Dark mode by inverting everything",
+      "category": "media",
+      "tier": "static"
+    },
+    {
+      "id": "UI-144",
+      "title": "A thumbnail stretched into a hero",
+      "category": "media",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-145",
+      "title": "A broken image collapses the card",
+      "category": "media",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-146",
+      "title": "Video with no captions",
+      "category": "media",
+      "tier": "a11y-engine"
+    },
+    {
+      "id": "UI-147",
+      "title": "Images of every shape in one grid",
+      "category": "media",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-148",
+      "title": "Icons from three different sets",
+      "category": "media",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-149",
+      "title": "A hero image that fills the whole screen",
+      "category": "media",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-150",
+      "title": "A logo stuck in a white box",
+      "category": "media",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-151",
+      "title": "Errors that blame the person",
+      "category": "copy",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-152",
+      "title": "Settings written in internal jargon",
+      "category": "copy",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-153",
+      "title": "Three words for one action",
+      "category": "copy",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-154",
+      "title": "A button that doesn't say what happens",
+      "category": "copy",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-155",
+      "title": "Success messages that say nothing",
+      "category": "copy",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-156",
+      "title": "Over-excited copy for a serious event",
+      "category": "copy",
+      "tier": "static"
+    },
+    {
+      "id": "UI-157",
+      "title": "A wall of text before a decision",
+      "category": "copy",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-158",
+      "title": "\"Some items\" when you know which",
+      "category": "copy",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-159",
+      "title": "Template variables leaking into the page",
+      "category": "copy",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-160",
+      "title": "Jokes in a payment failure",
+      "category": "copy",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-161",
+      "title": "A badge parked on top of the title",
+      "category": "overflow",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-162",
+      "title": "Controls of different heights lined up on their bottoms",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-163",
+      "title": "A long label squeezes its icon",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-164",
+      "title": "The nav highlights the wrong page",
+      "category": "navigation",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-165",
+      "title": "A breadcrumb that skips a level",
+      "category": "navigation",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-166",
+      "title": "A link that goes to #",
+      "category": "navigation",
+      "tier": "static"
+    },
+    {
+      "id": "UI-167",
+      "title": "A link that opens a new tab without saying so",
+      "category": "navigation",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-168",
+      "title": "A jump link that lands under the sticky header",
+      "category": "navigation",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-169",
+      "title": "A focus ring clipped by its container",
+      "category": "focus",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-170",
+      "title": "A closed drawer that still takes focus",
+      "category": "focus",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-171",
+      "title": "Closing a dialog drops focus on the floor",
+      "category": "focus",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-172",
+      "title": "Applying a filter throws away focus",
+      "category": "focus",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-173",
+      "title": "A dialog opens but focus stays behind it",
+      "category": "focus",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-174",
+      "title": "A sticky footer hides the focused field",
+      "category": "focus",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-175",
+      "title": "A custom dropdown that ignores the arrow keys",
+      "category": "focus",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-176",
+      "title": "A button nested inside a link",
+      "category": "focus",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-177",
+      "title": "A disclosure that lies about its state",
+      "category": "focus",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-178",
+      "title": "A label that isn't connected to its field",
+      "category": "focus",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-179",
+      "title": "A helper button that submits the form",
+      "category": "formmech",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-180",
+      "title": "Radio buttons with no question attached",
+      "category": "formmech",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-181",
+      "title": "The wrong field marked invalid",
+      "category": "formmech",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-182",
+      "title": "An error message the field doesn't know about",
+      "category": "formmech",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-183",
+      "title": "Autofill turned off for no reason",
+      "category": "formmech",
+      "tier": "static"
+    },
+    {
+      "id": "UI-184",
+      "title": "A date picker that accepts a date in the past",
+      "category": "formmech",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-185",
+      "title": "A failed submit that clears the form",
+      "category": "formmech",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-186",
+      "title": "A format hint that disappears as you type",
+      "category": "formmech",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-187",
+      "title": "A single choice with two answers selected",
+      "category": "formmech",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-188",
+      "title": "“Required” in the label, but not in the code",
+      "category": "formmech",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-189",
+      "title": "An old search result overwrites the new one",
+      "category": "async",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-190",
+      "title": "Saved, until the save fails",
+      "category": "async",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-191",
+      "title": "Undo brings back the wrong thing",
+      "category": "async",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-192",
+      "title": "Back throws away your edit without asking",
+      "category": "async",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-193",
+      "title": "A result count that doesn't follow the filter",
+      "category": "async",
+      "tier": "behavior"
+    },
+    { "id": "UI-194", "title": "Progress past 100%", "category": "async", "tier": "behavior" },
+    {
+      "id": "UI-195",
+      "title": "An error that vanishes when you click anything",
+      "category": "async",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-196",
+      "title": "Looks disabled, but still works",
+      "category": "async",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-197",
+      "title": "A spinner that outlives the request",
+      "category": "async",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-198",
+      "title": "The list ignores the edit you just made",
+      "category": "async",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-199",
+      "title": "A real zero shown as missing",
+      "category": "values",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-200",
+      "title": "Numbers sorted like words",
+      "category": "values",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-201",
+      "title": "A sort arrow that points the wrong way",
+      "category": "values",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-202",
+      "title": "A masked number that shows every digit",
+      "category": "values",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-203",
+      "title": "A percentage with no base",
+      "category": "values",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-204",
+      "title": "A negative amount that lost its sign",
+      "category": "values",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-205",
+      "title": "Decimal hours shown as a clock time",
+      "category": "values",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-206",
+      "title": "An amount split from its unit",
+      "category": "values",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-207",
+      "title": "Bold cells pretending to be headers",
+      "category": "values",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-208",
+      "title": "Column headers that don't line up with their values",
+      "category": "values",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-209",
+      "title": "Two y-axes that invent a correlation",
+      "category": "data",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-210",
+      "title": "A legend far from the lines it names",
+      "category": "data",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-211",
+      "title": "A rainbow scale for ordered data",
+      "category": "data",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-212",
+      "title": "An export that strips leading zeros",
+      "category": "data",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-213",
+      "title": "Printing the page prints everything but the content",
+      "category": "data",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-214",
+      "title": "A fixed-height header at 200% zoom",
+      "category": "display",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-215",
+      "title": "Font sizes that ignore the reader's setting",
+      "category": "display",
+      "tier": "static"
+    },
+    {
+      "id": "UI-216",
+      "title": "Pinch zoom turned off",
+      "category": "display",
+      "tier": "a11y-engine"
+    },
+    {
+      "id": "UI-217",
+      "title": "Custom checkboxes vanish in high-contrast mode",
+      "category": "display",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-218",
+      "title": "A focus ring made of box-shadow",
+      "category": "display",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-219",
+      "title": "Buttons that clip when text spacing increases",
+      "category": "display",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-220",
+      "title": "“Please rotate your device”",
+      "category": "display",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-221",
+      "title": "A page that scrolls in two directions at 320px",
+      "category": "display",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-222",
+      "title": "Native controls stay light in a dark theme",
+      "category": "display",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-223",
+      "title": "Text-only zoom clips fixed-height rows",
+      "category": "display",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-224",
+      "title": "A dropdown trapped under the sticky header",
+      "category": "layers",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-225",
+      "title": "A transform breaks position: fixed",
+      "category": "layers",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-226",
+      "title": "A scrollbar that shoves the layout sideways",
+      "category": "layers",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-227",
+      "title": "A sticky header that stopped sticking",
+      "category": "layers",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-228",
+      "title": "Opening a modal makes the page jump",
+      "category": "layers",
+      "tier": "behavior"
+    },
+    { "id": "UI-229", "title": "Scroll hijacking", "category": "layers", "tier": "static" },
+    {
+      "id": "UI-230",
+      "title": "A sideways scroller with no sign it scrolls",
+      "category": "layers",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-231",
+      "title": "Back loses your place in the list",
+      "category": "layers",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-232",
+      "title": "A tooltip that slides behind the next card",
+      "category": "layers",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-233",
+      "title": "A scroll area inside a scroll area",
+      "category": "layers",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-234",
+      "title": "An upload with no progress",
+      "category": "rich",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-235",
+      "title": "A size limit revealed after the upload",
+      "category": "rich",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-236",
+      "title": "Reordering that only works by dragging",
+      "category": "rich",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-237",
+      "title": "A multi-select that hides what's selected",
+      "category": "rich",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-238",
+      "title": "A date range that ends before it starts",
+      "category": "rich",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-239",
+      "title": "A slider for an exact number",
+      "category": "rich",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-240",
+      "title": "Scrolling the page changes a number field",
+      "category": "rich",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-241",
+      "title": "A character limit you discover by hitting it",
+      "category": "rich",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-242",
+      "title": "One-time code boxes that break paste",
+      "category": "rich",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-243",
+      "title": "A time picker with every minute in it",
+      "category": "rich",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-244",
+      "title": "A no-results page with nowhere to go",
+      "category": "search",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-245",
+      "title": "Filters that vanish when you press Back",
+      "category": "search",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-246",
+      "title": "Bulk actions with no count",
+      "category": "search",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-247",
+      "title": "“Select all” that doesn't say how much is all",
+      "category": "search",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-248",
+      "title": "Search that needs exact spelling",
+      "category": "search",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-249",
+      "title": "Results with no hint of why they matched",
+      "category": "search",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-250",
+      "title": "New items push the list while you read",
+      "category": "search",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-251",
+      "title": "Load more sends you back to the top",
+      "category": "search",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-252",
+      "title": "Editing a row resets the sort",
+      "category": "search",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-253",
+      "title": "Autocomplete steals the Enter key",
+      "category": "search",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-254",
+      "title": "A permission prompt on page load",
+      "category": "prompts",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-255",
+      "title": "A badge that never clears",
+      "category": "prompts",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-256",
+      "title": "Unsubscribing requires signing in",
+      "category": "prompts",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-257",
+      "title": "Asking again right after “No”",
+      "category": "prompts",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-258",
+      "title": "An error that needs action, in a toast",
+      "category": "prompts",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-259",
+      "title": "A browser alert() for a routine message",
+      "category": "prompts",
+      "tier": "static"
+    },
+    {
+      "id": "UI-260",
+      "title": "Notification settings that are all or nothing",
+      "category": "prompts",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-261",
+      "title": "A rating prompt in the middle of a task",
+      "category": "prompts",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-262",
+      "title": "“Leave site?” on a page with nothing to lose",
+      "category": "prompts",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-263",
+      "title": "A cookie banner where rejecting is harder",
+      "category": "prompts",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-264",
+      "title": "A field outline too faint to see",
+      "category": "color",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-265",
+      "title": "Content that never appears with reduced motion",
+      "category": "display",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-266",
+      "title": "A button whose spoken name isn't its label",
+      "category": "a11y",
+      "tier": "a11y-engine"
+    },
+    {
+      "id": "UI-267",
+      "title": "A page with no title or language",
+      "category": "a11y",
+      "tier": "a11y-engine"
+    },
+    {
+      "id": "UI-268",
+      "title": "A visible button hidden from screen readers",
+      "category": "focus",
+      "tier": "a11y-engine"
+    },
+    {
+      "id": "UI-269",
+      "title": "Enter sends a half-typed message",
+      "category": "i18n",
+      "tier": "static"
+    },
+    {
+      "id": "UI-270",
+      "title": "A scrolling box the keyboard can't scroll",
+      "category": "focus",
+      "tier": "a11y-engine"
+    },
+    {
+      "id": "UI-271",
+      "title": "Information you need, shown only on hover",
+      "category": "touch",
+      "tier": "judgment"
+    },
+    {
+      "id": "UI-272",
+      "title": "A required field marked wrong before you touch it",
+      "category": "formmech",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-273",
+      "title": "A failed submit leaves focus on the button",
+      "category": "formmech",
+      "tier": "behavior"
+    },
+    {
+      "id": "UI-274",
+      "title": "A label that breaks in the middle of a word",
+      "category": "type",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-275",
+      "title": "A column so narrow it fits one word a line",
+      "category": "type",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-276",
+      "title": "A file path cut in the middle of a name",
+      "category": "overflow",
+      "tier": "judgment"
+    },
+    { "id": "UI-277", "title": "A card inside a card", "category": "alignment", "tier": "dom" },
+    {
+      "id": "UI-278",
+      "title": "A group heading off its rows' text edge",
+      "category": "alignment",
+      "tier": "dom"
+    },
+    {
+      "id": "UI-279",
+      "title": "Punctuation stranded on a line of its own",
+      "category": "type",
+      "tier": "dom"
+    }
+  ]
+}

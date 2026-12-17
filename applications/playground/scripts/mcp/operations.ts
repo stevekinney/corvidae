@@ -17,10 +17,12 @@ import {
   hasSearchableWord,
   type ComponentKnowledge,
   type KnowledgeComponent,
+  type RuleClaim,
 } from './component-knowledge.ts';
 import { CINDER_PACKAGE_NAME, PACKAGE_NAMES } from './component-packages.ts';
 import type { GuidanceSummary, GuidanceTopic } from './guidance-asset.ts';
 import { constraintsSchema, exampleSchema, type KnowledgeAsset } from './knowledge-asset.ts';
+import { LOUPE_VERSION, loupeRule } from './rule-index.ts';
 import { hasTokenWord, type TokenKnowledge } from './token-knowledge.ts';
 
 /** What the operations read: the parsed manifests, and one component's detail on demand. */
@@ -199,7 +201,33 @@ const getInput = z.object({
   ),
 });
 
+/** What a claim says on the wire: the rule, how Cinder answers it, and the note. Never its test. */
+const ruleClaimOutputSchema = z.looseObject({
+  id: z.string().describe('The Loupe rule, such as UI-279.'),
+  handling: z
+    .string()
+    .describe(
+      'How Cinder answers the rule: "default" (with no input), "option" (through the named option) or "caller" (the page must). A new value may follow.',
+    ),
+  option: z.string().optional().describe('The prop or part that satisfies the rule, for "option".'),
+  note: z.string().describe('What Cinder does, or what the page must do.'),
+});
+
+function describeClaim(claim: RuleClaim): z.infer<typeof ruleClaimOutputSchema> {
+  return {
+    id: claim.id,
+    handling: claim.handling,
+    ...(claim.option === undefined ? {} : { option: claim.option }),
+    note: claim.note,
+  };
+}
+
 const getOutput = componentSchema.extend({
+  rules: z
+    .array(ruleClaimOutputSchema)
+    .describe(
+      'The Loupe rules this component claims to satisfy, and how. Empty when it makes no claim, which says nothing either way.',
+    ),
   props: z.record(z.string(), z.unknown()).describe("The component's props as a JSON Schema."),
   variables: z.array(z.string()).describe('The CSS custom properties that restyle the component.'),
   examples: z
@@ -249,6 +277,7 @@ const getComponent = defineOperation<typeof getInput, typeof getOutput, Knowledg
     ]);
     return {
       ...describeComponent(component, versions),
+      rules: (component.rules ?? []).map(describeClaim),
       props: asset.props,
       variables: asset.variables,
       ...(asset.examples === undefined ? {} : { examples: asset.examples }),
@@ -570,6 +599,92 @@ const findTokens = defineOperation<typeof tokensInput, typeof tokensOutput, Know
   },
 });
 
+const ruleInput = z.object({
+  id: text.describe('A Loupe rule ID, such as "UI-279", from a Loupe finding.'),
+});
+
+const ruleOutput = z.looseObject({
+  id: z.string().describe('The rule, upper-cased.'),
+  title: z.string().describe("The rule's title in the Loupe release this server checks against."),
+  loupeVersion: z.string().describe('The Loupe release whose rule index IDs are checked against.'),
+  claimed: z.boolean().describe('Whether any component or package of Cinder claims the rule.'),
+  claims: z
+    .array(
+      z.looseObject({
+        kind: z.string().describe('"component" or "package".'),
+        component: componentReferenceSchema
+          .optional()
+          .describe('For a component claim: the component that makes it.'),
+        subject: z
+          .string()
+          .optional()
+          .describe('For a package claim: the export or token the claim is about.'),
+        package: z.string().describe('The npm package the claim is made in.'),
+        publishedVersion: packageVersionFields.publishedVersion,
+        handling: z
+          .string()
+          .describe(
+            '"default" (with no input), "option" (through the named option) or "caller" (the page must). A new value may follow.',
+          ),
+        option: z.string().optional().describe('For "option": the prop or part.'),
+        note: z.string().describe('What Cinder does, or what the page must do.'),
+      }),
+    )
+    .describe('Every claim on the rule. Empty when nothing claims it.'),
+  message: z
+    .string()
+    .optional()
+    .describe('When nothing claims the rule: that Cinder makes no claim, which says nothing more.'),
+});
+
+const getRuleGuidance = defineOperation<typeof ruleInput, typeof ruleOutput, KnowledgeHost>({
+  ...common,
+  name: 'cinder.rules.get',
+  summary: 'Get how Cinder answers a Loupe rule',
+  description:
+    'Ask whether Cinder already handles a Loupe rule (UI-NNN): every component or package that claims it, with how it does (by default, through a named option, or by leaving it to the page) and a note. A rule no one claims is a successful result saying Cinder makes no claim.',
+  inputSchema: ruleInput,
+  outputSchema: ruleOutput,
+  producibleFaults: ['NotFound'],
+  invoke: async ({ input, host, signal }) => {
+    const id = input.id.trim().toUpperCase();
+    const rule = loupeRule(id);
+    if (rule === undefined) {
+      throw {
+        code: 'NotFound',
+        message: `"${input.id}" is not a rule in the Loupe ${LOUPE_VERSION} index.`,
+        data: { resource: 'rule', identifier: input.id, identifiers: [input.id] },
+        remediation: 'Use a rule ID from a Loupe finding, such as "UI-279".',
+      };
+    }
+    const versions = await host.publishedVersions(signal);
+    const claims = host.knowledge.claimsOn(id).map((owner) => {
+      const packageName = owner.kind === 'component' ? owner.component.package : owner.package;
+      return {
+        kind: owner.kind,
+        ...(owner.kind === 'component'
+          ? { component: referenceComponents([owner.component.id], host)[0]! }
+          : { subject: owner.subject }),
+        package: packageName,
+        publishedVersion: versions.get(packageName) ?? null,
+        ...describeClaim(owner.claim),
+      };
+    });
+    return {
+      id: rule.id,
+      title: rule.title,
+      loupeVersion: LOUPE_VERSION,
+      claimed: claims.length > 0,
+      claims,
+      ...(claims.length > 0
+        ? {}
+        : {
+            message: `Cinder makes no claim on ${rule.id}. That says nothing either way: check the component and the page.`,
+          }),
+    };
+  },
+});
+
 /** The operations, in the order the tools list. */
 export const knowledgeOperations = [
   searchComponents,
@@ -577,6 +692,7 @@ export const knowledgeOperations = [
   compareComponents,
   getGuidance,
   findTokens,
+  getRuleGuidance,
 ] as const;
 
 /** The public name each operation's tool answers to. */
@@ -586,4 +702,5 @@ export const TOOL_NAMES: Readonly<Record<string, string>> = {
   [compareComponents.name]: 'compare_components',
   [getGuidance.name]: 'get_guidance',
   [findTokens.name]: 'find_tokens',
+  [getRuleGuidance.name]: 'get_rule_guidance',
 };

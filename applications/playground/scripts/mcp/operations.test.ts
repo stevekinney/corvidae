@@ -28,9 +28,25 @@ const knowledge = new ComponentKnowledge([
     name: '@example/one',
     manifest: {
       overlapFamilies: { surface: ['first-card', 'tile'] },
+      rules: [
+        {
+          subject: 'formatThing',
+          id: 'UI-206',
+          handling: 'default',
+          note: 'Joined.',
+          test: 'a.test.ts',
+        },
+      ],
       components: [
         component('first-card', { name: 'Card', exportName: 'FirstCard' }),
-        component('tile', { name: 'Tile', exportName: 'Tile' }),
+        component('tile', {
+          name: 'Tile',
+          exportName: 'Tile',
+          rules: [
+            { id: 'UI-206', handling: 'option', option: 'wrap', note: 'Wraps.', test: 'b.test.ts' },
+            { id: 'UI-002', handling: 'caller', note: 'The page must.' },
+          ],
+        }),
       ],
     },
   },
@@ -154,6 +170,60 @@ describe('get_component', () => {
         id.toLowerCase() === 'firstcard' ? 'first-card' : id.toLowerCase(),
       );
     }
+  });
+});
+
+describe('get_rule_guidance', () => {
+  test('lists the component claims, then the package claims, and never the test that shows one', async () => {
+    const result = await call('get_rule_guidance', { id: 'ui-206' });
+    expect(result.isError).toBeFalsy();
+    const answer = result.structuredContent;
+    expect(answer).toMatchObject({ id: 'UI-206', claimed: true });
+    expect(answer.claims).toEqual([
+      expect.objectContaining({
+        kind: 'component',
+        component: expect.objectContaining({ id: 'tile', package: '@example/one' }),
+        package: '@example/one',
+        publishedVersion: '4.5.6',
+        handling: 'option',
+        option: 'wrap',
+        note: 'Wraps.',
+      }),
+      expect.objectContaining({
+        kind: 'package',
+        subject: 'formatThing',
+        package: '@example/one',
+        handling: 'default',
+        note: 'Joined.',
+      }),
+    ]);
+    expect(JSON.stringify(answer)).not.toContain('.test.ts');
+  });
+
+  test('says Cinder makes no claim on a rule in the index that nothing claims', async () => {
+    const result = await call('get_rule_guidance', { id: 'UI-001' });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ claimed: false, claims: [] });
+    expect(result.structuredContent.message).toContain('Cinder makes no claim');
+  });
+
+  test('is a not-found tool error for a rule the pinned index lacks, keeping the identifier', async () => {
+    const result = await call('get_rule_guidance', { id: 'UI-999' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('NotFound');
+    expect(result.structuredContent.data).toMatchObject({
+      identifier: 'UI-999',
+      identifiers: ['UI-999'],
+    });
+  });
+
+  test('get_component carries the same claims, without their test', async () => {
+    const result = await call('get_component', { id: 'tile' });
+    expect(result.structuredContent.rules.map((claim: { id: string }) => claim.id)).toEqual([
+      'UI-206',
+      'UI-002',
+    ]);
+    expect(JSON.stringify(result.structuredContent.rules)).not.toContain('.test.ts');
   });
 });
 
@@ -346,7 +416,7 @@ describe('the output schemas the server lists', () => {
 
   test('close no object, so a field can be added later', async () => {
     const { tools } = await rpc('tools/list', {});
-    expect(tools).toHaveLength(5);
+    expect(tools).toHaveLength(6);
     for (const tool of tools) {
       expect(additionalPropertiesIn(tool.outputSchema)).not.toContain(false);
       expect(tool.outputSchema.type).toBe('object');

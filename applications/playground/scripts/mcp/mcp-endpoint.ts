@@ -52,6 +52,7 @@ const SERVER_INSTRUCTIONS =
   'When no component fits, say so before you build one by hand. ' +
   'Call get_guidance with no topic to list the topics of how Cinder composes an interface, and with one topic to read it, before you lay out a page or write its copy. ' +
   'Call find_tokens with the job in plain words, such as "muted text", to learn which token to use and its light and dark values, rather than writing a color or a length by hand. ' +
+  'When Loupe reports a finding with a rule ID such as UI-279, call get_rule_guidance with it to learn whether Cinder already handles the rule, through a named option, or leaves it to the page; get_component lists the claims of one component. ' +
   ANSWERS_DESCRIBE_MAIN;
 
 /** The tool names the server publishes, in the order it lists them. */

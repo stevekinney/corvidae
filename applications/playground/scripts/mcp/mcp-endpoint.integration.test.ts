@@ -18,6 +18,8 @@ import {
   type ClientOptions,
 } from '@modelcontextprotocol/client';
 
+import loupeRulesIndex from '@lostgradient/component-tooling/loupe-rules.index.json';
+
 import { componentKnowledge } from './component-packages.ts';
 import {
   MAXIMUM_REQUEST_BYTES,
@@ -27,6 +29,7 @@ import {
   toolNames,
 } from './mcp-endpoint.ts';
 import { MAXIMUM_SEARCH_LIMIT, MAXIMUM_TOKEN_LIMIT } from './operations.ts';
+import { LOUPE_VERSION } from './rule-index.ts';
 import { readGuidanceDocuments, writeKnowledgeAssets } from './write-knowledge-assets.ts';
 
 type NegotiationMode = NonNullable<NonNullable<ClientOptions['versionNegotiation']>['mode']>;
@@ -66,6 +69,19 @@ const publishedVersions: Readonly<Record<string, string | null>> = {
   '@lostgradient/editor': '13.0.0',
   '@lostgradient/terminal': null,
 };
+
+/** A rule in the pinned index that no component or package claims, and one the index lacks. */
+const indexedRules = loupeRulesIndex.rules.map((rule) => rule.id);
+const unclaimedRule = indexedRules.find(
+  (id) => componentKnowledge().claimsOn(id).length === 0,
+) as string;
+const absentRule = (() => {
+  for (let number = 999; number > 0; number -= 1) {
+    const id = `UI-${String(number).padStart(3, '0')}`;
+    if (!indexedRules.includes(id)) return id;
+  }
+  throw new Error('the pinned index lists every rule');
+})();
 
 /** A file only the static site serves, so the test still proves the site answers its own paths. */
 const SITE_FILE = '/fixture-site-file.json';
@@ -179,7 +195,7 @@ function structured(result: Awaited<ReturnType<Client['callTool']>>): any {
 }
 
 describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
-  test('negotiates the lane and lists exactly the five read-only tools, each with an output schema', async () => {
+  test('negotiates the lane and lists exactly the six read-only tools, each with an output schema', async () => {
     const client = await connect(mode);
     expect(client.getNegotiatedProtocolVersion()).toBe(version);
     const { tools } = await client.listTools();
@@ -188,6 +204,7 @@ describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
       'find_tokens',
       'get_component',
       'get_guidance',
+      'get_rule_guidance',
       'search_components',
     ]);
     for (const tool of tools) {
@@ -246,6 +263,7 @@ describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
       compare_components: { ids: ['modal', 'drawer'] },
       get_guidance: { topic: 'composition' },
       find_tokens: { query: 'accent text' },
+      get_rule_guidance: { id: 'UI-279' },
     };
     for (const tool of tools) {
       // `callTool` throws when the structured content does not match the output schema.
@@ -600,6 +618,124 @@ describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
       expect(fault.message).toContain(`"${namespace}"`);
     }
   });
+
+  test('get_rule_guidance lists every claim on a claimed rule, with the owner, handling, option and note', async () => {
+    const client = await connect(mode);
+    const result = structured(
+      await client.callTool({ name: 'get_rule_guidance', arguments: { id: 'UI-279' } }),
+    );
+    expect(result.id).toBe('UI-279');
+    expect(result.claimed).toBe(true);
+    expect(result.loupeVersion).toBe(LOUPE_VERSION);
+    expect(result.title).not.toBe('');
+    const expected = componentKnowledge().claimsOn('UI-279');
+    expect(result.claims).toHaveLength(expected.length);
+    const codeBlock = result.claims.find(
+      (claim: { component?: { id: string } }) => claim.component?.id === 'code-block',
+    );
+    expect(codeBlock).toMatchObject({
+      kind: 'component',
+      package: '@lostgradient/cinder',
+      publishedVersion: publishedVersions['@lostgradient/cinder'] as string,
+      handling: 'default',
+    });
+    expect(codeBlock.note).not.toBe('');
+    expect(codeBlock.component.importSpecifier).toBe('@lostgradient/cinder');
+    // The repository's own evidence is not part of the answer.
+    expect(JSON.stringify(result)).not.toContain('.test.ts');
+  });
+
+  test('get_rule_guidance names the option on an option claim, and the subject on a package claim', async () => {
+    const client = await connect(mode);
+    const option = structured(
+      await client.callTool({ name: 'get_rule_guidance', arguments: { id: 'UI-061' } }),
+    );
+    expect(option.claims).toContainEqual(
+      expect.objectContaining({
+        kind: 'component',
+        handling: 'option',
+        option: 'kind',
+        component: expect.objectContaining({ id: 'empty-state' }),
+      }),
+    );
+    const formatter = structured(
+      await client.callTool({ name: 'get_rule_guidance', arguments: { id: 'UI-206' } }),
+    );
+    const packageClaim = formatter.claims.find(
+      (claim: { kind: string }) => claim.kind === 'package',
+    );
+    expect(packageClaim).toMatchObject({ package: '@lostgradient/cinder', handling: 'default' });
+    expect(packageClaim.subject).toBe('formatDateTime');
+    expect(packageClaim.component).toBeUndefined();
+    // A rule's ID is accepted in any case.
+    const lower = structured(
+      await client.callTool({ name: 'get_rule_guidance', arguments: { id: 'ui-206' } }),
+    );
+    expect(lower.id).toBe('UI-206');
+  });
+
+  test('get_rule_guidance answers a valid rule nothing claims with a success saying Cinder makes no claim', async () => {
+    const client = await connect(mode);
+    const result = await client.callTool({
+      name: 'get_rule_guidance',
+      arguments: { id: unclaimedRule },
+    });
+    expect(result.isError).toBeFalsy();
+    const answer = structured(result);
+    expect(answer).toMatchObject({ id: unclaimedRule, claimed: false, claims: [] });
+    expect(answer.message).toContain('Cinder makes no claim');
+  });
+
+  test('get_rule_guidance on an ID the pinned index lacks is a tool error', async () => {
+    const client = await connect(mode);
+    for (const id of [absentRule, 'not a rule']) {
+      const result = await client.callTool({ name: 'get_rule_guidance', arguments: { id } });
+      expect(result.isError).toBe(true);
+      const fault = result.structuredContent as {
+        code: string;
+        message: string;
+        data: { identifier: string; identifiers: string[] };
+      };
+      expect(fault.code).toBe('NotFound');
+      expect(fault.data.identifier).toBe(id);
+      expect(fault.data.identifiers).toEqual([id]);
+      expect(fault.message).toContain(LOUPE_VERSION);
+    }
+  });
+
+  test('get_component lists the rules a component claims, and none for one that claims nothing', async () => {
+    const client = await connect(mode);
+    const codeBlock = structured(
+      await client.callTool({ name: 'get_component', arguments: { id: 'code-block' } }),
+    );
+    expect(codeBlock.rules.map((claim: { id: string }) => claim.id)).toContain('UI-279');
+    expect(codeBlock.rules[0]).toMatchObject({ handling: 'default' });
+    expect(codeBlock.rules[0].note).not.toBe('');
+    expect(codeBlock.rules[0].test).toBeUndefined();
+    const bare = componentKnowledge().components.find((component) => !component.rules);
+    const none = structured(
+      await client.callTool({ name: 'get_component', arguments: { id: bare!.id } }),
+    );
+    expect(none.rules).toEqual([]);
+  });
+
+  test.each([
+    { row: 'a missing required argument', name: 'get_rule_guidance', arguments: {} },
+    { row: 'a wrong argument type', name: 'get_rule_guidance', arguments: { id: 279 } },
+    {
+      row: 'an argument the tool does not take',
+      name: 'get_rule_guidance',
+      arguments: { id: 'UI-279', extra: 1 },
+    },
+  ])(
+    'arguments that fail the input schema ($row) are a tool error on get_rule_guidance',
+    async (row) => {
+      const client = await connect(mode);
+      const result = await client.callTool({ name: row.name, arguments: row.arguments });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain('Input validation error');
+    },
+  );
 
   test.each([
     { row: 'a missing required argument', name: 'find_tokens', arguments: {} },
