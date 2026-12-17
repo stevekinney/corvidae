@@ -57,7 +57,7 @@ A Popover whose trigger is inside an open modal dialog, including a bottom sheet
 | `label` | `string` | no | — | Accessible name. Sets `aria-label` when `ariaLabelledby` is not supplied. |
 | `offset` | `number` | no | — | Distance in px between trigger and panel. Default `8`. |
 | `open` | `boolean` | no | — | Open state. Bindable. Default `false`. |
-| `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"top-start"` \| `"top-end"` \| `"bottom-start"` \| `"bottom-end"` | no | — | Anchor placement. Default `'bottom-start'`. |
+| `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"top-start"` \| `"top-end"` \| `"bottom-start"` \| `"bottom-end"` \| `"right-start"` \| `"right-end"` \| `"left-start"` \| `"left-end"` | no | — | Anchor placement. Default `'bottom-start'`. |
 | `portalScopeClass` | `string` | no | — | Extra class merged onto the portaled scope wrapper. |
 | `role` | `"dialog"` \| `"group"` \| `"listbox"` | no | — | ARIA role for the panel. Default `'dialog'`. |
 | `sheetBelow` | `string` \| `false` | no | — | Viewport width below which the popover opens as a bottom sheet instead of a panel anchored to its trigger. The choice is made when the popover opens. With `focusManagement: 'panel'` the content renders in a modal `Drawer` at its bottom placement, which owns focus, Escape, and dismissal; with `'preserve'` (focus stays on the trigger, as in Combobox) the panel itself docks to the bottom edge and keeps every other behavior. A simple CSS length such as `'640px'`, or `false` to always anchor. Default `'640px'`. |

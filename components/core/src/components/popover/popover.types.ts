@@ -1,15 +1,24 @@
 import type { Snippet } from 'svelte';
 /**
- * Input placements accepted by the `placement` prop. Floating-ui's `flip`
- * middleware may resolve the panel to any of the 12 standard placements at
- * runtime — the resolved value is exposed on `data-cinder-placement` and is
- * typed internally as floating-ui's full `Placement` union. The four
- * diagonal-side variants (`right-start`, `right-end`, `left-start`,
- * `left-end`) are intentionally omitted from this public input union; pass
- * `right` or `left` as the starting hint and let flip refine if needed.
+ * Input placements accepted by the `placement` prop: all twelve of floating-ui's standard
+ * placements. Floating-ui's `flip` middleware may still resolve the panel to a different one at
+ * runtime; the resolved value is exposed on `data-cinder-placement`. A readout that sits beside a
+ * point and lines up with it (a chart tooltip) asks for `right-start`, `right-end`, `left-start`
+ * or `left-end` directly (Loupe audit round four, 2026-12-17).
  */
 export type PopoverPlacement =
-  'top' | 'bottom' | 'left' | 'right' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end';
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right'
+  | 'top-start'
+  | 'top-end'
+  | 'bottom-start'
+  | 'bottom-end'
+  | 'right-start'
+  | 'right-end'
+  | 'left-start'
+  | 'left-end';
 export type PopoverRole = 'dialog' | 'group' | 'listbox';
 export type PopoverFocusManagement = 'panel' | 'preserve';
 export type PopoverWidthMode = 'content' | 'match-anchor' | 'menu' | 'none';

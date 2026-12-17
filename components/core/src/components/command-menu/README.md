@@ -172,7 +172,7 @@ Inline caret-anchored slash-command list for textareas and single-line text inpu
 | `listboxId` | `string` | no | — | Stable listbox id. Defaults to a generated component id. |
 | `offset` | `number` | no | — | Distance in px between the caret and menu. Default `6`. |
 | `open` | `boolean` | no | — | Open state. Bindable. Default `false`. |
-| `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"top-start"` \| `"top-end"` \| `"bottom-start"` \| `"bottom-end"` | no | — | Caret-relative placement. Default `'bottom-start'`. |
+| `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"top-start"` \| `"top-end"` \| `"bottom-start"` \| `"bottom-end"` \| `"right-start"` \| `"right-end"` \| `"left-start"` \| `"left-end"` | no | — | Caret-relative placement. Default `'bottom-start'`. |
 | `query` | `string` | no | — | Query text after the trigger character. Bindable. Default `''`. |
 | `anchor` | `(opaque)` | yes | — | Text field used as the caret-position anchor. Not expressible in JSON Schema; see the component types for the signature. |
 | `empty` | `(opaque)` | no | — | Optional empty state rendered after item registration settles. Not expressible in JSON Schema; see the component types for the signature. |
