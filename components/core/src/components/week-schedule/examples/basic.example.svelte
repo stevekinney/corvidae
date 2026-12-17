@@ -21,5 +21,6 @@
       live: true,
     },
     { day: 'Wed', start: '4:00 pm', end: '7:00 pm', description: 'Draft pints' },
+    { day: 'Thu', closed: true },
   ]}
 />

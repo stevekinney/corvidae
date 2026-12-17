@@ -501,6 +501,28 @@
     }
   }
 
+  /* A notice's description is line two as well: on a phone it takes a second line before it ends in
+     an ellipsis, so "Interborough was off when it was due on Oct 30" is not cut mid-fact. */
+  @container cinder-stacked-list-item (max-width: 639.98px) {
+    .cinder-stacked-list-item--lines:not([data-cinder-phone-width='viewport'])
+      .cinder-stacked-list-item__description {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
+  }
+
+  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone]
+    .cinder-stacked-list-item__description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+
   .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone]
     .cinder-stacked-list-item__meta[data-cinder-meta-lines='2'] {
     display: -webkit-box;

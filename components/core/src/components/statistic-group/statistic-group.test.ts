@@ -83,7 +83,13 @@ describe('StatisticGroup', () => {
     const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
     const block =
       css.match(/\.cinder-statistic-group \.cinder-statistic__attention\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(block).toContain('order: 1');
+    // Inline after the words, so a wrapped label keeps the dot on its last line.
+    expect(block).toContain('display: inline-block');
+    const label =
+      css.match(
+        /\.cinder-statistic-group \.cinder-statistic\[data-cinder-attention\] \.cinder-statistic__label\s*\{[^}]*\}/,
+      )?.[0] ?? '';
+    expect(label).toContain('display: block');
   });
 
   test('cards use a full-strength outer border', async () => {

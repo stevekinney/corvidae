@@ -28,6 +28,19 @@ describe('WeekSchedule', () => {
     );
   });
 
+  test('a closed day keeps its row and reads Closed instead of a range', () => {
+    const { container } = render(WeekSchedule, {
+      days: [
+        { day: 'Wed', start: '4:00 pm', end: '7:00 pm' },
+        { day: 'Thu', closed: true },
+      ],
+    });
+    const rows = [...container.querySelectorAll('li')];
+    expect(rows).toHaveLength(2);
+    expect(rows[1]?.querySelector('.cinder-week-schedule__times')?.textContent).toBe('Closed');
+    expect(rows[1]?.querySelector('time')).toBeNull();
+  });
+
   test('marks only today as the current date', () => {
     const { container } = render(WeekSchedule, {
       days: [

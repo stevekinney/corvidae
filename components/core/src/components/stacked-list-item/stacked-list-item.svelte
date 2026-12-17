@@ -52,7 +52,7 @@
     metaCompact,
     metaTooltip,
     wrapMeta = false,
-    metaLines = 1,
+    metaLines = 2,
     detail,
     error,
     onRetryClick,

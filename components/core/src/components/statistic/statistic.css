@@ -49,6 +49,9 @@
   }
 
   .cinder-statistic__attention {
+    /* The dot follows the words in the markup, so a group can keep it on the label's last line; a
+       lone statistic draws it before them. */
+    order: -1;
     flex: none;
     inline-size: 0.5rem;
     block-size: 0.5rem;

@@ -45,6 +45,11 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* A closed day keeps its row; its word is muted so it reads as an absence, not a window. */
+  .cinder-week-schedule__closed {
+    color: var(--cinder-text-muted);
+  }
+
   .cinder-week-schedule__next-day {
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);

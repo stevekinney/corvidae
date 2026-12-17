@@ -29,6 +29,7 @@ It only displays a schedule. To edit one, use `ScheduleBuilder`.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Custom class merged with `.cinder-week-schedule`. |
+| `closedLabel` | `string` | no | — | Text of a closed day's row. Defaults to "Closed". |
 | `label` | `string` | no | — | Accessible name of the list, such as "Weekly schedule". Left unset, the list is unnamed. |
 | `liveLabel` | `string` | no | — | Text of the live pill. Defaults to "On now". |
 | `days` | `(opaque)` | yes | — | The days in reading order, one row each. Not expressible in JSON Schema; see the component types for the signature. |

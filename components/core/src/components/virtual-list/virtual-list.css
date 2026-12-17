@@ -99,6 +99,9 @@
   .cinder-virtual-list[data-cinder-orientation='horizontal'] {
     block-size: auto;
     inline-size: var(--cinder-virtual-list-height, 20rem);
+    /* The prop is a fixed length, so a 480px list on a 375px phone would widen the page. The list
+     * never outgrows its container; the extra columns scroll inside it. */
+    max-inline-size: 100%;
     overflow-x: auto;
     overflow-y: hidden;
   }

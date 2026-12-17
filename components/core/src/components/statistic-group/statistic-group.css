@@ -27,8 +27,17 @@
   /* The attention dot follows the label's words, so every label in a group starts on the one left
      edge its value shares; a dot before the words pushed that one label (and left the dot hanging
      in the gutter beside its neighbours). */
+  .cinder-statistic-group .cinder-statistic[data-cinder-attention] .cinder-statistic__label {
+    display: block;
+  }
+
+  /* Inline in the label's text flow, so a label that wraps keeps the dot beside its last word and
+     never at the far edge of the cell. */
   .cinder-statistic-group .cinder-statistic__attention {
-    order: 1;
+    display: inline-block;
+    order: 0;
+    margin-inline-start: var(--cinder-space-2);
+    vertical-align: baseline;
   }
 
   /* The stats in one row share their rows: each stat's label, value, caption and change sit in

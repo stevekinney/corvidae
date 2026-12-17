@@ -288,3 +288,43 @@ describe('ZoomPanViewer round four', () => {
     expect(css).toMatch(/@media \(pointer: coarse\)\s*\{[^}]*min-block-size: 2\.75rem/s);
   });
 });
+
+describe('ZoomPanViewer fit', () => {
+  /** Gives every element the layout widths happy-dom lacks: a 640px content in a 320px stage. */
+  function withLayout<T>(run: () => T): T {
+    const offset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get: () => 640,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 320,
+    });
+    try {
+      return run();
+    } finally {
+      if (offset) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', offset);
+      if (client) Object.defineProperty(HTMLElement.prototype, 'clientWidth', client);
+    }
+  }
+
+  const children = createRawSnippet(() => ({ render: () => '<p>Content</p>' }));
+
+  test('fit scales content wider than the stage down to the stage, starting at its edge', () => {
+    const { container } = withLayout(() => render(ZoomPanViewer, { children, fit: true }));
+    const style = container
+      .querySelector('.cinder-zoom-pan-viewer__viewport')
+      ?.getAttribute('style');
+    expect(style).toContain('scale(0.5)');
+    expect(style).toContain('translate(-160px, 0px)');
+  });
+
+  test('without fit the content keeps its own size', () => {
+    const { container } = withLayout(() => render(ZoomPanViewer, { children }));
+    expect(
+      container.querySelector('.cinder-zoom-pan-viewer__viewport')?.getAttribute('style'),
+    ).toContain('scale(1)');
+  });
+});
