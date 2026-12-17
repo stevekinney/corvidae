@@ -419,7 +419,8 @@ describe('SchemaForm', () => {
 
     await submit(formFrom(container));
 
-    expect(screen.getByText(/User name is too short/i)).toBeTruthy();
+    expect(screen.getByText(/User name is required/i)).toBeTruthy();
+    expect(screen.queryByText(/too short/i)).toBeNull();
   });
 
   test('validates number fields on blur', async () => {

@@ -7,7 +7,7 @@
       "id": "basic",
       "title": "Permission assignment",
       "description": "Choose permissions from one compact list with visible selection state.",
-      "code": "<script lang=\"ts\">\n  import { TransferList } from '@lostgradient/cinder';\n\n  const items = [\n    { id: 'read', label: 'Read' },\n    { id: 'write', label: 'Write' },\n    { id: 'deploy', label: 'Deploy' },\n    { id: 'billing', label: 'Billing', disabled: true },\n  ];\n\n  let value = $state(['read']);\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-3);\">\n  <TransferList\n    {items}\n    bind:value\n    leftLabel=\"Available permissions\"\n    rightLabel=\"Granted permissions\"\n  />\n\n  <p style=\"margin: 0;\">Granted: {value.join(', ') || 'None'}</p>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { TransferList } from '@lostgradient/cinder';\n\n  const items = [\n    { id: 'read', label: 'Read' },\n    { id: 'write', label: 'Write' },\n    { id: 'deploy', label: 'Deploy' },\n    {\n      id: 'billing',\n      label: 'Billing',\n      description: 'Only account owners can grant this.',\n      disabled: true,\n    },\n  ];\n\n  let value = $state(['read']);\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-3);\">\n  <TransferList {items} bind:value label=\"Permissions\" />\n\n  <p style=\"margin: 0;\">Granted: {value.join(', ') || 'None'}</p>\n</div>\n"
     }
   ]
 }

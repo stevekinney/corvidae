@@ -27,6 +27,12 @@
     required: ['searchAddress'],
   };
 
+  const outputSection = 'display: grid; gap: var(--cinder-space-2); min-inline-size: 0;';
+  const outputHeading =
+    'margin: 0; font-size: var(--cinder-text-xs); font-weight: var(--cinder-font-medium); color: var(--cinder-text-default);';
+  const outputBlock =
+    'margin: 0; padding: var(--cinder-space-3); overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--cinder-font-mono); font-size: var(--cinder-text-xs); background: var(--cinder-surface-inset); border-radius: var(--cinder-radius-md);';
+
   let submitted = $state('Nothing saved yet.');
 
   function handleSubmit(value: unknown) {
@@ -34,7 +40,7 @@
   }
 </script>
 
-<div style="display: grid; gap: 1rem;">
+<div style="display: grid; gap: var(--cinder-space-6);">
   <SchemaForm
     {schema}
     variant="setting-rows"
@@ -43,8 +49,8 @@
     onSubmit={handleSubmit}
   />
 
-  <section>
-    <h3>Last saved</h3>
-    <pre>{submitted}</pre>
+  <section style={outputSection}>
+    <h3 style={outputHeading}>Last saved</h3>
+    <pre style={outputBlock}>{submitted}</pre>
   </section>
 </div>

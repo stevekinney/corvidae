@@ -201,7 +201,10 @@
   /* Read-only: the inset surface, a dashed edge, a default cursor and no caret; the text keeps its
      full colour so it stays readable. */
   .cinder-textarea[readonly]:not(:disabled) {
-    background: var(--cinder-surface-inset);
+    /* The inset surface stepped a little toward the ink, so in dark, where the inset sits only
+       about 2.5 points from the page, the value still reads as a recessed box and not as an empty
+       field. */
+    background: color-mix(in oklch, var(--cinder-surface-inset), var(--cinder-border-ink) 6%);
     border-style: dashed;
     cursor: default;
     caret-color: transparent;

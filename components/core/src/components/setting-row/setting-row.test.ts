@@ -165,3 +165,13 @@ describe('SettingRow retry action', () => {
     expect(css).not.toContain("[data-cinder-status='saved-restart']");
   });
 });
+
+describe('SettingRow retry hover', () => {
+  // The hovered link looked the same as its rest state: the colour step is small.
+  test('adds a wash behind the words on hover', async () => {
+    const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-setting-row__retry:hover\s*\{[^}]*background:\s*var\(--cinder-surface-hover\);/,
+    );
+  });
+});

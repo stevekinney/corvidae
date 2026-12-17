@@ -81,7 +81,12 @@
     inline-size: var(--_cinder-theme-switch-segment-inline);
     border-radius: var(--cinder-radius-full);
     background-color: var(--_cinder-theme-switch-thumb);
-    box-shadow: 0 1px 2px var(--cinder-theme-switch-thumb-shadow-color);
+    /* Every selected position carries the same edge, in the selected icon's own colour, so a thumb
+       on the sky or the night track is outlined like the one on System. */
+    box-shadow:
+      0 1px 2px var(--cinder-theme-switch-thumb-shadow-color),
+      inset 0 0 0 var(--cinder-border-width)
+        color-mix(in oklch, var(--_cinder-theme-switch-icon-selected), transparent 65%);
     pointer-events: none;
     transition: margin-inline-start var(--cinder-duration-fast, 150ms)
       var(--cinder-ease-standard, ease);
@@ -157,8 +162,20 @@
  * Disabled
  * ---------------------------------------- */
 
+  /* A disabled switch is repainted with the disabled tokens whatever it is set to: the sky and
+     night tints would otherwise make it look the same as a live Light or Dark (UI-040). The
+     selection stays readable from the thumb's place and the darker selected icon. */
   .cinder-theme-switch[data-cinder-disabled] {
-    filter: grayscale(0.4);
+    --_cinder-theme-switch-track: var(--cinder-control-background-disabled);
+    --_cinder-theme-switch-track-border: var(--cinder-control-border-disabled);
+    --_cinder-theme-switch-icon: var(--cinder-text-disabled);
+    --_cinder-theme-switch-icon-hover: var(--cinder-text-disabled);
+    --_cinder-theme-switch-icon-selected: var(--cinder-text-muted);
+    --_cinder-theme-switch-thumb: var(--cinder-fill-disabled);
+  }
+
+  .cinder-theme-switch[data-cinder-disabled] .cinder-theme-switch__thumb {
+    box-shadow: none;
   }
 
   .cinder-theme-switch__option:disabled {

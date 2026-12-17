@@ -13,7 +13,7 @@
       "id": "disabled",
       "title": "Disabled theme switch",
       "description": "A disabled switch keeps its selection and ignores the pointer and the keyboard.",
-      "code": "<script lang=\"ts\">\n  import { ThemeSwitch } from '@lostgradient/cinder';\n</script>\n\n<ThemeSwitch value=\"dark\" label=\"Color theme\" disabled />\n"
+      "code": "<script lang=\"ts\">\n  import { ThemeSwitch } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: grid; gap: var(--cinder-space-1-5); justify-items: start;\">\n  <ThemeSwitch value=\"dark\" label=\"Color theme\" disabled />\n  <span style=\"font-size: var(--cinder-text-xs); color: var(--cinder-text-muted);\">\n    Dark, locked by your administrator\n  </span>\n</div>\n"
     },
     {
       "id": "all-values",

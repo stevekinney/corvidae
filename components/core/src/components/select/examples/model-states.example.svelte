@@ -15,7 +15,9 @@
   let errorValue = $state('');
 </script>
 
-<div class="example-preview-column">
+<div
+  style="display: flex; flex-direction: column; gap: var(--cinder-space-4); max-inline-size: 28rem;"
+>
   <Select
     id="model-loading"
     label="Model"

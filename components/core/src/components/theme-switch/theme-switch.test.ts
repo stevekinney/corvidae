@@ -235,8 +235,10 @@ describe('ThemeSwitch — quiet sky and night track', () => {
     expect(painted('dark', '--_cinder-theme-switch-icon-selected')).toBe('oklch(97% 0.01 265)');
     expect(painted('dark', '--_cinder-theme-switch-icon-hover')).toBe('oklch(97% 0.01 265)');
     expect(painted('dark', '--_cinder-theme-switch-icon')).toBe('oklch(80% 0.03 265)');
+    // Every selected thumb carries an edge in its own icon colour, so Light and Dark are outlined
+    // like System.
     expect(themeSwitchCss).toContain(
-      'box-shadow: 0 1px 2px var(--cinder-theme-switch-thumb-shadow-color);',
+      'color-mix(in oklch, var(--_cinder-theme-switch-icon-selected), transparent 65%);',
     );
     expect(tokenValue('--cinder-theme-switch-thumb-shadow-color')).toBe('oklch(0% 0 0 / 0.25)');
   });
@@ -304,5 +306,20 @@ describe('ThemeSwitch element references', () => {
     expect(themeSwitchCss).toMatch(
       /\.cinder-theme-switch__option\[aria-checked='false'\]:hover:not\(:disabled\) \{\s*color: var\(--_cinder-theme-switch-icon-hover\);\s*background-color: color-mix\(in oklch, currentColor, transparent 88%\);/,
     );
+  });
+});
+
+describe('ThemeSwitch disabled repaint', () => {
+  // The grey filter alone left a disabled Light or Dark in its full sky or night tint, the same as a
+  // live one (UI-040). A disabled switch takes the disabled tokens whatever its value.
+  test('a disabled switch is repainted with the disabled tokens, not the sky or night tint', () => {
+    const rule = /\.cinder-theme-switch\[data-cinder-disabled\]\s*\{([^}]*)\}/.exec(
+      themeSwitchCss,
+    )?.[1];
+    expect(rule).toContain(
+      '--_cinder-theme-switch-track: var(--cinder-control-background-disabled);',
+    );
+    expect(rule).toContain('--_cinder-theme-switch-thumb: var(--cinder-fill-disabled);');
+    expect(rule).toContain('--_cinder-theme-switch-icon: var(--cinder-text-disabled);');
   });
 });

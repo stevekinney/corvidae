@@ -10,6 +10,9 @@
    * `controlClass` FormFieldFrame wraps the control snippet in. */
   .cinder-shortcut-field__row {
     display: flex;
+    /* A row too narrow for the field and Clear puts Clear on its own line instead of squeezing the
+       field's hint against its border. */
+    flex-wrap: wrap;
     gap: var(--cinder-space-2);
     align-items: center;
   }
@@ -17,7 +20,9 @@
      still reads as a field. It never stretches across the row to hold two chips. */
   .cinder-shortcut-field__control {
     min-block-size: var(--_cinder-painted-height-md);
-    min-inline-size: min(12rem, 100%);
+    /* Wide enough for a stored shortcut plus the "Press a new combination" hint it shows while it
+       listens, so focusing the field never changes its width or moves Clear. */
+    min-inline-size: min(17rem, 100%);
     display: flex;
     align-items: center;
     gap: var(--cinder-space-1);

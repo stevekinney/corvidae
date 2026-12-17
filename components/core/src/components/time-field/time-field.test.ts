@@ -161,7 +161,12 @@ describe('TimeField', () => {
       /\.cinder-time-field__controls > \.cinder-input-field\s*\{[^}]*flex:\s*1 1 12rem;/,
     );
     // The zone grows into the same basis, so a wrapped pair stacks at one width.
-    expect(css).toMatch(/\.cinder-time-field__timezone\s*\{[^}]*flex:\s*1 1 12rem;/);
+    expect(css).toMatch(/\.cinder-time-field__timezone-control\s*\{[^}]*flex:\s*1 1 12rem;/);
+    // The zone draws the shared Select chevron over an appearance-less native control.
+    expect(css).toMatch(/\.cinder-time-field__timezone\s*\{[^}]*appearance:\s*none;/);
+    const zone = container.querySelector('.cinder-time-field__timezone');
+    expect(zone?.nextElementSibling?.classList.contains('cinder-_field-chevron')).toBe(true);
+    expect(zone?.parentElement?.parentElement).toBe(controls);
   });
 
   test('keeps hidden serialization and timezone selection on native controls', () => {

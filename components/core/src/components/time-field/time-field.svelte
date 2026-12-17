@@ -239,20 +239,23 @@
 
     {#if timezones && timezones.length > 0}
       <span id={timezoneLabelId} class="cinder-sr-only">timezone</span>
-      <select
-        class="cinder-time-field__timezone"
-        title={timezone}
-        aria-label={timezoneAriaLabel}
-        aria-labelledby={timezoneAriaLabelledBy}
-        aria-describedby={describedBy}
-        value={timezone}
-        disabled={resolvedDisabled || readonly}
-        onchange={handleTimezoneChange}
-      >
-        {#each timezones as option (option)}
-          <option value={option}>{option}</option>
-        {/each}
-      </select>
+      <span class="cinder-time-field__timezone-control">
+        <select
+          class="cinder-time-field__timezone"
+          title={timezone}
+          aria-label={timezoneAriaLabel}
+          aria-labelledby={timezoneAriaLabelledBy}
+          aria-describedby={describedBy}
+          value={timezone}
+          disabled={resolvedDisabled || readonly}
+          onchange={handleTimezoneChange}
+        >
+          {#each timezones as option (option)}
+            <option value={option}>{option}</option>
+          {/each}
+        </select>
+        <span class="cinder-_field-chevron" aria-hidden="true"></span>
+      </span>
     {/if}
 
     {#if resolvedTimezoneName}

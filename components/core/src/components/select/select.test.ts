@@ -670,12 +670,12 @@ describe('Select — ghost variant', () => {
     const restBlock = rest.slice(0, rest.indexOf('}'));
     // A faint resting wash (not a fully bare trigger), so it still reads as pressable.
     expect(restBlock).toContain(
-      'background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 96%)',
+      'background-color: color-mix(in oklch, var(--cinder-border-ink), transparent 92%)',
     );
     expect(restBlock).toContain('border-color: transparent');
     expect(styles).toContain('.cinder-select.select-variant-ghost:hover:not(:disabled)');
     expect(styles).toContain(".cinder-select.select-variant-ghost[aria-expanded='true']");
-    expect(styles).toContain('color-mix(in oklch, var(--cinder-border-ink), transparent 90%)');
+    expect(styles).toContain('color-mix(in oklch, var(--cinder-border-ink), transparent 84%)');
     // The chevron is repositioned, never removed.
     expect(styles).toContain('.cinder-select.select-variant-ghost + .cinder-select-field__chevron');
     expect(styles).not.toMatch(/ghost'\] \+ \.cinder-select-field__chevron \{[^}]*display:\s*none/);
@@ -885,5 +885,14 @@ describe('Select loading and placeholder', () => {
       /\.cinder-select:not\(\[data-cinder-presentation='listbox'\]\):has\(option\[value=''\]:checked\)\s*\{\s*color:\s*var\(--cinder-text-muted\);/,
     );
     expect(styles).toMatch(/\.cinder-select option\s*\{\s*color:\s*var\(--cinder-text-default\);/);
+  });
+});
+
+describe('Select round-three layout pins', () => {
+  // A prefix or mark taller than the value's line, at a large text size, made the row spill past
+  // its own box (UI-223). The row is at least as tall as its tallest part.
+  test('the trigger text row is at least as tall as its content', async () => {
+    const css = await Bun.file(new URL('./select.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-select__text\s*\{[^}]*min-block-size:\s*max-content;/);
   });
 });

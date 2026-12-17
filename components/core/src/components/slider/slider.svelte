@@ -476,6 +476,7 @@
   bind:this={rootElement}
   class={classNames('cinder-slider', isRange && 'cinder-slider--range', className)}
   data-cinder-disabled={disabled || undefined}
+  data-cinder-in-field={formFieldLabelId ? '' : undefined}
   {...rootDirection ? { dir: rootDirection } : {}}
 >
   <div class="cinder-slider__header">

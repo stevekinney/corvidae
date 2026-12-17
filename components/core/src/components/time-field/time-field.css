@@ -40,8 +40,25 @@
     inline-size: auto;
   }
 
-  .cinder-time-field__timezone {
+  /* The zone is drawn like a Select: the native control with its own caret removed and the shared
+     field chevron over it, so it reads as one of Cinder's selects beside the Input. The wrapper
+     takes the zone's place in the row. */
+  .cinder-time-field__timezone-control {
+    position: relative;
+    display: block;
     flex: 1 1 12rem;
+    min-inline-size: 12rem;
+  }
+
+  .cinder-time-field__timezone:disabled + .cinder-_field-chevron {
+    color: var(--cinder-text-disabled);
+  }
+
+  .cinder-time-field__timezone {
+    display: block;
+    inline-size: 100%;
+    appearance: none;
+    cursor: pointer;
     min-height: var(--cinder-control-height-md);
     /* padding-block matches .cinder-input's space-1-5 (input.css) so the
        timezone select and its sibling time Input share the same vertical

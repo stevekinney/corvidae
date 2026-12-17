@@ -333,9 +333,22 @@
   .cinder-toggle:disabled,
   .cinder-toggle[aria-disabled='true'] {
     cursor: not-allowed;
-    /* Preserve the current track color via grayscale so on/off is still readable. The switch
-       carries no text, so it is muted with a filter, never `opacity`. */
+    /* The switch carries no text, so it is muted with a filter, never `opacity`. */
     filter: grayscale(0.4);
+  }
+
+  /* The track is repainted with the disabled tokens, so a disabled or inert switch never wears the
+     full accent of a live one: on is the disabled fill, off is the disabled control surface, and
+     the thumb's place still says which. A pending switch keeps its colour (below). */
+  .cinder-toggle:disabled:not([data-cinder-pending]),
+  .cinder-toggle[aria-disabled='true']:not([data-cinder-pending]) {
+    background-color: var(--cinder-control-background-disabled);
+    filter: none;
+  }
+
+  .cinder-toggle[data-cinder-checked]:disabled:not([data-cinder-pending]),
+  .cinder-toggle[data-cinder-checked][aria-disabled='true']:not([data-cinder-pending]) {
+    background-color: var(--cinder-fill-disabled);
   }
 
   /* ----------------------------------------

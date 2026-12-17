@@ -243,3 +243,14 @@ describe('ShortcutField label, Clear button and locked state', () => {
     expect(css).toContain("@import '../button/button.css';");
   });
 });
+
+describe('ShortcutField width while listening', () => {
+  // The "Press a new combination" hint made the field grow about 42px on focus and moved Clear.
+  test('reserves room for the hint, so focus never changes its width', async () => {
+    const css = await Bun.file(new URL('./shortcut-field.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-shortcut-field__control\s*\{[^}]*min-inline-size:\s*min\(17rem, 100%\);/,
+    );
+    expect(css).toMatch(/\.cinder-shortcut-field__row\s*\{[^}]*flex-wrap:\s*wrap;/);
+  });
+});

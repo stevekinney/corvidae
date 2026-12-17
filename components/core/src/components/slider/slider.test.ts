@@ -320,6 +320,33 @@ describe('Slider (single)', () => {
     expect(styles).not.toMatch(/\.cinder-slider\[data-cinder-disabled\]\s*\{[^}]*opacity:/);
   });
 
+  test('inside a FormField the value shares the track line instead of owning an empty header row', () => {
+    const inField = render(SliderHeaderValueFixture, { props: { wrapInFormField: true } });
+    expect(
+      inField.container.querySelector('.cinder-slider')?.hasAttribute('data-cinder-in-field'),
+    ).toBe(true);
+    inField.unmount();
+    const standalone = render(SliderHeaderValueFixture, { props: {} });
+    expect(
+      standalone.container.querySelector('.cinder-slider')?.hasAttribute('data-cinder-in-field'),
+    ).toBe(false);
+
+    const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
+    expect(styles).toMatch(
+      /\.cinder-slider\[data-cinder-in-field\] > \.cinder-slider__header\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1;/,
+    );
+    expect(styles).toMatch(
+      /\.cinder-slider\[data-cinder-in-field\] > \.cinder-slider__track\s*\{[^}]*grid-row:\s*1;/,
+    );
+  });
+
+  test('the focus ring stands off the thumb as its own halo', () => {
+    const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
+    expect(styles).toMatch(
+      /\.cinder-slider__thumb:focus-visible\s*\{[^}]*outline:\s*var\(--cinder-ring-width\) solid var\(--cinder-ring-color\);[^}]*outline-offset:\s*var\(--cinder-space-0-5\);/,
+    );
+  });
+
   test('a single-thumb fill starts at the track edge, the value sits at the inline end, and the thumb has a 30px hit area', () => {
     const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
     expect(styles).toMatch(

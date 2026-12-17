@@ -22,6 +22,5 @@
   {items}
   bind:value
   {...onValueChange ? { onValueChange } : {}}
-  leftLabel="Available permissions"
-  rightLabel="Granted permissions"
+  label="Available permissions"
 />
