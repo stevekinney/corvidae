@@ -2425,18 +2425,27 @@ test('[new-hook-remote-webhook] /hooks/new: Webhook is visible and unavailable o
   await expect(selected).toBeChecked();
   await expect(page.getByLabel(copy.webhook.urlLabel)).toHaveCount(0);
 
-  const disabledBackground = await webhook.evaluate(
-    (element) => getComputedStyle(element).backgroundColor,
-  );
-  const idleBackground = await idle.evaluate(
-    (element) => getComputedStyle(element).backgroundColor,
-  );
+  const paint = (locator: typeof webhook) =>
+    locator.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        background: style.backgroundColor,
+        color: style.color,
+        weight: style.fontWeight,
+      };
+    });
+  const disabledPaint = await paint(webhook);
+  const idlePaint = await paint(idle);
   await testInfo.attach('remote-webhook-backgrounds', {
-    body: JSON.stringify({ disabledBackground, idleBackground }),
+    body: JSON.stringify({ disabledPaint, idlePaint }),
     contentType: 'application/json',
   });
-  expect(idleBackground).toBe('rgba(0, 0, 0, 0)');
-  expect(disabledBackground).not.toBe(idleBackground);
+  expect(idlePaint.background).toBe('rgba(0, 0, 0, 0)');
+  // A disabled segment paints no fill of its own (a filled chip beside the raised pill read as a
+  // second chosen segment): it reads as unavailable by its disabled text colour and weight.
+  expect(`${disabledPaint.color} ${disabledPaint.weight}`).not.toBe(
+    `${idlePaint.color} ${idlePaint.weight}`,
+  );
 });
 
 // R10-20 holds at the narrowest phone too.
