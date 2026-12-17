@@ -34,19 +34,20 @@ import {
   createRunMemoryAuthority,
 } from '../run-memory';
 import {
+  admitStepAttempt,
   callListKey,
   createCallListGuard,
-  SAVED_RESULT_TTL_MILLISECONDS,
   savedResultTenant,
   STEP_FAILURES,
   type CallListGuard,
 } from './step-calls';
-import type {
-  GoalValidationRequest,
-  SessionActivities,
-  SessionSeed,
-  StepRequest,
-  StoredRunResult,
+import {
+  SAVED_RESULT_TTL_MILLISECONDS,
+  type GoalValidationRequest,
+  type SessionActivities,
+  type SessionSeed,
+  type StepRequest,
+  type StoredRunResult,
 } from './contract';
 
 type AgentOptions = Parameters<typeof createAgent>[0];
@@ -209,17 +210,18 @@ function storeResult(result: RunResult, request: StepRequest): StoredRunResult {
  * How one attempt of a step runs its tools (COR-3179). With a saved-result store, Bureau wraps the
  * resolved toolbox itself, so its repeat-safe tools save their results under the principal's own
  * tenant, and the attempt's calls pass the call-list guard before any runs; a toolbox the host
- * wrapped is not trusted as repeat-safe. Without a store, a later attempt fails before anything
- * runs, since nothing shows what an earlier attempt did.
+ * wrapped is not trusted as repeat-safe. Before any of that, the attempt records itself, and a later
+ * attempt runs only when every earlier one recorded itself too. Without a store, a later attempt
+ * fails before anything runs, since nothing shows what an earlier attempt did.
  */
-function stepAttempt(
+async function stepAttempt(
   request: StepRequest,
   definition: StepAgentOptions,
   savedResults: ToolResultCache | undefined,
-): {
+): Promise<{
   readonly guard?: CallListGuard;
   readonly options: { toolbox?: AnyToolbox; executeOptions?: OperativeExecuteOptions };
-} {
+}> {
   const { attempt } = Context.current().info;
   if (savedResults === undefined) {
     if (attempt > 1) {
@@ -232,6 +234,13 @@ function stepAttempt(
   }
   const requestContext = stepRequestContext(request);
   const tenantId = requestContext.authority.tenantId;
+  await admitStepAttempt({
+    store: savedResults,
+    tenant: tenantId,
+    executionId: request.executionId,
+    step: request.step,
+    attempt,
+  });
   const guard = createCallListGuard({
     store: savedResults,
     key: callListKey(tenantId, request.executionId, request.step),
@@ -311,7 +320,69 @@ export function createTemporalSessionActivities({
     });
     return memoryReady;
   };
+  const agentStep: SessionActivities['bureauAgentStep'] = async (request) =>
+    runCancellableActivity(async (signal) => {
+      const definition = await resolveAgent(request, signal);
+      if (definition === undefined) {
+        throw ApplicationFailure.nonRetryable(
+          'The pinned Bureau agent definition is unavailable.',
+          'BUREAU_DEFINITION_UNAVAILABLE',
+        );
+      }
+      assertStepGuardrails(definition, guardrails);
+      const { guard, options } = await stepAttempt(request, definition, savedResults);
+      if (memory !== undefined) await initializeMemory(memory);
+      const { generate } = definition;
+      const agent = createAgent({
+        ...definition,
+        ...options,
+        ...(memory === undefined ? {} : { hooks: memoryHooks(memory, request, memoryAuthority) }),
+        // The calls a generation asks for pass the guard before any of them runs.
+        generate: async (context) => {
+          if (guard?.failure !== undefined) throw guard.failure;
+          const response = await generate({ ...context, step: request.step - 1 });
+          await guard?.admit(response.toolCalls ?? []);
+          return response;
+        },
+        maximumSteps: 1,
+        stopWhen: stopWhen.maximumSteps(1),
+      });
+      const input = addPendingInput(request, definition.instructions);
+      // The session's taint starts each step's tracker, and a taint this step raises is carried
+      // to the next by the Workflow, as Weft carries it in session metadata.
+      let raised: PersistedSessionTaint | undefined;
+      const result = await agent
+        .run(input, {
+          agentName: request.agentName,
+          signal,
+          ...(guardrails === undefined ? {} : { inheritedGuardrails: guardrails }),
+          sessionTaint: {
+            ...(request.taint === undefined ? {} : { initial: request.taint }),
+            onTainted: (event) => {
+              raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
+            },
+          },
+        })
+        .result();
+      signal.throwIfAborted();
+      if (guard?.failure !== undefined) throw guard.failure;
+      if (guard !== undefined && unknownOutcome(result)) {
+        throw ApplicationFailure.nonRetryable(
+          'A tool the step started earlier recorded no result, so its effect is unknown.',
+          STEP_FAILURES.outcomeUnknown,
+        );
+      }
+      const stored = storeResult(result, request);
+      const last = stored.steps.at(-1);
+      return {
+        result: stored,
+        finished: stored.error !== undefined || last === undefined || last.toolCalls.length === 0,
+        ...(raised === undefined ? {} : { taint: raised }),
+      };
+    });
   return {
+    bureauAgentStep: agentStep,
+    bureauRetryingAgentStep: agentStep,
     async bureauValidateGoalAttempt(request) {
       return runCancellableActivity(async (signal) => {
         const validator = await resolveValidator?.(request, signal);
@@ -345,67 +416,6 @@ export function createTemporalSessionActivities({
         );
         signal.throwIfAborted();
         return projectValidatorResult({ identity: pinned, ...execution });
-      });
-    },
-    async bureauAgentStep(request) {
-      return runCancellableActivity(async (signal) => {
-        const definition = await resolveAgent(request, signal);
-        if (definition === undefined) {
-          throw ApplicationFailure.nonRetryable(
-            'The pinned Bureau agent definition is unavailable.',
-            'BUREAU_DEFINITION_UNAVAILABLE',
-          );
-        }
-        assertStepGuardrails(definition, guardrails);
-        const { guard, options } = stepAttempt(request, definition, savedResults);
-        if (memory !== undefined) await initializeMemory(memory);
-        const { generate } = definition;
-        const agent = createAgent({
-          ...definition,
-          ...options,
-          ...(memory === undefined ? {} : { hooks: memoryHooks(memory, request, memoryAuthority) }),
-          // The calls a generation asks for pass the guard before any of them runs.
-          generate: async (context) => {
-            if (guard?.failure !== undefined) throw guard.failure;
-            const response = await generate({ ...context, step: request.step - 1 });
-            await guard?.admit(response.toolCalls ?? []);
-            return response;
-          },
-          maximumSteps: 1,
-          stopWhen: stopWhen.maximumSteps(1),
-        });
-        const input = addPendingInput(request, definition.instructions);
-        // The session's taint starts each step's tracker, and a taint this step raises is carried
-        // to the next by the Workflow, as Weft carries it in session metadata.
-        let raised: PersistedSessionTaint | undefined;
-        const result = await agent
-          .run(input, {
-            agentName: request.agentName,
-            signal,
-            ...(guardrails === undefined ? {} : { inheritedGuardrails: guardrails }),
-            sessionTaint: {
-              ...(request.taint === undefined ? {} : { initial: request.taint }),
-              onTainted: (event) => {
-                raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
-              },
-            },
-          })
-          .result();
-        signal.throwIfAborted();
-        if (guard?.failure !== undefined) throw guard.failure;
-        if (guard !== undefined && unknownOutcome(result)) {
-          throw ApplicationFailure.nonRetryable(
-            'A tool the step started earlier recorded no result, so its effect is unknown.',
-            STEP_FAILURES.outcomeUnknown,
-          );
-        }
-        const stored = storeResult(result, request);
-        const last = stored.steps.at(-1);
-        return {
-          result: stored,
-          finished: stored.error !== undefined || last === undefined || last.toolCalls.length === 0,
-          ...(raised === undefined ? {} : { taint: raised }),
-        };
       });
     },
   };

@@ -4,7 +4,18 @@ import { createTool, createToolbox, createToolResultCache, type ToolResultCache 
 import { describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
-import { callListKey, createCallListGuard, savedResultTenant, STEP_FAILURES } from './step-calls';
+import {
+  RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
+  SAVED_RESULT_TTL_MILLISECONDS,
+} from './contract';
+import {
+  admitStepAttempt,
+  attemptRecordKey,
+  callListKey,
+  createCallListGuard,
+  savedResultTenant,
+  STEP_FAILURES,
+} from './step-calls';
 
 const toolbox = createToolbox([
   createTool({
@@ -123,6 +134,74 @@ describe('the call-list guard of a step attempt', () => {
     };
     expect(await refusal(guard(failing, 'attempt-1').admit(calls))).toBe(
       STEP_FAILURES.callsUnrecorded,
+    );
+  });
+});
+
+describe('the attempt records of a step', () => {
+  const admit = (store: ToolResultCache, attempt: number) =>
+    refusal(
+      admitStepAttempt({
+        store,
+        tenant: savedResultTenant('scope', 'alice'),
+        executionId: 'run@1',
+        step: 1,
+        attempt,
+        now: () => 1,
+      }),
+    );
+
+  it('admits a later attempt only when every earlier attempt recorded itself', async () => {
+    const store = savedResults();
+    expect(await admit(store, 1)).toBeUndefined();
+    expect(await admit(store, 2)).toBeUndefined();
+    expect(await admit(store, 3)).toBeUndefined();
+    expect(
+      await store.getState(attemptRecordKey(savedResultTenant('scope', 'alice'), 'run@1', 1, 2)),
+    ).toMatchObject({ status: 'started', toolName: 'bureau-temporal/step-attempt' });
+  });
+
+  it('refuses a later attempt after one that ran on a Worker that recorded nothing', async () => {
+    // Attempt 1 ran with no store: attempt 2 runs nothing.
+    expect(await admit(savedResults(), 2)).toBe(STEP_FAILURES.notRepeatable);
+    // Attempt 2 ran with no store between two that had one: attempt 3 runs nothing.
+    const store = savedResults();
+    await admit(store, 1);
+    expect(await admit(store, 3)).toBe(STEP_FAILURES.notRepeatable);
+  });
+
+  it('does not take a call list or a saved result for an attempt record', async () => {
+    const store = savedResults();
+    const tenant = savedResultTenant('scope', 'alice');
+    await store.claimStarted(callListKey(tenant, 'run@1', 1), {
+      status: 'started',
+      toolName: 'bureau-temporal/step-calls',
+      startedAt: 1,
+      ttl: 1000,
+    });
+    expect(await admit(store, 2)).toBe(STEP_FAILURES.notRepeatable);
+  });
+
+  it('fails closed when an attempt record cannot be read or written', async () => {
+    const store = savedResults();
+    await admit(store, 1);
+    const unreadable: ToolResultCache = {
+      ...store,
+      getState: () => Promise.reject(new Error('store unavailable')),
+    };
+    expect(await admit(unreadable, 2)).toBe(STEP_FAILURES.callsUnrecorded);
+    const unwritable: ToolResultCache = {
+      ...store,
+      claimStarted: () => Promise.reject(new Error('store unavailable')),
+    };
+    expect(await admit(unwritable, 1)).toBe(STEP_FAILURES.callsUnrecorded);
+  });
+});
+
+describe('how long a retrying step may take', () => {
+  it('ends every attempt before the records the step wrote after it was scheduled expire', () => {
+    expect(RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS).toBeLessThan(
+      SAVED_RESULT_TTL_MILLISECONDS,
     );
   });
 });

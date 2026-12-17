@@ -5,7 +5,9 @@
  * store before any tool runs, once per Run and session step, and never overwrites the record. A
  * later attempt of the step must ask for the same calls, by position, tool name and canonical
  * arguments, and each of them must reach a repeat-safe tool, whose saved result then answers it
- * instead of a second effect.
+ * instead of a second effect. Before that, each attempt records itself, and a later attempt runs
+ * only when every earlier one did, so an attempt on a Worker that guarded nothing is never followed
+ * by one that runs a tool.
  *
  * The keys and encodings below are persisted in a host's store, so they are versioned and change
  * only with a new version.
@@ -18,12 +20,13 @@ import { ApplicationFailure } from '@temporalio/client';
 import type { AnyToolbox, ToolResultCache } from 'armorer';
 
 import { canonicalJson } from '../canonical-json';
-
-/** How long a saved tool result and a recorded call list are kept: well past a step's attempts. */
-export const SAVED_RESULT_TTL_MILLISECONDS = 24 * 60 * 60 * 1000;
+import { SAVED_RESULT_TTL_MILLISECONDS } from './contract';
 
 /** The name the call-list record carries where a saved result carries its tool's. */
 const CALL_LIST_RECORD_NAME = 'bureau-temporal/step-calls';
+
+/** The name an attempt record carries where a saved result carries its tool's. */
+const ATTEMPT_RECORD_NAME = 'bureau-temporal/step-attempt';
 
 /** The failure names a step that cannot run again fails with; none is retried. */
 export const STEP_FAILURES = {
@@ -48,6 +51,78 @@ export function savedResultTenant(scope: string, principal: string): string {
 /** Where a step's call list is recorded: one record per Run and session step. */
 export function callListKey(tenant: string, executionId: string, step: number): string {
   return canonicalJson([CALL_LIST_RECORD_NAME, 1, tenant, executionId, step]);
+}
+
+/** Where one attempt of a step records that it ran guarded: one record per Run, step and attempt. */
+export function attemptRecordKey(
+  tenant: string,
+  executionId: string,
+  step: number,
+  attempt: number,
+): string {
+  return canonicalJson([ATTEMPT_RECORD_NAME, 1, tenant, executionId, step, attempt]);
+}
+
+/** What {@link admitStepAttempt} reads. */
+export interface StepAttemptOptions {
+  readonly store: ToolResultCache;
+  readonly tenant: string;
+  readonly executionId: string;
+  readonly step: number;
+  /** Temporal's attempt number, from 1. */
+  readonly attempt: number;
+  readonly now?: () => number;
+}
+
+/**
+ * Admits one attempt of a step before it generates or runs anything. Every earlier attempt of the
+ * step must have recorded that it ran guarded, which it does here before any tool effect: an
+ * attempt that left no record ran on a Worker given no saved-result store, or on one from before
+ * step retries, so nothing shows which tools it ran, and this attempt fails without running any.
+ * Then this attempt records itself, so a later attempt can rely on it.
+ */
+export async function admitStepAttempt({
+  store,
+  tenant,
+  executionId,
+  step,
+  attempt,
+  now = Date.now,
+}: StepAttemptOptions): Promise<void> {
+  const unrecorded = () =>
+    ApplicationFailure.nonRetryable(
+      'The step could not record its attempt before running it.',
+      STEP_FAILURES.callsUnrecorded,
+    );
+  for (let earlier = 1; earlier < attempt; earlier += 1) {
+    let recorded: Awaited<ReturnType<ToolResultCache['getState']>>;
+    try {
+      recorded = await store.getState(attemptRecordKey(tenant, executionId, step, earlier));
+    } catch {
+      throw unrecorded();
+    }
+    if (recorded?.toolName !== ATTEMPT_RECORD_NAME) {
+      throw ApplicationFailure.nonRetryable(
+        `Attempt ${earlier} of the step recorded nothing of the tools it ran, so it may have run one.`,
+        STEP_FAILURES.notRepeatable,
+      );
+    }
+  }
+  try {
+    await store.claimStarted(
+      attemptRecordKey(tenant, executionId, step, attempt),
+      {
+        status: 'started',
+        toolName: ATTEMPT_RECORD_NAME,
+        startedAt: now(),
+        ttl: SAVED_RESULT_TTL_MILLISECONDS,
+        attemptId: `${executionId}/${step}/${attempt}`,
+      },
+      SAVED_RESULT_TTL_MILLISECONDS,
+    );
+  } catch {
+    throw unrecorded();
+  }
 }
 
 /** A call as its generation asked for it. */

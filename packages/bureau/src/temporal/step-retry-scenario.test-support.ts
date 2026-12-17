@@ -14,7 +14,7 @@ import { ActivityFailure, ApplicationFailure, WorkflowFailedError } from '@tempo
 import { MockActivityEnvironment, TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 
-import type { SessionActivities } from './contract';
+import { RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS, type SessionActivities } from './contract';
 import { STEP_FAILURES } from './step-calls';
 import {
   CRASH_AFTER_SAVE,
@@ -23,6 +23,7 @@ import {
   retryActivities,
   retryDefinition,
   savedResultStore,
+  STORELESS_CRASH_AGENT,
 } from './step-retry-fixtures.test-support';
 import { CRASH_WORKER_KILLED, CRASH_WORKER_REQUEST } from './step-retry-protocol.test-support';
 
@@ -125,6 +126,7 @@ try {
         saved: await start(crashBureau, 'saved-crash'),
         unsafe: await start(crashBureau, 'unsafe-crash'),
         midTool: await start(crashBureau, 'mid-tool-crash'),
+        storeless: await start(crashBureau, STORELESS_CRASH_AGENT),
       };
       const report = await parentLines.next();
       assert.equal(report.value, CRASH_WORKER_KILLED);
@@ -134,6 +136,7 @@ try {
     assert.equal(effectsOf(CRASH_AFTER_SAVE).length, 1);
     assert.equal(effectsOf('crash-after-notify').length, 1);
     assert.equal(effectsOf('crash-mid-tool').length, 1);
+    assert.equal(effectsOf('crash-storeless').length, 1);
 
     // A Worker given no saved-result store runs no later attempt of a step, and calls no model.
     let storelessGenerations = 0;
@@ -146,7 +149,7 @@ try {
       }),
     });
     await assert.rejects(
-      new MockActivityEnvironment({ attempt: 2 }).run(storeless.bureauAgentStep, {
+      new MockActivityEnvironment({ attempt: 2 }).run(storeless.bureauRetryingAgentStep, {
         scope,
         principal: 'operator',
         agentName: 'steady',
@@ -172,27 +175,30 @@ try {
     const local = retryActivities({
       journalPath,
       store,
-      // The step's first write is its call list, so refusing the owner's writes refuses that.
-      refuseCallList: (key) => key.includes('unrecordable-owner'),
+      // Refuses the owner's call list, after its attempt record was written.
+      refuseCallList: (key) =>
+        key.includes('unrecordable-owner') && key.includes('bureau-temporal/step-calls'),
       resolveValidator: () => {
         validatorCalls += 1;
         throw new Error('The validator is unavailable.');
       },
     });
     // Loses a step's result after it ran, the way a Worker that stops reporting does.
+    const step: SessionActivities['bureauRetryingAgentStep'] = async (request) => {
+      if (request.agentName === 'flaky') {
+        flakyAttempts += 1;
+        throw new Error('The flaky step lost its result.');
+      }
+      const outcome = await local.bureauRetryingAgentStep(request);
+      if (request.agentName === 'drifting' && Context.current().info.attempt === 1) {
+        throw new Error('The drifting step lost its result.');
+      }
+      return outcome;
+    };
     const activities: SessionActivities = {
       bureauValidateGoalAttempt: (request) => local.bureauValidateGoalAttempt(request),
-      async bureauAgentStep(request) {
-        if (request.agentName === 'flaky') {
-          flakyAttempts += 1;
-          throw new Error('The flaky step lost its result.');
-        }
-        const outcome = await local.bureauAgentStep(request);
-        if (request.agentName === 'drifting' && Context.current().info.attempt === 1) {
-          throw new Error('The drifting step lost its result.');
-        }
-        return outcome;
-      },
+      bureauAgentStep: step,
+      bureauRetryingAgentStep: step,
     };
     const replacement = await Worker.create({
       connection,
@@ -245,6 +251,10 @@ try {
           assert.equal(effectsOf('crash-after-notify').length, 1);
           await failsWith(crashed.midTool, STEP_FAILURES.outcomeUnknown);
           assert.equal(effectsOf('crash-mid-tool').length, 1);
+          // An attempt that ran on a Worker given no store left no record of its calls, so the
+          // later attempt on a Worker with one runs nothing.
+          await failsWith(crashed.storeless, STEP_FAILURES.notRepeatable);
+          assert.equal(effectsOf('crash-storeless').length, 1);
           // Each crashed step reached its second attempt on the replacement Worker.
           for (const run of Object.values(crashed)) {
             const attempts = await stepAttempts(run);
@@ -283,18 +293,26 @@ try {
           assert.equal(flakyAttempts, 3);
           await assert.rejects(handle(goal.reference).result(), WorkflowFailedError);
           assert.equal(validatorCalls, 1);
+          // The step is scheduled as the Activity type only a Worker that guards each attempt
+          // registers, and its attempts all end well before the records they rely on expire.
           const goalHistory = await handle(goal.reference).fetchHistory();
+          const scheduled = (goalHistory.events ?? []).flatMap((event) => {
+            const attributes = event.activityTaskScheduledEventAttributes;
+            return attributes === null || attributes === undefined ? [] : [attributes];
+          });
           assert.deepEqual(
-            (goalHistory.events ?? []).flatMap((event) => {
-              const scheduled = event.activityTaskScheduledEventAttributes;
-              return scheduled === null || scheduled === undefined
-                ? []
-                : [[scheduled.activityType?.name, scheduled.retryPolicy?.maximumAttempts]];
-            }),
+            scheduled.map((attributes) => [
+              attributes.activityType?.name,
+              attributes.retryPolicy?.maximumAttempts,
+            ]),
             [
-              ['bureauAgentStep', 3],
+              ['bureauRetryingAgentStep', 3],
               ['bureauValidateGoalAttempt', 1],
             ],
+          );
+          assert.equal(
+            Number(scheduled[0]?.scheduleToCloseTimeout?.seconds) * 1000,
+            RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
           );
           // Row 11: a call list that cannot be recorded runs no tool.
           await failsWith(unrecordable, STEP_FAILURES.callsUnrecorded);

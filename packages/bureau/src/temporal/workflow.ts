@@ -31,6 +31,7 @@ import {
   replayInput,
   replayReview,
   sessionStateQuery,
+  RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
 } from './contract';
 import type { PersistedSessionTaint, SessionInputReceipt } from '@lostgradient/operative';
 
@@ -57,11 +58,14 @@ const { bureauAgentStep, bureauValidateGoalAttempt } = proxyActivities<SessionAc
 /**
  * COR-3179: a step of a Run started after this change makes at most three attempts. The step
  * Activity decides whether a later attempt may run: it refuses one that could repeat a tool effect.
- * The goal validator runs no tools and keeps its one attempt.
+ * It is its own Activity type, so a Worker from before this change never runs an attempt of it, and
+ * its attempts all end before the records they depend on expire. The goal validator runs no tools
+ * and keeps its one attempt.
  */
 const stepRetryPatch = 'bureau-step-retry-v1';
-const { bureauAgentStep: retryingAgentStep } = proxyActivities<SessionActivities>({
+const { bureauRetryingAgentStep } = proxyActivities<SessionActivities>({
   ...activityOptions,
+  scheduleToCloseTimeout: RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
   retry: { maximumAttempts: 3 },
 });
 
@@ -131,7 +135,7 @@ export async function bureauAgentSession(
   let verdict: GoalAttemptVerdict | undefined;
   const carriesTaint = patched(sessionTaintPatch);
   let taint: PersistedSessionTaint | undefined;
-  const agentStep = patched(stepRetryPatch) ? retryingAgentStep : bureauAgentStep;
+  const agentStep = patched(stepRetryPatch) ? bureauRetryingAgentStep : bureauAgentStep;
 
   setHandler(state, () => ({ review: openReview, result, verdict }));
   setHandler(receipt, (id) => admissions.get(id));

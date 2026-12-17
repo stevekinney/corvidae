@@ -17,7 +17,10 @@ import type { SessionActivities } from './contract';
 /** The id of the charge whose saved result the crashing Worker dies after writing. */
 export const CRASH_AFTER_SAVE = 'crash-after-save';
 /** The ids of the effects the crashing Worker dies after, before their tools return. */
-const CRASH_AFTER_EFFECT = new Set(['crash-after-notify', 'crash-mid-tool']);
+const CRASH_AFTER_EFFECT = new Set(['crash-after-notify', 'crash-mid-tool', 'crash-storeless']);
+
+/** The agent whose first attempt the crashing Worker runs with no saved-result store. */
+export const STORELESS_CRASH_AGENT = 'storeless-crash';
 
 /** The definition every scenario agent is admitted with. */
 export const retryDefinition = { revision: 'retry-r1', maximumSteps: 2 } as const;
@@ -36,6 +39,7 @@ const plans: ReadonlyMap<string, Plan> = new Map<string, Plan>([
   ['saved-crash', () => [['charge', CRASH_AFTER_SAVE]]],
   ['unsafe-crash', () => [['notify', 'crash-after-notify']]],
   ['mid-tool-crash', () => [['charge', 'crash-mid-tool']]],
+  [STORELESS_CRASH_AGENT, () => [['notify', 'crash-storeless']]],
   ['drifting', (attempt) => [['charge', attempt === 1 ? 'drift-first' : 'drift-later']]],
   ['shared', () => [['charge', 'shared-charge']]],
   ['unrecordable', () => [['charge', 'never-charged']]],
@@ -103,10 +107,25 @@ export interface RetryActivityOptions {
   /** Refuses to record the call lists whose keys it names. */
   readonly refuseCallList?: (key: string) => boolean;
   readonly resolveValidator?: TemporalSessionActivityOptions['resolveValidator'];
+  /** Runs the named agents' steps as a Worker given no saved-result store does. */
+  readonly withoutStoreFor?: (agentName: string) => boolean;
 }
 
 /** The scenario's step Activities over the shared store and journal. */
 export function retryActivities(options: RetryActivityOptions): SessionActivities {
+  const { withoutStoreFor } = options;
+  const guarded = activitiesOver(options, true);
+  if (withoutStoreFor === undefined) return guarded;
+  const unguarded = activitiesOver(options, false);
+  const pick = (agentName: string) => (withoutStoreFor(agentName) ? unguarded : guarded);
+  return {
+    bureauAgentStep: (request) => pick(request.agentName).bureauAgentStep(request),
+    bureauRetryingAgentStep: (request) => pick(request.agentName).bureauRetryingAgentStep(request),
+    bureauValidateGoalAttempt: (request) => guarded.bureauValidateGoalAttempt(request),
+  };
+}
+
+function activitiesOver(options: RetryActivityOptions, withStore: boolean): SessionActivities {
   const { journalPath, store, park, refuseCallList } = options;
   const savedResults: ToolResultCache = {
     ...store,
@@ -126,7 +145,7 @@ export function retryActivities(options: RetryActivityOptions): SessionActivitie
     return `${tool}:${id}:${count}`;
   };
   return createTemporalSessionActivities({
-    savedResults,
+    ...(withStore ? { savedResults } : {}),
     ...(options.resolveValidator === undefined
       ? {}
       : { resolveValidator: options.resolveValidator }),
