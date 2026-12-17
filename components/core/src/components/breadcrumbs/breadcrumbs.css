@@ -305,14 +305,9 @@
     }
   }
 
-  /* A docked sheet already prints the popover's label as its title, and a text-only popover holds
-     that same label: the title steps aside so the text shows once, on one left edge. (The title is
-     aria-hidden, so nothing is lost to assistive technology.) */
-  .cinder-popover[data-cinder-sheet='docked']:has(.cinder-breadcrumbs__popover-text)
-    > .cinder-popover__sheet-title {
-    display: none;
-  }
-
+  /* The popover is always anchored to its trigger (sheetBelow is off): the full title is short
+     read-only text, and a bottom sheet left it far from the control that opened it, with no
+     visible way to close it. */
   .cinder-breadcrumbs__popover-text {
     margin: 0;
     max-inline-size: 24rem;
