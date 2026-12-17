@@ -191,7 +191,8 @@ test('C3: the token list names what a value reads by its path, never by a CSS na
     await chooseCategory(page, category);
     const values = page.getByTestId('row-value');
     await expect(values.first()).toBeVisible();
-    const raw = (await values.allTextContents()).filter((text) => text.includes('var('));
+    const texts = await values.allTextContents();
+    const raw = texts.filter((text) => text.includes('var('));
     expect(raw, category).toEqual([]);
   }
 });
