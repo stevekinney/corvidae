@@ -62,6 +62,11 @@ export const sessionReviewUpdate = 'bureau/session/review';
  * an approval of the review before its first step.
  */
 export const sessionApprovalUpdate = 'bureau/session/approval';
+/**
+ * A call a Run holds for approval, by its review ID, with the signed approval a review policy is
+ * asked about (COR-3182). Its token is read only here, never through the state query `wait` reads.
+ */
+export const sessionHeldApprovalQuery = 'bureau/session/approval/held';
 export const sessionReviewReceiptQuery = 'bureau/session/review/receipt';
 export const sessionStateQuery = 'bureau/session/state';
 export const sessionMemoKey = 'bureauAgentSession';
@@ -217,6 +222,15 @@ export function isApprovalReviewId(executionId: string, reviewId: string): boole
 export type HeldApproval = SignedPendingToolApproval & {
   readonly approvalBinding: ApprovalBindingPayload;
 };
+
+/** A call a Run holds for approval, as {@link sessionHeldApprovalQuery} answers it (COR-3182). */
+export interface HeldApprovalQuery {
+  readonly wait: ReviewWait;
+  /** The call's signed approval, with its token and binding, as the Run holds it. */
+  readonly approval: HeldApproval;
+  /** The agent the Run runs, as Weft names it on the call's review. */
+  readonly agentName: string;
+}
 
 /** How the owner decided a held call, as the settling Activity is told (COR-3182). */
 interface ApprovalDecision {

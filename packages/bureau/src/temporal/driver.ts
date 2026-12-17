@@ -7,6 +7,7 @@ import {
   type FreshAttemptSourceResolver,
 } from '@lostgradient/operative';
 import {
+  ApplicationFailure,
   type Client,
   type WorkflowExecutionDescription,
   type ScheduleDescription,
@@ -16,6 +17,7 @@ import {
   type WorkflowHandle,
   WorkflowExecutionAlreadyStartedError,
   WorkflowNotFoundError,
+  WorkflowUpdateFailedError,
 } from '@temporalio/client';
 import type { JSONValue, ToolRequestContext } from 'armorer';
 import { Conversation, isConversationHistory, type ConversationHistory } from 'conversationalist';
@@ -47,7 +49,6 @@ import {
   type ReviewCommand,
   type ReviewOutcome,
   type ReviewReceiptQuery,
-  type ReviewWait,
   type SessionIdentity,
   type SessionSeed,
   type SessionStart,
@@ -64,7 +65,9 @@ import {
   sessionReviewUpdate,
   sessionReviewReceiptQuery,
   isApprovalReviewId,
+  type HeldApprovalQuery,
   sessionApprovalUpdate,
+  sessionHeldApprovalQuery,
   replayInput,
   replayReview,
   sessionStateQuery,
@@ -101,7 +104,8 @@ export interface TemporalBureauExecutionOptions {
   readonly resolveFreshAttemptSource?: FreshAttemptSourceResolver;
   /**
    * The review policy a decision on a held tool call answers to (COR-3182), as a Weft-backed
-   * Bureau's `reviewPolicy` is: when it matches the held call's review, a decision that names
+   * Bureau's `reviewPolicy` is: it is asked about the held call's review as the Run holds it, with
+   * the call's signed approval and the agent name, and when it matches, a decision that names
    * `arguments` is refused, as Weft refuses an edit under a matching policy. Give it the Bureau's
    * own `reviewPolicy`. Left out, an approve may edit the call's arguments, as on Weft.
    */
@@ -258,43 +262,47 @@ function hasApprovalFields(command: ReviewCommand): boolean {
 
 /**
  * The pending review a review policy is asked whether it matches, for a call a Run holds
- * (COR-3182): Weft's tool-approval review of that call, with its review ID, call, tool, arguments,
- * action and round, but not its signed token. A held call carries no request time, so it reads as
- * requested at 0. `undefined` for a wait that names no call.
+ * (COR-3182): Weft's tool-approval review of that call, with its review ID, the call's signed
+ * approval, token and binding, as the Run holds it, the agent name and the round. A held call
+ * carries no request time, so it reads as requested at 0.
  */
 function heldCallReview(
   reference: AgentExecutionReference,
-  { reviewId, revision, callId, toolName, arguments: shown, action }: ReviewWait,
-): PendingReview | undefined {
-  if (callId === undefined || toolName === undefined || action === undefined) return undefined;
+  { wait, approval, agentName }: HeldApprovalQuery,
+): PendingReview {
   return {
     kind: 'tool-approval',
-    id: reviewId,
+    id: wait.reviewId,
     runId: reference.run.id,
     sessionId: reference.session.id,
-    agentName: undefined,
-    approval: { callId, toolName, arguments: shown ?? null, action },
+    agentName,
+    approval,
     requestedAt: 0,
     ageMilliseconds: 0,
     status: 'pending',
-    round: revision - 1,
+    round: wait.revision - 1,
   };
 }
 
 /**
  * Refuses a decision that edits a held call's arguments under a review policy that matches the
- * call's review, as Weft's `policyForDecision` refuses it, before anything is sent to the Run.
+ * call's review, as Weft's `policyForDecision` refuses it, before anything is sent to the Run. The
+ * review is read from the Run, never from the caller, and the policy is asked whenever the Run
+ * holds the call, as Weft asks it of every decision on a pending review.
  */
-function refuseEditUnderPolicy(
+async function refuseEditUnderPolicy(
   policy: ReviewPolicy | undefined,
   reference: AgentExecutionReference,
-  held: readonly ReviewWait[],
+  handle: WorkflowHandle,
   command: ReviewCommand,
-): void {
-  if (policy === undefined || !Object.hasOwn(command, 'arguments')) return;
-  const wait = held.find((candidate) => candidate.reviewId === command.reviewId);
-  const review = wait === undefined ? undefined : heldCallReview(reference, wait);
-  if (review !== undefined && policy.matches(review)) {
+): Promise<void> {
+  if (policy === undefined) return;
+  const held = await handle.query<HeldApprovalQuery | undefined, [string]>(
+    sessionHeldApprovalQuery,
+    command.reviewId,
+  );
+  if (held === undefined) return;
+  if (policy.matches(heldCallReview(reference, held)) && Object.hasOwn(command, 'arguments')) {
     toBadRequest(
       'Review decision requires reviewer authority, the displayed round, and unchanged arguments',
     );
@@ -980,6 +988,7 @@ export function createTemporalBureauExecution({
         }
         const observe = () =>
           handle.query<ReviewReceiptQuery, [string]>(sessionReviewReceiptQuery, command.id);
+        let settles = false;
         try {
           const prior = await observe();
           if (prior !== undefined) return replayReview(prior, command);
@@ -990,7 +999,10 @@ export function createTemporalBureauExecution({
             ? await handle.query<SessionState>(sessionStateQuery)
             : undefined;
           const held = current?.approvals;
-          if (held !== undefined) refuseEditUnderPolicy(reviewPolicy, reference, held, command);
+          if (held !== undefined) {
+            await refuseEditUnderPolicy(reviewPolicy, reference, handle, command);
+          }
+          settles = held !== undefined;
           const update = held === undefined ? sessionReviewUpdate : sessionApprovalUpdate;
           const decided: ReviewCommand = held === undefined ? command : { ...command, principal };
           return await handle.executeUpdate<ReviewOutcome, [ReviewCommand]>(update, {
@@ -1002,6 +1014,15 @@ export function createTemporalBureauExecution({
           });
         } catch (cause) {
           if (cause instanceof BureauError) throw cause;
+          // A tool approval's settlement failed: its failure reaches the approver, as the error
+          // Weft's `resumeApproval` threw reaches the caller of `bureau.reviews.resolve`.
+          if (
+            settles &&
+            cause instanceof WorkflowUpdateFailedError &&
+            cause.cause instanceof ApplicationFailure
+          ) {
+            throw cause.cause;
+          }
           try {
             const prior = await observe();
             if (prior !== undefined) return replayReview(prior, command);

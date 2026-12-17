@@ -3,8 +3,10 @@
  * state store, a saved-result store and an event journal, each kept in a file outside every Worker
  * process, and the agents whose tool calls ask for approval.
  */
+import assert from 'node:assert/strict';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 
+import type { ReviewPolicy } from '@lostgradient/bureau';
 import {
   createTemporalSessionActivities,
   type TemporalSessionActivityOptions,
@@ -23,6 +25,7 @@ import {
 } from 'armorer';
 import { z } from 'zod';
 
+import { reviewedToolOperations } from '../tool-operations';
 import type { SessionActivities } from './contract';
 
 /** The definition every approval agent is admitted with. */
@@ -31,16 +34,96 @@ export const approvalDefinition = { revision: 'approval-r1', maximumSteps: 3 } a
 /**
  * The agents: each asks approval for its first step's calls, then answers with what it saw.
  * `approval-scan` asks only in its second step, for a call whose result a detector flags.
+ * `reviewed:approval` asks as `approval` does, under the name Bureau's reviewed-tools policy gives
+ * the agent of its `approval` selection, so that policy matches its calls.
  */
 export const APPROVAL_AGENTS = [
   'approval',
   'approval-safe',
   'approval-taint',
   'approval-scan',
+  'reviewed:approval',
 ] as const;
 
 /** The secret every Worker process signs its approvals with. */
 const APPROVAL_SECRET = 'corvidae-approval-fixture-secret';
+
+/** The policy every tool that asks for approval asks with. */
+const asking = approvalOnlyPolicy(() => ({
+  decision: 'approval',
+  reason: 'This call needs the owner’s approval.',
+}));
+
+/** The `transfer` tool, which journals each effect: not repeat-safe, and it asks for approval. */
+function transferTool(journalPath: string) {
+  return createTool({
+    name: 'transfer',
+    version: '1.0.0',
+    description: 'Moves money. Not repeat-safe, and it asks for approval.',
+    input: z.object({ id: z.string() }),
+    policy: asking,
+    execute: async ({ id }: { id: string }) => {
+      record(journalPath, `effect:transfer:${id}`);
+      return `transfer:${id}`;
+    },
+  });
+}
+
+/**
+ * Bureau's reviewed-tools review policy for `transfer`, built as a host builds it: over a toolbox
+ * that signs with the Workers' secret and state store. It matches a held call only when the call's
+ * signed approval verifies and its binding names the agent `reviewed:approval`.
+ */
+export function reviewedTransferPolicy(
+  journalPath: string,
+  approvals: ApprovalStateStore,
+): ReviewPolicy {
+  const toolbox = createToolbox([transferTool(journalPath)], {
+    approvalSecret: APPROVAL_SECRET,
+    approvalStateStore: approvals,
+  });
+  const tool = toolbox.getTool('transfer');
+  assert(tool);
+  return reviewedToolOperations(
+    toolbox,
+    [
+      {
+        tool: tool.id,
+        agent: 'approval',
+        request: 'transfer.request',
+        get: 'transfer.get',
+        intentId: 'id',
+        outputSchema: z.strictObject({}),
+        effectSchema: z.strictObject({ kind: z.literal('transfer') }),
+        intents: {
+          prepare: async ({ arguments: args }) => args,
+          readRun: async () => ({}),
+          read: async () => ({}),
+          effect: async () => ({ kind: 'transfer' }),
+        },
+        access: {
+          requestScopes: ['transfer:write'],
+          readScopes: ['transfer:read'],
+          mayRead: () => true,
+          mayDecide: () => true,
+        },
+        mcpExposable: false,
+      },
+    ],
+    {
+      approvalStateStore: approvals,
+      requestContext: () => ({
+        authority: {
+          principalId: 'operator',
+          tenantId: 'tenant',
+          ownerId: 'operator',
+          capabilities: [],
+          authorizationRevision: '1',
+        },
+      }),
+    },
+  ).reviewPolicy;
+}
 
 /** A key-value file, each operation a whole synchronous read and write. */
 function fileValueStore(path: string) {
@@ -237,7 +320,7 @@ export interface ApprovalActivityOptions {
   readonly authorityCurrent?: () => boolean;
   /**
    * Holds each settlement of a decision on the held call whose `id` is given, after it journaled
-   * `holding:<id>`, until the promise this returns settles.
+   * `holding:<id>`, until the promise this returns settles or the settlement is canceled.
    */
   readonly holdSettlement?: (id: string) => Promise<void>;
 }
@@ -248,7 +331,7 @@ export interface ApprovalActivityOptions {
  */
 export function approvalActivities(options: ApprovalActivityOptions): SessionActivities {
   const { journalPath, approvals, savedResults } = options;
-  const resolveAgent: TemporalSessionActivityOptions['resolveAgent'] = async (request) => {
+  const resolveAgent: TemporalSessionActivityOptions['resolveAgent'] = async (request, signal) => {
     if (
       !(APPROVAL_AGENTS as readonly string[]).includes(request.agentName) ||
       request.revision !== approvalDefinition.revision
@@ -265,12 +348,15 @@ export function approvalActivities(options: ApprovalActivityOptions): SessionAct
     }
     if (settling && options.holdSettlement !== undefined) {
       record(journalPath, `holding:${heldId}`);
-      await options.holdSettlement(heldId);
+      const canceled = Promise.withResolvers<never>();
+      const cancel = () => canceled.reject(signal?.reason);
+      signal?.addEventListener('abort', cancel, { once: true });
+      try {
+        await Promise.race([options.holdSettlement(heldId), canceled.promise]);
+      } finally {
+        signal?.removeEventListener('abort', cancel);
+      }
     }
-    const asking = approvalOnlyPolicy(() => ({
-      decision: 'approval',
-      reason: 'This call needs the owner’s approval.',
-    }));
     const effect =
       (tool: string) =>
       async ({ id }: { id: string }) => {
@@ -279,14 +365,7 @@ export function approvalActivities(options: ApprovalActivityOptions): SessionAct
       };
     const toolbox = createToolbox(
       [
-        createTool({
-          name: 'transfer',
-          version: '1.0.0',
-          description: 'Moves money. Not repeat-safe, and it asks for approval.',
-          input: z.object({ id: z.string() }),
-          policy: asking,
-          execute: effect('transfer'),
-        }),
+        transferTool(journalPath),
         createTool({
           name: 'charge',
           version: '1.0.0',

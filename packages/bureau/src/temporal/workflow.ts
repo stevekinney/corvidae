@@ -27,7 +27,9 @@ import {
   type ApprovalSettlement,
   approvalReviewId,
   type HeldApproval,
+  type HeldApprovalQuery,
   sessionApprovalUpdate,
+  sessionHeldApprovalQuery,
   type StepRequest,
   type GoalAttemptOutcome,
   type GoalCancelCommand,
@@ -132,7 +134,8 @@ const supersedeInput = defineUpdate<InputUpdateOutcome, [InputCommand]>(
  * between steps, and settles the owner's decision before its next step. Its steps run as
  * `bureauApprovalAgentStep` and each decision as `bureauSettleToolApproval`, Activity types a
  * Worker from before this change does not register, and it takes decisions through an Update of
- * their own. A Run recorded before it runs its steps as it did.
+ * their own and answers a held call's signed approval through a Query of its own. A Run recorded
+ * before it runs its steps as it did.
  */
 const toolApprovalPatch = 'bureau-tool-approval-v1';
 const { bureauApprovalAgentStep, bureauSettleToolApproval } = proxyActivities<SessionActivities>({
@@ -141,11 +144,40 @@ const { bureauApprovalAgentStep, bureauSettleToolApproval } = proxyActivities<Se
   retry: { maximumAttempts: 3 },
 });
 const approvalDecision = defineUpdate<ReviewOutcome, [ReviewCommand]>(sessionApprovalUpdate);
+const heldApproval = defineQuery<HeldApprovalQuery | undefined, [string]>(sessionHeldApprovalQuery);
+/** What a decision on a held call answers when the Run is canceled while it settles. */
+const CANCELED_SETTLEMENT =
+  'The Run was canceled before the decision was settled, so no decision was recorded.';
 
-/** A decision on a held call while the Run settles it, and its answer once the Run has. */
+/**
+ * A decision on a held call while the Run settles it, and its answer once the Run has: an outcome,
+ * or the failure its settlement ended with, which the decision fails with.
+ */
 interface Settling {
   readonly command: ReviewCommand & { readonly decidedAt: string };
   answer?: ReviewOutcome | undefined;
+  failure?: ApplicationFailure | undefined;
+}
+
+/**
+ * The failure a settlement ended with, as its decision fails with it: the Activity's own failure,
+ * with its type and message, as the error Weft's `resumeApproval` threw reaches its caller.
+ */
+function settlementFailure(error: unknown): ApplicationFailure {
+  const cause = error instanceof ActivityFailure && error.cause !== undefined ? error.cause : error;
+  if (cause instanceof ApplicationFailure) {
+    return ApplicationFailure.create({
+      message: cause.message,
+      ...(typeof cause.type === 'string' ? { type: cause.type } : {}),
+      nonRetryable: true,
+    });
+  }
+  const failure = cause instanceof Error ? cause : new Error(String(cause));
+  return ApplicationFailure.create({
+    message: failure.message,
+    type: failure.name,
+    nonRetryable: true,
+  });
 }
 
 /** A tool call a Run holds for its owner's decision, and the decision it is settling, if any. */
@@ -165,15 +197,21 @@ interface HeldCall {
  * `bureau.reviews.resolve` returns once the call ran: an approve refused before the call ran
  * answers Weft's `Cannot approve` CONFLICT, records nothing and leaves the call held, so its
  * decision ID can be sent again. While one decision settles, the call stays held, and a decision
- * under another ID is refused as Weft refuses a review already being resolved. A recorded decision
- * ID replays its receipt, and a later decision under another ID meets the settled one: the same
- * decision reads as closed, another as a conflict, as a resolved review answers on Weft.
+ * under another ID is refused as Weft refuses a review already being resolved. Only a final
+ * decision is recorded, as Weft keeps a resolved record of a final decision only: a recorded
+ * decision ID replays its receipt, and a later decision under another ID meets the settled one: the
+ * same decision reads as closed, another as a conflict, as a resolved review answers on Weft. A
+ * superseded approve, a settlement that failed and one the Run's cancel interrupted record nothing.
  */
 function createApprovalHold(reviews: Map<string, ReviewCommand>) {
   const held: HeldCall[] = [];
   const decided = new Map<string, ReviewCommand>();
   const answered = async (settling: Settling): Promise<ReviewOutcome> => {
-    await condition(() => settling.answer !== undefined);
+    // A Run canceled while it settles a decision still answers that decision.
+    await CancellationScope.nonCancellable(() =>
+      condition(() => settling.answer !== undefined || settling.failure !== undefined),
+    );
+    if (settling.failure !== undefined) throw settling.failure;
     return settling.answer as ReviewOutcome;
   };
   const decide = async (command: ReviewCommand): Promise<ReviewOutcome> => {
@@ -214,6 +252,11 @@ function createApprovalHold(reviews: Map<string, ReviewCommand>) {
     decide,
     /** The calls the Run holds, oldest first, with any whose decision is being settled. */
     waits: () => held.map(({ wait }) => wait),
+    /** The call held under `reviewId`, with its signed approval, if the Run holds it. */
+    held: (reviewId: string) => {
+      const entry = held.find((candidate) => candidate.wait.reviewId === reviewId);
+      return entry === undefined ? undefined : { wait: entry.wait, approval: entry.approval };
+    },
     /** Releases the Run's held calls, and answers a decision the Run never settled as closed. */
     clear: () => {
       for (const { settling } of held) {
@@ -267,10 +310,15 @@ function createApprovalHold(reviews: Map<string, ReviewCommand>) {
           try {
             settlement = await settle(entry, settling.command);
           } catch (error) {
-            // The call may have run, so its decision is spent, and the Run ends with the failure
-            // once the decision has answered.
-            reviews.set(command.id, command);
-            settling.answer = admitted;
+            // Nothing is recorded, as Weft records no decision when `resumeApproval` throws, and
+            // the Run ends with the failure once the decision has answered. A failed settlement
+            // answers with its failure, as Weft's error reaches its caller, and one the Run's
+            // cancel interrupted answers that the decision was not settled.
+            if (isCancellation(error)) {
+              settling.answer = { status: 'closed', message: CANCELED_SETTLEMENT };
+            } else {
+              settling.failure = settlementFailure(error);
+            }
             throw error;
           }
           entry.settling = undefined;
@@ -280,15 +328,17 @@ function createApprovalHold(reviews: Map<string, ReviewCommand>) {
             settling.answer = { status: 'conflict', message: settlement.message };
             continue;
           }
-          reviews.set(command.id, command);
           if (settlement.status === 'settled') {
+            reviews.set(command.id, command);
             settling.answer = admitted;
             held.splice(held.indexOf(entry), 1);
             decided.set(entry.wait.reviewId, command);
             continue;
           }
           // A call asked again is the review's next revision, as Weft's re-gate is its next round,
-          // and its approve answers superseded, as Weft's does.
+          // and its approve answers superseded, as Weft's does. A superseded decision is not
+          // final, as Weft keeps no resolved record of it, so it records no receipt: sent again,
+          // it names a revision the call has moved past.
           settling.answer = { ...admitted, superseded: true };
           entry.approval = settlement.approval;
           entry.wait = {
@@ -622,7 +672,13 @@ async function runSession(
     verdict,
     ...(holdsApprovals ? { approvals: approvals.waits() } : {}),
   }));
-  if (holdsApprovals) setHandler(approvalDecision, approvals.decide);
+  if (holdsApprovals) {
+    setHandler(approvalDecision, approvals.decide);
+    setHandler(heldApproval, (reviewId) => {
+      const found = approvals.held(reviewId);
+      return found === undefined ? undefined : { ...found, agentName: start.agentName };
+    });
+  }
   setHandler(receipt, (id) => admissions.get(id));
   setHandler(reviewReceipt, (id) => reviews.get(id));
   setHandler(input, admit);

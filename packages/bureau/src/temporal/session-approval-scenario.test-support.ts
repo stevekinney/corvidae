@@ -36,6 +36,7 @@ import {
   countOf,
   expireApprovals,
   readJournal,
+  reviewedTransferPolicy,
   savedResultFile,
 } from './session-approval-fixtures.test-support';
 import {
@@ -69,14 +70,6 @@ async function askTest(line: string): Promise<void> {
   const answer = await parentLines.next();
   assert.equal(answer.value, APPROVAL_WORKER_DONE);
 }
-
-/** A review policy that matches every review, so it refuses a decision that edits arguments. */
-const everyReview: ReviewPolicy = {
-  matches: () => true,
-  mayRead: () => true,
-  mayDecide: () => true,
-  effect: async () => undefined,
-};
 
 function bureauOn(taskQueue: string, reviewPolicy?: ReviewPolicy): Promise<Bureau> {
   return createBureau({
@@ -175,7 +168,10 @@ function lossyActivities(): SessionActivities {
 
 try {
   const local = await bureauOn('corvidae-approval-local');
-  const policed = await bureauOn('corvidae-approval-local', everyReview);
+  const policed = await bureauOn(
+    'corvidae-approval-local',
+    reviewedTransferPolicy(journalPath, approvals),
+  );
   const lossy = await bureauOn('corvidae-approval-lossy');
   const crash = await bureauOn('corvidae-approval-crash');
   const workers = await Promise.all([
@@ -256,6 +252,13 @@ try {
     const refusal = answer as { status?: string; message?: string };
     assert.equal(refusal.status, 'conflict', JSON.stringify(answer));
     assert.match(refusal.message ?? '', message);
+  };
+  /** Whether an approver was answered with the failure of a settlement that may have run the call. */
+  const notRepeatable = (error: unknown) => {
+    assert(error instanceof ApplicationFailure, String(error));
+    assert.equal(error.type, 'BUREAU_APPROVED_CALL_NOT_REPEATABLE');
+    assert.match(error.message, /may already have run, and it is not repeat-safe/);
+    return true;
   };
   const verified = (name: string) => {
     if (!failures.has(name)) process.stdout.write(`${APPROVAL_VERIFIED}${name}\n`);
@@ -443,6 +446,31 @@ try {
           await handle(contended).result();
           assert.equal(count('effect:transfer:contended'), 1);
         });
+        // A Run canceled while an approve settles records no admitted approve for a call that
+        // did not run: the held settlement ends on its own cancellation, never released, and the
+        // approve is answered with why it was not settled.
+        await check(SETTLES, 'a Run canceled while an approve settles', async () => {
+          const canceled = await start(local, 'approval', 'canceled-settle');
+          replays.push(canceled);
+          const canceledWait = await held(local, canceled);
+          holds.set('canceled-settle', new Promise<void>(() => {}));
+          try {
+            const command = approval(canceledWait.review, 'canceled-settle/approve');
+            const answer = decide(local, canceled, command);
+            await waitUntil(() => count('holding:canceled-settle') === 1, {
+              message: 'the approve’s settlement to start',
+            });
+            await local.execution.cancel(canceled, principal);
+            const settled = (await answer) as { status?: string; message?: string };
+            assert.equal(settled.status, 'closed', JSON.stringify(settled));
+            assert.match(settled.message ?? '', /canceled/);
+            await assert.rejects(handle(canceled).result(), WorkflowFailedError);
+            assert.deepEqual(await decide(local, canceled, command), { status: 'closed' });
+            assert.equal(count('effect:transfer:canceled-settle'), 0);
+          } finally {
+            holds.delete('canceled-settle');
+          }
+        });
         // AC4: an approve may edit the call's arguments, as on Weft, and the call resumes with
         // them, unless the review policy refuses edits, as Weft's does. A tool whose policy asks
         // for approval asks again for arguments it was not shown, as on Weft, which supersedes the
@@ -451,28 +479,39 @@ try {
           const edited = await start(local, 'approval', 'edited');
           replays.push(edited);
           const editedWait = await held(local, edited);
-          assert.deepEqual(
-            await decide(
-              local,
-              edited,
-              approval(editedWait.review, 'edited/approve', {
-                arguments: { id: 'edited-by-owner' },
-              }),
-            ),
-            { status: 'admitted', decision: 'approve', superseded: true },
-          );
+          const superseding = approval(editedWait.review, 'edited/approve', {
+            arguments: { id: 'edited-by-owner' },
+          });
+          assert.deepEqual(await decide(local, edited, superseding), {
+            status: 'admitted',
+            decision: 'approve',
+            superseded: true,
+          });
           const reheld = await held(local, edited);
           assert.equal(reheld.review.reviewId, editedWait.review.reviewId);
           assert.equal(reheld.review.revision, 2);
           assert.deepEqual(reheld.review.arguments, { id: 'edited-by-owner' });
+          assert.equal(count('effect:transfer:edited-by-owner'), 0);
+          // A superseded decision is not final, as Weft keeps no resolved record of it: sent
+          // again, it names a revision the call has moved past, and is answered as any stale
+          // revision is, never replayed as an approve while the call is held again.
+          assert.deepEqual(await decide(local, edited, superseding), {
+            status: 'review-mismatch',
+          });
+          const stillReheld = await held(local, edited);
+          assert.deepEqual(stillReheld.review, reheld.review);
           assert.equal(count('effect:transfer:edited-by-owner'), 0);
           await approve(local, edited, 'edited/reheld');
           await handle(edited).result();
           assert.equal(count('effect:transfer:edited-by-owner'), 1);
           assert.equal(count('effect:transfer:edited'), 0);
         });
+        // Bureau's reviewed-tools policy matches a held call by its signed approval and the agent
+        // its binding names, as on Weft, so it refuses an edit of a call it protects and lets an
+        // edit of any other call resume.
         await check(SETTLES, 'an edit the review policy refuses', async () => {
-          const refusedEdit = await start(policed, 'approval', 'policed');
+          const refusedEdit = await start(policed, 'reviewed:approval', 'policed');
+          replays.push(refusedEdit);
           const policedWait = await held(policed, refusedEdit);
           await assert.rejects(
             decide(
@@ -480,11 +519,19 @@ try {
               refusedEdit,
               approval(policedWait.review, 'policed/edit', { arguments: { id: 'someone-else' } }),
             ),
-            /unchanged arguments/,
+            (error: unknown) => {
+              assert.equal((error as { code?: string }).code, 'BAD_REQUEST');
+              assert.match(
+                (error as Error).message,
+                /^Review decision requires reviewer authority, the displayed round, and unchanged arguments$/,
+              );
+              return true;
+            },
           );
           const stillHeld = await held(policed, refusedEdit);
           assert.deepEqual(stillHeld.review, policedWait.review);
           assert.equal(count('effect:transfer:policed'), 0);
+          assert.equal(count('effect:transfer:someone-else'), 0);
           const { arguments: _shown, ...unedited } = approval(
             policedWait.review,
             'policed/approve',
@@ -496,6 +543,24 @@ try {
           await handle(refusedEdit).result();
           assert.equal(count('effect:transfer:policed'), 1);
           assert.equal(count('effect:transfer:someone-else'), 0);
+        });
+        await check(SETTLES, 'an edit the review policy does not protect', async () => {
+          const unprotected = await start(policed, 'approval', 'unprotected');
+          const unprotectedWait = await held(policed, unprotected);
+          assert.deepEqual(
+            await decide(
+              policed,
+              unprotected,
+              approval(unprotectedWait.review, 'unprotected/edit', {
+                arguments: { id: 'unprotected-edit' },
+              }),
+            ),
+            { status: 'admitted', decision: 'approve', superseded: true },
+          );
+          await approve(policed, unprotected, 'unprotected/reheld');
+          await handle(unprotected).result();
+          assert.equal(count('effect:transfer:unprotected-edit'), 1);
+          assert.equal(count('effect:transfer:unprotected'), 0);
         });
 
         // AC4: a decision on another revision or another review leaves the call held; AC6:
@@ -564,23 +629,31 @@ try {
         // AC8: an approved call whose Activity lost its result after the effect runs once: a
         // repeat-safe tool answers with its saved result, and any other fails by name.
         const lostSafe = await start(lossy, 'approval-safe', 'lost-safe');
-        const lostUnsafe = await start(lossy, 'approval', 'lost-unsafe');
         await approve(lossy, lostSafe, 'lost-safe');
-        await approve(lossy, lostUnsafe, 'lost-unsafe');
         await handle(lostSafe).result();
         assert.equal(count('effect:charge:lost-safe'), 1);
         const [seenSafe] = seenBy('lost-safe');
         assert(seenSafe?.includes('charge:lost-safe'), seenSafe);
-        await assert.rejects(handle(lostUnsafe).result(), (error: unknown) => {
-          assert(error instanceof WorkflowFailedError);
-          assert(error.cause instanceof ActivityFailure);
-          const failure = error.cause.cause;
-          assert(failure instanceof ApplicationFailure);
-          assert.equal(failure.type, 'BUREAU_APPROVED_CALL_NOT_REPEATABLE');
-          assert.equal(failure.nonRetryable, true);
-          return true;
+        // The settlement's failure reaches the approver, as Weft's `resumeApproval` error reaches
+        // the caller of `bureau.reviews.resolve`, and no admitted approve is recorded for it.
+        await check(RESTARTS, 'an approve whose settlement fails answers its error', async () => {
+          const lostUnsafe = await start(lossy, 'approval', 'lost-unsafe');
+          replays.push(lostUnsafe);
+          const unsafeWait = await held(lossy, lostUnsafe);
+          const command = approval(unsafeWait.review, 'lost-unsafe/approve');
+          await assert.rejects(decide(lossy, lostUnsafe, command), notRepeatable);
+          await assert.rejects(handle(lostUnsafe).result(), (error: unknown) => {
+            assert(error instanceof WorkflowFailedError);
+            assert(error.cause instanceof ActivityFailure);
+            const failure = error.cause.cause;
+            assert(failure instanceof ApplicationFailure);
+            assert.equal(failure.type, 'BUREAU_APPROVED_CALL_NOT_REPEATABLE');
+            assert.equal(failure.nonRetryable, true);
+            return true;
+          });
+          assert.deepEqual(await decide(lossy, lostUnsafe, command), { status: 'closed' });
+          assert.equal(count('effect:transfer:lost-unsafe'), 1);
         });
-        assert.equal(count('effect:transfer:lost-unsafe'), 1);
         // AC8: an approved call whose Activity lost its result after the effect, by which time
         // the store purged the binding the call consumed, is never held again: the next attempt
         // reads the missing binding as a call that may have run, and fails as the store that
@@ -589,12 +662,10 @@ try {
           const purged = await start(lossy, 'approval', 'lost-purged');
           replays.push(purged);
           const purgedWait = await held(lossy, purged);
-          const answer = await decide(
-            lossy,
-            purged,
-            approval(purgedWait.review, 'lost-purged/approve'),
+          await assert.rejects(
+            decide(lossy, purged, approval(purgedWait.review, 'lost-purged/approve')),
+            notRepeatable,
           );
-          assert.deepEqual(answer, { status: 'admitted', decision: 'approve' });
           let reopened = false;
           await waitUntil(
             async () => {
