@@ -32,6 +32,9 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-1);
+    /* A long Today label wraps inside its button instead of pushing past the toolbar. */
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .cinder-event-calendar__heading {
@@ -206,7 +209,7 @@
     font-size: var(--cinder-text-lg);
     font-weight: var(--cinder-font-semibold);
     line-height: 1;
-    color: var(--_event-tone);
+    color: var(--cinder-text-muted);
   }
 
   .cinder-event-calendar__event[data-continues-after]::after {
@@ -216,7 +219,7 @@
     font-size: var(--cinder-text-lg);
     font-weight: var(--cinder-font-semibold);
     line-height: 1;
-    color: var(--_event-tone);
+    color: var(--cinder-text-muted);
   }
 
   /* The dot, the time and the title share a row while they fit. When the title cannot sit beside
@@ -311,6 +314,13 @@
     line-clamp: 2;
     overflow: hidden;
     overflow-wrap: break-word;
+  }
+
+  /* With no time between them, the title never leaves the marker: a zero basis lets it shrink
+     beside the dot (and wrap inside its own box) whatever a continuation chevron takes from the
+     chip, so the dot is never alone on a line above its title. */
+  .cinder-event-calendar__dot + .cinder-event-calendar__title {
+    flex-basis: 0;
   }
 
   .cinder-event-calendar__more {
