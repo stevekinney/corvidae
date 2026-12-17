@@ -224,11 +224,12 @@ test.describe('alternate-theme — documented token overrides reach components',
     await page.goto(themeFixtureRoute, { waitUntil: 'load' });
 
     const bodySelector = '.cinder-card__body';
-    const stock = await computed(page, bodySelector, 'padding-top');
+    // The bottom edge: a body under a header takes no top padding of its own.
+    const stock = await computed(page, bodySelector, 'padding-bottom');
 
     await page.addStyleTag({ content: ALTERNATE_THEME });
 
-    const themed = await computed(page, bodySelector, 'padding-top');
+    const themed = await computed(page, bodySelector, 'padding-bottom');
 
     // Equal values mean the card body hard-codes its padding instead of consuming
     // --cinder-space-4 — a real spacing-token leak.

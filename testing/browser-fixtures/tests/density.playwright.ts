@@ -110,9 +110,14 @@ test.describe('COR-2310: density reaches Button, Card and PageHeader', () => {
       await page.goto(themeFixtureRoute, { waitUntil: 'load' });
       await applyDensity(page, density);
       const card = await computedStyle(page, '.cinder-card', ['border-top-left-radius']);
-      const body = await computedStyle(page, '.cinder-card__body', ['padding-top', 'padding-left']);
+      // The bottom edge, not the top: a body under a header gives its top padding to the header's
+      // own bottom padding, so the card's padding is read where the body keeps it.
+      const body = await computedStyle(page, '.cinder-card__body', [
+        'padding-bottom',
+        'padding-left',
+      ]);
       expect(card['border-top-left-radius']).toBe(CARD_EXPECTED[density].radius);
-      expect(body['padding-top']).toBe(CARD_EXPECTED[density].padding);
+      expect(body['padding-bottom']).toBe(CARD_EXPECTED[density].padding);
       expect(body['padding-left']).toBe(CARD_EXPECTED[density].padding);
     });
 
