@@ -153,7 +153,7 @@ describe.each([
           // manifests, and reads the root `workspaces` and the workspace manifests they list only
           // to find the ones named `@lostgradient/cinder`, `@lostgradient/tokens` and the
           // families Cinder depends on.
-          fingerprint: 'b2d11d2c5d80466740f8639a0ebd17f8a37cb420fe9b8454cf29283a76f3560f',
+          fingerprint: 'c41249ccce6038a5a2b2b911a7124c25035d8077b4c3313fba5c52f56d31f089',
           inputs: [
             '$TURBO_ROOT$/components/*/src/**',
             '$TURBO_ROOT$/components/*/package.json',
