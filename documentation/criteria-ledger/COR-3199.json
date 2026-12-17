@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3199",
+  "branch": "cor-3199",
+  "checkedAt": "cee2f68682d99ace6d8a72ba75e85ee315342d41",
+  "briefVersion": "cf36212acff3",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts 'lists exactly the three tools, each read-only with an output schema', on both lanes under workerd"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts 'names the server and tells the model to look a component up before it builds one', both lanes"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts search tests, one per package, comparing package, importSpecifier and version with COMPONENT_SOURCES. The version is the repo's 'workspace' sentinel because no package.json carries a version (release stamps it at pack time)."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts get_component tests, including the unknown id tool error with near-match suggestions and the largest component within the result cap"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts compare_components tests, including unknown id and fewer than two distinct components"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts 'every successful result carries structured content that conforms to its output schema, and the same JSON as text' (the client validates against the listed outputSchema; ranking and manifest fields asserted absent)"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts GET and DELETE answer 405: the SDK's stateless handler answers it, no Worker code; the card test shows the card does not change it"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "origin-policy.test.ts (18-row matrix) and the mcp-endpoint.integration.test.ts Origin check block under workerd"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts malformed-input matrix: 413 oversize, 400 -32700 non-JSON, -32602 unknown tool, isError for failing arguments and limit 51"
+    },
+    {
+      "id": "AC10",
+      "status": "needs-decision",
+      "evidence": "The test reads compatibility_date and flags from wrangler.jsonc and starts the Worker with exactly those flags (exactCompatibilityFlags). The date is clamped: wrangler.jsonc declares 2026-12-08, the installed workerd (miniflare 4.20260730.0) refuses any date after 2026-08-06, so the test runs 2026-08-06. Options for the coordinator: bump miniflare in the catalog, lower the wrangler date, or accept the clamp."
+    },
+    {
+      "id": "AC11",
+      "status": "needs-decision",
+      "evidence": "test:production starts Playwright, which the charter forbids on this host; not run. build exits 0 and test:slow exits 0 (static-export.integration.test.ts asserts the /mcp-knowledge files are written and rendered). Needs the CI run."
+    },
+    {
+      "id": "AC12",
+      "status": "not-met",
+      "evidence": "coordinator, after deploy"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts 'lists the tools the server serves and the lanes it negotiates' and 'does not change what GET /mcp answers'"
+    }
+  ]
+}
