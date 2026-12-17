@@ -173,12 +173,6 @@
     white-space: pre-wrap;
   }
 
-  /* The copy button's press area reaches past its one-em box; the row leaves room for it, so the
-     row never reports content wider than itself. */
-  .cinder-restart-state__command-row {
-    padding-inline-end: var(--cinder-space-1-5);
-  }
-
   /* The label, then one flat row: the command in the code face, and the copy icon at the row's
      inline end. No chip or box around the command. */
   .cinder-restart-state__command {
