@@ -90,6 +90,8 @@ test.describe('a first visit', () => {
     await expect(report).toBeVisible();
     await expect(report).toContainText(/Changed \d+ places in the preview/);
     expect(Number(await report.getAttribute('data-places'))).toBeGreaterThan(0);
+    // Apply disabled itself; focus stays in the editor instead of falling to the page.
+    await expect(colorText(page)).toBeFocused();
     expect(await offScaleText(page.getByTestId('theme-workbench'))).toEqual([]);
     const pairs = await typePairs(page.locator('body'));
     expect(pairs.length, pairs.join('\n')).toBeLessThanOrEqual(11);
