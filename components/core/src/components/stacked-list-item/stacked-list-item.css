@@ -133,11 +133,6 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    /* A link in the title pads its words for the focus ring and takes the room back with a negative
-       margin, so its box reaches 4px past the text. The title holds that room as its own padding,
-       handed back by a matching margin, so the clip neither cuts the ring nor reports overflow. */
-    padding-inline: var(--cinder-space-1);
-    margin-inline: calc(-1 * var(--cinder-space-1));
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);
