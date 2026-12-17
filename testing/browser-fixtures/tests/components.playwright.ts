@@ -653,7 +653,9 @@ for (const theme of THEMES) {
       const firstStandaloneDivider = await standaloneRows
         .nth(0)
         .evaluate((row) => getComputedStyle(row, '::after').content);
-      expect(firstStandaloneDivider).not.toBe('none');
+      // A navigation item draws no row divider in any variant, so no row has one however many
+      // are visible.
+      expect(firstStandaloneDivider).toBe('none');
       const secondStandaloneDivider = await standaloneRows
         .nth(1)
         .evaluate((row) => getComputedStyle(row, '::after').content);
