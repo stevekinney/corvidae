@@ -192,7 +192,7 @@ describe('Spectrogram', () => {
       frames: mockFrames,
     });
 
-    expect(container.querySelector('table.cinder-sr-only')).not.toBeNull();
+    expect(container.querySelector('.cinder-sr-only table')).not.toBeNull();
   });
 
   test('renders frequency labels on y-axis when provided', () => {

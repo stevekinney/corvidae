@@ -16,7 +16,7 @@ import { humanizeComponentName } from './humanize.ts';
  * Each import is its own chunk, fetched when an example is first shown.
  */
 
-export type PreviewExample = Component<{ mountIdPrefix?: string }>;
+type PreviewExample = Component<{ mountIdPrefix?: string }>;
 
 export type PreviewExampleComponent = {
   /** Kebab-case component name, as in `components/<name>/`. */
@@ -68,15 +68,24 @@ export function previewExampleComponent(name: string): PreviewExampleComponent |
   return previewExampleComponents().find((component) => component.name === name);
 }
 
+type LoadedPreviewExample = { component: PreviewExample; title: string | undefined };
+
+/** One load per id, shared by the example that shows it and the preview waiting to reveal it. */
+const loadingExamples = new Map<string, Promise<LoadedPreviewExample>>();
+
 /** Load one example. Rejects for an id the table does not hold. */
-export async function loadPreviewExample(
-  id: string,
-): Promise<{ component: PreviewExample; title: string | undefined }> {
-  const load = scenarioLoader(id);
-  if (load === undefined) throw new Error(`No example is registered for ${id}.`);
-  const module = (await load()) as ExampleModule;
-  return {
-    component: module.default as PreviewExample,
-    title: typeof module.title === 'string' ? module.title : undefined,
-  };
+export function loadPreviewExample(id: string): Promise<LoadedPreviewExample> {
+  const known = loadingExamples.get(id);
+  if (known !== undefined) return known;
+  const loading = (async () => {
+    const load = scenarioLoader(id);
+    if (load === undefined) throw new Error(`No example is registered for ${id}.`);
+    const module = (await load()) as ExampleModule;
+    return {
+      component: module.default as PreviewExample,
+      title: typeof module.title === 'string' ? module.title : undefined,
+    };
+  })();
+  loadingExamples.set(id, loading);
+  return loading;
 }
