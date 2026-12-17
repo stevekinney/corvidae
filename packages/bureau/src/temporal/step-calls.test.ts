@@ -10,7 +10,6 @@ import {
 } from './contract';
 import {
   admitStepAttempt,
-  attemptRecordKey,
   callListKey,
   createCallListGuard,
   savedResultTenant,
@@ -156,9 +155,33 @@ describe('the attempt records of a step', () => {
     expect(await admit(store, 1)).toBeUndefined();
     expect(await admit(store, 2)).toBeUndefined();
     expect(await admit(store, 3)).toBeUndefined();
-    expect(
-      await store.getState(attemptRecordKey(savedResultTenant('scope', 'alice'), 'run@1', 1, 2)),
-    ).toMatchObject({ status: 'started', toolName: 'bureau-temporal/step-attempt' });
+  });
+
+  it('writes each attempt record under its persisted key and name', async () => {
+    const claimed: [string, string][] = [];
+    const store = savedResults();
+    const recording: ToolResultCache = {
+      ...store,
+      claimStarted: (key, execution, ttl) => {
+        claimed.push([key, execution.toolName]);
+        return store.claimStarted(key, execution, ttl);
+      },
+    };
+    await admit(recording, 1);
+    // A later Worker must read what an earlier one wrote.
+    expect(claimed).toEqual([
+      [
+        JSON.stringify([
+          'bureau-temporal/step-attempt',
+          1,
+          savedResultTenant('scope', 'alice'),
+          'run@1',
+          1,
+          1,
+        ]),
+        'bureau-temporal/step-attempt',
+      ],
+    ]);
   });
 
   it('refuses a later attempt after one that ran on a Worker that recorded nothing', async () => {

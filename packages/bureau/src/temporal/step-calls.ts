@@ -54,7 +54,7 @@ export function callListKey(tenant: string, executionId: string, step: number): 
 }
 
 /** Where one attempt of a step records that it ran guarded: one record per Run, step and attempt. */
-export function attemptRecordKey(
+function attemptRecordKey(
   tenant: string,
   executionId: string,
   step: number,
