@@ -178,6 +178,7 @@
      interest, so its dot takes the accent colour and keeps the halo; Canceled stays grey and has
      no halo, and a step waiting on approval is the accent dot without one. */
   .cinder-run-step-timeline .cinder-status-dot[data-cinder-status='info'] {
+    /* @runtime-state */
     --cinder-status-dot-color: var(--cinder-accent-solid);
   }
 

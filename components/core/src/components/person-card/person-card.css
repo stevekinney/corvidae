@@ -130,8 +130,8 @@
   /* The icon stays 20px; on a touch screen the link grows to the 44px touch target. */
   @media (pointer: coarse) {
     .cinder-person-card__link {
-      inline-size: var(--cinder-touch-target-min);
-      block-size: var(--cinder-touch-target-min);
+      min-inline-size: var(--cinder-touch-target-min);
+      min-block-size: var(--cinder-touch-target-min);
     }
 
     .cinder-person-card[data-cinder-align='start'] .cinder-person-card__links {

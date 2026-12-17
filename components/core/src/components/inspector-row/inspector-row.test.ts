@@ -344,9 +344,11 @@ describe('InspectorRow stylesheet', () => {
 describe('InspectorRow editor geometry', () => {
   const css = readFileSync(new URL('./inspector-row.css', import.meta.url), 'utf8');
 
-  test('an editor field has a fixed height shorter than the row, so opening it never grows the row', () => {
-    expect(css).toMatch(/\.cinder-inspector-row__field \{[^}]*block-size: 2rem/);
-    expect(css).not.toMatch(/\.cinder-inspector-row__field \{[^}]*min-block-size/);
+  test('an editor field is 32px with a snug line that fits inside it, so opening it never grows the row', () => {
+    expect(css).toMatch(/\.cinder-inspector-row__field \{[^}]*min-block-size: 2rem/);
+    expect(css).toMatch(
+      /\.cinder-inspector-row__field \{[^}]*line-height: var\(--cinder-leading-snug\)/,
+    );
   });
 
   test("an editor field is pulled back by its own padding and edge, so its text starts where the value's did", () => {

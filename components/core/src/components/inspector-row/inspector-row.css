@@ -217,10 +217,12 @@
   .cinder-inspector-row__field {
     flex: 1 1 auto;
     min-inline-size: 0;
-    /* A fixed height, 8px short of the row's 44px, so opening the editor never makes the row taller
-       and never moves the rows beneath it. */
+    /* 32px with a line that fits inside it (22px of text, 8px of padding, 2px of edge), 8px short of
+       the row's 44px, so opening the editor never makes the row taller and never moves the rows
+       beneath it. */
     box-sizing: border-box;
-    block-size: 2rem;
+    min-block-size: 2rem;
+    line-height: var(--cinder-leading-snug);
     margin-block: var(--cinder-space-1);
     /* The field's own edge and padding sit outside the text of the value it replaces, so it is
        pulled back by their width and the edited text starts where the read text did. */
