@@ -275,8 +275,8 @@
     color: var(--cinder-text-muted);
   }
 
-  /* Pending step: label muted */
-  .cinder-run-step-timeline__item[data-cinder-status='pending'] .cinder-run-step-timeline__label,
+  /* A step that will not run reads quieter; a pending one still will, so only its marker is dim and
+     its title stays at body text. */
   .cinder-run-step-timeline__item[data-cinder-status='skipped'] .cinder-run-step-timeline__label,
   .cinder-run-step-timeline__item[data-cinder-status='cancelled'] .cinder-run-step-timeline__label {
     color: var(--cinder-text-muted);
@@ -369,14 +369,16 @@
   /* A step's detail is a flat row, not a card: the step already sits in a list, and a card with a
      header band around a code frame made three nested boxes under one failure. The flat trigger is
      pulled out past its start edge by its own inline padding, so its label sits on the step's text
-     edge, and it ends exactly on the step's end edge: a trigger wider than its step by that amount
-     made every detail row 8px wider and scroll sideways at a large text size. */
+     edge. It is only as wide as its label and chevron, so the chevron sits beside the label it
+     belongs to, not a screen away at the end edge; a long title wraps at the step's end edge. */
   .cinder-run-step-timeline__details
     .cinder-collapsible[data-cinder-variant='flat']
     > .cinder-collapsible__trigger {
     margin-inline: calc(-1 * var(--cinder-space-2)) 0;
-    inline-size: calc(100% + var(--cinder-space-2));
+    inline-size: fit-content;
     max-inline-size: calc(100% + var(--cinder-space-2));
+    justify-content: flex-start;
+    gap: var(--cinder-space-2);
     box-sizing: border-box;
     border-radius: var(--cinder-radius-sm);
   }
@@ -496,11 +498,13 @@
     gap: var(--cinder-space-3);
   }
 
+  /* A lane is a flat column, not a card inside the group: one divider on its inline start edge
+     separates it from its neighbour, and the winner and a racing lane take a coloured edge. */
   .cinder-run-step-timeline__lane {
-    border: var(--cinder-border-width) solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
-    padding: var(--cinder-space-3);
-    background: var(--cinder-surface-inset);
+    border: 0;
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-border);
+    padding-block: var(--cinder-space-1);
+    padding-inline: var(--cinder-space-3) 0;
     min-width: 0;
   }
 
@@ -534,10 +538,9 @@
 
   /* Winner: emphasized border + full-strength text. */
   .cinder-run-step-timeline__lane[data-cinder-outcome='won'] {
-    border-color: var(--cinder-status-success-border);
-    /* The border alone is faint beside a neutral one; the second edge makes the winner read at
-       every width, and the word "Won" is still what carries it for assistive technology. */
-    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-status-success-border);
+    /* A thicker coloured edge makes the winner read at every width; the word "Won" is still what
+       carries it for assistive technology. */
+    border-inline-start: var(--cinder-ring-width) solid var(--cinder-status-success-border);
   }
 
   /* Loser: muted via a muted border and lane label — not a blanket opacity, so
@@ -730,12 +733,9 @@
     background: var(--cinder-surface-hover);
   }
 
-  /* What has not run, or has not started, reads quieter than what has. */
+  /* What was skipped reads quieter than what ran. */
   .cinder-run-step-timeline[data-cinder-variant='narrative']
     .cinder-run-step-timeline__item[data-cinder-status='skipped']
-    .cinder-run-step-timeline__label,
-  .cinder-run-step-timeline[data-cinder-variant='narrative']
-    .cinder-run-step-timeline__item[data-cinder-status='pending']
     .cinder-run-step-timeline__label {
     color: var(--cinder-text-subtle);
   }

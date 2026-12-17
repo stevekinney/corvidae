@@ -431,6 +431,13 @@ describe('SchemaView', () => {
     expect(viewer?.textContent).toContain('required');
   });
 
+  test('the JSON schema toggle is the footer of its table frame, not a line under it', () => {
+    const { container } = render(SchemaView, { schema: refundSchema });
+    const frame = container.querySelector('.cinder-schema-view__frame');
+    expect(frame?.querySelector(':scope > .cinder-schema-view__raw')).not.toBeNull();
+    expect(container.querySelector('.cinder-schema-view > .cinder-schema-view__raw')).toBeNull();
+  });
+
   test('the raw schema keeps the file order although the rows put required fields first', async () => {
     const before = Object.keys(workflowSchema.properties);
     const { container, getByRole } = render(SchemaView, { schema: workflowSchema });
