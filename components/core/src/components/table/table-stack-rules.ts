@@ -74,6 +74,14 @@ const STACKED_RULES: readonly StackRule[] = [
     selectors: ['& .cinder-table__body .cinder-table__row:last-child'],
     declarations: 'border-bottom: 0;',
   },
+  // A row followed by an `attached` row (cinder#1635) draws no divider between them: the pair
+  // shares the divider under its second row.
+  {
+    selectors: [
+      '& .cinder-table__body .cinder-table__row:has(+ .cinder-table__row[data-cinder-attached])',
+    ],
+    declarations: 'border-bottom: 0;',
+  },
   // The break between the first line and the controls: a full-width, zero-height flex item that
   // sits between the two groups of cells by `order`.
   {

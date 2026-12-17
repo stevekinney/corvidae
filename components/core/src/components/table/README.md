@@ -42,6 +42,20 @@ A table scrolls by default. The Table root stays a native `<table>`; Cinder gene
 
 Set `current` on the row that belongs to an open review or detail pane. Current rows use an 18% tint of `--cinder-accent-solid` in both table and stacked card layouts, including on hover. An open DataTable row shares this tint.
 
+Set `attached` on a row that belongs to the row before it, such as a full-width note about that row. No divider falls between the two, so the divider under the attached row is the pair's, in the table and in both stacked forms. Hovering either row tints both, and an open or current row's tint covers its attached row. In a selectable table an attached row takes no selection props and keeps the selection column with an empty cell: the row before it is the one selected.
+
+```svelte
+<Table.Row>
+  <Table.Cell>claude-sonnet-5-5</Table.Cell>
+  <Table.Cell align="right">42</Table.Cell>
+</Table.Row>
+<Table.Row attached>
+  <Table.Cell colspan={2}>
+    <Callout variant="warning">Partial data: the logs for 14 December are still importing.</Callout>
+  </Table.Cell>
+</Table.Row>
+```
+
 ### Theme column headers
 
 Use the `--cinder-table-header-*` tokens on an ancestor to style the column headings independently of the body. The header background paints over the table’s existing header surface, so a sticky header keeps its backdrop when you use a translucent color. Use the padding tokens for the table’s density. The selection cell keeps padding sized for its checkbox. [Table header tokens](../../documentation/tokens.md#table-header)
