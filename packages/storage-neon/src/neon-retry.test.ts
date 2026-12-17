@@ -85,7 +85,11 @@ class FaultInjectingPool implements PostgresPool {
           // Report every key as absent so a null precondition holds.
           return { rows: [] };
         }
-        // INSERT/UPSERT/DELETE within the transaction — succeed silently.
+        if (sql.includes('DO NOTHING')) {
+          // The insert of a key conditioned absent reports every key as inserted.
+          return { rows: [], rowCount: ((parameters ?? [[]])[0] as unknown[]).length };
+        }
+        // UPSERT/DELETE within the transaction — succeed silently.
         return { rows: [] };
       },
       release: () => {

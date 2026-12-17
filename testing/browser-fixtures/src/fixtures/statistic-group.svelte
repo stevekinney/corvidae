@@ -23,3 +23,26 @@
 <StatisticGroup label="Home counts" columns={1} variant="plain" data-testid="plain-group-loading">
   <StatisticGroup.Statistic label="Failed in 24 hours" value="" loading />
 </StatisticGroup>
+
+<!-- Captioned statistics loaded and loading (cinder#1632): `loadingCaption` keeps the caption's
+     line and `loadingValueWidth` sizes the value's bar, so the loading group is as tall as the loaded one. -->
+<StatisticGroup label="Failure totals" columns={2} data-testid="captioned-group">
+  <StatisticGroup.Statistic label="Failed calls" value="1,204" caption="Across 3 models" />
+  <StatisticGroup.Statistic label="Tokens" value="5.2M" caption="Input and output" />
+</StatisticGroup>
+<StatisticGroup label="Failure totals" columns={2} data-testid="captioned-group-loading">
+  <StatisticGroup.Statistic
+    label="Failed calls"
+    value=""
+    loading
+    loadingCaption
+    loadingValueWidth="5ch"
+  />
+  <StatisticGroup.Statistic
+    label="Tokens"
+    value=""
+    loading
+    loadingCaption
+    loadingValueWidth="4ch"
+  />
+</StatisticGroup>

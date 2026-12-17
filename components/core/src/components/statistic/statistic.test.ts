@@ -67,6 +67,64 @@ describe('Statistic loading', () => {
     expect(bar?.getAttribute('style')).toContain('height: 0.8em');
   });
 
+  test('loadingCaption keeps one caption line, says nothing and describes nothing (cinder#1632)', () => {
+    const { container } = render(Statistic, {
+      label: 'Failed calls',
+      value: '',
+      loading: true,
+      loadingCaption: true,
+    });
+    const placeholder = container.querySelector('.cinder-statistic__caption--loading');
+    expect(placeholder?.classList.contains('cinder-statistic__caption')).toBe(true);
+    expect(placeholder?.querySelector('.cinder-skeleton')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(placeholder?.textContent?.trim()).toBe('');
+    expect(container.querySelector('.cinder-statistic')?.hasAttribute('aria-describedby')).toBe(
+      false,
+    );
+    const css = readFileSync(new URL('./statistic.css', import.meta.url), 'utf8');
+    const block = /\.cinder-statistic__caption--loading \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(block).toContain('block-size: 1lh');
+  });
+
+  test('without loadingCaption a loading statistic still leaves the caption out, and a loaded one ignores the flag (cinder#1632)', () => {
+    const loading = render(Statistic, { label: 'Failed calls', value: '', loading: true });
+    expect(loading.container.querySelector('.cinder-statistic__caption')).toBeNull();
+    cleanup();
+    const loaded = render(Statistic, {
+      label: 'Failed calls',
+      value: '1,204',
+      caption: 'Across 3 models',
+      loadingCaption: true,
+    });
+    const captions = loaded.container.querySelectorAll('.cinder-statistic__caption');
+    expect(captions).toHaveLength(1);
+    expect(captions[0]?.textContent).toBe('Across 3 models');
+    expect(loaded.container.querySelector('.cinder-statistic__caption--loading')).toBeNull();
+  });
+
+  test('the value bar takes loadingValueWidth, and is 3rem without it (cinder#1632)', () => {
+    const sized = render(Statistic, {
+      label: 'Tokens',
+      value: '',
+      loading: true,
+      loadingValueWidth: '6ch',
+    });
+    expect(
+      sized.container
+        .querySelector('.cinder-statistic__value .cinder-skeleton')
+        ?.getAttribute('style'),
+    ).toContain('width: 6ch');
+    cleanup();
+    const plain = render(Statistic, { label: 'Tokens', value: '', loading: true });
+    expect(
+      plain.container
+        .querySelector('.cinder-statistic__value .cinder-skeleton')
+        ?.getAttribute('style'),
+    ).toContain('width: 3rem');
+  });
+
   test('is off by default: the value shows and the tile is not busy', () => {
     const { container } = render(Statistic, { label: 'Running now', value: 0 });
     expect(container.querySelector('.cinder-statistic')?.hasAttribute('aria-busy')).toBe(false);

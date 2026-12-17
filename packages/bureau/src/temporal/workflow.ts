@@ -4,6 +4,7 @@ import {
   defineQuery,
   defineUpdate,
   isCancellation,
+  patched,
   proxyActivities,
   setHandler,
   workflowInfo,
@@ -30,19 +31,42 @@ import {
   replayInput,
   replayReview,
   sessionStateQuery,
+  RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
 } from './contract';
-import type { SessionInputReceipt } from '@lostgradient/operative';
+import type { PersistedSessionTaint, SessionInputReceipt } from '@lostgradient/operative';
+
+/**
+ * COR-3181: a Run started after this change carries the session's guardrail taint from one step to
+ * the next. A Run recorded before it replays without the taint field, as it ran.
+ */
+const sessionTaintPatch = 'bureau-session-taint-v1';
 
 const input = defineUpdate<InputUpdateOutcome, [InputCommand]>(sessionInputUpdate);
 const receipt = defineQuery<InputReceiptQuery, [string]>(sessionInputReceiptQuery);
 const review = defineUpdate<ReviewOutcome, [ReviewCommand]>(sessionReviewUpdate);
 const state = defineQuery<SessionState>(sessionStateQuery);
 const reviewReceipt = defineQuery<ReviewReceiptQuery, [string]>(sessionReviewReceiptQuery);
-const { bureauAgentStep, bureauValidateGoalAttempt } = proxyActivities<SessionActivities>({
+const activityOptions = {
   startToCloseTimeout: '5 minutes',
   heartbeatTimeout: '15 seconds',
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
+} as const;
+const { bureauAgentStep, bureauValidateGoalAttempt } = proxyActivities<SessionActivities>({
+  ...activityOptions,
   retry: { maximumAttempts: 1 },
+});
+/**
+ * COR-3179: a step of a Run started after this change makes at most three attempts. The step
+ * Activity decides whether a later attempt may run: it refuses one that could repeat a tool effect.
+ * It is its own Activity type, so a Worker from before this change never runs an attempt of it, and
+ * its attempts all end before the records they depend on expire. The goal validator runs no tools
+ * and keeps its one attempt.
+ */
+const stepRetryPatch = 'bureau-step-retry-v1';
+const { bureauRetryingAgentStep } = proxyActivities<SessionActivities>({
+  ...activityOptions,
+  scheduleToCloseTimeout: RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
+  retry: { maximumAttempts: 3 },
 });
 
 interface Admission {
@@ -109,6 +133,9 @@ export async function bureauAgentSession(
   let result: StoredRunResult | undefined;
   let accepting = true;
   let verdict: GoalAttemptVerdict | undefined;
+  const carriesTaint = patched(sessionTaintPatch);
+  let taint: PersistedSessionTaint | undefined;
+  const agentStep = patched(stepRetryPatch) ? bureauRetryingAgentStep : bureauAgentStep;
 
   setHandler(state, () => ({ review: openReview, result, verdict }));
   setHandler(receipt, (id) => admissions.get(id));
@@ -160,7 +187,7 @@ export async function bureauAgentSession(
         settleReceipt(admission, 'expired');
         return false;
       });
-      const outcome = await bureauAgentStep({
+      const outcome = await agentStep({
         scope: identity.scope,
         principal: identity.principal,
         agentName: start.agentName,
@@ -169,7 +196,10 @@ export async function bureauAgentSession(
         step,
         seed: result === undefined ? start.input : { conversation: result.conversation },
         pending: eligible.map(({ command }) => command.payload),
+        ...(carriesTaint && taint !== undefined ? { taint } : {}),
       });
+      // The first taint holds, as Weft's compare-and-swap keeps the first one a session stores.
+      if (carriesTaint) taint ??= outcome.taint;
       for (const admission of eligible) settleReceipt(admission, 'promoted');
       const finished = outcome.finished && ![...admissions.values()].some(pendingAdmission);
       const atLimit = step === definition.maximumSteps;

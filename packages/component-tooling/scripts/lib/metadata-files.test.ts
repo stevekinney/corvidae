@@ -34,6 +34,26 @@ describe('relocatedJsonDocument', () => {
     });
   }
 
+  // The `./<id>/constraints` export names the `metadata` task's copy of `<id>.constraints.json`.
+  test('a copied core constraints document names a schema file that exists', () => {
+    const packageRoot = join(repositoryRoot, 'components', 'core');
+    const authored = [...new Bun.Glob('src/**/*.constraints.json').scanSync({ cwd: packageRoot })];
+    expect(authored.length).toBeGreaterThan(0);
+    for (const file of authored) {
+      const from = join(packageRoot, file);
+      const id = file
+        .split('/')
+        .at(-1)!
+        .replace(/\.constraints\.json$/, '');
+      const to = componentMetadataPath(packageRoot, id, 'constraints');
+      expect(to).toEndWith(`.metadata/${id}/constraints.json`);
+      const copy = JSON.parse(relocatedJsonDocument(readFileSync(from, 'utf8'), from, to)) as {
+        $schema: string;
+      };
+      expect(existsSync(resolve(dirname(to), copy.$schema))).toBe(true);
+    }
+  });
+
   test('keeps every other field and leaves a document with no relative $schema as it was', () => {
     const from = '/repo/components/demo/src/components/demo/demo.examples.json';
     const to = '/repo/components/demo/.metadata/demo/examples.json';
