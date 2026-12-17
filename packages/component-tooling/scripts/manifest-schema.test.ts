@@ -18,6 +18,7 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 // ---------------------------------------------------------------------------
 
 import { ruleClaimsSchema } from './lib/rule-claims.ts';
+import { settableVariablesSchema } from './lib/settable-variables.ts';
 import { SYNTHETIC_COMPONENTS, buildSyntheticManifest } from './manifest.test-support.ts';
 const SCHEMA_PATH = join(import.meta.dir, '../src/schemas/manifest.schema.json');
 
@@ -252,6 +253,40 @@ describe('manifest schema', () => {
       );
     },
   );
+
+  // The settable variables are stated once, in `lib/settable-variables.ts`, and the generated
+  // schema and each package's copy must say them exactly as it does.
+  it.each(['generated', 'chat', 'editor'])(
+    'the %s manifest schema states a component’s settable variables as the metadata schema does',
+    async (name) => {
+      type Definitions = {
+        properties: { components: { items: { properties: { settableVariables: unknown } } } };
+      };
+      const schema =
+        name === 'generated'
+          ? ((await loadManifestSchema()) as Definitions)
+          : ((await Bun.file(
+              join(
+                import.meta.dir,
+                `../../../components/${name}/src/lib/schemas/manifest.schema.json`,
+              ),
+            ).json()) as Definitions);
+      const { description: _description, ...stated } = schema.properties.components.items.properties
+        .settableVariables as Record<string, unknown>;
+      expect(stated).toEqual(settableVariablesSchema());
+    },
+  );
+
+  it('accepts a component entry that lists settable variables, and rejects a malformed one', () => {
+    const entry = { name: '--cinder-button-radius', description: 'The corner radius.' };
+    const manifest = buildSyntheticManifest();
+    manifest.components = [{ ...SYNTHETIC_COMPONENTS[0]!, settableVariables: [entry] }];
+    expect(validateManifest(manifest)).toBe(true);
+    manifest.components = [
+      { ...SYNTHETIC_COMPONENTS[0]!, settableVariables: [{ name: entry.name }] as never },
+    ];
+    expect(validateManifest(manifest)).toBe(false);
+  });
 
   it('rejects an option claim with no option on a component entry', () => {
     const manifest = buildSyntheticManifest();

@@ -70,6 +70,12 @@ export type ManifestComponent = {
   /** Which Loupe rules the component satisfies, and how. Present only when it makes a claim. */
   rules?: RuleClaim[];
   /**
+   * The CSS variables a page is meant to set on the component, each with what it does, from its
+   * `settableVariables` metadata. Present only when it lists any; `variables` stays the artifact
+   * of what its stylesheet declares.
+   */
+  settableVariables?: SettableVariable[];
+  /**
    * True when the component directory contains a `{id}.constraints.json` file.
    * The constraints sidecar is read by local component tooling.
    */
@@ -373,6 +379,9 @@ export async function buildManifest(
         artifacts,
         ...(meta.a11y !== undefined ? { a11y: meta.a11y } : {}),
         ...(meta.rules !== undefined ? { rules: meta.rules } : {}),
+        ...(meta.settableVariables !== undefined
+          ? { settableVariables: meta.settableVariables }
+          : {}),
       };
     }),
   );

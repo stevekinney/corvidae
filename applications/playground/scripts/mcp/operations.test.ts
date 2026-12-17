@@ -39,6 +39,16 @@ const knowledge = new ComponentKnowledge([
       ],
       components: [
         component('first-card', { name: 'Card', exportName: 'FirstCard' }),
+        component('data-list', {
+          name: 'DataList',
+          exportName: 'DataList',
+          settableVariables: [
+            {
+              name: '--cinder-data-list-inline-inset',
+              description: 'How far rows keep their content from the list edges.',
+            },
+          ],
+        }),
         component('tile', {
           name: 'Tile',
           exportName: 'Tile',
@@ -169,6 +179,24 @@ describe('get_component', () => {
       expect(text).toContain('first-card (@example/one)');
       expect(text).toContain('second-card (@example/two)');
     }
+  });
+
+  test('lists the variables a page is meant to set, each with what it does, beside the declared ones', async () => {
+    const result = await call('get_component', { id: 'data-list' });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.settableVariables).toEqual([
+      {
+        name: '--cinder-data-list-inline-inset',
+        description: 'How far rows keep their content from the list edges.',
+      },
+    ]);
+    // `variables` is the unchanged artifact of what a stylesheet declares.
+    expect(result.structuredContent.variables).toEqual([]);
+  });
+
+  test('answers an empty list of settable variables for a component that lists none', async () => {
+    const result = await call('get_component', { id: 'tile' });
+    expect(result.structuredContent.settableVariables).toEqual([]);
   });
 
   test('answers an id, and a name or export name that only one component has', async () => {
