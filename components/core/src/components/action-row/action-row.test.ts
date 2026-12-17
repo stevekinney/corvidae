@@ -157,7 +157,9 @@ describe('ActionRow type scale', () => {
     // The row is a button with `font: inherit`, so an unset trailing slot rendered at the page's
     // body size and the time outranked the title.
     const css = await Bun.file(new URL('./action-row.css', import.meta.url)).text();
-    const trailing = css.match(/\.cinder-action-row__trailing \{([^}]*)\}/)?.[1] ?? '';
+    // The rule that starts at the line's own indent: the forced-colors selector list also ends in
+    // `.cinder-action-row__trailing {`, at a deeper indent.
+    const trailing = css.match(/^ {2}\.cinder-action-row__trailing \{([^}]*)\}/m)?.[1] ?? '';
     expect(trailing).toContain('font-size: var(--cinder-text-sm)');
     expect(trailing).toContain('tabular-nums');
     const title = css.match(/\.cinder-action-row__title \{([^}]*)\}/)?.[1] ?? '';
