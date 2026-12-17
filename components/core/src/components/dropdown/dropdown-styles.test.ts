@@ -91,16 +91,15 @@ describe('docked Dropdown sheet', () => {
 });
 
 describe('Dropdown menu geometry', () => {
-  // The shared floating surface now reserves a gutter for listboxes only (Loupe audit round two,
-  // 2026-12-16), so the menu needs no override of its own and its rows run the full width.
-  test('a menu reserves no scrollbar gutter, so its rows run the full width', async () => {
+  // The shared floating surface reserves no gutter for a menu (Loupe audit round two, 2026-12-16)
+  // or a listbox (round four, 2026-12-17: a gutter left dead space and an off-centre active row on
+  // a list that did not scroll), so the rows run the full width.
+  test('a menu and a listbox reserve no scrollbar gutter, so their rows run the full width', async () => {
     const shared = await Bun.file(
       new URL(import.meta.resolve('@lostgradient/foundation/components/_floating-surface.css')),
     ).text();
-    expect(shared).toMatch(
-      /\.cinder-_floating-surface:where\(\[role='listbox'\]\)\s*\{[^}]*scrollbar-gutter:\s*stable;/,
-    );
-    expect(shared).not.toMatch(/\[role='menu'\][^{]*\{[^}]*scrollbar-gutter/);
+    expect(shared).not.toContain('scrollbar-gutter: stable');
+    expect(shared).not.toMatch(/\[role='(menu|listbox)'\][^{]*\{[^}]*scrollbar-gutter/);
     expect(dropdownCss).not.toContain('scrollbar-gutter: ');
   });
 

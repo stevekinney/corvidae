@@ -22,14 +22,11 @@
     overflow: auto;
   }
 
-  /* A listbox reserves its scrollbar gutter so options do not shift when a filter changes how many
-     there are. A menu is a short, fixed list: reserving a gutter beside every item pushed its
-     text off-centre and added dead space to menus that never scroll (Loupe audit round two,
-     2026-12-16). */
-  .cinder-_floating-surface:where([role='listbox']) {
-    scrollbar-gutter: stable;
-  }
-
+  /* Neither a menu nor a listbox reserves a scrollbar gutter. On a platform with classic
+     scrollbars `stable` left about 15px of dead space beside a list that never scrolled and pushed
+     its active row off-centre; the shift it prevented (options moving when a filter changes how
+     many there are) is the smaller defect, as the command palette and the drawer already decided
+     (Loupe audit rounds two and four, 2026-12-16 and 2026-12-17). */
   .cinder-_floating-surface[data-cinder-position-ready='false'] {
     visibility: hidden;
     pointer-events: none;
