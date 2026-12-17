@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { ComponentKnowledge } from './component-knowledge.ts';
 import { createKnowledgeHandler } from './mcp-endpoint.ts';
 import type { KnowledgeHost } from './operations.ts';
+import { TokenKnowledge } from './token-knowledge.ts';
 
 const component = (id: string, overrides: Record<string, unknown> = {}) => ({
   id,
@@ -48,13 +49,66 @@ const knowledge = new ComponentKnowledge([
   },
 ]);
 
+const guidanceTopics = [
+  {
+    topic: 'composition',
+    summary: 'How a page is laid out.',
+    sections: ['Composing a page'],
+    text: '## Composing a page\n\nUse a `Tile`.',
+    components: ['tile', 'not-in-the-manifest'],
+  },
+  {
+    topic: 'page-archetypes',
+    summary: 'The kinds of page.',
+    sections: ['Page archetypes'],
+    text: '## Page archetypes\n\nA page is one of these.',
+    components: ['first-card'],
+    archetypes: [
+      {
+        name: 'Browse',
+        purpose: 'Find records.',
+        focalElement: 'The record.',
+        components: ['tile'],
+      },
+    ],
+  },
+];
+
+const tokenDocument = {
+  namespaces: ['accent', 'surface'],
+  tokens: [
+    {
+      name: '--cinder-accent-text',
+      namespace: 'accent',
+      category: 'color',
+      component: null,
+      description: 'Accent used as text.',
+      light: 'oklch(45% 0.22 270)',
+      dark: 'oklch(72% 0.14 270)',
+    },
+    {
+      name: '--cinder-surface-raised',
+      namespace: 'surface',
+      category: 'color',
+      component: null,
+      description: 'A lifted surface.',
+      light: 'white',
+      dark: null,
+    },
+  ],
+};
+
 const host: KnowledgeHost = {
   knowledge,
   readAsset: async () => ({ props: {}, variables: [] }),
+  guidanceIndex: async () => guidanceTopics.map(({ topic, summary }) => ({ topic, summary })),
+  guidanceTopic: async (topic) => guidanceTopics.find((entry) => entry.topic === topic)!,
+  tokens: async () => new TokenKnowledge(tokenDocument),
   publishedVersions: async () =>
     new Map<string, string | null>([
       ['@example/one', '4.5.6'],
       ['@example/two', null],
+      ['@lostgradient/cinder', '9.8.7'],
     ]),
 };
 
@@ -172,6 +226,113 @@ describe('search_components', () => {
   });
 });
 
+describe('get_guidance', () => {
+  test('lists the topics, each with its summary, and the version of the package that ships them', async () => {
+    const result = await call('get_guidance', {});
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.topics).toEqual([
+      { topic: 'composition', summary: 'How a page is laid out.' },
+      { topic: 'page-archetypes', summary: 'The kinds of page.' },
+    ]);
+    expect(result.structuredContent.package).toBe('@lostgradient/cinder');
+    expect(result.structuredContent.publishedVersion).toBe('9.8.7');
+  });
+
+  test('names the components a topic mentions by identifier, and skips one the manifests lack', async () => {
+    const result = await call('get_guidance', { topic: 'Composition' });
+    expect(result.structuredContent.text).toContain('Use a `Tile`.');
+    expect(result.structuredContent.components).toEqual([
+      {
+        id: 'tile',
+        name: 'Tile',
+        exportName: 'Tile',
+        package: '@example/one',
+        importSpecifier: '@example/one',
+      },
+    ]);
+  });
+
+  test('gives each archetype its purpose, its focal element and the components it composes', async () => {
+    const result = await call('get_guidance', { topic: 'page-archetypes' });
+    expect(result.structuredContent.archetypes).toEqual([
+      {
+        name: 'Browse',
+        purpose: 'Find records.',
+        focalElement: 'The record.',
+        components: [
+          {
+            id: 'tile',
+            name: 'Tile',
+            exportName: 'Tile',
+            package: '@example/one',
+            importSpecifier: '@example/one',
+          },
+        ],
+      },
+    ]);
+  });
+
+  test('is a tool error naming the valid topics when the topic is unknown', async () => {
+    const result = await call('get_guidance', { topic: 'colour' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('NotFound');
+    expect(result.structuredContent.message).toContain('"composition", "page-archetypes"');
+    expect(result.structuredContent.data).toEqual({
+      resource: 'guidance topic',
+      identifier: 'colour',
+      identifiers: ['colour'],
+      validTopics: ['composition', 'page-archetypes'],
+    });
+  });
+});
+
+describe('find_tokens', () => {
+  test('answers a token with its variable, both values and its description', async () => {
+    const result = await call('find_tokens', { query: 'accent text' });
+    expect(result.structuredContent.tokens).toEqual([tokenDocument.tokens[0]!]);
+    expect(result.structuredContent.total).toBe(1);
+    expect(result.structuredContent.publishedVersion).toBe('9.8.7');
+  });
+
+  test('finds a token by the custom property it names, and keeps a value a theme lacks null', async () => {
+    const result = await call('find_tokens', { query: '--cinder-surface-raised' });
+    expect(result.structuredContent.tokens[0]).toMatchObject({
+      name: '--cinder-surface-raised',
+      light: 'white',
+      dark: null,
+    });
+  });
+
+  test('is an empty, successful result when nothing matches', async () => {
+    const result = await call('find_tokens', { query: 'zebra' });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.tokens).toEqual([]);
+    expect(result.structuredContent.total).toBe(0);
+  });
+
+  test('keeps to the namespace asked for, and counts every match before the limit', async () => {
+    const result = await call('find_tokens', { query: 'color', namespace: 'surface', limit: 1 });
+    expect(result.structuredContent.tokens.map((token: { name: string }) => token.name)).toEqual([
+      '--cinder-surface-raised',
+    ]);
+    expect(result.structuredContent.total).toBe(1);
+  });
+
+  test('is a tool error naming the valid namespaces when the namespace is unknown', async () => {
+    const result = await call('find_tokens', { query: 'text', namespace: 'colour' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('NotFound');
+    expect(result.structuredContent.message).toContain('"accent", "surface"');
+    expect(result.structuredContent.data.validNamespaces).toEqual(['accent', 'surface']);
+  });
+
+  test('is a tool error when the query holds no word', async () => {
+    const result = await call('find_tokens', { query: '--' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('Unprocessable');
+  });
+});
+
 describe('the output schemas the server lists', () => {
   /** Every `additionalProperties` value in a JSON Schema document, wherever it sits. */
   function additionalPropertiesIn(node: unknown): unknown[] {
@@ -185,7 +346,7 @@ describe('the output schemas the server lists', () => {
 
   test('close no object, so a field can be added later', async () => {
     const { tools } = await rpc('tools/list', {});
-    expect(tools).toHaveLength(3);
+    expect(tools).toHaveLength(5);
     for (const tool of tools) {
       expect(additionalPropertiesIn(tool.outputSchema)).not.toContain(false);
       expect(tool.outputSchema.type).toBe('object');
