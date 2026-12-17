@@ -49,6 +49,15 @@ describe('vertical navigation item: one 30px control (rows 02m, 02n)', () => {
     );
   });
 
+  test('sets no fixed height, so the row grows with its text (UI-223)', () => {
+    const [base] = rulesFor(navigationItemCss, '.cinder-navigation-item');
+    for (const rule of [row, base]) {
+      for (const property of ['block-size', 'height', 'max-block-size', 'max-height']) {
+        expect(declaration(rule, property)).toBeUndefined();
+      }
+    }
+  });
+
   test('has the row radius, padding, gap, weight and a real line height', () => {
     expect(declaration(row, 'border-radius')).toBe('var(--cinder-radius-sm)');
     expect(declaration(row, 'padding-inline')).toBe('var(--cinder-space-2)');

@@ -17,5 +17,13 @@
     },
     { "reason": "Filtering navigates to a new page — the bar owns no routing or persistence." }
   ],
-  "related": ["search-field", "segmented-control", "select", "popover"]
+  "related": ["search-field", "segmented-control", "select", "popover"],
+  "rules": [
+    {
+      "id": "UI-002",
+      "handling": "default",
+      "note": "At 200% text the folded select keeps its value: it is never narrower than its content, and its prefix drops away before the value is cut.",
+      "test": "components/core/src/components/filter-bar/filter-bar.test.ts"
+    }
+  ]
 }
