@@ -221,7 +221,7 @@ describe('NewsletterSignup label and outcome', () => {
     expect(css).toMatch(
       /\[data-cinder-layout='stacked'\] \.cinder-newsletter-signup__note \{\s*order: 2;/,
     );
-    expect(css).toMatch(/__form > \.cinder-button \{\s*order: 3;/);
+    expect(css).toMatch(/__form\s*> \.cinder-button \{\s*order: 3;/);
   });
 
   test('the form fills the room it is given up to 26rem, so it can never push a shrink-to-fit parent wider than the screen', async () => {
