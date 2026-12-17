@@ -27,19 +27,27 @@
   /*
    * The keyboard cursor gets an inset ring on top of the subtle active fill so
    * its boundary meets non-text contrast requirements without changing layout.
-   * Keep this separate from aria-selected: selection is the committed value,
-   * while data-cinder-active is the transient cursor.
+   * The ring is the focus ring's own width (2px, `--cinder-ring-width`): a 1px
+   * ring over a near-white fill measured 3.9:1 and was easy to lose (Loupe audit
+   * round three, 2026-12-16). Keep this separate from aria-selected: selection
+   * is the committed value, while data-cinder-active is the transient cursor.
    */
   .cinder-_row-item[data-cinder-active],
-  .cinder-_row-item[aria-selected='true'],
-  .cinder-_option-row[data-cinder-active],
-  .cinder-_option-row[aria-selected='true'] {
+  .cinder-_option-row[data-cinder-active] {
     background: var(--cinder-surface-raised-hover);
+  }
+
+  /* The committed row takes the shared selected fill, a real step from the panel, not the hover
+   * tint a cursor uses. It follows the cursor rule so a selected row under the cursor keeps the
+   * selected fill. */
+  .cinder-_row-item[aria-selected='true'],
+  .cinder-_option-row[aria-selected='true'] {
+    background: var(--cinder-selected-background);
   }
 
   .cinder-_row-item[data-cinder-active],
   .cinder-_option-row[data-cinder-active] {
-    box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-ring-color);
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
   /* A divider owned by the preceding row must disappear when either adjacent

@@ -24,17 +24,20 @@
     flex-shrink: 0;
   }
 
-  /* A bare asterisk at label size reads as a dot, so a required field looked unmarked. The glyph is
-     set larger and heavier than the label, still in the label's own color (Loupe audit round two,
-     2026-12-16). Its line height is zero-extra so the larger glyph never grows the label's line. */
+  /* A bare regular-weight asterisk reads as a dot, so the glyph is semibold, still in the label's
+     own color (Loupe audit round two, 2026-12-16). Round two also set it 1.25em; reviewers then
+     read it as larger than the label (16px beside a 12px label), so round three sets it to the
+     label's own size (1em) and keeps the weight to carry it. It sits on the label's baseline and
+     adds no line height. */
   .cinder-_required-marker__glyph::before {
     content: '*';
     content: '*' / '';
   }
 
   .cinder-_required-marker__glyph {
-    font-size: 1.25em;
+    font-size: 1em;
     font-weight: var(--cinder-font-semibold);
+    vertical-align: baseline;
     line-height: 0;
   }
 

@@ -114,10 +114,10 @@ The one frame every text-entry control draws with: Input, Textarea, Select, Comb
 | Token | Default | Description |
 | --- | --- | --- |
 | `--cinder-control-background` | `var(--cinder-surface-raised)` | Control fill. |
-| `--cinder-control-background-disabled` | `light-dark(color-mix(in oklch, var(--cinder-surface-inset), oklch(0% 0 none) 3%), color-mix(in oklch, var(--cinder-surface), oklch(0% 0 none) 19%))` | Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: the inset mixed 3% toward black (92.6%; it was the inset itself until the Loupe audit round three, 2026-12-16, because a filled field draws the inset and was pixel-identical to a disabled one), so a disabled field is quieter than the white enabled one beside it and a step under a filled one (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: the page surface mixed 19% toward black (about oklch(15% 0.019 265)), a step below the 18.5% page and 8.5 points under the 23.5% raised field (it was `surface.inset`, 21%, which Loupe audit round two (2026-12-16) reviewers could not tell from an enabled field, and before that `fill.disabled`, 30%, which read as raised and active); disabled text still clears 7:1 on it and the disabled edge is unchanged, so a disabled field recedes in both themes. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly. |
+| `--cinder-control-background-disabled` | `light-dark(color-mix(in oklch, var(--cinder-surface-inset), oklch(0% 0 none) 3%), color-mix(in oklch, var(--cinder-surface), oklch(0% 0 none) 38%))` | Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: the inset mixed 3% toward black (92.6%; it was the inset itself until the Loupe audit round three, 2026-12-16, because a filled field draws the inset and was pixel-identical to a disabled one), so a disabled field is quieter than the white enabled one beside it and a step under a filled one (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: the page surface mixed 38% toward black (about oklch(11.5% 0.015 265); it was 19%, 1.06:1 against the page, until the Loupe audit round three, 2026-12-16, when reviewers still read a disabled dark field as having no fill; now 1.09:1 against the page and 1.22:1 against the raised field), well below the 18.5% page and 12 points under the 23.5% raised field (it was `surface.inset`, 21%, which Loupe audit round two (2026-12-16) reviewers could not tell from an enabled field, and before that `fill.disabled`, 30%, which read as raised and active); disabled text still clears 7:1 on it and the disabled edge is unchanged, so a disabled field recedes in both themes. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly. |
 | `--cinder-control-border` | `var(--cinder-border-control)` | Resting control edge: the quiet `border.control` tier, which becomes the 3:1 `border.contrast` tier under `prefers-contrast: more`. |
 | `--cinder-control-border-hover` | `var(--cinder-border-control-hover)` | Hovered control edge. |
-| `--cinder-control-border-disabled` | `light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 84%), color-mix(in oklch, var(--cinder-border-ink), transparent 64%))` | Disabled control edge. Light arm: the structural tier (`border`), since a disabled control is not an interactive boundary. Dark arm: border ink at 36%, the lowest step that keeps the edge at 3:1 or more against every dark surface (base, raised, inset, canvas) whether it is drawn over the disabled fill or over the surface, a touch under the enabled `border.control` (38%); the structural 12% edge measured 1.1 to 2.3:1 there and a disabled field read as grey on grey. |
+| `--cinder-control-border-disabled` | `light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 72%), color-mix(in oklch, var(--cinder-border-ink), transparent 64%))` | Disabled control edge. Light arm: border ink at 28% (it was the 16% structural tier, 1.4:1, until the Loupe audit round three, 2026-12-16, because a disabled field's edge and fill together were too faint to read as a field at all), still quieter than the enabled `border.control` since a disabled control is not an interactive boundary. Dark arm: border ink at 36%, the lowest step that keeps the edge at 3:1 or more against every dark surface (base, raised, inset, canvas) whether it is drawn over the disabled fill or over the surface, a touch under the enabled `border.control` (38%); the structural 12% edge measured 1.1 to 2.3:1 there and a disabled field read as grey on grey. |
 | `--cinder-control-border-invalid` | `var(--cinder-status-danger-solid)` | Invalid control edge. The danger fill rather than `status.danger.border`, because on an invalid control this edge IS the control boundary and has to keep clearing 3:1; the decorative status border would not. |
 | `--cinder-control-radius` | `var(--cinder-radius-control)` | Control corner radius. |
 
@@ -515,7 +515,7 @@ The value ramps every scale-coloured chart shares, MatrixChart and Spectrogram a
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-chart-ramp-low` | `light-dark(oklch(96.5% 0.016 265), oklch(38% 0.08 265))` | The lowest value of the sequential chart ramp: a faint blue tint. |
+| `--cinder-chart-ramp-low` | `light-dark(oklch(92% 0.045 265), oklch(38% 0.08 265))` | The lowest value of the sequential chart ramp: a light blue tint. It was 96.5% lightness (1.1:1 on a white page, so the low end of a Spectrogram vanished) until the Loupe audit round three, 2026-12-16; 92% is 1.3:1 on white, visibly a tint in light and still the lightest step of the ramp. |
 | `--cinder-chart-ramp-high` | `light-dark(oklch(48% 0.24 265), oklch(78% 0.11 265))` | The highest value of the sequential chart ramp: a vivid, saturated blue. |
 | `--cinder-chart-ramp-negative` | `light-dark(oklch(50% 0.22 265), oklch(74% 0.12 265))` | The negative end of the diverging chart ramp: a bright blue. |
 | `--cinder-chart-ramp-neutral` | `light-dark(oklch(97.5% 0.008 265), oklch(28% 0.01 265))` | The middle of the diverging chart ramp, where a value is zero: near white, or near the surface in the dark theme. |
@@ -761,7 +761,7 @@ Component-owned custom-property theming surfaces, one section per component (bes
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-avatar-group-overlap` | `var(--cinder-space-3)` | Horizontal overlap between stacked avatars. |
+| `--cinder-avatar-group-overlap` | `var(--cinder-space-1)` | Horizontal overlap between stacked avatars. The group declares its own default on itself, 12% of the avatar size, so the overlap follows the size and never exceeds the 15% cap, and this root value (4px, the 12% of a 40px medium avatar) only stands where a group has not declared one. It was 10px (25% of a medium avatar) until the Loupe audit round three, 2026-12-16, which clipped the second letter of every initials pair. Set it on one group through the group's `overlap` prop. |
 
 <!-- END GENERATED TOKEN TABLE -->
 
@@ -1023,12 +1023,12 @@ Component-owned custom-property theming surfaces, one section per component (bes
 | Token | Default | Description |
 | --- | --- | --- |
 | `--cinder-theme-switch-system-thumb` | `light-dark(var(--cinder-surface-raised), var(--cinder-fill-track))` | The thumb behind the selected icon when System is selected, on the neutral inset track. Light arm: the raised surface (white). Dark arm: `fill.track`, because the raised surface sits only 1.06:1 from the inset track there and the selected segment did not read as lifted. |
-| `--cinder-theme-switch-sky-track` | `oklch(93% 0.04 235)` | The track while Light is selected: a pale sky. |
-| `--cinder-theme-switch-sky-border` | `oklch(84% 0.05 235)` | The track's edge while Light is selected. |
+| `--cinder-theme-switch-sky-track` | `light-dark(oklch(93% 0.04 235), oklch(70% 0.03 235))` | The track while Light is selected: a pale sky. |
+| `--cinder-theme-switch-sky-border` | `light-dark(oklch(84% 0.05 235), oklch(60% 0.035 235))` | The track's edge while Light is selected. |
 | `--cinder-theme-switch-sky-icon` | `oklch(32% 0.014 245)` | An unselected icon on the sky track. |
 | `--cinder-theme-switch-sky-icon-hover` | `oklch(20% 0.018 245)` | A hovered icon on the sky track. |
 | `--cinder-theme-switch-sky-icon-selected` | `oklch(20% 0.018 245)` | The selected icon on the sky track, over the thumb. |
-| `--cinder-theme-switch-sky-thumb` | `oklch(100% 0 255)` | The thumb behind the selected icon on the sky track. |
+| `--cinder-theme-switch-sky-thumb` | `light-dark(oklch(100% 0 255), oklch(92% 0.01 245))` | The thumb behind the selected icon on the sky track. |
 | `--cinder-theme-switch-night-track` | `oklch(25% 0.05 265)` | The track while Dark is selected: a deep night. |
 | `--cinder-theme-switch-night-border` | `oklch(38% 0.05 265)` | The track's edge while Dark is selected. |
 | `--cinder-theme-switch-night-icon` | `oklch(80% 0.03 265)` | An unselected icon on the night track. |
