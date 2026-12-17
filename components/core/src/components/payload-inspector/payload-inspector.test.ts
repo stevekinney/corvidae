@@ -214,7 +214,7 @@ describe('PayloadInspector', () => {
         HTMLElement,
       );
       // Each comma ends the pair before it, so it can never begin a wrapped line.
-      expect(inline.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
+      expect(inline.textContent?.replaceAll('\u2060', '').replaceAll(/\s+/g, ' ').trim()).toBe(
         'Order ID 4471, Amount $42.00',
       );
       expect(

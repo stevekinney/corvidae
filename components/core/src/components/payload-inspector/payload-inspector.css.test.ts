@@ -66,6 +66,11 @@ describe('PayloadInspector inline pairs', () => {
       true,
       false,
     ]);
+    // A word joiner leads each comma, so no line break is allowed between the pair's value (which
+    // may end in an atomic inline) and its comma.
+    expect(
+      pairs.slice(0, 2).map((pair) => pair.querySelector('[aria-hidden="true"]')?.textContent),
+    ).toEqual(['\u2060,', '\u2060,']);
     // Nothing sits between the pairs but the one space the sentence may wrap at.
     const inline = container.querySelector('.cinder-payload-inspector__inline');
     expect(
@@ -73,5 +78,12 @@ describe('PayloadInspector inline pairs', () => {
         child.matches('.cinder-payload-inspector__inline-pair'),
       ),
     ).toBe(true);
+  });
+});
+
+describe('PayloadInspector long-key tooltip', () => {
+  test('opens below the key, so it never covers the card header with the Fields and JSON switch', async () => {
+    const source = await Bun.file(new URL('./_payload-fields.svelte', import.meta.url)).text();
+    expect(source).toMatch(/<Tooltip text=\{describeLongKey\(key\)\} placement="bottom">/);
   });
 });
