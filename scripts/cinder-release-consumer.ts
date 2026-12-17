@@ -55,6 +55,16 @@ if (name === 'cinder' || name === 'editor') {
     assert.equal(CINDER_BASE.packageVersion, manifest.version);
     assert.equal(components.Button, subpath.default);
     assert.match(render(components.Button, { props: {} }).body, /<button/);
+    // Divider lives in a family workspace that is not published; the tarball carries its source,
+    // component, stylesheet and metadata under Cinder's own subpaths.
+    const { default: Divider } = await import(packageName + '/divider');
+    assert.equal(components.Divider, Divider);
+    assert.match(render(Divider, { props: {} }).body, /cinder-divider/);
+    const readJson = (specifier: string): { type?: string; examples?: unknown } =>
+      JSON.parse(readFileSync(require.resolve(specifier), 'utf8'));
+    assert.equal(readJson(packageName + '/divider/schema').type, 'object');
+    assert.ok(Array.isArray(readJson(packageName + '/divider/examples').examples));
+    assert.ok(require.resolve(packageName + '/divider/styles').endsWith('divider.css'));
   } else {
     assert.equal(components.MarkdownEditor, subpath.default);
     assert.match(
