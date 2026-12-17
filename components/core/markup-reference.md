@@ -211,7 +211,7 @@ Example `setting-row/basic`:
           <input
             id="display-name"
             type="text"
-            placeholder="Ada Lovelace"
+            placeholder="e.g. Ada Lovelace"
             value=""
             class="cinder-input"
             data-cinder-full-width="true"
@@ -2023,7 +2023,9 @@ Example `form-actions/sticky`:
   style="max-block-size: 28rem; max-inline-size: 32rem; overflow: auto; border: var(--cinder-border-width) solid var(--cinder-border);"
 >
   <form novalidate="" class="cinder-form" data-cinder-reading-column="">
-    <div style="padding: var(--cinder-space-3) var(--cinder-space-3) 0;">
+    <div
+      style="display: grid; gap: var(--cinder-space-4); padding: var(--cinder-space-3) var(--cinder-space-3) var(--cinder-space-4);"
+    >
       <div class="cinder-form-field">
         <label id="sticky-name-label" for="sticky-name" class="cinder-form-field__label"
           >Name

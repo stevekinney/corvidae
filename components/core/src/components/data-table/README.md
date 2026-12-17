@@ -101,8 +101,7 @@ Set `labelStackedTitle` on a `fit` DataTable to show the column's label above ea
 
 <!-- generated:variables:start -->
 
-- `--cinder-data-table-height`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents

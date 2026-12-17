@@ -74,8 +74,7 @@ Before publishing this component, complete the live [component authoring pre-fli
 
 <!-- generated:variables:start -->
 
-- `--cinder-docked-action-bar-shadow-color`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents

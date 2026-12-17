@@ -53,11 +53,7 @@ Only the top `offset` of a covered section stays visible, so put the section's n
 
 <!-- generated:variables:start -->
 
-- `--cinder-stacked-sections-gap`
-- `--cinder-stacked-sections-inset`
-- `--cinder-stacked-sections-offset`
-- `--cinder-stacked-sections-runway`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents

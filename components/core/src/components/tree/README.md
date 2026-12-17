@@ -64,8 +64,6 @@ The leaf is also a named export of `@lostgradient/cinder`.
 <!-- generated:variables:start -->
 
 - `--cinder-tree-drop-line-color`
-- `--cinder-tree-drop-line-thickness`
-- `--cinder-tree-item-dragging-opacity`
 
 <!-- generated:variables:end -->
 

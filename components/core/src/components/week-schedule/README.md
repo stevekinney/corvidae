@@ -44,8 +44,7 @@ It only displays a schedule. To edit one, use `ScheduleBuilder`.
 
 <!-- generated:variables:start -->
 
-- `--cinder-week-schedule-today-background`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents

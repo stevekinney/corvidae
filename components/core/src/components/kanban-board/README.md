@@ -141,11 +141,7 @@ Leave `card` out and the board lays the card out itself: the title (the `getCard
 
 <!-- generated:variables:start -->
 
-- `--cinder-kanban-card-background`
-- `--cinder-kanban-column-background`
-- `--cinder-kanban-column-gap`
-- `--cinder-kanban-column-width`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents

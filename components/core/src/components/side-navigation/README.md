@@ -62,8 +62,7 @@ The leaves are also named exports of `@lostgradient/cinder`.
 
 <!-- generated:variables:start -->
 
-- `--cinder-side-navigation-list-gap`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents

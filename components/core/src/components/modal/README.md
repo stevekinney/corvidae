@@ -127,9 +127,7 @@ This conditional requirement is expressed in the generated JSON Schema below via
 
 <!-- generated:variables:start -->
 
-- `--cinder-modal-backdrop`
-- `--cinder-modal-edge`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents

@@ -39,11 +39,7 @@
 
 <!-- generated:variables:start -->
 
-- `--cinder-map-marker-fill`
-- `--cinder-map-marker-ink`
-- `--cinder-map-marker-live-fill`
-- `--cinder-map-marker-live-ink`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents

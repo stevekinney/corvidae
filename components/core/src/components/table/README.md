@@ -228,16 +228,7 @@ Set `labelStackedTitle` on a `fit` Table to show the column's label above each s
 
 <!-- generated:variables:start -->
 
-- `--cinder-table-header-background`
-- `--cinder-table-header-font-size`
-- `--cinder-table-header-foreground`
-- `--cinder-table-header-padding-block`
-- `--cinder-table-header-padding-block-condensed`
-- `--cinder-table-header-padding-block-spacious`
-- `--cinder-table-header-padding-inline`
-- `--cinder-table-header-padding-inline-spacious`
-- `--cinder-table-header-sorted-foreground`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents

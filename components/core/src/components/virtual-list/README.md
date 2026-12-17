@@ -236,8 +236,7 @@ A consumer-supplied `onscroll` handler is bound to the internal container's nati
 
 <!-- generated:variables:start -->
 
-- `--cinder-virtual-list-height`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
 ## Subcomponents
