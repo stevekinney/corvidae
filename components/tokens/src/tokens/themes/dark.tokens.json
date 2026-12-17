@@ -41,7 +41,7 @@
     "inset": {
       "$value": {
         "colorSpace": "oklch",
-        "components": [0.21, 0.026, 265]
+        "components": [0.195, 0.026, 265]
       }
     },
     "hover": {

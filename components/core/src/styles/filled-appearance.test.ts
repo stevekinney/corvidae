@@ -418,7 +418,8 @@ describe('Filled edge contrast (WCAG 1.4.11)', () => {
       'utf8',
     );
     expect(foundation).toContain(
-      '--cinder-surface-inset: light-dark(oklch(92.5% 0.005 265), oklch(21% 0.026 265));',
+      // The dark arm follows the shipped inset (Loupe audit round four, 2026-12-17: 21% to 19.5%).
+      '--cinder-surface-inset: light-dark(oklch(92.5% 0.005 265), oklch(19.5% 0.026 265));',
     );
   });
 });

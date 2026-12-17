@@ -170,8 +170,10 @@ describe('dark code-block contrast (COR-2308 inset at 21%)', () => {
   const inset = surfaceInset.dark;
   const insetLuminance = wcagLuminance(inset);
 
-  it('the dark inset is the 21% band the neutral ladder draws', () => {
-    expect(inset.l).toBeCloseTo(0.21, 5);
+  // COR-2308 drew 21%; Loupe audit round 4, 2026-12-17 lowered it to 19.5% so the filled and
+  // disabled fields part from the raised field. Darker ground only raises every contrast below.
+  it('the dark inset is the 19.5% band', () => {
+    expect(inset.l).toBeCloseTo(0.195, 5);
   });
 
   it('every github-dark token color clears AA text on the dark inset', () => {

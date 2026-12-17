@@ -86,7 +86,7 @@
           "cssProperty": "--cinder-surface-inset",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(oklch(95.5% 0.002 265), oklch(21% 0.026 265))",
+          "cssRecipe": "light-dark(oklch(95.5% 0.002 265), oklch(19.5% 0.026 265))",
           "palette": {
             "family": "neutral",
             "role": "surface-inset"
@@ -455,7 +455,7 @@
           "colorSpace": "oklch",
           "components": [0.92635, 0.00194, 265]
         },
-        "$description": "Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: the inset mixed 3% toward black (92.6%; it was the inset itself until the Loupe audit round three, 2026-12-16, because a filled field draws the inset and was pixel-identical to a disabled one), so a disabled field is quieter than the white enabled one beside it and a step under a filled one (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: `surface.inset` (21%), above the 18.5% page and 2.5 points under the 23.5% raised field. It was the page mixed 38% toward black (11.5%) from Loupe audit round three (2026-12-16) until round four (2026-12-17), when two reviewers read every disabled dark field, checkbox and switch track as a black hole darker than the page; before round three it was this same inset, which round two reviewers could not tell from an enabled field, so the dashed edge and the dimmed text now carry the disabled cue and not the fill alone; disabled text clears 4.5:1 on it. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly.",
+        "$description": "Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: the inset mixed 3% toward black (92.6%; it was the inset itself until the Loupe audit round three, 2026-12-16, because a filled field draws the inset and was pixel-identical to a disabled one), so a disabled field is quieter than the white enabled one beside it and a step under a filled one (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: `surface.inset` (19.5% since the Loupe audit round four follow-up, 2026-12-17, so a disabled or filled field is 1.10:1 under the raised field instead of 1.06:1), above the 18.5% page and 4 points under the 23.5% raised field. It was the page mixed 38% toward black (11.5%) from Loupe audit round three (2026-12-16) until round four (2026-12-17), when two reviewers read every disabled dark field, checkbox and switch track as a black hole darker than the page; before round three it was this same inset, which round two reviewers could not tell from an enabled field, so the dashed edge and the dimmed text now carry the disabled cue and not the fill alone; disabled text clears 4.5:1 on it. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-control-background-disabled",
@@ -666,7 +666,7 @@
           "cssProperty": "--cinder-fill-track",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(oklch(78% 0.006 255), oklch(46% 0.03 265))",
+          "cssRecipe": "light-dark(oklch(74% 0.006 255), oklch(46% 0.03 265))",
           "palette": {
             "family": "neutral",
             "role": "fill-track"

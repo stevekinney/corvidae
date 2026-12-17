@@ -310,7 +310,9 @@ describe('the dark arm is the neutral COR-2308 ladder', () => {
   const expected = {
     '--cinder-surface-canvas': 0.145,
     '--cinder-surface': 0.185,
-    '--cinder-surface-inset': 0.21,
+    // COR-2308 drew 0.21; Loupe audit round 4, 2026-12-17 lowered it to 0.195 so a filled or
+    // disabled field parts from the raised one (1.10:1 against it instead of 1.06:1).
+    '--cinder-surface-inset': 0.195,
     '--cinder-surface-raised': 0.235,
   } as const;
 
