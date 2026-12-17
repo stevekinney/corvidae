@@ -24,6 +24,7 @@ import type { ConversationHistory } from 'conversationalist';
 
 import type { GoalState } from '../goal-state';
 import {
+  APPROVAL_SETTLEMENT_FAILED,
   type ApprovalSettlement,
   approvalReviewId,
   type HeldApproval,
@@ -145,9 +146,14 @@ const { bureauApprovalAgentStep, bureauSettleToolApproval } = proxyActivities<Se
 });
 const approvalDecision = defineUpdate<ReviewOutcome, [ReviewCommand]>(sessionApprovalUpdate);
 const heldApproval = defineQuery<HeldApprovalQuery | undefined, [string]>(sessionHeldApprovalQuery);
-/** What a decision on a held call answers when the Run is canceled while it settles. */
-const CANCELED_SETTLEMENT =
-  'The Run was canceled before the decision was settled, so no decision was recorded.';
+
+/**
+ * What a decision on a review the Run no longer holds answers, as Weft's `NOT_FOUND` for a review
+ * that is not pending says it.
+ */
+function noPendingReview(reviewId: string): ReviewOutcome {
+  return { status: 'closed', message: `No pending review with id "${reviewId}"` };
+}
 
 /**
  * A decision on a held call while the Run settles it, and its answer once the Run has: an outcome,
@@ -161,7 +167,8 @@ interface Settling {
 
 /**
  * The failure a settlement ended with, as its decision fails with it: the Activity's own failure,
- * with its type and message, as the error Weft's `resumeApproval` threw reaches its caller.
+ * with its type and message, as the error Weft's `resumeApproval` threw reaches its caller. It is
+ * marked, so the driver tells it from an Update that failed because an operator ended the Run.
  */
 function settlementFailure(error: unknown): ApplicationFailure {
   const cause = error instanceof ActivityFailure && error.cause !== undefined ? error.cause : error;
@@ -170,6 +177,7 @@ function settlementFailure(error: unknown): ApplicationFailure {
       message: cause.message,
       ...(typeof cause.type === 'string' ? { type: cause.type } : {}),
       nonRetryable: true,
+      details: [APPROVAL_SETTLEMENT_FAILED],
     });
   }
   const failure = cause instanceof Error ? cause : new Error(String(cause));
@@ -177,6 +185,7 @@ function settlementFailure(error: unknown): ApplicationFailure {
     message: failure.message,
     type: failure.name,
     nonRetryable: true,
+    details: [APPROVAL_SETTLEMENT_FAILED],
   });
 }
 
@@ -200,10 +209,16 @@ interface HeldCall {
  * under another ID is refused as Weft refuses a review already being resolved. Only a final
  * decision is recorded, as Weft keeps a resolved record of a final decision only: a recorded
  * decision ID replays its receipt, and a later decision under another ID meets the settled one: the
- * same decision reads as closed, another as a conflict, as a resolved review answers on Weft. A
- * superseded approve, a settlement that failed and one the Run's cancel interrupted record nothing.
+ * same decision reads as a review no longer pending, another as a conflict, as a resolved review
+ * answers on Weft. A superseded approve and a settlement that failed record nothing.
+ *
+ * A decision whose Update the Run accepted is settled to its end, as Weft runs the call once its
+ * resolve has accepted the decision: its settlement runs in a non-cancellable scope, so the Run's
+ * cancel waits for it and then ends the Run. A decision sent once the Run has taken its cancel
+ * finds no pending review, as on Weft, where the cancel leaves none. `root` is the Run's root
+ * scope, whose cancel this reads.
  */
-function createApprovalHold(reviews: Map<string, ReviewCommand>) {
+function createApprovalHold(reviews: Map<string, ReviewCommand>, root: CancellationScope) {
   const held: HeldCall[] = [];
   const decided = new Map<string, ReviewCommand>();
   const answered = async (settling: Settling): Promise<ReviewOutcome> => {
@@ -218,14 +233,7 @@ function createApprovalHold(reviews: Map<string, ReviewCommand>) {
     const prior = reviews.get(command.id);
     if (prior !== undefined) return replayReview(prior, command);
     const open = held.find((entry) => entry.wait.reviewId === command.reviewId);
-    if (open === undefined) {
-      const earlier = decided.get(command.reviewId);
-      if (earlier !== undefined) {
-        return { status: earlier.decision === command.decision ? 'closed' : 'conflict' };
-      }
-      return { status: held.length === 0 ? 'closed' : 'review-mismatch' };
-    }
-    const settling = open.settling;
+    const settling = open?.settling;
     if (settling !== undefined) {
       // The decision being settled, sent again, answers as it does.
       if (settling.command.id === command.id) {
@@ -238,11 +246,24 @@ function createApprovalHold(reviews: Map<string, ReviewCommand>) {
         message: `Review with id "${command.reviewId}" is already being resolved`,
       };
     }
-    if (
-      command.revision !== open.wait.revision ||
-      (command.decision === 'reject' && (command.reason ?? '').trim() === '')
-    ) {
+    if (open === undefined || root.consideredCancelled) {
+      const earlier = decided.get(command.reviewId);
+      if (earlier !== undefined && earlier.decision !== command.decision) {
+        return { status: 'conflict' };
+      }
+      return earlier !== undefined || held.length === 0 || root.consideredCancelled
+        ? noPendingReview(command.reviewId)
+        : { status: 'review-mismatch' };
+    }
+    if (command.decision === 'reject' && (command.reason ?? '').trim() === '') {
       return { status: 'review-mismatch' };
+    }
+    // A review's round, as Weft counts it, is its revision less one.
+    if (command.revision !== open.wait.revision) {
+      return {
+        status: 'conflict',
+        message: `Review "${command.reviewId}" is at round ${open.wait.revision - 1}, not the round ${command.revision - 1} you read; read it again before deciding`,
+      };
     }
     const mine: Settling = { command: { ...command, decidedAt: new Date().toISOString() } };
     open.settling = mine;
@@ -257,10 +278,13 @@ function createApprovalHold(reviews: Map<string, ReviewCommand>) {
       const entry = held.find((candidate) => candidate.wait.reviewId === reviewId);
       return entry === undefined ? undefined : { wait: entry.wait, approval: entry.approval };
     },
-    /** Releases the Run's held calls, and answers a decision the Run never settled as closed. */
+    /**
+     * Releases the Run's held calls, and answers a decision the Run never settled, because another
+     * settlement ended the Run first, as one on a review no longer pending.
+     */
     clear: () => {
-      for (const { settling } of held) {
-        if (settling !== undefined) settling.answer ??= { status: 'closed' };
+      for (const { settling, wait } of held) {
+        if (settling !== undefined) settling.answer ??= noPendingReview(wait.reviewId);
       }
       held.length = 0;
     },
@@ -299,56 +323,70 @@ function createApprovalHold(reviews: Map<string, ReviewCommand>) {
       }
       const unsettled = (entry: HeldCall) =>
         entry.settling !== undefined && entry.settling.answer === undefined;
-      while (held.length > 0) {
-        await condition(() => held.some(unsettled));
-        for (const entry of held.filter(unsettled)) {
-          const settling = entry.settling;
-          if (settling === undefined) continue;
-          const { decidedAt: _decidedAt, ...command } = settling.command;
-          const admitted = { status: 'admitted', decision: command.decision } as const;
-          let settlement: ApprovalSettlement;
-          try {
-            settlement = await settle(entry, settling.command);
-          } catch (error) {
-            // Nothing is recorded, as Weft records no decision when `resumeApproval` throws, and
-            // the Run ends with the failure once the decision has answered. A failed settlement
-            // answers with its failure, as Weft's error reaches its caller, and one the Run's
-            // cancel interrupted answers that the decision was not settled.
-            if (isCancellation(error)) {
-              settling.answer = { status: 'closed', message: CANCELED_SETTLEMENT };
-            } else {
-              settling.failure = settlementFailure(error);
-            }
-            throw error;
+      // Every accepted decision is settled to its end, whatever cancel lands meanwhile, including
+      // one on another held call that the Run accepted while an earlier one settled.
+      const settleAccepted = () =>
+        CancellationScope.nonCancellable(async () => {
+          for (let next = held.find(unsettled); next !== undefined; next = held.find(unsettled)) {
+            await settleOne(next);
           }
-          entry.settling = undefined;
-          // Refused before the call ran: nothing is recorded, as Weft records no decision, so the
-          // call stays held at its revision, as Weft keeps the round.
-          if (settlement.status === 'refused') {
-            settling.answer = { status: 'conflict', message: settlement.message };
-            continue;
-          }
-          if (settlement.status === 'settled') {
-            reviews.set(command.id, command);
-            settling.answer = admitted;
-            held.splice(held.indexOf(entry), 1);
-            decided.set(entry.wait.reviewId, command);
-            continue;
-          }
-          // A call asked again is the review's next revision, as Weft's re-gate is its next round,
-          // and its approve answers superseded, as Weft's does. A superseded decision is not
-          // final, as Weft keeps no resolved record of it, so it records no receipt: sent again,
-          // it names a revision the call has moved past.
-          settling.answer = { ...admitted, superseded: true };
-          entry.approval = settlement.approval;
-          entry.wait = {
-            ...entry.wait,
-            revision: entry.wait.revision + 1,
-            toolName: entry.approval.toolName,
-            arguments: entry.approval.arguments,
-            action: entry.approval.action,
-          };
+        });
+      const settleOne = async (entry: HeldCall): Promise<void> => {
+        const settling = entry.settling;
+        if (settling === undefined) return;
+        const { decidedAt: _decidedAt, ...command } = settling.command;
+        const admitted = { status: 'admitted', decision: command.decision } as const;
+        let settlement: ApprovalSettlement;
+        try {
+          settlement = await settle(entry, settling.command);
+        } catch (error) {
+          // Nothing is recorded, as Weft records no decision when `resumeApproval` throws, and the
+          // Run ends failed with the failure once the decision has answered with it, as Weft's
+          // error reaches its caller, whether or not a cancel is pending.
+          settling.failure = settlementFailure(error);
+          throw error;
         }
+        entry.settling = undefined;
+        // Refused before the call ran: nothing is recorded, as Weft records no decision, so the
+        // call stays held at its revision, as Weft keeps the round.
+        if (settlement.status === 'refused') {
+          settling.answer = { status: 'conflict', message: settlement.message };
+          return;
+        }
+        if (settlement.status === 'settled') {
+          reviews.set(command.id, command);
+          settling.answer = admitted;
+          held.splice(held.indexOf(entry), 1);
+          decided.set(entry.wait.reviewId, command);
+          return;
+        }
+        // A call asked again is the review's next revision, as Weft's re-gate is its next round,
+        // and its approve answers superseded, as Weft's does. A superseded decision is not final,
+        // as Weft keeps no resolved record of it, so it records no receipt: sent again, it names
+        // a round the call has moved past.
+        settling.answer = { ...admitted, superseded: true };
+        entry.approval = settlement.approval;
+        entry.wait = {
+          ...entry.wait,
+          revision: entry.wait.revision + 1,
+          toolName: entry.approval.toolName,
+          arguments: entry.approval.arguments,
+          action: entry.approval.action,
+        };
+      };
+      while (held.length > 0) {
+        try {
+          await condition(() => held.some(unsettled));
+        } catch (error) {
+          if (!isCancellation(error)) throw error;
+          // A decision accepted before the cancel landed, even in the same Workflow Task, is
+          // settled as it would have been without it.
+          await settleAccepted();
+          throw error;
+        }
+        await settleAccepted();
+        // A cancel that landed while a decision settled ends the Run once that decision has.
+        if (root.consideredCancelled) await root.cancelRequested;
       }
     },
   };
@@ -645,7 +683,7 @@ async function runSession(
       : retries
         ? bureauRetryingAgentStep
         : bureauAgentStep;
-  const approvals = createApprovalHold(reviews);
+  const approvals = createApprovalHold(reviews, CancellationScope.current());
 
   const admit = (command: InputCommand): InputUpdateOutcome => {
     const prior = admissions.get(command.id);

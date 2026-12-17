@@ -142,6 +142,46 @@ it('fails closed when a retried settlement finds the binding the call consumed p
   expect(call.ran()).toBe(1);
 });
 
+it('fails closed when an earlier attempt claimed the call, though it stopped before the call ran', async () => {
+  let ran = 0;
+  let stops = true;
+  let authorityCurrent = true;
+  const toolbox = {
+    tools: () => [],
+    resumeApproval: async () => {
+      if (stops) throw new Error('The Worker stopped before the call ran.');
+      ran += 1;
+      return { callId: 'call-1', toolCallId: 'call-1', toolName: 'transfer', outcome: 'success' };
+    },
+  } as unknown as AnyToolbox;
+  const savedResults = createToolResultCache({ store: memoryStore() });
+  const settleWith = (attempt: number) =>
+    settleToolApproval(approveRequest, {
+      toolbox,
+      tools: toolbox,
+      // The call never ran, so its binding is still issued.
+      approvalStateStore: { state: async () => 'issued' } as unknown as ApprovalStateStore,
+      savedResults,
+      tenant: 'tenant',
+      requestContext: {} as never,
+      authorityCurrent: async () => authorityCurrent,
+      scan: async (result) => result,
+      activity: { id: 'settlement-1', attempt },
+      signal: new AbortController().signal,
+    }).catch((error: unknown) => ({
+      failed: (error as { type?: string }).type ?? (error as Error).message,
+    }));
+  expect(await settleWith(1)).toEqual({ failed: 'The Worker stopped before the call ran.' });
+  stops = false;
+  // A later attempt finds the claim: it cannot tell that the call did not run, so it fails closed,
+  // and never answers `Cannot approve` for a call another attempt may have run.
+  authorityCurrent = false;
+  expect(await settleWith(2)).toEqual(mayHaveRun);
+  authorityCurrent = true;
+  expect(await settleWith(3)).toEqual(mayHaveRun);
+  expect(ran).toBe(0);
+});
+
 it('reads every attempt after the first as one that may have run without a saved-result store', async () => {
   const call = heldCall(undefined);
   call.purge();

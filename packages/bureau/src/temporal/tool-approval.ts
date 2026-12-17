@@ -11,11 +11,10 @@
  * approval runs the call through `resumeApproval`, and a deny or reject revokes the approval and
  * writes an error result carrying the reason. Either outcome replaces the call's waiting row. The
  * approval's binding, in the Worker's cross-process approval state store, is consumed exactly once,
- * and a settlement records that it started before the call runs, so a later attempt never runs
- * the call again: one that finds the binding consumed, or that follows an attempt which reached
- * the call and finds the binding anything but issued, even purged, takes the call to have run. A
- * repeat-safe tool's saved result answers it instead, and any other tool fails with
- * {@link APPROVAL_FAILURES.notRepeatable}.
+ * and a settlement claims the call, compared and set, before it runs it, so no other attempt runs
+ * the call again: one that finds the claim, or loses it, takes the call to have run, whatever the
+ * binding reads as. A repeat-safe tool's saved result answers it instead, and any other tool fails
+ * with {@link APPROVAL_FAILURES.notRepeatable}.
  *
  * The ask record's and the settlement record's keys and encodings are persisted in a host's store,
  * so they are versioned and change only with a new version.
@@ -300,6 +299,7 @@ export interface SettlementDependencies {
    */
   readonly activity: { readonly id: string; readonly attempt: number };
   readonly now?: () => number;
+  /** The attempt's abort signal, read only before the attempt claims the call. */
   readonly signal: AbortSignal;
 }
 
@@ -391,9 +391,17 @@ async function savedApprovedResult(
 /**
  * Runs an approved call once, with the arguments the decision names, as Weft does: through
  * `resumeApproval` while its binding is issued, and from the saved result once an earlier attempt
- * may have run it. A binding no longer issued that no attempt reached, a request authority no
- * longer current, and a call the toolbox refused before it ran each leave the approval open, as
- * Weft leaves the review pending.
+ * may have run it. A request authority no longer current, a binding no longer issued, and a call
+ * the toolbox refused before it ran each leave the approval open, as Weft leaves the review
+ * pending.
+ *
+ * The settlement record's compare-and-set is the fence between attempts: an attempt that finds a
+ * claim, or loses it, takes the call to have run, whatever its binding reads as, and never reaches
+ * the binding, so two attempts alive at once never both run the call, and none answers `Cannot
+ * approve` for a call another attempt may have run. Once this attempt holds the claim it reads no
+ * abort signal, as Weft's resolve passes `resumeApproval` none: a Run's cancel never reaches it,
+ * and a timeout reaches it only through a later heartbeat's answer, so the signal is checked only
+ * before the claim, where it ends an attempt that has run nothing.
  */
 async function runApproved(
   request: ApprovalSettlementRequest,
@@ -406,31 +414,30 @@ async function runApproved(
   const executed = edited ? decision.arguments : approval.arguments;
   const mayHaveRun = () => savedApprovedResult(approval, executed, dependencies);
   const record = settlementRecord(request, dependencies);
-  let begun = await record.begun();
-  const state = await approvalStateStore.state(approval.approvalBinding);
-  // An earlier attempt reached the call. A call that ran leaves its binding consumed, which a
-  // store may since have purged, so only a binding still issued shows it did not run.
-  if (begun && state !== 'issued') return mayHaveRun();
-  if (state === 'consumed') return mayHaveRun();
+  // An earlier attempt claimed the call, and may have run it.
+  if (await record.begun()) return mayHaveRun();
   if (!(await dependencies.authorityCurrent())) {
     return refused('Cannot approve: the request authority is no longer current.');
   }
+  signal.throwIfAborted();
+  // Another attempt claimed the call first, and may have run it.
+  if (!(await record.claim())) return mayHaveRun();
+  const state = await approvalStateStore.state(approval.approvalBinding);
+  // A binding consumed with no earlier claim of this settlement was consumed by a call that ran.
+  if (state === 'consumed') return mayHaveRun();
   if (state !== 'issued') {
     return refused(`Cannot approve: the approval binding is ${state ?? 'not issued'}.`);
   }
-  if (!begun) begun = !(await record.claim());
   let result: ToolExecutionResult;
   try {
     result = await toolbox.resumeApproval(approval, {
       requestContext,
-      signal,
       ...(edited ? { arguments: executed } : {}),
     });
   } catch (error) {
     if (!(error instanceof ApprovalBindingError)) throw error;
-    // Another attempt of this settlement consumed it first, so it ran the call; and one that
-    // reached the call before this one may have, whatever the binding reads as now.
-    if (error.code === 'already-consumed' || begun) return mayHaveRun();
+    // The binding was consumed after this attempt read it, so a call ran with it.
+    if (error.code === 'already-consumed') return mayHaveRun();
     return refused(`Cannot approve: ${error.message}`);
   }
   if (isAsk(result)) {

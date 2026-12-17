@@ -733,11 +733,11 @@ export function createTemporalSessionActivities({
         !transportIssued(requestContext.authority) ||
         (requestAuthorityValidator !== undefined &&
           (await requestAuthorityValidator(requestContext))),
+      // The approved call has run, so its scan reads no abort signal, as Weft's passes none.
       scan: async (executed) => {
         if (!hasDefinitionResolver(agent)) return executed;
         const resolved = await agent[OPERATIVE_RESOLVE_RUN_OPTIONS]('', {
           agentName: request.agentName,
-          signal,
           ...(guardrails === undefined ? {} : { inheritedGuardrails: guardrails }),
           sessionTaint: {
             ...(request.taint === undefined ? {} : { initial: request.taint }),
@@ -768,7 +768,8 @@ export function createTemporalSessionActivities({
       },
       signal,
     });
-    signal.throwIfAborted();
+    // Its outcome stands whatever the attempt's signal reads now: once the call is claimed, the
+    // settlement runs to its end, as Weft's resolve does.
     return settled.status === 'settled' && raised !== undefined
       ? { ...settled, taint: raised }
       : settled;

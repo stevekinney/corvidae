@@ -1,3 +1,4 @@
+import type { Principal } from '@lostgradient/backchannel';
 import type {
   PersistedSessionTaint,
   RunResult,
@@ -64,9 +65,17 @@ export const sessionReviewUpdate = 'bureau/session/review';
 export const sessionApprovalUpdate = 'bureau/session/approval';
 /**
  * A call a Run holds for approval, by its review ID, with the signed approval a review policy is
- * asked about (COR-3182). Its token is read only here, never through the state query `wait` reads.
+ * asked about (COR-3182): the one the Run holds now, which after a re-gate is not the one its
+ * committed step result holds. The state query's `result` also carries each waiting row's signed
+ * pending approval, token included, as the step committed it; `wait` reads only its `approvals`,
+ * which carry no token.
  */
 export const sessionHeldApprovalQuery = 'bureau/session/approval/held';
+/**
+ * Marks the failure a tool approval's settlement ended with, which its decision's Update fails with
+ * (COR-3182), so the driver tells it from an Update that failed because an operator ended the Run.
+ */
+export const APPROVAL_SETTLEMENT_FAILED = 'bureau/session/approval/settlement-failed';
 export const sessionReviewReceiptQuery = 'bureau/session/review/receipt';
 export const sessionStateQuery = 'bureau/session/state';
 export const sessionMemoKey = 'bureauAgentSession';
@@ -168,6 +177,13 @@ export interface ReviewCommand {
   readonly arguments?: JSONValue;
   /** Who decided a tool approval, which the driver sets from the caller it checked. */
   readonly principal?: string;
+  /**
+   * The reviewer a tool approval's decision is made by, as Weft's `ResolveReviewInput.reviewer`
+   * (COR-3182): verified by the host's trusted ingress, never read from a request payload. A
+   * review policy that matches the held call requires one and asks its `mayDecide` about it. The
+   * driver never sends it to the Run, so no Run history holds it.
+   */
+  readonly reviewer?: Principal;
 }
 
 export type ReviewOutcome =
@@ -184,9 +200,11 @@ export type ReviewOutcome =
   | {
       readonly status: 'conflict' | 'review-mismatch' | 'closed';
       /**
-       * Why a tool approval's decision was refused without being recorded (COR-3182), as Weft's
-       * CONFLICT says it: `Cannot approve: ...` for an approve refused before the call ran, or
-       * that the review is already being resolved. Absent for a decision ID's own conflict.
+       * Why a tool approval's decision was refused without being recorded (COR-3182), as Weft says
+       * it: its CONFLICT `Cannot approve: ...` for an approve refused before the call ran, that the
+       * review is already being resolved, or that its round changed, and, with `closed`, its
+       * `NOT_FOUND` `No pending review with id "<review ID>"` for a review no longer pending. Absent
+       * for a decision ID's own conflict and for a review that is not a tool approval.
        */
       readonly message?: string;
     };
@@ -415,8 +433,9 @@ export interface SessionActivities {
   bureauApprovalAgentStep(request: StepRequest): Promise<StepOutcome>;
   /**
    * Settles a decided tool approval (COR-3182): runs the approved call through `resumeApproval`,
-   * or revokes a refused one, and writes the outcome over the call's waiting row. The approval's
-   * binding is the fence: it is consumed once, so a later attempt never runs the call again.
+   * or revokes a refused one, and writes the outcome over the call's waiting row. Its claim of the
+   * call, compared and set in the saved-result store, is the fence between attempts: an attempt
+   * that finds or loses it never runs the call, and fails closed as one that may have run it.
    */
   bureauSettleToolApproval(request: ApprovalSettlementRequest): Promise<ApprovalSettlement>;
   bureauValidateGoalAttempt(request: GoalValidationRequest): Promise<GoalAttemptVerdict>;

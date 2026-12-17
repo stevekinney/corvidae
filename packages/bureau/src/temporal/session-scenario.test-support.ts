@@ -53,6 +53,12 @@ const principal = 'operator';
 const effects: string[] = [];
 const cleanup = Promise.withResolvers<void>();
 const workStarted = Promise.withResolvers<void>();
+/**
+ * Releases the tool the `cancel` Run's second step runs, once the Run has taken its cancel. The
+ * tool waits on this rather than on its abort signal, so how the Run ends never depends on the
+ * cancel reaching the Activity, through a heartbeat, before the heartbeat times out.
+ */
+const cancelRelease = Promise.withResolvers<void>();
 
 function handle(reference: AgentExecutionReference) {
   const [workflowId, runId] = reference.run.id.split('@');
@@ -178,7 +184,7 @@ try {
         };
       },
       assets: workerAssets,
-      resolveAgent(request, signal) {
+      resolveAgent(request) {
         if (request.agentName === 'artifact' && request.revision === 'artifact-r1') {
           return {
             generate: async ({ step }) =>
@@ -209,9 +215,7 @@ try {
             if (value === 'cancel') {
               workStarted.resolve();
               try {
-                await new Promise<never>((_resolve, reject) => {
-                  signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-                });
+                await cancelRelease.promise;
               } finally {
                 cleanup.resolve();
               }
@@ -409,6 +413,26 @@ try {
         receipt: { receipt: 'cancel-requested' },
       });
       const canceled = handle(cancel.reference);
+      // Once the Run has taken the cancel, a Workflow Task completed after its request, the
+      // step's tool is released, so the Run ends canceled whether or not the cancel reached the
+      // step's Activity first.
+      await waitUntil(
+        async () => {
+          const history = await canceled.fetchHistory();
+          const events = history.events ?? [];
+          const requested = events.findIndex(
+            (event) => event.workflowExecutionCancelRequestedEventAttributes != null,
+          );
+          return (
+            requested !== -1 &&
+            events
+              .slice(requested)
+              .some((event) => event.workflowTaskCompletedEventAttributes != null)
+          );
+        },
+        { message: 'the canceled Run to take its cancel' },
+      );
+      cancelRelease.resolve();
       await assert.rejects(
         canceled.result(),
         (error: unknown) =>
@@ -422,13 +446,23 @@ try {
       const canceledReading = await resumed.execution.result(cancel.reference, principal);
       assert.equal(canceledReading.status, 'ended');
       assert.equal(canceledReading.workflowStatus, 'cancelled');
-      assert.equal(canceledReading.result.steps.length, 1);
-      assert.equal(canceledReading.result.steps[0]?.final, false);
-      const committedTool = canceledReading.result.conversation
+      // The step the cancel interrupted commits only when its Activity finished before the
+      // cancel reached it; either way the step before it is committed as it was.
+      const canceledSteps = canceledReading.result.steps;
+      assert(
+        canceledSteps.length === 1 || canceledSteps.length === 2,
+        String(canceledSteps.length),
+      );
+      assert(canceledSteps.every((committed) => !committed.final));
+      const committedTools = canceledReading.result.conversation
         .getMessages()
-        .find((message) => message.role === 'tool-result');
-      assert.equal(committedTool?.toolResult?.content, 'stored:checkpoint-before-cancel');
-      assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel']);
+        .filter((message) => message.role === 'tool-result')
+        .map((message) => message.toolResult?.content);
+      assert.deepEqual(
+        committedTools,
+        ['stored:checkpoint-before-cancel', 'stored:cancel'].slice(0, canceledSteps.length),
+      );
+      assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel', 'cancel']);
       const schedule = driver.schedule;
       assert(schedule && driver.scheduleOccurrence);
       const scheduleRequest = {
@@ -548,7 +582,7 @@ try {
   assert('workflowId' in released && typeof released.workflowId === 'string');
   assert('history' in released);
   await Worker.runReplayHistory({ workflowsPath }, released.history, released.workflowId);
-  assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel', 'scheduled', 'goal']);
+  assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel', 'cancel', 'scheduled', 'goal']);
   process.stdout.write('Bureau Temporal session verified.\n');
 } finally {
   await workerAssets.shutdown();

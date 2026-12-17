@@ -64,6 +64,7 @@ import {
   sessionIdOf,
   sessionReviewUpdate,
   sessionReviewReceiptQuery,
+  APPROVAL_SETTLEMENT_FAILED,
   isApprovalReviewId,
   type HeldApprovalQuery,
   sessionApprovalUpdate,
@@ -105,9 +106,10 @@ export interface TemporalBureauExecutionOptions {
   /**
    * The review policy a decision on a held tool call answers to (COR-3182), as a Weft-backed
    * Bureau's `reviewPolicy` is: it is asked about the held call's review as the Run holds it, with
-   * the call's signed approval and the agent name, and when it matches, a decision that names
-   * `arguments` is refused, as Weft refuses an edit under a matching policy. Give it the Bureau's
-   * own `reviewPolicy`. Left out, an approve may edit the call's arguments, as on Weft.
+   * the call's signed approval and the agent name, and when it matches, a decision must name a
+   * `reviewer` its `mayDecide` lets decide and no `arguments`, as Weft requires of a decision under
+   * a matching policy. Give it the Bureau's own `reviewPolicy`. Left out, an approve may edit the
+   * call's arguments, as on Weft.
    */
   readonly reviewPolicy?: ReviewPolicy;
 }
@@ -229,8 +231,9 @@ function reviewCommandOf(request: ReviewCommand): ReviewCommand {
   if (command.decision === 'reject' && (command.reason ?? '').trim() === '') {
     toBadRequest('reject requires a reason');
   }
-  // The decider's principal is the caller the driver checked, never one the request names.
-  const { principal: _named, ...decision } = command;
+  // The decider's principal is the caller the driver checked, never one the request names, and the
+  // reviewer is the driver's to check, never the Run's to keep in its history.
+  const { principal: _named, reviewer: _reviewer, ...decision } = command;
   if (!Object.hasOwn(command, 'arguments') || command.arguments === undefined) {
     const { arguments: _none, ...named } = decision;
     return named;
@@ -285,16 +288,19 @@ function heldCallReview(
 }
 
 /**
- * Refuses a decision that edits a held call's arguments under a review policy that matches the
- * call's review, as Weft's `policyForDecision` refuses it, before anything is sent to the Run. The
- * review is read from the Run, never from the caller, and the policy is asked whenever the Run
- * holds the call, as Weft asks it of every decision on a pending review.
+ * Refuses a decision a review policy that matches the held call's review refuses, as Weft's
+ * `policyForDecision` and `assertPolicyAllows` refuse it, before anything is sent to the Run: one
+ * that names no reviewer or edits the call's arguments with Weft's `BAD_REQUEST`, and one whose
+ * reviewer the policy's `mayDecide` refuses with Weft's `NOT_FOUND`. The review is read from the
+ * Run, never from the caller, and the policy is asked whenever the Run holds the call, as Weft asks
+ * it of every decision on a pending review.
  */
-async function refuseEditUnderPolicy(
+async function refuseUnderPolicy(
   policy: ReviewPolicy | undefined,
   reference: AgentExecutionReference,
   handle: WorkflowHandle,
   command: ReviewCommand,
+  reviewer: ReviewCommand['reviewer'],
 ): Promise<void> {
   if (policy === undefined) return;
   const held = await handle.query<HeldApprovalQuery | undefined, [string]>(
@@ -302,11 +308,31 @@ async function refuseEditUnderPolicy(
     command.reviewId,
   );
   if (held === undefined) return;
-  if (policy.matches(heldCallReview(reference, held)) && Object.hasOwn(command, 'arguments')) {
+  const review = heldCallReview(reference, held);
+  if (!policy.matches(review)) return;
+  if (reviewer === undefined || Object.hasOwn(command, 'arguments')) {
     toBadRequest(
       'Review decision requires reviewer authority, the displayed round, and unchanged arguments',
     );
   }
+  if (!(await policy.mayDecide(review, reviewer))) {
+    throw new BureauError(`No pending review with id "${review.id}"`, 'NOT_FOUND');
+  }
+}
+
+/** What a decision on a tool approval the Run no longer holds answers, as Weft's `NOT_FOUND`. */
+function closedApproval(reviewId: string): ReviewOutcome {
+  return { status: 'closed', message: `No pending review with id "${reviewId}"` };
+}
+
+/** Whether a decision's Update failed with its settlement's own failure (COR-3182). */
+function settlementFailureOf(cause: unknown): ApplicationFailure | undefined {
+  if (!(cause instanceof WorkflowUpdateFailedError)) return undefined;
+  const failure = cause.cause;
+  return failure instanceof ApplicationFailure &&
+    failure.details?.[0] === APPROVAL_SETTLEMENT_FAILED
+    ? failure
+    : undefined;
 }
 
 function runResult(
@@ -977,6 +1003,8 @@ export function createTemporalBureauExecution({
       },
       async review(reference, principal, request) {
         const command = reviewCommandOf(request);
+        // Read once, before anything is awaited: the reviewer a trusted ingress verified.
+        const { reviewer } = request;
         const execution = await owned(reference, principal);
         if (execution === undefined) return missing;
         const { handle, description } = execution;
@@ -988,11 +1016,15 @@ export function createTemporalBureauExecution({
         }
         const observe = () =>
           handle.query<ReviewReceiptQuery, [string]>(sessionReviewReceiptQuery, command.id);
+        // A tool approval on a Run that no longer holds it answers as Weft's review that is not
+        // pending does; any other review answers `closed` as it always has.
+        const closed = (): ReviewOutcome =>
+          approval ? closedApproval(command.reviewId) : { status: 'closed' };
         let settles = false;
         try {
           const prior = await observe();
           if (prior !== undefined) return replayReview(prior, command);
-          if (description.status.name !== 'RUNNING') return { status: 'closed' };
+          if (description.status.name !== 'RUNNING') return closed();
           // A Run from before tool approvals holds none, and answers an approval's review ID as
           // it answers any other review it does not hold.
           const current = approval
@@ -1000,7 +1032,7 @@ export function createTemporalBureauExecution({
             : undefined;
           const held = current?.approvals;
           if (held !== undefined) {
-            await refuseEditUnderPolicy(reviewPolicy, reference, handle, command);
+            await refuseUnderPolicy(reviewPolicy, reference, handle, command, reviewer);
           }
           settles = held !== undefined;
           const update = held === undefined ? sessionReviewUpdate : sessionApprovalUpdate;
@@ -1015,20 +1047,17 @@ export function createTemporalBureauExecution({
         } catch (cause) {
           if (cause instanceof BureauError) throw cause;
           // A tool approval's settlement failed: its failure reaches the approver, as the error
-          // Weft's `resumeApproval` threw reaches the caller of `bureau.reviews.resolve`.
-          if (
-            settles &&
-            cause instanceof WorkflowUpdateFailedError &&
-            cause.cause instanceof ApplicationFailure
-          ) {
-            throw cause.cause;
-          }
+          // Weft's `resumeApproval` threw reaches the caller of `bureau.reviews.resolve`. Any
+          // other failure of the Update, such as an operator ending the Run while it settled,
+          // answers as below.
+          const failed = settles ? settlementFailureOf(cause) : undefined;
+          if (failed !== undefined) throw failed;
           try {
             const prior = await observe();
             if (prior !== undefined) return replayReview(prior, command);
             const current = await describe(handle);
             if (current === undefined) return missing;
-            if (current.status.name !== 'RUNNING') return { status: 'closed' };
+            if (current.status.name !== 'RUNNING') return closed();
           } catch {
             return { status: 'unknown', cause };
           }

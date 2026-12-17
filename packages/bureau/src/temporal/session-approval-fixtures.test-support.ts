@@ -35,13 +35,15 @@ export const approvalDefinition = { revision: 'approval-r1', maximumSteps: 3 } a
  * The agents: each asks approval for its first step's calls, then answers with what it saw.
  * `approval-scan` asks only in its second step, for a call whose result a detector flags.
  * `reviewed:approval` asks as `approval` does, under the name Bureau's reviewed-tools policy gives
- * the agent of its `approval` selection, so that policy matches its calls.
+ * the agent of its `approval` selection, so that policy matches its calls. `approval-pair` asks
+ * for two `transfer` calls in one step, of `<id>:first` and `<id>:second`.
  */
 export const APPROVAL_AGENTS = [
   'approval',
   'approval-safe',
   'approval-taint',
   'approval-scan',
+  'approval-pair',
   'reviewed:approval',
 ] as const;
 
@@ -54,8 +56,11 @@ const asking = approvalOnlyPolicy(() => ({
   reason: 'This call needs the owner’s approval.',
 }));
 
-/** The `transfer` tool, which journals each effect: not repeat-safe, and it asks for approval. */
-function transferTool(journalPath: string) {
+/**
+ * The `transfer` tool, which journals each effect: not repeat-safe, and it asks for approval. It
+ * journals `executing:transfer:<id>` as it starts and waits on `holdEffect` before its effect.
+ */
+function transferTool(journalPath: string, holdEffect?: (id: string) => Promise<void>) {
   return createTool({
     name: 'transfer',
     version: '1.0.0',
@@ -63,11 +68,16 @@ function transferTool(journalPath: string) {
     input: z.object({ id: z.string() }),
     policy: asking,
     execute: async ({ id }: { id: string }) => {
+      record(journalPath, `executing:transfer:${id}`);
+      await holdEffect?.(id);
       record(journalPath, `effect:transfer:${id}`);
       return `transfer:${id}`;
     },
   });
 }
+
+/** The reviewer Bureau's reviewed-tools policy lets decide a call it protects; no other may. */
+export const POLICY_REVIEWER = 'transfer-reviewer';
 
 /**
  * Bureau's reviewed-tools review policy for `transfer`, built as a host builds it: over a toolbox
@@ -105,7 +115,8 @@ export function reviewedTransferPolicy(
           requestScopes: ['transfer:write'],
           readScopes: ['transfer:read'],
           mayRead: () => true,
-          mayDecide: () => true,
+          mayDecide: (_review, reviewer) =>
+            'subject' in reviewer && reviewer.subject === POLICY_REVIEWER,
         },
         mcpExposable: false,
       },
@@ -243,6 +254,8 @@ export function approvalStore(path: string, journalPath: string): ApprovalStateS
       record(journalPath, `issued:${binding.runId}`);
     },
     async reserve(binding, context, now) {
+      // Each attempt that reaches the binding to run its call, by the Run it was issued for.
+      record(journalPath, `reserve:${binding.runId}`);
       validateApprovalBinding(binding, context, now);
       purgeExpired();
       const entry = entryOf(binding);
@@ -323,6 +336,8 @@ export interface ApprovalActivityOptions {
    * `holding:<id>`, until the promise this returns settles or the settlement is canceled.
    */
   readonly holdSettlement?: (id: string) => Promise<void>;
+  /** Holds an approved `transfer` of `id` once it has started, until the promise settles. */
+  readonly holdEffect?: (id: string) => Promise<void>;
 }
 
 /**
@@ -365,7 +380,7 @@ export function approvalActivities(options: ApprovalActivityOptions): SessionAct
       };
     const toolbox = createToolbox(
       [
-        transferTool(journalPath),
+        transferTool(journalPath, options.holdEffect),
         createTool({
           name: 'charge',
           version: '1.0.0',
@@ -436,6 +451,15 @@ export function approvalActivities(options: ApprovalActivityOptions): SessionAct
           const seen = rows.filter((row) => row.role === 'tool-result').at(-1)?.toolResult;
           record(journalPath, `seen:${id}:${JSON.stringify(seen ?? null)}`);
           return { content: `Resumed on step ${step}.`, toolCalls: [] };
+        }
+        if (request.agentName === 'approval-pair') {
+          return {
+            content: '',
+            toolCalls: ['first', 'second'].map((which) => ({
+              name: 'transfer',
+              arguments: { id: `${id}:${which}` },
+            })),
+          };
         }
         const tool = request.agentName === 'approval-safe' ? 'charge' : 'transfer';
         return {
