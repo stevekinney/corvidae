@@ -138,3 +138,46 @@ test('A7 at 900px: a long message keeps the bar one row and Undo where it was', 
   expect(await undo.boundingBox()).toEqual(before.undo);
   expect((await bar.boundingBox())!.height).toBe(before.bar);
 });
+
+test('B1: Cinder’s own values and swatches are in the page before any script runs', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    baseURL: test.info().project.use.baseURL,
+    viewport: DESKTOP,
+  });
+  const page = await context.newPage();
+  await page.goto('/theme-builder?filter=color');
+  const values = page.getByTestId('row-value');
+  await expect(values.first()).toBeAttached();
+  expect(await values.allTextContents()).not.toContain('…');
+  const solid = page.locator('[data-token-path="accent.solid"] .row__swatch');
+  await expect(solid).not.toHaveAttribute('data-empty', 'true');
+  await context.close();
+});
+
+test('B1: a token you changed ends on your value once your theme loads', async ({ page }) => {
+  await openBuilder(page, DESKTOP);
+  await applyAccent(page, 'oklch(0.45 0.2 20)');
+  await expect(page.getByTestId('save-state')).toHaveText('Saved locally');
+  await page.reload();
+  await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+  await expect(
+    page.locator('[data-token-path="accent.solid"]').getByTestId('row-value'),
+  ).toHaveText('oklch(45% 0.2 20)');
+});
+
+test('B2: a derived color shows the color it resolves to, and follows its source', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  await expect(page.locator('.row__swatch[data-empty="true"]')).toHaveCount(0);
+  const hover = page.locator('[data-token-path="accent.solid.hover"] .row__swatch');
+  const swatch = () =>
+    hover.evaluate((node) => getComputedStyle(node).getPropertyValue('--swatch'));
+  const before = await swatch();
+  expect(before).not.toBe('');
+  await applyAccent(page, 'oklch(0.45 0.2 20)');
+  await expect.poll(swatch).not.toBe(before);
+});

@@ -58,6 +58,7 @@ import { emptyLibrary } from './theme-library.ts';
 import { overriddenPaths } from './theme-override-tree.ts';
 import type { ThemePreviewContext } from './theme-preview-message.ts';
 import { saveIndicator } from './theme-save-status.ts';
+import { shippedSeed } from './theme-shipped-seed.ts';
 import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 export type Rejection = { message: string; path: string | null };
@@ -121,6 +122,8 @@ export class ThemeBuilderCore {
     this.workbench = deps.workbench;
     this.evaluator = deps.evaluator;
     this.persistence = deps.persistence;
+    // Cinder's values are built into the page; the evaluator's own answer replaces them.
+    this.shippedValues = shippedSeed(deps.workbench.context);
   }
 
   /** The evaluator this builder renders and checks with, for work that measures a candidate. */

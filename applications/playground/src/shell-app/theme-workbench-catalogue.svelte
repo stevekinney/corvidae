@@ -20,6 +20,7 @@
 
   import {
     CATALOGUE_GROUPS,
+    catalogueRows,
     describeColorValue,
     filterRows,
     filterRowsBy,
@@ -31,6 +32,8 @@
     type CatalogueRow,
   } from './theme-builder-catalogue.ts';
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import { resolveDerivedColors } from './theme-derived-swatches.ts';
+  import { shippedSeed } from './theme-shipped-seed.ts';
   import type { WorkbenchLayout } from './theme-workbench-layout.ts';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
@@ -66,12 +69,40 @@
       workbench.filters.recipe,
   );
 
+  /*
+   * Until the evaluator answers, a row shows Cinder's own value, built into the page, so the
+   * list has values and swatches from the first paint (UX audit B1). A token you changed shows
+   * Cinder's value for that moment, then yours.
+   */
+  const seed = $derived(shippedSeed(workbench.context));
+
   function draftOf(row: CatalogueRow): string | undefined {
-    return controller?.draftValues.get(row.cssProperty);
+    return controller?.draftValues.get(row.cssProperty) ?? seed.get(row.cssProperty);
   }
 
   function shippedOf(row: CatalogueRow): string | undefined {
-    return controller?.shippedValues.get(row.cssProperty);
+    return controller?.shippedValues.get(row.cssProperty) ?? seed.get(row.cssProperty);
+  }
+
+  /*
+   * A derived color’s swatch: what it resolves to in the theme, read in the browser once the
+   * page starts (UX audit B2). The row’s text still names the tokens it comes from.
+   */
+  const COLOR_PROPERTIES = catalogueRows
+    .filter((row) => row.type === 'color')
+    .map((row) => row.cssProperty);
+  let resolver = $state<HTMLElement>();
+  let derivedColors = $state.raw<ReadonlyMap<string, string>>(new Map());
+  $effect(() => {
+    const host = resolver;
+    if (host === undefined) return;
+    const draft = controller?.draftValues;
+    const values = draft !== undefined && draft.size > 0 ? draft : seed;
+    derivedColors = resolveDerivedColors(host, values, COLOR_PROPERTIES);
+  });
+
+  function swatchOf(row: CatalogueRow, value: string | undefined): string | undefined {
+    return isLiteralColor(value) ? value : derivedColors.get(row.cssProperty);
   }
 
   function isLiteralColor(value: string | undefined): value is string {
@@ -405,19 +436,20 @@
                   </span>
                   <span class="row__value" id={`token-value-${row.path.replaceAll('.', '-')}`}>
                     {#if row.type === 'color'}
+                      {@const swatch = swatchOf(row, value)}
                       <!--
-                        Only a literal color is drawn: a value that reads another property would
-                        resolve against this page's own tokens, not the theme's.
+                        A value that reads another property is drawn as the theme resolves it,
+                        never against this page's own tokens.
                       -->
                       <span
                         class="row__swatch"
-                        style:--swatch={isLiteralColor(value) ? value : undefined}
-                        data-empty={isLiteralColor(value) ? undefined : 'true'}
+                        style:--swatch={swatch}
+                        data-empty={swatch === undefined ? 'true' : undefined}
                         aria-hidden="true"
                       ></span>
                     {/if}
-                    <!-- A derived color names the tokens it comes from, which also says why its
-                         swatch is empty; the editor shows the full expression. -->
+                    <!-- A derived color names the tokens it comes from; the editor shows the
+                         full expression. -->
                     <span class="row__text" data-testid="row-value"
                       >{value === undefined
                         ? '…'
@@ -437,9 +469,14 @@
       {/each}
     </div>
   {/if}
+  <!-- Holds the theme's values while derived swatches are read; never shown. -->
+  <div class="resolver" bind:this={resolver} aria-hidden="true"></div>
 </section>
 
 <style>
+  .resolver {
+    display: none;
+  }
   .tokens {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
