@@ -20,7 +20,7 @@
     sandbox: { provider: 'codex', name: 'workspace-write', workingDir: '/workspace' },
     operation: {
       kind: 'command' as const,
-      command: 'Runs with, 3 fields',
+      command: 'issue-refund --order 4471 --amount 42.00',
       filesTouched: [],
       argsPreview: {},
     },
