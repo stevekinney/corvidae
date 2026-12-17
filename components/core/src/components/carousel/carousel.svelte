@@ -165,7 +165,10 @@
     // wider than the row, with dead space beside it) while the container unit is the row itself.
     const rowWidth = slidesPerView > 1 ? '100cqi' : '100%';
     const share = `calc((${rowWidth} - (${slidesPerView} - 1) * var(--cinder-carousel-gap, var(--cinder-space-3))) / ${slidesPerView})`;
-    return slidesPerView > 1 ? `max(${share}, min(${rowWidth}, 16rem))` : share;
+    // The floor also leaves the next slide's edge in view: on a 276px row a bare 16rem slide left
+    // 20px of dead space and no hint of more, so the floor is the smaller of 16rem and the row less
+    // a 3rem peek.
+    return slidesPerView > 1 ? `max(${share}, min(calc(${rowWidth} - 3rem), 16rem))` : share;
   });
 
   $effect(() => {

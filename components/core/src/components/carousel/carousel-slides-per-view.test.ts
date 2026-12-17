@@ -44,7 +44,8 @@ describe('slidesPerView', () => {
       ?.style.getPropertyValue('--cinder-carousel-slide-size');
 
     expect(size).toContain('max(calc(');
-    expect(size).toContain('min(100cqi, 16rem)');
+    // The floor leaves a 3rem peek of the next slide on a narrow row (Loupe round 4).
+    expect(size).toContain('min(calc(100cqi - 3rem), 16rem)');
     expect(size).not.toContain('100%');
   });
 
