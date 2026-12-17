@@ -6,7 +6,8 @@
   "tags": ["markdown", "editor", "domain-suite"],
   "useWhen": [
     "Composing or editing Markdown documents and wanting the bundled toolbar, link-aware selection, and source or WYSIWYG mode toggle.",
-    "Building writing surfaces that need an editor handle for programmatic mark or block manipulation as part of the heavyweight suite."
+    "Building writing surfaces that need an editor handle for programmatic mark or block manipulation as part of the heavyweight suite.",
+    "Building a composer with @ or / completion that inserts reference chips, driven from the editor's caret context and viewport rectangle."
   ],
   "avoidWhen": [
     {
