@@ -278,6 +278,37 @@ describe('an attachment with an upload hook', () => {
     expect(calls[0]!.signal.aborted).toBe(true);
   });
 
+  test('takes a pasted file as an attachment, uploads it and sends it, leaving the text alone', async () => {
+    const { upload, calls } = heldUpload();
+    const submissions: Array<{ message: MessageInput; attachments: ChatAttachment[] }> = [];
+    const { target, instance } = mountInput({
+      uploadAttachment: upload,
+      value: 'See the photo',
+      onsubmit: (message: MessageInput, attachments: ChatAttachment[]) =>
+        submissions.push({ message, attachments }),
+    });
+    const editor = await composerEditor(target);
+    const paste = await pasteInto(editor, { files: [png('pasted.png')] });
+    await tick();
+
+    // The composer took the paste: the editor inserts nothing for it.
+    expect(paste.defaultPrevented).toBe(true);
+    expect(editor.textContent).toBe('See the photo');
+    expect(calls.map((call) => call.file.name)).toEqual(['pasted.png']);
+    expect(stateOf(target)).toEqual(['uploading']);
+
+    calls[0]!.resolve({ id: 'asset-pasted', mimeType: 'image/png' });
+    await waitUntil(() => stateOf(target)[0] === 'ready');
+    await fireEvent.submit(target.querySelector('form')!);
+
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]?.message.content).toBe('See the photo');
+    expect(
+      submissions[0]?.attachments.map((attachment) => [attachment.file.name, attachment.reference]),
+    ).toEqual([['pasted.png', { id: 'asset-pasted', mimeType: 'image/png' }]]);
+    unmount(instance);
+  });
+
   test('does not upload a pasted text promotion, which is sent inline', async () => {
     const { upload, calls } = heldUpload();
     const { target, instance } = mountInput({
