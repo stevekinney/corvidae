@@ -39,6 +39,8 @@
 <Table
   caption="Contributors"
   stickyHeader
+  fit
+  sortable
   bind:sort
   scrollContainerProps={{ style: 'max-block-size: 15rem; overflow-y: auto;' }}
 >

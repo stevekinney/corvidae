@@ -36,7 +36,7 @@ Use `weight="regular"` when the typeface already sets an identifier apart. In th
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `align` | `"left"` \| `"center"` \| `"right"` | no | `"left"` | Visual alignment for numeric columns. |
+| `align` | `"left"` \| `"center"` \| `"right"` | no | `"left"` | Visual alignment for numeric columns. A header cell in the same column that sets no `align` takes this one, so a right-aligned figure never sits under a left-aligned heading. |
 | `as` | `"td"` \| `"th"` | no | `"td"` | When `'th'`, renders a `<th scope="row">` instead of `<td>`, marking this cell as the row-header identifier for assistive technology. The component sets `scope="row"` itself (so `scope` is not part of the prop surface). Defaults to `'td'` so existing consumers are unaffected. The attribute surface is `HTMLTdAttributes` for both modes — `<td>` and `<th>` share `HTMLTableCellElement`, so `colspan`, `rowspan`, `headers`, and `abbr` are all forwarded regardless of `as`. Only `scope` is removed from the prop surface, because the component owns it (`scope="row"` when `as='th'`). |
 | `clamp` | `boolean` | no | `true` | In a `fit` table the `as="th"` row header holds to two lines and ends with an ellipsis, with its whole text in a tooltip while it is cut. Set `false` for a row header that holds controls or lines of its own (a copy button, a second line of metadata), which a clamp would clip. |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-table__cell`. |

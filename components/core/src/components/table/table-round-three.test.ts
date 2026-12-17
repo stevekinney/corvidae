@@ -13,8 +13,11 @@ function ruleBody(selector: string): string {
 }
 
 describe('the scroll cue of a framed table', () => {
-  test('is a 3rem fade, wider than the shared 1.5rem one, plus a darkened trailing edge', () => {
-    expect(css).toContain('--_cinder-table-scroll-cue-size: var(--cinder-space-12);');
+  test('is a 4rem fade, wider than the shared 1.5rem one, solid for its last 1rem, plus a darkened trailing edge', () => {
+    // Round 4: at 3rem a half-cut column stub ("R", "M") still showed at the edge, so the fade is
+    // wider and fully opaque over the last 1rem, where such a stub sits.
+    expect(css).toContain('--_cinder-table-scroll-cue-size: var(--cinder-space-16);');
+    expect(css).toContain('var(--_cinder-scroll-fade-color) calc(100% - var(--cinder-space-4))');
     const rule = css.match(
       /\.cinder-table-scroll:not\(\[data-cinder-frameless\]\)\[data-cinder-overflows-inline-end\]::before\s*\{([^}]*)\}/s,
     );

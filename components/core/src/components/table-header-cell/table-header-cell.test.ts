@@ -73,6 +73,20 @@ describe('TableHeaderCell', () => {
     expect(container.querySelector('th')?.getAttribute('data-cinder-align')).toBe('left');
   });
 
+  test('a header with no align takes the alignment its column cells declare', async () => {
+    const { flushSync } = await import('svelte');
+    const { container } = render(Fixture, { cellAlign: 'right' });
+    flushSync();
+    expect(container.querySelector('th')?.getAttribute('data-cinder-align')).toBe('right');
+  });
+
+  test('an explicit header align wins over its column cells', async () => {
+    const { flushSync } = await import('svelte');
+    const { container } = render(Fixture, { cellAlign: 'right', align: 'left' });
+    flushSync();
+    expect(container.querySelector('th')?.getAttribute('data-cinder-align')).toBe('left');
+  });
+
   test('align="right" reflects on the header cell', () => {
     const { container } = render(Fixture, { align: 'right' });
     expect(container.querySelector('th')?.getAttribute('data-cinder-align')).toBe('right');
