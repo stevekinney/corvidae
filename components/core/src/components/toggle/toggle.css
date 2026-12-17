@@ -45,9 +45,11 @@
 
   .cinder-toggle-field__label,
   .cinder-toggle-field__state {
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-medium);
-    line-height: 1;
+    /* The answer a switch gives, so it reads as a Checkbox's or Radio's option label does: body
+       size in regular weight, never the 12px bold of supporting text. */
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+    line-height: var(--cinder-leading-snug);
     color: var(--cinder-text-default);
     cursor: pointer;
   }
@@ -68,10 +70,12 @@
     margin-inline-start: auto;
   }
 
-  /* The label's line is 1 times its font size, and the description's is its leading-snug. */
+  /* The label's line is its font size at leading-snug, and the description's is its own. */
   .cinder-toggle-field > .cinder-toggle-field__state,
   .cinder-toggle-field > .cinder-toggle-field__label {
-    padding-block-start: calc((var(--_cinder-toggle-box) - var(--cinder-text-xs)) / 2);
+    padding-block-start: calc(
+      (var(--_cinder-toggle-box) - var(--cinder-text-sm) * var(--cinder-leading-snug)) / 2
+    );
   }
 
   .cinder-toggle-field > .cinder-toggle-field__description {
@@ -349,13 +353,21 @@
      the thumb's place still says which. A pending switch keeps its colour (below). */
   .cinder-toggle:disabled:not([data-cinder-pending]),
   .cinder-toggle[aria-disabled='true']:not([data-cinder-pending]) {
-    background-color: var(--cinder-control-background-disabled);
+    /* The disabled fill, not the disabled control surface: in dark that surface is the page's own
+       colour, which left only a floating thumb. */
+    background-color: var(--cinder-fill-disabled);
     filter: none;
   }
 
+  /* On is the same fill stepped toward the disabled ink, so the two positions still differ by
+     colour as well as by where the thumb sits. */
   .cinder-toggle[data-cinder-checked]:disabled:not([data-cinder-pending]),
   .cinder-toggle[data-cinder-checked][aria-disabled='true']:not([data-cinder-pending]) {
-    background-color: var(--cinder-fill-disabled);
+    background-color: color-mix(
+      in oklch,
+      var(--cinder-fill-disabled),
+      var(--cinder-text-disabled) 45%
+    );
   }
 
   /* ----------------------------------------
