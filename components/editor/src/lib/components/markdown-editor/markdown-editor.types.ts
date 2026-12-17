@@ -10,7 +10,13 @@ import type { MilkdownPlugin } from '@milkdown/ctx';
 import type { Ctx } from '@milkdown/kit/ctx';
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
-import type { ActiveBlockType, ActiveMarks, EditorSelection } from '../../editor/index.ts';
+import type {
+  ActiveBlockType,
+  ActiveMarks,
+  CaretContext,
+  EditorSelection,
+  ReferenceSchemes,
+} from '../../editor/index.ts';
 
 /**
  * Editor display mode: the rich WYSIWYG editor, the raw Markdown source, or a
@@ -145,6 +151,31 @@ export type MarkdownEditorProps = Omit<
    * Used for comment anchoring (DEP-39), decorations, and other extensions.
    */
   plugins?: MilkdownPlugin[];
+
+  /**
+   * Reference schemes whose `[label](scheme:id)` links load as reference chips: inline,
+   * atomic tokens that show the label and are stored as that same Markdown link. A link with
+   * any other scheme, and every `http`, `https`, `mailto` and `tel` link, stays an ordinary
+   * link. Give a scheme a `kind` and its chips are named kind-then-label for assistive
+   * technology. Read when the rich editor is created; with none, links behave as they always
+   * have.
+   */
+  referenceSchemes?: ReferenceSchemes;
+
+  /**
+   * Called after every change of the caret context in the rich editor: the text of the
+   * current text block before the caret, whether the caret is in a code block or inline code,
+   * and whether the selection is collapsed. Read it too with `getCaretContext()`. It is
+   * called while the editor updates, so read there and defer any edit.
+   */
+  onCaretContextChange?: (context: CaretContext) => void;
+
+  /**
+   * Called with every `keydown` in the rich editor before the editor's keymaps and its
+   * placeholder completion handle it. Return `true` to take the key: the editor then ignores
+   * it and prevents its default action. Propagation is not stopped.
+   */
+  onBeforeKeyDown?: (event: KeyboardEvent) => boolean | void;
 
   /**
    * Placeholder values for filled preview. Never used for completion, and never

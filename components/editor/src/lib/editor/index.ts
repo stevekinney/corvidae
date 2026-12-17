@@ -1,10 +1,15 @@
 // Types
 export type {
+  CaretContext,
+  CaretReplacement,
   EditorAttachmentOptions,
   EditorConfig,
   EditorHandle,
+  EditorReference,
   EditorSelection,
   EditorState,
+  ReferenceSchemeOptions,
+  ReferenceSchemes,
 } from './types.ts';
 
 export { createEditorAttachment } from './attach.ts';

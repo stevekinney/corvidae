@@ -69,7 +69,13 @@ export type {
   GoalWorkflowView,
 } from './goal-workflow-ports';
 export {
+  buildEvaluationStarted,
   buildGoalForcedFinish,
+  buildOpenAttempt,
+  buildRunFinishDecision,
+  buildStartFailure,
+  buildValidationDecision,
+  decisionContextFor,
   goalInputFeedbackFor,
   isDeadlineElapsed,
   remainingMilliseconds,

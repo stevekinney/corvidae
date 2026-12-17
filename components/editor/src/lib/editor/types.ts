@@ -27,6 +27,53 @@ export type SourcePosition = {
   offset: number;
 };
 
+/** Options for one reference scheme. */
+export interface ReferenceSchemeOptions {
+  /**
+   * What the scheme names, such as `Session` or `Tool`. A chip's accessible name is its kind
+   * followed by its label (`Session Planning`); without a kind it is the label alone.
+   */
+  kind?: string;
+}
+
+/**
+ * The reference schemes an editor turns into chips, by scheme. Schemes are case-insensitive. A
+ * scheme that names a web resource (`http`, `https`, `mailto`, `tel`, `javascript` and the
+ * like) is ignored: those links always stay ordinary links.
+ */
+export type ReferenceSchemes = Readonly<Record<string, ReferenceSchemeOptions>>;
+
+/**
+ * A reference chip's content. It is stored in Markdown as `[label](scheme:id)`. The editor shows
+ * the label and nothing else about what the reference points to.
+ */
+export interface EditorReference {
+  /** The text the chip shows. One line. */
+  label: string;
+  /** A configured reference scheme. */
+  scheme: string;
+  /** Everything after `scheme:` in the stored link. No whitespace. */
+  id: string;
+}
+
+/** What replaces the text before the caret: plain text, or a reference chip. */
+export type CaretReplacement = string | EditorReference;
+
+/**
+ * What a host needs to know about the caret to drive completion. Positions in
+ * `textBeforeCaret` are UTF-16 offsets into the text block, and a reference chip or a hard
+ * break counts as one character (U+FFFC and a newline), so its length is the length
+ * `replaceBeforeCaret` takes.
+ */
+export interface CaretContext {
+  /** The text of the text block the caret is in, up to the caret. Empty when there is none. */
+  textBeforeCaret: string;
+  /** Whether the caret is inside a code block or inline code. */
+  inCode: boolean;
+  /** Whether the selection is collapsed to a caret. */
+  collapsed: boolean;
+}
+
 /**
  * Editor configuration options.
  */
@@ -73,6 +120,26 @@ export interface EditorConfig {
 
   /** Receives text for a persistent polite status region describing completion results. */
   onPlaceholderStatusChange?: (message: string) => void;
+
+  /**
+   * Reference schemes whose `[label](scheme:id)` links load as reference chips. Read when the
+   * editor is created. With none configured, links stay ordinary links.
+   */
+  referenceSchemes?: ReferenceSchemes;
+
+  /**
+   * Called after every change of the caret context: the text before the caret, whether the caret
+   * is in code, or whether the selection is collapsed. Called synchronously while the editor
+   * updates, so do not dispatch to the editor from it; read, and defer any edit.
+   */
+  oncaretcontextchange?: (context: CaretContext) => void;
+
+  /**
+   * Called with every `keydown` in the editor before the editor's own keymaps and completion
+   * handle it. Return `true` to take the key: the editor ignores it and prevents its default
+   * action. Propagation is not stopped, so the host's own listeners still see it.
+   */
+  onbeforekeydown?: (event: KeyboardEvent) => boolean | void;
 }
 
 /**
@@ -109,6 +176,22 @@ export interface EditorHandle {
 
   /** Get current selection state */
   getSelection(): EditorSelection | null;
+
+  /** Get the caret context a host drives completion from */
+  getCaretContext(): CaretContext | null;
+
+  /** Get the caret's viewport rectangle, or `null` when it has none */
+  getCaretRect(): DOMRect | null;
+
+  /** Get the editable element: the one that receives keys and carries the editor's role */
+  getEditableElement(): HTMLElement | null;
+
+  /**
+   * Replace the `length` characters of text ending at the caret with plain text or a reference
+   * chip, as one undo step, leaving the caret after the inserted content. Returns `false`, and
+   * changes nothing, when it cannot.
+   */
+  replaceBeforeCaret(length: number, replacement: CaretReplacement): boolean;
 
   /**
    * Direct access to ProseMirror EditorView.
@@ -155,6 +238,18 @@ export interface EditorState {
    * callback. Passing the object that is already installed does nothing.
    */
   setPlaceholderConfiguration(configuration: PlaceholderEditorConfiguration | undefined): void;
+  /** The caret context at the current selection. */
+  getCaretContext(): CaretContext;
+  /** The caret's viewport rectangle, or `null` when the editor has no layout for it. */
+  getCaretRect(): DOMRect | null;
+  /**
+   * Replace the `length` characters of text ending at the caret with plain text or a reference
+   * chip, as one undo step, leaving the caret after the inserted content. Returns `false`, and
+   * changes nothing, when the selection is not a caret, `length` reaches before the start of
+   * the text block, the editor is readonly, or the reference is not a configured scheme with a
+   * one-line label and an id without whitespace.
+   */
+  replaceBeforeCaret(length: number, replacement: CaretReplacement): boolean;
   /** Clear any pending debounce timers (called on destroy) */
   clearPendingTimers(): void;
   /** Mark the editor as destroyed to prevent callbacks from firing after cleanup */
@@ -201,6 +296,15 @@ export interface EditorAttachmentOptions {
 
   /** Receives text for a persistent polite status region describing completion results. */
   onPlaceholderStatusChange?: (message: string) => void;
+
+  /** Get the reference schemes. Read when the editor is created. */
+  getReferenceSchemes?: () => ReferenceSchemes | undefined;
+
+  /** Called after every change of the caret context. */
+  oncaretcontextchange?: (context: CaretContext) => void;
+
+  /** Called with every `keydown` before the editor's keymaps; return `true` to take the key. */
+  onbeforekeydown?: (event: KeyboardEvent) => boolean | void;
 }
 
 /** Default debounce for content changes (matches DiffViewer) */
