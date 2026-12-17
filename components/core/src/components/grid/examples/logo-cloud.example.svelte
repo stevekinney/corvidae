@@ -30,7 +30,7 @@
 
       <Grid
         as="ul"
-        minItemWidth="8rem"
+        minItemWidth="5rem"
         gap="var(--cinder-space-5)"
         style="list-style: none; margin: 0; padding: 0; align-items: center; justify-items: start;"
       >

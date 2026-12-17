@@ -85,11 +85,12 @@
         </Button>
       {/snippet}
     </PageHeader>
-    <PageHeader headingLevel={2} title="Workflows" error={failed}>
-      {#snippet actions()}
-        <Button variant="primary">New workflow</Button>
-      {/snippet}
-    </PageHeader>
+    <PageHeader
+      headingLevel={2}
+      title="Workflows"
+      error={failed}
+      createAction={{ label: 'New workflow' }}
+    />
     {#if failed}
       <Alert variant="danger">
         The workflows could not be loaded.

@@ -27,8 +27,8 @@
       readonly={off}
     />
     {#snippet actions()}
-      <Button mutating variant="secondary">Send a message</Button>
-      <Button mutating variant="secondary">Cancel run</Button>
+      <Button mutating variant="soft-danger">Cancel run</Button>
+      <Button mutating variant="primary">Send a message</Button>
     {/snippet}
   </DockedActionBar>
   <div>

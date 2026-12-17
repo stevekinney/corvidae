@@ -11,39 +11,69 @@
     position: relative;
   }
 
+  /* The pause button is drawn: moving text that runs for more than five seconds needs a way to stop
+     it that a pointer or touch user can find (WCAG 2.2.2). It sits in its own row above the
+     viewport at the inline end, outside the clip, so it never paints over the scrolling content and
+     its focus ring is never cut. The label is the accessible name. */
   .cinder-marquee__control {
+    display: flex;
+    align-items: center;
+    inline-size: fit-content;
+    min-block-size: var(--_cinder-compact-control-height);
+    margin: 0 0 var(--cinder-space-2);
+    margin-inline-start: auto;
+    padding: var(--cinder-space-1) var(--cinder-space-3);
+    border: var(--cinder-border-width) solid var(--cinder-border-strong, currentColor);
+    /* Fallbacks retained: this rule is forced-colors-defensive throughout (--cinder-surface,
+       Canvas / --cinder-text-default, CanvasText). Radius value tracks --cinder-radius-sm. */
+    border-radius: var(--cinder-radius-sm, 0.25rem);
+    background: var(--cinder-surface, Canvas);
+    color: var(--cinder-text-default, CanvasText);
+    font: inherit;
+    font-size: var(--cinder-text-sm);
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .cinder-marquee__control:hover {
+      background: var(--cinder-surface-hover, Canvas);
+    }
+  }
+
+  .cinder-marquee__control:active {
+    background: var(--cinder-surface-inset, Canvas);
+  }
+
+  .cinder-marquee__control:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-marquee__control:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      box-shadow: none;
+    }
+  }
+
+  /* `pauseControl="focus"`: for a purely decorative strip the button is hidden until a keyboard
+     user focuses it, and then takes its own row (a focused control painting over the clipped strip
+     would be cut by it). */
+  .cinder-marquee[data-cinder-pause-control='focus'] .cinder-marquee__control:not(:focus-visible) {
     position: absolute;
     z-index: 1;
     inline-size: 1px;
     block-size: 1px;
+    min-block-size: 0;
     padding: 0;
     margin: -1px;
     overflow: hidden;
     clip-path: inset(50%);
     border: 0;
     white-space: nowrap;
-  }
-
-  /* Revealed in the normal flow above the track, so it takes its own row instead of painting over
-     the scrolling content or being cut by the viewport's clip. */
-  .cinder-marquee__control:focus-visible {
-    position: static;
-    display: block;
-    inline-size: auto;
-    block-size: auto;
-    margin: 0 0 var(--cinder-space-2);
-    padding: var(--cinder-space-2) var(--cinder-space-3);
-    white-space: normal;
-    clip-path: none;
-    border: var(--cinder-border-width) solid var(--cinder-border-strong, currentColor);
-    /* Fallback retained: this rule is forced-colors-defensive throughout
-       (--cinder-surface, Canvas / --cinder-text-default, CanvasText), so the radius keeps
-       one too. Value tracks --cinder-radius-sm. */
-    border-radius: var(--cinder-radius-sm, 0.25rem);
-    background: var(--cinder-surface, Canvas);
-    color: var(--cinder-text-default, CanvasText);
-    font: inherit;
-    line-height: 1.2;
   }
 
   .cinder-marquee__viewport:focus-visible {
@@ -88,8 +118,10 @@
     animation-name: cinder-marquee-vertical;
   }
 
+  /* The window is eight lines of the marquee's own text size, never less than 8rem, so text
+     enlarged past the root size is not cut to a sliver of a line. */
   .cinder-marquee[data-cinder-direction='vertical'] .cinder-marquee__viewport {
-    block-size: 8rem;
+    block-size: max(8rem, 8em);
   }
 
   .cinder-marquee[data-cinder-direction='vertical'] .cinder-marquee__item {

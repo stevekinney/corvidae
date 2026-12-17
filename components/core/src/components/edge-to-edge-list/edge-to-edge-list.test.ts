@@ -49,10 +49,11 @@ describe('EdgeToEdgeList', () => {
     );
   });
 
-  test('runs the row hairlines to the list edge below 640px while the text keeps the gutter', () => {
+  test('runs the row hairlines to the list edge at every width while the text keeps its inset', () => {
     const css = readFileSync(new URL('./edge-to-edge-list.css', import.meta.url), 'utf8');
-    const phone = css.slice(css.indexOf('@media (width < 640px)'));
-    expect(phone).toMatch(
+    const phoneQuery = css.slice(css.indexOf('@media (width < 640px)'), css.indexOf('/* The row'));
+    expect(phoneQuery).not.toContain('::after');
+    expect(css).toMatch(
       /\.cinder-edge-to-edge-list\s+:is\(\.cinder-data-list, \.cinder-data-list-group__items\)\s*>\s*\.cinder-stacked-list-item::after\s*\{\s*inset-inline: 0;/,
     );
   });

@@ -156,6 +156,17 @@
     flex-wrap: wrap;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
+    /* The links read `cinder-_value-text`'s leading, so the copyright beside them must too: with the
+       row's inherited leading the two boxes differed by two pixels and the text sat off the links'
+       centre line. */
+    line-height: var(--cinder-leading-normal);
+  }
+
+  /* A long copyright line wraps inside the row instead of pushing it past a 320px screen. */
+  .cinder-footer__legal > .cinder-footer__copyright,
+  .cinder-footer__legal-links {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   /*
@@ -288,6 +299,14 @@
   @container cinder-footer (min-width: 40rem) {
     .cinder-footer__legal > .cinder-footer__social {
       margin-inline-start: auto;
+    }
+  }
+
+  /* Wrapped onto its own line, the icon row's first hit area is inset from the text's edge by the
+     same gap its last one is from the far edge; pull the start out too so the first glyph aligns. */
+  @container cinder-footer (width < 40rem) {
+    .cinder-footer__legal > .cinder-footer__social {
+      margin-inline-start: calc(var(--cinder-space-2-5) * -1);
     }
   }
 

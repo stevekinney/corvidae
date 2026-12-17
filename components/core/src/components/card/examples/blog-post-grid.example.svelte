@@ -43,8 +43,8 @@
     <div style="display: grid; gap: var(--cinder-space-6);">
       <header style="display: grid; gap: var(--cinder-space-2); max-inline-size: 60ch;">
         <h2 style="margin: 0;">Latest from the Cinder blog</h2>
-        <p style="margin: 0; color: var(--cinder-text-muted); text-wrap: balance;">
-          Guides, launch lessons, and design-system practices from our product team.
+        <p style="margin: 0; color: var(--cinder-text-muted); text-wrap: pretty;">
+          Guides, launch lessons, and design system practices from our product team.
         </p>
       </header>
 

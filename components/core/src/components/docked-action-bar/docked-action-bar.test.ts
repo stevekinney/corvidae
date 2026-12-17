@@ -325,6 +325,15 @@ describe('docked-action-bar.css', () => {
     expect(actions.slice(0, actions.indexOf('}'))).toContain('flex-wrap: wrap;');
   });
 
+  test('shades the content scrolled under a flush bar, and keeps an off field edge strong', () => {
+    expect(cssText).toMatch(
+      /\.cinder-docked-action-bar:not\(\[data-cinder-variant='card'\]\)::before \{[^}]*inset-block-end:\s*100%;[^}]*linear-gradient\(to top, var\(--cinder-docked-action-bar-shadow-color\)/s,
+    );
+    expect(cssText).toMatch(
+      /\[data-cinder-off\] \.cinder-input\.cinder-input,[^{]*\{[^}]*border-color:\s*var\(--cinder-border-strong\)/s,
+    );
+  });
+
   test('is a container, and puts a narrow bar actions on their own shared row', () => {
     expect(cssText).toMatch(/container-type:\s*inline-size;/);
     // Below 40rem the content stacks above the actions (2026-11-28 review).

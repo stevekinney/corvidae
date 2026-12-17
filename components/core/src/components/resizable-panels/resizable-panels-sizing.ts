@@ -128,9 +128,13 @@ function getPanelConstraints(
 ): PanelConstraints[] {
   const constraints: PanelConstraints[] = [];
   for (const pane of panes) {
-    const minimum = resolveSizeToPixels(pane.minSize, availablePanePixels) ?? 0;
     const maximum =
       resolveSizeToPixels(pane.maxSize, availablePanePixels) ?? Number.POSITIVE_INFINITY;
+    // A pane that declares no minimum still keeps `DEFAULT_PANE_FLOOR_PIXELS` whenever the group
+    // is wide enough, so it is never dragged or scaled down to a sliver. A collapsible pane may
+    // reach zero (that is what collapsing is), and a declared maximum below the floor wins.
+    const defaultFloor = pane.collapsible ? 0 : Math.min(DEFAULT_PANE_FLOOR_PIXELS, maximum);
+    const minimum = resolveSizeToPixels(pane.minSize, availablePanePixels) ?? defaultFloor;
     constraints.push({
       minPixels: Math.max(0, minimum),
       maxPixels: Math.max(Math.max(0, minimum), maximum),
@@ -233,11 +237,12 @@ function applyCollapsedConstraints(
 }
 
 /**
- * The width a pane keeps, in proportion to its siblings, when the container is too narrow for the
- * panes' declared minimums. Without it a pane with no minimum collapses to zero between panes that
- * have one.
+ * The width a pane that declares no minimum (`minSize` unset, not collapsible) keeps. It applies
+ * whenever the group is wide enough for it, and in proportion to its siblings when the group is
+ * too narrow for the panes' declared minimums, so a pane with no minimum is never squeezed to a
+ * sliver between panes that have one.
  */
-const OVER_CONSTRAINED_PANE_FLOOR_PIXELS = 96;
+const DEFAULT_PANE_FLOOR_PIXELS = 96;
 
 function normalizeToAvailable(
   desiredSizes: number[],
@@ -260,7 +265,7 @@ function normalizeToAvailable(
   }
   if (minimumTotal > availablePanePixels) {
     // The minimums no longer fit, so every pane gives up some of its minimum. A pane that declares
-    // no minimum still counts as at least `OVER_CONSTRAINED_PANE_FLOOR_PIXELS` wide in the
+    // no minimum still counts as at least `DEFAULT_PANE_FLOOR_PIXELS` wide in the
     // proportions, so it is never squeezed to nothing between two panes that do declare one. A
     // collapsed pane keeps its zero size.
     const weights: number[] = [];
@@ -269,7 +274,7 @@ function normalizeToAvailable(
         constraint.maxPixels <= 0
           ? 0
           : Math.min(
-              Math.max(constraint.minPixels, OVER_CONSTRAINED_PANE_FLOOR_PIXELS),
+              Math.max(constraint.minPixels, DEFAULT_PANE_FLOOR_PIXELS),
               Math.max(constraint.minPixels, constraint.maxPixels),
             ),
       );

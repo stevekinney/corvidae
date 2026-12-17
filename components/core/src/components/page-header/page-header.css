@@ -40,6 +40,13 @@
     line-height: var(--cinder-leading-tight);
   }
 
+  /* The trail's own box never claims more than the header's: a flex-item list sizes to its
+     content's minimum and ran two pixels past the edge of a 320px header. */
+  .cinder-page-header__breadcrumbs :where(nav, ol) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
   .cinder-page-header__row {
     display: flex;
     align-items: flex-start;
@@ -348,6 +355,22 @@
     line-height: var(--cinder-leading-tight);
     block-size: 1lh;
     margin-block: 0;
+  }
+
+  /* Compact actions are 24px tall for a pointer. In a header narrower than 640px, and on a touch
+     pointer, they are the Button's small size instead: the painted height of every control in the
+     row follows the one property, so no phone-sized header shows 22px pills (foundation.css names
+     this rule as the owner of the narrow value). */
+  @container cinder-page-header (max-width: 40rem) {
+    .cinder-page-header__actions {
+      --_cinder-compact-control-height: var(--_cinder-painted-height-sm);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .cinder-page-header__actions {
+      --_cinder-compact-control-height: var(--_cinder-painted-height-sm);
+    }
   }
 
   /* The create "+" sits after the other actions, at their gap rather than the row's. */
@@ -811,13 +834,14 @@
     max-inline-size: 40cqi;
   }
 
-  /* Below 720px of band width: one column, the focal value first. */
+  /* Below 720px of band width: one column. The copy stays first, as it is in the document: the
+     value follows the eyebrow and title that explain it, and the reading and tab orders match. */
   @container (width < 720px) {
     .cinder-page-header__hero {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
-        'focal'
-        'copy';
+        'copy'
+        'focal';
       align-items: start;
       padding: var(--cinder-space-8) var(--cinder-space-4);
     }

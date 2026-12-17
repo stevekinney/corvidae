@@ -15,7 +15,7 @@
   description="Import a project in a minute and see every deploy at once."
 >
   {#snippet actions()}
-    <Button variant="primary">Start free</Button>
+    <Button variant="primary" size="lg">Start free</Button>
     <Link href="#pricing">See pricing</Link>
   {/snippet}
 </CallToAction>

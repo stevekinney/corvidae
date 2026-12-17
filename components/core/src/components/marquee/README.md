@@ -29,6 +29,7 @@ Render continuously looping horizontal or vertical ticker content with pause and
 | `duration` | `string` | no | `"24s"` | Animation duration for one complete loop (valid CSS time). |
 | `gap` | `string` | no | `"1.5rem"` | Gap between repeated items (valid CSS length). |
 | `label` | `string` | no | — | Accessible region label for the marquee container. |
+| `pauseControl` | `"visible"` \| `"focus"` | no | `"visible"` | Whether the pause button is drawn. `'visible'` always shows it, so a pointer or touch user can stop the moving text (WCAG 2.2.2). `'focus'` hides it until a keyboard user focuses it, which suits only a purely decorative strip. |
 | `pauseOnFocus` | `boolean` | no | `true` | Pause animation while any child is focused. |
 | `pauseOnHover` | `boolean` | no | `true` | Pause animation while hovered (pointer-capable devices). |
 | `children` | `(opaque)` | yes | — | Rendered marquee content. Not expressible in JSON Schema; see the component types for the signature. |

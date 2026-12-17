@@ -9,11 +9,9 @@
   .cinder-pricing-comparison {
     /* The featured column's tint, dropped under more contrast. */
     /* @runtime-state */
-    --_cinder-pricing-comparison-tint: color-mix(
-      in oklch,
-      var(--cinder-accent-solid) 10%,
-      var(--cinder-surface-canvas)
-    );
+    --_cinder-pricing-comparison-tint:
+      linear-gradient(var(--cinder-accent-soft-background), var(--cinder-accent-soft-background)),
+      var(--cinder-surface-canvas);
 
     container-type: inline-size;
     container-name: cinder-pricing-comparison;
@@ -38,7 +36,8 @@
     gap: var(--cinder-space-6);
     min-inline-size: 0;
     padding: var(--cinder-space-6);
-    border: var(--cinder-border-width) solid var(--cinder-border);
+    /* The strong hairline: the default one is too faint in dark to part a plan from the page. */
+    border: var(--cinder-border-width) solid var(--cinder-border-strong);
     border-radius: var(--cinder-radius-lg);
     background: var(--cinder-surface-raised);
   }
@@ -65,10 +64,26 @@
     min-block-size: var(--cinder-touch-target-min);
   }
 
-  /* A row that states a value rather than a tick or a dash starts where the words of the ticked
-     rows start, so the list keeps one left edge. */
-  .cinder-pricing-comparison__included > li:not(:has(> .cinder-pricing-comparison__mark)) {
-    padding-inline-start: calc(var(--cinder-space-5) + var(--cinder-space-2));
+  /* A row that states a value rather than a tick or a dash holds the mark's place with a quiet
+     dot, so the words keep the ticked rows' left edge and the gutter does not read as a missing
+     tick. */
+  .cinder-pricing-comparison__included > li:not(:has(> .cinder-pricing-comparison__mark))::before {
+    content: '';
+    flex: 0 0 var(--cinder-space-5);
+    block-size: var(--cinder-space-5);
+    background: radial-gradient(
+      circle,
+      var(--cinder-text-muted) 0.1875rem,
+      transparent calc(0.1875rem + 0.5px)
+    );
+  }
+
+  /* The featured badge sits on the featured column's own tint, where the soft badge fill vanishes
+     and leaves bare coloured text; a solid fill keeps it a badge in light and dark, at any width. */
+  .cinder-pricing-comparison__featured-badge[data-cinder-variant='accent'] {
+    background: var(--cinder-accent-solid);
+    color: var(--cinder-accent-contrast);
+    border-color: var(--cinder-accent-solid);
   }
 
   .cinder-pricing-comparison__group {
@@ -163,6 +178,8 @@
          trace half a metre from a feature to its value: each plan takes at most 16rem beside the
          feature column. */
       inline-size: min(100%, calc(14rem + var(--_cinder-pricing-comparison-plans, 5) * 16rem));
+      /* Centred under the centred heading above it, never pinned to one edge. */
+      margin-inline: auto;
       table-layout: fixed;
       border-collapse: separate;
       border-spacing: 0;
@@ -221,6 +238,12 @@
       justify-items: center;
       gap: var(--cinder-space-2);
       padding-block: var(--cinder-space-2);
+    }
+
+    /* A plan's description may wrap to a second line in a narrow column. Reserving two lines keeps
+       every plan's call to action on one baseline whatever the description's length. */
+    .cinder-pricing-comparison__header .cinder-pricing-comparison__tier-description {
+      min-block-size: 2lh;
     }
 
     /* Holds the badge row's height in every plan that is not featured. A flex box, like the real

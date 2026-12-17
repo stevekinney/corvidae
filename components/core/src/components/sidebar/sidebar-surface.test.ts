@@ -97,6 +97,15 @@ describe('Sidebar surface', () => {
     expect(sidebarCss).not.toMatch(/border-inline-end:\s*1px/);
   });
 
+  test('a rail group trigger contains its clipped label, so a long label cannot widen it', () => {
+    expect(
+      declarationsFor(
+        sidebarCss,
+        '.cinder-sidebar[data-cinder-collapsed] .cinder-side-navigation-group__trigger',
+      ).get('position'),
+    ).toBe('relative');
+  });
+
   test('the collapsed rail keeps the primary action as its accent plus alone', () => {
     // `declarationsFor` splits a selector list on commas, which would split `:is(a, button)`.
     expect(sidebarCss).toMatch(

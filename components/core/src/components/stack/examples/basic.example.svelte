@@ -8,6 +8,6 @@
 </script>
 
 <Stack gap="var(--cinder-space-3)">
-  <strong>Account settings</strong>
-  <span>Manage your profile and preferences.</span>
+  <strong>Display name</strong>
+  <span>How your name appears to other people on the team.</span>
 </Stack>

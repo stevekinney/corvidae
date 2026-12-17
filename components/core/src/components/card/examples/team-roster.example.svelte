@@ -36,7 +36,7 @@
     <div style="display: grid; gap: var(--cinder-space-6);">
       <header style="display: grid; gap: var(--cinder-space-2); max-inline-size: 60ch;">
         <h2 style="margin: 0; font-size: var(--cinder-text-3xl);">Meet the team behind Cinder</h2>
-        <p style="margin: 0; color: var(--cinder-text-muted); text-wrap: balance;">
+        <p style="margin: 0; color: var(--cinder-text-muted); text-wrap: pretty;">
           A cross-functional group of engineers, designers, and educators.
         </p>
       </header>

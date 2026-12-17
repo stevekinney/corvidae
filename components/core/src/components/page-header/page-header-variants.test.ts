@@ -457,10 +457,10 @@ describe('PageHeader hero (COR-2320)', () => {
     ).toBe('linear-gradient(to right, black, transparent 65%)');
   });
 
-  test('the layout answers to its own width: one column, focal first, below 720px', () => {
+  test('the layout answers to its own width: one column, copy first as in the document, below 720px', () => {
     expect(stylesheet).not.toMatch(/@media[^{]*width/);
     expect(stylesheet).toMatch(
-      /@container \(width < 720px\) \{\s*\.cinder-page-header__hero \{[^}]*grid-template-columns: minmax\(0, 1fr\);[^}]*grid-template-areas:\s*'focal'\s*'copy';/,
+      /@container \(width < 720px\) \{\s*\.cinder-page-header__hero \{[^}]*grid-template-columns: minmax\(0, 1fr\);[^}]*grid-template-areas:\s*'copy'\s*'focal';/,
     );
     expect(
       declarationsFor(

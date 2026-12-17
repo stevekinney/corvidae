@@ -251,6 +251,28 @@ describe('Footer', () => {
     groupsOnly.unmount();
   });
 
+  test('the copyright and the legal links share one line height and the copyright wraps', async () => {
+    const { container } = render(Footer, {
+      copyright: '© 2026 Acme',
+      legalLinks: [{ id: 'privacy', label: 'Privacy', href: '/privacy' }],
+    });
+    expect(
+      container.querySelector('.cinder-footer__legal > .cinder-footer__copyright'),
+    ).not.toBeNull();
+    const source = await Bun.file(new URL('./footer.css', import.meta.url)).text();
+    const css = source.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(
+      /\.cinder-footer__legal\s*\{[^}]*line-height:\s*var\(--cinder-leading-normal\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-footer__legal > \.cinder-footer__copyright,\s*\.cinder-footer__legal-links\s*\{[^}]*min-inline-size:\s*0/,
+    );
+    // Wrapped onto its own line the icon row pulls its start out as well as its end.
+    expect(css).toMatch(
+      /@container cinder-footer \(width < 40rem\)\s*\{\s*\.cinder-footer__legal > \.cinder-footer__social\s*\{\s*margin-inline-start:/,
+    );
+  });
+
   test('the legal row shares one centre line with the icon row, and stacked links reach the touch target', async () => {
     const css = await Bun.file(new URL('./footer.css', import.meta.url)).text();
     const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');

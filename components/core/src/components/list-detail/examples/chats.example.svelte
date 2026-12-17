@@ -62,7 +62,12 @@
         {/snippet}
       </SelectableRow>
     {/snippet}
-    {#snippet listEmpty()}No chats match the filter.{/snippet}
+    {#snippet listEmpty()}
+      <div class="chats-empty">
+        <span>No chats match the filter.</span>
+        <Button size="sm" variant="secondary" onclick={() => (filter = '')}>Clear filter</Button>
+      </div>
+    {/snippet}
     {#snippet detail(chat)}
       <article class="chats-detail">
         <h3>{chat.title}</h3>
@@ -96,6 +101,12 @@
   .chats-count {
     color: var(--cinder-text-muted);
     font-weight: var(--cinder-font-normal);
+  }
+
+  .chats-empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--cinder-space-2);
   }
 
   .chats-detail {
