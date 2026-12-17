@@ -354,4 +354,16 @@
       margin-block-start: 0;
     }
   }
+
+  /* A number with a fixed unit (a DurationField that cannot change its unit) in a stretched row
+     fills the control column like the text fields beside it, instead of stopping at NumberInput's
+     own cap and leaving the column's inline edge ragged. */
+  @container (inline-size >= 30rem) {
+    .cinder-setting-row[data-cinder-control-align='stretch']
+      > .cinder-setting-row__field
+      > .cinder-duration-field[data-cinder-fixed-unit]
+      > .cinder-number-input-field {
+      max-inline-size: none;
+    }
+  }
 }

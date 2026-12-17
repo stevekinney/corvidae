@@ -1,4 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+/* The error row (glyph beside the message) is drawn by form-field.css, which FormFieldFrame's
+   error node needs whether or not a FormField wraps the Select. */
+@import '../form-field/form-field.css';
 /* An option marked `code` draws its label with Text (truncate="middle"). */
 @import '../text/text.css';
 @layer cinder.components {

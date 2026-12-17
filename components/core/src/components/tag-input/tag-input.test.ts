@@ -1202,3 +1202,10 @@ describe('TagInput remove target, empty list and read-only treatment', () => {
     expect(label.get('white-space')).toBeUndefined();
   });
 });
+
+test('a chip yields width and keeps a fixed radius so a long tag wraps inside it', async () => {
+  const css = await Bun.file(new URL('./tag-input.css', import.meta.url)).text();
+  const rule = css.match(/^\s*\.cinder-tag-input__chip\s*\{([^}]*)\}/m)?.[1] ?? '';
+  expect(rule).toContain('min-inline-size: 0;');
+  expect(rule).toContain('border-radius: var(--cinder-radius-lg);');
+});

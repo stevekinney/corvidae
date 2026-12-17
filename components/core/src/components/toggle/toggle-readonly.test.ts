@@ -139,14 +139,30 @@ describe('Toggle disabled and inert track', () => {
   test('repaints the track with the disabled tokens, on and off, never for a pending switch', async () => {
     const css = await Bun.file(new URL('./toggle.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-control-background-disabled\);/,
+      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-fill-disabled\);/,
+    );
+    // The off track is not the disabled control surface (it equals the page in dark), and the on
+    // track is a step past the off one.
+    expect(css).not.toMatch(
+      /\.cinder-toggle:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*var\(--cinder-control-background-disabled\)/,
     );
     expect(css).toMatch(
-      /\.cinder-toggle\[data-cinder-checked\]:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*var\(--cinder-fill-disabled\);/,
+      /\.cinder-toggle\[data-cinder-checked\]:disabled:not\(\[data-cinder-pending\]\),[^{]*\{[^}]*background-color:\s*color-mix\([^;]*--cinder-text-disabled/,
     );
     const { container } = render(Toggle, {
       props: { id: 'locked', label: 'Active', disabled: true },
     });
     expect(switchOf(container).disabled).toBe(true);
+  });
+});
+
+describe('Toggle label type', () => {
+  // The inline label is the answer a switch gives, so it matches a Checkbox's option label: body
+  // size in regular weight, not the 12px bold of supporting text (Loupe round 4).
+  test('draws the label at body size in regular weight', async () => {
+    const css = await Bun.file(new URL('./toggle.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-toggle-field__label,\s*\.cinder-toggle-field__state\s*\{[^}]*font-size:\s*var\(--cinder-text-sm\);[^}]*font-weight:\s*var\(--cinder-font-normal\);/,
+    );
   });
 });

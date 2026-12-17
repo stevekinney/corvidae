@@ -208,6 +208,7 @@
       describedBy={field.describedBy}
       invalid={field.ariaInvalid}
       labelledBy={label ? `${field.id}-label` : (context?.labelId ?? undefined)}
+      sheetTitle={label}
       {sheetBelow}
       {onValueChange}
       {onValueChangeRequest}

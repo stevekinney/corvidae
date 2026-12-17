@@ -14,4 +14,6 @@
   let plan = $state(options[0]?.value ?? 'free');
 </script>
 
-<Select id="plan" bind:value={plan} {options} label="Plan" />
+<div style="max-inline-size: 28rem;">
+  <Select id="plan" bind:value={plan} {options} label="Plan" />
+</div>

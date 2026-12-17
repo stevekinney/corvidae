@@ -16,7 +16,7 @@
   let {
     items,
     value = $bindable([]),
-    label = 'Available',
+    label = 'Items',
     onValueChange,
     class: customClassName,
     ...rest

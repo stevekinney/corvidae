@@ -510,7 +510,7 @@
 
     {#if tickMarks.length > 0}
       <div class="cinder-slider__ticks" aria-hidden="true">
-        {#each tickMarks as tick (tick)}
+        {#each tickMarks.filter((mark) => mark > min && mark < max) as tick (tick)}
           <span class="cinder-slider__tick" style:--_cinder-slider-tick={fractionOf(tick)}></span>
         {/each}
       </div>

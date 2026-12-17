@@ -622,8 +622,9 @@ describe('Slider (ticks)', () => {
       props: { label: 'Volume', value: 50, step: 25, ticks: true },
     });
     const ticks = container.querySelectorAll('.cinder-slider__tick');
-    // min=0, max=100, step=25 → 0, 25, 50, 75, 100 = 5 ticks.
-    expect(ticks).toHaveLength(5);
+    // min=0, max=100, step=25 → stops at 0, 25, 50, 75, 100; the two ends are the rail's own ends
+    // and draw no mark (a mark there notched the rounded rail end), so three interior ticks remain.
+    expect(ticks).toHaveLength(3);
   });
 
   test('a tick carries a hairline of the raised surface so it reads over the fill and the rail', () => {

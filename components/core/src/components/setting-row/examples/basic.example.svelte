@@ -20,7 +20,7 @@
     controlAlign="stretch"
   >
     {#snippet control()}
-      <Input id={displayNameId} value="" placeholder="Ada Lovelace" />
+      <Input id={displayNameId} value="" placeholder="e.g. Ada Lovelace" />
     {/snippet}
   </SettingRow>
 </div>

@@ -14,7 +14,11 @@
   }
 </script>
 
-<FormField id="validated-tag-input" label="Guests" description="Enter one email address per guest.">
+<FormField
+  id="validated-tag-input"
+  label="Guests"
+  description="Enter one email address per guest and press Enter: each becomes a tag."
+>
   <TagInput
     value={tags}
     placeholder="guest@example.com"

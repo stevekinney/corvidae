@@ -14,7 +14,7 @@
 </script>
 
 <div style="max-inline-size: 28rem;">
-  <Input id={fieldId} bind:value={name} label="Full name" placeholder="Jane Smith" />
+  <Input id={fieldId} bind:value={name} label="Full name" placeholder="e.g. Jane Smith" />
   {#if name}
     <p style="margin-top: 0.5rem; color: var(--cinder-text-muted);">Hello, {name}!</p>
   {/if}
