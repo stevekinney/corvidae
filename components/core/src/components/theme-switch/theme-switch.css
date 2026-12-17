@@ -146,7 +146,9 @@
        visible on the sky and night tracks too, where a 15px icon alone barely moved. */
     .cinder-theme-switch__option[aria-checked='false']:hover:not(:disabled) {
       color: var(--_cinder-theme-switch-icon-hover);
-      background-color: color-mix(in oklch, currentColor, transparent 88%);
+      /* A fifth of the icon colour: the 12% wash sat nearly on the dark track, so hover showed
+         nothing (Loupe round three). */
+      background-color: color-mix(in oklch, currentColor, transparent 80%);
     }
   }
 

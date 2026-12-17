@@ -237,6 +237,16 @@
     border-color: var(--cinder-control-border-disabled);
   }
 
+  /* An empty disabled box is dashed. A dark theme's disabled fill and edge are close to an enabled
+     box's, so tone alone left the two hard to tell apart (a disabled row checkbox read as live
+     until a click failed); a dashed edge is a cue that does not depend on the theme. A filled box
+     keeps its solid edge, since its fill already says it is off. */
+  .cinder-checkbox:disabled:not(:checked):not(:indeterminate),
+  .cinder-checkbox[aria-disabled='true']:not(:checked):not(:indeterminate),
+  .cinder-checkbox--indicator[data-cinder-disabled]:not([data-cinder-checked]) {
+    border-style: dashed;
+  }
+
   .cinder-checkbox:disabled:checked,
   .cinder-checkbox:disabled:indeterminate,
   .cinder-checkbox[aria-disabled='true']:checked,
