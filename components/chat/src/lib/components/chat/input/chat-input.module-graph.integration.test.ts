@@ -49,7 +49,8 @@ async function modulesLoaded(generate: 'client' | 'server', body: string): Promi
 const entryPath = new URL('../../../../index.ts', import.meta.url).pathname;
 const chatPath = new URL('../chat.svelte', import.meta.url).pathname;
 const buildersPath = new URL('../builders.ts', import.meta.url).pathname;
-const enginePath = new URL('./rich-composer.ts', import.meta.url).pathname;
+// The composer loads its engine as this package specifier, resolved from Chat's package root.
+const engineSpecifier = '@lostgradient/editor';
 
 // The fresh Bun processes are the behavior under test (a clean module registry), so they run here
 // at module scope, off the per-test clock, and the tests only assert.
@@ -67,7 +68,7 @@ const [entryModules, serverModules, engineModules] = await Promise.all([
       if (!body.includes('chat-input-editor')) throw new Error('Chat rendered no composer');
     `,
   ),
-  modulesLoaded('client', `await import(${JSON.stringify(enginePath)});`),
+  modulesLoaded('client', `await import(${JSON.stringify(engineSpecifier)});`),
 ]);
 
 describe('the composer editor engine loads only in a mounted browser composer', () => {

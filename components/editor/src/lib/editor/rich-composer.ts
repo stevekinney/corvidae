@@ -1,32 +1,12 @@
 /**
- * The composer's rich text editor: MarkdownEditor's engine (`createEditor` from
- * `@lostgradient/editor`), mounted bare in the composer's row and read back as Markdown.
+ * A message composer's rich text editor: MarkdownEditor's engine (`createEditor`), mounted bare in
+ * a composer that draws its own chrome (Chat's), and read back as the Markdown that is sent.
  *
- * This module is loaded only when a composer mounts in a browser (`chat-input.svelte` imports it
- * dynamically), so rendering Chat on the server, or importing Chat's entry module, never loads
- * Milkdown or ProseMirror.
+ * A host loads this, like the rest of the engine, only where a composer mounts in a browser: Chat
+ * imports `@lostgradient/editor` dynamically, so rendering Chat on the server, or importing its
+ * entry module, never loads Milkdown or ProseMirror.
  */
 
-import {
-  applyLinkToSelection,
-  createEditor,
-  destroyEditor,
-  getLinkAtCursor,
-  getLinkRangeAtCursor,
-  getLinkTextAtCursor,
-  insertLinkAtCursor,
-  isSelectionCollapsed,
-  LinkPopover,
-  removeLink,
-  resolveLinkPopoverAnchor,
-  setEditorReadonly,
-  toggleBold,
-  toggleBulletList,
-  toggleCode,
-  toggleItalic,
-  updateLinkAtCursor,
-} from '@lostgradient/editor';
-import { serializerCtx } from '@milkdown/kit/core';
 import { toggleMark } from '@milkdown/kit/prose/commands';
 import { Fragment, Slice, type Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
 import {
@@ -39,7 +19,20 @@ import {
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
 
-export { LinkPopover };
+import { resolveLinkPopoverAnchor } from '../components/markdown-editor/link-popover-anchor.ts';
+import { toggleBulletList } from './commands-blocks.ts';
+import {
+  applyLinkToSelection,
+  getLinkAtCursor,
+  getLinkRangeAtCursor,
+  getLinkTextAtCursor,
+  insertLinkAtCursor,
+  removeLink,
+  updateLinkAtCursor,
+} from './commands-links.ts';
+import { toggleBold, toggleCode, toggleItalic } from './commands-marks.ts';
+import { isSelectionCollapsed } from './commands-state.ts';
+import { createEditor, destroyEditor, setEditorReadonly } from './editor.ts';
 
 /** What the caret is in, for deciding what Enter does. */
 export type ComposerCaretBlock = 'paragraph' | 'list' | 'code' | 'other';
@@ -133,14 +126,6 @@ export type RichComposer = {
   markdownWith(texts: readonly HeldText[]): string;
   /** Tear the editor down. */
   destroy(): Promise<void>;
-};
-
-/** This module, as the composer loads it. */
-export type RichComposerModule = {
-  /** Mount the composer's editor. */
-  createRichComposer: typeof createRichComposer;
-  /** MarkdownEditor's link popover, drawn by the composer for the link format. */
-  LinkPopover: typeof LinkPopover;
 };
 
 type HeldPositions = ReadonlyMap<string, number>;
@@ -281,6 +266,9 @@ export async function createRichComposer(
   container: HTMLElement,
   options: RichComposerOptions,
 ): Promise<RichComposer> {
+  // Imported here, not by the module, as the engine's other modules import Milkdown's core, so
+  // importing the package loads no more of Milkdown than it did.
+  const { serializerCtx } = await import('@milkdown/kit/core');
   const state = await createEditor(container, {
     initialContent: options.markdown,
     readonly: options.readonly,

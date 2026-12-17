@@ -256,12 +256,8 @@
     X,
   } from '@lostgradient/cinder';
   import { composerShortcutFormat } from './composer-markdown.ts';
-  import type {
-    ComposerAnchor,
-    ComposerLinkState,
-    RichComposer,
-    RichComposerModule,
-  } from './rich-composer.ts';
+  // Types only: the engine itself is imported when the composer mounts (see the editor below).
+  import type { ComposerAnchor, ComposerLinkState, RichComposer } from '@lostgradient/editor';
   import { composerControlsFold } from './composer-controls.ts';
   import {
     COMPOSER_DISCARD_DRAFT_LABEL,
@@ -485,7 +481,7 @@
   /** The mounted editor, once its engine has loaded in the browser. */
   let composer = $state.raw<RichComposer | null>(null);
   /** The loaded engine module, for the link popover it draws. */
-  let richComposerModule = $state.raw<RichComposerModule | null>(null);
+  let richComposerModule = $state.raw<typeof import('@lostgradient/editor') | null>(null);
   /** A focus request made before the editor was ready, applied once it is. */
   let focusWhenReady = false;
   /** The Markdown the editor last held, to tell the host's changes of `value` from its own. */
@@ -500,7 +496,7 @@
     if (host === null) return undefined;
     let disposed = false;
     let mounted: RichComposer | null = null;
-    void import('./rich-composer.ts')
+    void import('@lostgradient/editor')
       .then(async (module) => {
         if (disposed) return undefined;
         const created = await module.createRichComposer(host, {

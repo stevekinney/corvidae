@@ -9,4 +9,3 @@ export {
   type LinkPopoverMode,
   type LinkPopoverProps,
 } from './editor-toolbar/link-popover.svelte';
-export { resolveLinkPopoverAnchor } from './link-popover-anchor.ts';
