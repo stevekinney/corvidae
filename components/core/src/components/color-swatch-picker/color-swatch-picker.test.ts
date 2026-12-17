@@ -486,6 +486,8 @@ describe('ColorSwatchPicker translucent selected indicator', () => {
       '.cinder-color-swatch-picker__swatch[data-cinder-alpha] .cinder-color-swatch-picker__indicator',
     );
     expect(css).toContain('drop-shadow(0 0 1px var(--_cinder-swatch-halo');
+    // A wide soft halo beside the two tight ones, so the tick stays legible on a dark checker.
+    expect(css).toContain('drop-shadow(0 0 2px var(--_cinder-swatch-halo');
   });
 });
 

@@ -34,11 +34,11 @@
       label: 'This week',
       resolve: () => {
         const now = new Date();
-        const day = now.getDay();
-        const monday = new Date(now);
-        monday.setDate(now.getDate() - ((day + 6) % 7));
+        // The calendar grid starts its week on Sunday, so the preset does too: they must agree.
+        const sunday = new Date(now);
+        sunday.setDate(now.getDate() - now.getDay());
         return {
-          start: formatLocalDate(monday),
+          start: formatLocalDate(sunday),
           end: formatLocalDate(now),
         };
       },

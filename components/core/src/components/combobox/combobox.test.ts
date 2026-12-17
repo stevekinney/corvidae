@@ -1514,5 +1514,8 @@ describe('Combobox trigger and list styling (layout cannot run here)', () => {
     const rule = /\.cinder-combobox__listbox \{([^}]*)\}/.exec(source)?.[1] ?? '';
     expect(rule).toContain('local');
     expect(rule).toContain('scroll-shade');
+    // A thin line, never a band that covers the next row: the shade is shorter than its cover.
+    expect(rule).toContain('0.25rem scroll');
+    expect(rule).not.toContain('0.5rem scroll');
   });
 });

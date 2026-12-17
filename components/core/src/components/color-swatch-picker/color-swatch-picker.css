@@ -187,7 +187,8 @@
      shows through. */
   .cinder-color-swatch-picker__swatch[data-cinder-alpha] .cinder-color-swatch-picker__indicator {
     filter: drop-shadow(0 0 1px var(--_cinder-swatch-halo, transparent))
-      drop-shadow(0 0 1px var(--_cinder-swatch-halo, transparent));
+      drop-shadow(0 0 1px var(--_cinder-swatch-halo, transparent))
+      drop-shadow(0 0 2px var(--_cinder-swatch-halo, transparent));
   }
 
   /* ── Hover / focus scale — respects prefers-reduced-motion ─────────────── */

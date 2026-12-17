@@ -541,6 +541,20 @@ describe('Calendar navigation arrows (pinned CSS; layout cannot run here)', () =
   });
 });
 
+describe('Calendar navigation icons', () => {
+  test('the month arrows draw icons, not text glyphs, and the icons mirror in a right-to-left page', () => {
+    const { container } = render(Calendar, { value: '2026-06-29' });
+    for (const label of ['Previous month', 'Next month']) {
+      const button = container.querySelector(`[aria-label="${label}"]`);
+      expect(button?.querySelector('svg')).not.toBeNull();
+      expect(button?.textContent?.trim()).toBe('');
+    }
+    expect(css).toMatch(
+      /\.cinder-calendar__nav:where\(\[dir='rtl'\][^{]*\) > svg \{[^}]*scaleX\(-1\)/,
+    );
+  });
+});
+
 describe('Calendar selected day', () => {
   test('keeps default text on the accent tint and a gapped focus ring', () => {
     const selected = css.match(/\.cinder-calendar__day\[data-selected\]\s*\{[^}]*\}/)?.[0] ?? '';

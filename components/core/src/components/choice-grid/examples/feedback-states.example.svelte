@@ -33,12 +33,14 @@
   <ChoiceGrid.Item value="madrid" state={getState('madrid')}>Madrid</ChoiceGrid.Item>
 </ChoiceGrid>
 
-<div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
-  <Button variant="secondary" onclick={() => (revealed = !revealed)}>
+<div
+  style="margin-block-start: var(--cinder-space-4); display: flex; gap: var(--cinder-space-2); flex-wrap: wrap;"
+>
+  <Button variant="primary" onclick={() => (revealed = !revealed)}>
     {revealed ? 'Hide feedback' : 'Reveal answer'}
   </Button>
   <Button
-    variant="ghost"
+    variant="secondary"
     onclick={() => {
       selected = null;
       revealed = false;

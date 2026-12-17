@@ -297,6 +297,11 @@
   // as a healthy one, and the message waits inside a panel nobody has opened.
   const loadErrorStatusId = $derived(`${id}-load-error`);
   const loadErrorInlineVisible = $derived(Boolean(loadError) && !open);
+  // A field whose list failed to load is invalid while the message shows under it, so the frame
+  // turns danger and the message reads as the field's own rather than loose text.
+  const fieldAriaInvalid = $derived(
+    field.ariaInvalid ?? (loadErrorInlineVisible ? 'true' : undefined),
+  );
   const fieldDescribedBy = $derived(
     composeDescribedBy(describedBy, loadErrorInlineVisible ? loadErrorStatusId : undefined),
   );
@@ -966,7 +971,7 @@
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel?.trim() || undefined}
-        aria-invalid={field.ariaInvalid}
+        aria-invalid={fieldAriaInvalid}
         aria-required={resolvedRequired || undefined}
         aria-busy={loading || undefined}
         aria-describedby={fieldDescribedBy}
@@ -1018,7 +1023,7 @@
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         aria-activedescendant={activeOptionId}
-        aria-invalid={field.ariaInvalid}
+        aria-invalid={fieldAriaInvalid}
         aria-required={resolvedRequired || undefined}
         aria-busy={loading || undefined}
         aria-describedby={composeDescribedBy(
