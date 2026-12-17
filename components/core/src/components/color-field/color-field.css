@@ -82,9 +82,22 @@
   }
 
   /* A disabled field dims its swatch with the rest of the control, so the colour never reads as
-     live. The value is still legible: the swatch is the preview. */
-  .cinder-color-field__swatch-button:disabled .cinder-color-field__swatch {
-    filter: grayscale(1);
+     live, but it keeps its hue: the swatch is the preview and must still match the value text. A
+     grey swatch beside "#ef4444" contradicted the field. A read-only field is not disabled and
+     keeps its colour undimmed (its swatch button is only inert, not greyed). */
+  .cinder-color-field__swatch-button:disabled:not([data-cinder-readonly])
+    .cinder-color-field__swatch {
+    opacity: 0.55;
+  }
+
+  /* The popover sizes to its content, which measures the picker's percentage width as zero and
+     wraps every readout, so the picker inside it takes a definite width. */
+  .cinder-color-field__picker.cinder-color-picker {
+    inline-size: 20rem;
+  }
+
+  .cinder-color-field__swatch-button[data-cinder-readonly] {
+    cursor: default;
   }
 
   /* The hover and press cues sit on the inner swatch (the button has no face), so they are

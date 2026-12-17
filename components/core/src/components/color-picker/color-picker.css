@@ -13,11 +13,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-2);
-    /* A definite width that does not depend on the host: a percentage min-width resolves to zero
-       while a shrink-to-fit host (a popover that sizes to its content) measures it, so the
-       popover collapsed to its narrowest word and wrapped every readout. The cap below only
-       applies once the host has its width, so a narrower host still wins. */
-    inline-size: 20rem;
+    /* A width that follows the host up to 20rem. A fixed 20rem was a definite size that a grid or
+       flex host counted as the item's minimum, so at a 320px viewport the picker pushed its host
+       wider than the screen and the page scrolled sideways; a percentage lets the host's width
+       win. A shrink-to-fit host (a popover that sizes to its content) measures a percentage as
+       zero, so the ColorField's popover gives its picker the definite width itself
+       (`.cinder-color-field__picker`). */
+    inline-size: min(20rem, 100%);
     max-inline-size: 100%;
 
     /* structural-pattern: the thumb sits over arbitrary picked colors, so the
@@ -165,6 +167,16 @@
   .cinder-color-picker__alpha:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
+  }
+
+  /* The thumb is what the keyboard moves, so it carries the focus too: a ring in the ring colour
+     drawn outside its white edge stays visible over every hue, which the thin ring around the
+     rail lost over blue. */
+  .cinder-color-picker__hue:focus-visible .cinder-color-picker__hue-thumb,
+  .cinder-color-picker__alpha:focus-visible .cinder-color-picker__alpha-thumb {
+    box-shadow:
+      var(--_cinder-color-picker-thumb-shadow),
+      0 0 0 calc(var(--cinder-ring-width) + 2px) var(--cinder-ring-color);
   }
 
   .cinder-color-picker__hue-thumb,
