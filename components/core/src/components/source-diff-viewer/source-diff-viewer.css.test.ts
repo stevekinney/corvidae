@@ -57,3 +57,14 @@ describe('SourceDiffViewer round three', () => {
     expect(link.get('min-block-size')).toBe('var(--_cinder-painted-height-xs)');
   });
 });
+
+describe('SourceDiffViewer round four', () => {
+  test('the annotation control leaves a resting trace and is never fully transparent', () => {
+    const control = declarationsFor(stylesheet, '.cinder-source-diff-viewer__annotation-control');
+    expect(Number(control.get('opacity'))).toBeGreaterThan(0);
+  });
+
+  test('the frame clips its corners without becoming a scroll container', () => {
+    expect(declarationsFor(stylesheet, '.cinder-source-diff-viewer').get('overflow')).toBe('clip');
+  });
+});
