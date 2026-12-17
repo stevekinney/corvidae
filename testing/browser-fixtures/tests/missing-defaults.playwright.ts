@@ -160,7 +160,7 @@ const oracles: Record<(typeof missingComponents)[number], Oracle> = {
       page.locator('.cinder-shortcut-field').getByRole('textbox', { name: 'Open command palette' }),
     ).toBeVisible();
     await expect(page.getByText('Open command palette', { exact: true })).toBeVisible();
-    await expect(page.locator('.cinder-shortcut-field kbd')).toHaveText(['Meta', 'K']);
+    await expect(page.locator('.cinder-shortcut-field kbd')).toHaveText(['Win Windows', 'K']);
   },
   stack: async (page) => {
     await expect(page.locator('.cinder-stack')).toContainText('Account settings');

@@ -132,7 +132,8 @@ for (const theme of ['light', 'dark'] as const) {
 
     test('the count is the summary text, with no separate chip', async () => {
       const many = page.locator('[data-testid="size-md"] [data-testid="many"]');
-      await expect(many.locator('.cinder-multi-select__summary')).toHaveText('3 selected');
+      // The summary is the first selected label and a count of the rest, in one text.
+      await expect(many.locator('.cinder-multi-select__summary')).toHaveText('Design +2');
       await expect(many.locator('.cinder-multi-select__count')).toHaveCount(0);
     });
 
@@ -211,7 +212,7 @@ test.describe('MultiSelect trailing controls, pointer', () => {
         'aria-expanded',
         'true',
       );
-      await expect(cell.locator('.cinder-multi-select__summary')).toHaveText('3 selected');
+      await expect(cell.locator('.cinder-multi-select__summary')).toHaveText('Design +2');
     } finally {
       await page.context().close();
     }
