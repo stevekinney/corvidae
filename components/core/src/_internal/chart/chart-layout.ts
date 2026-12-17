@@ -7,11 +7,11 @@ const CHART_OUTER_PADDING = 16;
 const CHART_GUIDE_GAP = 8;
 const CHART_AXIS_TITLE_GAP = 12;
 /**
- * The least inline-end room a chart keeps beyond its plot. Two charts stacked in one column end
- * their plots at the same edge unless a longer last tick label ("Month 3" against "Mar") pushes one
- * in, so the floor is sized for a typical short label and only a genuinely wider one grows it.
+ * The least inline-end room a chart keeps beyond its plot: the same outer padding the inline-start
+ * side keeps, so the plot never sits visibly off-centre in its container. A last tick label wider
+ * than this grows it, because that label is centred on the plot's end.
  */
-const CHART_END_GUTTER = 40;
+const CHART_END_GUTTER = CHART_OUTER_PADDING;
 /** Space left under an x-axis title: the title already sits clear of the ticks above it. */
 const CHART_AXIS_TITLE_BOTTOM_PADDING = 4;
 export const HORIZONTAL_CATEGORY_LABEL_GAP = 8;

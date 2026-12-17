@@ -61,7 +61,7 @@ describe('wrapLabel', () => {
   });
 
   test('truncates a single long word', () => {
-    expect(wrapLabel('Supercalifragilistic', 60)).toEqual(['Superc…']);
+    expect(wrapLabel('Supercalifragilistic', 60)).toEqual(['Superca…']);
   });
 });
 
@@ -76,6 +76,15 @@ describe('layoutRadar', () => {
       expect(label.x).toBeLessThanOrEqual(120);
       expect(label.lines.length).toBeLessThanOrEqual(2);
     }
+  });
+
+  test('a phone-width hexagon keeps a plot radius of at least 90px', () => {
+    const layout = layoutRadar({
+      width: 343,
+      height: 320,
+      axisLabels: ['Speed', 'Reliability', 'Comfort', 'Safety', 'Efficiency', 'Design'],
+    });
+    expect(layout.radius).toBeGreaterThanOrEqual(90);
   });
 
   test('uses more of a wide container', () => {
