@@ -230,14 +230,15 @@ describe('FeedEvent marker', () => {
 
 describe('FeedEvent tone is never colour alone', () => {
   test('a toned event carries the tone in words for assistive technology, a neutral one none', () => {
+    const { icon: _icon, ...minimalProps } = baseProps;
     const toned = render(FeedEvent, {
-      props: { ...baseProps, variant: 'minimal', tone: 'warning', icon: undefined },
+      props: { ...minimalProps, variant: 'minimal', tone: 'warning' },
     });
     expect(
       toned.container.querySelector('.cinder-feed-event-content .cinder-sr-only')?.textContent,
     ).toBe('Warning:');
     const neutral = render(FeedEvent, {
-      props: { ...baseProps, variant: 'minimal', icon: undefined },
+      props: { ...minimalProps, variant: 'minimal' },
     });
     expect(
       neutral.container.querySelector('.cinder-feed-event-content .cinder-sr-only'),

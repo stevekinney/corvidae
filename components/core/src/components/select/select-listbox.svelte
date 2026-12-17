@@ -432,6 +432,8 @@
   }
 
   const ariaLabel = $derived((rest as { 'aria-label'?: string })['aria-label']);
+  /** The panel's name and phone-sheet title: the aria-label, else the field label. */
+  const panelLabel = $derived(ariaLabel ?? sheetTitle);
 
   /**
    * The accessible name of a `code` option: its whole label, then what the row adds, as the row
@@ -589,7 +591,7 @@
     id="{id}-panel"
     triggerRef={triggerElement}
     role="group"
-    {...(ariaLabel ?? sheetTitle) ? { label: ariaLabel ?? sheetTitle } : {}}
+    {...panelLabel ? { label: panelLabel } : {}}
     focusManagement="preserve"
     wireTriggerAria={false}
     closeOnEscape={false}

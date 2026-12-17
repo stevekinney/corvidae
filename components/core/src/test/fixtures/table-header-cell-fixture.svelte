@@ -43,7 +43,7 @@
   </TableHeader>
   <TableBody>
     <TableRow>
-      <TableCell align={cellAlign}>42</TableCell>
+      <TableCell {...cellAlign === undefined ? {} : { align: cellAlign }}>42</TableCell>
     </TableRow>
   </TableBody>
 </Table>
