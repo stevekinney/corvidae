@@ -893,7 +893,7 @@ describe('Toggle disabled thumb', () => {
   test('the thumb is dimmed with the track, not left pure white', async () => {
     const css = await Bun.file(new URL('./toggle.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-toggle\[aria-disabled='true'\]:not\(\[data-cinder-pending\]\) \{\s*--cinder-toggle-thumb-color: color-mix\([^;]*--cinder-control-background-disabled/,
+      /\.cinder-toggle\[aria-disabled='true'\]:not\(\[data-cinder-pending\]\) \{\s*\/\* @runtime-state \*\/\s*--cinder-toggle-thumb-color: color-mix\([^;]*--cinder-control-background-disabled/,
     );
   });
 });
