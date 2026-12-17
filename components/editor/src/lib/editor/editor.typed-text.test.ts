@@ -111,3 +111,41 @@ describe('typed text serializes as typed', () => {
     expect(rendered(markdown)).toEqual({ text: '*stars* and snake_case', formatted: false });
   });
 });
+
+/**
+ * Delivers `text` through the editor's text input in one piece, as an input method's commit,
+ * dictation or a browser test's fill does: one text input for all of it.
+ */
+function commit(view: EditorView, text: string): void {
+  const { from, to } = view.state.selection;
+  const insert = () => view.state.tr.insertText(text, from, to);
+  const handled = view.someProp('handleTextInput', (handler) =>
+    handler(view, from, to, text, insert),
+  );
+  if (!handled) view.dispatch(insert());
+}
+
+describe('text that arrives in one piece', () => {
+  // Each ended with an input rule's match shorter than the text, which threw and dropped the text.
+  test.each([
+    ['plain text', 'plain words here', false],
+    ['a link', 'shared chat evidence [source](https://example.com/evidence)', true],
+    ['bold', 'see **this**', true],
+    ['inline code', 'use `npm i`', true],
+  ])('%s is kept, and formats as it would typed', async (_name, text, formatted) => {
+    const state = await editorWith();
+    commit(state.view, text);
+    const markdown = state.getMarkdown();
+    expect(markdown).toBe(`${text}\n`);
+    expect(rendered(markdown).formatted).toBe(formatted);
+  });
+
+  test('a format waiting for the next character covers all of it', async () => {
+    const state = await editorWith();
+    const { view } = state;
+    const strong = view.state.schema.marks['strong']!;
+    view.dispatch(view.state.tr.addStoredMark(strong.create()));
+    commit(view, 'bold words');
+    expect(state.getMarkdown()).toBe('**bold words**\n');
+  });
+});

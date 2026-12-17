@@ -83,6 +83,16 @@ export async function typeInto(editor: HTMLElement, text: string): Promise<void>
 }
 
 /**
+ * Put `text` into `editor` at its caret in one piece, as an input method's commit, dictation or a
+ * browser test's fill delivers it: one change of the DOM, with no key for each character.
+ */
+export async function commitText(editor: HTMLElement, text: string): Promise<void> {
+  if (editor.ownerDocument.activeElement !== editor) editor.focus();
+  insertAtDomCaret(editor, text);
+  await settle();
+}
+
+/**
  * Select the first `text` in `editor`, or put the caret at its `start` or `end`, as a touch does:
  * the editor sees the touch, the DOM selection moves, and the document reports a `selectionchange`.
  * The touch tells an editor the selection was placed on purpose (ProseMirror otherwise takes a

@@ -11,6 +11,7 @@ import { renderMarkdown } from '@lostgradient/markdown';
 import { setupHappyDom } from '@lostgradient/testing';
 import {
   commandModifier,
+  commitText,
   pasteInto,
   pressKey,
   selectAllIn,
@@ -102,6 +103,23 @@ describe('typing Markdown shows it formatted and sends it as Markdown', () => {
     expect(sent.map((message) => message.content)).toEqual([
       '```ts\nconst a_b = 2 * 3; // <x> & "y"\n  return `**not bold**`;\n```',
     ]);
+  });
+
+  // An input method's commit, dictation or a browser test's fill delivers its text in one piece.
+  // One ending in a link's Markdown was dropped by the editor, which left Send disabled.
+  test('text that arrives in one piece is kept and sent by Send, its link a link', async () => {
+    const text = 'shared chat evidence [source](https://example.com/evidence)';
+    const { container, sent } = renderComposer();
+    const editor = await composerEditor(container);
+    await commitText(editor, text);
+    await tick();
+    expect(editor.querySelector('a[href="https://example.com/evidence"]')?.textContent).toBe(
+      'source',
+    );
+    const sendButton = container.querySelector<HTMLButtonElement>('button[data-chat-send]')!;
+    expect(sendButton.disabled).toBe(false);
+    await fireEvent.click(sendButton);
+    expect(sent.map((message) => message.content)).toEqual([text]);
   });
 
   test('two paragraphs are sent with one blank line between them', async () => {

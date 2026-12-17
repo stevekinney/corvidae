@@ -278,6 +278,40 @@ function installKeyHook(
   });
 }
 
+/**
+ * Text that arrives in one piece (an input method's commit, dictation, autocorrect, a browser
+ * test's fill) reaches the input rules as typing does: all of it but its last character lands as
+ * text, and the last character is then typed.
+ *
+ * Milkdown's input rules take a rule that matches the end of such a piece as if it matched all of
+ * it: the rule's start falls past the text, and the rule throws (`a [b](c)`, `see **this**`), so the
+ * editor drops what arrived. A direct view prop runs before every plugin's, the input rules too.
+ * Text arriving into code, or while an input method composes, is left to the editor as before.
+ */
+function installOnePieceTextInput(view: EditorState['view']): void {
+  view.setProps({
+    handleTextInput: (editorView, from, to, text) => {
+      const last = [...text].at(-1);
+      if (last === undefined || last.length === text.length || editorView.composing) return false;
+      if (editorView.state.doc.resolve(from).parent.type.spec.code === true) return false;
+      const leading = text.slice(0, text.length - last.length);
+      // The marks waiting for the next character (Bold pressed with nothing selected) wait for the
+      // last character too.
+      const storedMarks = editorView.state.storedMarks;
+      const transaction = editorView.state.tr.insertText(leading, from, to);
+      if (storedMarks !== null) transaction.setStoredMarks(storedMarks);
+      editorView.dispatch(transaction);
+      const at = from + leading.length;
+      const typeLast = () => editorView.state.tr.insertText(last, at, at);
+      const handled = editorView.someProp('handleTextInput', (handle) =>
+        handle(editorView, at, at, last, typeLast),
+      );
+      if (handled !== true) editorView.dispatch(typeLast());
+      return true;
+    },
+  });
+}
+
 function configureView(
   view: EditorState['view'],
   isDestroyed: () => boolean,
@@ -449,6 +483,7 @@ export async function createEditor(
   ).create();
 
   const view = editor.ctx.get(editorViewCtx);
+  installOnePieceTextInput(view);
   if (onbeforekeydown) installKeyHook(view, onbeforekeydown, () => isDestroyed);
 
   configureView(
