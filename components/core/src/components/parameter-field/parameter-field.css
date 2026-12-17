@@ -50,6 +50,19 @@
     display: flex;
     min-width: 0;
     align-items: center;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-parameter-field__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--cinder-space-3);
+  }
+
+  .cinder-parameter-field__default {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
 
   .cinder-parameter-field__value {

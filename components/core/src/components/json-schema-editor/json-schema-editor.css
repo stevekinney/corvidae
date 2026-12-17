@@ -45,8 +45,13 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: var(--cinder-text-xs);
+    /* Body size: these are sentences to read, not a caption. */
+    font-size: var(--cinder-text-sm);
     color: var(--cinder-status-danger-text);
+  }
+
+  .cinder-jse-toolbar__compile-warning {
+    color: var(--cinder-status-warning-text);
   }
 
   .cinder-jse-toolbar__errors code {
@@ -107,17 +112,20 @@
     gap: var(--cinder-space-3);
   }
 
-  /* Collapsible sections use the shared disclosure trigger and panel. */
+  /* Collapsible sections are flat disclosure rows on the card's own surface: no frame of their
+     own inside the card, so boxes never nest (the editor card, the table, then a third and fourth
+     frame). They keep the section's inset and the hairline above, and the trigger's label starts
+     where the fields do. */
   .cinder-jse-section--collapsible {
     gap: 0;
-    padding: 0;
+    padding: 0 var(--cinder-space-4);
   }
 
   .cinder-jse-section__body {
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
-    padding: 0 var(--cinder-space-4) var(--cinder-space-4);
+    padding: var(--cinder-space-1) 0 var(--cinder-space-4);
   }
 
   /* Type checkbox row — compact, wraps on narrow widths. */
@@ -328,6 +336,16 @@
     margin: calc(-1 * var(--cinder-ring-width));
   }
 
+  /* The editor card is the table's surface, so the table's own page-edge hairline (transparent in
+     dark, where it parts nothing) gives way to a muted border that shows in both themes. */
+  .cinder-jse-property-list .cinder-table-scroll:not([data-cinder-frameless]) {
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  .cinder-jse-property-list .cinder-table-scroll:not([data-cinder-frameless])::before {
+    content: none;
+  }
+
   /* The one icon menu that holds a row's actions in a narrow container, and the type and
      description under the field's name there: both wait for the container to be narrow. */
   .cinder-jse-property-row__menu,
@@ -357,6 +375,8 @@
 
     .cinder-jse-property-row__menu {
       display: inline-flex;
+      /* Centred on the name's first line (about 1.25rem tall), not hung from the cell's top edge. */
+      margin-block: calc((1.25rem - var(--cinder-control-height-sm)) / 2);
     }
 
     /* The menu and the Required box line up with the name's first line, not with the middle of a
@@ -369,6 +389,12 @@
     /* One icon menu is all the actions column holds here. */
     .cinder-jse-property-table__actions-heading {
       inline-size: 3.5rem;
+    }
+
+    /* The word "Required" and a checkbox need 5rem, not the 6rem of a wide table, so Field keeps
+       the room for its names. */
+    .cinder-jse-property-table__required-heading {
+      inline-size: 5rem;
     }
 
     .cinder-jse-property-row__key {
@@ -425,6 +451,27 @@
     .cinder-jse-property-row__trigger {
       --_cinder-jse-property-target: var(--cinder-touch-target-min);
     }
+  }
+
+  /* The row's expander answers hover and press: the name underlines and the chevron darkens. */
+  @media (hover: hover) {
+    .cinder-jse-property-row__trigger:hover .cinder-jse-property-row__name {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+
+    .cinder-jse-property-row__trigger:hover > .cinder-jse-property-row__chevron {
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-jse-property-row__trigger:active > .cinder-jse-property-row__chevron {
+    color: var(--cinder-text-default);
+  }
+
+  .cinder-jse-property-row__trigger:active .cinder-jse-property-row__name {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   .cinder-jse-property-row__trigger:focus-visible {
@@ -505,8 +552,13 @@
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
-    padding: var(--cinder-space-2) var(--cinder-space-4);
+    padding: var(--cinder-space-3) var(--cinder-space-4);
     border-top: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  /* An expanded property's fields sit flush with its detail cell, so the row's button does too. */
+  .cinder-jse-property-row__detail-cell .cinder-jse-advanced-row {
+    padding-inline: 0;
   }
 
   /* ===== JSON view ===== */

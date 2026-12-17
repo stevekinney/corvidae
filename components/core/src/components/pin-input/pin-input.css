@@ -37,10 +37,11 @@
   }
 
   .cinder-pin-input__segment {
-    /* 2.5rem when there is room, down to a 1.5rem (24px) target when there is not. */
-    flex: 0 1 2.5rem;
+    /* A full 44px touch target when there is room, down to a 1.5rem (24px) one when a long code on
+       a narrow container leaves none. */
+    flex: 0 1 var(--cinder-touch-target-min);
     min-inline-size: 1.5rem;
-    inline-size: 2.5rem;
+    inline-size: var(--cinder-touch-target-min);
     min-block-size: 3rem;
     padding: 0;
     font-family: var(--cinder-font-mono, ui-monospace, monospace);

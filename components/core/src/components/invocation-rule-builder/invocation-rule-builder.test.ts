@@ -1836,3 +1836,41 @@ describe('InvocationRuleBuilder', () => {
     });
   });
 });
+
+describe('InvocationRuleBuilder narrow layout and rule removal (round three)', () => {
+  test('removing a whole rule is a labelled button, not the bare X that removes one condition', () => {
+    const { container } = renderBuilder([makeRule()]);
+    const ruleRemove = container.querySelector('[data-irb-rule-remove]');
+    expect(ruleRemove?.textContent?.trim()).toBe('Remove');
+    expect(ruleRemove?.getAttribute('aria-label')).toBe('Remove PR Review Rule');
+    const conditionRemove = container.querySelector('[data-irb-condition-remove]');
+    expect(conditionRemove?.textContent?.trim()).toBe('');
+    expect(stylesheet).toMatch(
+      /\.cinder-invocation-rule-builder__icon-btn\[data-irb-rule-remove\] \{[^}]*inline-size: auto;/,
+    );
+  });
+
+  test('the rule name takes its own row on a narrow rule and ends in an ellipsis, with a title', () => {
+    const { container } = renderBuilder([makeRule()]);
+    const input = container.querySelector('.cinder-invocation-rule-builder__rule-label-input');
+    expect(input?.getAttribute('title')).toBe('PR Review Rule');
+    expect(stylesheet).toMatch(
+      /max-inline-size: 28rem\) \{\s*\.cinder-invocation-rule-builder__rule-label-field \{\s*flex-basis: 100%;/,
+    );
+    expect(stylesheet).toMatch(
+      /__rule-label-input \{[^}]*inline-size: 100%;\s*text-overflow: ellipsis;/,
+    );
+  });
+
+  test('stacked conditions are parted by a hairline, not by a gap alone', () => {
+    expect(stylesheet).toMatch(
+      /__condition\s*\+\s*\.cinder-invocation-rule-builder__condition \{\s*padding-block-start: var\(--cinder-space-3\);\s*border-block-start: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);/,
+    );
+  });
+
+  test('the fixed "is" operator is drawn as a field of the same height, not loose text', () => {
+    expect(stylesheet).toMatch(
+      /__condition-fixed-operator \{[^}]*min-block-size: var\(--cinder-control-height-sm, 1\.75rem\);[^}]*background: var\(--cinder-surface-inset\);/,
+    );
+  });
+});

@@ -264,7 +264,9 @@ describe('PinInput error / disabled / required', () => {
   test('a long code shrinks its cells on one row instead of wrapping an orphan cell', async () => {
     const css = await Bun.file(new URL('./pin-input.css', import.meta.url)).text();
     expect(css).toMatch(/\.cinder-pin-input \{[^}]*flex-wrap: nowrap;/);
-    expect(css).toMatch(/__segment \{[^}]*flex: 0 1 2\.5rem;[^}]*min-inline-size: 1\.5rem;/);
+    expect(css).toMatch(
+      /__segment \{[^}]*flex: 0 1 var\(--cinder-touch-target-min\);[^}]*min-inline-size: 1\.5rem;/,
+    );
   });
 
   test('description wires aria-describedby on every segment', () => {

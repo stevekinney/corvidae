@@ -104,3 +104,29 @@ describe('ParameterField reset button', () => {
     expect(css).toMatch(/__reset \{[^}]*min-block-size: 1\.5rem;/s);
   });
 });
+
+describe('ParameterField with a custom editor', () => {
+  test('the unit follows the editor, and the default a reset returns to is written out', async () => {
+    const { createRawSnippet } = await import('svelte');
+    const children = createRawSnippet(() => ({ render: () => '<span class="editor">120</span>' }));
+    const { container } = render(ParameterField, {
+      props: {
+        id: 'timeout',
+        label: 'Timeout',
+        base: 30,
+        override: 120,
+        unit: 'seconds',
+        children,
+      },
+    });
+
+    // The built-in value branch shows "30 seconds"; a custom editor used to lose the unit.
+    expect(container.querySelector('.cinder-parameter-field__editor')).toHaveTextContent(
+      '120 seconds',
+    );
+    // The reset tooltip cannot be opened by touch, so the default is visible text too.
+    expect(container.querySelector('.cinder-parameter-field__default')).toHaveTextContent(
+      'Default: 30 seconds',
+    );
+  });
+});

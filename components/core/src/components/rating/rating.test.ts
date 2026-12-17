@@ -367,9 +367,14 @@ test('an empty star is drawn as an outline over a pale body, not a solid grey st
   expect(css).toMatch(/\.cinder-rating__star::before \{[^}]*--_cinder-rating-outline/);
 });
 
-test('half-step mode renders larger stars so each half is a usable target', () => {
+test('half-step mode renders larger stars so each half is a usable target', async () => {
   const { container } = render(Rating, { props: { id: 'h', label: 'Rate', precision: 'half' } });
   expect(container.querySelector('.cinder-rating--half')).not.toBeNull();
+  // A half is half the star's width; 3rem (48px) makes it the 24px WCAG 2.5.8 minimum, for a fine
+  // pointer and a coarse one alike.
+  const css = await Bun.file(new URL('./rating.css', import.meta.url)).text();
+  expect(css).toMatch(/\.cinder-rating--half \{\s*--_cinder-rating-size: 3rem;/);
+  expect(css).not.toMatch(/--_cinder-rating-size: 2(\.5)?rem;/);
 });
 
 test('a coarse pointer gets a larger star so each half-star is a usable target', async () => {

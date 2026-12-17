@@ -45,7 +45,17 @@
     );
   }
 
+  /* The group clips to its own rounded border, so a stepper's surface (the chip a disabled or
+     at-limit stepper takes) can never paint over the border or its corner, whatever the content
+     asks of the box. The text slot yields to the steppers: it takes only the room they leave, so
+     the group never grows past the field's cap. */
+  .cinder-input-group:has(> .cinder-number-input__input) {
+    overflow: clip;
+  }
+
   .cinder-input-group:has(> .cinder-number-input__input) > .cinder-number-input__input {
+    flex: 1 1 0%;
+    min-inline-size: 0;
     padding-inline-end: var(--cinder-space-2);
   }
 

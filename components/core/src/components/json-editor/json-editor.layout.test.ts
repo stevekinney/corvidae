@@ -17,3 +17,23 @@ describe('JsonEditor toolbar row', () => {
     expect(actions).toContain('justify-content: flex-end');
   });
 });
+
+describe('JsonEditor status line', () => {
+  test('a long status wraps and the toolbar row wraps, instead of cutting the message with an ellipsis', () => {
+    expect(rule('.cinder-json-editor__actions')).toContain('flex-wrap: wrap');
+    const message = rule('.cinder-json-editor__status-text,\n  .cinder-json-editor__status-action');
+    expect(message).toContain('overflow-wrap: anywhere');
+    expect(message).not.toContain('text-overflow');
+    expect(message).not.toContain('overflow: hidden');
+    expect(rule('.cinder-json-editor__status')).not.toContain('white-space: nowrap');
+  });
+
+  test('the jump-to-line button answers hover and press', () => {
+    expect(stylesheet).toMatch(
+      /\.cinder-json-editor__status-action:hover:not\(:disabled\) \{\s*background: var\(--cinder-surface-hover\)/,
+    );
+    expect(stylesheet).toMatch(
+      /\.cinder-json-editor__status-action:active:not\(:disabled\) \{\s*background: var\(--cinder-surface-pressed\)/,
+    );
+  });
+});

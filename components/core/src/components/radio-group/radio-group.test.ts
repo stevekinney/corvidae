@@ -699,3 +699,11 @@ describe('radio row target size', () => {
     );
   });
 });
+
+describe('disabled radio ring', () => {
+  test('an unselected disabled radio keeps a visible structural ring, not the pale disabled edge', () => {
+    const stylesheet = readFileSync(new URL('./radio-group.css', import.meta.url), 'utf8');
+    const rule = /\.cinder-radio:disabled \{([^}]*)\}/s.exec(stylesheet)?.[1] ?? '';
+    expect(rule).toContain('border-color: var(--cinder-border-strong);');
+  });
+});

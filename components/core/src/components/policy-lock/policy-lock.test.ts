@@ -62,3 +62,26 @@ test('the icon button has a 24px box of its own', async () => {
     /\.cinder-policy-lock__explanation\s*\{[^}]*min-inline-size:\s*1\.5rem;[^}]*min-block-size:\s*1\.5rem;/s,
   );
 });
+
+test('names the button after what is locked and ties it to the written reason', () => {
+  const { container } = render(PolicyLock, {
+    props: { id: 'lock-named', reason: 'Managed by policy', label: 'Retention policy' },
+  });
+  const button = container.querySelector('.cinder-policy-lock__explanation');
+  expect(button?.getAttribute('aria-label')).toBe('Retention policy');
+  expect(button?.getAttribute('aria-describedby')?.split(' ')).toContain('lock-named-description');
+});
+
+test('reasonVisible writes the reason beside the lock instead of hiding it for screen readers only', () => {
+  const hidden = render(PolicyLock, { props: { id: 'lock-hidden', reason: 'Managed by policy' } });
+  expect(hidden.container.querySelector('#lock-hidden-description')?.className).toBe(
+    'cinder-sr-only',
+  );
+  hidden.unmount();
+  const shown = render(PolicyLock, {
+    props: { id: 'lock-shown', reason: 'Managed by policy', reasonVisible: true },
+  });
+  const reason = shown.container.querySelector('#lock-shown-description');
+  expect(reason?.className).toBe('cinder-policy-lock__reason');
+  expect(reason?.textContent).toBe('Managed by policy');
+});

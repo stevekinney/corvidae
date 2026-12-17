@@ -588,6 +588,7 @@
   {#if requiredOnlyVisible && (!readonly || requiredOnly.length > 0)}
     <Collapsible
       class="cinder-jse-required-only"
+      variant="flat"
       trigger={`Required fields not yet defined (${requiredOnly.length})`}
       open={!readonly || requiredOnly.length > 0}
     >

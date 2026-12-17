@@ -110,8 +110,13 @@ const highlightStyle = HighlightStyle.define([
   },
 ]);
 
-/** The editor's content height for `rows` lines: each is 1.5em tall, plus the content's own padding. */
-const contentHeight = (rows: string): string => `calc(${rows} * 1.5em + 2 * var(--cinder-space-2))`;
+/**
+ * The editor's content height for `rows` lines: each is 1.5em tall, plus the one top padding. A
+ * capped editor then shows whole lines at rest and the line after them wholly out of view, not a
+ * sliver of the next line cut through its glyphs. The bottom edge needs no padding of its own: the
+ * last line's leading is the breathing room.
+ */
+const contentHeight = (rows: string): string => `calc(${rows} * 1.5em + var(--cinder-space-1))`;
 
 // A shadow on each edge that has more content beyond it, painted whatever the platform does with
 // scrollbars (an overlay bar hides, and a headless or touch browser paints none), so a body that
@@ -190,7 +195,7 @@ const theme = EditorView.theme({
   // Three rows is the least an editor shows, so an empty one still reads as an editor.
   '.cm-content, .cm-gutter': { minHeight: contentHeight('3') },
   '.cm-content': {
-    padding: 'var(--cinder-space-2) 0',
+    padding: 'var(--cinder-space-1) 0 0',
     caretColor: 'var(--cinder-text-default)',
   },
   '.cm-line': { padding: '0 var(--cinder-space-2)' },

@@ -14,7 +14,7 @@
   // Cinder ships no date math — a real app would bring its own cron library here.
   // Labels are illustrative static strings, not computed dates.
   function computeNextFires(_current: ScheduleValue, count: number): ScheduleFire[] {
-    const days = ['Tue Nov 3', 'Wed Nov 4', 'Thu Nov 5', 'Fri Nov 6', 'Mon Nov 9'];
+    const days = ['Tue Dec 15', 'Wed Dec 16', 'Thu Dec 17', 'Fri Dec 18', 'Mon Dec 21'];
     return days.slice(0, count).map((day) => ({ id: day, label: `${day}, 9:00 AM CST` }));
   }
 </script>

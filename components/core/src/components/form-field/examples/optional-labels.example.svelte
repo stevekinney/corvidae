@@ -16,7 +16,7 @@
   let nickname = $state('');
 </script>
 
-<div style="display: grid; gap: 1rem; max-inline-size: 30rem;">
+<div style="display: grid; gap: 1.25rem; max-inline-size: 30rem;">
   <div style="display: grid; gap: 0.375rem;">
     <Label for={timezoneId} optional>Timezone</Label>
     <Input id={timezoneId} bind:value={timezone} placeholder="America/Chicago" />

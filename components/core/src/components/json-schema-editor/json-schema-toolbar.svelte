@@ -170,6 +170,10 @@
       <Badge variant="warning" title={editorState.validationResult.compileError}
         >Compile warning</Badge
       >
+      <!-- The badge's tooltip cannot be opened by touch, so the reason is written out too. -->
+      <p class="cinder-jse-toolbar__errors cinder-jse-toolbar__compile-warning">
+        {editorState.validationResult.compileError}
+      </p>
     {/if}
     {#if localValidationErrorCount === 0 && editorState.validationStatus === 'invalid' && editorState.validationResult.errors.length > 0}
       <!-- The count alone never says what is wrong or where: each message is listed with its path. -->

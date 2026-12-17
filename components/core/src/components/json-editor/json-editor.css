@@ -99,6 +99,9 @@
   .cinder-json-editor__actions {
     display: flex;
     flex: none;
+    /* The status takes the room it needs and Format drops beneath it when they do not share a
+       line, as they cannot at 200% text on a phone. */
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: var(--cinder-space-1);
@@ -116,18 +119,18 @@
     align-items: center;
     gap: var(--cinder-space-1);
     min-inline-size: 0;
+    max-inline-size: 100%;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
-    white-space: nowrap;
   }
 
-  /* A status longer than the corner allows is cut with an ellipsis; the live region still holds the
-     whole text, so it is announced in full. */
+  /* A status longer than the corner allows wraps onto a second line, so a message such as
+     "Line 2: expected a comma" is always read whole, at any width and at 200% text, instead of
+     being cut with an ellipsis. */
   .cinder-json-editor__status-text,
   .cinder-json-editor__status-action {
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   .cinder-json-editor__status--success {
@@ -162,6 +165,20 @@
   .cinder-json-editor__status-action:disabled {
     cursor: not-allowed;
     text-decoration: none;
+  }
+
+  /* It answers hover and press like any other button, so the jump to the marked line is plainly
+     something to click. */
+  @media (hover: hover) {
+    .cinder-json-editor__status-action:hover:not(:disabled) {
+      background: var(--cinder-surface-hover);
+      border-radius: var(--cinder-radius-sm);
+    }
+  }
+
+  .cinder-json-editor__status-action:active:not(:disabled) {
+    background: var(--cinder-surface-pressed);
+    border-radius: var(--cinder-radius-sm);
   }
 
   .cinder-json-editor__status-action:focus-visible {

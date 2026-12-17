@@ -8,13 +8,22 @@
     align-items: stretch;
     gap: var(--cinder-space-2);
     box-sizing: border-box;
-    /* A definite width capped by the room there is, not a percentage: inside a shrink-to-fit parent
-       (a call to action's actions) a percentage collapses to the form's own content width and
-       leaves the field short of the edge the rest of the section ends at. */
-    inline-size: 26rem;
-    max-inline-size: 100%;
+    /* The room there is, up to a form's comfortable width. A definite width here would count in full
+       toward a shrink-to-fit parent's minimum size (its percentage cap is ignored when the parent
+       sizes itself), so on a phone the form pushed its parent, and the page, wider than the
+       screen. A percentage width counts as nothing toward that size, so the form can only ever be
+       as wide as the room it is given. */
+    inline-size: 100%;
+    max-inline-size: 26rem;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-sans);
+  }
+
+  /* A call to action sizes its actions to their content, so a form that asked for 100% of them
+     would be only as wide as its own content. A sign-up as the actions takes the whole row it is
+     given, and the form's own cap then stops it at a comfortable width. */
+  .cinder-call-to-action__actions:has(> .cinder-newsletter-signup) {
+    align-self: stretch;
   }
 
   .cinder-newsletter-signup__form {

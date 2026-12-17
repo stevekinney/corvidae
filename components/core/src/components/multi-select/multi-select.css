@@ -217,6 +217,44 @@
     gap: var(--cinder-space-1);
   }
 
+  /* Docked below the sheet breakpoint the list has left its trigger, so it reads as a sheet: the
+     same grabber, label and scrim a Combobox's or a Popover's docked sheet has. The scrim is a
+     shadow spread past the viewport, which paints no hit area, so focus stays on the trigger and
+     the page stays reachable; an outside press still dismisses the list. */
+  .cinder-multi-select__panel[data-cinder-sheet='docked'] {
+    box-shadow:
+      0 -0.5rem 1.5rem -0.25rem color-mix(in oklch, black, transparent 80%),
+      0 0 0 100vmax var(--cinder-modal-backdrop, var(--cinder-overlay-backdrop));
+  }
+
+  .cinder-multi-select__panel[data-cinder-sheet='docked']::before {
+    content: '';
+    display: block;
+    flex: none;
+    align-self: center;
+    inline-size: 2.25rem;
+    block-size: 0.25rem;
+    margin-block: var(--cinder-space-1) var(--cinder-space-1);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-border-contrast);
+  }
+
+  .cinder-multi-select__sheet-title {
+    flex: none;
+    padding-inline: var(--cinder-space-2);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-default);
+    overflow-wrap: anywhere;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-multi-select__panel[data-cinder-sheet='docked'] {
+      box-shadow: none;
+    }
+  }
+
   .cinder-multi-select__filter {
     min-height: var(--cinder-control-height-sm);
     /* The same inline padding as the field itself, so typed text does not touch the edge. */

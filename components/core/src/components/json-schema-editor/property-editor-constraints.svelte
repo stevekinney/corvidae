@@ -51,6 +51,7 @@
 {#if showString}
   <Collapsible
     class="cinder-jse-section cinder-jse-section--collapsible"
+    variant="flat"
     trigger="String constraints"
   >
     <div class="cinder-jse-section__body">
@@ -114,6 +115,7 @@
 {#if showNumber}
   <Collapsible
     class="cinder-jse-section cinder-jse-section--collapsible"
+    variant="flat"
     trigger="Number constraints"
   >
     <div class="cinder-jse-section__body">
