@@ -574,7 +574,8 @@ try {
           // Weft's expiry pass writes the lapse, which `get` then reads.
           settled: async (_reference, reviewId) => {
             await bureau.maintain();
-            assert.equal((await bureau.reviews.get(reviewId))?.status, 'expired');
+            const lapsed = await bureau.reviews.get(reviewId);
+            assert.equal(lapsed?.status, 'expired');
           },
           approveLate: async (_reference, reviewId) => {
             try {
