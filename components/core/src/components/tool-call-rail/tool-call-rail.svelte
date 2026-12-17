@@ -187,15 +187,17 @@
   function measureColumns(): void {
     if (rootElement === null || rootElement === undefined) return;
     let widest = 0;
+    let widestName = 0;
     for (const [id, row] of rowElements) {
       const name = row.querySelector<HTMLElement>('.cinder-tool-call-rail__name-text');
       const cut = name !== null && name.scrollWidth - name.clientWidth > 1;
       if (cut) cutNames.add(id);
       else cutNames.delete(id);
       const input = row.querySelector<HTMLElement>('.cinder-tool-call-rail__input');
-      // Every badged name (Waiting on you, No longer waiting, whatever the badge says) spans the
-      // name and input columns, so the input column must hold what the name and its badge need
-      // past the name column, or the name is cut with room to spare.
+      // Every badged name (Waiting on you, No longer waiting, whatever the badge says) keeps its
+      // badge right after it (COR-2438), so the name column must hold the name and its badge. Every
+      // row shares that one name column, so a badged row's input starts at the same edge as the
+      // rows around it and the arguments line up down the rail.
       const badged = row.querySelector<HTMLElement>(
         '.cinder-tool-call-rail__name[data-cinder-badged]',
       );
@@ -204,23 +206,23 @@
         nameRange.selectNodeContents(name);
         const badge = badged.querySelector<HTMLElement>('.cinder-badge');
         const gap = Number.parseFloat(getComputedStyle(badged).columnGap) || 0;
-        const need =
+        widestName = Math.max(
+          widestName,
           nameRange.getBoundingClientRect().width +
-          gap +
-          (badge?.getBoundingClientRect().width ?? 0);
-        const columns = getComputedStyle(row);
-        const nameColumn = Number.parseFloat(columns.gridTemplateColumns.split(' ')[0] ?? '') || 0;
-        const columnGap = Number.parseFloat(columns.columnGap) || 0;
-        widest = Math.max(widest, need - nameColumn - columnGap);
+            gap +
+            (badge?.getBoundingClientRect().width ?? 0),
+        );
       }
-      // A waiting call's input sits in the result column, so it does not size the input column.
-      if (row.closest('[data-cinder-status="waiting"]') !== null) continue;
       if (input === null) continue;
       const range = document.createRange();
       range.selectNodeContents(input);
       widest = Math.max(widest, range.getBoundingClientRect().width);
     }
     rootElement.style.setProperty('--_cinder-tool-call-rail-input-fit', `${Math.ceil(widest)}px`);
+    rootElement.style.setProperty(
+      '--_cinder-tool-call-rail-name-fit',
+      `${Math.ceil(widestName)}px`,
+    );
   }
 
   $effect(() => {
