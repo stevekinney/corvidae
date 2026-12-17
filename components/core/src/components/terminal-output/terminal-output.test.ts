@@ -41,12 +41,37 @@ describe('TerminalOutput', () => {
     });
   });
 
-  test('renders a named, keyboard-scrollable log', () => {
-    const { container } = render(TerminalOutput, { props: { value: 'ready' } });
+  /** Renders with the log's content `scrollHeight` against a `clientHeight` of 100. */
+  function renderWithContentHeight(scrollHeight: number) {
+    const proto = HTMLElement.prototype;
+    const scrollDescriptor = Object.getOwnPropertyDescriptor(proto, 'scrollHeight');
+    const clientDescriptor = Object.getOwnPropertyDescriptor(proto, 'clientHeight');
+    Object.defineProperty(proto, 'scrollHeight', { configurable: true, get: () => scrollHeight });
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 100 });
+    try {
+      return render(TerminalOutput, { props: { value: 'ready' } });
+    } finally {
+      if (scrollDescriptor) Object.defineProperty(proto, 'scrollHeight', scrollDescriptor);
+      else delete (proto as unknown as Record<string, unknown>)['scrollHeight'];
+      if (clientDescriptor) Object.defineProperty(proto, 'clientHeight', clientDescriptor);
+      else delete (proto as unknown as Record<string, unknown>)['clientHeight'];
+    }
+  }
+
+  test('renders a named, keyboard-scrollable log that scrolls', async () => {
+    const { container } = renderWithContentHeight(400);
     const output = container.querySelector('.cinder-terminal-output');
     expect(output?.getAttribute('role')).toBe('log');
     expect(output?.getAttribute('aria-label')).toBe('Terminal output');
     expect(output?.getAttribute('tabindex')).toBe('0');
+  });
+
+  test('takes no tab stop while its output fits, so a static block draws no focus ring', async () => {
+    const { container } = renderWithContentHeight(100);
+    await Promise.resolve();
+    expect(container.querySelector('.cinder-terminal-output')?.hasAttribute('tabindex')).toBe(
+      false,
+    );
   });
 
   test('preserves a consumer-provided accessible name for the focusable log', () => {

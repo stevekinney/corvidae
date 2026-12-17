@@ -139,8 +139,14 @@
         >Outdated</span
       >
     {/if}
-    <Button variant="ghost" size="sm" class="diff-review-comment-item-goto" onclick={goTo}
-      >Go to</Button
+    <!-- An edged button, not a bare label, and named for the place it goes to, so a list of
+         comments does not read as a column of identical "Go to" buttons. -->
+    <Button
+      variant="secondary"
+      size="sm"
+      class="diff-review-comment-item-goto"
+      aria-label={`Go to ${formatDiffReviewCommentLocation(comment)}`}
+      onclick={goTo}>Go to</Button
     >
     {#if createdLabel}
       <time class="diff-review-comment-item-time" datetime={comment.createdAt}>{createdLabel}</time>

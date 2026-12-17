@@ -34,4 +34,4 @@
   );
 </script>
 
-<ChatSubSession {conversation} />
+<ChatSubSession {conversation} heading="Sub-session: deployment check" />

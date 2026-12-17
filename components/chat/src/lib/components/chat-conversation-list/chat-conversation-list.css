@@ -41,6 +41,8 @@
     gap: var(--cinder-space-0-5) var(--cinder-space-2);
     align-items: start;
     width: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     min-height: 3.25rem;
     padding: var(--cinder-space-2) var(--cinder-space-3);
     text-align: start;
@@ -98,10 +100,10 @@
     grid-column: 1;
     grid-row: 1;
     min-width: 0;
-    overflow: hidden;
+    /* The title wraps rather than truncating, so at 200% text, or in a narrow pane, the whole
+     * title is still readable and no label box runs past its row. */
+    overflow-wrap: anywhere;
     font-weight: var(--cinder-font-medium);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .cinder-chat-conversation-list__preview {

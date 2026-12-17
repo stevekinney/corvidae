@@ -27,7 +27,7 @@
     id="playground-streaming-chat"
     {conversation}
     streaming
-    streamingStatus="Writing response..."
+    streamingStatus="Writing response…"
     capabilities={{ attachments: false }}
   />
 </div>

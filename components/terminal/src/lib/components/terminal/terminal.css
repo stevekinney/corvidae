@@ -40,6 +40,9 @@
     /* A floor in rem, so enlarged text cannot collapse the screen to a sliver; the fit measures
        whatever height it is given, so a taller floor only means more rows. */
     min-block-size: 6rem;
+    /* The console is a bounded surface of its own: the screen shares the frame's surface token (the
+       engine paints with it), so a hairline above and below is what sets it off from the frame. */
+    border-block: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-terminal__viewport {
@@ -90,6 +93,15 @@
     flex-wrap: wrap;
     padding: var(--cinder-space-2) var(--cinder-space-3);
     gap: var(--cinder-space-2);
+  }
+
+  /* Clear history and Reset terminal discard output for good: they sit together at the inline end
+   * and wrap as one unit, so a narrow toolbar never strands one of them alone on a row. */
+  .cinder-terminal__inspection-destructive {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+    margin-inline-start: auto;
   }
 
   /* On a phone the five tools keep the 8px inline padding small buttons had before COR-2289 widened

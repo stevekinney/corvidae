@@ -395,11 +395,16 @@
   .controls-diff-mode {
     display: flex;
     align-items: center;
+    flex: 1 1 auto;
     min-width: 0;
   }
 
+  /* The Toolbar is an inline-size container, so its intrinsic width is zero: sized to its content
+   * inside a shrink-to-fit parent it collapsed to a sliver (a stray "(" after the change counts at
+   * desktop width). It takes the room the leading group has left instead, which is definite. */
   .controls-diff-mode :global(.controls-diff-toolbar) {
     gap: var(--cinder-space-1);
+    flex: 1 1 auto;
     flex-wrap: nowrap;
   }
 
@@ -444,31 +449,20 @@
     justify-content: center;
   }
 
+  /* A narrow bar keeps every view's word and the change counts: three bare glyphs and a bar with no
+   * counts told a phone reader neither what the tabs were nor what had changed (rounds two and
+   * three). The icons give way instead, and the leading group wraps rather than clipping. */
   @container (max-width: 24rem) {
+    .controls-leading {
+      flex-wrap: wrap;
+      row-gap: var(--cinder-space-1);
+    }
+
     .controls-view-mode-label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
       white-space: nowrap;
-      border: 0;
     }
 
-    /* Only the active view keeps its word, so the strip still says where the reader is while the
-       other two stay icons. */
-    :global([aria-selected='true']) .controls-view-mode-label {
-      position: static;
-      width: auto;
-      height: auto;
-      margin: 0;
-      overflow: visible;
-      clip: auto;
-    }
-
-    .controls-diff-statistics {
+    .controls-leading :global([role='tablist'] .cinder-icon-xs) {
       display: none;
     }
   }

@@ -503,6 +503,19 @@
     overflow: hidden;
   }
 
+  /* A narrow editor stacks the sidebar under the document at the editor's full width. The width
+   * rules live here, not only in review-editor.css: this scoped block is unlayered, so it beats
+   * any `@layer cinder.components` rule, and the layered narrow rule's `width: 100%` never applied
+   * (the sidebar stayed 280px wide in a 355px card, in rounds two and three). */
+  @container (max-width: 640px) {
+    .comment-sidebar {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      height: auto;
+    }
+  }
+
   .sidebar-header {
     display: flex;
     align-items: center;
@@ -612,6 +625,15 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: stretch;
     gap: var(--cinder-space-1);
+    /* The row is the card, so its remove control sits inside the card's edge instead of floating
+     * detached beside it. The open button inside fills the card and draws no edge of its own. */
+    padding-inline-end: var(--cinder-space-1);
+    background: var(--cinder-surface);
+    border: 1px solid var(--cinder-border);
+    border-radius: var(--cinder-radius-md);
+    transition:
+      background var(--cinder-duration-fast) var(--cinder-ease-standard),
+      border-color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
   .thread-item {
@@ -620,20 +642,16 @@
     gap: var(--cinder-space-1);
     width: 100%;
     padding: var(--cinder-space-3);
-    background: var(--cinder-surface);
-    border: 1px solid var(--cinder-border);
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: var(--cinder-radius-md);
     cursor: pointer;
     text-align: left;
-    transition:
-      background var(--cinder-duration-fast) var(--cinder-ease-standard),
-      border-color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
   @media (hover: hover) {
-    .thread-item:hover {
+    .thread-row:has(.thread-item:hover) {
       background: var(--cinder-surface-hover);
-      border-color: var(--cinder-border);
     }
   }
 
@@ -652,7 +670,7 @@
     }
   }
 
-  .thread-item[data-active] {
+  .thread-row:has(.thread-item[data-active]) {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 90%);
     border-color: var(--cinder-accent-solid);
   }

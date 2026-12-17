@@ -855,6 +855,10 @@
   .diff-content {
     flex: 1;
     overflow: auto;
+    /* Styling the scrollbar makes it a drawn one, not an overlay that appears only while
+     * scrolling, so a pane cut mid-row always shows that it scrolls. */
+    scrollbar-width: thin;
+    scrollbar-color: var(--cinder-border-control) transparent;
     padding: 0;
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);

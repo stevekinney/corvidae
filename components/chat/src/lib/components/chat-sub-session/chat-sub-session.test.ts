@@ -87,3 +87,13 @@ describe('chat sub-session data contract', () => {
     expect(pairsByCall.get(secondCall)?.result?.content).toBe('second result');
   });
 });
+
+describe('chat sub-session nesting cue', () => {
+  test('the left rule uses the control edge and a heading names the nesting when given', async () => {
+    const stylesheet = await readFile(new URL('./chat-sub-session.css', import.meta.url), 'utf8');
+    const sectionRule = /\.chat-sub-session \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
+    expect(sectionRule).toContain('border-inline-start: 2px solid var(--cinder-border-control)');
+    const source = await readFile(new URL('./chat-sub-session.svelte', import.meta.url), 'utf8');
+    expect(source).toContain('class="chat-sub-session-heading"');
+  });
+});

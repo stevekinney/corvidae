@@ -464,14 +464,23 @@
     linkPopoverAnchorElement = {
       getBoundingClientRect: () => triggerRectangle,
     };
+    linkPopoverOpener = triggerElement;
     linkPopoverOpen = true;
   }
+
+  /** The toolbar button that opened the link popover, so closing without a change returns focus to it. */
+  let linkPopoverOpener: HTMLElement | null = null;
 
   function handleLinkPopoverClose() {
     linkPopoverOpen = false;
     linkPopoverAnchorElement = null;
-    // Refocus the editor after closing
-    editorState?.focus();
+    // Escape, Cancel and Close hand focus back to the control that opened the popover, as every
+    // other popover does. When that control is gone (it sat in the formatting overflow, which
+    // closed as the popover opened) or the popover was opened from the keyboard, the editor gets it.
+    const opener = linkPopoverOpener;
+    linkPopoverOpener = null;
+    if (opener?.isConnected) opener.focus();
+    else editorState?.focus();
   }
 
   // Outside interaction targets some OTHER control — a different toolbar
@@ -982,6 +991,8 @@
     display: flex;
     justify-content: flex-end;
     flex: 0 0 auto;
+    /* Never narrower than the control it holds: at a 320px viewport the box was 3px short of it. */
+    min-inline-size: max-content;
     margin-inline-start: auto;
   }
 

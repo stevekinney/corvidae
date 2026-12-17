@@ -191,7 +191,7 @@ describe('ChatConversationHeader', () => {
 });
 
 describe('ChatConversationHeader narrow layout', () => {
-  test('lets a long title wrap to two lines and the header and meta line wrap instead of clipping', async () => {
+  test('lets a long title wrap in full, with its actions at the inline end, and the header and meta line wrap instead of clipping', async () => {
     const stylesheet = await Bun.file(
       new URL('./chat-conversation-header.css', import.meta.url),
     ).text();
@@ -200,8 +200,13 @@ describe('ChatConversationHeader narrow layout', () => {
         stylesheet.indexOf(`${selector} {`),
         stylesheet.indexOf('}', stylesheet.indexOf(`${selector} {`)),
       );
-    expect(rule('.cinder-chat-conversation-header__title')).toContain('line-clamp: 2');
+    expect(rule('.cinder-chat-conversation-header__title')).not.toContain('line-clamp');
+    expect(rule('.cinder-chat-conversation-header__title')).not.toContain('overflow: hidden');
+    expect(rule('.cinder-chat-conversation-header__title')).toContain('overflow-wrap: break-word');
     expect(rule('.cinder-chat-conversation-header__title')).not.toContain('white-space: nowrap');
+    expect(rule('.cinder-chat-conversation-header__actions')).toContain(
+      'margin-inline-start: auto',
+    );
     expect(rule('.cinder-chat-conversation-header')).toContain('flex-wrap: wrap');
     expect(rule('.cinder-chat-conversation-header__meta')).toContain('flex-wrap: wrap');
     expect(rule('.cinder-chat-conversation-header__meta')).not.toContain('overflow: hidden');

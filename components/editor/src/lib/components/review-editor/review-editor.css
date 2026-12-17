@@ -215,7 +215,9 @@
     font-size: var(--cinder-text-sm);
   }
 
-  .review-editor-main > .diff-viewer {
+  /* A descendant, not a child: the diff viewer sits inside the view panel, so a child selector
+   * matched nothing and the diff drew its own border inside the card's (a double edge). */
+  .review-editor-main .diff-viewer {
     border: none;
     border-radius: 0;
   }

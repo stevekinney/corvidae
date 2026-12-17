@@ -24,7 +24,12 @@
   }: DiffReviewFileListProps = $props();
 
   function isSelected(entry: DiffReviewFileEntry): boolean {
-    return entry.targetId === selectedTargetId && entry.fileOccurrence === selectedFileOccurrence;
+    // A selected target with no chosen file shows its first file in the diff pane (the review
+    // treats a null occurrence as 0), so the list marks that file too: otherwise the pane shows one
+    // file while no row in the list is marked as open.
+    return (
+      entry.targetId === selectedTargetId && entry.fileOccurrence === (selectedFileOccurrence ?? 0)
+    );
   }
 </script>
 
