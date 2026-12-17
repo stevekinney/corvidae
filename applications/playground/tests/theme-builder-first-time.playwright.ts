@@ -79,6 +79,11 @@ test.describe('a first visit', () => {
     await expect(overlays).toBeVisible();
     await expect(overlays).toContainText('Rename workspace');
     await expect(overlays).toHaveAttribute('inert', '');
+    // A link in running text is marked as one without colour alone (UI-027).
+    await expect(everything.getByRole('link', { name: 'the activity log' })).toHaveCSS(
+      'text-decoration-line',
+      'underline',
+    );
     expect(await offScaleText(everything)).toEqual([]);
     // The preview is a page of its own: UI-024 allows it 11 size and weight pairs.
     const pairs = await typePairs(frame.locator('body'));

@@ -187,7 +187,8 @@
       <p class="everything__prose">
         Press <Kbd>⌘</Kbd>
         <Kbd>K</Kbd> to search every project. Drafts save as you type, and
-        <Link href="#everything-writing">the activity log</Link> keeps every change for 30 days.
+        <Link href="#everything-writing" underline="always">the activity log</Link> keeps every change
+        for 30 days.
       </p>
       {@render examples(EVERYTHING_EXAMPLES.writing)}
     </div>
