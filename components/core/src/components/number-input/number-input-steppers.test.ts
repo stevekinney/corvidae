@@ -262,10 +262,16 @@ describe('Stepper corner', () => {
     const css = await Bun.file(new URL('./number-input.css', import.meta.url)).text();
     const rule = css.match(/\.cinder-number-input__stepper--increment \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toContain(
-      'border-start-end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));',
+      '--_end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));',
     );
+    expect(rule).toContain('--_start-radius: 0;');
     expect(rule).toContain(
-      'border-end-end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));',
+      'border-radius: var(--_start-radius) var(--_end-radius) var(--_end-radius) var(--_start-radius);',
+    );
+    // Bun lowers logical corner radii to `:lang()` selectors, so the right-to-left corners are the
+    // physical values swapped under `[dir='rtl']`.
+    expect(css).toMatch(
+      /stepper--increment:where\(\s*:is\(\[dir='rtl'\], \[dir='rtl'\] \*\)[^{]*\) \{\s*border-radius: var\(--_end-radius\) var\(--_start-radius\)/,
     );
   });
 });

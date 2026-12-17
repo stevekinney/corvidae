@@ -43,7 +43,8 @@
     /* A 14px ring is a hairline, so the 30% track the larger spinner uses vanished beside the
        label and the Saved and Failed icons. 50% of the status colour keeps the whole ring in view
        (Loupe audit round three, 2026-12-16). */
-    --cinder-spinner-track: color-mix(in oklch, currentColor 50%, transparent);
+    border-color: color-mix(in oklch, currentColor 50%, transparent);
+    border-top-color: currentColor;
   }
 
   .cinder-inline-loading__label {
