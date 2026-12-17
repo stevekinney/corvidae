@@ -12,6 +12,7 @@ import {
   guidanceIndexSchema,
   guidanceTopicPath,
   TOKENS_PATH,
+  tokensDocumentSchema,
 } from './guidance-asset.ts';
 import {
   KNOWLEDGE_PACKAGES_PATH,
@@ -206,6 +207,59 @@ describe('the knowledge assets the build writes', () => {
       }
       const terminal = await read('@lostgradient/terminal', 'terminal');
       expect(terminal.constraints).toBeUndefined();
+    });
+  });
+
+  test('say which components read a token, through the shared stylesheets they import too, and what it resolves to', async () => {
+    await inDirectory(async (directory) => {
+      await writeKnowledgeAssets(directory, { publishedVersion: unpublished });
+      const { tokens } = tokensDocumentSchema.parse(
+        JSON.parse(await readFile(join(directory, TOKENS_PATH), 'utf8')),
+      );
+      const token = (name: string) => tokens.find((candidate) => candidate.name === name)!;
+      // Every field component: the ones that paint a disabled fill, and the ones that take it from
+      // the shared `_input-frame.css` (MarkdownField's own stylesheet never names the token).
+      expect(token('--cinder-control-background-disabled').readBy).toEqual(
+        expect.arrayContaining([
+          'input',
+          'textarea',
+          'select',
+          'multi-select',
+          'combobox',
+          'tag-input',
+          'pin-input',
+          'date-range-field',
+          'markdown-field',
+        ]),
+      );
+      expect(token('--cinder-control-background-disabled').readBy).toEqual(
+        token('--cinder-control-background-disabled').readBy.toSorted(),
+      );
+      // The smallest text is 12px, not the 11px reviewers misread it as: rem at a 16px root.
+      expect(token('--cinder-text-xs')).toMatchObject({
+        light: '0.75rem',
+        resolved: { light: '12px', dark: '12px' },
+      });
+      // A chain of var() reaches a value, and the value as written stays beside it.
+      const disabled = token('--cinder-control-background-disabled');
+      expect(disabled.light).toStartWith('var(');
+      expect(disabled.resolved.light).not.toContain('var(');
+      // A component of another package is listed too.
+      expect(token('--cinder-text-default').readBy).toEqual(
+        expect.arrayContaining(['button', 'chat', 'terminal']),
+      );
+      // Each component's own list is its asset's `tokensRead`.
+      const read = async (packageName: string, id: string) =>
+        knowledgeAssetSchema.parse(
+          JSON.parse(await readFile(join(directory, knowledgeAssetPath(packageName, id)), 'utf8')),
+        );
+      const textarea = await read('@lostgradient/cinder', 'textarea');
+      expect(textarea.tokensRead).toContain('--cinder-control-background-disabled');
+      const markdownField = await read('@lostgradient/cinder', 'markdown-field');
+      expect(markdownField.tokensRead).toContain('--cinder-control-background-disabled');
+      for (const name of textarea.tokensRead) {
+        expect(token(name).readBy).toContain('textarea');
+      }
     });
   });
 

@@ -129,6 +129,8 @@ const tokenDocument = {
       description: 'Accent used as text.',
       light: 'oklch(45% 0.22 270)',
       dark: 'oklch(72% 0.14 270)',
+      resolved: { light: 'oklch(45% 0.22 270)', dark: 'oklch(72% 0.14 270)' },
+      readBy: ['first-card', 'tile'],
     },
     {
       name: '--cinder-space-4',
@@ -138,6 +140,8 @@ const tokenDocument = {
       description: 'Spacing scale step (16px).',
       light: '1rem',
       dark: '1rem',
+      resolved: { light: '16px', dark: '16px' },
+      readBy: [],
     },
     {
       name: '--cinder-surface-raised',
@@ -147,13 +151,19 @@ const tokenDocument = {
       description: 'A lifted surface.',
       light: 'white',
       dark: null,
+      resolved: { light: 'white', dark: null },
+      readBy: ['tile'],
     },
   ],
 };
 
 const host: KnowledgeHost = {
   knowledge,
-  readAsset: async () => ({ props: {}, variables: [] }),
+  readAsset: async () => ({
+    props: {},
+    variables: [],
+    tokensRead: ['--cinder-accent-text', '--cinder-space-4'],
+  }),
   guidanceIndex: async () => guidanceTopics.map(({ topic, summary }) => ({ topic, summary })),
   guidanceTopic: async (topic) => guidanceTopics.find((entry) => entry.topic === topic)!,
   tokens: async () => new TokenKnowledge(tokenDocument),
@@ -197,6 +207,15 @@ describe('get_component', () => {
       expect(text).toContain('first-card (@example/one)');
       expect(text).toContain('second-card (@example/two)');
     }
+  });
+
+  test('lists the tokens the component reads, beside the variables it declares', async () => {
+    const result = await call('get_component', { id: 'tile' });
+    expect(result.structuredContent.tokensRead).toEqual([
+      '--cinder-accent-text',
+      '--cinder-space-4',
+    ]);
+    expect(result.structuredContent.variables).toEqual([]);
   });
 
   test('lists the variables a page is meant to set, each with what it does, beside the declared ones', async () => {
@@ -479,6 +498,17 @@ describe('find_tokens', () => {
       light: 'white',
       dark: null,
     });
+  });
+
+  test('adds the components that read a token and its resolved values, beside every field it had', async () => {
+    const result = await call('find_tokens', { query: '--cinder-space-4' });
+    expect(result.structuredContent.tokens[0]).toEqual({
+      ...tokenDocument.tokens[1]!,
+      resolved: { light: '16px', dark: '16px' },
+      readBy: [],
+    });
+    const read = await call('find_tokens', { query: '--cinder-accent-text' });
+    expect(read.structuredContent.tokens[0]).toMatchObject({ readBy: ['first-card', 'tile'] });
   });
 
   test('is an empty, successful result when nothing matches', async () => {

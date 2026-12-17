@@ -244,6 +244,11 @@ const getOutput = componentSchema.extend({
     ),
   props: z.record(z.string(), z.unknown()).describe("The component's props as a JSON Schema."),
   variables: z.array(z.string()).describe('The CSS custom properties that restyle the component.'),
+  tokensRead: z
+    .array(z.string())
+    .describe(
+      'The design tokens the component\'s stylesheets read with var(), including through the shared stylesheets it imports, such as the input frame. Changing one of these tokens changes this component: find_tokens lists every component that reads a token in "readBy".',
+    ),
   settableVariables: z
     .array(
       z.looseObject({
@@ -308,6 +313,7 @@ const getComponent = defineOperation<typeof getInput, typeof getOutput, Knowledg
       rules: (component.rules ?? []).map(describeClaim),
       props: asset.props,
       variables: asset.variables,
+      tokensRead: asset.tokensRead,
       settableVariables: (component.settableVariables ?? []).map(({ name, description }) => ({
         name,
         description,
@@ -584,8 +590,21 @@ const tokensOutput = z.looseObject({
         category: z.string().nullable(),
         component: z.string().nullable().describe('The component that owns a component token.'),
         description: z.string(),
-        light: z.string().nullable().describe('The value in the light theme.'),
-        dark: z.string().nullable().describe('The value in the dark theme.'),
+        light: z.string().nullable().describe('The value in the light theme, as written.'),
+        dark: z.string().nullable().describe('The value in the dark theme, as written.'),
+        resolved: z
+          .looseObject({
+            light: z.string().nullable(),
+            dark: z.string().nullable(),
+          })
+          .describe(
+            'The light and dark values with var() chains followed to a final value and rem converted to px at a 16px root, so --cinder-text-xs reads 12px.',
+          ),
+        readBy: z
+          .array(z.string())
+          .describe(
+            'The ids of the components whose stylesheets read the token with var(), directly or through a shared stylesheet they import. Every one of them changes when the token does.',
+          ),
       }),
     )
     .describe('The best match first.'),

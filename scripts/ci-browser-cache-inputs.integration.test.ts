@@ -165,11 +165,15 @@ describe.each([
           // guidance's other sources (the brand book, the recipe and the page archetypes) sit under
           // `scripts`. It also reads `rules.meta.json` at the root of core and of each workspace core
           // vendors (`ruleClaimRoots(cinder, true)`: foundation and tokens), because the manifest
-          // takes its package-level rule claims from them.
-          fingerprint: '96f07e5565d522569ba9e370e8f55d2be1a18ce23ef506aa927bc6adcd13dbaf',
+          // takes its package-level rule claims from them. It also counts
+          // `.metadata/token-readers.json` among Cinder's outputs and reads foundation's
+          // `src/styles`, because the tokens a component reads include those of the shared partials
+          // its markup names.
+          fingerprint: '93508221fba1ac5e671399412e6bdfe71bf11bacfc8c2da3bd0daff43b141230',
           inputs: [
             '$TURBO_ROOT$/components/core/{src,scripts,documentation}/**',
             '$TURBO_ROOT$/components/core/README.md',
+            '$TURBO_ROOT$/components/foundation/src/**',
             ...CINDER_RULE_FILES,
             '$TURBO_ROOT$/components/tokens/{src,scripts}/**',
             '$TURBO_ROOT$/components/tokens/package.json',

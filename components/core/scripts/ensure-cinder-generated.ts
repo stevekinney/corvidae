@@ -79,7 +79,11 @@ function findTokensDirectory(root: string): string {
 }
 
 /** The generated outputs, relative to the Cinder package. The tokens workspace's outputs are `TOKENS_GENERATED_OUTPUTS`. */
-export const CINDER_GENERATED_OUTPUTS = ['.metadata/components.json', '.metadata/guidance.json'];
+export const CINDER_GENERATED_OUTPUTS = [
+  '.metadata/components.json',
+  '.metadata/guidance.json',
+  '.metadata/token-readers.json',
+];
 
 export { TOKENS_GENERATED_OUTPUTS };
 
@@ -139,6 +143,11 @@ export function cinderGeneratedStaleness(cinder: string): string | undefined {
       .map((path) =>
         statSync(path).isDirectory() ? newestInput(path, absolute) : statSync(path).mtimeMs,
       ),
+    // The tokens a component's stylesheets read (`.metadata/token-readers.json`) include those of
+    // the foundation partials its markup names, which sit beside core in the foundation workspace.
+    ...[join(dirname(cinder), 'foundation', 'src', 'styles')]
+      .filter((path) => existsSync(path))
+      .map((path) => newestInput(path, absolute)),
     // The manifest's package-level rule claims come from `rules.meta.json` at the root of core and of
     // each workspace it vendors. A workspace with none is normal, so only the ones that exist count.
     ...ruleClaimRoots(cinder, true)

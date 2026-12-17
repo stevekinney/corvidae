@@ -4,7 +4,9 @@
  * the static assets, where the Worker reads it (`knowledge-asset.ts`), and one file with each
  * package's published version. It reads each artifact through the package's published
  * `./<id>/schema`, `./<id>/variables`, `./<id>/examples` and `./<id>/constraints` exports, never by
- * a path inside the package.
+ * a path inside the package. Each package's `./token-readers` says which tokens each component's
+ * stylesheets read: a component's own list goes into its file as `tokensRead`, and the lists
+ * inverted give each token in `tokens.json` its `readBy`.
  *
  * The build fails when two packages share a component id (the tools would name neither), and when
  * a manifest says a component has examples or constraints that its package does not export.
@@ -174,7 +176,47 @@ async function readArtifact(component: KnowledgeComponent, kind: ArtifactKind): 
   }
 }
 
-async function assetOf(component: KnowledgeComponent): Promise<KnowledgeAsset> {
+/** What a package's `./token-readers` holds: the tokens each component's stylesheets read. */
+const tokenReadersSchema = z.object({ components: z.record(z.string(), z.array(z.string())) });
+type TokenReaders = z.infer<typeof tokenReadersSchema>['components'];
+
+/** A package's token readers, read through its published `./token-readers` export. */
+async function readTokenReaders(packageName: string): Promise<TokenReaders> {
+  const specifier = `${packageName}/token-readers`;
+  try {
+    const text = await readFile(fileURLToPath(import.meta.resolve(specifier)), 'utf8');
+    return tokenReadersSchema.parse(JSON.parse(text)).components;
+  } catch (error) {
+    throw new Error(
+      `Cannot read ${specifier}, which the tokens each component reads are projected from (\`bunx turbo run metadata --filter=${packageName}\` writes it): ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+      { cause: error },
+    );
+  }
+}
+
+/**
+ * The components that read each token, by custom property, sorted by id. Two packages never share
+ * a component id (the knowledge set refuses it), so a component is listed once.
+ */
+function invertTokenReaders(
+  readers: ReadonlyMap<string, TokenReaders>,
+): ReadonlyMap<string, readonly string[]> {
+  const readBy = new Map<string, string[]>();
+  for (const components of readers.values()) {
+    for (const [id, tokens] of Object.entries(components)) {
+      for (const token of tokens) readBy.set(token, [...(readBy.get(token) ?? []), id]);
+    }
+  }
+  for (const [token, ids] of readBy) readBy.set(token, ids.toSorted());
+  return readBy;
+}
+
+async function assetOf(
+  component: KnowledgeComponent,
+  tokensRead: readonly string[],
+): Promise<KnowledgeAsset> {
   const what = `${component.package} ${component.id}`;
   const props = withoutLocalSchema(
     expectRecord(await readArtifact(component, 'schema'), `${what} schema`),
@@ -203,6 +245,7 @@ async function assetOf(component: KnowledgeComponent): Promise<KnowledgeAsset> {
   return knowledgeAssetSchema.parse({
     props,
     variables,
+    tokensRead,
     ...(examplesDocument === undefined ? {} : { examples }),
     ...(constraints === undefined ? {} : { constraints }),
   });
@@ -229,10 +272,25 @@ export async function writeKnowledgeAssets(
   // before it writes anything.
   const knowledge =
     options.sources === undefined ? componentKnowledge() : new ComponentKnowledge(sources);
+  // What each component's stylesheets read, from its package's published `./token-readers`. A
+  // component the file does not list fails the build, so a stale file cannot pass as no reads.
+  const readers = new Map(
+    await Promise.all(
+      [...new Set(knowledge.components.map((component) => component.package))].map(
+        async (name) => [name, await readTokenReaders(name)] as const,
+      ),
+    ),
+  );
   const written: string[] = [];
   for (const component of knowledge.components) {
+    const tokensRead = readers.get(component.package)?.[component.id];
+    if (tokensRead === undefined) {
+      throw new Error(
+        `${component.package}/token-readers lists no ${component.id}: run \`bunx turbo run metadata --filter=${component.package}\` and build again.`,
+      );
+    }
     const urlPath = knowledgeAssetPath(component.package, component.id);
-    await writeJson(outputDirectory, urlPath, await assetOf(component));
+    await writeJson(outputDirectory, urlPath, await assetOf(component, tokensRead));
     written.push(urlPath);
   }
   const packages = await Promise.all(
@@ -267,7 +325,11 @@ export async function writeKnowledgeAssets(
     written.push(urlPath);
   }
   const { light, dark } = await readThemeValues();
-  await writeJson(outputDirectory, TOKENS_PATH, projectTokens(readRegistry().entries, light, dark));
+  await writeJson(
+    outputDirectory,
+    TOKENS_PATH,
+    projectTokens(readRegistry().entries, light, dark, invertTokenReaders(readers)),
+  );
   written.push(TOKENS_PATH);
   return written;
 }

@@ -15,6 +15,7 @@
       "default": "./src/index.ts"
     },
     "./manifest": "./.metadata/components.json",
+    "./token-readers": "./.metadata/token-readers.json",
     "./*/schema": "./.metadata/*/schema.json",
     "./*/variables": "./.metadata/*/variables.json",
     "./*/examples": "./.metadata/*/examples.json",

@@ -11,8 +11,9 @@
  *
  * A component library also exports the derived metadata its `metadata` Turborepo task writes into
  * the ignored `.metadata/` directory (COR-2078): `./manifest`, and the wildcard
- * `./*\/schema`, `./*\/variables`, `./*\/examples` and `./*\/constraints`, and Cinder its authored
- * guidance as `./guidance`. Those are JSON a task generates, so they neither name source nor exist
+ * `./*\/schema`, `./*\/variables`, `./*\/examples` and `./*\/constraints`, each such library the
+ * design tokens its components read as `./token-readers`, and Cinder its authored guidance as
+ * `./guidance`. Those are JSON a task generates, so they neither name source nor exist
  * in a fresh checkout.
  *
  * The foundation workspace (COR-2084) exports whole directories of shared source and stylesheets:
@@ -23,6 +24,7 @@ const sourceRoot = './src/index.ts';
 const metadataExports: Readonly<Record<string, string>> = {
   './manifest': './.metadata/components.json',
   './guidance': './.metadata/guidance.json',
+  './token-readers': './.metadata/token-readers.json',
   './*/schema': './.metadata/*/schema.json',
   './*/variables': './.metadata/*/variables.json',
   './*/examples': './.metadata/*/examples.json',
