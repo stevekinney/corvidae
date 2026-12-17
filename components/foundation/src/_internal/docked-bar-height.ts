@@ -21,6 +21,66 @@ const bars = new Set<Element>();
 let stopListeningToViewport: (() => void) | null = null;
 
 /**
+ * One observer per tracked bar that reports the bar moving with no change to its size, which no
+ * resize listener sees (COR-3196): after a viewport resize the page can lay the bars out once
+ * before its own height rules apply, and then move them into place. Its root is the bar's own box,
+ * so any move changes how much of the bar it covers.
+ */
+const moveObservers = new Map<Element, IntersectionObserver>();
+
+/** Every whole percent, so a move of a bar the page already clips is seen as well. */
+const MOVE_THRESHOLDS = Array.from({ length: 101 }, (_, step) => step / 100);
+
+function sameBox(first: DOMRectReadOnly, second: DOMRectReadOnly): boolean {
+  return (
+    first.top === second.top &&
+    first.left === second.left &&
+    first.width === second.width &&
+    first.height === second.height
+  );
+}
+
+/**
+ * Watches a bar from where it is now. An observer reports once as it starts and again when the
+ * share of the bar inside its root crosses a threshold; either report measures again only when the
+ * bar's box is no longer the one it was watched from, so a report never starts another by itself.
+ */
+function watchForMove(bar: Element): void {
+  moveObservers.get(bar)?.disconnect();
+  moveObservers.delete(bar);
+  if (typeof IntersectionObserver !== 'function') return;
+  const box = bar.getBoundingClientRect();
+  if (!(box.width > 0 && box.height > 0)) return;
+  const root = document.documentElement;
+  const rootMargin = [
+    box.top,
+    root.clientWidth - box.right,
+    root.clientHeight - box.bottom,
+    box.left,
+  ]
+    .map((inset) => `${String(-Math.floor(inset))}px`)
+    .join(' ');
+  // The bar is read again rather than taken from the report: a report's rect can round otherwise
+  // than `getBoundingClientRect()` does, and an unmoved bar would then measure again every frame.
+  const onReport = (): void => {
+    if (!sameBox(bar.getBoundingClientRect(), box)) publish();
+  };
+  let observer: IntersectionObserver;
+  try {
+    // The document as the root keeps the margin in a frame as well.
+    observer = new IntersectionObserver(onReport, {
+      root: document,
+      rootMargin,
+      threshold: MOVE_THRESHOLDS,
+    });
+  } catch {
+    observer = new IntersectionObserver(onReport, { rootMargin, threshold: MOVE_THRESHOLDS });
+  }
+  observer.observe(bar);
+  moveObservers.set(bar, observer);
+}
+
+/**
  * How far the toasts are lifted, or `undefined` when no tracked bar is drawn. It is the distance
  * from the viewport's bottom edge, above the keyboard, to the top of the highest bar docked there:
  * a bar is docked when its bottom edge reaches that edge or the top of a docked bar under it, or
@@ -58,6 +118,7 @@ function dockedDistance(): number | undefined {
 function publish(): void {
   const root = document.documentElement;
   const distance = bars.size === 0 ? undefined : dockedDistance();
+  for (const bar of bars) watchForMove(bar);
   if (distance === undefined) {
     root.style.removeProperty(DOCKED_BAR_HEIGHT_PROPERTY);
     return;
@@ -88,8 +149,9 @@ function listenToViewport(): () => void {
  * Starts tracking a bar docked to the bottom of the page and returns the function that stops it.
  * While it is tracked, `--_cinder-docked-action-bar-height` is the distance from the viewport's
  * bottom to the top of the highest docked bar (see {@link dockedDistance}), measured again when any
- * tracked bar mounts, unmounts or changes size, and when the viewport or the keyboard does. Where
- * `ResizeObserver` is missing a bar's own size changes are not followed.
+ * tracked bar mounts, unmounts, changes size or moves, and when the viewport or the keyboard does.
+ * Where `ResizeObserver` is missing a bar's own size changes are not followed, and where
+ * `IntersectionObserver` is missing its moves are not.
  */
 export function trackDockedBar(bar: HTMLElement): () => void {
   if (typeof document === 'undefined' || typeof window === 'undefined') return () => {};
@@ -103,6 +165,8 @@ export function trackDockedBar(bar: HTMLElement): () => void {
     if (stopped) return;
     stopped = true;
     observer?.disconnect();
+    moveObservers.get(bar)?.disconnect();
+    moveObservers.delete(bar);
     bars.delete(bar);
     if (bars.size === 0) {
       stopListeningToViewport?.();

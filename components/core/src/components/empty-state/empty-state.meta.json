@@ -2,7 +2,7 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "feedback",
   "status": "stable",
-  "purpose": "Empty content follows its leading edge. Page placement centres recovery.",
+  "purpose": "One centred stack for a view with nothing to show; page placement also fills a route or dialog.",
   "tags": ["feedback", "empty"],
   "useWhen": [
     "Suggest a next step in an empty list, table, or workspace.",
@@ -10,7 +10,7 @@
     "Confirming all work is finished (done kind), or that a filter hid every item (filtered kind).",
     "Saying a thing doesn't exist (not-found kind), or that a recoverable condition blocks the view (blocked kind).",
     "Saying that a setting the person chose, such as a disabled plugin, holds content back with the disabled kind.",
-    "Centred recovery for a whole route or dialog body with placement=\"page\"."
+    "A whole route or dialog body, with placement=\"page\"."
   ],
   "avoidWhen": [
     { "reason": "Indicating that data is still loading — use skeleton or spinner instead." },

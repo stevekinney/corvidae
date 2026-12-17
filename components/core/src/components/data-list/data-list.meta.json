@@ -16,5 +16,11 @@
     },
     { "reason": "Rendering tabular data with rows and columns — use table instead." }
   ],
-  "related": ["stacked-list-item", "description-list", "table"]
+  "related": ["stacked-list-item", "description-list", "table"],
+  "settableVariables": [
+    {
+      "name": "--cinder-data-list-inline-inset",
+      "description": "How far a status-first row, a group header, the row hairline and the insertion strip keep their content from the list's inline edges (default: space 3.5). Set it to the page's own gutter when the list runs edge to edge, so row text stays on the page's edge."
+    }
+  ]
 }

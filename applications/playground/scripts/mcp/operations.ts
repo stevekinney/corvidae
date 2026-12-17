@@ -230,6 +230,20 @@ const getOutput = componentSchema.extend({
     ),
   props: z.record(z.string(), z.unknown()).describe("The component's props as a JSON Schema."),
   variables: z.array(z.string()).describe('The CSS custom properties that restyle the component.'),
+  settableVariables: z
+    .array(
+      z.looseObject({
+        name: z
+          .string()
+          .describe('The CSS custom property, such as --cinder-data-list-inline-inset.'),
+        description: z
+          .string()
+          .describe('What the component does with it, and what setting it changes.'),
+      }),
+    )
+    .describe(
+      'The CSS custom properties a page is meant to set on the component, each with what it does. Empty when the component lists none, which says nothing either way: `variables` still lists what its stylesheet declares.',
+    ),
   examples: z
     .array(exampleSchema)
     .optional()
@@ -280,6 +294,10 @@ const getComponent = defineOperation<typeof getInput, typeof getOutput, Knowledg
       rules: (component.rules ?? []).map(describeClaim),
       props: asset.props,
       variables: asset.variables,
+      settableVariables: (component.settableVariables ?? []).map(({ name, description }) => ({
+        name,
+        description,
+      })),
       ...(asset.examples === undefined ? {} : { examples: asset.examples }),
       ...(asset.constraints === undefined ? {} : { constraints: asset.constraints }),
     };

@@ -69,6 +69,20 @@ describe('TokenKnowledge', () => {
     ]);
   });
 
+  test('falls back to the tokens that match some of the words, the most words first, when none matches them all', () => {
+    expect(knowledge.search('surface well zebra').tokens.map((token) => token.name)).toEqual([
+      '--cinder-surface-inset',
+      '--cinder-surface-raised',
+      '--cinder-text-muted',
+    ]);
+    expect(knowledge.search('surface well zebra').total).toBe(3);
+  });
+
+  test('skips filler words, so a sentence about nothing here finds nothing', () => {
+    expect(knowledge.search('between the of')).toEqual({ tokens: [], total: 0 });
+    expect(knowledge.search('zebra between the')).toEqual({ tokens: [], total: 0 });
+  });
+
   test('puts an exact custom property name first', () => {
     expect(knowledge.search('--cinder-text-muted').tokens[0]?.name).toBe('--cinder-text-muted');
   });

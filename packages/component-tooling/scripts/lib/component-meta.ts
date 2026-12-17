@@ -22,8 +22,14 @@ import {
   ruleClaimsSchema,
   type RuleClaim,
 } from './rule-claims.ts';
+import {
+  parseSettableVariables,
+  settableVariablesSchema,
+  unreadSettableVariables,
+  type SettableVariable,
+} from './settable-variables.ts';
 
-export type { CategoryId, StatusLevel };
+export type { CategoryId, SettableVariable, StatusLevel };
 
 const cinderRoot = join(import.meta.dir, '../../../../components/core');
 
@@ -89,6 +95,8 @@ export type ComponentMetadata = {
   a11y?: A11yMetadata;
   /** Which Loupe rules the component satisfies, and how. Absent when it makes no claim. */
   rules?: RuleClaim[];
+  /** The CSS variables a page is meant to set on the component. Absent when there are none. */
+  settableVariables?: SettableVariable[];
 };
 
 /** Everything a `<name>.meta.json` holds: the manifest fields plus authoring-only ones. */
@@ -226,6 +234,11 @@ export function buildComponentMetaSchema(): Record<string, unknown> {
         description:
           'Which Loupe rules the component satisfies, and how: by default, through a named option, or by leaving it to the page.',
       },
+      settableVariables: {
+        ...settableVariablesSchema(),
+        description:
+          'The CSS variables a page is meant to set on the component, each with what it does. List only a variable the component stylesheet reads; never internal or script-set state.',
+      },
     },
   };
 }
@@ -272,6 +285,7 @@ const KNOWN_FIELDS = new Set([
   'compound',
   'composeOnly',
   'rules',
+  'settableVariables',
 ]);
 
 function parseAvoidWhen(value: unknown): AvoidWhenEntry[] | string {
@@ -430,6 +444,14 @@ export function parseComponentMeta(
     if (typeof rules === 'string') return fail(rules);
     metadata.rules = rules;
   }
+  if (value['settableVariables'] !== undefined) {
+    const settableVariables = parseSettableVariables(
+      value['settableVariables'],
+      'settableVariables',
+    );
+    if (typeof settableVariables === 'string') return fail(settableVariables);
+    metadata.settableVariables = settableVariables;
+  }
   return { ok: true, metadata };
 }
 
@@ -465,9 +487,17 @@ export function readComponentMeta(
     };
   }
   const parsed = parseComponentMeta(value, id, file);
-  if (!parsed.ok || parsed.metadata.rules === undefined) return parsed;
+  if (!parsed.ok) return parsed;
   // A claim that the component handles a rule is a promise: the test it cites must exist.
-  const missing = claimsWithMissingTest(parsed.metadata.rules, repositoryRoot);
+  const missing = [
+    ...(parsed.metadata.rules === undefined
+      ? []
+      : claimsWithMissingTest(parsed.metadata.rules, repositoryRoot)),
+    // So is a listed variable: the component's own stylesheet must read it.
+    ...(parsed.metadata.settableVariables === undefined
+      ? []
+      : unreadSettableVariables(parsed.metadata.settableVariables, directory)),
+  ];
   return missing.length === 0
     ? parsed
     : { ok: false, error: { componentId: id, file, reason: missing.join('; ') } };

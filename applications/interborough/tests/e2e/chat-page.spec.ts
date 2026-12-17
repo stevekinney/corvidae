@@ -181,6 +181,30 @@ test.describe('an open chat on the sample world', () => {
     });
   });
 
+  test('keeps the details sheet docked on the composer after a resize to 320 by 640 (COR-3196)', async ({
+    page,
+  }) => {
+    await openRefundChat(page, { width: 375, height: 812 });
+    await trail(page).getByRole('button', { name: TITLE }).click();
+    const sheet = page.getByRole('dialog', { name: TITLE });
+    await expect(sheet).toHaveAttribute('data-cinder-sheet', 'docked');
+    await resizeAndSettle(page, { width: 320, height: 640 });
+    // The sheet's bottom is the docked distance Cinder publishes on the root; reading both says
+    // which of the two was wrong when the sheet covers the composer.
+    await expect
+      .poll(async () => {
+        const boxes = await readBoxes(page, { sheet, composer: page.locator('.chat-input-area') });
+        const published = await page.evaluate(() =>
+          document.documentElement.style.getPropertyValue('--_cinder-docked-action-bar-height'),
+        );
+        return {
+          gap: Math.round(boxes.sheet.y + boxes.sheet.height - boxes.composer.y),
+          published,
+        };
+      })
+      .toMatchObject({ gap: 0 });
+  });
+
   test('opens the details as a bottom sheet with Copy session ID inside it at 375 pixels (COR-2438 16g)', async ({
     page,
   }) => {

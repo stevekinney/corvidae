@@ -163,6 +163,21 @@ describe('Loupe rule claims in the manifest', () => {
     for (const component of bare) expect(component).not.toHaveProperty('rules');
   });
 
+  it('carries the settable variables of a component on its entry, and none on one that lists none', async () => {
+    const manifest = await buildManifest();
+    const list = manifest.components.find((component) => component.id === 'data-list');
+    expect(list?.settableVariables).toEqual([
+      { name: '--cinder-data-list-inline-inset', description: expect.any(String) },
+    ]);
+    const bare = manifest.components.filter(
+      (component) => component.settableVariables === undefined,
+    );
+    expect(bare.length).toBeGreaterThan(0);
+    for (const component of bare) expect(component).not.toHaveProperty('settableVariables');
+    // The variables artifact still lists what a stylesheet declares, and nothing more.
+    expect(list?.artifacts.variables).toBe('.metadata/data-list/variables.json');
+  });
+
   it('lists the claims of the workspaces core vendors apart from its components', async () => {
     const manifest = await buildManifest();
     const claim = manifest.rules?.find((entry) => entry.id === 'UI-206');

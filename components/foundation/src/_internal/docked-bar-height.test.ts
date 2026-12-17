@@ -13,9 +13,22 @@ const { DOCKED_BAR_HEIGHT_PROPERTY, trackDockedBar } = await import('./docked-ba
 
 type Box = { top: number; bottom: number };
 
+/** Every bar is as wide as the viewport and starts at its left edge. */
+const BAR_WIDTH = 375;
+
 const boxes = new Map<Element, Box>();
 const stops: Array<() => void> = [];
 let restoreRect = (): void => {};
+
+/** The intersection observers the tracker starts, which a test reports to by hand. */
+const intersectionObservers: Array<{
+  targets: Element[];
+  callback: (entries: Array<{ boundingClientRect: Box }>) => void;
+}> = [];
+const originalIntersectionObserver = Object.getOwnPropertyDescriptor(
+  globalThis,
+  'IntersectionObserver',
+);
 
 beforeAll(() => {
   restoreRect = stubPrototypeMethod(
@@ -23,9 +36,27 @@ beforeAll(() => {
     'getBoundingClientRect',
     function (this: HTMLElement) {
       const box = boxes.get(this) ?? { top: 0, bottom: 0 };
-      return { ...box, height: box.bottom - box.top } as DOMRect;
+      const height = box.bottom - box.top;
+      const width = height > 0 ? BAR_WIDTH : 0;
+      return { ...box, height, left: 0, right: width, width } as DOMRect;
     },
   );
+  Object.defineProperty(globalThis, 'IntersectionObserver', {
+    configurable: true,
+    value: class {
+      readonly record: (typeof intersectionObservers)[number];
+      constructor(callback: (typeof intersectionObservers)[number]['callback']) {
+        this.record = { targets: [], callback };
+        intersectionObservers.push(this.record);
+      }
+      observe(target: Element) {
+        this.record.targets.push(target);
+      }
+      disconnect() {
+        this.record.targets.length = 0;
+      }
+    },
+  });
 });
 
 afterEach(() => {
@@ -37,7 +68,25 @@ afterEach(() => {
 
 afterAll(() => {
   restoreRect();
+  if (originalIntersectionObserver) {
+    Object.defineProperty(globalThis, 'IntersectionObserver', originalIntersectionObserver);
+  } else {
+    Reflect.deleteProperty(globalThis, 'IntersectionObserver');
+  }
 });
+
+/**
+ * Reports to the observer watching `target`, as a browser would after a layout, with the target's
+ * rect rounded to whole pixels as a report's rect can be where `getBoundingClientRect()` is not.
+ */
+function reportMove(target: Element): void {
+  const watching = intersectionObservers.filter((record) => record.targets.includes(target));
+  expect(watching).toHaveLength(1);
+  const box = target.getBoundingClientRect();
+  watching[0]?.callback([
+    { boundingClientRect: { top: Math.round(box.top), bottom: Math.round(box.bottom) } },
+  ]);
+}
 
 /** Tracks a bar whose box runs from `top` to `bottom`, measured from the top of the viewport. */
 function bar(top: number, bottom: number): HTMLElement {
@@ -122,6 +171,39 @@ describe('trackDockedBar', () => {
         Reflect.deleteProperty(globalThis, 'ResizeObserver');
       }
     }
+  });
+
+  test('bars that move into place after a resize, keeping their sizes, are measured again (COR-3196)', () => {
+    const viewport = window.innerHeight;
+    // After the viewport shrinks, the page lays out once while its column is still the old height:
+    // the composer straddles the bottom edge and the 65px tab bar is under it, out of view. Only
+    // the composer counts, by its own 110px.
+    const tabBar = bar(viewport + 107, viewport + 172);
+    const composer = bar(viewport - 3, viewport + 107);
+    window.dispatchEvent(new Event('resize'));
+    expect(published()).toBe('110px');
+    // The column takes the new height and both bars move up into place. Neither changes size, so
+    // no resize is reported; the composer now sits on the tab bar.
+    boxes.set(tabBar, { top: viewport - 65, bottom: viewport });
+    boxes.set(composer, { top: viewport - 175, bottom: viewport - 65 });
+    reportMove(composer);
+    expect(published()).toBe('175px');
+  });
+
+  test('a report from a bar that has not moved measures nothing again, whatever rect it carries', () => {
+    const viewport = window.innerHeight;
+    // At a fractional position, which the report's rounded rect does not match.
+    const composer = bar(viewport - 110.5, viewport - 0.5);
+    expect(published()).toBe('111px');
+    const watching = intersectionObservers.filter((record) => record.targets.includes(composer));
+    // A stale value the tracker would overwrite if the report measured again.
+    document.documentElement.style.setProperty(DOCKED_BAR_HEIGHT_PROPERTY, '1px');
+    reportMove(composer);
+    expect(published()).toBe('1px');
+    // The same observer is still the one watching: the report started no other.
+    expect(intersectionObservers.filter((record) => record.targets.includes(composer))).toEqual(
+      watching,
+    );
   });
 
   test('a bar that is not drawn does not count', () => {
