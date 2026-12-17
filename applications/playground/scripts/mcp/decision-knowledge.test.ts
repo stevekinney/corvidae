@@ -116,9 +116,7 @@ describe('DecisionKnowledge', () => {
   });
 
   test('serves every field of a decision unchanged, and not the project’s own bookkeeping', () => {
-    const served = describeDecision(
-      knowledge.all()[0]! as ReturnType<typeof knowledge.all>[number],
-    );
+    const served = describeDecision(knowledge.all()[0]!);
     expect(served).toEqual(
       entry('on-button', { rules: ['UI-052'], conditions: ['pointer: coarse'] }),
     );
@@ -139,10 +137,7 @@ describe('the decisions the tools serve, on the real ledger', () => {
     guidanceTopic: async () => {
       throw new Error('no topic');
     },
-    tokens: async () =>
-      new TokenKnowledge({ namespaces: ['x'], tokens: [] } as unknown as ConstructorParameters<
-        typeof TokenKnowledge
-      >[0]),
+    tokens: async () => new TokenKnowledge({ namespaces: ['x'], tokens: [] }),
     publishedVersions: async () => new Map([['@lostgradient/cinder', '1.0.0']]),
   };
   const handler = createKnowledgeHandler(host);
