@@ -13,6 +13,8 @@ The bar has four kinds of facet, and each is a single control in the row, except
 - **`toggle`**: a chip that is on or off, with a dot and a count ("Missed runs 1"). It sits beside the segments for a warning filter that is not a segment, because a row can be both in a segment and in the filter. `menuOnly` (default `false`) keeps it out of the row.
 - **`custom`**: a consumer-supplied snippet for a control that cannot be expressed as a list, such as a date-range picker. `menuOnly` (default `false`) keeps it out of the row.
 
+An option whose label is an identifier (a price version such as `pv-2026-09`, a model name) sets `code: true`, as a `Select` option does. A select facet draws it in the monospace face in its list and on the control once it is chosen, and a choice facet's popover row and the Filter menu draw its label so too. The row that clears a select facet keeps the default face.
+
 ## Layouts
 
 The layout is chosen in script, because the controls that disappear move into a menu. The server has no viewport and measures nothing, so its markup is the wide form, wrapped so the bar never overflows at any width, until the client measures the row: the root carries `data-cinder-measured` from that point and never in server markup.
