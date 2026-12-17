@@ -1,7 +1,7 @@
 {
   "issue": "COR-2087",
   "branch": "cor-2087",
-  "checkedAt": "2337e9dcd9b799a0d3182cdddcf7ca4ac4db42be",
+  "checkedAt": "42fd6da8dbcfd99c49dbf2caf9654b24b404728a",
   "briefVersion": "fe7c211faf71",
   "status": "BLOCKED",
   "criteria": [
@@ -43,7 +43,7 @@
     {
       "id": "COR-2087 AC8",
       "status": "not-met",
-      "evidence": "CI not run; coordinator dispatches gh workflow run main.yml --ref cor-2087 -f chef_candidate=<pushed head>."
+      "evidence": "main.yml run 49996092465 at a1842013fd failed; the branch's own failures are fixed in 072ffd6ce8 (playground route-styles filter: static-export budget and its two integration tests) and 42fd6da8db (check-component-css accepts @lostgradient/<family>/components/<leaf>/<leaf>.css imports; border-tier-container-roots, archetypes and the root release:check task inputs read the family workspaces). Each failing test reproduced locally and passes. The one Interborough end-to-end failure (chat-regeneration-expiry.spec.ts:496, coarse phone) fails identically at main 6f50af8696 (control run 49993140577: 1 failed, 218 passed), so it is not the move; the visual diff's 17 images (grid-list, modal, segmented-control, tool-picker) also differ between same-revision repeats at the base. A new main.yml run on the pushed head is the coordinator's."
     },
     {
       "id": "COR-2087 AC9",
