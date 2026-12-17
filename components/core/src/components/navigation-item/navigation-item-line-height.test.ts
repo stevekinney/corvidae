@@ -28,9 +28,9 @@ describe('NavigationItem long labels and dividers', () => {
     expect(css).toMatch(/\.cinder-navigation-item\s*\{[^}]*overflow-wrap:\s*anywhere;/);
   });
 
-  test('side-by-side items draw no row divider, in a bar or on their own', () => {
+  test('no navigation item draws a row divider, side by side or stacked', () => {
     expect(css).toMatch(
-      /^\s*\.cinder-navigation-item\[data-variant='horizontal'\]\[data-cinder-row-divider\]::after,/m,
+      /^\s*\.cinder-navigation-item\[data-cinder-row-divider\]::after\s*\{\s*content:\s*none;/m,
     );
   });
 });
