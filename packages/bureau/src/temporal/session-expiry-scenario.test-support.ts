@@ -376,7 +376,8 @@ try {
       await check(ENDS, 'one call settled, then the other lapsed', async () => {
         const settledFirst = await start(lapsing, 'approval-pair', 'settled-first');
         await held(lapsing, settledFirst, 2);
-        const [first, second] = (await stateOf(settledFirst)).approvals ?? [];
+        const heldState = await stateOf(settledFirst);
+        const [first, second] = heldState.approvals ?? [];
         assert(first && second);
         assert.deepEqual(
           await decide(lapsing, settledFirst, decision(first, 'settled-first/deny', 'deny')),
@@ -450,7 +451,8 @@ try {
         await handle(resent).result();
         assert.equal(count('effect:transfer:resent'), 1);
         assert.equal(count('generate:resent:1'), 1);
-        assert.deepEqual((await stateOf(resent)).expired, []);
+        const resentState = await stateOf(resent);
+        assert.deepEqual(resentState.expired, []);
       });
 
       // AC3: a decision accepted before the lapse settles as before, and the call runs once. A

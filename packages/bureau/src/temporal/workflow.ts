@@ -464,17 +464,23 @@ function createApprovalHold(
        */
       const lapsingWhile = async <T>(work: Promise<T>): Promise<T> => {
         if (!expiring) return work;
-        let finished = false;
+        const progress = { finished: false };
         const done = work.then(
           () => {
-            finished = true;
+            progress.finished = true;
+            return true;
           },
           () => {
-            finished = true;
+            progress.finished = true;
+            return true;
           },
         );
-        for (let lapse = nextLapse(); lapse !== undefined && !finished; lapse = nextLapse()) {
-          if (await condition(() => finished, Math.max(lapse - Date.now(), 1))) break;
+        for (
+          let lapse = nextLapse();
+          lapse !== undefined && !progress.finished;
+          lapse = nextLapse()
+        ) {
+          if (await condition(() => progress.finished, Math.max(lapse - Date.now(), 1))) break;
           expireDue(lapse);
         }
         await done;
