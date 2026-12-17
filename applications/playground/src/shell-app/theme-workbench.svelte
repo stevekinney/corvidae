@@ -73,6 +73,11 @@
   </div>
 
   <ThemeWorkbenchToolbar {workbench} {controller} />
+  <!-- What the page is for and the order to work in, for someone who has never seen it. -->
+  <p class="lede" data-testid="theme-builder-lede">
+    Every Cinder component is drawn from tokens: named colors, type and spacing. Pick one, change
+    it, and watch the preview. Export gives you a CSS file.
+  </p>
   {#if controller !== undefined}
     <ThemeWorkbenchDraftBar {controller} {workbench} />
   {/if}
@@ -123,7 +128,7 @@
 <style>
   .workbench {
     display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
@@ -170,6 +175,14 @@
      * change and lose the person's place when it shrinks again, so anchor on the token list.
      */
     overflow-anchor: none;
+  }
+  .lede {
+    margin: 0;
+    padding: 8px 16px;
+    border-block-end: 1px solid var(--cinder-border);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-relaxed);
   }
   .skip-link {
     position: absolute;

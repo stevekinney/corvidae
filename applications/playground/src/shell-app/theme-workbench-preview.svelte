@@ -266,11 +266,13 @@
 </section>
 
 <style>
+  /* The pane fills its column, and grows past it when its bars and the frame's minimum need more
+     (enlarged text): the column then scrolls the whole pane, with nothing left outside it. */
   .preview {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    min-height: 0;
+    min-height: min-content;
     height: 100%;
   }
   .preview__bar {

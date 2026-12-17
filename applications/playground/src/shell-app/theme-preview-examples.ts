@@ -29,12 +29,23 @@ export type PreviewExampleComponent = {
 
 type ExampleModule = { default: unknown; title?: unknown };
 
-function scenarioLoader(id: string): (() => Promise<unknown>) | undefined {
+/**
+ * The loader `table` holds for `<component>/<scenario>`, read through own keys only: an id such
+ * as `constructor/x` or `__proto__/y` names nothing rather than a property every object has.
+ */
+export function exampleLoaderIn(
+  table: typeof exampleLoaders,
+  id: string,
+): (() => Promise<unknown>) | undefined {
   const [component, scenario, extra] = id.split('/');
   if (component === undefined || scenario === undefined || extra !== undefined) return undefined;
-  if (!Object.hasOwn(exampleLoaders, component)) return undefined;
-  const scenarios = exampleLoaders[component]!.scenarios;
+  if (!Object.hasOwn(table, component)) return undefined;
+  const scenarios = table[component]!.scenarios;
   return Object.hasOwn(scenarios, scenario) ? scenarios[scenario] : undefined;
+}
+
+function scenarioLoader(id: string): (() => Promise<unknown>) | undefined {
+  return exampleLoaderIn(exampleLoaders, id);
 }
 
 let componentsCache: readonly PreviewExampleComponent[] | undefined;

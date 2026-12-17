@@ -5,8 +5,9 @@
    * end side, undo and redo, the save state, the checks button (with the number of outstanding
    * findings), and Import and Export. Export is the page's one primary action.
    */
-  import { Badge, Button } from '@lostgradient/cinder';
+  import { Badge, Button, Dropdown } from '@lostgradient/cinder';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Undo2 from '@lucide/svelte/icons/undo-2';
 
@@ -30,6 +31,8 @@
   };
 
   const issues = $derived(workbench.findingsCount);
+  /** Whether the import dialog is open: Import on the bar, or the phone's More menu. */
+  let importing = $state(false);
   const exportBlocked = $derived(workbench.exportReadiness.startsWith('blocked'));
 
   /*
@@ -111,7 +114,7 @@
     {#if exportBlocked}
       <!-- Visible beside the count, not only in its tooltip; the readiness below is read aloud. -->
       <span class="app-bar__blocked" aria-hidden="true" data-testid="export-blocked">
-        Export blocked
+        Fix before export
       </span>
     {/if}
     <Button
@@ -144,7 +147,39 @@
       {READINESS_LABELS[workbench.exportReadiness]}
     </span>
     {#if controller !== undefined}
-      <ThemeInterchange {controller} onReviewChecks={() => (workbench.checksOpen = true)} />
+      <ThemeInterchange
+        {controller}
+        bind:importing
+        onReviewChecks={() => (workbench.checksOpen = true)}
+      />
+      <!-- A phone keeps the bar to one row: Back, Undo, Redo and Import move into this menu.
+           Wider screens hide it and show those on the bar. -->
+      <div class="app-bar__more">
+        <Dropdown id="theme-builder-more">
+          <Dropdown.Trigger
+            variant="ghost"
+            size="sm"
+            iconOnly
+            caretVisible={false}
+            aria-label="More actions"
+          >
+            <Ellipsis size={16} strokeWidth={1.75} aria-hidden="true" />
+          </Dropdown.Trigger>
+          <Dropdown.Menu>
+            <Dropdown.Item disabled={!controller.canUndo} onclick={() => void controller.undo()}>
+              {controller.undoLabel === null ? 'Undo' : `Undo ${controller.undoLabel}`}
+            </Dropdown.Item>
+            <Dropdown.Item disabled={!controller.canRedo} onclick={() => void controller.redo()}>
+              {controller.redoLabel === null ? 'Redo' : `Redo ${controller.redoLabel}`}
+            </Dropdown.Item>
+            <Dropdown.Item disabled={controller.draft === null} onclick={() => (importing = true)}>
+              Import a theme
+            </Dropdown.Item>
+            <Dropdown.Separator />
+            <Dropdown.Item href="/">Back to the components</Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown>
+      </div>
     {:else}
       <Button label="Export" variant="primary" size="sm" disabled />
     {/if}
@@ -246,28 +281,59 @@
     inset-block-start: 0;
     inset-inline-start: 0;
   }
-  /* A phone keeps the start side on one line and moves the actions to a second row. */
+  .app-bar__more {
+    display: none;
+  }
+  /*
+   * A phone keeps the bar to one row: the theme menu on the start side, the save state, Checks,
+   * Export and More on the end. The page's title is read to screen readers and the lede below
+   * says what the page is; Back, Undo, Redo and Import are in More. Enlarged text may wrap.
+   */
   @media (max-width: 767.98px) {
     .app-bar {
-      padding: 8px 12px;
-    }
-    /* The actions keep their size; at the narrowest widths they take another row instead of
-       squeezing Undo and Redo below their targets. */
-    .app-bar__end {
-      flex: 1 1 100%;
       flex-wrap: wrap;
       gap: 4px;
-      justify-content: space-between;
+      padding: 8px 12px;
     }
-    .app-bar__save-detail,
+    /* The theme name keeps room for its words; enlarged text moves the actions to a second row
+       rather than breaking the name inside a word. */
+    .app-bar__start {
+      flex: 1 1 0;
+      flex-wrap: nowrap;
+      min-width: min(100%, 9rem);
+    }
+    .app-bar__end {
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+    /* What Undo or Redo just did is said on a row of its own while it shows. */
+    .app-bar__notice {
+      order: 1;
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+    .app-bar__history,
     .app-bar__blocked,
-    .app-bar__back-text {
+    .app-bar :global([data-testid='back-to-components']) {
       display: none;
     }
-    /* Beside the save state when it fits, otherwise on a row of its own, never a sliver. */
-    .app-bar__notice {
-      flex: 1 1 8rem;
-      min-width: 0;
+    .app-bar__more {
+      display: block;
+    }
+    .app-bar__save-detail {
+      display: none;
+    }
+    h1 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 </style>

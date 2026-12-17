@@ -11,6 +11,7 @@ import {
   postToPreview,
   previewFrame,
   selectContext,
+  showInPreview,
   trackConsoleProblems,
   waitForPreviewApplied,
   waitForScene,
@@ -153,10 +154,16 @@ test.describe('enlarged text', () => {
       await page.locator('#theme-builder-color-accent-text-text').fill('oklch(0.92 0.05 150)');
       await page.keyboard.press('Enter');
       await page.keyboard.press('Escape');
-      const undo = page.getByRole('button', { name: 'Undo', exact: true });
-      await expect(undo).toBeEnabled();
       await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-      await undo.click();
+      if (width < 768) {
+        // A phone keeps Undo in the app bar's More menu.
+        await page.getByRole('button', { name: 'More actions' }).click();
+        await page.getByRole('menuitem', { name: /^Undo / }).click();
+      } else {
+        const undo = page.getByRole('button', { name: 'Undo', exact: true });
+        await expect(undo).toBeEnabled();
+        await undo.click();
+      }
       const notice = page.getByTestId('history-notice');
       await expect(notice).toContainText('Undid');
       const { scroll, client } = await notice.evaluate((node) => ({
@@ -179,23 +186,37 @@ test.describe('enlarged text', () => {
             bar.clientWidth -
             parseFloat(barStyle.paddingInlineStart) -
             parseFloat(barStyle.paddingInlineEnd);
-          return [...pane.querySelectorAll('select')].flatMap((select) => {
-            const style = getComputedStyle(select);
-            const probe = document.createElement('span');
-            probe.style.cssText = `position: absolute; white-space: nowrap; font: ${style.font}`;
-            probe.textContent = select.selectedOptions[0]?.textContent ?? '';
-            document.body.append(probe);
-            const needed =
-              probe.getBoundingClientRect().width +
-              parseFloat(style.paddingInlineStart) +
-              parseFloat(style.paddingInlineEnd);
-            probe.remove();
-            const width = select.getBoundingClientRect().width;
-            // A choice longer than the whole bar can only be given the whole bar.
-            return width + 1 >= Math.min(needed, barWidth)
+          // The Show picker is a field drawn as a button: its value ends in an ellipsis only when
+          // the field already has the whole bar.
+          const pickers = [
+            ...pane.querySelectorAll<HTMLElement>('button[role="combobox"]'),
+          ].flatMap((trigger) => {
+            const value = trigger.querySelector<HTMLElement>('.cinder-combobox__trigger-value')!;
+            const truncated = value.scrollWidth > value.clientWidth + 1;
+            const width = trigger.getBoundingClientRect().width;
+            return !truncated || width + 1 >= barWidth
               ? []
-              : [`${select.id}: ${Math.round(width)}px for ${Math.round(needed)}px`];
+              : [`${trigger.id}: "${value.textContent?.trim()}" cut at ${Math.round(width)}px`];
           });
+          return [...pane.querySelectorAll('select')]
+            .flatMap((select) => {
+              const style = getComputedStyle(select);
+              const probe = document.createElement('span');
+              probe.style.cssText = `position: absolute; white-space: nowrap; font: ${style.font}`;
+              probe.textContent = select.selectedOptions[0]?.textContent ?? '';
+              document.body.append(probe);
+              const needed =
+                probe.getBoundingClientRect().width +
+                parseFloat(style.paddingInlineStart) +
+                parseFloat(style.paddingInlineEnd);
+              probe.remove();
+              const width = select.getBoundingClientRect().width;
+              // A choice longer than the whole bar can only be given the whole bar.
+              return width + 1 >= Math.min(needed, barWidth)
+                ? []
+                : [`${select.id}: ${Math.round(width)}px for ${Math.round(needed)}px`];
+            })
+            .concat(pickers);
         });
         expect(short).toEqual([]);
       });
@@ -251,10 +272,13 @@ test.describe('enlarged text', () => {
           );
         };
         // CopyButton's icon face keeps a 24px mouse target outside its one-em box, which is
-        // accepted in ui.rules.md (UI-002); it holds no words.
+        // accepted in ui.rules.md (UI-002); it holds no words. A field drawn as a button (the
+        // Show picker) ends a long value in an ellipsis, as Cinder's Select does, and names the
+        // whole value in its list; it is a field, not a button label.
         const buttons = [...document.querySelectorAll<HTMLElement>('button')].filter(
           (button) =>
-            button.getBoundingClientRect().width > 0 && !button.matches('.cinder-copy-button'),
+            button.getBoundingClientRect().width > 0 &&
+            !button.matches('.cinder-copy-button, [role="combobox"]'),
         );
         for (const button of buttons) {
           const name = button.textContent.trim().slice(0, 30);
@@ -327,8 +351,11 @@ test.describe('responsive layout', () => {
           }
           node.data = original;
         }
-        const undo = bar.querySelector('button[aria-label="Undo"]')!.getBoundingClientRect();
-        return { spill, undo: undo.width };
+        // A phone keeps Undo and Redo in the More menu, so its trigger is the one to measure.
+        const history = [
+          ...bar.querySelectorAll('button[aria-label="Undo"], button[aria-label="More actions"]'),
+        ].find((button) => button.getClientRects().length > 0)!;
+        return { spill, undo: history.getBoundingClientRect().width };
       });
       expect(result.spill).toEqual([]);
       // The history buttons once gave up their width to make room on a phone.
@@ -357,16 +384,18 @@ test.describe('responsive layout', () => {
     expect(overlaps).toBe(0);
   });
 
-  test('1280px: the preview controls that wrap start their row at the same edge', async ({
-    page,
-  }) => {
-    await openBuilder(page, { width: 1280, height: 900 });
-    const category = (await page.locator('#theme-builder-preview-category').boundingBox())!;
-    const context = (await page.getByRole('group', { name: 'Preview context' }).boundingBox())!;
-    // At this width the light and dark switch wraps under the selects.
-    expect(context.y).toBeGreaterThan(category.y + category.height);
-    expect(Math.abs(context.x - category.x)).toBeLessThanOrEqual(1);
-  });
+  for (const width of [1280, 1024]) {
+    test(`${width}px: the preview controls share the Show picker's row or start theirs at its edge`, async ({
+      page,
+    }) => {
+      await openBuilder(page, { width, height: 900 });
+      const show = (await page.locator('#theme-builder-preview-show').boundingBox())!;
+      const context = (await page.getByRole('group', { name: 'Preview context' }).boundingBox())!;
+      const wrapped = context.y >= show.y + show.height;
+      if (wrapped) expect(Math.abs(context.x - show.x)).toBeLessThanOrEqual(1);
+      else expect(context.x).toBeGreaterThan(show.x + show.width);
+    });
+  }
 
   const SIZES = [
     { width: 1440, height: 900 },
@@ -498,9 +527,7 @@ test.describe('responsive layout', () => {
     const row = page.locator('[data-token-row-button]').nth(2);
     const path = await row.getAttribute('data-token-path');
     await row.click();
-    await page.getByLabel('Preview category').selectOption('Forms');
-    await page.getByLabel('Example').selectOption('forms/select-with-error');
-    await waitForPreviewApplied(page);
+    await showInPreview(page, 'Select with an error');
     const frame = await previewFrame(page);
     await expect(frame.locator('main.stage')).toHaveAttribute(
       'data-scene',
@@ -590,9 +617,7 @@ test.describe('iframe isolation', () => {
     page,
   }) => {
     await openBuilder(page, { width: 1440, height: 900 });
-    await page.getByLabel('Preview category').selectOption('Overlay');
-    await page.getByLabel('Example').selectOption('overlay/popover-basic');
-    await waitForPreviewApplied(page);
+    await showInPreview(page, 'Popover');
     const frame = await previewFrame(page);
     await frame.waitForSelector('[data-example="popover/basic"] button');
     await postToPreview(page, {

@@ -26,6 +26,7 @@
     rowsForView,
     rowsInGroup,
     sectionsOf,
+    startingSelection,
     type CatalogueGroupId,
     type CatalogueRow,
   } from './theme-builder-catalogue.ts';
@@ -50,10 +51,13 @@
   );
   const sections = $derived(sectionsOf(rows));
   const groups = CATALOGUE_GROUPS.filter((group) => rowsInGroup(group.id).length > 0);
+  // Plain names for what a row shows: a linked token reads "from accent.text", a computed one
+  // reads "accent.solid + surface.base". The editor still says alias and recipe where it
+  // explains how one works.
   const FILTERS = [
     { id: 'changed', label: 'Changed' },
-    { id: 'alias', label: 'Aliases' },
-    { id: 'recipe', label: 'Recipes' },
+    { id: 'alias', label: 'Linked' },
+    { id: 'recipe', label: 'Computed' },
   ] as const;
   const filtering = $derived(
     workbench.filter.trim() !== '' ||
@@ -126,6 +130,17 @@
       ? `${rows.length} ${rows.length === 1 ? 'color' : 'colors'}, every category`
       : `${rows.length} ${rows.length === 1 ? 'token' : 'tokens'}`,
   );
+
+  const START = startingSelection();
+
+  /** Select the brand color in its own category and open the editor sheet on it. */
+  function startHere(): void {
+    if (START.path === null) return;
+    workbench.setFilter('');
+    workbench.selectGroup(START.group);
+    workbench.selectToken(START.path);
+    workbench.openEditorSheet();
+  }
 
   function choose(row: CatalogueRow): void {
     workbench.selectToken(row.path);
@@ -237,6 +252,16 @@
 <section class="tokens" aria-labelledby="catalogue-heading" data-layout={layout}>
   <h2 id="catalogue-heading" class="sr-only">Tokens</h2>
   <div class="tokens__controls">
+    <!-- A phone shows the list before any editor, so it says where to begin until the first
+         change. Wider screens open the editor on the brand color with the same words. -->
+    {#if layout === 'mobile' && START.path !== null && workbench.revision === workbench.openedRevision}
+      <div class="tokens__start" data-testid="start-brand-color">
+        <p>
+          Start with your brand color: it is on primary buttons, checked boxes and selected tabs.
+        </p>
+        <Button variant="secondary" size="sm" label="Edit the brand color" onclick={startHere} />
+      </div>
+    {/if}
     {#if !workbench.filters.color}
       <SegmentedControl
         id="theme-builder-token-categories"
@@ -423,6 +448,20 @@
   }
   .tokens__controls > :global(*) {
     min-width: 0;
+  }
+  .tokens__start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding-block-end: 8px;
+    border-block-end: 1px solid var(--cinder-border);
+  }
+  .tokens__start p {
+    flex: 1 1 14rem;
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-relaxed);
   }
   .tokens__filters {
     display: flex;

@@ -6,6 +6,7 @@ import {
   closeChecks,
   openBuilder,
   openChecks,
+  showInPreview,
   trackConsoleProblems,
 } from './support/theme-builder.ts';
 
@@ -255,8 +256,7 @@ test.describe('scene and tab switches', () => {
     await openReady(page);
     await selectRadius(page);
     await applyRadius(page, 6);
-    await page.getByLabel('Preview category').selectOption('Forms');
-    await page.getByLabel('Example').selectOption({ index: 1 });
+    await showInPreview(page, 'Select with an error');
     await expect(page.getByTestId('selected-token-path')).toHaveText('radius.medium');
     await expect(page.getByTestId('draft-value')).toHaveText('6px');
     await expect.poll(() => frameRadius(page)).toBe('6px');

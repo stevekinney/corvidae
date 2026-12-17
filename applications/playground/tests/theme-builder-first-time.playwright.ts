@@ -1,0 +1,194 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { discoverAll, discoverExamples } from '../src/discover.ts';
+import {
+  openBuilder,
+  openChecks,
+  previewFrame,
+  showInPreview,
+  waitForPreviewApplied,
+} from './support/theme-builder.ts';
+import { offScaleText } from './support/type-scale.ts';
+
+/**
+ * What a first-time visitor needs from the theme builder: a sentence that says what the page is
+ * for, a preview that opens on a broad sample of Cinder, a picker that reaches every component's
+ * examples, a visible answer to "what did that change", the Checks drawer leaving Export in
+ * reach, and an Export that leads with the file most people came for.
+ */
+
+const DESKTOP = { width: 1280, height: 900 };
+const PHONE = { width: 375, height: 812 };
+
+const colorText = (page: Page) => page.locator('[id="theme-builder-color-accent-solid-text"]');
+const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
+
+/** Change the brand color the editor opens on, and wait for the frame to take it. */
+async function changeBrandColor(page: Page, value: string): Promise<void> {
+  await colorText(page).fill(value);
+  await apply(page).click();
+  await waitForPreviewApplied(page);
+}
+
+/** The background of the Everything view's primary call to action, read in the frame. */
+async function signUpBackground(page: Page): Promise<string> {
+  const frame = await previewFrame(page);
+  return frame
+    .locator('[data-testid="everything"]')
+    .getByRole('button', { name: 'Sign up' })
+    .first()
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+}
+
+test.describe('a first visit', () => {
+  test('says what the page is for and opens the editor on the brand color', async ({ page }) => {
+    await openBuilder(page, DESKTOP);
+    await expect(page.getByTestId('theme-builder-lede')).toContainText('tokens');
+    await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
+    await expect(page.getByTestId('start-here')).toBeVisible();
+    // The developer facts fold away behind Details until asked for.
+    const details = page.getByTestId('token-details');
+    await expect(details).toBeVisible();
+    await expect(details.getByText('CSS property')).toHaveCount(0);
+    await details.getByRole('button', { name: 'Details' }).click();
+    await expect(details.getByText('CSS property')).toBeVisible();
+  });
+
+  test('opens the preview on Everything, a broad sample of Cinder', async ({ page }) => {
+    await openBuilder(page, DESKTOP);
+    await expect(page.locator('#theme-builder-preview-show')).toContainText('Everything');
+    const frame = await previewFrame(page);
+    await expect(frame.locator('main.stage')).toHaveAttribute('data-scene', 'everything');
+    const everything = frame.locator('[data-testid="everything"]');
+    await expect(everything).toBeVisible();
+    // Controls, forms, feedback, data, navigation, writing and overlays, all at once.
+    for (const id of ['button/variants', 'select/basic', 'callout/variants', 'data-table/roster']) {
+      await expect(everything.locator(`[data-example="${id}"]`)).toBeVisible();
+    }
+    await expect(everything.locator('[data-example="navigation-bar/basic"]')).toBeVisible();
+    // Overlays are drawn open and inert, so they take no focus and no role; their content shows.
+    const overlays = everything.getByTestId('everything-overlays');
+    await expect(overlays).toBeVisible();
+    await expect(overlays).toContainText('Rename workspace');
+    await expect(overlays).toHaveAttribute('inert', '');
+    expect(await offScaleText(everything)).toEqual([]);
+  });
+
+  test('a brand color edit visibly changes Everything and says how many places changed', async ({
+    page,
+  }) => {
+    await openBuilder(page, DESKTOP);
+    const before = await signUpBackground(page);
+    await changeBrandColor(page, 'oklch(0.6 0.2 30)');
+    await expect.poll(() => signUpBackground(page)).not.toBe(before);
+    const report = page.getByTestId('change-report');
+    await expect(report).toBeVisible();
+    await expect(report).toContainText(/Changed \d+ places in the preview/);
+    expect(Number(await report.getAttribute('data-places'))).toBeGreaterThan(0);
+    expect(await offScaleText(page.getByTestId('theme-workbench'))).toEqual([]);
+    const frame = await previewFrame(page);
+    expect(await frame.locator('[data-theme-preview-marks] > *').count()).toBeGreaterThan(0);
+  });
+
+  test('the Show picker lists every component that has examples, and shows the one chosen', async ({
+    page,
+  }) => {
+    const discovered = await discoverAll();
+    const withExamples = discovered.filter((entry) => entry.exampleCount > 0);
+    await openBuilder(page, DESKTOP);
+    await page.locator('#theme-builder-preview-show').click();
+    const components = page.getByRole('group', { name: 'Components', exact: true });
+    await expect(components.getByRole('option')).toHaveCount(withExamples.length);
+    await page.keyboard.press('Escape');
+
+    await showInPreview(page, 'Line Chart', 'Components');
+    const frame = await previewFrame(page);
+    await expect(frame.locator('main.stage')).toHaveAttribute('data-scene', 'component:line-chart');
+    const scenarios = await discoverExamples('line-chart');
+    await expect(frame.locator('main.stage [data-example^="line-chart/"]')).toHaveCount(
+      scenarios.length,
+    );
+    await expect(frame.locator('[data-testid="everything"]')).toHaveCount(0);
+  });
+
+  test('Export leads with the CSS file and folds the other formats away', async ({ page }) => {
+    await openBuilder(page, DESKTOP);
+    await page.getByTestId('open-export').click();
+    const dialog = page.getByTestId('export-dialog');
+    const formats = dialog.getByRole('list', { name: 'Export formats', exact: true });
+    await expect(formats.locator(':scope > li').first()).toHaveAttribute(
+      'data-testid',
+      'export-css',
+    );
+    // The CSS card's own button is the dialog's primary action, named for what it gives.
+    const downloadCss = dialog
+      .getByTestId('export-css')
+      .getByRole('button', { name: /^Download CSS, .*\.css$/ });
+    await expect(downloadCss).toBeVisible();
+    await expect(downloadCss).toHaveText('Download CSS');
+    await expect(dialog.getByTestId('export-portable')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Other formats' }).click();
+    await expect(dialog.getByTestId('export-portable')).toBeVisible();
+    expect(await offScaleText(dialog)).toEqual([]);
+  });
+});
+
+for (const size of [DESKTOP, PHONE]) {
+  test(`${size.width}px: the Checks drawer opens below the app bar, so Export stays in reach`, async ({
+    page,
+  }) => {
+    await openBuilder(page, size);
+    await openChecks(page);
+    const bar = (await page.locator('header.app-bar').boundingBox())!;
+    const drawer = (await page
+      .getByRole('complementary', { name: 'Checks' })
+      .locator('.cinder-drawer__panel')
+      .boundingBox())!;
+    expect(drawer.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+    const exportButton = page.getByTestId('open-export');
+    await expect(exportButton).toBeVisible();
+    // Nothing covers it: the topmost element at its centre is the button itself.
+    const covered = await exportButton.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return top === null || !element.contains(top);
+    });
+    expect(covered).toBe(false);
+  });
+}
+
+test('375px: the token list says where to start, and opens the editor on the brand color', async ({
+  page,
+}) => {
+  await openBuilder(page, PHONE);
+  const start = page.getByTestId('start-brand-color');
+  await expect(start).toBeVisible();
+  // Somewhere else first, so the button has to bring the brand color back.
+  await page
+    .locator('#theme-builder-token-categories')
+    .getByRole('radio', { name: 'Foundations', exact: true })
+    .click();
+  await start.getByRole('button', { name: 'Edit the brand color' }).click();
+  await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
+  await expect(page.getByTestId('start-here')).toBeVisible();
+  await changeBrandColor(page, 'oklch(0.6 0.2 30)');
+  await expect(start).toHaveCount(0);
+});
+
+test('375px: the app bar keeps one row, with Undo, Redo and Import in More', async ({ page }) => {
+  await openBuilder(page, PHONE);
+  const bar = page.locator('header.app-bar');
+  const tops = await bar.evaluate((header) =>
+    [...header.querySelectorAll<HTMLElement>('button, a')]
+      .filter((element) => element.getClientRects().length > 0)
+      .map((element) => Math.round(element.getBoundingClientRect().top)),
+  );
+  expect(tops.length).toBeGreaterThan(0);
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(4);
+
+  await bar.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: /^Undo/ })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /^Redo/ })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Import a theme' }).click();
+  await expect(page.getByRole('dialog', { name: /Import/ })).toBeVisible();
+});

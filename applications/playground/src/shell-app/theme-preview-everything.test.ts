@@ -9,7 +9,7 @@ describe('the Everything preview', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) {
       const [component, scenario] = id.split('/');
-      expect(await discoverExamples(component!), id).toContain(scenario!);
+      expect(await discoverExamples(component ?? ''), id).toContain(scenario ?? '');
     }
   });
 });
