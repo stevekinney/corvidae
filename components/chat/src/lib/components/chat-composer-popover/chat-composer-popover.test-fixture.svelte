@@ -9,8 +9,8 @@
 </script>
 
 <script lang="ts">
-  import ChatInput from '../chat/input/chat-input.svelte';
   import type { MessageInput } from '../chat/conversation-model.ts';
+  import TextareaComposer from './chat-composer-popover-textarea.test-fixture.svelte';
   import ChatComposerPopover from './chat-composer-popover.svelte';
   import type {
     ChatComposerPopoverSelection,
@@ -84,23 +84,7 @@
   onDismiss={onDismissed}
 >
   {#snippet composer(composerProps)}
-    <ChatInput
-      bind:this={composerApi}
-      id="test-chat-input"
-      bind:value
-      allowAttachments={false}
-      placeholder="Message"
-      onsubmit={(message) => onSubmitted(message)}
-      composerRole={composerProps.composerRole}
-      composerAriaExpanded={composerProps.composerAriaExpanded}
-      composerAriaControls={composerProps.composerAriaControls}
-      composerAriaActiveDescendant={composerProps.composerAriaActiveDescendant}
-      composerAriaAutocomplete={composerProps.composerAriaAutocomplete}
-      onComposerInput={composerProps.onComposerInput}
-      oncomposerkeydown={composerProps.oncomposerkeydown}
-      oncomposerselectionchange={composerProps.oncomposerselectionchange}
-      oncomposerblur={composerProps.oncomposerblur}
-    />
+    <TextareaComposer bind:this={composerApi} bind:value {composerProps} {onSubmitted} />
   {/snippet}
 
   {#snippet item({ item })}

@@ -282,7 +282,7 @@ test.describe('the server stops answering while a page with data is open', () =>
     // what was typed, Send is off, and Enter sends nothing.
     const offline = page.locator('[data-chat-composer-drawer="offline"]');
     await expect(offline).toContainText('Draft saved here');
-    await expect(composer).toHaveValue('Sent after the host is back');
+    await expect(composer).toHaveText('Sent after the host is back');
     await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();
     await composer.press('Enter');
     expect(starts).toEqual([]);
@@ -293,7 +293,7 @@ test.describe('the server stops answering while a page with data is open', () =>
     await expect(banner(page)).toHaveCount(0);
     await expect(offline).toHaveCount(0);
     await expect(composer).toBeEditable();
-    await expect(composer).toHaveValue('Sent after the host is back');
+    await expect(composer).toHaveText('Sent after the host is back');
     await composer.press('Enter');
     await expect(page.getByText('Sent after the host is back').first()).toBeVisible();
     expect(starts).toHaveLength(1);

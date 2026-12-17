@@ -261,7 +261,7 @@ describe('ChatComposerPopover', () => {
     expect(selected[0]?.item.value).toBe('second');
   });
 
-  test('passes combobox ARIA through to the ChatInput composer while open', async () => {
+  test('passes combobox ARIA through to the composer while open', async () => {
     render(ChatComposerPopoverFixture);
     const composer = await typeComposer('/h');
 

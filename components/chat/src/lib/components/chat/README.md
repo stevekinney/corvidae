@@ -205,7 +205,7 @@ The promise resolving is the acknowledgement, and it resolves only when the inpu
 
 With the hook present:
 
-- The textarea stays enabled during a run, Send and Stop sit side by side, and Enter submits a follow-up.
+- The composer stays enabled during a run, Send and Stop sit side by side, and Enter submits a follow-up.
 - The follow-up appears in the transcript at once as a row stamped `metadata._followUp`, with a pending "Sending…" state that the acknowledgement clears.
 - Follow-ups are handed over one at a time, in the order they were sent, so a slow acknowledgement cannot be overtaken. `Chat` also serializes calls to a raw adapter the same way.
 - A follow-up is accepted while an approval is pending and does not resolve it.
@@ -443,7 +443,7 @@ Quoting covers assistant messages only. User messages and tool output offer no Q
 </Chat>
 ```
 
-The snippet takes no arguments. It stays interactive while a run streams and while a tool approval is pending, because Chat only disables the composer textarea, never the footer; the host decides whether a control should lock during a run. Without the snippet the composer renders as it always has. The "Composer actions" example shows the whole flow.
+The snippet takes no arguments. It stays interactive while a run streams and while a tool approval is pending, because Chat only disables the composer's editor, never the footer; the host decides whether a control should lock during a run. Without the snippet the composer renders as it always has. The "Composer actions" example shows the whole flow.
 
 ## Building composer overlays
 
@@ -474,11 +474,11 @@ Use `bind:this` to read or control the composer:
 />
 ```
 
-`getComposerValue()` returns the current plain-text value, `clearInput()` clears it, and `getEditorElement()` returns the textarea element (or `null` before mount and after teardown) for overlay anchoring and focus management. `insertAtRange({ start, end }, text)` replaces that composer range without a synthetic DOM event, focuses the textarea, and places the caret after the inserted text. It uses native `HTMLTextAreaElement.setRangeText()` boundaries: out-of-bounds indexes are clamped and a reversed range throws a `DOMException`. Calls before mount or after teardown are safe no-ops.
+The composer is a rich text editor: Markdown typed into it shows formatted, and it sends Markdown. `getComposerValue()` returns that Markdown, `setComposerValue(markdown)` replaces it with the caret after it, keeping a trailing space for the next word (and tells `onComposerInput`, with no event), `clearInput()` clears it, `focusInput()` focuses it, and `submitComposer()` sends it as Send would, doing nothing while Send is off. Each is a safe no-op before mount or after teardown. The editor engine loads in the browser once the composer mounts; a value, a draft or a focus request made before it is ready applies when it is.
 
 `oncomposerkeydown` runs before Chat's internal Enter-to-send handling for normal composer keydowns. If the callback calls `event.preventDefault()`, Chat skips its internal key handling for that event. Chat does not call the hook during IME composition, so Enter can still confirm the active candidate instead of sending or being consumed by an overlay.
 
-For ARIA combobox patterns, pass textarea-specific attributes through the composer-prefixed props:
+For ARIA combobox patterns, pass the attributes for the composer's editor through the composer-prefixed props. While a combobox's menu is open the editor drops `aria-multiline`:
 
 ```svelte
 <Chat
@@ -729,17 +729,16 @@ The output is intentionally the base64 source payload for conversationalist's pr
 | `class` | `string` | no | — | Additional class name merged onto the outer Chat layout element. |
 | `clearComposerOnSubmit` | `boolean` | no | — | Whether Send empties the composer's text and files. Default `true`. Set it to `false` while a host must keep what was typed until the message has gone through, such as the first message of a new conversation that is still being started, and empty the box itself with `clearInput()` once it has. |
 | `composerAnswering` | `boolean` | no | — | Whether the host is showing a question the run waits on, outside Chat's own transcript questions: the composer is then in answer mode and its button reads `Answer`; the placeholder stays the host's `composerPlaceholder`, since only the host knows whether its question draws choices. Chat sets answer mode itself, with its own placeholder, while a question it draws is open in the composer. Default `false`. |
-| `composerAriaActiveDescendant` | `string` | no | — | `aria-activedescendant` passed to the composer textarea for overlays such as slash-command menus. |
-| `composerAriaAutocomplete` | `"none"` \| `"inline"` \| `"list"` \| `"both"` | no | — | `aria-autocomplete` passed to the composer textarea for overlays such as slash-command menus. |
-| `composerAriaControls` | `string` | no | — | `aria-controls` passed to the composer textarea for overlays such as slash-command menus. |
-| `composerAriaExpanded` | `false` \| `true` \| `"true"` \| `"false"` | no | — | `aria-expanded` passed to the composer textarea for overlays such as slash-command menus. |
+| `composerAriaActiveDescendant` | `string` | no | — | `aria-activedescendant` passed to the composer's editor for overlays such as slash-command menus. |
+| `composerAriaAutocomplete` | `"none"` \| `"inline"` \| `"list"` \| `"both"` | no | — | `aria-autocomplete` passed to the composer's editor for overlays such as slash-command menus. |
+| `composerAriaControls` | `string` | no | — | `aria-controls` passed to the composer's editor for overlays such as slash-command menus. |
+| `composerAriaExpanded` | `false` \| `true` \| `"true"` \| `"false"` | no | — | `aria-expanded` passed to the composer's editor for overlays such as slash-command menus. |
 | `composerCompact` | `boolean` | no | — | A one-line composer for a small surface, such as a test chat in a side panel: the field and Send (or Stop, while a reply streams and the field is disabled) share one row, with no controls, attachments or formatting; the hint stays under it. Default `false`. |
 | `composerFormattingToolbar` | `boolean` | no | — | Show a row of Bold, Italic, Code, Link, and List buttons above the composer's text, with the words of their shortcuts at its right, while the composer has focus. Link is Cmd or Ctrl with Shift and K; plain Cmd or Ctrl with K is left to the host. Default `false`. |
 | `composerHint` | `string` \| `false` | no | — | The line of help under the composer while no status shows. Default `Enter to send. Shift and Enter for a new line.`; `false` hides it. |
-| `composerMarkdownStyling` | `boolean` | no | — | Style Markdown in place in the composer while it still sends Markdown. Default `true`. |
 | `composerPlaceholder` | `string` | no | — | The composer's placeholder, such as `Message Tool runner…`. While a question waits on an answer, the answer placeholder replaces it. Default `Type a message…`. |
 | `composerPlacement` | `"docked"` \| `"centered"` | no | — | Where the composer sits. `'docked'` (default) keeps it at the bottom of the surface under the transcript. `'centered'` puts the empty state, the composer and `composerFooter` together in the middle of the surface while the conversation has no message, and docks the composer as soon as it has one. |
-| `composerRole` | `string` | no | — | Explicit role for the composer textarea, for overlay patterns such as ARIA comboboxes. |
+| `composerRole` | `string` | no | — | Role for the composer's editor, for overlay patterns such as ARIA comboboxes. Default `textbox`. |
 | `composerStarting` | `string` | no | — | Set while the host is starting what the message belongs to, such as the conversation its first message opens: Send reads this word with a spinner and is off, there is no Stop because nothing is running yet, and the typed text and files stay in the box. Left out, Send is Send. |
 | `currentPrincipal` | `string` | no | — | The reader's own principal. An approval whose result row records (under its `approvalDecision` metadata) that this principal decided it reads "Approved by you"; any other principal is named as recorded: "Approved by Priya Raman". |
 | `density` | `"comfortable"` \| `"compact"` | no | — | Controls spacing density of the message timeline. - `'comfortable'` (default): standard padding and gap. - `'compact'`: tighter spacing for data-dense contexts (e.g., embedded panels). Action buttons keep `min-height: var(--cinder-touch-target-min)` regardless. |
@@ -807,10 +806,10 @@ The output is intentionally the base64 source payload for conversationalist's pr
 | `onAttachmentAdd` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `onAttachmentFailure` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `onAttachmentRemove` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
-| `oncomposerblur` | `(opaque)` | no | — | Called when focus leaves the composer textarea. Overlay primitives can use this to dismiss without preventing native focus movement. Not expressible in JSON Schema; see the component types for the signature. |
-| `onComposerInput` | `(opaque)` | no | — | Called with the composer's current plain-text value after user input or `insertAtRange()`. The optional event exposes the textarea for composer-bound overlays without reaching into `.chat-input-editor` DOM directly; programmatic range insertion omits the event. Not expressible in JSON Schema; see the component types for the signature. |
-| `oncomposerkeydown` | `(opaque)` | no | — | Called before Chat's internal composer key handling when a keydown originates from the composer textarea. Call `event.preventDefault()` to let an overlay consume Arrow keys, Enter, or Escape before Enter-to-send. Chat does not call this hook during IME composition, so Enter can still confirm the active candidate instead of sending. Not expressible in JSON Schema; see the component types for the signature. |
-| `oncomposerselectionchange` | `(opaque)` | no | — | Called after pointer or selection activity may have moved the composer caret without changing text. Overlay primitives can resync their active token from the textarea selection. Not expressible in JSON Schema; see the component types for the signature. |
+| `oncomposerblur` | `(opaque)` | no | — | Called when focus leaves the composer's editor. Overlay primitives can use this to dismiss without preventing native focus movement. Not expressible in JSON Schema; see the component types for the signature. |
+| `onComposerInput` | `(opaque)` | no | — | Called with the composer's Markdown after an edit in the composer, a restored paste, or `setComposerValue()` changes it. Not expressible in JSON Schema; see the component types for the signature. |
+| `oncomposerkeydown` | `(opaque)` | no | — | Called before Chat's internal composer key handling with each keydown in the composer's editor. Call `event.preventDefault()` to let an overlay consume Arrow keys, Enter, or Escape before Enter-to-send. Chat does not call this hook during IME composition, so Enter can still confirm the active candidate instead of sending. Not expressible in JSON Schema; see the component types for the signature. |
+| `oncomposerselectionchange` | `(opaque)` | no | — | Called after pointer or key activity may have moved the composer caret without changing text. Not expressible in JSON Schema; see the component types for the signature. |
 | `onContinueTurn` | `(opaque)` | no | — | Called with a stopped turn's id when the person chooses Continue. Continue shows only when this is set. Runs as {@link ChatProps.onRetryConnection} does. Not expressible in JSON Schema; see the component types for the signature. |
 | `onDiscardTurn` | `(opaque)` | no | — | Called with a stopped turn's id when the person chooses Discard. Discard shows only when this is set; the host removes the turn from the conversation. Runs as {@link ChatProps.onRetryConnection} does. Not expressible in JSON Schema; see the component types for the signature. |
 | `onEdit` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |

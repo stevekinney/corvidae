@@ -1,4 +1,4 @@
-import { getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import { $inputRule, getMarkdown, replaceAll } from '@milkdown/kit/utils';
 import { EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
 import {
   createCaretContextPlugin,
@@ -8,8 +8,10 @@ import {
 } from './caret-completion.ts';
 import { preloadCommandRuntime } from './commands.ts';
 import { notifySelection } from './editor-selection.ts';
+import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
 import { preloadLazyPluginRuntime } from './milkdown-plugin-runtime.js';
+import { minimizeEscapes, type MinimalEscapeNode } from './minimal-escapes.ts';
 import { createReferenceKeysPlugin, createReferenceSchemaPlugins } from './reference-plugin.ts';
 import { resolveReferenceSchemes, type ResolvedReferenceSchemes } from './reference-schemes.ts';
 import { createTemplateCompletionPlugin } from './template-completion-plugin.ts';
@@ -46,8 +48,8 @@ function configureEditor(
   listenerCtx: typeof import('@milkdown/kit/plugin/listener').listenerCtx,
   editorViewCtx: typeof import('@milkdown/kit/core').editorViewCtx,
   listener: typeof import('@milkdown/kit/plugin/listener').listener,
-  commonmark: typeof import('@milkdown/kit/preset/commonmark').commonmark,
-  gfm: typeof import('@milkdown/kit/preset/gfm').gfm,
+  commonmark: MilkdownPluginList,
+  gfm: MilkdownPluginList,
   linkInputRulePlugin: import('@milkdown/ctx').MilkdownPlugin,
   clipboardPlugin: import('@milkdown/ctx').MilkdownPlugin,
   history: MilkdownPluginList,
@@ -100,6 +102,56 @@ function configureEditor(
     .use(keymap)
     .use(listener)
     .use(placeholderPlugin);
+}
+
+/** The node types `mdast-util-to-markdown` writes as phrasing when a root holds them. */
+const PHRASING_TYPES = new Set([
+  'break',
+  'delete',
+  'emphasis',
+  'footnoteReference',
+  'image',
+  'imageReference',
+  'inlineCode',
+  'link',
+  'linkReference',
+  'strong',
+  'text',
+]);
+
+type StringifyState = {
+  containerFlow: (node: unknown, info: unknown) => string;
+  containerPhrasing: (node: unknown, info: unknown) => string;
+};
+
+/**
+ * Write the document as `mdast-util-to-markdown`'s own root handler does, then drop every escape
+ * the document parses the same without (`minimal-escapes.ts`). Every serialization goes through the
+ * root, so `getMarkdown()`, the change callback and a copy all leave typed text as it was typed.
+ */
+function installMinimalEscapes(
+  ctx: import('@milkdown/ctx').Ctx,
+  remarkCtx: typeof import('@milkdown/kit/core').remarkCtx,
+  remarkStringifyOptionsCtx: typeof import('@milkdown/kit/core').remarkStringifyOptionsCtx,
+): void {
+  const parse = (markdown: string): MinimalEscapeNode =>
+    ctx.get(remarkCtx).parse(markdown) as unknown as MinimalEscapeNode;
+  const root = (
+    node: { children: { type: string }[] },
+    _parent: unknown,
+    state: StringifyState,
+    info: unknown,
+  ) => {
+    const phrasing = node.children.some((child) => PHRASING_TYPES.has(child.type));
+    const markdown = phrasing
+      ? state.containerPhrasing(node, info)
+      : state.containerFlow(node, info);
+    return minimizeEscapes(markdown, parse);
+  };
+  ctx.update(remarkStringifyOptionsCtx, (options) => ({
+    ...options,
+    handlers: { ...options.handlers, root } as NonNullable<typeof options.handlers>,
+  }));
 }
 
 function withAriaLabel(
@@ -269,14 +321,15 @@ export async function createEditor(
   }
 
   const [
-    { Editor, rootCtx, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, parserCtx },
-    { commonmark, headingIdGenerator, listItemKeymap },
-    { gfm, tableKeymap },
+    core,
+    commonmarkPreset,
+    gfmPreset,
     { history },
     { listener, listenerCtx },
     { placeholderPlugin },
     { clipboardPlugin },
     { linkInputRulePlugin },
+    { markRule },
   ] = await Promise.all([
     import('@milkdown/kit/core'),
     import('@milkdown/kit/preset/commonmark'),
@@ -286,7 +339,30 @@ export async function createEditor(
     import('./placeholder.js'),
     import('./clipboard.js'),
     import('./link-input-rule.js'),
+    import('@milkdown/kit/prose'),
   ]);
+  const { Editor, rootCtx, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, parserCtx } = core;
+  const { headingIdGenerator, listItemKeymap } = commonmarkPreset;
+  const { tableKeymap } = gfmPreset;
+  // The presets' star emphasis, strong and strikethrough rules are replaced by ones that open and
+  // close where CommonMark would (`flanking-input-rules.ts`).
+  const [emphasisStarRule, strongRule, strikethroughRule] = createFlankingMarkInputRules({
+    $inputRule,
+    markRule,
+    emphasisSchema: commonmarkPreset.emphasisSchema,
+    strongSchema: commonmarkPreset.strongSchema,
+    strikethroughSchema: gfmPreset.strikethroughSchema,
+  });
+  const commonmark = commonmarkPreset.commonmark.map((plugin) =>
+    plugin === commonmarkPreset.emphasisStarInputRule
+      ? emphasisStarRule!
+      : plugin === commonmarkPreset.strongInputRule
+        ? strongRule!
+        : plugin,
+  );
+  const gfm = gfmPreset.gfm.map((plugin) =>
+    plugin === gfmPreset.strikethroughInputRule ? strikethroughRule! : plugin,
+  );
   await preloadCommandRuntime();
   await preloadLazyPluginRuntime();
 
@@ -349,6 +425,9 @@ export async function createEditor(
   // Milkdown handles repeated headings within a document. Keep its slugs in this
   // editor's namespace and reserve its "-#" duplicate suffix.
   const headingPrefix = `editor-heading-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`;
+  builder.config((ctx) =>
+    installMinimalEscapes(ctx, core.remarkCtx, core.remarkStringifyOptionsCtx),
+  );
   builder.config((ctx) => {
     ctx.update(headingIdGenerator.key, (slugOf) => (heading) => {
       const slug = slugOf(heading);

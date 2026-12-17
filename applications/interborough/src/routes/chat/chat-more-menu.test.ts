@@ -10,7 +10,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
-import { CONTEXT } from '~/src/lib/route-component.test-support.ts';
+import { CONTEXT, typeInComposer } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
 import ChatConversation from './chat-conversation.svelte';
@@ -66,8 +66,7 @@ describe('the stubbed Bureau', () => {
     const view = mount();
     await view.findByText('Second answer');
 
-    const box = view.getByRole('textbox', { name: /message/i }) as HTMLTextAreaElement;
-    await fireEvent.input(box, { target: { value: 'Third question' } });
+    const box = await typeInComposer(view.container, 'Third question');
     await fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(served.runs).toHaveLength(1));
     // The turn has ended once Stop gives way to Send again.

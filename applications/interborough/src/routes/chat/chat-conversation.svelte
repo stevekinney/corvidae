@@ -1186,7 +1186,15 @@
 
   /** Sends the first message again: the box kept it, so this submits the composer as it stands. */
   function retryStart(): void {
-    chat?.getEditorElement()?.form?.requestSubmit();
+    chat?.submitComposer();
+  }
+
+  /**
+   * Whether the composer's box is drawn, so text put in it can be sent from it: a blocked row or a
+   * notice bar stands in its place without one.
+   */
+  function composerDrawn(): boolean {
+    return route?.querySelector('form.chat-input') != null;
   }
 
   /**
@@ -1200,11 +1208,10 @@
   async function sendFirstFromComposer(text: string): Promise<void> {
     for (let frame = 0; frame < ARRIVAL_FRAMES; frame += 1) {
       await tick();
-      const box = chat?.getEditorElement();
-      if (box !== null && box !== undefined) {
+      if (composerDrawn()) {
         fillComposer(text);
         await tick();
-        box.form?.requestSubmit();
+        chat?.submitComposer();
         return;
       }
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -1250,10 +1257,9 @@
     for (let frame = 0; frame < ARRIVAL_FRAMES; frame += 1) {
       await tick();
       if (prefill === undefined) return;
-      const box = chat?.getEditorElement();
-      if (box !== null && box !== undefined) {
+      if (composerDrawn()) {
         prefill = undefined;
-        if (box.value === '') fillComposer(text);
+        if (chat?.getComposerValue() === '') fillComposer(text);
         return;
       }
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -1262,12 +1268,11 @@
 
   /**
    * Puts a suggested prompt in the composer for the person to send or change; it sends nothing.
-   * The prompt replaces whatever was typed, in one operation on the textarea's own range, because
-   * the composer's value only catches up with a cleared textarea after the next render.
+   * The prompt replaces whatever was typed. Put there while the composer's editor loads, it shows,
+   * and takes the focus, once the editor is ready.
    */
   function fillComposer(prompt: string): void {
-    const typed = chat?.getEditorElement()?.value ?? chat?.getComposerValue() ?? '';
-    chat?.insertAtRange({ start: 0, end: typed.length }, prompt);
+    chat?.setComposerValue(prompt);
     chat?.focusInput();
   }
 

@@ -29,7 +29,13 @@ import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { clockTime } from '~/src/lib/format/clock.ts';
 import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
-import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import {
+  AGENT,
+  bureau,
+  composerEditor,
+  CONTEXT,
+  landAt,
+} from '~/src/lib/route-component.test-support.ts';
 import Harness from './chat-page.test-harness.svelte';
 import Chats from './chats.svelte';
 
@@ -587,7 +593,7 @@ describe('a reply that failed partway (19p)', () => {
     expect(view.container.querySelectorAll('.weft-chat-strip')).toHaveLength(0);
     expect(view.queryByText('The agent did not answer')).toBeNull();
     // A provider is connected, so the composer takes a message.
-    expect(view.getByRole('textbox', { name: /^Message/ })).not.toBeNull();
+    expect((await composerEditor(view.container)).getAttribute('aria-label')).toMatch(/^Message/);
     expect(blockedRow(view.container)).toBeNull();
   });
 });

@@ -190,8 +190,10 @@
       "dependencies": {
         "@ag-ui/core": "catalog:",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/editor": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
+        "@milkdown/kit": "catalog:",
         "@modelcontextprotocol/client": "catalog:",
         "@modelcontextprotocol/core": "catalog:",
         "@modelcontextprotocol/ext-apps": "catalog:",

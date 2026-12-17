@@ -5,12 +5,21 @@ import { mount, tick, unmount } from 'svelte';
 import { compile } from 'svelte/compiler';
 
 import { setupHappyDom } from '@lostgradient/testing';
+import {
+  commandModifier,
+  pasteInto,
+  pressKey,
+  replaceTextIn,
+  selectText,
+  typeInto,
+} from '@lostgradient/testing/content-editable';
 import type { MessageInput } from '../conversation-model.ts';
 
 setupHappyDom();
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: ChatInput } = await import('./chat-input.svelte');
+const { composerEditor } = await import('./rich-composer-test-support.ts');
 
 afterEach(() => {
   cleanup();
@@ -38,36 +47,38 @@ test('server compilation does not retain lifecycle hooks from the external Svelt
 });
 
 describe('ChatInput', () => {
-  test('uses a non-empty default accessible label for blank composer labels', () => {
+  test('uses a non-empty default accessible label for blank composer labels', async () => {
     const { container } = render(ChatInput, {
       id: 'blank-composer-label',
       composerLabel: '   ',
     });
 
-    const composer = container.querySelector('textarea.chat-input-editor');
-    expect(composer?.getAttribute('aria-label')).toBe('Message');
+    const composer = await composerEditor(container);
+    expect(composer.getAttribute('aria-label')).toBe('Message');
   });
 
-  test('uses native disabled only for the disabled prop', () => {
+  test('marks the editor disabled only for the disabled prop', async () => {
     const { container } = render(ChatInput, {
       id: 'disabled-composer',
       disabled: true,
     });
 
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor');
-    expect(composer?.disabled).toBe(true);
-    expect(composer?.readOnly).toBe(false);
+    const composer = await composerEditor(container);
+    expect(composer.getAttribute('aria-disabled')).toBe('true');
+    expect(composer.getAttribute('contenteditable')).toBe('false');
+    expect(composer.hasAttribute('aria-readonly')).toBe(true);
   });
 
-  test('keeps the composer editable and focusable while sending', () => {
+  test('keeps the composer editable and focusable while sending', async () => {
     const { container } = render(ChatInput, {
       id: 'sending-composer',
       sending: true,
     });
 
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor');
-    expect(composer?.disabled).toBe(false);
-    expect(composer?.readOnly).toBe(false);
+    const composer = await composerEditor(container);
+    expect(composer.hasAttribute('aria-disabled')).toBe(false);
+    expect(composer.getAttribute('contenteditable')).toBe('true');
+    expect(composer.getAttribute('tabindex')).toBe('0');
   });
 
   test('keeps the send trigger stable when it becomes Stop and routes one click only to onstop', async () => {
@@ -122,13 +133,13 @@ describe('ChatInput', () => {
         stopCount += 1;
       },
     });
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+    const composer = await composerEditor(container);
     const stop = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Stop generating"]',
     )!;
 
     // With nothing typed, Stop replaces Send: one button, labelled Stop.
-    expect(composer.disabled).toBe(false);
+    expect(composer.getAttribute('contenteditable')).toBe('true');
     expect(stop.type).toBe('button');
     expect(stop.hasAttribute('data-stop')).toBe(true);
     expect(stop.textContent).not.toContain('Stop');
@@ -137,15 +148,15 @@ describe('ChatInput', () => {
       container.querySelector<HTMLButtonElement>('button[aria-label="Attach file"]')?.disabled,
     ).toBe(false);
 
-    await fireEvent.input(composer, { target: { value: 'follow up' } });
+    await typeInto(composer, 'follow up');
     // A typed message brings Send back beside Stop, so it can be sent without a keyboard.
     const send = container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')!;
     expect(send.type).toBe('submit');
     expect(send.hasAttribute('data-stop')).toBe(false);
-    await fireEvent.keyDown(composer, { key: 'Enter' });
+    await pressKey(composer, 'Enter');
     expect(submitCount).toBe(1);
 
-    await fireEvent.input(composer, { target: { value: 'again' } });
+    await typeInto(composer, 'again');
     await fireEvent.click(
       container.querySelector<HTMLButtonElement>('button[aria-label="Stop generating"]')!,
     );
@@ -157,7 +168,7 @@ describe('ChatInput', () => {
     ['enter', 'Press Enter to send a follow-up.'],
     ['modifier-enter', 'Press Command+Enter or Control+Enter to send a follow-up.'],
     ['enter-if-single-line', 'Press Enter to send a single-line follow-up.'],
-  ] as const)('the follow-up instruction follows submitOn %s', (submitOn, expected) => {
+  ] as const)('the follow-up instruction follows submitOn %s', async (submitOn, expected) => {
     const { container } = render(ChatInput, {
       id: `follow-up-instruction-${submitOn}`,
       sending: true,
@@ -166,7 +177,7 @@ describe('ChatInput', () => {
       onstop: () => undefined,
     });
 
-    const composer = container.querySelector('textarea.chat-input-editor')!;
+    const composer = await composerEditor(container);
     const description = container.querySelector(`#${composer.getAttribute('aria-describedby')}`);
     const text = description?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
     expect(text).toContain(expected);
@@ -197,7 +208,7 @@ describe('ChatInput', () => {
     );
   });
 
-  test('falls back to the textarea when Send is disabled as the Stop button unmounts', async () => {
+  test('falls back to the editor when Send is disabled as the Stop button unmounts', async () => {
     const props = {
       id: 'stop-focus-empty',
       sending: true,
@@ -205,6 +216,7 @@ describe('ChatInput', () => {
       onstop: () => undefined,
     };
     const rendered = render(ChatInput, props);
+    const composer = await composerEditor(rendered.container);
     rendered.container
       .querySelector<HTMLButtonElement>('button[aria-label="Stop generating"]')!
       .focus();
@@ -212,9 +224,7 @@ describe('ChatInput', () => {
     await rendered.rerender({ ...props, sending: false });
     await tick();
 
-    expect(document.activeElement).toBe(
-      rendered.container.querySelector('textarea.chat-input-editor'),
-    );
+    expect(document.activeElement).toBe(composer);
   });
 
   test('without allowFollowUp a sending composer cannot submit', async () => {
@@ -226,10 +236,10 @@ describe('ChatInput', () => {
         submitCount += 1;
       },
     });
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+    const composer = await composerEditor(container);
 
-    await fireEvent.input(composer, { target: { value: 'too early' } });
-    await fireEvent.keyDown(composer, { key: 'Enter' });
+    await typeInto(composer, 'too early');
+    await pressKey(composer, 'Enter');
 
     expect(submitCount).toBe(0);
     expect(
@@ -250,20 +260,15 @@ describe('ChatInput', () => {
       id: 'large-paste-composer',
       largePasteThreshold: 5,
     });
-    const form = container.querySelector('form')!;
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+    const composer = await composerEditor(container);
 
-    await fireEvent.paste(form, {
-      clipboardData: {
-        items: [],
-        getData: (type: string) => (type === 'text/plain' ? 'sixteen characters' : ''),
-      },
-    });
+    await pasteInto(composer, { text: 'sixteen characters' });
 
     expect(container.querySelector('[aria-label="Attached files"]')).not.toBeNull();
-    expect(composer.value).toBe('');
+    expect(composer.textContent).toBe('');
     await fireEvent.click(container.querySelector('button[aria-label="Remove pasted-text.txt"]')!);
-    expect(composer.value).toBe('sixteen characters');
+    await tick();
+    expect(composer.textContent).toBe('sixteen characters');
   });
 
   test('notifies composer listeners after promoting a large paste', async () => {
@@ -274,34 +279,27 @@ describe('ChatInput', () => {
       largePasteThreshold: 5,
       onComposerInput: (nextValue: string) => values.push(nextValue),
     });
-    const form = container.querySelector('form')!;
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    composer.setSelectionRange(5, 11);
+    const composer = await composerEditor(container);
+    await selectText(composer, 'SELECT');
 
-    await fireEvent.paste(form, {
-      clipboardData: { items: [], getData: () => 'promoted content' },
-    });
+    await pasteInto(composer, { text: 'promoted content' });
 
-    expect(composer.value).toBe('keep ');
-    expect(values).toEqual(['keep ']);
+    expect(composer.textContent).toBe('keep ');
+    expect(values.at(-1)?.trimEnd()).toBe('keep');
   });
 
-  test('does not consume a large paste when attachment validation rejects it', () => {
+  test('pastes the text into the editor when attachment validation rejects it', async () => {
     const { container } = render(ChatInput, {
       id: 'rejected-large-paste-composer',
       largePasteThreshold: 5,
       acceptedTypes: ['image/png'],
     });
-    const form = container.querySelector('form')!;
-    const paste = new Event('paste', { bubbles: true, cancelable: true });
-    Object.defineProperty(paste, 'clipboardData', {
-      value: { items: [], getData: () => 'sixteen characters' },
-    });
+    const composer = await composerEditor(container);
 
-    form.dispatchEvent(paste);
+    await pasteInto(composer, { text: 'sixteen characters' });
 
-    expect(paste.defaultPrevented).toBe(false);
     expect(container.querySelector('[aria-label="Attached files"]')).toBeNull();
+    expect(composer.textContent).toBe('sixteen characters');
   });
 
   test('submits a ready promoted paste without requiring unrelated composer text', async () => {
@@ -316,13 +314,9 @@ describe('ChatInput', () => {
       },
     });
     const form = container.querySelector('form')!;
+    const composer = await composerEditor(container);
 
-    await fireEvent.paste(form, {
-      clipboardData: {
-        items: [],
-        getData: (type: string) => (type === 'text/plain' ? 'sixteen characters' : ''),
-      },
-    });
+    await pasteInto(composer, { text: 'sixteen characters' });
     await fireEvent.submit(form);
 
     expect(submitted).toEqual([{ content: 'sixteen characters', role: 'user' }]);
@@ -337,10 +331,9 @@ describe('ChatInput', () => {
       onsubmit: (message: MessageInput) => submitted.push(message),
     });
     const form = container.querySelector('form')!;
+    const composer = await composerEditor(container);
 
-    await fireEvent.paste(form, {
-      clipboardData: { items: [], getData: () => '          ' },
-    });
+    await pasteInto(composer, { text: '          ' });
     await fireEvent.submit(form);
 
     expect(submitted).toEqual([]);
@@ -350,20 +343,16 @@ describe('ChatInput', () => {
     const submissions: Array<{ message: MessageInput; attachments: unknown[] }> = [];
     const { container } = render(ChatInput, {
       id: 'multiple-promoted-pastes',
-      value: 'summarize: ',
+      value: 'summarize:',
       largePasteThreshold: 5,
       onsubmit: (message: MessageInput, attachments: unknown[]) =>
         submissions.push({ message, attachments }),
     });
     const form = container.querySelector('form')!;
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    composer.setSelectionRange(composer.value.length, composer.value.length);
-    await fireEvent.paste(form, {
-      clipboardData: { items: [], getData: () => 'first document' },
-    });
-    await fireEvent.paste(form, {
-      clipboardData: { items: [], getData: () => ' second document' },
-    });
+    const composer = await composerEditor(container);
+    await selectText(composer, 'summarize:', 'end');
+    await pasteInto(composer, { text: ' first document' });
+    await pasteInto(composer, { text: ' second document' });
     await fireEvent.submit(form);
 
     expect(submissions).toEqual([
@@ -380,22 +369,14 @@ describe('ChatInput', () => {
       value: 'before SELECT after',
       largePasteThreshold: 5,
     });
-    const form = container.querySelector('form')!;
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    composer.setSelectionRange(7, 13);
+    const composer = await composerEditor(container);
+    await selectText(composer, 'SELECT');
 
-    await fireEvent.paste(form, {
-      clipboardData: {
-        items: [],
-        getData: (type: string) => (type === 'text/plain' ? 'replacement text' : ''),
-      },
-    });
+    await pasteInto(composer, { text: 'replacement text' });
     await fireEvent.click(container.querySelector('button[aria-label="Remove pasted-text.txt"]')!);
     await tick();
 
-    expect(composer.value).toBe('before replacement text after');
-    expect(composer.selectionStart).toBe(23);
-    expect(composer.selectionEnd).toBe(23);
+    expect(composer.textContent).toBe('before replacement text after');
   });
 
   test('preserves instructions typed after promoting a paste over a selection', async () => {
@@ -407,15 +388,11 @@ describe('ChatInput', () => {
       onsubmit: (message: MessageInput) => submissions.push(message),
     });
     const form = container.querySelector('form')!;
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    composer.setSelectionRange(7, 13);
+    const composer = await composerEditor(container);
+    await selectText(composer, 'SELECT');
 
-    await fireEvent.paste(form, {
-      clipboardData: { items: [], getData: () => 'replacement text' },
-    });
-    expect(composer.selectionStart).toBe(7);
-    expect(composer.selectionEnd).toBe(7);
-    await fireEvent.input(composer, { target: { value: 'before summarize  after' } });
+    await pasteInto(composer, { text: 'replacement text' });
+    await typeInto(composer, 'summarize ');
     await fireEvent.submit(form);
 
     expect(submissions).toEqual([
@@ -423,7 +400,7 @@ describe('ChatInput', () => {
     ]);
   });
 
-  test('tracks promoted paste anchors through ambiguous repeated-character edits', async () => {
+  test('keeps a promoted paste in place through an edit before it', async () => {
     const submissions: MessageInput[] = [];
     const { container } = render(ChatInput, {
       id: 'repeated-character-paste-composer',
@@ -432,68 +409,36 @@ describe('ChatInput', () => {
       onsubmit: (message: MessageInput) => submissions.push(message),
     });
     const form = container.querySelector('form')!;
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    composer.setSelectionRange(2, 2);
-    await fireEvent.paste(form, {
-      clipboardData: { items: [], getData: () => 'PASTE' },
-    });
+    const composer = await composerEditor(container);
+    await selectText(composer, 'aa', 'end');
+    await pasteInto(composer, { text: 'PASTE' });
 
-    composer.setSelectionRange(0, 0);
-    composer.dispatchEvent(
-      new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: 'a' }),
-    );
-    await fireEvent.input(composer, { target: { value: 'aaaaa' } });
+    await selectText(composer, 'aa', 'start');
+    await typeInto(composer, 'b');
     await fireEvent.submit(form);
 
-    expect(submissions).toEqual([{ role: 'user', content: 'aaaPASTEaa' }]);
+    expect(submissions).toEqual([{ role: 'user', content: 'baaPASTEaa' }]);
   });
 
-  test('uses the resulting string diff for word-deletion input ranges', async () => {
-    const submissions: MessageInput[] = [];
-    const { container } = render(ChatInput, {
-      id: 'word-deletion-paste-composer',
-      value: 'alphaomega',
-      largePasteThreshold: 5,
-      onsubmit: (message: MessageInput) => submissions.push(message),
-    });
-    const form = container.querySelector('form')!;
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    composer.setSelectionRange(5, 5);
-    await fireEvent.paste(form, {
-      clipboardData: { items: [], getData: () => 'PASTED CONTENT' },
-    });
-
-    composer.setSelectionRange(5, 5);
-    composer.dispatchEvent(
-      new InputEvent('beforeinput', { bubbles: true, inputType: 'deleteWordBackward' }),
-    );
-    await fireEvent.input(composer, { target: { value: 'omega' } });
-    await fireEvent.submit(form);
-
-    expect(submissions).toEqual([{ role: 'user', content: 'PASTED CONTENTomega' }]);
-  });
-
-  test('tracks the promoted paste restoration range through composer edits', async () => {
+  test('tracks the promoted paste restoration place through composer edits', async () => {
     const { container } = render(ChatInput, {
       id: 'edited-large-paste-composer',
       value: 'before SELECT after',
       largePasteThreshold: 5,
     });
-    const form = container.querySelector('form')!;
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    composer.setSelectionRange(7, 13);
-    await fireEvent.paste(form, {
-      clipboardData: { items: [], getData: () => 'replacement text' },
-    });
+    const composer = await composerEditor(container);
+    await selectText(composer, 'SELECT');
+    await pasteInto(composer, { text: 'replacement text' });
 
-    await fireEvent.input(composer, { target: { value: 'prefix before  after' } });
+    await selectText(composer, 'before', 'start');
+    await typeInto(composer, 'prefix ');
     await fireEvent.click(container.querySelector('button[aria-label="Remove pasted-text.txt"]')!);
     await tick();
 
-    expect(composer.value).toBe('prefix before replacement text after');
+    expect(composer.textContent).toBe('prefix before replacement text after');
   });
 
-  test('translates remaining promoted-paste ranges when an earlier paste is restored', async () => {
+  test('keeps the places of the other promoted pastes when an earlier paste is restored', async () => {
     const submissions: MessageInput[] = [];
     const { container } = render(ChatInput, {
       id: 'translated-promoted-pastes',
@@ -502,12 +447,12 @@ describe('ChatInput', () => {
       onsubmit: (message: MessageInput) => submissions.push(message),
     });
     const form = container.querySelector('form')!;
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+    const composer = await composerEditor(container);
 
-    composer.setSelectionRange(0, 0);
-    await fireEvent.paste(form, { clipboardData: { items: [], getData: () => 'A' } });
-    composer.setSelectionRange(2, 2);
-    await fireEvent.paste(form, { clipboardData: { items: [], getData: () => 'B' } });
+    await selectText(composer, 'ab', 'start');
+    await pasteInto(composer, { text: 'A' });
+    await selectText(composer, 'ab', 'end');
+    await pasteInto(composer, { text: 'B' });
 
     const removeButtons = container.querySelectorAll<HTMLButtonElement>(
       'button[aria-label="Remove pasted-text.txt"]',
@@ -530,15 +475,16 @@ describe('ChatInput', () => {
     });
     const form = container.querySelector('form')!;
     form.addEventListener('submit', (event) => event.preventDefault());
-    const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    composer.setSelectionRange(composer.value.length, composer.value.length);
-    await fireEvent.paste(form, {
-      clipboardData: { items: [], getData: () => 'source document' },
-    });
+    const composer = await composerEditor(container);
+    await selectText(composer, 'summarize:', 'end');
+    await pasteInto(composer, { text: ' source document' });
 
     form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
     await tick();
-    expect(composer.value).toBe('summarize: source document');
+    expect(composer.textContent).toBe('summarize: source document');
+    expect(container.querySelector<HTMLInputElement>('input[type="hidden"]')?.value).toBe(
+      'summarize: source document',
+    );
 
     form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
     await tick();
@@ -548,26 +494,22 @@ describe('ChatInput', () => {
     ]);
   });
 
-  test('rebases promoted-paste ranges when the bound value changes externally', async () => {
+  test('puts a promoted paste at the end when the bound value is replaced externally', async () => {
     const submissions: MessageInput[] = [];
     const rendered = render(ChatInput, {
       id: 'external-value-promoted-paste',
-      value: 'summarize: ',
+      value: 'summarize:',
       largePasteThreshold: 5,
       onsubmit: (message: MessageInput) => submissions.push(message),
     });
     const form = rendered.container.querySelector('form')!;
-    const composer = rendered.container.querySelector<HTMLTextAreaElement>(
-      'textarea.chat-input-editor',
-    )!;
-    composer.setSelectionRange(composer.value.length, composer.value.length);
-    await fireEvent.paste(form, {
-      clipboardData: { items: [], getData: () => 'source document' },
-    });
+    const composer = await composerEditor(rendered.container);
+    await selectText(composer, 'summarize', 'start');
+    await pasteInto(composer, { text: ' source document' });
 
     await rendered.rerender({
       id: 'external-value-promoted-paste',
-      value: 'Please summarize: ',
+      value: 'Please summarize:',
       largePasteThreshold: 5,
       onsubmit: (message: MessageInput) => submissions.push(message),
     });
@@ -617,8 +559,8 @@ describe('ChatInput', () => {
       const instance = mount(ChatInput, { target, props: { id: 'get-value-composer' } });
       const api = instance as unknown as { getValue: () => string };
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'draft message' } });
+      const composer = await composerEditor(target);
+      await typeInto(composer, 'draft message');
 
       expect(api.getValue()).toBe('draft message');
 
@@ -632,167 +574,68 @@ describe('ChatInput', () => {
       const instance = mount(ChatInput, { target, props: { id: 'get-value-after-clear' } });
       const api = instance as unknown as { getValue: () => string; clear: () => void };
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'to be cleared' } });
+      const composer = await composerEditor(target);
+      await typeInto(composer, 'to be cleared');
       expect(api.getValue()).toBe('to be cleared');
 
       api.clear();
       expect(api.getValue()).toBe('');
-
-      unmount(instance);
-      target.remove();
-    });
-  });
-
-  describe('getEditorElement()', () => {
-    test('returns the rendered composer textarea', async () => {
-      const target = document.createElement('div');
-      document.body.append(target);
-      const instance = mount(ChatInput, { target, props: { id: 'get-editor-element-composer' } });
-      const api = instance as unknown as { getEditorElement: () => HTMLTextAreaElement | null };
-
       await tick();
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor');
-
-      expect(api.getEditorElement()).toBe(composer);
+      expect(composer.textContent).toBe('');
 
       unmount(instance);
       target.remove();
-    });
-
-    test('returns null after unmount', () => {
-      const target = document.createElement('div');
-      document.body.append(target);
-      const instance = mount(ChatInput, { target, props: { id: 'get-editor-element-unmount' } });
-      const api = instance as unknown as { getEditorElement: () => HTMLTextAreaElement | null };
-
-      unmount(instance);
-      target.remove();
-
-      expect(api.getEditorElement()).toBeNull();
     });
   });
 
-  describe('insertAtRange()', () => {
-    test('replaces the range, synchronizes the value, and focuses the caret after the text', async () => {
-      const target = document.createElement('div');
-      document.body.append(target);
-      const instance = mount(ChatInput, { target, props: { id: 'insert-at-range-composer' } });
-      const api = instance as unknown as {
-        getValue: () => string;
-        insertAtRange: (range: { start: number; end: number }, text: string) => void;
-      };
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'Run /hel now' } });
-
-      api.insertAtRange({ start: 4, end: 8 }, '/help');
-
-      expect(api.getValue()).toBe('Run /help now');
-      expect(composer.value).toBe('Run /help now');
-      expect(composer.selectionStart).toBe(9);
-      expect(composer.selectionEnd).toBe(9);
-      expect(document.activeElement).toBe(composer);
-
-      unmount(instance);
-      target.remove();
-    });
-
-    test('uses native textarea range validation and clamping', async () => {
-      const target = document.createElement('div');
-      document.body.append(target);
-      const instance = mount(ChatInput, { target, props: { id: 'insert-range-boundaries' } });
-      const api = instance as unknown as {
-        getValue: () => string;
-        insertAtRange: (range: { start: number; end: number }, text: string) => void;
-      };
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'hello' } });
-
-      api.insertAtRange({ start: 5, end: 500 }, '!');
-      expect(api.getValue()).toBe('hello!');
-      expect(composer.selectionStart).toBe(6);
-      expect(composer.selectionEnd).toBe(6);
-
-      api.insertAtRange({ start: Number.NaN, end: Number.NaN }, '>');
-      expect(api.getValue()).toBe('>hello!');
-      expect(composer.selectionStart).toBe(1);
-      expect(composer.selectionEnd).toBe(1);
-
-      api.insertAtRange({ start: -1, end: -1 }, '<');
-      expect(api.getValue()).toBe('>hello!<');
-      expect(composer.selectionStart).toBe(8);
-      expect(composer.selectionEnd).toBe(8);
-
-      let rangeError: unknown;
-      try {
-        api.insertAtRange({ start: 4, end: 2 }, '?');
-      } catch (error) {
-        rangeError = error;
-      }
-      expect(rangeError).toBeDefined();
-      expect((rangeError as Error).constructor.name).toBe('DOMException');
-      expect(api.getValue()).toBe('>hello!<');
-
-      unmount(instance);
-      target.remove();
-    });
-
-    test('preserves native caret placement when inserted text is normalized', async () => {
-      const target = document.createElement('div');
-      document.body.append(target);
-      const instance = mount(ChatInput, { target, props: { id: 'insert-normalized-text' } });
-      const api = instance as unknown as {
-        getValue: () => string;
-        insertAtRange: (range: { start: number; end: number }, text: string) => void;
-      };
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'ab' } });
-      const setRangeText = composer.setRangeText.bind(composer);
-      composer.setRangeText = (
-        replacement: string,
-        start?: number,
-        end?: number,
-        selectionMode?: SelectionMode,
-      ): void => {
-        const normalizedReplacement = replacement.replaceAll('\r\n', '\n');
-        if (start === undefined || end === undefined) {
-          setRangeText(normalizedReplacement);
-          return;
-        }
-        setRangeText(normalizedReplacement, start, end, selectionMode);
-      };
-
-      api.insertAtRange({ start: 1, end: 1 }, '\r\n');
-
-      expect(api.getValue()).toBe('a\nb');
-      expect(composer.selectionStart).toBe(2);
-      expect(composer.selectionEnd).toBe(2);
-
-      unmount(instance);
-      target.remove();
-    });
-
-    test('notifies composer observers with the updated value without a synthetic event', async () => {
+  describe('setValue() and submit()', () => {
+    test('setValue shows the Markdown formatted and notifies composer observers without an event', async () => {
       const changes: Array<{ value: string; event: Event | undefined }> = [];
       const target = document.createElement('div');
       document.body.append(target);
       const instance = mount(ChatInput, {
         target,
         props: {
-          id: 'insert-range-observer',
+          id: 'set-value-composer',
           onComposerInput: (value: string, event?: Event) => changes.push({ value, event }),
         },
       });
       const api = instance as unknown as {
-        insertAtRange: (range: { start: number; end: number }, text: string) => void;
+        getValue: () => string;
+        setValue: (markdown: string) => void;
       };
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: '/he' } });
-      changes.length = 0;
+      const composer = await composerEditor(target);
 
-      api.insertAtRange({ start: 0, end: 3 }, '/help ');
+      api.setValue('Run **/help** now');
 
-      expect(changes).toEqual([{ value: '/help ', event: undefined }]);
+      expect(api.getValue()).toBe('Run **/help** now');
+      expect(composer.querySelector('strong')?.textContent).toBe('/help');
+      expect(changes.at(-1)).toEqual({ value: 'Run **/help** now', event: undefined });
+
+      unmount(instance);
+      target.remove();
+    });
+
+    test('submit sends what the composer holds, and does nothing when it cannot send', async () => {
+      const sent: MessageInput[] = [];
+      const target = document.createElement('div');
+      document.body.append(target);
+      const instance = mount(ChatInput, {
+        target,
+        props: { id: 'submit-composer', onsubmit: (message: MessageInput) => sent.push(message) },
+      });
+      const api = instance as unknown as {
+        setValue: (markdown: string) => void;
+        submit: () => void;
+      };
+      await composerEditor(target);
+
+      api.submit();
+      expect(sent).toEqual([]);
+
+      api.setValue('ship it');
+      api.submit();
+      expect(sent).toEqual([{ role: 'user', content: 'ship it' }]);
 
       unmount(instance);
       target.remove();
@@ -800,7 +643,7 @@ describe('ChatInput', () => {
   });
 
   describe('onComposerInput', () => {
-    test('fires with the current composer value on every input event', async () => {
+    test('fires with the current composer value on every change', async () => {
       const values: string[] = [];
       const target = document.createElement('div');
       document.body.append(target);
@@ -812,11 +655,10 @@ describe('ChatInput', () => {
         },
       });
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: '/' } });
-      await fireEvent.input(composer, { target: { value: '/help' } });
+      const composer = await composerEditor(target);
+      await typeInto(composer, '/help');
 
-      expect(values).toEqual(['/', '/help']);
+      expect(values).toEqual(['/', '/h', '/he', '/hel', '/help']);
 
       unmount(instance);
       target.remove();
@@ -830,13 +672,15 @@ describe('ChatInput', () => {
         onComposerInput: (value: string) => values.push(value),
       });
       const form = container.querySelector('form')!;
-      const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+      const composer = await composerEditor(container);
 
-      await fireEvent.input(composer, { target: { value: 'sent follow-up' } });
+      await typeInto(composer, 'sent follow-up');
       await fireEvent.submit(form);
+      await tick();
 
-      expect(composer.value).toBe('');
-      expect(values).toEqual(['sent follow-up', '']);
+      expect(composer.textContent).toBe('');
+      expect(values.at(-2)).toBe('sent follow-up');
+      expect(values.at(-1)).toBe('');
     });
 
     test('does not throw when omitted', async () => {
@@ -847,8 +691,9 @@ describe('ChatInput', () => {
         props: { id: 'onComposerInput-omitted-composer' },
       });
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'no listener' } });
+      const composer = await composerEditor(target);
+      await typeInto(composer, 'no listener');
+      expect(composer.textContent).toBe('no listener');
 
       unmount(instance);
       target.remove();
@@ -868,7 +713,7 @@ describe('ChatInput', () => {
           onsubmit: () => (submitCount += 1),
         },
       });
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+      const composer = await composerEditor(target);
       const shortcutDescription = target.querySelector(
         `#${composer.getAttribute('aria-describedby')}`,
       );
@@ -876,11 +721,11 @@ describe('ChatInput', () => {
       expect(target.querySelector('.chat-input-hint')?.textContent).toBe(
         'Command or Control and Enter to send. Enter for a new line.',
       );
-      await fireEvent.input(composer, { target: { value: 'send this' } });
+      await typeInto(composer, 'send this');
 
-      await fireEvent.keyDown(composer, { key: 'Enter' });
+      await pressKey(composer, 'Enter');
       expect(submitCount).toBe(0);
-      await fireEvent.keyDown(composer, { key: 'Enter', metaKey: true });
+      await pressKey(composer, 'Enter', commandModifier());
       expect(submitCount).toBe(1);
 
       unmount(instance);
@@ -900,15 +745,15 @@ describe('ChatInput', () => {
           onsubmit: () => (submitCount += 1),
         },
       });
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'first\nsecond' } });
+      const composer = await composerEditor(target);
+      await typeInto(composer, 'first\nsecond');
       expect(target.querySelector('.chat-input-hint')?.textContent).toBe(
         'Enter to send. Shift and Enter for a new line.',
       );
-      await fireEvent.keyDown(composer, { key: 'Enter' });
+      await pressKey(composer, 'Enter');
       expect(submitCount).toBe(0);
-      await fireEvent.input(composer, { target: { value: 'single line' } });
-      await fireEvent.keyDown(composer, { key: 'Enter' });
+      await replaceTextIn(composer, 'single line');
+      await pressKey(composer, 'Enter');
       expect(submitCount).toBe(1);
 
       unmount(instance);
@@ -928,9 +773,10 @@ describe('ChatInput', () => {
         },
       });
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'send this' } });
-      await fireEvent.keyDown(composer, { key: 'Enter' });
+      const composer = await composerEditor(target);
+      await typeInto(composer, 'send this');
+      calls.length = 0;
+      await pressKey(composer, 'Enter');
 
       expect(calls).toEqual(['keydown', 'submit']);
 
@@ -953,9 +799,10 @@ describe('ChatInput', () => {
         },
       });
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'overlay choice' } });
-      await fireEvent.keyDown(composer, { key: 'Enter' });
+      const composer = await composerEditor(target);
+      // The hook takes every key, so the text is put in place rather than typed.
+      (instance as unknown as { setValue: (markdown: string) => void }).setValue('overlay choice');
+      await pressKey(composer, 'Enter');
 
       expect(submitCount).toBe(0);
 
@@ -977,9 +824,9 @@ describe('ChatInput', () => {
         },
       });
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'plain send' } });
-      await fireEvent.keyDown(composer, { key: 'Enter' });
+      const composer = await composerEditor(target);
+      await typeInto(composer, 'plain send');
+      await pressKey(composer, 'Enter');
 
       expect(submitCount).toBe(1);
 
@@ -1001,10 +848,13 @@ describe('ChatInput', () => {
         },
       });
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'かな' } });
+      const composer = await composerEditor(target);
+      await typeInto(composer, 'かな');
       await fireEvent.compositionStart(composer);
-      await fireEvent.keyDown(composer, { key: 'Enter', isComposing: true });
+      composer.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }),
+      );
+      await tick();
 
       expect(submitCount).toBe(0);
 
@@ -1031,10 +881,13 @@ describe('ChatInput', () => {
         },
       });
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-      await fireEvent.input(composer, { target: { value: 'かな' } });
+      const composer = await composerEditor(target);
+      (instance as unknown as { setValue: (markdown: string) => void }).setValue('かな');
       await fireEvent.compositionStart(composer);
-      await fireEvent.keyDown(composer, { key: 'Enter', isComposing: true });
+      composer.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }),
+      );
+      await tick();
 
       expect(keydownCount).toBe(0);
       expect(submitCount).toBe(0);
@@ -1045,7 +898,7 @@ describe('ChatInput', () => {
   });
 
   describe('composer overlay caret hooks', () => {
-    test('fires oncomposerselectionchange for pointer and selection activity', async () => {
+    test('fires oncomposerselectionchange for pointer and caret-key activity', async () => {
       const events: string[] = [];
       const target = document.createElement('div');
       document.body.append(target);
@@ -1057,11 +910,11 @@ describe('ChatInput', () => {
         },
       });
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+      const composer = await composerEditor(target);
       await fireEvent.pointerUp(composer);
-      await fireEvent.select(composer);
+      await fireEvent.keyUp(composer, { key: 'ArrowLeft' });
 
-      expect(events).toEqual(['pointerup', 'select']);
+      expect(events).toEqual(['pointerup', 'keyup']);
 
       unmount(instance);
       target.remove();
@@ -1079,7 +932,7 @@ describe('ChatInput', () => {
         },
       });
 
-      const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+      const composer = await composerEditor(target);
       await fireEvent.blur(composer);
 
       expect(events).toEqual(['blur']);
@@ -1090,7 +943,7 @@ describe('ChatInput', () => {
   });
 
   describe('composer ARIA pass-through', () => {
-    test('renders overlay ARIA attributes on the composer textarea', () => {
+    test('renders overlay ARIA attributes on the composer editor', async () => {
       const { container } = render(ChatInput, {
         id: 'composer-aria',
         composerRole: 'combobox',
@@ -1100,7 +953,7 @@ describe('ChatInput', () => {
         composerAriaAutocomplete: 'list',
       });
 
-      const composer = container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor');
+      const composer = await composerEditor(container);
 
       expect(composer?.getAttribute('role')).toBe('combobox');
       expect(composer?.getAttribute('aria-expanded')).toBe('true');
@@ -1118,9 +971,7 @@ describe('ChatInput', () => {
         composerAriaActiveDescendant: undefined,
         composerAriaAutocomplete: 'list',
       });
-      const composer = view.container.querySelector<HTMLTextAreaElement>(
-        'textarea.chat-input-editor',
-      );
+      const composer = await composerEditor(view.container);
 
       await view.rerender({
         id: 'composer-aria-reactive',

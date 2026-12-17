@@ -12,7 +12,14 @@ import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
 import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
-import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import {
+  bureau,
+  composerEditor,
+  composerTextOf,
+  CONTEXT,
+  landAt,
+  typeInComposer,
+} from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import Chats from './chats.svelte';
 
@@ -241,7 +248,7 @@ describe('a session the page is still reading (design rows 17j, 17y)', () => {
     // A read that is quick never flashes a placeholder.
     const loading = () => container.querySelector('[data-testid="chat-unavailable"]');
     expect(loading()?.querySelector('.cinder-skeleton')).toBeNull();
-    expect(loading()?.querySelector('textarea')).toBeNull();
+    expect(loading()?.querySelector('.chat-input-editor')).toBeNull();
 
     jest.advanceTimersByTime(300);
     await until(() =>
@@ -250,9 +257,9 @@ describe('a session the page is still reading (design rows 17j, 17y)', () => {
 
     expect(loading()?.querySelectorAll('.cinder-skeleton').length).toBeGreaterThan(2);
     expect(loading()?.textContent).toContain(CHAT_COPY.load.loading);
-    const composer = getByRole('textbox', { name: /^Message/ });
-    expect(composer.getAttribute('placeholder')).toBe('Message the agent…');
-    expect(composer.hasAttribute('disabled')).toBe(false);
+    const composer = await composerEditor(container);
+    expect(composer.getAttribute('aria-placeholder')).toBe('Message the agent…');
+    expect(composer.hasAttribute('aria-disabled')).toBe(false);
     expect(getByRole('button', { name: 'Loading…' }).hasAttribute('disabled')).toBe(true);
     // Not slow yet, so no slow line.
     expect(container.textContent).not.toContain(CHAT_COPY.load.stillLoading);
@@ -314,7 +321,7 @@ describe('a session the page is still reading (design rows 17j, 17y)', () => {
     const reason = container.querySelector('.chat-input-paused-reason');
     expect(reason?.textContent?.trim()).toBe(CHAT_COPY.load.sendBlocked);
     expect(send.getAttribute('aria-describedby')).toContain(reason?.id ?? 'missing-reason');
-    expect(container.querySelector<HTMLTextAreaElement>('textarea')?.readOnly).toBe(false);
+    expect((await composerEditor(container)).getAttribute('contenteditable')).toBe('true');
     const asked = answers;
     // One label for one job (COR-2327 Q1): a canceled read, a failed one and a failing list each
     // offer Try again.
@@ -446,13 +453,12 @@ describe('a session the page is still reading (design rows 17j, 17y)', () => {
     landAt('/chats/session-1');
     const { container, findByRole } = mount();
 
-    const box = await findByRole('textbox', { name: /^Message/ });
-    await fireEvent.input(box, { target: { value: 'Before it loads' } });
+    await typeInComposer(container, 'Before it loads');
     await until(() => expect(answer).toBeDefined());
     answer?.();
 
     await findByRole('heading', { level: 1, name: 'Plan the week' });
-    await waitFor(() => expect(container.querySelector('textarea')?.value).toBe('Before it loads'));
+    await waitFor(() => expect(composerTextOf(container)).toBe('Before it loads'));
   });
 
   test('shows the chat, and no placeholder, once it has loaded', async () => {

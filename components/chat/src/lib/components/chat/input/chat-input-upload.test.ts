@@ -24,6 +24,8 @@ const { ChatAttachmentUploadError } = await import('./chat-attachment.ts');
 const { fireEvent, cleanup } = await import('@testing-library/svelte');
 const { waitUntil } = await import('@lostgradient/testing/wait-until');
 const { default: ChatInput } = await import('./chat-input.svelte');
+const { composerEditor } = await import('./rich-composer-test-support.ts');
+const { pasteInto } = await import('@lostgradient/testing/content-editable');
 
 afterEach(() => {
   cleanup();
@@ -283,12 +285,8 @@ describe('an attachment with an upload hook', () => {
       largePasteThreshold: 10,
       acceptedTypes: ['image/*', 'text/*'],
     });
-    const editor = target.querySelector<HTMLTextAreaElement>('textarea')!;
-    const paste = new Event('paste', { bubbles: true, cancelable: true });
-    Object.defineProperty(paste, 'clipboardData', {
-      value: { items: [], getData: () => 'a long pasted block of text' },
-    });
-    editor.dispatchEvent(paste);
+    const editor = await composerEditor(target);
+    await pasteInto(editor, { text: 'a long pasted block of text' });
     await tick();
 
     expect(calls).toHaveLength(0);
@@ -445,6 +443,7 @@ describe('the failure line under the strip', () => {
     const { target, instance } = await settleFailures([
       new ChatAttachmentUploadError('too-large', { maxFileSize: 25 * 1024 * 1024 }),
     ]);
+    const editor = await composerEditor(target);
     expect(lineText(target)).toBe('file-1.png is over the 25 MB limit.');
     expectGlyphAction(target, 'Remove file-1.png');
     expect(
@@ -456,7 +455,7 @@ describe('the failure line under the strip', () => {
     expect(stateOf(target)).toEqual([]);
     expect(target.querySelector('.chat-input-attachment-reason')).toBeNull();
     // With nothing left to remove, focus lands in the text field.
-    expect(document.activeElement).toBe(target.querySelector('textarea'));
+    expect(document.activeElement).toBe(editor);
     unmount(instance);
   });
 
@@ -656,9 +655,10 @@ describe('the failure line under the strip', () => {
     await fireEvent.click(remove('three.png'));
     await tick();
     expect(document.activeElement).toBe(remove('one.png'));
+    const editor = await composerEditor(target);
     await fireEvent.click(remove('one.png'));
     await tick();
-    expect(document.activeElement).toBe(target.querySelector('textarea'));
+    expect(document.activeElement).toBe(editor);
     unmount(instance);
   });
 });

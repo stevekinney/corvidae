@@ -17,15 +17,7 @@ export type {
 export { default as ChatComposerSettings } from './chat-composer-settings.svelte';
 export { default as ChatInput } from './chat-input.svelte';
 export { COMPOSER_FOLD_WIDTH, type ChatComposerControlsContext } from './composer-controls.ts';
-export {
-  applyComposerFormat,
-  highlightComposerMarkdown,
-  type ChatComposerFormat,
-  type ChatComposerToolbarContext,
-  type ComposerFormatEdit,
-  type ComposerMarkdownSegment,
-  type ComposerMarkdownSegmentKind,
-} from './composer-markdown.ts';
+export type { ChatComposerFormat, ChatComposerToolbarContext } from './composer-markdown.ts';
 export {
   composerStatusText,
   type ChatComposerBlockedAction,

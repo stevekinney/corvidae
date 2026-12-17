@@ -182,7 +182,6 @@
     composerHint,
     composerToolbar,
     composerFormattingToolbar = false,
-    composerMarkdownStyling = true,
     composerStatus,
     availability,
     hostQuestions,
@@ -325,8 +324,8 @@
         addFiles: (files: File[]) => void;
         getAttachments: () => ChatAttachment[];
         getValue: () => string;
-        getEditorElement: () => HTMLTextAreaElement | null;
-        insertAtRange: (range: { start: number; end: number }, text: string) => void;
+        setValue: (markdown: string) => void;
+        submit: () => void;
       }
     | undefined;
   let searchBarRef = $state<{ focusInput: () => void } | undefined>(undefined);
@@ -1683,7 +1682,8 @@
     // the host answered, it is not theirs to put in this composer.
     if (conversationId !== origin) return;
     if (!accepted && inputRef?.getValue() === '') {
-      inputRef.insertAtRange({ start: 0, end: 0 }, typed);
+      inputRef.setValue(typed);
+      inputRef.focus();
     }
   }
 
@@ -2279,7 +2279,7 @@
     if (items.length === 0 || inputRef === undefined) return;
     const draft = inputRef.getValue();
     const next = appendToDraft(draft, items.map(followUpText));
-    if (next !== draft) inputRef.insertAtRange({ start: 0, end: draft.length }, next);
+    if (next !== draft) inputRef.setValue(next);
     const files = items.flatMap((item) => item.attachments.map((attachment) => attachment.file));
     if (files.length > 0) inputRef.addFiles(files);
     inputRef.focus();
@@ -2673,19 +2673,22 @@
     inputRef?.clear();
   }
 
-  /** Read the composer's current plain-text value. */
+  /** Read the composer's current Markdown. */
   export function getComposerValue(): string {
     return inputRef?.getValue() ?? '';
   }
 
-  /** Read the composer textarea element. Returns null until mounted. */
-  export function getEditorElement(): HTMLTextAreaElement | null {
-    return inputRef?.getEditorElement() ?? null;
+  /**
+   * Replace the composer's content with `markdown`. Set before the composer's editor is ready, it
+   * shows once it is.
+   */
+  export function setComposerValue(markdown: string): void {
+    inputRef?.setValue(markdown);
   }
 
-  /** Replace a composer range and place focus after the inserted text. */
-  export function insertAtRange(range: { start: number; end: number }, text: string): void {
-    inputRef?.insertAtRange(range, text);
+  /** Send what the composer holds, as Send would; nothing happens while it cannot be sent. */
+  export function submitComposer(): void {
+    inputRef?.submit();
   }
 
   /**
@@ -3407,7 +3410,6 @@
           actions={composerActions}
           toolbar={composerToolbar}
           formattingToolbar={composerFormattingToolbar}
-          markdownStyling={composerMarkdownStyling}
           status={resolvedComposerStatus ?? availabilityComposerStatus}
           {allowAttachments}
           onstop={composerStopping ? stopGenerating : undefined}

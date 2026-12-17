@@ -27,7 +27,13 @@ import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
-import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import {
+  AGENT,
+  bureau,
+  composerTextOf,
+  CONTEXT,
+  landAt,
+} from '~/src/lib/route-component.test-support.ts';
 import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
 import ChatConversation from './chat-conversation.svelte';
 import SessionSwitch from './chat-session-switch.test-harness.svelte';
@@ -478,7 +484,7 @@ describe('an existing chat with no message yet (COR-2285 V1)', () => {
       ),
     );
     expect(container.querySelector('.chat-empty')).toBeNull();
-    expect(container.querySelector('textarea')?.value).toBe('');
+    await waitFor(() => expect(composerTextOf(container)).toBe(''));
   });
 
   test('with no provider is Chat’s Connect a model provider state, and offers no prompt (V4)', async () => {
@@ -588,7 +594,7 @@ describe('a chat whose history has not arrived yet (COR-2327 B3)', () => {
       expect(queryByRole('button', { name: 'List the tools' })).toBeNull();
       expect(container.querySelector('[aria-label="Suggested prompts"]')).toBeNull();
       // The editor stays, for what the person types while the chat is read.
-      expect(container.querySelector('textarea')).not.toBeNull();
+      expect(container.querySelector('.chat-input-editor')).not.toBeNull();
 
       served.release();
 
@@ -633,7 +639,7 @@ describe('a chat whose history has not arrived yet (COR-2327 B3)', () => {
     );
     // The read settled, though it failed: no skeleton behind the alert, and the composer stays.
     expect(container.querySelector('[data-chat-availability="loading"]') === null).toBe(true);
-    expect(container.querySelector('textarea')).not.toBeNull();
+    expect(container.querySelector('.chat-input-editor')).not.toBeNull();
     // The chat may hold history the page could not read, so nothing offers to send a prompt.
     expect(container.querySelector('[aria-label="Suggested prompts"]')).toBeNull();
   });

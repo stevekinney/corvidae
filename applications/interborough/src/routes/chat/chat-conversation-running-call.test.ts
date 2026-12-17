@@ -5,6 +5,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, expect, jest, test } from 'bun:test';
 
+import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
@@ -61,7 +62,7 @@ test('a running call’s clock keeps counting while it has no answer', async () 
     },
   } as never);
   const box = await loadedComposer(container);
-  await fireEvent.input(box, { target: { value: 'Look up 4471' } });
+  await replaceTextIn(box, 'Look up 4471');
   await fireEvent.keyDown(box, { key: 'Enter' });
   // R1: the step under way reads in the group's header, in the present tense, with how long it has
   // run, and that time moves on while the call has no answer.

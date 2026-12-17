@@ -51,7 +51,9 @@
   }: ChatComposerPopoverProps<TItem> = $props();
 
   let open = $state(false);
-  let anchor = $state<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  // The composer: a textarea or input, or a rich text editor (Chat's composer), whose caret is
+  // taken to be at the end of its text.
+  let anchor = $state<HTMLElement | null>(null);
   let caretIndex = $state(0);
   const listboxId = $derived(`${id}-listbox`);
   let activeItemId = $state<string | null>(null);
@@ -154,12 +156,31 @@
     oncomposerblur: handleComposerBlur,
   } satisfies ChatComposerPopoverComposerProps);
 
-  function getComposerElement(event: Event): HTMLTextAreaElement | HTMLInputElement | null {
+  function isTextControl(
+    element: EventTarget | null,
+  ): element is HTMLTextAreaElement | HTMLInputElement {
+    return element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement;
+  }
+
+  function getComposerElement(event: Event): HTMLElement | null {
     const target = event.currentTarget ?? event.target;
-    if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) {
+    if (isTextControl(target)) return target;
+    if (target instanceof HTMLElement && target.getAttribute('contenteditable') === 'true') {
       return target;
     }
     return null;
+  }
+
+  /** The composer's text: a text control's own value, or the last value it reported. */
+  function textOf(composerElement: HTMLElement): string {
+    return isTextControl(composerElement) ? composerElement.value : value;
+  }
+
+  /** The composer's selection in `text`; a rich text editor's is taken to be at the end. */
+  function selectionOf(composerElement: HTMLElement | null, text: string): [number, number] {
+    if (!isTextControl(composerElement)) return [text.length, text.length];
+    const start = composerElement.selectionStart ?? text.length;
+    return [start, composerElement.selectionEnd ?? start];
   }
 
   function findTriggerMatch(
@@ -176,14 +197,10 @@
     }, null);
   }
 
-  function updateFromComposer(
-    composerElement: HTMLTextAreaElement | HTMLInputElement | null,
-    nextValue: string,
-  ): void {
+  function updateFromComposer(composerElement: HTMLElement | null, nextValue: string): void {
     if (composerElement) anchor = composerElement;
 
-    const selectionStart = composerElement?.selectionStart ?? nextValue.length;
-    const selectionEnd = composerElement?.selectionEnd ?? selectionStart;
+    const [selectionStart, selectionEnd] = selectionOf(composerElement, nextValue);
     lastSyncedValue = nextValue;
     value = nextValue;
     caretIndex = selectionEnd;
@@ -198,14 +215,11 @@
   }
 
   /** Sync bound composer value/caret only, without reopening/dismissing from trigger analysis. */
-  function syncComposerValueAndCaret(
-    composerElement: HTMLTextAreaElement | HTMLInputElement | null,
-    nextValue: string,
-  ): void {
+  function syncComposerValueAndCaret(composerElement: HTMLElement | null, nextValue: string): void {
     if (composerElement) anchor = composerElement;
     lastSyncedValue = nextValue;
     value = nextValue;
-    caretIndex = composerElement?.selectionEnd ?? caretIndex;
+    caretIndex = composerElement ? selectionOf(composerElement, nextValue)[1] : caretIndex;
   }
 
   function dismiss({ restoreFocus = true }: { restoreFocus?: boolean } = {}): void {
@@ -223,8 +237,8 @@
     const composerElement = event ? getComposerElement(event) : anchor;
     const isProgrammaticWriteBack = !event;
     if (isProgrammaticWriteBack && suppressCommittedSelectionSync) {
-      // Selection commits written back through ChatInput/Chat.insertAtRange()
-      // report the new value without a DOM input event. Only suppress that
+      // Selection commits written back through Chat.setComposerValue() or a
+      // textarea host report the new value without a DOM input event. Only suppress that
       // specific programmatic write-back so the committed item can keep a
       // trigger prefix like `/stop` without immediately reopening the menu.
       syncComposerValueAndCaret(composerElement, nextValue);
@@ -238,7 +252,7 @@
     const composerElement = getComposerElement(event);
     if (!composerElement) return;
     if (suppressCommittedSelectionSync) {
-      syncComposerValueAndCaret(composerElement, composerElement.value);
+      syncComposerValueAndCaret(composerElement, textOf(composerElement));
       return;
     }
     // Only clear the external-value suppression once we know this selection
@@ -253,13 +267,11 @@
     }
   }
 
-  function syncComposerSelectionAfterNativeNavigation(
-    composerElement: HTMLTextAreaElement | HTMLInputElement,
-  ): void {
+  function syncComposerSelectionAfterNativeNavigation(composerElement: HTMLElement): void {
     clearComposerSyncTimer();
     composerSyncTimer = setTimeout(() => {
       composerSyncTimer = null;
-      updateFromComposer(composerElement, composerElement.value);
+      updateFromComposer(composerElement, textOf(composerElement));
     }, 0);
   }
 
@@ -270,15 +282,11 @@
   }
 
   function handleComposerKeydown(event: KeyboardEvent): void {
-    const composerElement =
-      event.currentTarget instanceof HTMLTextAreaElement ||
-      event.currentTarget instanceof HTMLInputElement
-        ? event.currentTarget
-        : null;
+    const composerElement = getComposerElement(event);
 
     if (composerElement) {
       anchor = composerElement;
-      caretIndex = composerElement.selectionEnd ?? value.length;
+      caretIndex = selectionOf(composerElement, value)[1];
     }
 
     if (!open || event.isComposing || event.keyCode === 229) return;

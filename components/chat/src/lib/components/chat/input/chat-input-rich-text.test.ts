@@ -1,0 +1,401 @@
+/// <reference lib="dom" />
+/**
+ * The composer is a rich text editor that sends Markdown: what is typed shows formatted, text
+ * typed as plain characters is sent as typed, Enter sends or goes on by where the caret is, and a
+ * large paste goes back where it was pasted.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { flushSync, tick } from 'svelte';
+
+import { renderMarkdown } from '@lostgradient/markdown';
+import { setupHappyDom } from '@lostgradient/testing';
+import {
+  commandModifier,
+  pasteInto,
+  pressKey,
+  selectAllIn,
+  typeInto,
+} from '@lostgradient/testing/content-editable';
+import type { MessageInput } from '../conversation-model.ts';
+
+setupHappyDom();
+
+const { render, cleanup, fireEvent } = await import('@testing-library/svelte');
+const { default: ChatInput } = await import('./chat-input.svelte');
+const { composerEditor } = await import('./rich-composer-test-support.ts');
+
+afterEach(() => {
+  cleanup();
+  document.body.replaceChildren();
+});
+
+type ChatInputInstance = {
+  setValue(markdown: string): void;
+  focus(): void;
+  getValue(): string;
+};
+
+function renderComposer(props: Record<string, unknown> = {}) {
+  const sent: MessageInput[] = [];
+  const result = render(ChatInput, {
+    id: 'rich',
+    onsubmit: (message: MessageInput) => sent.push(message),
+    ...props,
+  });
+  return { ...result, sent, instance: result.component as unknown as ChatInputInstance };
+}
+
+async function send(editor: HTMLElement): Promise<void> {
+  await pressKey(editor, 'Enter', commandModifier());
+}
+
+/** The text a rendered fragment shows, and whether it drew any formatting. */
+function rendered(markdown: string): { text: string; formatted: boolean } {
+  const host = document.createElement('div');
+  host.innerHTML = renderMarkdown(markdown).html;
+  return {
+    text: (host.textContent ?? '').trim(),
+    formatted: host.querySelector('em, strong, code, a, h1, h2, h3, ul, ol, blockquote') !== null,
+  };
+}
+
+describe('typing Markdown shows it formatted and sends it as Markdown', () => {
+  test.each([
+    ['bold', 'a **b** c', 'strong', 'a **b** c'],
+    ['italic', 'a *b* c', 'em', 'a *b* c'],
+    ['inline code', 'a `b` c', 'code', 'a `b` c'],
+    ['a link', 'see [docs](https://example.com) now', 'a', 'see [docs](https://example.com) now'],
+    // The editor writes a bullet as `*`, which renders the same list.
+    ['a list', '- one', 'ul > li', '* one'],
+    ['a block quote', '> quoted', 'blockquote', '> quoted'],
+  ])('%s', async (_name, typed, selector, markdown) => {
+    const { container, sent } = renderComposer();
+    const editor = await composerEditor(container);
+    await typeInto(editor, typed);
+
+    expect(editor.querySelector(selector)).not.toBeNull();
+    await send(editor);
+    expect(sent.map((message) => message.content)).toEqual([markdown]);
+    // The transcript draws the same formatting from what was sent.
+    const host = document.createElement('div');
+    host.innerHTML = renderMarkdown(markdown).html;
+    expect(host.querySelector(selector)).not.toBeNull();
+  });
+
+  test('a fenced code block keeps its content byte for byte', async () => {
+    const { container, sent } = renderComposer();
+    const editor = await composerEditor(container);
+    await typeInto(editor, '```ts ');
+    expect(editor.querySelector('pre')).not.toBeNull();
+    await typeInto(editor, 'const a_b = 2 * 3; // <x> & "y"');
+    await pressKey(editor, 'Enter');
+    await typeInto(editor, '  return `**not bold**`;');
+    await send(editor);
+
+    expect(sent.map((message) => message.content)).toEqual([
+      '```ts\nconst a_b = 2 * 3; // <x> & "y"\n  return `**not bold**`;\n```',
+    ]);
+  });
+
+  test('two paragraphs are sent with one blank line between them', async () => {
+    const { container, sent } = renderComposer();
+    const editor = await composerEditor(container);
+    await typeInto(editor, 'first\nsecond');
+    expect(editor.querySelectorAll('p')).toHaveLength(2);
+    await send(editor);
+    expect(sent.map((message) => message.content)).toEqual(['first\n\nsecond']);
+  });
+});
+
+describe('text typed as plain characters is sent as typed', () => {
+  test.each([
+    'snake_case_name',
+    '2 * 3 * 4',
+    'https://example.com/a_b_c?x=1&y=2',
+    'src/lib/chat_input.ts:12',
+    'a & b',
+    '50% (roughly)',
+  ])('%s', async (typed) => {
+    const { container, sent } = renderComposer();
+    const editor = await composerEditor(container);
+    await typeInto(editor, typed);
+    await send(editor);
+
+    expect(sent.map((message) => message.content)).toEqual([typed]);
+    expect(sent[0]?.content).not.toContain('\\');
+  });
+
+  // A plain-text paste inserts its characters with no input rule, as typing with the rules
+  // bypassed does: what is sent renders as those characters, never as formatting.
+  test.each(['Array<T>', '__init__', '*not emphasis*', '# not a heading', '[not a link](x)'])(
+    '%s, entered without input rules, renders as its characters',
+    async (typed) => {
+      const { container, sent } = renderComposer();
+      const editor = await composerEditor(container);
+      await pasteInto(editor, { text: typed });
+      expect(editor.textContent).toBe(typed);
+      await send(editor);
+
+      expect(rendered(sent[0]?.content ?? '')).toEqual({ text: typed, formatted: false });
+    },
+  );
+});
+
+describe('Enter sends or goes on by where the caret is', () => {
+  type Block = 'paragraph' | 'list' | 'code';
+  async function caretIn(editor: HTMLElement, block: Block): Promise<void> {
+    if (block === 'list') await typeInto(editor, '- item');
+    else if (block === 'code') await typeInto(editor, '```ts x');
+    else await typeInto(editor, 'words');
+  }
+
+  const cases: [string, Block, boolean][] = [
+    ['enter', 'paragraph', true],
+    ['enter', 'list', false],
+    ['enter', 'code', false],
+    ['modifier-enter', 'paragraph', false],
+    ['modifier-enter', 'list', false],
+    ['modifier-enter', 'code', false],
+    ['enter-if-single-line', 'paragraph', true],
+    ['enter-if-single-line', 'list', false],
+    ['enter-if-single-line', 'code', false],
+  ];
+
+  test.each(cases)('%s, caret in a %s: Enter sends is %p', async (submitOn, block, sends) => {
+    const { container, sent } = renderComposer({ submitOn });
+    const editor = await composerEditor(container);
+    await caretIn(editor, block);
+    const before = editor.innerHTML;
+    await pressKey(editor, 'Enter');
+
+    expect(sent).toHaveLength(sends ? 1 : 0);
+    // Where Enter does not send, it goes on: a new list item, a new line of code, or a paragraph.
+    if (!sends) expect(editor.innerHTML).not.toBe(before);
+  });
+
+  test.each(['enter', 'modifier-enter', 'enter-if-single-line'])(
+    '%s: Command or Control and Enter sends from a paragraph, a list item and a block of code',
+    async (submitOn) => {
+      for (const block of ['paragraph', 'list', 'code'] as const) {
+        const { container, sent, unmount } = renderComposer({ submitOn });
+        const editor = await composerEditor(container);
+        await caretIn(editor, block);
+        await send(editor);
+        expect({ block, sent: sent.length }).toEqual({ block, sent: 1 });
+        unmount();
+      }
+    },
+  );
+
+  test('enter-if-single-line goes on in a paragraph once the message has a second line', async () => {
+    const { container, sent } = renderComposer({ submitOn: 'enter-if-single-line' });
+    const editor = await composerEditor(container);
+    await typeInto(editor, 'one\ntwo');
+    await pressKey(editor, 'Enter');
+    expect(sent).toHaveLength(0);
+    expect(editor.querySelectorAll('p')).toHaveLength(3);
+  });
+
+  test.each(['enter', 'modifier-enter', 'enter-if-single-line'])(
+    '%s: Enter during IME composition never sends',
+    async (submitOn) => {
+      const { container, sent } = renderComposer({ submitOn });
+      const editor = await composerEditor(container);
+      await typeInto(editor, 'kanji');
+      await fireEvent.compositionStart(editor);
+      for (const modifiers of [{}, commandModifier()]) {
+        editor.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            isComposing: true,
+            bubbles: true,
+            cancelable: true,
+            ...modifiers,
+          }),
+        );
+        await tick();
+      }
+      await fireEvent.compositionEnd(editor);
+      expect(sent).toHaveLength(0);
+    },
+  );
+});
+
+describe('formatting the selection', () => {
+  async function formatted(
+    apply: (editor: HTMLElement, container: HTMLElement) => Promise<void>,
+  ): Promise<string> {
+    const { container, sent } = renderComposer({ formattingToolbar: true });
+    const editor = await composerEditor(container);
+    await typeInto(editor, 'word');
+    await selectAllIn(editor);
+    await apply(editor, container);
+    await send(editor);
+    return sent[0]?.content ?? '';
+  }
+
+  function button(container: HTMLElement, name: string): HTMLButtonElement {
+    const found = container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+    if (found === null) throw new Error(`No ${name} button`);
+    return found;
+  }
+
+  test.each([
+    ['Bold', 'b', '**word**'],
+    ['Italic', 'i', '*word*'],
+    ['Code', 'e', '`word`'],
+  ])('%s, by its button and by its shortcut', async (name, key, markdown) => {
+    expect(
+      await formatted(async (_editor, container) => fireEvent.click(button(container, name))),
+    ).toBe(markdown);
+    expect(
+      await formatted(async (editor) => {
+        await pressKey(editor, key, commandModifier());
+      }),
+    ).toBe(markdown);
+  });
+
+  test('List, by its button', async () => {
+    expect(
+      await formatted(async (_editor, container) => fireEvent.click(button(container, 'List'))),
+    ).toBe('* word');
+  });
+
+  test.each([
+    [
+      'its button',
+      (_editor: HTMLElement, container: HTMLElement) => fireEvent.click(button(container, 'Link')),
+    ],
+    [
+      'Command or Control, Shift and K',
+      (editor: HTMLElement) => pressKey(editor, 'k', { ...commandModifier(), shiftKey: true }),
+    ],
+  ])('Link, by %s, through the link popover', async (_how, open) => {
+    const markdown = await formatted(async (editor, container) => {
+      await open(editor, container);
+      await tick();
+      const url = document.querySelector<HTMLInputElement>('#rich-link-url');
+      expect(url).not.toBeNull();
+      await fireEvent.input(url!, { target: { value: 'https://example.com' } });
+      await fireEvent.keyDown(url!, { key: 'Enter' });
+      await tick();
+    });
+    expect(markdown).toBe('[word](https://example.com)');
+  });
+
+  test('Command or Control and K alone is left to the host', async () => {
+    const { container } = renderComposer({ formattingToolbar: true });
+    const editor = await composerEditor(container);
+    const down = await pressKey(editor, 'k', commandModifier());
+    expect(down.defaultPrevented).toBe(false);
+    expect(document.querySelector('#rich-link-url')).toBeNull();
+  });
+});
+
+describe('a large paste', () => {
+  const large = `${'pasted line\n'.repeat(4)}last line`;
+
+  test('becomes an attachment, and removing it puts the text back where it was pasted', async () => {
+    const { container, sent } = renderComposer({ largePasteThreshold: 20 });
+    const editor = await composerEditor(container);
+    await typeInto(editor, 'Intro ');
+    await pasteInto(editor, { text: large });
+    await typeInto(editor, 'outro');
+
+    expect(editor.textContent).toBe('Intro outro');
+    expect(container.querySelectorAll('[data-attachment-id]')).toHaveLength(1);
+
+    await fireEvent.click(
+      container.querySelector<HTMLButtonElement>('.chat-input-attachment-remove')!,
+    );
+    await tick();
+    expect(container.querySelectorAll('[data-attachment-id]')).toHaveLength(0);
+    expect(editor.textContent).toContain('Intro pasted line');
+    expect(editor.textContent?.endsWith('last lineoutro')).toBe(true);
+
+    await send(editor);
+    expect(sent[0]?.content).toContain('Intro pasted line');
+  });
+
+  test('is sent inline, exactly as pasted, at the place it was pasted', async () => {
+    const { container, sent } = renderComposer({ largePasteThreshold: 20 });
+    const editor = await composerEditor(container);
+    await typeInto(editor, 'Intro ');
+    await pasteInto(editor, { text: large });
+    await typeInto(editor, 'outro');
+    await send(editor);
+
+    expect(sent.map((message) => message.content)).toEqual([`Intro ${large}outro`]);
+  });
+});
+
+describe('before the editor is ready', () => {
+  test('a value and a focus request made before it loads apply once it has', async () => {
+    const { container, instance } = renderComposer();
+    flushSync(() => instance.setValue('**early**'));
+    instance.focus();
+
+    const editor = await composerEditor(container);
+    expect(editor.querySelector('strong')?.textContent).toBe('early');
+    expect(document.activeElement).toBe(editor);
+    expect(instance.getValue()).toBe('**early**');
+  });
+
+  test('a prefilled value shows once it loads', async () => {
+    const { container } = renderComposer({ value: 'from *the host*' });
+    const editor = await composerEditor(container);
+    expect(editor.querySelector('em')?.textContent).toBe('the host');
+  });
+
+  test('a prefill that ends in a space keeps it, with the caret after it', async () => {
+    const prefill = 'Help me build a workflow that ';
+    const { container, instance } = renderComposer({ value: prefill });
+    instance.focus();
+    const editor = await composerEditor(container);
+    await typeInto(editor, 'reports');
+    expect(instance.getValue()).toBe(`${prefill}reports`);
+
+    // The same holds for a value the host puts in once the editor is there.
+    flushSync(() => instance.setValue(prefill));
+    instance.focus();
+    await typeInto(editor, 'sends');
+    expect(instance.getValue()).toBe(`${prefill}sends`);
+  });
+
+  test('the placeholder holds the row until it loads', () => {
+    const { container } = renderComposer({ placeholder: 'Ask anything' });
+    expect(container.querySelector('.chat-input-placeholder')?.textContent).toBe('Ask anything');
+    expect(container.querySelector('.chat-input-editor')).not.toBeNull();
+  });
+});
+
+describe('the editor as a textbox', () => {
+  test('has role textbox, its accessible name, and aria-multiline', async () => {
+    const { container } = renderComposer({ composerLabel: 'Message the agent' });
+    const editor = await composerEditor(container);
+    expect(editor.getAttribute('role')).toBe('textbox');
+    expect(editor.getAttribute('aria-label')).toBe('Message the agent');
+    expect(editor.getAttribute('aria-multiline')).toBe('true');
+    expect(editor.hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  test('reports aria-disabled, leaves the tab order and takes no text when disabled', async () => {
+    const { container } = renderComposer({ disabled: true });
+    const editor = await composerEditor(container);
+    expect(editor.getAttribute('aria-disabled')).toBe('true');
+    expect(editor.getAttribute('contenteditable')).toBe('false');
+    expect(editor.hasAttribute('tabindex')).toBe(false);
+  });
+
+  test('a combobox host drops aria-multiline only while its list is open', async () => {
+    const { container, rerender } = renderComposer({
+      composerRole: 'combobox',
+      composerAriaExpanded: false,
+    });
+    const editor = await composerEditor(container);
+    expect(editor.getAttribute('aria-multiline')).toBe('true');
+    await rerender({ composerRole: 'combobox', composerAriaExpanded: true });
+    expect(editor.getAttribute('role')).toBe('combobox');
+    expect(editor.hasAttribute('aria-multiline')).toBe(false);
+  });
+});

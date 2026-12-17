@@ -8,6 +8,7 @@
  * box, with Send reading "Starting chat…", until the run has begun.
  */
 import { stubPrototypeMethod } from '@lostgradient/testing';
+import { replaceTextIn, typeInto } from '@lostgradient/testing/content-editable';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
@@ -17,7 +18,14 @@ import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
 import { chooseOption } from '~/src/lib/listbox.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
-import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import {
+  AGENT,
+  bureau,
+  composerEditor,
+  composerTextOf,
+  CONTEXT,
+  landAt,
+} from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
 
 const MEDIA = { modalities: {}, mimeFamilies: [], mediaLimits: [] };
@@ -189,8 +197,9 @@ function mount(props: Record<string, unknown> = {}) {
   } as never);
 }
 
+/** The composer's editor host, there from the composer's first frame while its editor loads. */
 const editor = (container: HTMLElement) =>
-  container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor');
+  container.querySelector<HTMLElement>('.chat-input-editor');
 const chip = (container: HTMLElement) =>
   container.querySelector<HTMLElement>('[data-testid="new-chat-source"]');
 const blocked = (container: HTMLElement) =>
@@ -201,14 +210,8 @@ const send = (container: HTMLElement) =>
 /** Send is icon-only, so the starting word is its accessible name. */
 const sendName = (container: HTMLElement) => send(container)?.getAttribute('aria-label') ?? '';
 
-/** Waits for the composer's box to be drawn. */
-async function box(container: HTMLElement): Promise<HTMLTextAreaElement> {
-  return waitFor(() => {
-    const found = editor(container);
-    if (found === null) throw new Error('The composer has no box yet.');
-    return found;
-  });
-}
+/** Waits for the composer's box to be drawn and its editor loaded. */
+const box = composerEditor;
 
 const PREFILL = 'Help me build a workflow that ';
 
@@ -234,7 +237,7 @@ describe('a chat started from Workflows with an agent that can create workflows'
     );
     expect(container.querySelector('.ib-new-chat__description')).toBeNull();
     expect(container.querySelector('[data-testid="new-chat-choices"]')).toBeNull();
-    expect(field.placeholder).toBe('Message Workflow author…');
+    expect(field.getAttribute('aria-placeholder')).toBe('Message Workflow author…');
   });
 
   test('holds "Help me build a workflow that " in the box, editable, with the caret after it, and Send on (24f)', async () => {
@@ -243,21 +246,24 @@ describe('a chat started from Workflows with an agent that can create workflows'
     const { container } = mount();
     const field = await box(container);
 
-    await waitFor(() => expect(field.value).toBe(PREFILL));
+    await waitFor(() => expect(composerTextOf(container)).toBe(PREFILL));
     expect(PREFILL.endsWith(' ')).toBe(true);
     expect(PREFILL).not.toContain('…');
-    expect(field.selectionStart).toBe(PREFILL.length);
-    expect(field.selectionEnd).toBe(PREFILL.length);
+    // The caret waits, collapsed, after the prefill and its closing space.
+    const selection = document.getSelection()!;
+    expect(selection.isCollapsed).toBe(true);
+    const before = document.createRange();
+    before.setStart(field, 0);
+    before.setEnd(selection.focusNode!, selection.focusOffset);
+    expect(before.toString()).toBe(PREFILL);
     // Model, Effort and Permissions, and an enabled Send.
     await waitFor(() => expect(container.querySelector('#weft-chat-model')).not.toBeNull());
     expect(container.querySelector('#weft-chat-effort')).not.toBeNull();
     expect(container.querySelector('#weft-chat-permission')).not.toBeNull();
     expect(send(container)?.disabled).toBe(false);
-    // It is editable.
-    await fireEvent.input(field, {
-      target: { value: `${PREFILL}sends me a summary every morning.` },
-    });
-    expect(field.value).toBe(`${PREFILL}sends me a summary every morning.`);
+    // It is editable, and what is typed goes after the prefill.
+    await typeInto(field, 'sends me a summary every morning.');
+    expect(composerTextOf(container)).toBe(`${PREFILL}sends me a summary every morning.`);
   });
 
   test('keeps the chip when the person takes their text to another agent, and does not fill the box again (24d)', async () => {
@@ -265,8 +271,8 @@ describe('a chat started from Workflows with an agent that can create workflows'
     landAt('/chats/new?from=workflows');
     const { container } = mount();
     const field = await box(container);
-    await waitFor(() => expect(field.value).toBe(PREFILL));
-    await fireEvent.input(field, { target: { value: 'Rename the billing tables' } });
+    await waitFor(() => expect(composerTextOf(container)).toBe(PREFILL));
+    await replaceTextIn(field, 'Rename the billing tables');
 
     await chooseOption(container, 'Tool runner', 'weft-chat-agent');
 
@@ -274,7 +280,7 @@ describe('a chat started from Workflows with an agent that can create workflows'
       expect(container.querySelector('#weft-chat-agent')?.textContent).toContain('Tool runner'),
     );
     expect(chip(container)?.textContent?.trim()).toBe('Starting from Workflows');
-    expect(editor(container)?.value).toBe('Rename the billing tables');
+    expect(composerTextOf(container)).toBe('Rename the billing tables');
     expect(window.location.search).toBe('?agent=tool-runner&from=workflows');
   });
 });
@@ -338,7 +344,7 @@ describe('a chat started from Workflows when no agent can create workflows', () 
     await chooseOption(container, 'Tool runner', 'weft-chat-agent');
 
     const field = await box(container);
-    await waitFor(() => expect(field.value).toBe(PREFILL));
+    await waitFor(() => expect(composerTextOf(container)).toBe(PREFILL));
     expect(blocked(container)).toBeNull();
     expect(chip(container)?.textContent?.trim()).toBe('Starting from Workflows');
     expect(container.querySelector('h1')?.textContent).toBe('What should Tool runner do?');
@@ -351,16 +357,14 @@ describe('the first message of a new chat', () => {
     landAt('/chats/new?agent=workflow-author');
     const { container } = mount({ fromWorkflows: false });
     const field = await box(container);
-    await fireEvent.input(field, {
-      target: { value: 'Please refund order 4471, it arrived damaged.' },
-    });
+    await replaceTextIn(field, 'Please refund order 4471, it arrived damaged.');
 
     await fireEvent.submit(container.querySelector('form.chat-input')!);
 
     await waitFor(() => expect(sendName(container)).toBe('Starting chat…'));
     expect(send(container)?.disabled).toBe(true);
     expect(container.querySelector('.chat-input-spinner')).not.toBeNull();
-    expect(editor(container)?.value).toBe('Please refund order 4471, it arrived damaged.');
+    expect(composerTextOf(container)).toBe('Please refund order 4471, it arrived damaged.');
     // The chat page has not opened: no row of the conversation, the greeting still the title, and
     // the Model, Effort and Permissions selects still shown.
     expect(container.querySelector('[data-role="user"], .chat-message--user')).toBeNull();
@@ -377,7 +381,7 @@ describe('the first message of a new chat', () => {
 
     // Once the run has begun the chat is open, and the box is empty.
     await waitFor(() => expect(container.textContent).toContain('Hi.'));
-    expect(editor(container)?.value).toBe('');
+    expect(composerTextOf(container)).toBe('');
     expect(sendName(container)).not.toBe('Starting chat…');
     expect(window.location.pathname).toBe('/chats/thread-1');
   });
@@ -387,19 +391,17 @@ describe('the first message of a new chat', () => {
     landAt('/chats/new?agent=workflow-author');
     const { container } = mount({ fromWorkflows: false });
     const field = await box(container);
-    await fireEvent.input(field, { target: { value: 'Please refund order 4471.' } });
+    await replaceTextIn(field, 'Please refund order 4471.');
     await fireEvent.submit(container.querySelector('form.chat-input')!);
     await waitFor(() => expect(sendName(container)).toBe('Starting chat…'));
 
     // The box stays editable while the chat starts, and the person goes on typing their next message.
-    await fireEvent.input(editor(container)!, {
-      target: { value: 'Please refund order 4471. Also email the customer.' },
-    });
+    await typeInto(field, ' Also email the customer.');
     served.start();
 
     await waitFor(() => expect(container.textContent).toContain('Hi.'));
     expect(sendName(container)).not.toBe('Starting chat…');
-    expect(editor(container)?.value).toBe('Please refund order 4471. Also email the customer.');
+    expect(composerTextOf(container)).toBe('Please refund order 4471. Also email the customer.');
   });
 
   test('empties the box when the run begins and the text is still what was sent', async () => {
@@ -407,16 +409,16 @@ describe('the first message of a new chat', () => {
     landAt('/chats/new?agent=workflow-author');
     const { container } = mount({ fromWorkflows: false });
     const field = await box(container);
-    await fireEvent.input(field, { target: { value: 'Say hello' } });
+    await replaceTextIn(field, 'Say hello');
     await fireEvent.submit(container.querySelector('form.chat-input')!);
     await waitFor(() => expect(sendName(container)).toBe('Starting chat…'));
     // Typing the same text again changes nothing about what the box holds.
-    await fireEvent.input(editor(container)!, { target: { value: 'Say hello' } });
+    await replaceTextIn(field, 'Say hello');
 
     served.start();
 
     await waitFor(() => expect(container.textContent).toContain('Hi.'));
-    expect(editor(container)?.value).toBe('');
+    expect(composerTextOf(container)).toBe('');
   });
 
   test('that could not be started keeps the typed text and leaves no row behind, so the next Send is the first (24r)', async () => {
@@ -424,7 +426,7 @@ describe('the first message of a new chat', () => {
     landAt('/chats/new?agent=workflow-author');
     const { container } = mount({ fromWorkflows: false });
     const field = await box(container);
-    await fireEvent.input(field, { target: { value: 'Say hello' } });
+    await replaceTextIn(field, 'Say hello');
     served.fail();
 
     await fireEvent.submit(container.querySelector('form.chat-input')!);
@@ -432,7 +434,7 @@ describe('the first message of a new chat', () => {
     await waitFor(() => expect(sendName(container)).not.toBe('Starting chat…'));
     await waitFor(() => expect(served.runs()).toBe(1));
     // The text is kept, no chat page opened, and nothing of the message is left in the conversation.
-    expect(editor(container)?.value).toBe('Say hello');
+    expect(composerTextOf(container)).toBe('Say hello');
     expect(window.location.pathname).toBe('/chats/new');
     expect(container.querySelector('[data-role="user"], .chat-message--user')).toBeNull();
     expect(send(container)?.disabled).toBe(false);
@@ -446,9 +448,7 @@ describe('the first message of a new chat', () => {
     landAt('/chats/new?agent=workflow-author');
     const { container, findByRole } = mount({ fromWorkflows: false });
     const field = await box(container);
-    await fireEvent.input(field, {
-      target: { value: 'Please refund order 4471, it arrived damaged.' },
-    });
+    await replaceTextIn(field, 'Please refund order 4471, it arrived damaged.');
     served.fail('network');
 
     await fireEvent.submit(container.querySelector('form.chat-input')!);
@@ -464,7 +464,7 @@ describe('the first message of a new chat', () => {
     expect(line.getAttribute('role')).toBe('alert');
     // The text stays, Send is enabled again, no chat page opened, and the Try row and the other
     // agents make way for the line.
-    expect(editor(container)?.value).toBe('Please refund order 4471, it arrived damaged.');
+    expect(composerTextOf(container)).toBe('Please refund order 4471, it arrived damaged.');
     expect(send(container)?.disabled).toBe(false);
     expect(window.location.pathname).toBe('/chats/new');
     expect(container.querySelector('[data-testid="new-chat-choices"]')).toBeNull();
@@ -483,7 +483,7 @@ describe('the first message of a new chat', () => {
     served.start();
     await waitFor(() => expect(container.textContent).toContain('Hi.'));
     expect(window.location.pathname).toBe('/chats/thread-1');
-    expect(editor(container)?.value).toBe('');
+    expect(composerTextOf(container)).toBe('');
   });
 
   test('draws no line of its own while Interborough cannot be reached: the shell’s banner says it (24s)', async () => {
@@ -499,7 +499,7 @@ describe('the first message of a new chat', () => {
       landAt('/chats/new?agent=workflow-author');
       const { container } = mount({ fromWorkflows: false, connection });
       const field = await box(container);
-      await fireEvent.input(field, { target: { value: 'Say hello' } });
+      await replaceTextIn(field, 'Say hello');
       served.fail('network');
 
       await fireEvent.submit(container.querySelector('form.chat-input')!);

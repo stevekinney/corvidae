@@ -49,6 +49,8 @@ afterAll(() => {
 
 const { render, fireEvent, cleanup, screen } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
+const { composerEditor, composerText, sendFromComposer } =
+  await import('./input/rich-composer-test-support.ts');
 
 afterEach(() => {
   cleanup();
@@ -62,14 +64,13 @@ async function settle(): Promise<void> {
   }
 }
 
-function composerOf(container: HTMLElement): HTMLTextAreaElement {
-  return container.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
+/** The placeholder the composer's editor names, which an empty composer shows. */
+async function placeholderOf(container: HTMLElement): Promise<string | null> {
+  return (await composerEditor(container)).getAttribute('aria-placeholder');
 }
 
 async function typeAndSend(container: HTMLElement, text: string): Promise<void> {
-  const composer = composerOf(container);
-  await fireEvent.input(composer, { target: { value: text } });
-  await fireEvent.keyDown(composer, { key: 'Enter' });
+  await sendFromComposer(container, text);
   await settle();
 }
 
@@ -108,7 +109,7 @@ describe('free text answered through the composer', () => {
 
     expect(container.textContent).toContain('Answer below');
     expect(container.querySelector('[data-cinder-tool-input] textarea')).toBeNull();
-    expect(composerOf(container).placeholder).toBe('Answer');
+    expect(await placeholderOf(container)).toBe('Answer');
 
     await typeAndSend(container, 'staging please');
 
@@ -119,7 +120,7 @@ describe('free text answered through the composer', () => {
     expect(container.querySelector('.chat-tool-call-summary')?.textContent).toContain('1 answered');
     expect(container.textContent).not.toContain('waiting for input');
     // With nothing left to answer, the composer sends messages again.
-    expect(composerOf(container).placeholder).not.toBe('Answer');
+    expect(await placeholderOf(container)).not.toBe('Answer');
   });
 
   test('a refused composer answer leaves the question open with the reason on it', async () => {
@@ -136,9 +137,9 @@ describe('free text answered through the composer', () => {
 
     expect(container.textContent).toContain('Too vague');
     expect(container.textContent).not.toContain('You answered');
-    expect(composerOf(container).placeholder).toBe('Answer');
+    expect(await placeholderOf(container)).toBe('Answer');
     // What was typed comes back, so a refusal does not cost the person their words.
-    expect(composerOf(container).value).toBe('maybe');
+    expect(await composerText(container)).toBe('maybe');
   });
 
   test('without answerInComposer a text field is drawn in the question and the composer sends messages', async () => {
@@ -157,7 +158,7 @@ describe('free text answered through the composer', () => {
     expect(container.textContent).not.toContain('Answer below');
     const field = container.querySelector<HTMLTextAreaElement>('[data-cinder-tool-input] textarea');
     expect(field).not.toBeNull();
-    expect(composerOf(container).placeholder).not.toBe('Answer');
+    expect(await placeholderOf(container)).not.toBe('Answer');
 
     await fireEvent.input(field!, { target: { value: 'production' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -212,7 +213,7 @@ describe('a choice that takes your own answer, in the composer', () => {
     });
     await tick();
 
-    expect(composerOf(container).placeholder).toBe('Choose an answer above, or type your own…');
+    expect(await placeholderOf(container)).toBe('Choose an answer above, or type your own…');
     expect(container.querySelector('button[aria-label="Answer"]')?.textContent).toContain('Answer');
     expect(container.querySelector('button[aria-label="Send message"]')).toBeNull();
 
@@ -221,7 +222,7 @@ describe('a choice that takes your own answer, in the composer', () => {
     expect(answers).toEqual([['ask', 'canary']]);
     expect(messages).toEqual([]);
     // Once it is answered the composer sends messages again.
-    expect(composerOf(container).placeholder).not.toBe('Choose an answer above, or type your own…');
+    expect(await placeholderOf(container)).not.toBe('Choose an answer above, or type your own…');
     expect(container.querySelector('button[aria-label="Send message"]')).not.toBeNull();
   });
 
@@ -252,7 +253,7 @@ describe('a choice that takes your own answer, in the composer', () => {
     });
     await tick();
 
-    expect(composerOf(container).placeholder).toBe('Message Tool runner…');
+    expect(await placeholderOf(container)).toBe('Message Tool runner…');
     expect(container.querySelector('button[aria-label="Answer"]')).not.toBeNull();
   });
 
@@ -264,7 +265,7 @@ describe('a choice that takes your own answer, in the composer', () => {
     });
     await tick();
 
-    expect(composerOf(container).placeholder).toBe('Message Tool runner…');
+    expect(await placeholderOf(container)).toBe('Message Tool runner…');
     expect(container.querySelector('button[aria-label="Send message"]')).not.toBeNull();
   });
 });
@@ -333,7 +334,7 @@ describe('a question whose run has resumed', () => {
 
     expect(view.container.textContent).toContain('You answered');
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
-    expect(composerOf(view.container).placeholder).not.toBe('Answer');
+    expect(await placeholderOf(view.container)).not.toBe('Answer');
 
     await typeAndSend(view.container, 'a brand new message');
 
@@ -410,7 +411,7 @@ describe('answers are held to the whole schema, and belong to their conversation
     expect(answers).toEqual([]);
     expect(view.container.textContent).toContain('too short');
     // The refused text is back in the composer to fix.
-    expect(composerOf(view.container).value).toBe('abc');
+    expect(await composerText(view.container)).toBe('abc');
     expect(strict).toBeDefined();
   });
 
@@ -562,7 +563,7 @@ describe('a composer answer in flight when the conversation changes', () => {
       settleAnswer();
       await settle();
 
-      expect(composerOf(view.container).value).toBe('');
+      expect(await composerText(view.container)).toBe('');
       expect(answers).toEqual(['words for A']);
       expect(messages).toEqual([]);
     });

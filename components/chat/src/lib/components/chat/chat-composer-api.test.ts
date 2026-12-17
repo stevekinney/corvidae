@@ -1,22 +1,19 @@
 /**
- * Composer public API — clearInput(), getComposerValue(), insertAtRange(), onComposerInput.
+ * Composer public API — clearInput(), getComposerValue(), setComposerValue(), submitComposer(),
+ * focusInput() and onComposerInput.
  *
- * The public `Chat` wrapper already forwarded a streaming/scroll imperative
- * API (beginStreaming/pushToken/endStreaming/scrollToBottom/scrollToTop/
- * focusInput — see chat.test.ts), but exposed no way for a consumer to read
- * the composer's current text, clear or edit it imperatively, or be notified
- * on every keystroke short of intercepting `onsubmit`. These methods support
- * in-composer slash-command palettes without reaching into
- * `.chat-input-editor` DOM directly.
+ * These let a consumer read the composer's Markdown, replace it, send it and be notified of every
+ * change without reaching into the composer's DOM, which is a rich text editor's and not a text
+ * control's.
  *
  * Asserts:
  *   1. getComposerValue() reflects what the user has typed.
  *   2. clearInput() empties the composer and getComposerValue() reflects it.
- *   3. insertAtRange() replaces composer text through both forwarding layers.
- *   4. onComposerInput fires with the current value on every composer input
- *      event.
- *   5. Imperative methods are safe no-ops before mount / after
- *      unmount, matching the existing forwarded-method contract.
+ *   3. setComposerValue() replaces the composer's Markdown through both forwarding layers.
+ *   4. submitComposer() sends what the composer holds, as Send does.
+ *   5. onComposerInput fires with the current value on every change.
+ *   6. Imperative methods are safe no-ops before mount / after unmount, matching the existing
+ *      forwarded-method contract.
  */
 
 /// <reference lib="dom" />
@@ -24,6 +21,7 @@ import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
+import { typeInto } from '@lostgradient/testing/content-editable';
 
 setupHappyDom();
 
@@ -51,9 +49,10 @@ afterAll(() => {
   globalThis.IntersectionObserver = originalIntersectionObserver;
 });
 
-const { fireEvent, cleanup } = await import('@testing-library/svelte');
+const { cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
 const { default: ChatContainer } = await import('./container/chat.svelte');
+const { composerEditor } = await import('./input/rich-composer-test-support.ts');
 
 afterEach(() => {
   cleanup();
@@ -80,9 +79,10 @@ function createConversation(id?: string): TestConversation {
 
 type ComposerApi = {
   clearInput: () => void;
+  focusInput: () => void;
   getComposerValue: () => string;
-  getEditorElement: () => HTMLTextAreaElement | null;
-  insertAtRange: (range: { start: number; end: number }, text: string) => void;
+  setComposerValue: (markdown: string) => void;
+  submitComposer: () => void;
 };
 
 function mountChat(
@@ -98,45 +98,13 @@ function mountChat(
 }
 
 describe('Chat — composer API', () => {
-  test('getEditorElement() returns the public Chat composer textarea', async () => {
+  test('exports neither getEditorElement nor insertAtRange', () => {
     const target = document.createElement('div');
     document.body.append(target);
-    const { instance, api } = mountChat(target);
+    const { instance } = mountChat(target);
 
-    await tick();
-    const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor');
-
-    expect(api.getEditorElement()).toBe(composer);
-
-    unmount(instance);
-    target.remove();
-  });
-
-  test('getEditorElement() returns null after public Chat unmount', () => {
-    const target = document.createElement('div');
-    document.body.append(target);
-    const { instance, api } = mountChat(target);
-
-    unmount(instance);
-    target.remove();
-
-    expect(() => api.getEditorElement()).not.toThrow();
-    expect(api.getEditorElement()).toBeNull();
-  });
-
-  test('getEditorElement() is forwarded by the container layer', async () => {
-    const target = document.createElement('div');
-    document.body.append(target);
-    const conversation = createConversation();
-    const instance = mount(ChatContainer, {
-      target,
-      props: { id: 'chat-composer-api-container', conversation },
-    }) as Record<string, unknown>;
-    const api = instance as unknown as ComposerApi;
-    await tick();
-    const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor');
-
-    expect(api.getEditorElement()).toBe(composer);
+    expect(instance.getEditorElement).toBeUndefined();
+    expect(instance.insertAtRange).toBeUndefined();
 
     unmount(instance);
     target.remove();
@@ -147,8 +115,7 @@ describe('Chat — composer API', () => {
     document.body.append(target);
     const { instance, api } = mountChat(target);
 
-    const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    await fireEvent.input(composer, { target: { value: '/help' } });
+    await typeInto(await composerEditor(target), '/help');
 
     expect(api.getComposerValue()).toBe('/help');
 
@@ -161,60 +128,88 @@ describe('Chat — composer API', () => {
     document.body.append(target);
     const { instance, api } = mountChat(target);
 
-    const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    await fireEvent.input(composer, { target: { value: 'draft to clear' } });
+    const composer = await composerEditor(target);
+    await typeInto(composer, 'draft to clear');
     expect(api.getComposerValue()).toBe('draft to clear');
 
     api.clearInput();
     flushSync();
     expect(api.getComposerValue()).toBe('');
-    expect(composer.value).toBe('');
+    expect(composer.textContent).toBe('');
 
     unmount(instance);
     target.remove();
   });
 
-  test('insertAtRange() writes through the public Chat wrapper', async () => {
+  test('setComposerValue() writes Markdown through the public Chat wrapper, and focusInput() focuses it', async () => {
     const target = document.createElement('div');
     document.body.append(target);
     const { instance, api } = mountChat(target);
-    const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    await fireEvent.input(composer, { target: { value: 'Ask @st about it' } });
+    const composer = await composerEditor(target);
 
-    api.insertAtRange({ start: 4, end: 7 }, '@steve');
+    api.setComposerValue('Ask **@steve** about it');
+    api.focusInput();
+    await tick();
 
-    expect(api.getComposerValue()).toBe('Ask @steve about it');
-    expect(composer.value).toBe('Ask @steve about it');
-    expect(composer.selectionStart).toBe(10);
-    expect(composer.selectionEnd).toBe(10);
+    expect(api.getComposerValue()).toBe('Ask **@steve** about it');
+    expect(composer.querySelector('strong')?.textContent).toBe('@steve');
     expect(document.activeElement).toBe(composer);
 
     unmount(instance);
     target.remove();
   });
 
-  test('insertAtRange() is forwarded by the container layer', async () => {
+  test('setComposerValue() and submitComposer() are forwarded by the container layer', async () => {
+    const sent: string[] = [];
     const target = document.createElement('div');
     document.body.append(target);
     const conversation = createConversation();
     const instance = mount(ChatContainer, {
       target,
-      props: { id: 'chat-composer-insert-container', conversation },
+      props: {
+        id: 'chat-composer-set-container',
+        conversation,
+        onSubmit: (event: { message: { content: unknown } }) =>
+          sent.push(String(event.message.content)),
+      },
     }) as Record<string, unknown>;
     const api = instance as unknown as ComposerApi;
-    const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    await fireEvent.input(composer, { target: { value: '/sch tomorrow' } });
+    await composerEditor(target);
 
-    api.insertAtRange({ start: 0, end: 4 }, '/schedule');
-
+    api.setComposerValue('/schedule tomorrow');
     expect(api.getComposerValue()).toBe('/schedule tomorrow');
-    expect(composer.selectionStart).toBe(9);
+    api.submitComposer();
+    await tick();
+    expect(sent).toEqual(['/schedule tomorrow']);
 
     unmount(instance);
     target.remove();
   });
 
-  test('onComposerInput fires with the current value on every composer input event', async () => {
+  test('submitComposer() sends nothing from an empty composer', async () => {
+    const sent: string[] = [];
+    const target = document.createElement('div');
+    document.body.append(target);
+    const { instance, api } = mountChat(target, {
+      onSubmit: (event: { message: { content: unknown } }) =>
+        sent.push(String(event.message.content)),
+    });
+    await composerEditor(target);
+
+    api.submitComposer();
+    await tick();
+    expect(sent).toEqual([]);
+    // The same call sends once the composer holds something, so the empty case is not vacuous.
+    api.setComposerValue('now');
+    api.submitComposer();
+    await tick();
+    expect(sent).toEqual(['now']);
+
+    unmount(instance);
+    target.remove();
+  });
+
+  test('onComposerInput fires with the current value on every change', async () => {
     const values: string[] = [];
     const target = document.createElement('div');
     document.body.append(target);
@@ -222,12 +217,9 @@ describe('Chat — composer API', () => {
       onComposerInput: (value: string) => values.push(value),
     });
 
-    const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    await fireEvent.input(composer, { target: { value: '/' } });
-    await fireEvent.input(composer, { target: { value: '/sc' } });
-    await fireEvent.input(composer, { target: { value: '/schedule' } });
+    await typeInto(await composerEditor(target), '/sc');
 
-    expect(values).toEqual(['/', '/sc', '/schedule']);
+    expect(values).toEqual(['/', '/s', '/sc']);
 
     unmount(instance);
     target.remove();
@@ -247,28 +239,18 @@ describe('Chat — composer API', () => {
     expect(api.getComposerValue()).toBe('');
   });
 
-  test('clearInput() is a safe no-op after unmount', async () => {
+  test('clearInput(), setComposerValue() and submitComposer() are safe no-ops after unmount', async () => {
     const target = document.createElement('div');
     document.body.append(target);
     const { instance, api } = mountChat(target);
 
-    const composer = target.querySelector<HTMLTextAreaElement>('textarea.chat-input-editor')!;
-    await fireEvent.input(composer, { target: { value: 'still here' } });
+    await typeInto(await composerEditor(target), 'still here');
 
     unmount(instance);
     target.remove();
 
     expect(() => api.clearInput()).not.toThrow();
-  });
-
-  test('insertAtRange() is a safe no-op after unmount', () => {
-    const target = document.createElement('div');
-    document.body.append(target);
-    const { instance, api } = mountChat(target);
-
-    unmount(instance);
-    target.remove();
-
-    expect(() => api.insertAtRange({ start: 0, end: 0 }, 'ignored')).not.toThrow();
+    expect(() => api.setComposerValue('ignored')).not.toThrow();
+    expect(() => api.submitComposer()).not.toThrow();
   });
 });
