@@ -151,3 +151,16 @@ describe('ActionRow selected cue', () => {
     expect(css).toMatch(/\.cinder-action-row\[data-cinder-selected\] \{[^}]*position: relative;/s);
   });
 });
+
+describe('ActionRow type scale', () => {
+  test('the trailing slot sets its own size and the title is medium weight', async () => {
+    // The row is a button with `font: inherit`, so an unset trailing slot rendered at the page's
+    // body size and the time outranked the title.
+    const css = await Bun.file(new URL('./action-row.css', import.meta.url)).text();
+    const trailing = css.match(/\.cinder-action-row__trailing \{([^}]*)\}/)?.[1] ?? '';
+    expect(trailing).toContain('font-size: var(--cinder-text-sm)');
+    expect(trailing).toContain('tabular-nums');
+    const title = css.match(/\.cinder-action-row__title \{([^}]*)\}/)?.[1] ?? '';
+    expect(title).toContain('font-weight: var(--cinder-font-medium)');
+  });
+});

@@ -1619,7 +1619,9 @@ describe('SpeedDial open example', () => {
       new URL('./examples/open-actions.example.svelte', import.meta.url),
     ).text();
     expect(source).toContain('let open = $state(true)');
-    expect(source).toContain('labelPlacement="start"');
+    // Mixing `start` and `end` in a vertical stack put the circles on opposite edges, so the open
+    // example keeps every circle in one column.
+    expect(source).not.toContain('labelPlacement="start"');
     expect(source).toContain('labelPlacement="none"');
     expect(source).toContain('disabled>');
   });
@@ -1637,5 +1639,14 @@ describe('SpeedDial open example', () => {
         `.cinder-speed-dial__actions[data-cinder-direction] .cinder-speed-dial-action[data-cinder-label-placement='${placement}'] { flex-direction: ${order}; }`,
       );
     }
+  });
+});
+
+describe('SpeedDial action labels', () => {
+  test('a label paints no chip of its own on the floating surface', async () => {
+    const css = await Bun.file(new URL('./speed-dial.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-speed-dial-action__label \{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).not.toContain('background');
+    expect(rule).not.toContain('box-shadow');
   });
 });

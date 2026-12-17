@@ -110,3 +110,16 @@ describe('ShareCard with more than one action', () => {
     warn.mockRestore();
   });
 });
+
+describe('ShareCard value field cascade', () => {
+  test('the value field out-ranks the Textarea sheet, so it sizes to one line and shows no resize grip', async () => {
+    // The Textarea sheet (6rem minimum height, vertical resize) lives in the same layer and may
+    // load after this one, so a lone class tied with it and lost: a one-line URL sat in a
+    // four-line box. The doubled class has to win in any import order.
+    const css = await Bun.file(new URL('./share-card.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-textarea\.cinder-share-card__value \{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('min-block-size: 0');
+    expect(rule).toContain('resize: none');
+    expect(css).not.toMatch(/^\s*\.cinder-share-card__value \{/m);
+  });
+});

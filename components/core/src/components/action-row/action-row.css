@@ -125,10 +125,17 @@
     align-items: center;
     gap: var(--cinder-action-row-trailing-gap, var(--cinder-space-2));
     color: var(--cinder-text-muted);
+    /* The row is a button with `font: inherit`, so the trailing slot would otherwise take the page's
+       body size and outrank the 13px title. It sits on the title's step, in tabular figures so a
+       column of times lines up. */
+    font-size: var(--cinder-text-sm);
+    font-variant-numeric: tabular-nums;
   }
 
   .cinder-action-row__title {
     color: inherit;
+    /* Medium weight keeps the label ahead of its description and trailing value. */
+    font-weight: var(--cinder-font-medium);
     font-size: var(--cinder-action-row-title-font-size, var(--cinder-text-sm));
     line-height: var(--cinder-leading-snug);
     overflow-wrap: anywhere;
