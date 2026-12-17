@@ -688,3 +688,13 @@ describe('Statistic change sentiment', () => {
     expect(container.querySelector('.cinder-statistic__trend-area')).toBeNull();
   });
 });
+
+describe('Statistic CSS at a narrow width or a larger text size', () => {
+  const css = readFileSync(new URL('./statistic.css', import.meta.url), 'utf8');
+
+  test('the value breaks instead of overflowing, and its grid track can shrink below the figure', () => {
+    expect(css).toMatch(/\.cinder-statistic__value \{[^}]*overflow-wrap: anywhere/s);
+    expect(css).toContain('grid-template-columns: minmax(0, 1fr);');
+    expect(css).toContain('grid-template-columns: auto minmax(0, 1fr);');
+  });
+});
