@@ -152,6 +152,33 @@ describe('findDanglingAlternatives — avoidWhen referential integrity', () => {
   });
 });
 
+describe('Loupe rule claims in the manifest', () => {
+  it('carries a component’s rules on its entry, and no rules field on a component with none', async () => {
+    const manifest = await buildManifest();
+    const button = manifest.components.find((component) => component.id === 'button');
+    expect(button?.rules?.map((claim) => claim.id)).toContain('UI-002');
+    expect(button?.rules?.[0]).toMatchObject({ handling: 'default', test: expect.any(String) });
+    const bare = manifest.components.filter((component) => component.rules === undefined);
+    expect(bare.length).toBeGreaterThan(0);
+    for (const component of bare) expect(component).not.toHaveProperty('rules');
+  });
+
+  it('lists the claims of the workspaces core vendors apart from its components', async () => {
+    const manifest = await buildManifest();
+    const claim = manifest.rules?.find((entry) => entry.id === 'UI-206');
+    expect(claim).toMatchObject({ handling: 'default', subject: expect.any(String) });
+    // A claim no component owns is never on a component's entry.
+    for (const component of manifest.components) {
+      expect(component.rules?.some((entry) => 'subject' in entry) ?? false).toBe(false);
+    }
+  });
+
+  it('carries no package claims for a package that has none and vendors nothing', async () => {
+    const manifest = await buildManifest(join(import.meta.dir, '../../../components/terminal'));
+    expect(manifest).not.toHaveProperty('rules');
+  });
+});
+
 it('generates root imports and package-relative artifact paths for every component', async () => {
   const manifest = await buildManifest();
   expect(manifest.package).not.toHaveProperty('version');

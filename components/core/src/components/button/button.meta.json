@@ -14,5 +14,13 @@
     { "reason": "Toggling a binary on or off state — use toggle instead." },
     { "reason": "Selecting one of a small fixed set of options — use segmented-control instead." }
   ],
-  "related": ["button-group", "copy-button"]
+  "related": ["button-group", "copy-button"],
+  "rules": [
+    {
+      "id": "UI-002",
+      "handling": "default",
+      "note": "A label wraps between its words and the button grows taller, so no word is clipped at 200% text. Content passed as children is the caller's to lay out.",
+      "test": "components/core/src/components/button/button-label-bounds.test.ts"
+    }
+  ]
 }

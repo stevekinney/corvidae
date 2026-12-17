@@ -18,11 +18,17 @@
       "svelte": "./src/token-runtime.ts",
       "default": "./src/token-runtime.ts"
     },
+    "./tokens/registry": {
+      "types": "./.types/src/token-registry.d.ts",
+      "svelte": "./src/token-registry.ts",
+      "default": "./src/token-registry.ts"
+    },
     "./utilities.css": "./src/styles/token-utilities-entry.css",
     "./styles/index.css": "./src/styles/index.css",
     "./styles/json-highlight.css": "./src/styles/json-highlight.css",
     "./components/*.css": "./src/components/*.css",
     "./manifest": "./.metadata/components.json",
+    "./guidance": "./.metadata/guidance.json",
     "./*/schema": "./.metadata/*/schema.json",
     "./*/variables": "./.metadata/*/variables.json",
     "./*/examples": "./.metadata/*/examples.json",

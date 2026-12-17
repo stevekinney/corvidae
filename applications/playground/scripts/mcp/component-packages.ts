@@ -25,6 +25,9 @@ export const PACKAGE_NAMES = COMPONENT_SOURCES.map((source) => source.name) as [
   ...string[],
 ];
 
+/** The package that ships Cinder's guidance and tokens, and so the one whose version they carry. */
+export const CINDER_PACKAGE_NAME = COMPONENT_SOURCES[0]!.name;
+
 let knowledge: ComponentKnowledge | undefined;
 
 /** The parsed knowledge, built on first use and kept for the life of the isolate. */
