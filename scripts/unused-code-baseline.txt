@@ -2420,6 +2420,7 @@
 ["files","components/core/src/components/table/examples/empty.example.svelte","components/core/src/components/table/examples/empty.example.svelte"]
 ["files","components/core/src/components/table/examples/selection.example.svelte","components/core/src/components/table/examples/selection.example.svelte"]
 ["files","components/core/src/components/table/examples/sticky-sortable.example.svelte","components/core/src/components/table/examples/sticky-sortable.example.svelte"]
+["files","components/core/src/components/table/examples/top-aligned.example.svelte","components/core/src/components/table/examples/top-aligned.example.svelte"]
 ["files","components/core/src/components/table/examples/tool-access.example.svelte","components/core/src/components/table/examples/tool-access.example.svelte"]
 ["files","components/core/src/components/table/table.type-test.ts","components/core/src/components/table/table.type-test.ts"]
 ["files","components/core/src/components/tabs/examples/fill-pane.example.svelte","components/core/src/components/tabs/examples/fill-pane.example.svelte"]
