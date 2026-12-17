@@ -96,6 +96,9 @@
   .cinder-error-state[data-cinder-tone='warning'] .cinder-error-state-icon {
     background: var(--cinder-status-warning-background);
     color: var(--cinder-status-warning-text);
+    /* The halo takes the amber of the disc, as the danger halo takes the red: the warning glyph is
+       brown, and a mix of brown at 7% rings the disc in grey. */
+    outline-color: color-mix(in srgb, var(--cinder-status-warning-background) 60%, transparent);
   }
 
   /* Compact fits a list pane: less padding, a smaller disc, and quieter type. The disc keeps the
@@ -239,6 +242,18 @@
     /* A narrow pane never lets the disclosure's words run out of the state (UI-001). */
     min-inline-size: 0;
     overflow-wrap: anywhere;
+    /* Room inside the box for the trigger's focus ring, which is drawn outside the trigger and
+       would otherwise sit past the state's own edge (UI-169). */
+    padding-inline: var(--cinder-space-1);
+    box-sizing: border-box;
+  }
+
+  /* The disclosure answers a pointer with a colour change as well as the underline, so the one
+     line of small text in a state reads as a control. */
+  @media (hover: hover) {
+    .cinder-error-state-details-summary:hover {
+      color: var(--cinder-accent-text);
+    }
   }
 
   /* Retry comes before Details. Keep the shared disclosure target out of Retry's press area by

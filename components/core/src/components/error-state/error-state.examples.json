@@ -7,7 +7,7 @@
       "id": "with-retry",
       "title": "With retry",
       "description": "A failed query with a fault code and a retry button.",
-      "code": "<script lang=\"ts\">\n  import { ErrorState, Text } from '@lostgradient/cinder';\n\n  let attempts = $state(0);\n</script>\n\n<ErrorState\n  title=\"Couldn’t load runs\"\n  description=\"The server did not respond in time.\"\n  detail=\"E_TIMEOUT\"\n  onRetry={() => (attempts += 1)}\n/>\n<div style=\"text-align: center;\">\n  <Text variant=\"caption\">Retried {attempts} times.</Text>\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { ErrorState } from '@lostgradient/cinder';\n\n  let attempts = $state(0);\n</script>\n\n<ErrorState\n  title=\"Couldn’t load runs\"\n  description=\"The server did not respond in time.\"\n  detail=\"E_TIMEOUT\"\n  retryStatus={`Retried ${attempts} times.`}\n  onRetry={() => (attempts += 1)}\n/>\n"
     },
     {
       "id": "without-retry",
@@ -43,7 +43,7 @@
       "id": "warning",
       "title": "Warning tone",
       "description": "The warning tone for a problem the person can resolve, such as a conflicting change: amber instead of red, announced as a status. Add announce when the state replaces the content they came for and should interrupt like an alert.",
-      "code": "<script lang=\"ts\">\n  import { ErrorState } from '@lostgradient/cinder';\n</script>\n\n<ErrorState\n  tone=\"warning\"\n  announce\n  title=\"Someone else changed this workflow\"\n  description=\"Your edit was not saved because the workflow changed while you were editing.\"\n  remediation=\"Read the workflow again, then make your change on the new revision.\"\n  onRetry={() => {}}\n/>\n"
+      "code": "<script lang=\"ts\">\n  import { ErrorState } from '@lostgradient/cinder';\n</script>\n\n<ErrorState\n  tone=\"warning\"\n  announce\n  title=\"Someone else changed this workflow\"\n  description=\"Your edit was not saved because the workflow changed while you were editing.\"\n  remediation=\"Read the workflow again, then make your change on the new revision.\"\n  retryLabel=\"Reload workflow\"\n  onRetry={() => {}}\n/>\n"
     },
     {
       "id": "not-found",
