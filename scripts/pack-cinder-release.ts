@@ -1,5 +1,5 @@
 import { $, type BunPlugin } from 'bun';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { copyFile, cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
@@ -19,6 +19,7 @@ import {
   editorEntries,
   emitLibrary,
   exportConditionTargets,
+  guidanceReleaseFiles,
   importTargets,
   isExampleDirectory,
   libraryImports,
@@ -422,6 +423,15 @@ const entries =
 entries.set('./package.json', './package.json');
 entries.set('./manifest', './.metadata/components.json');
 if (isCinder) entries.set('./markup-reference', './markup-reference.md');
+// The authored guidance the Cinder MCP serves ships under `guidance/`, as the workspace exports it.
+const guidanceFiles = isCinder
+  ? guidanceReleaseFiles(cinderManifest.exports, (directory) =>
+      readdirSync(join(workspaceRoot, directory), { withFileTypes: true })
+        .filter((member) => member.isFile())
+        .map((member) => member.name),
+    )
+  : [];
+for (const { entry, staged } of guidanceFiles) entries.set(entry, staged);
 if (name !== 'chat') await addComponentEntries(entries, workspaceRoot, metadata, isCinder);
 const testOnly =
   /(?:^|\/)(?:__tests__|__fixtures__|[^/]+[-.]fixtures?(?:\.[^/]+)?|[^/]+\.(?:test|spec|test-support)\.[^/]+)$/;
@@ -556,6 +566,10 @@ try {
   if (isCinder) {
     await copyFile(join(workspaceRoot, 'CHANGELOG.md'), join(stage, 'CHANGELOG.md'));
     await copyFile(join(workspaceRoot, 'markup-reference.md'), join(stage, 'markup-reference.md'));
+    for (const { source, staged } of guidanceFiles) {
+      await mkdir(dirname(join(stage, staged)), { recursive: true });
+      await copyFile(join(workspaceRoot, source), join(stage, staged));
+    }
   }
   await Bun.write(
     join(stage, 'package.json'),
@@ -580,7 +594,7 @@ try {
         'src',
         '.types',
         '.metadata',
-        ...(isCinder ? ['CHANGELOG.md', 'markup-reference.md'] : []),
+        ...(isCinder ? ['CHANGELOG.md', 'markup-reference.md', 'guidance'] : []),
       ],
       exports: Object.fromEntries(
         [...exports.entries()].toSorted(([left], [right]) => left.localeCompare(right)),

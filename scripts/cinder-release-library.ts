@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { compile, compileModule, preprocess } from 'svelte/compiler';
 import ts from 'typescript';
 
@@ -53,6 +53,48 @@ export function releaseExportTarget(path: string): ExportTarget {
     return { types: './dist/stylesheet.d.ts', default: file };
   }
   return path;
+}
+
+/** A guidance document of the workspace, and where the tarball carries it. */
+export type GuidanceReleaseFile = {
+  /** The published export, such as `./guidance/brand-book`. */
+  entry: string;
+  /** The file in the workspace, relative to its root, such as `./documentation/interface-guide.md`. */
+  source: string;
+  /** The file in the tarball, which the export names. */
+  staged: string;
+};
+
+/**
+ * The files the workspace's `./guidance/*` exports name, each with the place the tarball carries it,
+ * so the documents an agent reads through the package ship on npm. A pattern export
+ * (`./guidance/archetypes/*`) takes every file of the directory it names, each under its file name.
+ * Reading the workspace's own exports keeps the tarball from drifting from them.
+ */
+export function guidanceReleaseFiles(
+  exports: Readonly<Record<string, unknown>>,
+  listFiles: (directory: string) => readonly string[],
+): GuidanceReleaseFile[] {
+  const files: GuidanceReleaseFile[] = [];
+  for (const [entry, target] of Object.entries(exports)) {
+    if (!entry.startsWith('./guidance/')) continue;
+    if (typeof target !== 'string') throw new Error(`The ${entry} export must name one file.`);
+    if (!entry.endsWith('/*')) {
+      files.push({ entry, source: target, staged: `${entry}${extname(target)}` });
+      continue;
+    }
+    if (!target.endsWith('/*')) throw new Error(`The ${entry} export must map to a directory.`);
+    const entryDirectory = entry.slice(0, -1);
+    const sourceDirectory = target.slice(0, -1);
+    for (const file of listFiles(sourceDirectory).toSorted()) {
+      files.push({
+        entry: `${entryDirectory}${file}`,
+        source: `${sourceDirectory}${file}`,
+        staged: `${entryDirectory}${file}`,
+      });
+    }
+  }
+  return files;
 }
 
 /** The library path of a source module: `./src/a/b.svelte.ts` becomes `./lib/a/b.svelte.js`. */
