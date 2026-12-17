@@ -34,6 +34,25 @@ const items: [TestTimelineEntry, TestTimelineEntry] = [
   },
 ];
 
+/** Makes every element read as `width` pixels wide, on top of the cut-layout stub, and returns the undo for both. */
+function stubWidth(restoreCut: () => void, width: number, contentWidth: number): () => void {
+  const originals = new Map<string, PropertyDescriptor | undefined>();
+  for (const [name, value] of [
+    ['clientWidth', width],
+    ['scrollWidth', contentWidth],
+  ] as const) {
+    originals.set(name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name));
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
+  }
+  return () => {
+    for (const [name, original] of originals) {
+      if (original === undefined) Reflect.deleteProperty(HTMLElement.prototype, name);
+      else Object.defineProperty(HTMLElement.prototype, name, original);
+    }
+    restoreCut();
+  };
+}
+
 describe('Timeline', () => {
   test('renders an ordered list with one item per entry', () => {
     const { container } = render(Wrapper, { items });
@@ -139,19 +158,42 @@ describe('Timeline', () => {
 
   test('a horizontal timeline that fits is no tab stop, and one that scrolls is', async () => {
     const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
-    const restoreFits = stubCutLayout(false);
+    const restoreFits = stubWidth(stubCutLayout(false), 900, 900);
     try {
       const { container } = render(Wrapper, { items, orientation: 'horizontal' });
       expect(container.querySelector('ol.cinder-timeline')?.hasAttribute('tabindex')).toBe(false);
     } finally {
       restoreFits();
     }
-    const restoreCut = stubCutLayout(true);
+    const restoreCut = stubWidth(stubCutLayout(true), 900, 1400);
     try {
       const { container } = render(Wrapper, { items, orientation: 'horizontal' });
       expect(container.querySelector('ol.cinder-timeline')?.getAttribute('tabindex')).toBe('0');
     } finally {
       restoreCut();
+    }
+  });
+
+  test('a horizontal timeline in a box under 30rem draws vertically, so no step is cut at 375px', async () => {
+    const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
+    const restoreNarrow = stubWidth(stubCutLayout(true), 343, 700);
+    try {
+      const { container } = render(Wrapper, { items, orientation: 'horizontal' });
+      const list = container.querySelector('ol.cinder-timeline');
+      expect(list?.getAttribute('data-cinder-orientation')).toBe('vertical');
+      expect(list?.hasAttribute('data-cinder-collapsed')).toBe(true);
+      expect(list?.hasAttribute('tabindex')).toBe(false);
+    } finally {
+      restoreNarrow();
+    }
+    const restoreWide = stubWidth(stubCutLayout(true), 640, 1000);
+    try {
+      const { container } = render(Wrapper, { items, orientation: 'horizontal' });
+      const list = container.querySelector('ol.cinder-timeline');
+      expect(list?.getAttribute('data-cinder-orientation')).toBe('horizontal');
+      expect(list?.hasAttribute('data-cinder-collapsed')).toBe(false);
+    } finally {
+      restoreWide();
     }
   });
 
