@@ -324,6 +324,7 @@ test.describe('clipboard', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openReady(page);
     const dialog = await openExport(page);
+    await dialog.getByRole('button', { name: 'Other formats' }).click();
     await dialog.getByRole('button', { name: /^Copy .*\.validation-report\.json$/ }).click();
     await expect(dialog.getByTestId('export-status')).toContainText('Copied');
     // The report is far down the list; its confirmation is still where the person is looking.

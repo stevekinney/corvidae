@@ -300,7 +300,7 @@
     .app-bar__start {
       flex: 1 1 0;
       flex-wrap: nowrap;
-      min-width: min(100%, 9rem);
+      min-width: auto;
     }
     .app-bar__end {
       flex: 0 1 auto;

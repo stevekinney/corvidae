@@ -46,6 +46,8 @@ test.describe('a first visit', () => {
     await expect(page.getByTestId('theme-builder-lede')).toContainText('tokens');
     await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
     await expect(page.getByTestId('start-here')).toBeVisible();
+    // The editor says where to start on a wide screen, so the list's phone cue stays hidden.
+    await expect(page.getByTestId('start-brand-color')).toBeHidden();
     // The developer facts fold away behind Details until asked for.
     const details = page.getByTestId('token-details');
     await expect(details).toBeVisible();

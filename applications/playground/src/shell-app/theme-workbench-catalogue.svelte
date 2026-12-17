@@ -253,13 +253,21 @@
   <h2 id="catalogue-heading" class="sr-only">Tokens</h2>
   <div class="tokens__controls">
     <!-- A phone shows the list before any editor, so it says where to begin until the first
-         change. Wider screens open the editor on the brand color with the same words. -->
-    {#if layout === 'mobile' && START.path !== null && workbench.revision === workbench.openedRevision}
+         change. Wider screens open the editor on the brand color with the same words, so a media
+         query hides it there: the server does not know the width, and renders it for a phone, so
+         loading moves nothing. -->
+    {#if START.path !== null && (workbench.openedRevision === null || workbench.revision === workbench.openedRevision)}
       <div class="tokens__start" data-testid="start-brand-color">
         <p>
           Start with your brand color: it is on primary buttons, checked boxes and selected tabs.
         </p>
-        <Button variant="secondary" size="sm" label="Edit the brand color" onclick={startHere} />
+        <Button
+          variant="secondary"
+          size="sm"
+          label="Edit the brand color"
+          disabled={controller === undefined}
+          onclick={startHere}
+        />
       </div>
     {/if}
     {#if !workbench.filters.color}
@@ -462,6 +470,11 @@
     margin: 0;
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-relaxed);
+  }
+  @media (min-width: 768px) {
+    .tokens__start {
+      display: none;
+    }
   }
   .tokens__filters {
     display: flex;
