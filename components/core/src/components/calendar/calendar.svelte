@@ -4,6 +4,8 @@
 
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import type { CalendarProps } from './calendar.types.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
@@ -409,7 +411,7 @@
       }}
       disabled={disabled || !canGoPrevMonth()}
     >
-      ‹
+      <ChevronLeft aria-hidden="true" />
     </button>
     <p id={titleId} class="cinder-calendar__title">{monthLabel}</p>
     <button
@@ -421,7 +423,7 @@
       }}
       disabled={disabled || !canGoNextMonth()}
     >
-      ›
+      <ChevronRight aria-hidden="true" />
     </button>
   </div>
 

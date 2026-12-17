@@ -27,6 +27,19 @@
     min-block-size: 2rem;
     padding-inline: var(--cinder-space-2);
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* The chevron is an icon, not a text glyph, so it mirrors by hand for a right-to-left page. */
+  .cinder-calendar__nav > svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  .cinder-calendar__nav:where([dir='rtl'], [dir='rtl'] *) > svg {
+    transform: scaleX(-1);
   }
 
   /* The arrows answer a pointer and a press, as a Button does. The face is painted from the
