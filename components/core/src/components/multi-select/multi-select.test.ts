@@ -318,6 +318,24 @@ describe('MultiSelect', () => {
     ).toBe(' +2');
   });
 
+  test('the summary titles every chosen label so "+N" never hides what else is selected, and the trigger answers hover', async () => {
+    const many = render(MultiSelect, {
+      id: 'titled',
+      items,
+      selectedIds: ['banana', 'apple'],
+    });
+    const summary = many.container.querySelector('#titled .cinder-multi-select__summary');
+    expect(summary?.getAttribute('title')).toBe('Banana, Apple');
+    const one = render(MultiSelect, { id: 'single', items, selectedIds: ['banana'] });
+    expect(
+      one.container.querySelector('#single .cinder-multi-select__summary')?.hasAttribute('title'),
+    ).toBe(false);
+    const css = await Bun.file(new URL('./multi-select.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.cinder-multi-select__trigger:hover:not\(:disabled\)/,
+    );
+  });
+
   test('required validation remains invalid when selected ids are all orphaned', () => {
     const { container } = render(MultiSelect, {
       id: 'fruits',

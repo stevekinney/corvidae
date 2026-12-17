@@ -92,6 +92,13 @@
     );
   }
 
+  /* A field that opens a list answers the pointer, like the clear button inside it does. */
+  @media (hover: hover) {
+    .cinder-multi-select__trigger:hover:not(:disabled):not(:focus-visible) {
+      border-color: var(--cinder-control-border-hover);
+    }
+  }
+
   .cinder-multi-select__trigger:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     /* Ring replaces the border while focused rather than stacking on it — the two

@@ -175,9 +175,14 @@
   // ellipsis by the summary's truncation, and the count stays visible after it.
   const triggerSummary = $derived.by(() => {
     const firstSelectedId = uniqueSelectedIds[0];
-    if (firstSelectedId === undefined) return { text: placeholder, more: 0 };
+    if (firstSelectedId === undefined) return { text: placeholder, more: 0, all: undefined };
     const firstLabel = items.find((item) => item.id === firstSelectedId)?.label ?? '';
-    return { text: firstLabel, more: selectedCount - 1 };
+    // Every chosen label, for the hover title: "+1" alone never says what else is selected.
+    const all = uniqueSelectedIds
+      .map((selectedId) => items.find((item) => item.id === selectedId)?.label)
+      .filter((label): label is string => !!label)
+      .join(', ');
+    return { text: firstLabel, more: selectedCount - 1, all: selectedCount > 1 ? all : undefined };
   });
   const emptyListMessage = $derived(filterable ? 'No matching options' : 'No options');
   // COR-499: one status description outside the listbox, mirroring
@@ -503,7 +508,7 @@
     >
       <!-- The summary names the first selection and counts the rest ("Engineering +2"): the label
            truncates, the count never does. -->
-      <span class="cinder-multi-select__summary"
+      <span class="cinder-multi-select__summary" title={triggerSummary.all}
         ><span class="cinder-multi-select__summary-text cinder-_truncate"
           >{triggerSummary.text}</span
         >{#if triggerSummary.more > 0}<span class="cinder-multi-select__summary-count"
