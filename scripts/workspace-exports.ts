@@ -11,7 +11,7 @@
  *
  * A component library also exports the derived metadata its `metadata` Turborepo task writes into
  * the ignored `.metadata/` directory (COR-2078): `./manifest`, and the wildcard
- * `./*\/schema`, `./*\/variables` and `./*\/examples`. Those are JSON a task generates, so they
+ * `./*\/schema`, `./*\/variables`, `./*\/examples` and `./*\/constraints`. Those are JSON a task generates, so they
  * neither name source nor exist in a fresh checkout.
  *
  * The foundation workspace (COR-2084) exports whole directories of shared source and stylesheets:
@@ -24,6 +24,7 @@ const metadataExports: Readonly<Record<string, string>> = {
   './*/schema': './.metadata/*/schema.json',
   './*/variables': './.metadata/*/variables.json',
   './*/examples': './.metadata/*/examples.json',
+  './*/constraints': './.metadata/*/constraints.json',
 };
 
 /** Whether `key` and `target` are one of a component library's `.metadata/` exports. */

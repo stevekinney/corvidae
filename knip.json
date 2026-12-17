@@ -663,6 +663,8 @@
         "src/fixtures/runtime-messages.ts",
         "src/fixtures/durable-object-fixtures.ts",
         "src/fixtures/uninstrumented-worker.ts",
+        "src/fixtures/plain-worker.ts",
+        "src/fixtures/node-import-worker.ts",
         "src/fixtures/fixture-dependency-substitute.ts",
         "src/fixtures/environment-configuration.ts",
         "src/in-isolate/bun-test-standin.ts!",
