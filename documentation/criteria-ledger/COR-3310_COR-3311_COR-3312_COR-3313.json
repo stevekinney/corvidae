@@ -48,7 +48,7 @@
     {
       "id": "COR-3312-AC1",
       "status": "met-on-branch",
-      "evidence": "rule-claims.ts conditions vocabulary (pointer coarse|fine, hover hover|none, theme light|dark, width free text) validated by generated component-meta and rules-meta schemas and the three manifest schema copies; unknown keys rejected; served unchanged by get_component and get_rule_guidance; rule-claims.test.ts red (10 failed) before and green after."
+      "evidence": "rule-claims.ts conditions vocabulary (pointer coarse|fine, hover hover|none, theme light|dark, width and sheet free text) validated by generated component-meta and rules-meta schemas and the three manifest schema copies; unknown keys rejected. Correction round 1 (coordinator ruling): conditions are an array of key: value strings with key one of pointer, hover, theme, width and sheet, no prose, so the ledger's sheet: docked spells the same; rule-claims.test.ts was red for sheet: docked and covers rejecting an unknown key, a key with no value, a string with no key prefix and a capitalised key; served unchanged by get_component and get_rule_guidance; rule-claims.test.ts red (10 failed) before and green after."
     },
     {
       "id": "COR-3312-AC2",
