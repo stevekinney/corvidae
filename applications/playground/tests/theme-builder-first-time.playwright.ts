@@ -64,7 +64,12 @@ test.describe('a first visit', () => {
     const everything = frame.locator('[data-testid="everything"]');
     await expect(everything).toBeVisible();
     // Controls, forms, feedback, data, navigation, writing and overlays, all at once.
-    for (const id of ['button/variants', 'select/basic', 'callout/variants', 'data-table/roster']) {
+    for (const id of [
+      'button/variants',
+      'select/accent-tone',
+      'callout/variants',
+      'data-table/roster',
+    ]) {
       await expect(everything.locator(`[data-example="${id}"]`)).toBeVisible();
     }
     await expect(everything.locator('[data-example="navigation-bar/basic"]')).toBeVisible();
@@ -77,6 +82,31 @@ test.describe('a first visit', () => {
     // The preview is a page of its own: UI-024 allows it 11 size and weight pairs.
     const pairs = await typePairs(frame.locator('body'));
     expect(pairs.length, pairs.join('\n')).toBeLessThanOrEqual(11);
+  });
+
+  test('fits every Everything example to a phone without scrolling it sideways', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto('/theme-builder/preview');
+    const everything = page.getByTestId('everything');
+    await expect(everything.locator('[data-example="data-table/roster"]')).toBeVisible();
+    // Some controls (SegmentedControl, NavigationBar) keep room for a focus ring on each side and
+    // hand it back with a negative margin, so an example may be that much wider than its slot.
+    const wide = await everything.locator('[data-example]').evaluateAll((nodes) => {
+      const probe = document.createElement('div');
+      probe.style.width =
+        'calc(2 * (var(--cinder-ring-width) + max(var(--cinder-ring-offset), 1px)))';
+      document.body.append(probe);
+      const ringRoom = probe.getBoundingClientRect().width;
+      probe.remove();
+      return nodes
+        .filter((node) => node.scrollWidth > node.clientWidth + ringRoom + 1)
+        .map(
+          (node) => `${node.getAttribute('data-example')}: ${node.scrollWidth}/${node.clientWidth}`,
+        );
+    });
+    expect(wide).toEqual([]);
   });
 
   test('a brand color edit visibly changes Everything and says how many places changed', async ({

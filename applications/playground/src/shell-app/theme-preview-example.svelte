@@ -39,6 +39,9 @@
 <style>
   .example {
     display: grid;
+    /* An auto column would grow to an example's own width (a 24rem card with
+       max-inline-size: 100%) and scroll it sideways on a phone instead of letting it shrink. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-2);
     min-width: 0;
     overflow-x: auto;

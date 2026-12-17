@@ -5,16 +5,23 @@
    * `theme-preview-everything.test.ts` checks them against the example files.
    */
   export const EVERYTHING_EXAMPLES = {
-    header: ['navigation-bar/basic', 'breadcrumbs/basic', 'page-header/basic'],
+    // The page header is composed below: each page-header example shows several headers.
+    header: ['navigation-bar/basic'],
     overview: ['banner/basic', 'statistic-group/cards-variant', 'tabs/with-count'],
     activity: ['line-chart/multi-series', 'data-table/roster', 'pagination/with-total'],
-    aside: ['description-list/basic', 'meter/basic', 'status-dot/statuses', 'avatar-group/basic'],
+    aside: [
+      'description-list/formatted-values',
+      'meter/segmented-thresholds',
+      'status-dot/statuses',
+      'avatar-group/basic',
+    ],
+    // Examples that print their own value back ("Selected: us") read as a demo, not a product,
+    // so the slider is composed below: every slider example prints its value.
     settings: [
       'form-section/account-settings',
-      'select/basic',
+      'select/accent-tone',
       'radio-group/basic',
       'toggle/basic',
-      'slider/basic',
       'tag-input/pre-populated',
       'form-actions/unsaved-changes',
     ],
@@ -34,7 +41,8 @@
     ],
     // Not text/variants: its three heading steps alone would put the page over UI-024's
     // budget of 11 size and weight pairs; the page header and statistics already set headings.
-    writing: ['link/basic', 'kbd/basic', 'code-block/with-language'],
+    // Not link/basic, a list of link styles: links show in the breadcrumbs and the navigation.
+    writing: ['kbd/basic', 'code-block/with-language'],
   } as const;
 </script>
 
@@ -46,7 +54,7 @@
    * overlay tokens around real Cinder content: a dialog, a menu and a tooltip. They are pictures
    * (`inert`), since a real overlay would close on the first click and take the page's focus.
    */
-  import { Button, Input, Kbd } from '@lostgradient/cinder';
+  import { Breadcrumbs, Button, Input, Kbd, PageHeader, Slider } from '@lostgradient/cinder';
 
   import Example from './theme-preview-example.svelte';
 
@@ -62,6 +70,25 @@
 <div class="everything" data-testid="everything">
   <div class="everything__header">
     {@render examples(EVERYTHING_EXAMPLES.header)}
+    <PageHeader
+      headingLevel={2}
+      title="Workspace overview"
+      description="3 approvals waiting, 12 resolved this week"
+    >
+      {#snippet breadcrumbs()}
+        <Breadcrumbs
+          items={[
+            { label: 'Home', href: '#' },
+            { label: 'Projects', href: '#' },
+            { label: 'Acme' },
+          ]}
+        />
+      {/snippet}
+      {#snippet actions()}
+        <Button variant="secondary" size="sm" label="Invite" />
+        <Button variant="primary" size="sm" label="New project" />
+      {/snippet}
+    </PageHeader>
   </div>
 
   <div class="everything__band">
@@ -81,6 +108,7 @@
     <h2 id="everything-settings">Settings</h2>
     <div class="everything__grid">
       {@render examples(EVERYTHING_EXAMPLES.settings)}
+      <Slider label="Seats" value={12} min={1} max={50} />
     </div>
   </section>
 
@@ -177,6 +205,12 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-4);
     align-items: start;
+  }
+  /* Wrap to the next line rather than squeezing a control below its own width; only one wider
+     than the whole row shrinks, to the row. */
+  .everything__flow > :global(.example) {
+    flex: 0 0 auto;
+    max-width: 100%;
   }
   @media (min-width: 640px) {
     .everything__grid {
