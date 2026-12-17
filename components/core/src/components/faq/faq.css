@@ -87,5 +87,11 @@
       gap: var(--cinder-space-8);
       align-items: start;
     }
+
+    /* The two columns share one line height, so the question's first line and the answer's first
+       line sit on the same baseline instead of the snugger question riding a couple of pixels high. */
+    .cinder-faq[data-cinder-layout='side-by-side'] .cinder-faq__question {
+      line-height: var(--cinder-leading-relaxed);
+    }
   }
 }

@@ -53,7 +53,7 @@
   >
     <FeatureList {items} presentation="list" headingLevel={3} />
     <div
-      style="padding: var(--cinder-space-2); border: var(--cinder-border-width) solid var(--cinder-border-muted); border-radius: var(--cinder-radius-lg); background: var(--cinder-surface-inset);"
+      style="padding: var(--cinder-space-2); border-radius: var(--cinder-radius-lg); background: var(--cinder-surface-inset);"
     >
       <Image
         src={screen}

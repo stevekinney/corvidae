@@ -37,6 +37,13 @@ describe('DescriptionList editable definitions', () => {
     expect(trigger(container, 'Start').textContent?.trim()).toBe('Add');
   });
 
+  test('an empty value that names an action is marked as a prompt, the Not set placeholder is not', () => {
+    const { container } = render(EditableFixture);
+    expect(trigger(container, 'Start').hasAttribute('data-cinder-prompt')).toBe(true);
+    expect(trigger(container, 'Energy').hasAttribute('data-cinder-prompt')).toBe(false);
+    expect(trigger(container, 'Context').hasAttribute('data-cinder-prompt')).toBe(false);
+  });
+
   test('every value sits in the dd, the second column of its row, after its dt', () => {
     const { container } = render(EditableFixture);
     for (const row of container.querySelectorAll('.cinder-description-list__row')) {

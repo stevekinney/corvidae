@@ -13,6 +13,9 @@
     {#snippet title()}
       <strong>Sunrise</strong>
     {/snippet}
+    {#snippet subtitle()}
+      Taken at the east pier
+    {/snippet}
     {#snippet meta()}
       <Badge variant="accent">New</Badge>
     {/snippet}
@@ -20,6 +23,9 @@
   <GridList.Item>
     {#snippet title()}
       <strong>Harbor</strong>
+    {/snippet}
+    {#snippet subtitle()}
+      Boats at low tide
     {/snippet}
   </GridList.Item>
 </GridList>

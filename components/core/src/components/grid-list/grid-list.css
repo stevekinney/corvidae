@@ -262,19 +262,20 @@
   .cinder-grid-list__item[data-cinder-highlighted]::before {
     content: '';
     position: absolute;
-    inset-block-start: calc(var(--cinder-border-width) * -1);
-    inset-inline: calc(var(--cinder-border-width) * -1);
+    /* The overlay is the whole card's border box with the card's own radius, and the bar is a strip
+       painted along its top edge, so the bar is clipped to the card's rounded corners instead of
+       squaring them off. */
+    inset: calc(var(--cinder-border-width) * -1);
     z-index: 1;
-    block-size: var(--cinder-space-1);
-    background: var(--cinder-accent-solid);
-    border-top-left-radius: var(--cinder-radius-lg);
-    border-top-right-radius: var(--cinder-radius-lg);
+    border-radius: var(--cinder-radius-lg);
+    background: linear-gradient(var(--cinder-accent-solid) 0 0) no-repeat top / 100%
+      var(--cinder-space-1);
     pointer-events: none;
   }
 
   @media (forced-colors: active) {
     .cinder-grid-list__item[data-cinder-highlighted]::before {
-      background: Highlight;
+      background: linear-gradient(Highlight 0 0) no-repeat top / 100% var(--cinder-space-1);
     }
   }
 

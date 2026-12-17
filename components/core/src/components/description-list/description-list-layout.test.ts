@@ -43,7 +43,27 @@ describe('description list fills and contains its content', () => {
     const row = declarations(
       ".cinder-description-list[data-cinder-variant='two-column'] .cinder-description-list__row",
     );
-    expect(row).toContain('var(--cinder-description-list-label-size, 10rem)');
+    expect(row).toContain('var(--cinder-description-list-label-size, 8.75rem)');
+    expect(row).toContain('column-gap: 0;');
     expect(row).not.toContain('minmax(8rem');
+  });
+});
+
+describe('description list round 4 fixes', () => {
+  test('the two-column and fields variants read one label column token', () => {
+    expect(stylesheet).not.toContain('--cinder-description-list-label-size, 10rem');
+    expect(declarations(".cinder-description-list[data-cinder-variant='fields']")).toContain(
+      'grid-template-columns: 8.75rem minmax(0, 1fr)',
+    );
+  });
+
+  test('the copy button wraps under a long identifier instead of overflowing the row', () => {
+    expect(declarations('.cinder-description-list__identifier-group')).toContain('flex-wrap: wrap');
+  });
+
+  test('an empty value that names an action is drawn in the accent text colour', () => {
+    expect(declarations('.cinder-description-list__editable[data-cinder-prompt]')).toContain(
+      'color: var(--cinder-accent-text)',
+    );
   });
 });

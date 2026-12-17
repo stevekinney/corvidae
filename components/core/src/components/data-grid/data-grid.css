@@ -57,7 +57,8 @@
     grid-area: 1 / 1 / 2 / -1;
     justify-self: end;
     position: sticky;
-    right: 0;
+    /* Clear of an end-pinned column, so the cue sits beside it and never washes it out. */
+    right: var(--_cinder-data-grid-end-pin-width, 0px);
     /* Wide enough to take a word's worth off the last visible column, and drawn in the grid's own
        fill so the cells visibly fade out: a faint shadow over the data read as nothing at all. */
     inline-size: var(--cinder-space-10);
@@ -72,15 +73,16 @@
       :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     )::after {
     right: auto;
-    left: 0;
+    left: var(--_cinder-data-grid-end-pin-width, 0px);
     background: linear-gradient(to right, var(--_cinder-data-grid-fill), transparent);
   }
 
-  /* A right-pinned column already marks the end edge (its divider and shadow), and the fade would
-     wash out the pinned cells it sits over, so a grid with one draws no fade. */
-  .cinder-data-grid[data-cinder-column-overflow]:has([data-cinder-pin='right'])
-    :is(.cinder-data-grid__header-row, .cinder-data-grid__row)::after {
-    content: none;
+  /* A cell the keyboard moves to is scrolled clear of the end fade (and of an end-pinned column),
+     so the active cell and its ring are never under the cue. */
+  .cinder-data-grid[data-cinder-column-overflow] {
+    scroll-padding-inline-end: calc(
+      var(--_cinder-data-grid-end-pin-width, 0px) + var(--cinder-space-10)
+    );
   }
 
   @keyframes cinder-data-grid-edge-cue {

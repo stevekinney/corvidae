@@ -7,7 +7,7 @@
       "id": "feature-lead",
       "title": "Leading a feature",
       "description": "A large circle icon above a heading, a sentence and a link. Pass `label` to make the icon an image with a name; without it the icon is hidden from assistive technology.",
-      "code": "<script lang=\"ts\">\n  import ShieldCheck from '@lucide/svelte/icons/shield-check';\n  import { FeaturedIcon, Link, Stack } from '@lostgradient/cinder';\n</script>\n\n<Stack gap=\"var(--cinder-space-3)\" align=\"start\">\n  <FeaturedIcon icon={ShieldCheck} shape=\"circle\" size=\"lg\" tone=\"success\" />\n  <h3>Audit trail</h3>\n  <p>See who changed what and when, and export the record for your auditors.</p>\n  <Link href=\"#audit\">Learn more</Link>\n</Stack>\n"
+      "code": "<script lang=\"ts\">\n  import ShieldCheck from '@lucide/svelte/icons/shield-check';\n  import { FeaturedIcon, Link, Stack } from '@lostgradient/cinder';\n</script>\n\n<Stack gap=\"var(--cinder-space-3)\" align=\"start\">\n  <FeaturedIcon icon={ShieldCheck} shape=\"circle\" size=\"lg\" tone=\"success\" />\n  <h3>Audit trail</h3>\n  <p>See who changed what and when, and export the record for your auditors.</p>\n  <Link href=\"#audit\">Read about the audit trail</Link>\n</Stack>\n"
     },
     {
       "id": "sizes-and-shapes",

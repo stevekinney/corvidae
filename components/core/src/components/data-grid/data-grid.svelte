@@ -1868,6 +1868,7 @@
     ? undefined
     : `${gridContentWidth}px`}
   style:--_cinder-data-grid-zoom-scale={zoomScale}
+  style:--_cinder-data-grid-end-pin-width={`${columnModel.rightPinnedWidth * zoomScale}px`}
   {@attach rowVirtualizer.mountScrollContainer}
   {@attach observeGridSize}
 >

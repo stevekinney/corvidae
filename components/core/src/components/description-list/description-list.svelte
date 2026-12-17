@@ -227,6 +227,9 @@
                 type="button"
                 class="cinder-description-list__editable"
                 data-cinder-empty={(editable.value ?? '') === '' || undefined}
+                data-cinder-prompt={((editable.value ?? '') === '' &&
+                  editable.emptyLabel !== undefined) ||
+                  undefined}
                 aria-label={editableLabel(item.term, editable)}
                 aria-haspopup="true"
                 aria-expanded="false"
@@ -292,7 +295,7 @@
                 </span>
               {/if}
               {#if tags.onAddTag}
-                <Button size="xs" variant="ghost" onclick={tags.onAddTag}>Add a tag</Button>
+                <Button size="xs" variant="ghost-accent" onclick={tags.onAddTag}>Add a tag</Button>
               {/if}
             </span>
           {/if}{#if (item.note !== undefined && item.note !== '') || (item.noteCode !== undefined && item.noteCode !== '')}{' '}<span

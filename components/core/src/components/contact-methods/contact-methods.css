@@ -34,6 +34,9 @@
 
   .cinder-contact-methods__text {
     min-inline-size: 0;
+    /* A title, detail or address longer than the column breaks inside it instead of overflowing
+       at a narrow width (320px). */
+    overflow-wrap: anywhere;
   }
 
   /* The icon tile, drawn as FeatureList draws its tile. */

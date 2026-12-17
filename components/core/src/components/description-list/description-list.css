@@ -81,23 +81,27 @@
     container-type: inline-size;
   }
 
-  /* The label column is one fixed width (10rem, or `--cinder-description-list-label-size`), not
+  /* The label column is one fixed width (8.75rem, the fields variant's too, or `--cinder-description-list-label-size`), not
    * sized to the longest label, so sibling lists on a page share one value column and a long label
    * wraps inside it. A wide list gives the value the rest of the width. The list draws no frame, fill or
    * divider of its own, so its rows take no inset at the start: the term sits on the text edge of
    * what surrounds the list. */
   .cinder-description-list[data-cinder-variant='two-column'] .cinder-description-list__row {
     display: grid;
-    grid-template-columns: var(--cinder-description-list-label-size, 10rem) minmax(0, 1fr);
+    grid-template-columns: var(--cinder-description-list-label-size, 8.75rem) minmax(0, 1fr);
     align-items: baseline;
-    gap: var(--cinder-space-3);
+    /* No column gap, as in the fields variant: the term's own end padding keeps the 12px, so both
+     * variants start the value at the same offset and sibling lists share one value column. */
+    column-gap: 0;
+    row-gap: var(--cinder-space-3);
     padding-inline: 0;
   }
 
   @supports (grid-template-columns: subgrid) {
     .cinder-description-list[data-cinder-variant='two-column'] {
       display: grid;
-      grid-template-columns: var(--cinder-description-list-label-size, 10rem) minmax(0, 1fr);
+      grid-template-columns: var(--cinder-description-list-label-size, 8.75rem) minmax(0, 1fr);
+      column-gap: 0;
     }
 
     .cinder-description-list[data-cinder-variant='two-column'] .cinder-description-list__row {
@@ -109,6 +113,7 @@
   /* The term is the quiet side of the pair: muted, so the value carries the row.
    * There are no row dividers in this variant (only the default variant draws them). */
   .cinder-description-list[data-cinder-variant='two-column'] dt {
+    padding-inline-end: var(--cinder-space-3);
     color: var(--cinder-text-muted);
   }
 
@@ -127,6 +132,11 @@
   .cinder-description-list[data-cinder-variant='two-column'][data-cinder-side-by-side][data-cinder-phone] {
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: var(--cinder-space-4);
+  }
+
+  /* The phone form spaces its columns with the column gap, so the term takes no end padding. */
+  .cinder-description-list[data-cinder-variant='two-column'][data-cinder-side-by-side] dt {
+    padding-inline-end: 0;
   }
 
   @container (max-width: 28rem) {
@@ -428,6 +438,9 @@
    * the list instead of bursting out of it. */
   .cinder-description-list__identifier-group {
     display: inline-flex;
+    /* The copy button drops under the value when the two no longer fit one line, so a narrow list
+       (320px) or a long unbroken value never pushes the button past the row. */
+    flex-wrap: wrap;
     align-items: center;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -545,6 +558,12 @@
 
   .cinder-description-list__editable[data-cinder-empty] {
     color: var(--cinder-text-muted);
+  }
+
+  /* An empty value that names an action (an `emptyLabel` such as "Add") reads as one: accent text,
+   * not the muted placeholder look of "Not set". */
+  .cinder-description-list__editable[data-cinder-prompt] {
+    color: var(--cinder-accent-text);
   }
 
   .cinder-description-list__editor {

@@ -115,7 +115,9 @@ describe('GridList selection checkbox', () => {
     const start = css.indexOf('.cinder-grid-list__item[data-cinder-highlighted]::before {');
     expect(start).toBeGreaterThan(-1);
     const rule = css.slice(start, css.indexOf('}', start));
-    expect(rule).toContain('background: var(--cinder-accent-solid)');
+    // The bar is a strip painted along the top of a rounded overlay, so it follows the card's corners.
+    expect(rule).toContain('border-radius: var(--cinder-radius-lg)');
+    expect(rule).toContain('linear-gradient(var(--cinder-accent-solid) 0 0)');
     expect(rule).toContain('pointer-events: none');
   });
 

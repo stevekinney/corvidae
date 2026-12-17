@@ -62,6 +62,17 @@
     return gridList?.markSelected();
   });
 
+  // A clamped subtitle never loses its end silently: with no `subtitleTooltip`, the card's native
+  // tooltip carries the subtitle's whole text, so a pointer can always read what the clamp cut.
+  function tooltipFullSubtitle(node: HTMLElement) {
+    if (subtitleLines === undefined || subtitleTooltip !== undefined) return;
+    const card = node.closest('li');
+    const text = node.textContent?.trim();
+    if (!card || !text || card.hasAttribute('title')) return;
+    card.setAttribute('title', text);
+    return () => card.removeAttribute('title');
+  }
+
   $effect(() => {
     if (selectable && !title) {
       devWarn(
@@ -113,6 +124,7 @@
       class="cinder-grid-list__subtitle"
       data-cinder-subtitle-lines={subtitleLines}
       style:--cinder-grid-list-subtitle-lines={subtitleLines}
+      {@attach tooltipFullSubtitle}
     >
       {@render subtitle()}
     </div>

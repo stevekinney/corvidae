@@ -52,6 +52,28 @@ describe('GroupedList', () => {
     expect(input.value).toBe('');
   });
 
+  test('quick-add shows an Add button only while the field holds text, and it commits the entry', async () => {
+    const added: string[] = [];
+    const { container } = render(GroupedList, { onItemAdd: (value: string) => added.push(value) });
+    expect(container.querySelector('button[type="submit"]')).toBeNull();
+    const input = container.querySelector('input');
+    if (!input) throw new Error('missing input');
+    input.value = 'Call the plumber';
+    await fireEvent.input(input);
+    const button = container.querySelector('button[type="submit"]');
+    expect(button?.textContent?.trim()).toBe('Add');
+    await fireEvent.submit(input.closest('form') as HTMLFormElement);
+    expect(added).toEqual(['Call the plumber']);
+    expect(container.querySelector('button[type="submit"]')).toBeNull();
+  });
+
+  test('the first and last rows take the group corner radius so an inset ring is not cut square', () => {
+    const css = readFileSync(new URL('./grouped-list.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/__group > :first-child \{[^}]*--_cinder-grouped-list-row-radius/);
+    expect(css).toMatch(/__group > :last-child \{[^}]*--_cinder-grouped-list-row-radius/);
+    expect(css).toMatch(/__add \{[^}]*border-radius: var\(--_cinder-grouped-list-row-radius, 0\)/);
+  });
+
   test('quick-add ignores an empty entry', async () => {
     const added: string[] = [];
     const { container } = render(GroupedList, { onItemAdd: (value: string) => added.push(value) });
