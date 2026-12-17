@@ -6,8 +6,8 @@
     {
       "id": "arrow-surface-probe",
       "title": "Arrow indicator",
-      "description": "Opens with its pointer arrow visible, pointing back at the trigger that opened it.",
-      "code": "<script lang=\"ts\">\n  import { Button, HoverCard } from '@lostgradient/cinder';\n\n  let open = $state(true);\n</script>\n\n<!-- The card opens below its trigger, so the room is reserved under the row, not above it. -->\n<div\n  style=\"display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-block-end: 9rem;\"\n>\n  <Button onclick={() => (open = true)}>Show card</Button>\n  <Button onclick={() => (open = false)}>Hide card</Button>\n\n  <HoverCard bind:open arrowVisible>\n    {#snippet trigger()}\n      <Button variant=\"link\">Arrow indicator</Button>\n    {/snippet}\n\n    <strong>Arrow indicator</strong>\n    <p>The arrow points back at the link that opened this card.</p>\n  </HoverCard>\n</div>\n"
+      "description": "Shows its pointer arrow, pointing back at the trigger that opened it. The card opens on hover or focus of the link, or from the Show card button, which is the route a touch screen has; a card is a preview, so what it says is also true of where the link goes.",
+      "code": "<script lang=\"ts\">\n  import { Button, HoverCard } from '@lostgradient/cinder';\n\n  let open = $state(false);\n</script>\n\n<!-- The card opens below its trigger, so the room is reserved under the row, not above it. -->\n<div\n  style=\"display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-block-end: 9rem;\"\n>\n  <Button onclick={() => (open = true)}>Show card</Button>\n  <Button onclick={() => (open = false)}>Hide card</Button>\n\n  <HoverCard bind:open arrowVisible>\n    {#snippet trigger()}\n      <Button variant=\"link\">Arrow indicator</Button>\n    {/snippet}\n\n    <strong>Arrow indicator</strong>\n    <p>The arrow points back at the link that opened this card.</p>\n  </HoverCard>\n</div>\n"
     },
     {
       "id": "basic",

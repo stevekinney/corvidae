@@ -114,6 +114,28 @@ describe('HoverCard', () => {
     }
   });
 
+  // The overlay's default `content` width mode wrote an inline `max-inline-size: min(28rem, ...)`,
+  // which out-ranked the card's own 20rem cap, so on a phone the card spanned the viewport.
+  test('writes no inline width cap, so the stylesheet cap of 20rem governs the card', async () => {
+    const { container } = render(HoverCard, {
+      props: {
+        description: 'Shows repository metadata',
+        openDelay: 0,
+        trigger: triggerSnippet,
+        children: textSnippet('@lostgradient/cinder'),
+      },
+    });
+    const wrapper = requiredInstance(
+      container.querySelector('.cinder-hover-card__trigger'),
+      HTMLElement,
+    );
+    await fireEvent.focusIn(wrapper);
+    await waitFor(() => {
+      expect(queryHoverCard()?.getAttribute('data-cinder-position-ready')).toBe('true');
+    });
+    expect(queryHoverCard()?.getAttribute('style')).not.toContain('max-inline-size');
+  });
+
   test('focus opens a portaled hover card and wires ARIA from the trigger wrapper', async () => {
     const { container } = render(HoverCard, {
       props: {

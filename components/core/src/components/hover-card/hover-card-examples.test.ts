@@ -26,9 +26,11 @@ describe('HoverCard round-two fixes', () => {
     }
   });
 
-  test('the arrow example mounts its card open and reserves room below the row, not above it', async () => {
+  // Round three: a card mounted open stayed open under every other state, so two floating cards
+  // showed at once and the card covered the next link at 375px.
+  test('the arrow example starts closed and reserves room below the row, not above it', async () => {
     const source = await read('arrow-surface-probe');
-    expect(source).toContain('let open = $state(true)');
+    expect(source).toContain('let open = $state(false)');
     expect(source).toContain('padding-block-end');
     expect(source).not.toContain('padding-block-start');
   });
