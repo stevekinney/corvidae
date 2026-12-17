@@ -172,15 +172,19 @@
         {rateText(playbackRate)}
       </Dropdown.Trigger>
       <Dropdown.Menu>
-        {#each offeredRates as rate (rate)}
-          <Dropdown.Item
-            itemRole="menuitemradio"
-            checked={rate === playbackRate}
-            onclick={() => choosePlaybackRate(rate)}
-          >
-            {rateText(rate)}
-          </Dropdown.Item>
-        {/each}
+        <!-- A title for the menu, so the bottom sheet a phone opens says what the rates are. -->
+        <Dropdown.Group ariaLabelledby={`${generatedId}-speed-title`}>
+          <Dropdown.Label id={`${generatedId}-speed-title`}>Playback speed</Dropdown.Label>
+          {#each offeredRates as rate (rate)}
+            <Dropdown.Item
+              itemRole="menuitemradio"
+              checked={rate === playbackRate}
+              onclick={() => choosePlaybackRate(rate)}
+            >
+              {rateText(rate)}
+            </Dropdown.Item>
+          {/each}
+        </Dropdown.Group>
       </Dropdown.Menu>
     </Dropdown>
   {/if}
@@ -229,7 +233,7 @@
         <circle cx="12" cy="12" r="10" />
         <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
       </svg>
-      <span>{label} can’t be played. Its source is blocked or failed to load.</span>
+      <span>{label} couldn’t be loaded. Check the address of the source, then try again.</span>
     </p>
   {/if}
   <MediaControls

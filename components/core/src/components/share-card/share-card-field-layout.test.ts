@@ -63,11 +63,11 @@ describe('ShareCard value field and actions', () => {
     expect(before.selectionEnd).toBe(19);
   });
 
-  test('the value field is a read-only, named, titled input', () => {
+  test('the value field is a read-only, named, titled textarea so a long link wraps', () => {
     const value = 'https://example.com/a/b/c';
     const { container } = render(ShareCard, { value });
-    const field = container.querySelector<HTMLInputElement>('.cinder-share-card__value')!;
-    expect(field.tagName).toBe('INPUT');
+    const field = container.querySelector<HTMLTextAreaElement>('.cinder-share-card__value')!;
+    expect(field.tagName).toBe('TEXTAREA');
     expect(field.value).toBe(value);
     expect(field.readOnly).toBe(true);
     expect(field.getAttribute('title')).toBe(value);
@@ -82,7 +82,7 @@ describe('ShareCard with more than one action', () => {
     { key: 'copy-text', label: 'Copy title', copyValue: 'Q4 Revenue Report' },
   ];
 
-  test('an icon-only action names itself as a tooltip and a labelled one does not repeat itself', () => {
+  test('an action shows its label as text, and a labelSnippet replaces that text', () => {
     const { getByRole } = render(ShareCard, {
       value,
       actions: [
@@ -95,28 +95,18 @@ describe('ShareCard with more than one action', () => {
         },
       ],
     });
-    expect(getByRole('button', { name: 'Copy link' }).getAttribute('title')).toBe('Copy link');
-    expect(getByRole('button', { name: 'Copy title' }).hasAttribute('title')).toBe(false);
+    expect(getByRole('button', { name: 'Copy link' }).textContent?.trim()).toBe('Copy link');
+    expect(getByRole('button', { name: 'Copy title' }).querySelector('strong')?.textContent).toBe(
+      'Copy title',
+    );
   });
 
-  test('two icon-only actions that share the default icon warn, and a distinct icon silences it', async () => {
+  test('two actions that share the default icon stay distinguishable by their visible labels', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    render(ShareCard, { value, actions: twoActions });
-    await Promise.resolve();
-    expect(warn.mock.calls.some((call) => String(call[0]).includes('identical'))).toBe(true);
-    warn.mockClear();
-    cleanup();
-    const icon = createRawSnippet(() => ({ render: () => '<span data-distinct></span>' }));
-    const { container } = render(ShareCard, {
-      value,
-      actions: [
-        { ...twoActions[0]!, icon },
-        { ...twoActions[1]!, icon },
-      ],
-    });
-    await Promise.resolve();
-    expect(warn.mock.calls.some((call) => String(call[0]).includes('identical'))).toBe(false);
-    expect(container.querySelectorAll('[data-distinct]').length).toBe(2);
+    const { getByRole } = render(ShareCard, { value, actions: twoActions });
+    expect(getByRole('button', { name: 'Copy link' }).textContent?.trim()).toBe('Copy link');
+    expect(getByRole('button', { name: 'Copy title' }).textContent?.trim()).toBe('Copy title');
+    expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
 });

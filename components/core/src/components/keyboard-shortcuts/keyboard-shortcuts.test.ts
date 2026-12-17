@@ -230,7 +230,11 @@ describe('KeyboardShortcuts key tokens', () => {
     platformIs('Linux x86_64');
     const { container } = render(KeyboardShortcuts, { groups: tokenGroups });
     const chips = Array.from(container.querySelectorAll('kbd')).map((chip) => chip.textContent);
-    expect(chips.map((text) => text?.trim())).toEqual(['Ctrl', 'K', 'Alt', '←']);
+    // An arrow is drawn as an icon, so its chip has no text and names its direction instead.
+    expect(chips.map((text) => text?.trim())).toEqual(['Ctrl', 'K', 'Alt', '']);
+    const arrowChip = container.querySelector('kbd[data-cinder-arrow]');
+    expect(arrowChip?.getAttribute('data-cinder-arrow')).toBe('left');
+    expect(arrowChip?.querySelector('svg.cinder-kbd__arrow')).not.toBeNull();
     const spoken = Array.from(container.querySelectorAll('.cinder-sr-only')).map(
       (node) => node.textContent,
     );

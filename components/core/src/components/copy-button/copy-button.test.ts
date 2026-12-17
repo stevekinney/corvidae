@@ -409,6 +409,22 @@ describe('CopyButton', () => {
   });
 });
 
+describe('CopyButton inline appearance target size', () => {
+  test('the inline face keeps a 24px box and hands the extra room back with negative margins', async () => {
+    const source = await Bun.file(new URL('./copy-button.css', import.meta.url)).text();
+    const css = source.replace(/\/\*.*?\*\//gs, '').replace(/\s+/g, ' ');
+    const rule = /\.cinder-copy-button\[data-cinder-appearance='inline'\] \{([^}]*)\}/.exec(
+      css,
+    )?.[1];
+    expect(rule).toBeDefined();
+    expect(rule).toContain('min-inline-size: 1.5rem;');
+    expect(rule).toContain('min-block-size: 1.5rem;');
+    expect(rule).toContain('margin-block: calc(-1 * var(--cinder-space-1));');
+    // The old 0.1em padding and zero minimums made the control as small as its 14px glyph.
+    expect(rule).not.toContain('min-inline-size: 0');
+  });
+});
+
 describe('CopyButton icon-only glyph strength', () => {
   test('the icon-only face reads at full text strength, and the inline appearance stays muted', async () => {
     const source = await Bun.file(new URL('./copy-button.css', import.meta.url)).text();

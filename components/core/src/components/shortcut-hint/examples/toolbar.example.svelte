@@ -8,9 +8,7 @@
   import { ShortcutHint } from '@lostgradient/cinder';
 </script>
 
-<div
-  style="display: flex; column-gap: var(--cinder-space-6); row-gap: var(--cinder-space-2); align-items: center; flex-wrap: wrap;"
->
+<div style="display: flex; gap: var(--cinder-space-4); align-items: center; flex-wrap: wrap;">
   <ShortcutHint keys={['Ctrl', 'S']}>Save</ShortcutHint>
   <ShortcutHint keys={['Ctrl', 'Z']}>Undo</ShortcutHint>
   <ShortcutHint keys={['Escape']}>Cancel</ShortcutHint>

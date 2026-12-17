@@ -302,7 +302,7 @@ describe('VideoPlayer markers', () => {
       /\.cinder-video-player__playhead:where[^{}]*\{\s*left: var\(--_cinder-video-player-marker-position\);/,
     );
     // Taller than the 20px badge.
-    expect(rule).toContain('block-size: var(--cinder-space-7);');
+    expect(rule).toContain('block-size: var(--cinder-space-6);');
     const marker = /\.cinder-video-player__marker \{([^}]*)\}/u.exec(css)?.[1] ?? '';
     expect(marker).toContain('block-size: var(--cinder-space-5);');
     expect(marker).not.toContain('z-index');
@@ -942,10 +942,16 @@ describe('VideoPlayer posterTime', () => {
 });
 
 describe('VideoPlayer unavailable frame and size cap', () => {
-  test('an unavailable source says so inside a frame, with the label, instead of an empty box', () => {
+  test('an unavailable source says so inside a frame, with the label, instead of an empty box', async () => {
     const { container } = render(VideoPlayer, { src: 'data:text/html,unsupported', label: LABEL });
     const notice = container.querySelector('.cinder-video-player__unavailable');
-    expect(notice?.textContent).toContain(`${LABEL} can’t be played`);
+    expect(notice?.textContent).toContain(`${LABEL} couldn’t be loaded`);
+    expect(notice?.textContent).toContain('try again');
+    // One statement of the failure: the control beside the frame drops its own "Unavailable".
+    const css = await Bun.file(new URL('./video-player.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\[data-cinder-unavailable\]\s*\.cinder-media-controls__button\[data-cinder-state='unavailable'\]\s*\.cinder-media-controls__label\s*\{\s*display:\s*none/,
+    );
     expect(notice?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     // The element stays so its accessible name and error state are unchanged.
     expect(mediaElement(container).getAttribute('aria-label')).toBe(LABEL);

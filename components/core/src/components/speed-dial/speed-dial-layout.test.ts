@@ -33,11 +33,12 @@ describe('SpeedDial open surface and disabled rows', () => {
     );
   });
 
-  test('a disabled action dims its label chip with its circle', () => {
+  test('a disabled action dims its label text but keeps the chip face so the row stays findable', () => {
     const label = declarationsFor(
       css,
       '.cinder-speed-dial-action[data-cinder-disabled] .cinder-speed-dial-action__label',
     );
-    expect(label.get('color')).toBe('var(--cinder-text-disabled)');
+    expect(label.get('color')).toBe('var(--cinder-text-muted)');
+    expect(label.has('background')).toBe(false);
   });
 });

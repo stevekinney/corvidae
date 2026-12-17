@@ -42,8 +42,12 @@ describe('AudioPlayer', () => {
     expect(button.getAttribute('aria-disabled')).toBe('true');
     // The state names the player and gives a reason, not only the control's one word.
     expect(container.querySelector('.cinder-audio-player__unavailable')?.textContent).toContain(
-      `${LABEL} can’t be played`,
+      `${LABEL} couldn’t be loaded`,
     );
+    // The layout holds still: the seek track stays, disabled, at the start.
+    const seek = container.querySelector<HTMLInputElement>('.cinder-media-controls__seek');
+    expect(seek?.getAttribute('aria-disabled')).toBe('true');
+    expect(seek?.value).toBe('0');
   });
 
   test('a playable source shows no unavailable line', () => {

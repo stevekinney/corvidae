@@ -8,10 +8,11 @@
   import Copy from '@lucide/svelte/icons/copy';
   import Share2 from '@lucide/svelte/icons/share-2';
 
-  import { default as Input } from '../input/index.ts';
+  import { createAttachmentKey } from 'svelte/attachments';
+
+  import { default as Textarea } from '../textarea/index.ts';
   import { classNames } from '../../utilities/class-names.ts';
   import { copyToClipboard } from '../../utilities/clipboard.ts';
-  import { devWarn } from '../../utilities/dev-warn.ts';
   import VisuallyHiddenLiveRegion from '../_visually-hidden-live-region.svelte';
   import type { ShareCardAction, ShareCardProps } from './share-card.types.ts';
   import { createShareCardField } from './share-card-field.ts';
@@ -35,9 +36,11 @@
   // `aria-label`), so generate a stable one per instance.
   const valueFieldId = $props.id();
 
-  const { attachment: valueFieldAttachment, oncopy: handleFieldCopy } = createShareCardField(
-    () => value,
-  );
+  // The field is a textarea, not a single-line input: a link that does not fit the row wraps onto
+  // a second line instead of ending in an ellipsis that hides the part that tells links apart.
+  // The attachment reaches the native element through the field's own spread props.
+  const { attachment: valueFieldAttachment } = createShareCardField(() => value);
+  const valueFieldProps = { [createAttachmentKey()]: valueFieldAttachment };
 
   // Track which action is in the "copied" state by its key.
   let copiedKey = $state<string | null>(null);
@@ -171,31 +174,6 @@
   // the value actually looks like a URL, otherwise "Text to share".
   const valueRegionLabel = $derived(looksLikeUrl(value) ? 'Link to share' : 'Text to share');
 
-  // Dev-only signal that `value` contains a line break. The field's DISPLAY
-  // still collapses it (native single-line `<input>` rendering) — that's a
-  // visual limitation of the compact single-line layout, not data loss (see
-  // `handleFieldCopy` above and `ShareCardProps.value`'s doc comment) — but a
-  // consumer should still hear about it rather than the truncated display
-  // being silent and easy to miss in review.
-  // Edge-triggered on the VALUE, not merely reactive to it. `utilities/dev-warn.ts`
-  // cautions against effects kept alive only to log: this one re-runs on every change
-  // to `value`, and without the guard below it re-warned for a value it had already
-  // warned about (and re-warned on any unrelated re-render that reassigned the same
-  // string). Tracking the last-warned string collapses that to one warning per distinct
-  // multi-line value, which is the signal a consumer actually needs.
-  let lastWarnedMultilineValue: string | null = null;
-  $effect(() => {
-    if (!/[\r\n]/.test(value)) {
-      lastWarnedMultilineValue = null;
-      return;
-    }
-    if (lastWarnedMultilineValue === value) return;
-    lastWarnedMultilineValue = value;
-    devWarn(
-      '[cinder/ShareCard] `value` contains a line break, but the value field renders as a single-line control — line breaks are not visible there (hover the field to preview the full text via its `title` tooltip). Copying, via the action buttons or by selecting the field and pressing Ctrl/Cmd-C, still sends the exact, unmodified `value`.',
-    );
-  });
-
   $effect(() => {
     // clearTimer() clears BOTH resetTimer and announceTimer.
     return () => clearTimer();
@@ -216,23 +194,6 @@
     },
   ]);
   const resolvedActions = $derived(actions ?? defaultActions);
-
-  // Two icon-only copy actions that both draw the default Copy glyph look identical, and only a
-  // screen reader can tell them apart. A tooltip helps a pointer; a distinct `icon` fixes it.
-  $effect(() => {
-    const unlabelled = resolvedActions.filter(
-      (action) =>
-        !action.labelSnippet &&
-        !action.icon &&
-        action.key !== 'native-share' &&
-        !action.nativeShareEnabled,
-    );
-    if (unlabelled.length > 1) {
-      devWarn(
-        '[cinder/ShareCard] more than one icon-only action draws the default Copy icon, so the buttons look identical. Give each its own `icon` snippet (or a `labelSnippet`).',
-      );
-    }
-  });
 </script>
 
 <div {...rest} class={classNames('cinder-share-card', customClassName)}>
@@ -253,36 +214,27 @@
     </div>
   {/if}
 
-  <!-- Value display: composes the canonical `Input` primitive instead of a
-       raw `<input>`, per the component-authoring rule that form controls are
-       built from `Input`, not hand-rolled. `variant="code"` gives it the
-       shared MONOSPACE metrics already used for URIs elsewhere in this
-       library — the same code-well look the old hand-rolled CSS tried to
-       recreate. Truncation is NOT part of that variant; `.cinder-share-card__value`
-       supplies the overflow/ellipsis rules itself (see share-card.css). `readonly` plus the `onfocus` select-all makes the
-       value keyboard-reachable (Tab focuses it) and easy to copy (Tab, then
-       Ctrl/Cmd-C selects everything), which the previous non-focusable
-       `<div>` could not do. `inputAttachment` guards against an ambient
-       form's reset silently reverting this read-only display field (see
-       `valueFieldAttachment`'s comment above). `oncopy` guards a multi-line
-       `value` against the browser's own single-line sanitization (see
-       `handleFieldCopy` above).
+  <!-- Value display: composes the canonical `Textarea` primitive (`variant="code"`, one row to
+       start) rather than a raw element. A textarea wraps, so a link wider than the row breaks onto
+       a second line instead of ending in an ellipsis that hides the tail that tells links apart
+       (`.cinder-share-card__value` adds `overflow-wrap: anywhere` and drops the resize handle).
+       `readonly` plus the `onfocus` select-all makes the value keyboard-reachable and easy to
+       copy, and a multi-line `value` stays intact on screen and in a native copy. The attachment
+       keeps an ambient form's reset from silently reverting this read-only display field.
 
-       The actions never ride inside the field: in a trailing addon they would take room
-       the value needs, and the link would end in an ellipsis that hides its distinguishing
-       tail. They sit in a row of their own below the field, so the value keeps the whole
-       row whatever the actions are (icon-only or carrying a `labelSnippet`). -->
-  <Input
+       The actions sit in a row of their own below the field, so the value keeps the whole row. -->
+  <Textarea
     id={valueFieldId}
     {value}
+    rows={1}
     readonly
     variant="code"
     class="cinder-share-card__value"
     title={value}
     aria-label={valueRegionLabel}
-    inputAttachment={valueFieldAttachment}
-    oncopy={handleFieldCopy}
-    onfocus={(event) => event.currentTarget.select()}
+    onfocus={(event: FocusEvent & { currentTarget: HTMLTextAreaElement }) =>
+      event.currentTarget.select()}
+    {...valueFieldProps}
   />
   {@render actionsRow()}
 </div>
@@ -327,7 +279,6 @@
     data-cinder-action={action.key}
     data-cinder-copied={shareCopied ? '' : undefined}
     data-cinder-failed={failedKey === 'share-fallback' ? '' : undefined}
-    data-cinder-has-label={action.labelSnippet ? '' : undefined}
     onclick={() => {
       // Honour a consumer onclick (analytics/side-effects) on the native share
       // action too, then run the share. `void` marks the floating promise as
@@ -336,12 +287,9 @@
       void handleNativeShare();
     }}
     aria-label={action.label}
-    title={action.labelSnippet ? undefined : action.label}
   >
-    <!-- Icon-only by default: `aria-label` above carries the accessible name,
-         so no visible text is required. `action.labelSnippet`, when present,
-         is the CIN-358-ratified escape hatch for rich VISIBLE content — it
-         still renders next to the icon, per that contract. -->
+    <!-- The visible text is the label, always: an icon alone never says what a button does.
+         `action.labelSnippet`, when present, replaces the plain text with rich visible content. -->
     <span class="cinder-share-card__action-icon" aria-hidden="true">
       {#if shareCopied}
         <Check class="cinder-share-card__icon" />
@@ -351,12 +299,14 @@
         <Share2 class="cinder-share-card__icon" />
       {/if}
     </span>
-    {#if action.labelSnippet}
-      {#if shareCopied}
-        {copiedLabel}
-      {:else}
-        {@render action.labelSnippet()}
-      {/if}
+    {#if shareCopied}
+      {copiedLabel}
+    {:else if failedKey === 'share-fallback'}
+      Copy failed
+    {:else if action.labelSnippet}
+      {@render action.labelSnippet()}
+    {:else}
+      {action.label}
     {/if}
   </button>
 {/snippet}
@@ -374,7 +324,6 @@
     data-cinder-action={action.key}
     data-cinder-copied={copiedKey === action.key ? '' : undefined}
     data-cinder-failed={failedKey === action.key ? '' : undefined}
-    data-cinder-has-label={action.labelSnippet ? '' : undefined}
     onclick={() => {
       action.onclick?.();
       if (action.copyValue !== undefined) {
@@ -382,12 +331,9 @@
       }
     }}
     aria-label={action.label}
-    title={action.labelSnippet ? undefined : action.label}
   >
-    <!-- Icon-only by default: `aria-label` above carries the accessible name,
-         so no visible text is required. `action.labelSnippet`, when present,
-         is the CIN-358-ratified escape hatch for rich VISIBLE content — it
-         still renders next to the icon, per that contract. -->
+    <!-- The visible text is the label, always: an icon alone never says what a button does.
+         `action.labelSnippet`, when present, replaces the plain text with rich visible content. -->
     <span class="cinder-share-card__action-icon" aria-hidden="true">
       {#if copiedKey === action.key}
         <Check class="cinder-share-card__icon" />
@@ -399,12 +345,14 @@
         <Copy class="cinder-share-card__icon" />
       {/if}
     </span>
-    {#if action.labelSnippet}
-      {#if copiedKey === action.key}
-        {copiedLabel}
-      {:else}
-        {@render action.labelSnippet()}
-      {/if}
+    {#if copiedKey === action.key}
+      {copiedLabel}
+    {:else if failedKey === action.key}
+      Copy failed
+    {:else if action.labelSnippet}
+      {@render action.labelSnippet()}
+    {:else}
+      {action.label}
     {/if}
   </button>
 {/snippet}

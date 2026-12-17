@@ -7,6 +7,7 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { cleanup, fireEvent, render, screen, waitFor } = await import('@testing-library/svelte');
+const { flushSync } = await import('svelte');
 const { default: SpeedDialFixture } = await import('./speed-dial.fixture.svelte');
 const { waitForSpeedDialExit } = await import('./speed-dial-exit.ts');
 const { createQueuedFocusRestoration, getFocusTargetBeforeSpeedDial } =
@@ -485,6 +486,26 @@ describe('SpeedDial', () => {
     expect(speedDialStyles).toMatch(
       /\.cinder-speed-dial__actions:not\(\[data-cinder-open\]\)\s+\.cinder-speed-dial-action\s*\{[^}]*pointer-events:\s*none;/s,
     );
+  });
+
+  test('a trigger whose glyph swaps on open stays open: the click is judged by its path, not its detached target', async () => {
+    // A real click drains microtasks between listeners, so the glyph swap renders before the
+    // dial's document listener runs and `event.target` is already detached. Reproduce that here
+    // with a document listener registered first that flushes the pending render.
+    const flushBeforeDialListener = () => flushSync();
+    document.addEventListener('click', flushBeforeDialListener);
+    try {
+      render(SpeedDialFixture);
+      const glyph = screen.getByText('+');
+      await fireEvent.click(glyph);
+      await flushQueuedFocus();
+      expect(screen.getByTestId('open-state').textContent).toBe('open');
+      expect(
+        screen.getByRole('toolbar', { name: 'Actions' }).hasAttribute('data-cinder-open'),
+      ).toBe(true);
+    } finally {
+      document.removeEventListener('click', flushBeforeDialListener);
+    }
   });
 
   test('open and post-close settled states keep the surface mounted and unavailable when closed', async () => {

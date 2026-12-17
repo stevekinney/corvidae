@@ -54,6 +54,14 @@
     inline-size: 100%;
   }
 
+  /* The frame above already says the source failed, in words. The control keeps its icon and its
+     accessible name but drops the second, shorter "Unavailable" so the state is stated once. */
+  .cinder-video-player[data-cinder-unavailable]
+    .cinder-media-controls__button[data-cinder-state='unavailable']
+    .cinder-media-controls__label {
+    display: none;
+  }
+
   /* Markers lie over the seek slider, inset by half its thumb so a marker and the thumb at the
      same time line up. The layer lets the slider take a press between markers. */
   .cinder-video-player__markers {
@@ -128,7 +136,9 @@
     inset-block-start: 50%;
     translate: -50% -50%;
     inline-size: var(--cinder-space-1);
-    block-size: var(--cinder-space-7);
+    /* A step taller than the 20px badge so it still reads over a marker, but no taller: a rod
+       three times the track's height is a different widget. */
+    block-size: var(--cinder-space-6);
     border-radius: var(--cinder-radius-full, 9999px);
     background-color: var(--cinder-text-default);
     box-shadow: 0 0 0 2px var(--cinder-surface);
