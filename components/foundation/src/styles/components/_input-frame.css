@@ -68,6 +68,15 @@
     border-style: dashed;
   }
 
+  /* A frame whose own `border: ... solid` shorthand sits at the same specificity and later in the
+     layer (the input group, which every addon field, NumberInput and ColorField draw, and the JSON
+     editor) kept a solid edge under the rule above. Doubling the class beats that shorthand
+     whatever the source order (Loupe audit round four, 2026-12-17). */
+  .cinder-input-group.cinder-input-group--disabled,
+  .cinder-json-editor__input.cinder-json-editor__input--disabled {
+    border-style: dashed;
+  }
+
   /* On its own so a browser without `:has()` keeps the rule above. */
   .cinder-date-picker__control:has(.cinder-date-picker__input:disabled) {
     border-style: dashed;

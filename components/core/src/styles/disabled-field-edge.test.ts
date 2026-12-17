@@ -72,6 +72,14 @@ describe('a disabled text-entry field draws a dashed edge', () => {
     expect(dashed.has('.cinder-select:disabled')).toBe(true);
   });
 
+  // Loupe audit round four, 2026-12-17: the disabled NumberInput, ColorField and JSON editor kept a
+  // solid edge because their frame's `border: ... solid` shorthand has the same specificity as the
+  // single-class disabled selector and comes later in the layer. The doubled class beats it.
+  test('the input group and the JSON editor frame win over their own border shorthand', () => {
+    expect(dashed.has('.cinder-input-group.cinder-input-group--disabled')).toBe(true);
+    expect(dashed.has('.cinder-json-editor__input.cinder-json-editor__input--disabled')).toBe(true);
+  });
+
   for (const path of FIELD_STYLESHEETS) {
     test(`${path.split('/').at(-1)}: every disabled field box is in the dashed rule`, async () => {
       const source = await Bun.file(new URL(path, import.meta.url)).text();

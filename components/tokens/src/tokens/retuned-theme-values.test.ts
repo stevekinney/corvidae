@@ -302,7 +302,10 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
     // Loupe audit round three follow-up, 2026-12-16: 19% toward black (1.06:1 against the page) was
     // still read as no fill, so the dark fill is the page mixed 38% toward black (oklch(11.5% .015
     // 265)), 1.09:1 against the page and 1.22:1 against the raised field.
-    expectColor('dark', ['--cinder-control-background-disabled', [0.1147, 0.01488, 265]]);
+    // Loupe audit round four, 2026-12-17: two reviewers read every dark disabled field, checkbox
+    // and switch track as a black hole darker than the page (the fill was 11.5%). The dark fill is
+    // the inset (21%) again, above the page; the dashed edge and the dimmed text carry the cue.
+    expectColor('dark', ['--cinder-control-background-disabled', [0.21, 0.026, 265]]);
     expectColor('dark', ['--cinder-surface-raised', [0.235, 0.028, 265]]);
   });
 

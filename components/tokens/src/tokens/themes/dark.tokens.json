@@ -290,15 +290,7 @@
     },
     "background": {
       "disabled": {
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [0.1147, 0.01488, 265]
-        },
-        "$extensions": {
-          "com.lostgradient.cinder": {
-            "cssRecipe": "color-mix(in oklch, var(--cinder-surface), oklch(0% 0 none) 38%)"
-          }
-        }
+        "$value": "{surface.inset}"
       }
     }
   },
