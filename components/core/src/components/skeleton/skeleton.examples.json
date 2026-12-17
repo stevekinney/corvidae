@@ -25,7 +25,7 @@
       "id": "loading-rules",
       "title": "Loading rules",
       "description": "Nothing for 300 ms, the skeleton until 10 seconds, then Still loading with Cancel.",
-      "code": "<script lang=\"ts\">\n  import { Button, Skeleton } from '@lostgradient/cinder';\n\n  let loading = $state(false);\n</script>\n\n<div style=\"display: grid; gap: 1rem; max-inline-size: 24rem;\">\n  <Button label=\"Start loading\" onclick={() => (loading = true)} disabled={loading} />\n  {#if loading}\n    <Skeleton lines={5} delay={300} stillLoadingAfter={10000} onCancel={() => (loading = false)} />\n  {/if}\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, Skeleton } from '@lostgradient/cinder';\n\n  let loading = $state(false);\n</script>\n\n<div style=\"display: grid; gap: 1rem; justify-items: start; max-inline-size: 24rem;\">\n  <Button label=\"Start loading\" onclick={() => (loading = true)} disabled={loading} />\n  {#if loading}\n    <Skeleton lines={5} delay={300} stillLoadingAfter={10000} onCancel={() => (loading = false)} />\n  {/if}\n</div>\n"
     },
     {
       "id": "grouped-loading",

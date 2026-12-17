@@ -260,20 +260,14 @@ describe('Skeleton lines and variant', () => {
 });
 
 describe('Skeleton table selection placeholders', () => {
-  test('dims the selection checkboxes of a loading table like disabled ones', async () => {
+  test('draws every selection checkbox of a loading table as a skeleton block, in both themes', async () => {
     const css = await Bun.file(new URL('./skeleton.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\[data-cinder-variant='table'\]\s*\.cinder-table__selection-checkbox\s*\{\s*filter: grayscale\(0\.6\)/,
+      /\[data-cinder-variant='table'\]\s*\.cinder-table__selection-checkbox\s*\{\s*appearance: none;\s*border: 0;[^}]*background: var\(--cinder-skeleton-background\);/,
     );
-  });
-
-  test('dims the live select-all box in the header, where greyscale does nothing to a dark outline', async () => {
-    const css = await Bun.file(new URL('./skeleton.css', import.meta.url)).text();
-    expect(css).toMatch(
-      /\.cinder-table__header-cell--selection\s*\.cinder-table__selection-checkbox\s*\{\s*background: var\(--cinder-control-background-disabled\);\s*border-color: var\(--cinder-control-border-disabled\);\s*border-style: dashed;/,
-    );
-    // A disabled state takes colour tokens, never an opacity fade.
-    expect(css).not.toContain('opacity: var(--cinder-opacity-disabled)');
+    // The disabled-control tokens go near-black on the dark surface.
+    expect(css).not.toContain('--cinder-control-background-disabled');
+    expect(css).not.toContain('--cinder-control-border-disabled');
   });
 
   test('the card placeholder wears the loaded Card surface', async () => {

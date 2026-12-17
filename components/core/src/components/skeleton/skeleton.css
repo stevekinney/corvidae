@@ -76,22 +76,17 @@
     inline-size: min(60%, 10rem);
   }
 
-  /* The selection checkboxes in a loading table are placeholders, not controls: they are dimmed
-   * like a disabled checkbox so a live-looking box does not invite a click, and centred on the
-   * row's line instead of sitting on its baseline a few pixels high. */
+  /* The selection checkboxes in a loading table are placeholders, not controls: each is drawn as a
+   * skeleton block in the same fill as the bars (never a checkbox restyled with disabled tokens,
+   * which read as near-black holes in dark), header and rows alike, centred on the row's line
+   * instead of sitting on its baseline a few pixels high. */
   .cinder-skeleton-group[data-cinder-variant='table'] .cinder-table__selection-checkbox {
-    filter: grayscale(0.6);
-  }
-
-  /* The select-all box in the header is the one live checkbox (the rows' are disabled), and a
-   * greyscale filter does nothing to a dark outline, so it wears a disabled checkbox's own fill and
-   * dashed edge (Checkbox's disabled tokens), never an opacity fade. */
-  .cinder-skeleton-group[data-cinder-variant='table']
-    .cinder-table__header-cell--selection
-    .cinder-table__selection-checkbox {
-    background: var(--cinder-control-background-disabled);
-    border-color: var(--cinder-control-border-disabled);
-    border-style: dashed;
+    appearance: none;
+    border: 0;
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-skeleton-background);
+    box-shadow: none;
+    filter: none;
   }
 
   .cinder-skeleton-group[data-cinder-variant='table']

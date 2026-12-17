@@ -191,14 +191,14 @@ describe('ConnectionIndicator', () => {
     }
   });
 
-  test('reconnecting is a still neutral dot, not a spinning icon, and carries no attempt count', () => {
+  test('reconnecting is a still amber dot, not a spinning icon, and carries no attempt count', () => {
     const { container } = render(ConnectionIndicator, { status: 'reconnecting' });
     expect(container.querySelector('.cinder-connection-indicator__dot')).not.toBeNull();
     expect(container.querySelector('.cinder-connection-indicator__icon')).toBeNull();
     expect(container.querySelector('.cinder-connection-indicator__attempt')).toBeNull();
     const css = readFileSync(new URL('./connection-indicator.css', import.meta.url), 'utf8');
     expect(css).toMatch(
-      /\[data-cinder-status='reconnecting'\]\s+\.cinder-connection-indicator__dot\s*\{\s*--_cinder-connection-indicator-dot-color: var\(--cinder-border-contrast\);/,
+      /\[data-cinder-status='reconnecting'\]\s+\.cinder-connection-indicator__dot\s*\{\s*--_cinder-connection-indicator-dot-color: var\(--cinder-status-warning-solid\);/,
     );
     // Only live pulses; the reconnecting dot is neither green nor animated.
     expect(css).not.toMatch(/reconnecting'\][^{]*\{[^}]*animation/);

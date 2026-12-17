@@ -59,6 +59,7 @@ The switch has no text, so its off track is the whole of its visible shape. The 
 
 <!-- generated:variables:start -->
 
+- `--cinder-toggle-thumb-color`
 - `--cinder-toggle-track-off-hover-resting`
 - `--cinder-toggle-track-off-resting`
 

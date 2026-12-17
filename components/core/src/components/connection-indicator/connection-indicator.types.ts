@@ -13,7 +13,7 @@ import type { HTMLAttributes } from 'svelte/elements';
  * - `live` — connected and actively receiving pushed updates.
  * - `reconnecting` — a previously live connection dropped and is retrying.
  * - `polling` — receiving updates via interval polling rather than push.
- * - `stale` — connected but data has not refreshed within an expected window.
+ * - `stale` — still connected, but data has not refreshed within an expected window (a warning: the link is up, the data is slow). Choose `out-of-date` instead when the link is down and retries have stopped.
  * - `out-of-date` — retries have stopped and what is shown is the last data that loaded; drawn as a hollow ring, the same pending ring a status dot uses, so it never reads as green.
  * - `closed` — the connection is intentionally or terminally closed.
  */
