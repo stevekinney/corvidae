@@ -1664,7 +1664,7 @@ describe('ApprovalCard row layout', () => {
 
   test('Deny is secondary and Approve is the only primary action', () => {
     const { getByRole, container } = render(ApprovalCard, {
-      props: refundRow({ tool: { name: 'issue-refund', label: 'Issue refund', risk: 'high' } }),
+      props: refundRow({ tool: { name: 'issue-refund', label: 'Issue refund', risk: 'medium' } }),
     });
 
     expect(
@@ -2438,10 +2438,8 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
         expect(getByRole('article').getAttribute('data-cinder-state')).toBe('pending');
 
         await fireEvent.click(getByRole('button', { name: 'Approve' }));
-        if (layout === 'row' || layout === 'detail') {
-          expect(onResolve).not.toHaveBeenCalled();
-          await fireEvent.click(getByRole('button', { name: /Press again to approve/i }));
-        }
+        expect(onResolve).not.toHaveBeenCalled();
+        await fireEvent.click(getByRole('button', { name: /Press again to approve/i }));
         expect(onResolve).toHaveBeenCalledWith({ decision: 'approve', remember: false });
       });
 

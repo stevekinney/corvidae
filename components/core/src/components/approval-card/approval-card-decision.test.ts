@@ -121,6 +121,31 @@ describe('ApprovalCard decision layout', () => {
     expect(container.querySelector('.cinder-approval-card__irreversible')).toBeNull();
   });
 
+  test('a high-risk approval that can be undone still wears the danger face, in every layout', () => {
+    const tool = { name: 'apply_patch', risk: 'high' } as const;
+    const decision = render(ApprovalCard, { props: decisionCard({ tool }) });
+    expect(
+      decision
+        .getByRole('button', { name: 'Refund $42.00' })
+        .classList.contains('button-variant-danger'),
+    ).toBe(true);
+    cleanup();
+    const card = render(ApprovalCard, {
+      props: {
+        question: 'Apply this patch?',
+        tool,
+        operation: { kind: 'other', argsPreview: {} },
+        policyVersion: 'policy-2026-06',
+        idempotencyKey: 'high-risk-card',
+        state: 'pending',
+        onResolve: () => undefined,
+      },
+    });
+    expect(
+      card.getByRole('button', { name: 'Approve' }).classList.contains('button-variant-danger'),
+    ).toBe(true);
+  });
+
   test('lists the Tool row first and states the command once, in the open (M6, COR-2728)', () => {
     const { container } = render(ApprovalCard, { props: decisionCard() });
 

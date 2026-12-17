@@ -445,7 +445,7 @@
           </Button>
           <InlineConfirm
             presentation="two-press"
-            destructive={irreversible}
+            destructive={irreversible || tool.risk === 'high'}
             bind:armed
             confirmLabel={primaryLabel}
             armedLabel={`Press again to ${primaryLabel.charAt(0).toLowerCase()}${primaryLabel.slice(1)}`}
