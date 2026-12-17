@@ -38,6 +38,7 @@ const scripts: Record<string, string[]> = {
   unowned: ['done'],
   configured: ['all finished'],
   timed: ['done'],
+  patient: ['done'],
   chance: ['done'],
 };
 const seen: Record<string, string[][]> = {};
@@ -163,6 +164,12 @@ const execution = createTemporalBureauExecution({
   authorizeGoalAttempt: (_scope, _owner, goalId) =>
     goalId === 'collide' ? { name: 'checker', version: '1' } : undefined,
 });
+
+/** Attempt histories read before the Worker restart, replayed with the rest at the end. */
+const recordedEarlier: {
+  workflowId: string;
+  history: Parameters<typeof Worker.runReplayHistory>[1];
+}[] = [];
 
 /** The Worker's check: `denied` may not run, and `unavailable` pinned the version no Worker has. */
 const between = Promise.withResolvers<void>();
@@ -362,6 +369,27 @@ try {
       assert.equal(timedOut?.kind, 'error');
       assert(timedOut?.kind === 'error');
       assert.equal(timedOut.error.kind, 'timeout');
+      // A validator timeout longer than the five minutes a session Activity may run is the one that
+      // ends the validator, as on Weft: its validation Activity may run that long and a minute more,
+      // so the verdict is recorded rather than lost to the Activity's own timeout.
+      await bureau.goals.create(
+        request('patient', 'patient', { validatorTimeoutMs: 10 * 60 * 1000 }),
+      );
+      const patient = await ended(bureau, 'patient');
+      assert.equal(patient.status, 'succeeded');
+      assert.equal(patient.attempts[0]?.validation?.outcome.kind, 'pass');
+      const [patientWorkflow, patientRun] = patient.attempts[0]?.runId.split('@') ?? [];
+      assert(patientWorkflow !== undefined);
+      const patientHistory = await environment.client.workflow
+        .getHandle(patientWorkflow, patientRun)
+        .fetchHistory();
+      const validation = patientHistory.events?.find(
+        (event) =>
+          event.activityTaskScheduledEventAttributes?.activityType?.name ===
+          'bureauValidateGoalAttempt',
+      )?.activityTaskScheduledEventAttributes;
+      assert.equal(validation?.startToCloseTimeout?.seconds?.toString(), String(11 * 60));
+      recordedEarlier.push({ workflowId: patientWorkflow, history: patientHistory });
       // A goal that requires deterministic validation of a validator that is not ends before any
       // attempt, as on Weft.
       const chance = await bureau.goals.create(
@@ -542,7 +570,7 @@ try {
   });
   // AC8: the controllers and the attempts replay on the current Workflow code.
   assert(histories.length >= 9);
-  for (const { history, workflowId } of histories) {
+  for (const { history, workflowId } of [...recordedEarlier, ...histories]) {
     await Worker.runReplayHistory({ workflowsPath }, history, workflowId);
   }
   process.stdout.write('Bureau Temporal goals verified.\n');

@@ -54,6 +54,7 @@ import {
   replayReview,
   sessionStateQuery,
   RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
+  validationActivityTimeoutMilliseconds,
 } from './contract';
 import type { PersistedSessionTaint, SessionInputReceipt } from '@lostgradient/operative';
 
@@ -69,6 +70,7 @@ const review = defineUpdate<ReviewOutcome, [ReviewCommand]>(sessionReviewUpdate)
 const state = defineQuery<SessionState>(sessionStateQuery);
 const reviewReceipt = defineQuery<ReviewReceiptQuery, [string]>(sessionReviewReceiptQuery);
 const activityOptions = {
+  // SESSION_ACTIVITY_START_TO_CLOSE_MILLISECONDS, as every recorded history scheduled it.
   startToCloseTimeout: '5 minutes',
   heartbeatTimeout: '15 seconds',
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
@@ -101,6 +103,13 @@ const inputSupersedePatch = 'bureau-input-supersede-v1';
  * recorded before or after, never reaches this patch.
  */
 const goalAttemptPatch = 'bureau-goal-attempt-v1';
+/**
+ * COR-3186: a goal attempt whose validator timeout, with its margin, outlasts the five minutes the
+ * session Activities may run gives its validation Activity that longer start-to-close timeout, so
+ * the validator's own timeout ends it first and the attempt records the verdict Weft records. Only
+ * an attempt whose goal set such a timeout reaches this patch, which no Run recorded before it set.
+ */
+const validatorTimeoutPatch = 'bureau-goal-validator-timeout-v1';
 const supersedeInput = defineUpdate<InputUpdateOutcome, [InputCommand]>(
   sessionInputSupersedeUpdate,
 );
@@ -494,7 +503,16 @@ async function runSession(
     }
     accepting = false;
     if (start.goalAttempt !== undefined && result?.finishReason === 'stop-condition') {
-      const validation = bureauValidateGoalAttempt({
+      const longer = validationActivityTimeoutMilliseconds(start.goalAttempt.timeoutMs);
+      const validate =
+        longer !== undefined && patched(validatorTimeoutPatch)
+          ? proxyActivities<SessionActivities>({
+              ...activityOptions,
+              startToCloseTimeout: longer,
+              retry: { maximumAttempts: 1 },
+            }).bureauValidateGoalAttempt
+          : bureauValidateGoalAttempt;
+      const validation = validate({
         scope: identity.scope,
         principal: identity.principal,
         attempt: start.goalAttempt,
