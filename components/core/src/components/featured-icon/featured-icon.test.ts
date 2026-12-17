@@ -109,3 +109,17 @@ describe('FeaturedIcon', () => {
     expect(element.hasAttribute('role')).toBe(false);
   });
 });
+
+describe('solid ink', () => {
+  test('every solid tone draws the same ink, accent-contrast, never a per-status contrast token', async () => {
+    const css = await Bun.file(new URL('./featured-icon.css', import.meta.url)).text();
+    expect(css).not.toMatch(/--_cinder-tone-contrast: var\(--cinder-status-/);
+    for (const tone of ['accent', 'success', 'warning', 'danger']) {
+      expect(css).toMatch(
+        new RegExp(
+          `data-cinder-tone='${tone}'\\] \\{[^}]*--_cinder-tone-contrast: var\\(--cinder-accent-contrast\\)`,
+        ),
+      );
+    }
+  });
+});

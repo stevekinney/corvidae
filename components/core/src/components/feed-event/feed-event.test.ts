@@ -263,3 +263,11 @@ describe('FeedEvent connector and shapes', () => {
     expect(css).toMatch(/data-cinder-tone='error'\] \.cinder-feed-event-dot \{[^}]*clip-path/);
   });
 });
+
+describe('FeedEvent marker ink', () => {
+  test('every tone draws accent-contrast on its marker, never a per-status contrast token', async () => {
+    const css = await Bun.file(new URL('./feed-event.css', import.meta.url)).text();
+    expect(css).not.toMatch(/color: var\(--cinder-status-[a-z]+-contrast\)/);
+    expect(css.match(/color: var\(--cinder-accent-contrast\)/g)?.length).toBe(4);
+  });
+});

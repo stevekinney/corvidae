@@ -55,7 +55,11 @@
     --_cinder-featured-icon-radius: var(--cinder-radius-full);
   }
 
-  /* Tone: the solid fill, the glyph that contrasts with it, the text and the border colours. */
+  /* Tone: the solid fill, the glyph that contrasts with it, the text and the border colours.
+     One ink rule for every solid tone: the glyph is `accent-contrast` (white in light, dark ink in
+     dark), so success, warning and danger match accent and neutral. Each status fill is mixed
+     half way toward the text colour, so in light it deepens until white clears 4.5:1 and in dark it
+     lightens until the dark ink does (Loupe audit round four). */
   .cinder-featured-icon[data-cinder-tone='accent'] {
     --_cinder-tone-solid: var(--cinder-accent-solid);
     --_cinder-tone-contrast: var(--cinder-accent-contrast);
@@ -71,8 +75,12 @@
   }
 
   .cinder-featured-icon[data-cinder-tone='success'] {
-    --_cinder-tone-solid: var(--cinder-status-success-solid);
-    --_cinder-tone-contrast: var(--cinder-status-success-contrast);
+    --_cinder-tone-solid: color-mix(
+      in oklab,
+      var(--cinder-status-success-solid) 50%,
+      var(--cinder-text-default)
+    );
+    --_cinder-tone-contrast: var(--cinder-accent-contrast);
     --_cinder-tone-text: var(--cinder-status-success-text);
     --_cinder-tone-border: var(--cinder-status-success-border);
     --_cinder-tone-soft: color-mix(
@@ -83,8 +91,12 @@
   }
 
   .cinder-featured-icon[data-cinder-tone='warning'] {
-    --_cinder-tone-solid: var(--cinder-status-warning-solid);
-    --_cinder-tone-contrast: var(--cinder-status-warning-contrast);
+    --_cinder-tone-solid: color-mix(
+      in oklab,
+      var(--cinder-status-warning-solid) 50%,
+      var(--cinder-text-default)
+    );
+    --_cinder-tone-contrast: var(--cinder-accent-contrast);
     --_cinder-tone-text: var(--cinder-status-warning-text);
     --_cinder-tone-border: var(--cinder-status-warning-border);
     --_cinder-tone-soft: color-mix(
@@ -95,8 +107,12 @@
   }
 
   .cinder-featured-icon[data-cinder-tone='danger'] {
-    --_cinder-tone-solid: var(--cinder-status-danger-solid);
-    --_cinder-tone-contrast: var(--cinder-status-danger-contrast);
+    --_cinder-tone-solid: color-mix(
+      in oklab,
+      var(--cinder-status-danger-solid) 50%,
+      var(--cinder-text-default)
+    );
+    --_cinder-tone-contrast: var(--cinder-accent-contrast);
     --_cinder-tone-text: var(--cinder-status-danger-text);
     --_cinder-tone-border: var(--cinder-status-danger-border);
     --_cinder-tone-soft: color-mix(
