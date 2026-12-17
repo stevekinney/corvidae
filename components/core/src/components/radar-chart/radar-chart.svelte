@@ -24,7 +24,13 @@
   import ChartState from '../_chart-state/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import { layoutRadar, niceMaximum, polygonPoints, vertexPoint } from './radar-chart-geometry.ts';
+  import {
+    layoutRadar,
+    niceMaximum,
+    polygonPoints,
+    RADAR_RING_LABEL_MINIMUM_RADIUS,
+    vertexPoint,
+  } from './radar-chart-geometry.ts';
   import type { RadarChartProps } from './radar-chart.types.ts';
 
   const DASH_PATTERNS = ['none', '6 3', '2 3'] as const;
@@ -199,11 +205,15 @@
   // The axis names sit just outside the plot, so a readout above a point in the upper half would
   // cover the very label that names the value: it opens toward the centre there, and above the
   // point everywhere else.
-  const tooltipPlacement = $derived(
-    interaction.activeTarget && interaction.activeTarget.y < model.layout.centerY
-      ? ('bottom' as const)
-      : ('top' as const),
-  );
+  const tooltipPlacement = $derived.by(() => {
+    const active = interaction.activeTarget;
+    if (!active) return 'top' as const;
+    const dx = active.x - model.layout.centerX;
+    const dy = active.y - model.layout.centerY;
+    // Always open toward the centre, along the axis the point sits furthest out on.
+    if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? ('right' as const) : ('left' as const);
+    return dy < 0 ? ('bottom' as const) : ('top' as const);
+  });
   const keyboardEnabled = $derived(tooltip !== false && model.targets.length > 0);
   const legendShown = $derived(legendVisible(legendPosition, series.length) && series.length > 1);
   const showPlot = $derived(!loading && !model.empty);
@@ -344,13 +354,15 @@
         <!-- Scale numbers are drawn after the series, with a halo, so a polygon edge or fill never
              runs through them. -->
         <g aria-hidden="true">
-          {#each model.rings as ring (ring.fraction)}
-            <text
-              class="cinder-radar-chart__ring-label"
-              x={ring.labelPoint.x + 6}
-              y={ring.labelPoint.y}
-              dominant-baseline="middle">{ring.label}</text
-            >
+          {#each model.rings as ring, ringIndex (ring.fraction)}
+            <!-- A small plot keeps only the outer value: four numbers crowd a plot this size and a
+                 series edge is certain to cross one of them. -->
+            {#if model.layout.radius >= RADAR_RING_LABEL_MINIMUM_RADIUS || ringIndex === model.rings.length - 1}<text
+                class="cinder-radar-chart__ring-label"
+                x={ring.labelPoint.x + 6}
+                y={ring.labelPoint.y}
+                dominant-baseline="middle">{ring.label}</text
+              >{/if}
           {/each}
         </g>
         {#if tooltip}

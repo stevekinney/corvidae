@@ -465,6 +465,7 @@ describe('AreaChart tooltip placement', () => {
     const { getByRole } = render(AreaChart, { label: 'Usage trend', tooltip: true, series });
     await fireEvent.focus(getByRole('img', { name: 'Usage, Jan, 30' }));
     const panel = document.body.querySelector('[data-cinder-placement]');
-    expect(panel?.getAttribute('data-cinder-placement')).toBe('top-start');
+    // Beside the point on the plot side, lined up below a rising series: never over the axis.
+    expect(panel?.getAttribute('data-cinder-placement')).toBe('right-start');
   });
 });

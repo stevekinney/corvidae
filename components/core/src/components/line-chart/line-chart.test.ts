@@ -239,6 +239,24 @@ describe('LineChart', () => {
     expect(queryByText('Jan: 120')).toBeNull();
   });
 
+  test('the first point of a rising line opens its readout beside the point, below the line, never over the axis', async () => {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mar2', 'May'];
+    const { getByRole } = render(LineChart, {
+      label: 'Monthly revenue',
+      tooltip: true,
+      series: [
+        {
+          id: 'revenue',
+          label: 'Revenue',
+          data: months.map((x, index) => ({ x, y: 120 + index * 20 })),
+        },
+      ],
+    });
+    await fireEvent.focus(getByRole('img', { name: 'Revenue, Jan, 120' }));
+    const panel = document.querySelector('[data-cinder-placement]');
+    expect(panel?.getAttribute('data-cinder-placement')).toBe('right-start');
+  });
+
   test('keyboard focus shows an enabled tooltip and escape clears it', async () => {
     const { getByRole, queryByText } = render(LineChart, {
       label: 'Monthly revenue',

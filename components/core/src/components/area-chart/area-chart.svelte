@@ -452,6 +452,7 @@
         id={`${rootId}-tooltip`}
         target={interaction.activeTarget}
         geometry={model.geometry}
+        targets={model.targets}
         content={tooltip}
       />
     {/if}
