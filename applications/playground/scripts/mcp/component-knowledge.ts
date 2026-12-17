@@ -28,6 +28,9 @@ const ruleClaimSchema = z.object({
   test: z.string().optional(),
 });
 
+/** A CSS variable a page is meant to set on a component, with what it does. */
+const settableVariableSchema = z.object({ name: z.string(), description: z.string() });
+
 const packageRuleClaimSchema = ruleClaimSchema.extend({ subject: z.string() });
 
 const manifestComponentSchema = z.object({
@@ -46,6 +49,7 @@ const manifestComponentSchema = z.object({
   hasConstraints: z.boolean(),
   a11y: accessibilitySchema.optional(),
   rules: z.array(ruleClaimSchema).optional(),
+  settableVariables: z.array(settableVariableSchema).optional(),
 });
 
 const manifestSchema = z.object({
@@ -63,6 +67,7 @@ export type KnowledgeSource = {
 type AvoidWhen = z.infer<typeof avoidWhenSchema>;
 type Accessibility = z.infer<typeof accessibilitySchema>;
 export type RuleClaim = z.infer<typeof ruleClaimSchema>;
+type SettableVariable = z.infer<typeof settableVariableSchema>;
 
 /** A claim on a rule and whose it is: a component's, or a package's own (a formatter, a token). */
 export type RuleClaimOwner =
@@ -98,6 +103,8 @@ export type KnowledgeComponent = {
   accessibility?: Accessibility | undefined;
   /** The Loupe rules the component claims to satisfy. */
   rules?: RuleClaim[] | undefined;
+  /** The CSS variables a page is meant to set on the component. */
+  settableVariables?: SettableVariable[] | undefined;
 };
 
 export type SearchHit = KnowledgeComponent & {
