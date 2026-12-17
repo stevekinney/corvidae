@@ -63,9 +63,13 @@ function assertResponsivePositions(boxes: FooterBoxes, width: number): void {
   if (width === 20) expect(boxes.company.y).toBeGreaterThan(boxes.product.y + boxes.product.height);
   else {
     expect(boxes.company.y).toBeCloseTo(boxes.product.y, 0);
-    expect(boxes.product.width).toBeLessThanOrEqual(192);
-    expect(boxes.company.width).toBeLessThanOrEqual(192);
-    expect(boxes.company.x - boxes.product.x).toBeLessThanOrEqual(208);
+    // The columns share the groups region instead of sitting at a fixed pitch in its first half,
+    // so each stays inside it, side by side, product first.
+    expect(boxes.company.x).toBeGreaterThan(boxes.product.x);
+    expect(boxes.product.x).toBeGreaterThanOrEqual(boxes.groups.x - 1);
+    expect(boxes.company.x + boxes.company.width).toBeLessThanOrEqual(
+      boxes.groups.x + boxes.groups.width + 1,
+    );
   }
 }
 async function exerciseBreakpoint(page: Page, width: number): Promise<void> {
@@ -92,7 +96,9 @@ async function exerciseBreakpoint(page: Page, width: number): Promise<void> {
 
 test.describe('Footer responsive layout', () => {
   for (const width of containerWidths)
-    test(`${width}rem container keeps sparse link groups compact`, async ({ page }) => {
+    test(`${width}rem container spreads sparse link groups across the groups region`, async ({
+      page,
+    }) => {
       await page.goto(FOOTER_ROUTE, { waitUntil: 'load' });
       await setFooterWidth(page, width);
       const boxes = await readFooterBoxes(page);
