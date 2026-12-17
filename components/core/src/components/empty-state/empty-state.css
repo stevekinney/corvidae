@@ -173,8 +173,21 @@
     max-inline-size: 52ch;
     min-inline-size: 0;
     margin-block-start: var(--cinder-space-5);
+    /* The same type as the sentence above, so a paragraph or list the page slots in never reads
+     * larger and darker than the words it supports. */
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    color: var(--cinder-text-muted);
     overflow-wrap: anywhere;
     text-wrap: balance;
+  }
+
+  .cinder-empty-state-details > :is(p, ol, ul) {
+    margin-block: 0;
+  }
+
+  .cinder-empty-state-details > :is(p, ol, ul) + :is(p, ol, ul) {
+    margin-block-start: var(--cinder-space-2);
   }
 
   /* A list in the details is a block of its own: centred as a whole under the words and read from

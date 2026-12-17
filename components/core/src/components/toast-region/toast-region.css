@@ -172,13 +172,31 @@
     }
   }
 
-  /* The variants differ in tone only where it carries meaning: a danger toast is a dark red chip.
-   * Info, success and warning share the inverse chip, so a page words them rather than tints them. */
+  /* A danger toast is a dark red chip; success and warning are tinted more lightly below. Info
+   * keeps the plain inverse chip. */
   .cinder-toast[data-cinder-variant='danger'] {
     --_cinder-toast-surface: color-mix(
       in oklab,
       var(--cinder-surface-inverse) 65%,
       var(--cinder-status-danger-solid)
+    );
+  }
+
+  /* Success and warning take a lighter tint of their own hue, so the tones are told apart by the
+   * chip and not by a small glyph alone. */
+  .cinder-toast[data-cinder-variant='success'] {
+    --_cinder-toast-surface: color-mix(
+      in oklab,
+      var(--cinder-surface-inverse) 80%,
+      var(--cinder-status-success-solid)
+    );
+  }
+
+  .cinder-toast[data-cinder-variant='warning'] {
+    --_cinder-toast-surface: color-mix(
+      in oklab,
+      var(--cinder-surface-inverse) 80%,
+      var(--cinder-status-warning-solid)
     );
   }
 
@@ -220,15 +238,14 @@
     min-block-size: var(--cinder-control-height-md);
     font: inherit;
     font-weight: var(--cinder-font-semibold);
-    color: color-mix(in oklab, var(--cinder-accent-solid) 35%, var(--cinder-text-inverse));
+    /* One action style on every tone: the chip's own text colour, underlined, so a View on a success
+     * toast and a Try again on a danger toast read as the same control. */
+    color: var(--cinder-text-inverse);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
     cursor: pointer;
     border-radius: var(--cinder-radius-sm);
     flex-shrink: 0;
-  }
-
-  .cinder-toast[data-cinder-variant='danger'] .cinder-toast__action {
-    color: var(--cinder-text-inverse);
-    text-decoration: underline;
   }
 
   /* On touch and on a phone the action keeps its painted height; its 44px target is a hit area

@@ -359,9 +359,19 @@
     filter: none;
   }
 
-  /* On is the same fill stepped toward the disabled ink, so the two positions still differ by
-     colour as well as by where the thumb sits. */
-  .cinder-toggle[data-cinder-checked]:disabled:not([data-cinder-pending]),
+  /* The thumb is dimmed with the track: a pure white thumb on a dim track read brighter than the
+     disabled controls beside it. */
+  .cinder-toggle:disabled:not([data-cinder-pending]),
+  .cinder-toggle[aria-disabled='true']:not([data-cinder-pending]) {
+    --cinder-toggle-thumb-color: color-mix(
+      in oklab,
+      var(--cinder-surface) 60%,
+      var(--cinder-control-background-disabled)
+    );
+  }
+
+  >>>>>>>origin/steve/fix-r4-feedback
+    .cinder-toggle[data-cinder-checked]:disabled:not([data-cinder-pending]),
   .cinder-toggle[data-cinder-checked][aria-disabled='true']:not([data-cinder-pending]) {
     background-color: color-mix(
       in oklch,

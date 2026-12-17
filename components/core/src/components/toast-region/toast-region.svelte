@@ -249,7 +249,7 @@
 
     setCurrentStack(variant, [...getCurrentStack(variant), item]);
 
-    dismissOverflow(variant);
+    dismissOverflow(id);
 
     if (duration > 0) {
       armTimer(id, duration);
@@ -258,12 +258,18 @@
     return item;
   }
 
-  function dismissOverflow(variant: ToastVariant): void {
-    const stack = getCurrentStack(variant);
-    const activeToasts = stack.filter((toast) => !toast.leaving);
-    if (activeToasts.length <= maxStack) return;
+  // The cap holds across both live-region channels, because the two channels draw one column: a
+  // cap per channel let a danger toast sit beside a full stack of three. The oldest polite toast
+  // goes first, so a failure is never what a burst of notices pushes out; the toast that just
+  // arrived is never the one dropped.
+  function dismissOverflow(arrivedId: string): void {
+    const live = (stack: InternalToastItem[]) =>
+      stack.filter((toast) => !toast.leaving && toast.id !== arrivedId);
+    const polite = live(politeStack);
+    const assertive = live(assertiveStack);
+    if (polite.length + assertive.length + 1 <= maxStack) return;
 
-    const oldest = activeToasts[0];
+    const oldest = polite[0] ?? assertive[0];
     if (oldest) beginDismiss(oldest.id, 'overflow');
   }
 

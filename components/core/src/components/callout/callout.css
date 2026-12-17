@@ -219,6 +219,8 @@
     min-width: 0;
     /* A line of words stays readable: the message never runs wider than 68 characters. */
     max-inline-size: 68ch;
+    /* One unbroken token (a path, an identifier) wraps inside the box instead of overflowing it. */
+    overflow-wrap: anywhere;
     /* The last line is never a lone word, and lines use the room they have. `balance` halved a
      * message that only just overflowed the measure into two lines about 275px wide in a 1280px
      * container, so Callout wraps as Banner does: `pretty`. */
@@ -379,7 +381,9 @@
   }
 
   .cinder-callout__body > .cinder-callout__action {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     grid-column: auto;
     grid-row: auto;
     margin-inline-start: auto;

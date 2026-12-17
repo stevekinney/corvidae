@@ -176,6 +176,15 @@ describe('EmptyState details lists', () => {
   });
 });
 
+describe('EmptyState details type', () => {
+  test('slotted children take the description type, not the page body size', () => {
+    const rule = declarationsFor(emptyStateCss, '.cinder-empty-state-details');
+    expect(rule.get('font-size')).toBe('var(--cinder-text-sm)');
+    expect(rule.get('color')).toBe('var(--cinder-text-muted)');
+    expect(rule.get('line-height')).toBe('var(--cinder-leading-normal)');
+  });
+});
+
 describe('EmptyState native attribute passthrough', () => {
   test('forwards id to the root div', () => {
     const { container } = render(EmptyState, {

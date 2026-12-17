@@ -11,7 +11,7 @@
   const uid = $props.id();
 </script>
 
-<div style="display: flex; flex-direction: column; gap: 1rem;">
+<div style="display: flex; flex-direction: column; gap: 1rem; max-inline-size: 32rem;">
   <div style="display: grid; gap: 0.25rem;">
     <div style="display: flex; justify-content: space-between; gap: 1rem;">
       <Text variant="caption" id="{uid}-progress-basic-photos">Photos</Text>

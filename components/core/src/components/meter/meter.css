@@ -19,6 +19,12 @@
     width: 100%;
   }
 
+  /* A meter with a legend reads as one block no wider than a readable table: the bar and the
+     legend share that width, so the legend's values end where the bar ends. */
+  .cinder-meter:has(> .cinder-meter__legend) {
+    max-inline-size: 28rem;
+  }
+
   .cinder-meter__label {
     align-self: flex-start;
   }
@@ -146,11 +152,11 @@
   }
 
   .cinder-meter__legend {
-    /* A label and its value stay within reach of each other: the legend never runs wider than a
-       readable table, so a value is never 1200px from its label. */
-    align-self: flex-start;
+    /* The legend is as wide as the bar above it, so a value ends where the bar ends. A meter that
+       has a legend is capped as a whole (see the rule above), so a value is never 1200px from its
+       label. */
+    align-self: stretch;
     inline-size: 100%;
-    max-inline-size: 28rem;
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-0-5);

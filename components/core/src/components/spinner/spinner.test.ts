@@ -155,3 +155,10 @@ describe('Spinner', () => {
     expect((circumference - from) / circumference).toBeGreaterThanOrEqual(0.25);
   });
 });
+
+describe('Spinner size floor', () => {
+  test('the ring never draws smaller than 1rem, whatever the size token says', async () => {
+    const css = await Bun.file(spinnerCssPath).text();
+    expect(css).toMatch(/\.cinder-spinner \{[^}]*min-inline-size: 1rem;[^}]*min-block-size: 1rem;/);
+  });
+});

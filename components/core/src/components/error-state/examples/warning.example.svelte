@@ -14,5 +14,6 @@
   title="Someone else changed this workflow"
   description="Your edit was not saved because the workflow changed while you were editing."
   remediation="Read the workflow again, then make your change on the new revision."
+  retryLabel="Reload workflow"
   onRetry={() => {}}
 />

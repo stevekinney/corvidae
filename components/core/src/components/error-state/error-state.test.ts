@@ -980,3 +980,20 @@ describe('ErrorState retry glyph', () => {
     expect(glyph?.getAttribute('aria-hidden')).toBe('true');
   });
 });
+
+describe('ErrorState round-4 polish', () => {
+  test('the warning disc halo takes the amber of the disc, not the brown glyph', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    const rule = declarationsFor(
+      css,
+      ".cinder-error-state[data-cinder-tone='warning'] .cinder-error-state-icon",
+    );
+    expect(rule.get('outline-color')).toContain('--cinder-status-warning-background');
+  });
+
+  test('the details box leaves room for the disclosure focus ring', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    const rule = declarationsFor(css, '.cinder-error-state-details');
+    expect(rule.get('padding-inline')).toBe('var(--cinder-space-1)');
+  });
+});

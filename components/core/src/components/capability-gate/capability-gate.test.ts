@@ -355,3 +355,10 @@ describe('CapabilityGate', () => {
     expect(document.activeElement).not.toBe(dismiss);
   });
 });
+
+describe('CapabilityGate loading ring stylesheet', () => {
+  test("capability-gate.css imports the spinner's stylesheet itself, so the ring draws wherever only the CSS is loaded", async () => {
+    const css = await Bun.file(new URL('./capability-gate.css', import.meta.url)).text();
+    expect(css).toContain("@import '../spinner/spinner.css';");
+  });
+});

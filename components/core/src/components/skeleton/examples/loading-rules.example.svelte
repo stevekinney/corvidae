@@ -10,7 +10,7 @@
   let loading = $state(false);
 </script>
 
-<div style="display: grid; gap: 1rem; max-inline-size: 24rem;">
+<div style="display: grid; gap: 1rem; justify-items: start; max-inline-size: 24rem;">
   <Button label="Start loading" onclick={() => (loading = true)} disabled={loading} />
   {#if loading}
     <Skeleton lines={5} delay={300} stillLoadingAfter={10000} onCancel={() => (loading = false)} />

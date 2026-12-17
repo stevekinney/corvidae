@@ -681,8 +681,11 @@ describe('Meter segments', () => {
   test('keeps the legend within reach of its values and separates neighbouring shares', async () => {
     const css = await Bun.file(new URL('./meter.css', import.meta.url)).text();
     const legend = declarationsFor(css, '.cinder-meter__legend');
-    expect(legend.get('max-inline-size')).toBe('28rem');
-    expect(legend.get('align-self')).toBe('flex-start');
+    expect(
+      declarationsFor(css, '.cinder-meter:has(> .cinder-meter__legend)').get('max-inline-size'),
+    ).toBe('28rem');
+    expect(legend.get('max-inline-size')).toBeUndefined();
+    expect(legend.get('align-self')).toBe('stretch');
     expect(
       declarationsFor(css, '.cinder-meter__share + .cinder-meter__share').get(
         'border-inline-start',

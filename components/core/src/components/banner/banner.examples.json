@@ -25,7 +25,7 @@
       "id": "restart-needed",
       "title": "Title and actions",
       "description": "A warning banner with a bold title, a line of detail and two secondary actions.",
-      "code": "<script lang=\"ts\">\n  import { Banner, Button } from '@lostgradient/cinder';\n</script>\n\n<Banner variant=\"warning\" dismissible={false} title=\"1 change waits for a restart\">\n  Workflow claim renew interval. Running work picks up where it stopped; reviews stay waiting.\n  {#snippet actions()}\n    <Button variant=\"secondary\" size=\"sm\" label=\"Revert 1 change\" />\n    <Button variant=\"secondary\" size=\"sm\" label=\"Restart now\" />\n  {/snippet}\n</Banner>\n"
+      "code": "<script lang=\"ts\">\n  import { Banner, Button } from '@lostgradient/cinder';\n</script>\n\n<Banner variant=\"warning\" dismissible={false} title=\"1 change waits for a restart\">\n  Workflow claim renew interval. Running work picks up where it stopped; reviews stay waiting.\n  {#snippet actions()}\n    <Button variant=\"secondary\" size=\"sm\" label=\"Revert 1 change\" />\n    <Button variant=\"primary\" size=\"sm\" label=\"Restart now\" />\n  {/snippet}\n</Banner>\n"
     },
     {
       "id": "presets",

@@ -19,7 +19,7 @@
       "id": "with-icon",
       "title": "Alert with icon",
       "description": "Custom icon slot alongside the alert message.",
-      "code": "<script lang=\"ts\">\n  import { Alert } from '@lostgradient/cinder';\n</script>\n\n<Alert variant=\"success\">\n  {#snippet icon()}\n    <svg\n      xmlns=\"http://www.w3.org/2000/svg\"\n      width=\"16\"\n      height=\"16\"\n      viewBox=\"0 0 24 24\"\n      fill=\"none\"\n      stroke=\"currentColor\"\n      stroke-width=\"2\"\n      aria-hidden=\"true\"\n    >\n      <polyline points=\"20 6 9 17 4 12\"></polyline>\n    </svg>\n  {/snippet}\n  Deployment complete — all systems nominal.\n</Alert>\n"
+      "code": "<script lang=\"ts\">\n  import { Alert } from '@lostgradient/cinder';\n  import { Rocket } from '@lucide/svelte';\n</script>\n\n<Alert variant=\"success\">\n  {#snippet icon()}\n    <Rocket size={16} aria-hidden=\"true\" />\n  {/snippet}\n  Deployment complete — all systems nominal.\n</Alert>\n"
     }
   ]
 }

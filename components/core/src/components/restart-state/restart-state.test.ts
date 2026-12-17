@@ -225,6 +225,23 @@ describe('RestartState failed', () => {
     expect(onKeepWaiting).toHaveBeenCalledTimes(1);
   });
 
+  test('offers Try again as the primary action beside a secondary Keep waiting', async () => {
+    const onRetry = mock(() => {});
+    const { container } = render(RestartState, {
+      props: { ...failed, onRetry, onKeepWaiting: () => {} },
+    });
+    const buttons = Array.from(card(container).querySelectorAll('button'));
+    const retry = requiredInstance(
+      buttons.find((button) => text(button) === 'Try again') ?? null,
+      HTMLButtonElement,
+    );
+    const keep = buttons.find((button) => text(button) === 'Keep waiting');
+    expect(retry.className).toContain('button-variant-primary');
+    expect(keep?.className).toContain('button-variant-secondary');
+    await fireEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   test('error details sit behind a disclosure', () => {
     const { container } = render(RestartState, {
       props: {
