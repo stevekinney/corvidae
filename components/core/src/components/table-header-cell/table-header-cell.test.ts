@@ -146,7 +146,7 @@ describe('TableHeaderCell', () => {
     const original = HTMLElement.prototype.scrollIntoView;
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options?: unknown) {
       calls.push([this.tagName, options]);
-    } as typeof HTMLElement.prototype.scrollIntoView;
+    };
     try {
       const { container } = render(Fixture, { sortable: true });
       await fireEvent.click(container.querySelector('button.cinder-table__sort-button')!);

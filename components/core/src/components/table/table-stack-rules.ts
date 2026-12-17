@@ -149,6 +149,22 @@ const STACKED_RULES: readonly StackRule[] = [
     declarations:
       'content: attr(data-cinder-stack-label); order: 1; font-size: var(--cinder-text-sm); color: var(--cinder-text-default);',
   },
+  // A control that fills its cell (a select, an input) names its column before it: the column's
+  // header is hidden when the rows stack, and a control with no visible label of its own would be
+  // a bare box beside nothing.
+  {
+    selectors: [
+      "& .cinder-table__body .cinder-table__cell[data-cinder-controls]:not([data-cinder-controls='fit'])[data-cinder-stack-label]::before",
+    ],
+    declarations:
+      'content: attr(data-cinder-stack-label); flex: 0 0 auto; max-inline-size: 40%; margin-inline-end: var(--cinder-space-2); font-size: var(--cinder-text-sm); color: var(--cinder-text-muted);',
+  },
+  {
+    selectors: [
+      "& .cinder-table__body .cinder-table__cell[data-cinder-controls]:not([data-cinder-controls='fit'])[data-cinder-stack-label] > *",
+    ],
+    declarations: 'flex: 1 1 0; min-inline-size: 0;',
+  },
   // A truncating cell's text asks for no width in a sized table's layout (COR-2769); a stacked cell
   // is no column, so its text takes its own width again.
   {

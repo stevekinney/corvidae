@@ -187,6 +187,14 @@ describe('Table stackBelow', () => {
         " .cinder-table__body .cinder-table__cell[data-cinder-controls='fit'][data-cinder-stack-label]::before",
       ).get('content'),
     ).toBe('attr(data-cinder-stack-label)');
+    // A control that fills its cell is named by its column too, so a select is never a bare box.
+    expect(
+      stackDeclarations(
+        css,
+        'control',
+        " .cinder-table__body .cinder-table__cell[data-cinder-controls]:not([data-cinder-controls='fit'])[data-cinder-stack-label]::before",
+      ).get('content'),
+    ).toBe('attr(data-cinder-stack-label)');
     // The scroll box rule's table half: `.cinder-table-scroll > ` before the form's table.
     const scrolled = containerRules(css).find(
       ([query, , selector]) =>

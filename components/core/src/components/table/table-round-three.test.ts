@@ -67,3 +67,11 @@ describe('the sortable header hover tint', () => {
     expect(css).not.toMatch(/\.cinder-table__sort-button:hover\s*\{/);
   });
 });
+
+describe('a pinned header never covers the control that takes focus (round 4)', () => {
+  test('a focusable in a sticky table body scrolls to just below the header and caption', () => {
+    expect(css).toMatch(
+      /\.cinder-table\[data-cinder-sticky-header\]\s+\.cinder-table__body\s+:is\(a\[href\], button, input, select, textarea, \[tabindex\]\) \{\s*scroll-margin-block-start: calc\(\s*var\(--cinder-table-caption-height, 0px\) \+ var\(--cinder-space-12\)\s*\);/,
+    );
+  });
+});

@@ -285,6 +285,16 @@
     z-index: 1;
   }
 
+  /* Tabbing to a control or link in a row scrolls it into view, and a pinned header would cover it:
+   * the scroll stops a header's height (3rem) and the caption's below the pin. */
+  .cinder-table[data-cinder-sticky-header]
+    .cinder-table__body
+    :is(a[href], button, input, select, textarea, [tabindex]) {
+    scroll-margin-block-start: calc(
+      var(--cinder-table-caption-height, 0px) + var(--cinder-space-12)
+    );
+  }
+
   /* A pinned header must be opaque; a frameless one takes the page canvas, as its fade does. */
   .cinder-table[data-cinder-frameless][data-cinder-sticky-header] .cinder-table__header {
     background: var(--cinder-surface-canvas);
@@ -1381,6 +1391,51 @@
           )
         )
       )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]::before {
+      content: attr(data-cinder-stack-label);
+      flex: 0 0 auto;
+      max-inline-size: 40%;
+      margin-inline-end: var(--cinder-space-2);
+      font-size: var(--cinder-text-sm);
+      color: var(--cinder-text-muted);
+    }
+    .cinder-table:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]
+      > * {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+    .cinder-table:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
       .cinder-table__cell-text {
       inline-size: auto;
       max-inline-size: 100%;
@@ -1825,6 +1880,45 @@
       order: 1;
       font-size: var(--cinder-text-sm);
       color: var(--cinder-text-default);
+    }
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]::before {
+      content: attr(data-cinder-stack-label);
+      flex: 0 0 auto;
+      max-inline-size: 40%;
+      margin-inline-end: var(--cinder-space-2);
+      font-size: var(--cinder-text-sm);
+      color: var(--cinder-text-muted);
+    }
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]
+      > * {
+      flex: 1 1 0;
+      min-inline-size: 0;
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
         [data-cinder-stack-form='card'],
@@ -3440,6 +3534,51 @@
           )
         )
       )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]::before {
+      content: attr(data-cinder-stack-label);
+      flex: 0 0 auto;
+      max-inline-size: 40%;
+      margin-inline-end: var(--cinder-space-2);
+      font-size: var(--cinder-text-sm);
+      color: var(--cinder-text-muted);
+    }
+    .cinder-table[data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]
+      > * {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+    .cinder-table[data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
       .cinder-table__cell-text {
       inline-size: auto;
       max-inline-size: 100%;
@@ -3884,6 +4023,45 @@
       order: 1;
       font-size: var(--cinder-text-sm);
       color: var(--cinder-text-default);
+    }
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]::before {
+      content: attr(data-cinder-stack-label);
+      flex: 0 0 auto;
+      max-inline-size: 40%;
+      margin-inline-end: var(--cinder-space-2);
+      font-size: var(--cinder-text-sm);
+      color: var(--cinder-text-muted);
+    }
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-controls]:not(
+        [data-cinder-controls='fit']
+      )[data-cinder-stack-label]
+      > * {
+      flex: 1 1 0;
+      min-inline-size: 0;
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
         [data-cinder-stack-form='card'],
