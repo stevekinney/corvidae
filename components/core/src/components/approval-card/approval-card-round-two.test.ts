@@ -63,7 +63,9 @@ describe('ApprovalCard round two', () => {
 
 describe('ApprovalCard round four', () => {
   test('two borderless details in a stack are parted by a hairline and a gap', () => {
-    const rule = declarationsFor(/^\.cinder-approval-card--detail \+ \.cinder-approval-card--detail$/);
+    const rule = declarationsFor(
+      /^\.cinder-approval-card--detail \+ \.cinder-approval-card--detail$/,
+    );
     expect(rule.get('border-block-start')).toContain('var(--cinder-border-width)');
     expect(rule.get('padding-block-start')).toBe('var(--cinder-space-6)');
     expect(rule.get('margin-block-start')).toBe('var(--cinder-space-6)');
