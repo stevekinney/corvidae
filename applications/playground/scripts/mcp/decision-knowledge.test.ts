@@ -66,7 +66,8 @@ describe('the settled decisions Cinder publishes', () => {
   });
 
   test('use the kinds Loupe allows', () => {
-    for (const decision of ledger.decisions) expect(DECISION_KINDS).toContain(decision.kind);
+    const allowed: readonly string[] = DECISION_KINDS;
+    for (const decision of ledger.decisions) expect(allowed).toContain(decision.kind);
   });
 });
 

@@ -45,7 +45,7 @@ export type DecisionComponents = Readonly<Record<string, readonly string[]>>;
  * A decision as the tools serve it: every field the ledger holds, unchanged, except `meta`, which
  * is the project's own bookkeeping (the audit rows that pin it) and not part of the decision.
  */
-export function describeDecision(decision: Decision): Record<string, unknown> {
+export function describeDecision(decision: Decision) {
   const { meta: _meta, ...served } = decision;
   return served;
 }
