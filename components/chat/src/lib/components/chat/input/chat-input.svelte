@@ -1609,6 +1609,13 @@
     // During composition (Japanese, Chinese, Korean input) Enter confirms the candidate.
     if (event.isComposing || isComposing || composer?.isComposing() === true) return false;
 
+    // The link popover moves focus to its address field only once it is placed and painted, so an
+    // Escape pressed as soon as it shows lands here; it closes the popover as it would there.
+    if (event.key === 'Escape' && linkEditing !== null) {
+      closeLinkPopover();
+      return true;
+    }
+
     oncomposerkeydown?.(event);
     if (event.defaultPrevented) return true;
 

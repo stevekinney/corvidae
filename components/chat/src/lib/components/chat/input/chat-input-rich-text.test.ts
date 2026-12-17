@@ -431,6 +431,24 @@ describe('formatting the selection', () => {
     expect(markdown).toBe('[word](https://example.com)');
   });
 
+  // The popover moves focus to its address field only once it has been placed and painted, so an
+  // Escape pressed as soon as it shows still lands in the composer. It closed nothing there, and
+  // the dialog stayed open (Interborough's shell-search spec, 03e).
+  test('Escape in the composer closes the link popover and leaves the draft as it was', async () => {
+    const { container } = renderComposer();
+    const editor = await composerEditor(container);
+    await commitText(editor, 'a draft that stays');
+    await pressKey(editor, 'k', { ...commandModifier(), shiftKey: true });
+    await tick();
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+
+    const escape = await pressKey(editor, 'Escape');
+    await tick();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(editor.textContent).toBe('a draft that stays');
+  });
+
   test('Command or Control and K alone is left to the host', async () => {
     const { container } = renderComposer({ formattingToolbar: true });
     const editor = await composerEditor(container);
