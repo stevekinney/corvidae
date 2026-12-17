@@ -8,9 +8,9 @@
   import { Button, DockedActionBar, GridList, createListSelection } from '@lostgradient/cinder';
 
   const photos = [
-    { id: 'sunrise', name: 'Sunrise' },
-    { id: 'harbor', name: 'Harbor' },
-    { id: 'market', name: 'Market' },
+    { id: 'sunrise', name: 'Sunrise', detail: 'Taken at the east pier' },
+    { id: 'harbor', name: 'Harbor', detail: 'Boats at low tide' },
+    { id: 'market', name: 'Market', detail: 'Saturday morning stalls' },
   ];
   const selection = createListSelection(() => photos.map((photo) => photo.id));
   let range = false;
@@ -34,6 +34,9 @@
       >
         {#snippet title()}
           <strong>{photo.name}</strong>
+        {/snippet}
+        {#snippet subtitle()}
+          {photo.detail}
         {/snippet}
       </GridList.Item>
     {/each}
