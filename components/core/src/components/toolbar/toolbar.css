@@ -34,6 +34,10 @@
    * toolbar is no size container, so it keeps its content's width as a flex item. */
   .cinder-toolbar[data-cinder-orientation='horizontal'] .cinder-toolbar__group {
     flex-wrap: wrap;
+    /* A group that holds a segmented control is 3px narrower than its content at 320px when the
+       flex item may shrink to nothing; it may shrink to its widest control and no further, so its
+       content never spills past its box. */
+    min-inline-size: min-content;
   }
 
   .cinder-toolbar[data-cinder-orientation='vertical'] .cinder-toolbar__group,

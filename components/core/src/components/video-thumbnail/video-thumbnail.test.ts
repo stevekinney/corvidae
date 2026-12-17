@@ -750,3 +750,12 @@ describe('VideoThumbnail reads as a video with a stable frame', () => {
     );
   });
 });
+
+describe('VideoThumbnail hover cue', () => {
+  test('the picture edge steps up on hover, a cue that holds once the play mark is hidden', async () => {
+    const css = await Bun.file(new URL('./video-thumbnail.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-video-thumbnail:hover,\s*\.cinder-grid-list__item:has\(\.cinder-grid-list__link:hover\) \.cinder-video-thumbnail \{\s*outline-color: var\(--cinder-border-control\);/,
+    );
+  });
+});

@@ -592,3 +592,11 @@ describe('DecisionDeck stylesheet', () => {
     expect(css).not.toMatch(/\[data-decision-action='(?:accept|reject)'\] \{[^}]*inline-size/);
   });
 });
+
+describe('DecisionDeck undo alignment', () => {
+  test('the Undo button steps out by its own padding so its word ends on the deck edge', async () => {
+    const css = await Bun.file(new URL('./decision-deck.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-decision-deck__undo > \.cinder-button \{([^}]*)\}/)?.[1];
+    expect(rule).toMatch(/margin-inline-end:\s*calc\(-1 \* var\(--_cinder-button-padding-x/);
+  });
+});

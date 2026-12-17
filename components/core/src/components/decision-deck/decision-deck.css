@@ -343,6 +343,13 @@
     gap: var(--cinder-space-3);
   }
 
+  /* The ghost Undo draws no edge, so its padding pushed the word about 13px inside the card and the
+     progress bar. Its inline end steps out by exactly that padding, so the word ends on the deck's
+     edge while the press target keeps its full width. */
+  .cinder-decision-deck__undo > .cinder-button {
+    margin-inline-end: calc(-1 * var(--_cinder-button-padding-x, 0px));
+  }
+
   .cinder-decision-deck__undo-text {
     margin: 0;
     min-inline-size: 0;

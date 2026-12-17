@@ -31,7 +31,7 @@
       "id": "input-with-button",
       "title": "Input with an attached button",
       "description": "An Input as the first member and a Button as the trailing part of the field share one border, height and set of corners. Give both the same size.",
-      "code": "<script lang=\"ts\">\n  import { Button, ButtonGroup, FormField, Input } from '@lostgradient/cinder';\n\n  let key = $state('');\n</script>\n\n<FormField\n  id=\"api-key\"\n  label=\"API key\"\n  description=\"Tested against the provider before it is saved.\"\n>\n  <ButtonGroup ariaLabelledby=\"api-key-label\">\n    <Input id=\"api-key\" bind:value={key} placeholder=\"sk-…\" />\n    <Button variant=\"secondary\">Test a key</Button>\n  </ButtonGroup>\n</FormField>\n"
+      "code": "<script lang=\"ts\">\n  import { Button, ButtonGroup, FormField, Input } from '@lostgradient/cinder';\n\n  let key = $state('');\n</script>\n\n<!-- A key is about fifty characters: the field stops at a width that fits it instead of running the\n     whole page. -->\n<div style=\"max-inline-size: 28rem;\">\n  <FormField\n    id=\"api-key\"\n    label=\"API key\"\n    description=\"Tested against the provider before it is saved.\"\n  >\n    <ButtonGroup ariaLabelledby=\"api-key-label\">\n      <Input id=\"api-key\" bind:value={key} placeholder=\"sk-…\" />\n      <Button variant=\"secondary\">Test a key</Button>\n    </ButtonGroup>\n  </FormField>\n</div>\n"
     }
   ]
 }

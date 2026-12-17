@@ -60,6 +60,21 @@
     }
   }
 
+  /* The mark disappears the moment a hover preview starts playing, and a card's hover shadow is
+     invisible in dark, so a hovered card could look exactly like a resting one (round four: the
+     round-three scale cue was never on screen). The picture's own edge steps up to the control
+     border for as long as it is hovered, a cue that holds in both themes with the mark hidden. */
+  .cinder-video-thumbnail {
+    transition: outline-color var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  @media (hover: hover) {
+    .cinder-video-thumbnail:hover,
+    .cinder-grid-list__item:has(.cinder-grid-list__link:hover) .cinder-video-thumbnail {
+      outline-color: var(--cinder-border-control);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-cinder-reduced-motion='false']):not([data-reduced-motion='off'])
       .cinder-video-thumbnail__play {
