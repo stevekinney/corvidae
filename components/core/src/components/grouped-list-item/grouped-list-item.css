@@ -748,7 +748,10 @@
     content: '';
     position: absolute;
     inset-block: 0;
-    inset-inline-start: 0;
+    /* Pinned to the start side by an auto end margin on a fixed-width box, so it follows the
+       writing direction without an asymmetric inset. */
+    inset-inline: 0;
+    margin-inline-end: auto;
     inline-size: var(--cinder-space-1);
     background: var(--cinder-accent-solid);
     pointer-events: none;

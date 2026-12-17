@@ -14,7 +14,8 @@ function rule(selector: string): string {
 
 test('a selected row draws an accent bar down its start edge that takes no press', () => {
   const bar = rule('.cinder-grouped-list-item--selected::before');
-  expect(bar).toContain('inset-inline-start: 0;');
+  expect(bar).toContain('inset-inline: 0;');
+  expect(bar).toContain('margin-inline-end: auto;');
   expect(bar).toContain('background: var(--cinder-accent-solid);');
   expect(bar).toContain('pointer-events: none;');
 });
