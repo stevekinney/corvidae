@@ -582,7 +582,9 @@ const scenario27 = await outcomeOf(async () => {
     for (const source of engineImports) {
       const banned = await lintImport(source, path);
       expect(banned.exitCode, `${path}\n${banned.output}`).toBe(1);
-      expect(banned.output).toContain('@lostgradient/editor');
+      // CI's output format leaves out the rule's message, so read the rule and the import.
+      expect(banned.output).toContain('no-restricted-imports');
+      expect(banned.output).toMatch(/'(?:@milkdown\/kit\/prose\/state|prosemirror-state)'/);
     }
   }
   const server = await lintImport(
@@ -590,7 +592,8 @@ const scenario27 = await outcomeOf(async () => {
     'components/chat/src/consumer.ts',
   );
   expect(server.exitCode, server.output).toBe(1);
-  expect(server.output).toContain('Keep Bun and Node APIs in tests or scripts');
+  expect(server.output).toContain('no-restricted-imports');
+  expect(server.output).toContain("'node:fs/promises'");
   const throughEditor = await lintImport(
     "export { createRichComposer } from '@lostgradient/editor';",
     'components/chat/src/consumer.ts',
