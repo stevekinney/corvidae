@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
@@ -723,5 +724,25 @@ describe('Meter segments', () => {
     } finally {
       console.warn = originalWarn;
     }
+  });
+});
+
+describe('Meter zone tints', () => {
+  const css = readFileSync(new URL('./meter.css', import.meta.url), 'utf8');
+
+  test('each zone is stronger in dark than in light and no zone relies on opacity alone', () => {
+    for (const state of ['low', 'optimum', 'high']) {
+      const rule = declarationsFor(css, `.cinder-meter__segment--state-${state}`);
+      expect(rule.get('background')).toContain('light-dark(');
+      expect(rule.has('opacity')).toBe(false);
+    }
+  });
+
+  test('neighbouring zones are parted by a hairline of the page', () => {
+    expect(
+      declarationsFor(css, '.cinder-meter__segment + .cinder-meter__segment').get(
+        'border-inline-start',
+      ),
+    ).toBe('var(--cinder-border-width) solid var(--cinder-surface)');
   });
 });

@@ -166,6 +166,10 @@
     width: 2px;
     height: 0.5rem;
     background: var(--cinder-border-contrast, currentColor);
+    /* A tick sits over the accent fill on one side of the thumb and the pale or dark rail on the
+       other, and no single grey clears both. A hairline of the raised surface around it keeps the
+       stop visible over either (Loupe round three). */
+    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-surface-raised);
     transform: translate(-50%, -50%);
     border-radius: var(--cinder-radius-full);
     margin-inline: calc(

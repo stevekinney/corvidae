@@ -626,6 +626,13 @@ describe('Slider (ticks)', () => {
     expect(ticks).toHaveLength(5);
   });
 
+  test('a tick carries a hairline of the raised surface so it reads over the fill and the rail', () => {
+    const styles = readFileSync(new URL('./slider.css', import.meta.url), 'utf8');
+    expect(styles).toMatch(
+      /\.cinder-slider__tick\s*\{[^}]*box-shadow:\s*0 0 0 var\(--cinder-border-width\) var\(--cinder-surface-raised\);/,
+    );
+  });
+
   test('arrow keys step between adjacent ticks when ticks is an array', async () => {
     const { container } = render(Slider, {
       props: {
