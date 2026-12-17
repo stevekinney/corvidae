@@ -71,10 +71,78 @@
     overflow-wrap: anywhere;
   }
 
+  /* The sheet draws its own close control in the top inline-end corner: it has left its trigger and
+   * has no scrim to press, so Escape was the only visible-less way out. The title and the content
+   * reserve the control's width so neither runs under it. */
+  .cinder-popover__sheet-close {
+    position: absolute;
+    inset-block-start: var(--cinder-space-1);
+    inset-inline: 0;
+    margin-inline: auto var(--cinder-space-1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+    padding: var(--cinder-space-1);
+    border: none;
+    border-radius: var(--cinder-radius-md);
+    background: transparent;
+    color: var(--cinder-text-muted);
+    cursor: pointer;
+  }
+
+  .cinder-popover__sheet-close svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  @media (hover: hover) {
+    .cinder-popover__sheet-close:hover {
+      background: color-mix(in oklch, currentColor, transparent 85%);
+      color: var(--cinder-text-default);
+    }
+  }
+
+  .cinder-popover__sheet-close:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-popover__sheet-close:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+      outline-offset: calc(var(--cinder-ring-width) * -1);
+    }
+  }
+
+  .cinder-popover[data-cinder-sheet='docked'] .cinder-popover__sheet-title {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--cinder-space-8);
+    padding-inline-end: calc(2.25rem + var(--cinder-space-1));
+  }
+
+  /* With no title (a text-only popover hides it), the first line of content still clears the
+   * control. */
+  .cinder-popover[data-cinder-sheet='docked']:not(:has(> .cinder-popover__sheet-title)) {
+    padding-block-start: calc(2.25rem + var(--cinder-space-1));
+  }
+
   @media (forced-colors: active) {
     .cinder-popover[data-cinder-sheet='docked'] {
       box-shadow: none;
     }
+  }
+
+  /* While its popover is open, a trigger shows it: a soft overlay of its own ink over whatever fill
+   * its variant has, so the control that owns the open sheet reads as pressed, in any variant.
+   * `aria-expanded` is wired by the Popover itself. */
+  .cinder-popover__trigger[data-cinder-portal-owner] > [aria-expanded='true'] {
+    background-image: linear-gradient(
+      color-mix(in oklch, currentColor, transparent 88%),
+      color-mix(in oklch, currentColor, transparent 88%)
+    );
   }
 
   /* Exit transition (OVERLAY-POLICY.md § "Transition lifecycle"): the

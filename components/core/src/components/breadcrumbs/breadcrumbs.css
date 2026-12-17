@@ -313,6 +313,12 @@
     display: none;
   }
 
+  /* With the title gone, the text's first line shares the row with the sheet's close control, so it
+     stops short of it. */
+  .cinder-popover[data-cinder-sheet='docked'] .cinder-breadcrumbs__popover-text {
+    padding-inline-end: calc(2.25rem + var(--cinder-space-1));
+  }
+
   .cinder-breadcrumbs__popover-text {
     margin: 0;
     max-inline-size: 24rem;
