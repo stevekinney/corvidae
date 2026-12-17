@@ -60,7 +60,7 @@ describe('DataGrid alignment and edge treatment', () => {
   test('the end-edge cue is a sticky strip every row paints, not a shadow under the cells', async () => {
     const css = await stylesheet;
     const stripRule =
-      /\[data-cinder-column-overflow\]\s*:is\(\.cinder-data-grid__header-row, \.cinder-data-grid__row\)::after\s*\{[^}]*position: sticky;[^}]*right: 0/;
+      /\[data-cinder-column-overflow\]\s*:is\(\.cinder-data-grid__header-row, \.cinder-data-grid__row\)::after\s*\{[^}]*position: sticky;[^}]*right: var\(--_cinder-data-grid-end-pin-width, 0px\)/;
     expect(stripRule.test(css)).toBe(true);
     expect(css.includes('--_cinder-data-grid-overflow-shadow')).toBe(false);
   });
