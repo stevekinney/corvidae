@@ -144,3 +144,15 @@ describe('DiffLine CSS contract', () => {
     );
   });
 });
+
+describe('annotation cell at rest', () => {
+  test('hides its glyph, not the cell, so the row tint reaches the viewer edge', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./diff-line.svelte', import.meta.url), 'utf8');
+    const rule = /\n {2}\.diff-annotation-control \{([^}]*)\}/.exec(source);
+    expect(rule).not.toBeNull();
+    expect(rule?.[1]).toContain('color: transparent;');
+    expect(rule?.[1]).not.toContain('opacity');
+    expect(rule?.[1]).toContain('min-inline-size: 1.5rem;');
+  });
+});

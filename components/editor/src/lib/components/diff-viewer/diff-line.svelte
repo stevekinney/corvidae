@@ -363,14 +363,16 @@
     order: -1;
     flex: 0 0 auto;
     inline-size: 1.5rem;
+    min-inline-size: 1.5rem;
     min-block-size: 1.5rem;
     padding: 0;
-    color: var(--cinder-text-muted);
+    /* The glyph is hidden at rest, not the cell: fading the whole cell would also hide the row tint
+     * it carries, leaving an untinted 24px notch at the start of every changed row. */
+    color: transparent;
     background: transparent;
     border: none;
     cursor: pointer;
     font-family: var(--cinder-font-mono);
-    opacity: 0;
   }
 
   /* The cell carries its row's tint, so a changed row's band runs the whole width of the viewer
@@ -405,23 +407,23 @@
   .diff-row:hover > .diff-annotation-control:not(:disabled),
   .diff-row:focus-within > .diff-annotation-control:not(:disabled),
   .diff-annotation-control:focus-visible {
-    opacity: 1;
+    color: var(--cinder-text-muted);
   }
 
   .diff-line:hover > .diff-annotation-control:disabled,
   .diff-line:focus-within > .diff-annotation-control:disabled,
   .diff-row:hover > .diff-annotation-control:disabled,
   .diff-row:focus-within > .diff-annotation-control:disabled {
-    opacity: 0.5;
+    color: color-mix(in oklab, var(--cinder-text-muted) 50%, transparent);
   }
 
   @media (hover: none) {
     .diff-annotation-control:not(:disabled) {
-      opacity: 1;
+      color: var(--cinder-text-muted);
     }
 
     .diff-annotation-control:disabled {
-      opacity: 0.5;
+      color: color-mix(in oklab, var(--cinder-text-muted) 50%, transparent);
     }
   }
 
@@ -463,7 +465,7 @@
       > .diff-annotation-control[data-cinder-annotation-secondary]:focus-visible
     )
     > .diff-annotation-control:not([data-cinder-annotation-secondary]) {
-    opacity: 0;
+    color: transparent;
   }
 
   .diff-annotation-disabled-hint {
