@@ -37,7 +37,6 @@ An alert states a result or a condition and carries at most the buttons that act
 
 <!-- generated:variables:start -->
 
-- `--cinder-alert-icon-size`
 - `--cinder-alert-info`
 
 <!-- generated:variables:end -->

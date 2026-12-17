@@ -42,13 +42,13 @@
 
   .cinder-alert__icon {
     flex-shrink: 0;
-    --cinder-alert-icon-size: 1.25rem;
-    width: var(--cinder-alert-icon-size);
-    height: var(--cinder-alert-icon-size);
+    --_cinder-alert-icon-size: 1.25rem;
+    width: var(--_cinder-alert-icon-size);
+    height: var(--_cinder-alert-icon-size);
     /* Centred on the first line of text, worked out from the line's own height. A fixed nudge left
        the glyph a pixel and a half under the line's middle. */
     margin-block-start: calc(
-      (var(--cinder-text-sm) * var(--cinder-leading-normal) - var(--cinder-alert-icon-size)) / 2
+      (var(--cinder-text-sm) * var(--cinder-leading-normal) - var(--_cinder-alert-icon-size)) / 2
     );
   }
 
