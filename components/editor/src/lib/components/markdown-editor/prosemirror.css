@@ -74,6 +74,28 @@
     margin: 0 !important;
   }
 
+  /* Reference chip: one inline token for a configured `[label](scheme:id)` link. The node view
+     emits Cinder's neutral display Chip markup (`.cinder-chip`), so Chip's own stylesheet draws
+     the surface, label, size and `nowrap`. Only what the editor adds stays here: the chip sits on
+     the text baseline, is selected as a whole, and shows the selected-node ring every other atom
+     here uses. */
+  .ProseMirror [data-cinder-reference] {
+    vertical-align: baseline;
+    user-select: all;
+    cursor: default;
+  }
+
+  .ProseMirror [data-cinder-reference].ProseMirror-selectednode {
+    outline: 2px solid var(--cinder-accent-solid);
+    outline-offset: 1px;
+  }
+
+  @media (forced-colors: active) {
+    .ProseMirror .cinder-chip[data-cinder-reference] {
+      border-color: CanvasText;
+    }
+  }
+
   /* Template placeholder invalid token decoration (DEP-583). The wavy line is
      the non-color cue; the diagnostics summary carries the text. */
   .markdown-editor .template-placeholder-invalid {

@@ -2,10 +2,11 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "overlay",
   "status": "stable",
-  "purpose": "Inline caret-anchored slash-command list for textareas and single-line text inputs.",
+  "purpose": "Inline caret-anchored slash-command list for textareas, single-line text inputs and contenteditable hosts.",
   "tags": ["overlay", "command"],
   "useWhen": [
     "Showing a contextual command list at the caret while a user types in a textarea or input.",
+    "Showing the same list at the caret of a contenteditable editor, through a caret source the host supplies.",
     "Building slash-command insertion flows where the host owns text replacement."
   ],
   "avoidWhen": [
