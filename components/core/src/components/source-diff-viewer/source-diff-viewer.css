@@ -172,22 +172,16 @@
     font: inherit;
     /* The glyph's own line box, so at a larger text size the plus stays inside its button. */
     line-height: normal;
-    /* Quiet at rest but never invisible: a control with no resting trace reads as diff text and is
-       found only by accident. It comes to full strength on the line pointed at or focused. */
-    opacity: 0.55;
   }
 
-  /* Quieter until the line is pointed at or focused; on a screen that cannot hover it is always shown. */
+  /* Quiet at rest but never invisible: a control with no resting trace reads as diff text and is
+     found only by accident. The hairline and the muted glyph are the trace; the glyph comes to full
+     strength on the line pointed at or focused. An element opacity is not used: it would multiply
+     the border tier's own alpha (CIN-245). */
   .cinder-source-diff-viewer__line:hover .cinder-source-diff-viewer__annotation-control,
   .cinder-source-diff-viewer__line:focus-within .cinder-source-diff-viewer__annotation-control,
   .cinder-source-diff-viewer__annotation-control:focus-visible {
-    opacity: 1;
-  }
-
-  @media (hover: none) {
-    .cinder-source-diff-viewer__annotation-control {
-      opacity: 1;
-    }
+    color: var(--cinder-text-default);
   }
 
   @media (hover: hover) {

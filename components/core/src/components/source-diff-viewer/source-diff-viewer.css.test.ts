@@ -59,9 +59,10 @@ describe('SourceDiffViewer round three', () => {
 });
 
 describe('SourceDiffViewer round four', () => {
-  test('the annotation control leaves a resting trace and is never fully transparent', () => {
+  test('the annotation control leaves a resting trace without an element opacity', () => {
     const control = declarationsFor(stylesheet, '.cinder-source-diff-viewer__annotation-control');
-    expect(Number(control.get('opacity'))).toBeGreaterThan(0);
+    expect(control.has('opacity')).toBe(false);
+    expect(control.get('color')).toBe('var(--cinder-text-muted)');
   });
 
   test('the annotation control draws a resting hairline so it reads as a button', () => {

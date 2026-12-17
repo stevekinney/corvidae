@@ -513,23 +513,11 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
     },
   ],
   'components/core/src/components/attempts-indicator/attempts-indicator.css': [
-    {
-      declaration: '--_cinder-attempts-indicator-fill: var(--cinder-border-contrast);',
-      category: 'area',
-      audit: 'attempts-indicator',
-    },
     // The inner edge of an empty segment, one border-width wide.
     {
       declaration:
         'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
       category: 'hairline',
-    },
-  ],
-  'components/core/src/components/connection-indicator/connection-indicator.css': [
-    {
-      declaration: '--_cinder-connection-indicator-dot-color: var(--cinder-border-contrast);',
-      category: 'area',
-      audit: 'connection-indicator',
     },
   ],
   // COR-2312: the selected and pressed segment's 1px ring, drawn as an inset shadow so the

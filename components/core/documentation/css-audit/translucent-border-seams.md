@@ -126,8 +126,6 @@ Nineteen sites (twenty declarations: the ColorField hatch has two stops) are a r
 | `rating` empty star | `border.contrast` (was `border.strong`) | a 1.5rem masked glyph |
 | `resizable-panels` grip | `border.contrast` (was `border.strong`) | `color:`, inherited by a child, undiluted — the child's `opacity: 0.5` was removed ([CIN-603](https://linear.app/lost-gradient/issue/CIN-603)) |
 | `entry-frame` busy dot (Chat) | `border.contrast` | 8 × 8px |
-| `attempts-indicator` filled segment, through `--_cinder-attempts-indicator-fill` | `border.contrast` | a 6px tall segment, one per allowed attempt, over the row or the dialog surface (the empty ones are `surface.inset`) |
-| `connection-indicator` reconnecting dot, through `--_cinder-connection-indicator-dot-color` | `border.contrast` | 8 × 8px, still, beside the word "Reconnecting"; the same neutral dot a `status-dot` draws, over the page surface |
 | `slider track` | `border.control` | the full unfilled track, a few pixels thick, with the thumb and the filled range drawn over it; the control's own resting boundary, so it reads like a field edge rather than an indicator |
 | `carousel inactive dot` | `border.control` | the inactive page dot, a circle of `--_cinder-carousel-dot-size`, beside the active one that is drawn in the accent |
 | `diff-viewer scrollbar` (Editor) | `border.control` | the scrollbar thumb, drawn by `scrollbar-color` so a pane cut mid-row always shows that it scrolls |
