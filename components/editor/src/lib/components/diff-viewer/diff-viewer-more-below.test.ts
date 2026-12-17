@@ -6,10 +6,8 @@ import { describe, expect, test } from 'bun:test';
  * these pin the rule in its source: a footer says how many lines are below, from the pane's scroll
  * metrics, and goes away at the end.
  */
-const source = (await Bun.file(new URL('./diff-viewer.svelte', import.meta.url)).text()).replace(
-  /\s+/g,
-  ' ',
-);
+const sourceText = await Bun.file(new URL('./diff-viewer.svelte', import.meta.url)).text();
+const source = sourceText.replace(/\s+/g, ' ');
 
 describe('the diff pane says how many lines lie below its edge', () => {
   test('counts whole lines from what the pane has left to scroll, and follows the scroll', () => {

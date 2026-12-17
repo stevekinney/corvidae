@@ -3,6 +3,7 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import type { Message } from '../chat/conversation-model.ts';
+import { getMessageText } from '../chat/utilities/utilities.ts';
 import {
   clampNavigationIndex,
   navigationIndexFromPointer,
@@ -118,7 +119,7 @@ describe('chat navigation rail mechanics', () => {
     const { container } = render(ChatNavigationRail, {
       props: {
         messages: [userMessage('one', 'First message'), userMessage('two', 'Second message')],
-        preview: (message: Message) => `Turn: ${message.content}`,
+        preview: (message: Message) => `Turn: ${getMessageText(message)}`,
       },
     });
     const excerpts = [
