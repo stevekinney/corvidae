@@ -350,3 +350,12 @@ describe('callout — one edge, no stripe', () => {
     });
   });
 });
+
+describe('callout content wrapping', () => {
+  test('an unbroken token wraps inside the content and the action may shrink', () => {
+    expect(calloutCss).toMatch(/\.cinder-callout__content \{[^}]*overflow-wrap: anywhere;/);
+    expect(calloutCss).toMatch(
+      /\.cinder-callout__body > \.cinder-callout__action \{\s*flex: 0 1 auto;\s*min-inline-size: 0;/,
+    );
+  });
+});

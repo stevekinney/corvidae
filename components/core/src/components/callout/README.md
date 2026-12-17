@@ -10,7 +10,8 @@ Inline note for tips, warnings, or contextual notes within content flow. It is q
 </script>
 
 <Callout title="Note">
-  This setting applies to all projects in your organization and cannot be overridden per-project.
+  This setting applies to all projects in your organization and cannot be changed for a single
+  project.
 </Callout>
 ```
 

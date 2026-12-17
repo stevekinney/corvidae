@@ -12,6 +12,6 @@
   Workflow claim renew interval. Running work picks up where it stopped; reviews stay waiting.
   {#snippet actions()}
     <Button variant="secondary" size="sm" label="Revert 1 change" />
-    <Button variant="secondary" size="sm" label="Restart now" />
+    <Button variant="primary" size="sm" label="Restart now" />
   {/snippet}
 </Banner>
