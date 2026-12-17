@@ -287,6 +287,7 @@ describe('formatting the selection', () => {
   test.each([
     ['Bold', 'b', 'Refund **today** now'],
     ['Italic', 'i', 'Refund *today* now'],
+    ['Code', 'e', 'Refund `today` now'],
   ])(
     '%s, by its shortcut with no selection, formats only what is typed until pressed again',
     async (_name, key, markdown) => {
@@ -301,6 +302,18 @@ describe('formatting the selection', () => {
       expect(textOf(sent[0])).toBe(markdown);
     },
   );
+
+  test('Code with no selection covers text that arrives in one piece, all of it', async () => {
+    const { container, sent } = renderComposer();
+    const editor = await composerEditor(container);
+    await typeInto(editor, 'Run ');
+    await pressKey(editor, 'e', commandModifier());
+    await commitText(editor, 'npm install');
+    await pressKey(editor, 'e', commandModifier());
+    await typeInto(editor, ' first');
+    await send(editor);
+    expect(textOf(sent[0])).toBe('Run `npm install` first');
+  });
 
   test('List, by its button', async () => {
     expect(

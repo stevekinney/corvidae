@@ -167,6 +167,16 @@ function composerPlugin(options: RichComposerOptions): Plugin<HeldPositions> {
     },
     props: {
       handlePaste: (_view, event) => options.onPaste(event),
+      handleTextInput: (view, from, to, text) => {
+        // Inline code ends where its text does, so it would cover only the first character typed
+        // after Code is pressed with nothing selected: the code waiting at the caret goes on
+        // waiting for the next, until Code is pressed again or the caret moves.
+        const code = view.state.schema.marks['inlineCode'];
+        const waiting = view.state.storedMarks;
+        if (code === undefined || waiting === null || !code.isInSet(waiting)) return false;
+        view.dispatch(view.state.tr.insertText(text, from, to).setStoredMarks(waiting));
+        return true;
+      },
     },
     view: () => ({
       update(view, previous) {
@@ -313,12 +323,18 @@ export async function createRichComposer(
       view.someProp('handleKeyDown', (handle) => handle(view, enter));
     },
     toggle(format) {
-      // With no selection, bold or italic applies to what is typed next until pressed again. The
-      // editor's own bold would take the word at the caret, so a second press unbolded it. Code
-      // is left to the editor: its mark does not extend to the next character typed.
+      // With no selection, bold, italic or code applies to what is typed next until pressed again.
+      // The editor's own bold would take the word at the caret, so a second press unbolded it, and
+      // its code does nothing with no selection.
       const { marks } = view.state.schema;
       const mark =
-        format === 'bold' ? marks['strong'] : format === 'italic' ? marks['emphasis'] : undefined;
+        format === 'bold'
+          ? marks['strong']
+          : format === 'italic'
+            ? marks['emphasis']
+            : format === 'code'
+              ? marks['inlineCode']
+              : undefined;
       if (view.state.selection.empty && mark !== undefined) {
         toggleMark(mark)(view.state, view.dispatch);
       } else if (format === 'bold') toggleBold(ctx);
