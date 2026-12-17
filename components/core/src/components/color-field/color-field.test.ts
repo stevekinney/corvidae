@@ -1586,14 +1586,22 @@ describe('ColorField swatch CSS contract (layout cannot run here)', () => {
   });
 
   test('a read-only swatch button is marked so the stylesheet can keep its colour', () => {
-    const readOnly = render(ColorField, { id: 'readonly-swatch', value: '#22c55e', readonly: true });
+    const readOnly = render(ColorField, {
+      id: 'readonly-swatch',
+      value: '#22c55e',
+      readonly: true,
+    });
     expect(
       readOnly.container
         .querySelector('.cinder-color-field__swatch-button')
         ?.hasAttribute('data-cinder-readonly'),
     ).toBe(true);
     cleanup();
-    const disabled = render(ColorField, { id: 'disabled-swatch', value: '#ef4444', disabled: true });
+    const disabled = render(ColorField, {
+      id: 'disabled-swatch',
+      value: '#ef4444',
+      disabled: true,
+    });
     expect(
       disabled.container
         .querySelector('.cinder-color-field__swatch-button')
