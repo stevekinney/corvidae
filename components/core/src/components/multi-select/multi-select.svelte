@@ -181,7 +181,7 @@
     // Every chosen label, for the hover title: "+1" alone never says what else is selected.
     const all = uniqueSelectedIds
       .map((selectedId) => items.find((item) => item.id === selectedId)?.label)
-      .filter((label): label is string => !!label)
+      .filter((itemLabel): itemLabel is string => !!itemLabel)
       .join(', ');
     return { text: firstLabel, more: selectedCount - 1, all: selectedCount > 1 ? all : undefined };
   });
