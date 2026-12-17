@@ -367,7 +367,8 @@ try {
               message: `Review "${preStartId}" is at round 0, not the round 1 you read; read it again before deciding`,
             },
           );
-          assert.equal((await bureau.reviews.get(preStartId))?.status, 'pending');
+          const stillPending = await bureau.reviews.get(preStartId);
+          assert.equal(stillPending?.status, 'pending');
         },
       );
 
@@ -394,7 +395,8 @@ try {
           ),
           REMEMBER_REFUSAL,
         );
-        assert.equal((await bureau.reviews.get(rememberedId))?.status, 'pending');
+        const stillPending = await bureau.reviews.get(rememberedId);
+        assert.equal(stillPending?.status, 'pending');
         // Settle it, so its history closes for the replay below.
         await bureau.reviews.resolve({ id: rememberedId, decision: 'deny', principal: ALICE });
         await handle(remembered).result();
@@ -414,7 +416,8 @@ try {
           ),
           REMEMBER_REFUSAL,
         );
-        assert.equal((await bureau.reviews.get(rememberedStartId))?.status, 'pending');
+        const stillPending = await bureau.reviews.get(rememberedStartId);
+        assert.equal(stillPending?.status, 'pending');
         await bureau.reviews.resolve({ id: rememberedStartId, decision: 'deny', principal: ALICE });
         await handle(rememberedStart).result();
         assert.equal(count('generate:remembered-start:0'), 0);
@@ -451,7 +454,8 @@ try {
             ),
             POLICY_REFUSAL,
           );
-          assert.equal((await policed.reviews.get(protectedId))?.status, 'pending');
+          const stillHeld = await policed.reviews.get(protectedId);
+          assert.equal(stillHeld?.status, 'pending');
           assert.equal(count(`effect:transfer:${id}`), 0);
           // With the round it read, and no `remember`, the reviewer decides it.
           const approved = await policed.reviews.resolve({
@@ -601,7 +605,8 @@ try {
         ],
       ] as const) {
         await check(DECIDES, name, async () => {
-          assert.equal((await bureau.reviews.get(approvalId))?.status, 'approved');
+          const decided = await bureau.reviews.get(approvalId);
+          assert.equal(decided?.status, 'approved');
           assert.deepEqual(
             await refusal(bureau.reviews.resolve({ id: approvalId, decision: 'approve', ...lost })),
             { name: 'ReviewAlreadyResolvedError', code: 'CONFLICT' },
@@ -654,7 +659,10 @@ try {
               .filter((message) => message.role === 'tool-result')
               .map((message) => ({
                 outcome: message.toolResult?.outcome,
-                content: String(message.content).replaceAll(id, '<id>'),
+                content: (typeof message.content === 'string'
+                  ? message.content
+                  : JSON.stringify(message.content)
+                ).replaceAll(id, '<id>'),
               }));
           };
           assert.deepEqual(

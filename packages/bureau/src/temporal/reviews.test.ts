@@ -78,7 +78,7 @@ it('leaves out of the review list a Run whose Worker is gone, under its deadline
       if (runId !== GONE) return servedReviews;
       // No Worker answers the Query: the server fails it once its deadline passes.
       if (deadline === undefined) throw new Error('The Query was sent with no deadline.');
-      return new Promise<never>((_, reject) => {
+      return new Promise<never>((_resolve, reject) => {
         setTimeout(
           () => reject(new Error('Deadline exceeded')),
           Math.max(0, deadline - Date.now()),
