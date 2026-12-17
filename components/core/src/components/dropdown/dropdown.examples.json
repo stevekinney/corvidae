@@ -5,8 +5,8 @@
   "examples": [
     {
       "id": "open-menu",
-      "title": "Open menu",
-      "description": "The menu already open, so its parts are visible together: group labels, items, a separator and a danger item. Each part is documented as Dropdown.Menu, Dropdown.Group, Dropdown.Label, Dropdown.Item and Dropdown.Separator.",
+      "title": "Every menu part",
+      "description": "A menu with each part in it: group labels, items, a separator and a danger item, documented as Dropdown.Menu, Dropdown.Group, Dropdown.Label, Dropdown.Item and Dropdown.Separator. It opens from its button like any menu, so on a phone its sheet never covers the page until it is asked for.",
       "code": "<script lang=\"ts\">\n  import { Button, Dropdown } from '@lostgradient/cinder';\n</script>\n\n<Dropdown id=\"dropdown-open-menu\">\n  {#snippet trigger()}\n    <Button variant=\"secondary\">File actions</Button>\n  {/snippet}\n  <Dropdown.Group ariaLabelledby=\"dropdown-open-menu-document\">\n    <Dropdown.Label id=\"dropdown-open-menu-document\">Document</Dropdown.Label>\n    <Dropdown.Item>Rename</Dropdown.Item>\n    <Dropdown.Item>Move</Dropdown.Item>\n  </Dropdown.Group>\n  <Dropdown.Separator />\n  <Dropdown.Item>Copy link</Dropdown.Item>\n  <Dropdown.Separator />\n  <Dropdown.Item variant=\"danger\">Delete</Dropdown.Item>\n</Dropdown>\n"
     },
     {
