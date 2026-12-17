@@ -20,6 +20,9 @@
     checkError = check ? undefined : 'Enter the check that decides the goal is done.';
   }}
 >
+  <p style="margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">
+    Fields marked * are required.
+  </p>
   <FormField id="goal-name" label="Name" required error={nameError}>
     <Input id="goal-name" bind:value={name} />
   </FormField>

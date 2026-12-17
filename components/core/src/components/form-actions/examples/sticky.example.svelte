@@ -25,7 +25,9 @@
   style="max-block-size: 28rem; max-inline-size: 32rem; overflow: auto; border: var(--cinder-border-width) solid var(--cinder-border);"
 >
   <Form onSubmit={() => {}} novalidate>
-    <div style="padding: var(--cinder-space-3) var(--cinder-space-3) 0;">
+    <div
+      style="display: grid; gap: var(--cinder-space-4); padding: var(--cinder-space-3) var(--cinder-space-3) var(--cinder-space-4);"
+    >
       {#each fields as field (field)}
         <FormField label={field} id={`sticky-${field.toLowerCase()}`}>
           <Input id={`sticky-${field.toLowerCase()}`} value="" />
