@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  chooseCategory,
   chooseThemeMenuItem,
   openBuilder,
   previewFrame,
@@ -115,4 +116,25 @@ test('A7: Undo and Redo stay where they are while the app bar says what happened
   await applyAccent(page, 'oklch(0.85 0.1 237)');
   await expect(page.getByTestId('export-blocked')).toBeVisible({ timeout: 30_000 });
   expect(await undo.boundingBox()).toEqual(before);
+});
+
+test('A7 at 900px: a long message keeps the bar one row and Undo where it was', async ({
+  page,
+}) => {
+  await openBuilder(page, { width: 900, height: 806 });
+  const bar = page.locator('header.app-bar');
+  const undo = bar.getByRole('button', { name: 'Undo', exact: true });
+  const before = { undo: await undo.boundingBox(), bar: (await bar.boundingBox())!.height };
+  await chooseCategory(page, 'Colors');
+  await page.getByRole('button', { name: 'Create palette' }).click();
+  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
+  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks', {
+    timeout: 60_000,
+  });
+  await page.getByRole('button', { name: 'Apply palette' }).click();
+  await expect(page.getByTestId('history-notice')).toHaveText(
+    'Applied the Accent palette. Undo brings it back.',
+  );
+  expect(await undo.boundingBox()).toEqual(before.undo);
+  expect((await bar.boundingBox())!.height).toBe(before.bar);
 });

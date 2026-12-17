@@ -234,10 +234,15 @@
     gap: 8px;
     min-width: 0;
   }
-  /* At large text the theme menu drops under the title rather than squeezing its name. */
+  /*
+   * At large text the theme menu drops under the title rather than squeezing its name. The
+   * group asks for no more than 24rem beside the actions, so they keep the first row on a
+   * laptop, and its own items wrap inside it instead.
+   */
   .app-bar__start {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     flex-wrap: wrap;
+    min-width: min(100%, 24rem);
   }
   .app-bar__end {
     flex-wrap: wrap;
@@ -285,9 +290,11 @@
    * comes from the bar, never from the message, so nothing beside it moves when one shows.
    */
   .app-bar__status {
+    position: relative;
     display: grid;
-    flex: 0 1 20rem;
+    flex: 1 1 8rem;
     min-width: 6rem;
+    max-width: 20rem;
     align-items: center;
   }
   .app-bar__status > * {
@@ -302,13 +309,25 @@
   .app-bar__covered {
     visibility: hidden;
   }
-  /* The notice wraps rather than cutting the name of what was undone (WCAG 1.4.4). */
+  /*
+   * The notice wraps rather than cutting the name of what was undone (WCAG 1.4.4). It starts
+   * on the save state's line and a second line hangs below the bar on the bar's own surface,
+   * so a long message never makes the bar taller and moves the page.
+   */
   .app-bar__notice {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline: -4px 0;
+    z-index: 1;
     min-width: 0;
+    padding-inline: 4px;
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface-raised);
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
     line-height: 1.25;
     overflow-wrap: anywhere;
+    transform: translateY(-0.625em);
   }
   .app-bar__blocked {
     color: var(--cinder-status-danger-text, var(--cinder-text-default));
@@ -368,6 +387,7 @@
       gap: 4px;
     }
     .app-bar__status {
+      position: static;
       flex: 0 0 auto;
       min-width: 0;
       max-width: 6rem;
@@ -382,6 +402,7 @@
       inset-inline: 12px;
       z-index: 1;
       padding: 4px 8px;
+      transform: none;
       border: 1px solid var(--cinder-border);
       border-radius: var(--cinder-radius-md);
       background: var(--cinder-surface-raised);
