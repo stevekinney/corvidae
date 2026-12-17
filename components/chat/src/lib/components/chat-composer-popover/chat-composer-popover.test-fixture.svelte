@@ -89,7 +89,7 @@
 >
   {#snippet composer(composerProps)}
     {#if richText}
-      <RichTextComposer bind:value {composerProps} />
+      <RichTextComposer bind:value {composerProps} {onSubmitted} />
     {:else}
       <TextareaComposer bind:this={composerApi} bind:value {composerProps} {onSubmitted} />
     {/if}

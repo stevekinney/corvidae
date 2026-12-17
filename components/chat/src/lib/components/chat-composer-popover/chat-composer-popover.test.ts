@@ -33,6 +33,9 @@ mock.module('@floating-ui/dom', () => ({
   // stands in for the whole module, so every middleware factory the composed tree
   // reaches has to be present or the helper calls `undefined`.
   size: (options: unknown) => ({ name: 'size', options, fn: () => ({}) }),
+  // The mock outlives this file in a shared test process, where Chat's composer loads the
+  // editor, whose completion popup imports `hide`.
+  hide: () => ({ name: 'hide', fn: () => ({}) }),
 }));
 
 const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/svelte');
@@ -279,28 +282,6 @@ describe('ChatComposerPopover', () => {
     expect(composer.getAttribute('aria-controls')).toBe(listbox.id);
     expect(composer.getAttribute('aria-activedescendant')).toBeTruthy();
     expect(listbox.getAttribute('aria-label')).toBe('Composer suggestions');
-  });
-
-  test('anchors the menu to a rich text composer as a caret source, not a text field', async () => {
-    render(ChatComposerPopoverFixture, { richText: true });
-    const composer = document.querySelector<HTMLElement>('#test-chat-input-editor')!;
-    composer.textContent = '/h';
-    const caret = document.createRange();
-    caret.setStart(composer.firstChild!, 2);
-    caret.collapse(true);
-    document.getSelection()?.removeAllRanges();
-    document.getSelection()?.addRange(caret);
-    await fireEvent.input(composer);
-    await tick();
-
-    await waitFor(() => expect(queryListbox()).not.toBeNull());
-    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
-    // A caret source's reference follows the editor's scroll ancestors through `contextElement`;
-    // a text field's measures a textarea mirror, which an editor has no value for.
-    const reference = computePositionSpy.mock.calls.at(-1)?.[0] as { contextElement?: Element };
-    expect(reference.contextElement).toBe(composer);
-    expect(composer.getAttribute('role')).toBe('combobox');
-    expect(composer.hasAttribute('aria-multiline')).toBe(false);
   });
 
   test('filters suggestions from the active slash token', async () => {
@@ -616,5 +597,100 @@ describe('ChatComposerPopover', () => {
     expect(Array.from(document.body.querySelectorAll('[role="option"]'))[0]?.textContent).toContain(
       'Alice',
     );
+  });
+});
+
+describe('ChatComposerPopover around a rich text composer', () => {
+  /** Put `text` in the `contenteditable` composer with the caret at its end, as typing does. */
+  async function typeRichText(text: string): Promise<HTMLElement> {
+    const composer = document.querySelector<HTMLElement>('#test-chat-input-editor')!;
+    composer.textContent = text;
+    composer.focus();
+    const caret = document.createRange();
+    caret.selectNodeContents(composer);
+    caret.collapse(false);
+    document.getSelection()?.removeAllRanges();
+    document.getSelection()?.addRange(caret);
+    await fireEvent.input(composer);
+    await tick();
+    return composer;
+  }
+
+  function press(composer: HTMLElement, key: string): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    composer.dispatchEvent(event);
+    return event;
+  }
+
+  test('anchors the menu as a caret source, not a text field', async () => {
+    render(ChatComposerPopoverFixture, { richText: true });
+    const composer = await typeRichText('/h');
+
+    await waitFor(() => expect(queryListbox()).not.toBeNull());
+    await waitFor(() => expect(computePositionSpy).toHaveBeenCalled());
+    // A caret source's reference follows the editor's scroll ancestors through `contextElement`;
+    // a text field's measures a textarea mirror, which an editor has no value for.
+    const reference = computePositionSpy.mock.calls.at(-1)?.[0] as { contextElement?: Element };
+    expect(reference.contextElement).toBe(composer);
+    expect(composer.getAttribute('role')).toBe('combobox');
+    expect(composer.hasAttribute('aria-multiline')).toBe(false);
+  });
+
+  test.each(['Enter', 'Tab'])(
+    '%s picks the active suggestion once and sends nothing',
+    async (key) => {
+      const selected: ChatComposerPopoverSelection<TestComposerCommand>[] = [];
+      const submitted: unknown[] = [];
+      render(ChatComposerPopoverFixture, {
+        richText: true,
+        onSelected: (selection: ChatComposerPopoverSelection<TestComposerCommand>) => {
+          selected.push(selection);
+        },
+        onSubmitted: (message: unknown) => submitted.push(message),
+      });
+      const composer = await typeRichText('/');
+      await waitFor(() => expect(queryListbox()).not.toBeNull());
+
+      expect(press(composer, key).defaultPrevented).toBe(true);
+      await tick();
+
+      expect(selected.map((selection) => selection.item.value)).toEqual(['help']);
+      expect(submitted).toEqual([]);
+      await waitForListboxToClose();
+    },
+  );
+
+  test('Escape dismisses the menu, which stays closed', async () => {
+    const dismissed: unknown[] = [];
+    render(ChatComposerPopoverFixture, {
+      richText: true,
+      onDismissed: () => dismissed.push(true),
+    });
+    const composer = await typeRichText('/h');
+    await waitFor(() => expect(queryListbox()).not.toBeNull());
+
+    press(composer, 'Escape');
+    await tick();
+    await waitForListboxToClose();
+    await tick();
+
+    expect(queryListbox()).toBeNull();
+    expect(composer.getAttribute('role')).toBe('textbox');
+    expect(composer.getAttribute('aria-multiline')).toBe('true');
+  });
+
+  test('Enter with no active suggestion sends the message', async () => {
+    const submitted: unknown[] = [];
+    render(ChatComposerPopoverFixture, {
+      richText: true,
+      onSubmitted: (message: unknown) => submitted.push(message),
+    });
+    const composer = await typeRichText('/zzzz');
+    await waitFor(() => expect(queryListbox()).not.toBeNull());
+
+    press(composer, 'Enter');
+
+    await waitFor(() => expect(submitted).toHaveLength(1));
+    expect(submitted[0]).toMatchObject({ content: '/zzzz' });
   });
 });
