@@ -69,7 +69,7 @@ const SMALLEST_SHOWN = 2;
  * overflow menu's measuring copies are. Those once drew outlines over empty space, and were
  * counted as places that changed (UX audit A6).
  */
-export function shownBox(element: Element): DOMRect | null {
+function shownBox(element: Element): DOMRect | null {
   const view = element.ownerDocument.defaultView;
   if (view === null) return null;
   if (
