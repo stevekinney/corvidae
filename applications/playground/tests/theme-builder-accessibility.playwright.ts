@@ -9,6 +9,7 @@ import {
   chooseThemeMenuItem,
   closeChecks,
   hasNoHorizontalOverflow,
+  openAdvanced,
   openBuilder,
   openChecks,
   previewFrame,
@@ -284,11 +285,12 @@ test.describe('axe on every builder surface and state', () => {
     await clean(page, 'import dialog with a supported result');
   });
 
-  test('the Source and dependencies disclosure', async ({ page }) => {
+  test('the Where this value comes from disclosure', async ({ page }) => {
     await select(page, 'Foundations', 'radius.large');
+    await openAdvanced(page);
     await page.locator('#theme-source-radius-large-header').click();
     await expect(page.getByTestId('source-disclosure')).toBeVisible();
-    await clean(page, 'source and dependencies disclosure');
+    await clean(page, 'where this value comes from disclosure');
   });
 
   test('the checks panel, passing and failing', async ({ page }) => {

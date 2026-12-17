@@ -32,7 +32,7 @@
       <div class="role__title">
         <strong>{role.name}</strong>
         <code>{role.path}</code>
-        {#if role.anchor}<span class="tag">Anchor</span>{/if}
+        {#if role.anchor}<span class="tag">Your color</span>{/if}
       </div>
       <dl class="role__values">
         <div>

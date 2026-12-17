@@ -220,7 +220,7 @@
     <Input
       id={`${idBase}-custom`}
       label={`${label} custom multiplier`}
-      description="A finite number from 0 to 4."
+      description="A number from 0 to 4."
       inputmode="decimal"
       autocomplete="off"
       value={custom}

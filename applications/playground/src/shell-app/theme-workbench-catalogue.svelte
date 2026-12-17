@@ -54,13 +54,12 @@
   );
   const sections = $derived(sectionsOf(rows));
   const groups = CATALOGUE_GROUPS.filter((group) => rowsInGroup(group.id).length > 0);
-  // Plain names for what a row shows: a linked token reads "from accent.text", a computed one
-  // reads "accent.solid + surface.base". The editor still says alias and recipe where it
-  // explains how one works.
+  // Plain words for the two kinds of row (UX audit C1): a copy reads "same as accent.text", a
+  // derived color "from accent.solid". Short enough that Colors only keeps its count beside it.
   const FILTERS = [
     { id: 'changed', label: 'Changed' },
-    { id: 'alias', label: 'Linked' },
-    { id: 'recipe', label: 'Computed' },
+    { id: 'alias', label: 'Copies' },
+    { id: 'recipe', label: 'Derived' },
   ] as const;
   const filtering = $derived(
     workbench.filter.trim() !== '' ||

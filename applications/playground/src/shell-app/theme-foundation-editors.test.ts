@@ -219,7 +219,7 @@ describe('validation', () => {
     expect(at('1.01')).toMatchObject({ ok: false });
     expect(at('-0.1')).toMatchObject({ ok: false });
     const refused = at('2');
-    expect(!refused.ok && refused.errors['amount']).toContain('Cinder limit');
+    expect(!refused.ok && refused.errors['amount']).toContain('Out of range');
   });
 
   test('z-index is a signed 32-bit integer', () => {

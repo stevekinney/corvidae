@@ -98,26 +98,34 @@ export function fieldsFromValue(kind: FoundationKind, value: JsonValue): Foundat
 export type FieldErrors = Partial<Record<string, string>>;
 export type BuiltValue = { ok: true; value: JsonValue } | { ok: false; errors: FieldErrors };
 
-/** What the profile allows, in words, labeled as Cinder's CSS limit rather than DTCG's. */
+/** What the profile allows, in plain words ("A number from 0 to 4."), never "finite". */
 export function profileHint(profile: ProfileDefinition | undefined): string {
   const range = profile?.range;
   if (profile === undefined || range === undefined) return '';
-  const parts: string[] = [];
-  if (range.integer === true) parts.push('a whole number');
-  else parts.push('finite');
+  const kind = range.integer === true ? 'A whole number' : 'A number';
   const { min, max } = range;
-  if (min !== undefined && max !== undefined) parts.push(`${min} to ${max}`);
-  else if (min !== undefined)
-    parts.push(range.minExclusive === true ? `above ${min}` : `${min} or more`);
-  else if (max !== undefined) parts.push(`${max} or less`);
-  const keywords = profile.keywords === undefined ? '' : ' Named weights are accepted.';
-  return `Cinder limit for ${profile.id}: ${parts.join(', ')}.${keywords}`;
+  const bounds =
+    min !== undefined && max !== undefined
+      ? ` from ${min} to ${max}`
+      : min !== undefined
+        ? range.minExclusive === true
+          ? ` above ${min}`
+          : ` of ${min} or more`
+        : max !== undefined
+          ? ` of ${max} or less`
+          : '';
+  const keywords = profile.keywords === undefined ? '' : ' Names such as bold work too.';
+  return `${kind}${bounds}.${keywords}`;
 }
 
+/** A value outside what the token accepts, said as the field's hint says it (UX audit C1). */
 function rangeProblem(row: CatalogueRow, part: number | string): string | undefined {
   if (row.profile?.range === undefined) return undefined;
-  const problem = profileRangeViolation(row.profile, part);
-  return problem === undefined ? undefined : `Cinder limit: ${problem}.`;
+  if (profileRangeViolation(row.profile, part) === undefined) return undefined;
+  const hint = profileHint(row.profile);
+  return typeof part === 'string'
+    ? `“${part}” is not a name this token accepts. ${hint}`
+    : `Out of range. ${hint}`;
 }
 
 function validateAmount(text: string): { amount?: number; error?: string } {

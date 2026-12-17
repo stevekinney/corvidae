@@ -363,7 +363,7 @@
       />
     {/if}
   </div>
-  <ThemeEditorAdvanced {workbench} {row} {compact} />
+  <ThemeEditorAdvanced {controller} {workbench} {row} {compact} />
 </div>
 
 <style>

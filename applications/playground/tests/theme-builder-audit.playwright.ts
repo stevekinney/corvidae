@@ -268,3 +268,49 @@ for (const size of [
     await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeInViewport();
   });
 }
+
+test('C1 and C8: the builder speaks plainly and draws no box inside the editor', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  await selectToken(page, 'Colors', 'accent.solid');
+  // Open everything the editor folds away, so the check covers every surface it shows.
+  await openAdvanced(page);
+  for (const name of ['Colors that follow this one', 'Where this value comes from']) {
+    const toggle = page.getByRole('button', { name, exact: true });
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  }
+  await expect(page.getByTestId('source-revision')).toBeVisible();
+  const text = await page.getByTestId('theme-workbench').innerText();
+  for (const jargon of [
+    'Authored color space',
+    'Effective background',
+    'Tiers drawn',
+    'Dependent roles',
+    'Source and dependencies',
+    'Rebind alias',
+    'Cinder limit',
+    'finite',
+    'Linked',
+    'Computed',
+  ]) {
+    expect(text, jargon).not.toContain(jargon);
+  }
+  // A box is a container bordered on all four sides; the owner wants flat rows instead.
+  const boxes = await page.getByTestId('editor-slot').evaluate((slot) =>
+    [...slot.querySelectorAll<HTMLElement>('div, section, li, ul, details, dl')]
+      .filter((element) => {
+        const style = getComputedStyle(element);
+        return (
+          element.getBoundingClientRect().width > 60 &&
+          (['Top', 'Right', 'Bottom', 'Left'] as const).every(
+            (side) =>
+              parseFloat(style[`border${side}Width`]) >= 1 &&
+              style[`border${side}Style`] !== 'none',
+          )
+        );
+      })
+      .map((element) => element.className),
+  );
+  expect(boxes).toEqual([]);
+});

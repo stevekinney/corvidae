@@ -488,7 +488,7 @@ describe('dependent roles', () => {
       },
     });
     flushSync();
-    await press('Dependent roles');
+    await press('Colors that follow this one');
     await until(() => target.querySelector('[data-testid="color-dependents"] button') !== null);
     const links = [
       ...target.querySelectorAll<HTMLButtonElement>('[data-testid="color-dependents"] button'),

@@ -122,7 +122,7 @@ describe('malformed members are named by path', () => {
 
   test('shadow: a bad blur and a negative blur', () => {
     expect(Object.keys(typed('shadow', 'blur', 'abc', 1))).toEqual(['layers.1.blur']);
-    expect(typed('shadow', 'blur', '-2')['layers.0.blur']).toContain('Cinder limit');
+    expect(typed('shadow', 'blur', '-2')['layers.0.blur']).toContain('Out of range');
   });
 
   test('shadow: an unparseable color; gradient: a position beyond 1 and fewer than two stops', () => {
@@ -137,7 +137,7 @@ describe('malformed members are named by path', () => {
     const position = stops.layers[2]!.members['position'] as { fields: { amount: string } };
     position.fields.amount = '2';
     const far = compositeToValue(stops);
-    expect(far.ok ? '' : far.errors['layers.2.position']).toContain('Cinder limit');
+    expect(far.ok ? '' : far.errors['layers.2.position']).toContain('Out of range');
     const one = errorsFor('gradient', (value) => [layer(value, 0)]);
     expect(one['layers']).toBe('A gradient needs at least two stops.');
   });
@@ -160,7 +160,7 @@ describe('malformed members are named by path', () => {
       return value;
     });
     expect(bezier['timingFunction']).toContain('between 0 and 1');
-    expect(typed('typography', 'lineHeight', '-1')['lineHeight']).toContain('Cinder limit');
+    expect(typed('typography', 'lineHeight', '-1')['lineHeight']).toContain('Out of range');
     expect(typed('typography', 'fontWeight', 'heavyish')['fontWeight']).toContain('heavyish');
   });
 });

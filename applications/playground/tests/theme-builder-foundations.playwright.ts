@@ -95,7 +95,7 @@ test.describe('number, weight and bezier tokens', () => {
     await select(page, 'opacity.disabled');
     await field(page, 'opacity.disabled').fill('1.5');
     await expect(field(page, 'opacity.disabled')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByText('Cinder limit', { exact: false }).first()).toBeVisible();
+    await expect(page.getByText('Out of range', { exact: false }).first()).toBeVisible();
     await field(page, 'opacity.disabled').fill('0.55');
     const slider = page.getByRole('slider', { name: 'Value slider' });
     await slider.focus();
@@ -353,7 +353,7 @@ test.describe('scale presets', () => {
     page,
   }) => {
     await select(page, 'space.4');
-    await page.getByLabel('Lock Space 4 (space.4)').check();
+    await page.getByLabel('Protect this value').check();
     // The lock is a commit the runtime evaluates first; the proposal is made once it has landed.
     await expect(undo(page)).toBeEnabled();
     await spacing(page).getByRole('button', { name: 'Compact (0.75)' }).click();
@@ -361,7 +361,7 @@ test.describe('scale presets', () => {
     await expect(locked).toBeDisabled();
     await expect(locked).not.toBeChecked();
     // Changing the theme after the proposal was made makes it stale.
-    await page.getByLabel('Lock Space 4 (space.4)').uncheck();
+    await page.getByLabel('Protect this value').uncheck();
     await expect(page.getByTestId('proposal-spacing-stale')).toBeVisible();
     await expect(
       spacing(page).getByRole('button', { name: /^Apply( to \d+ tokens?)?$/ }),

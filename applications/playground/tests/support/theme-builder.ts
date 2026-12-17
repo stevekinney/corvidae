@@ -116,7 +116,7 @@ export async function closeChecks(page: Page): Promise<void> {
 export async function showInPreview(
   page: Page,
   label: string,
-  group: 'Scenes the checks use' | 'Components' = 'Scenes the checks use',
+  group: 'Scenes' | 'Components' = 'Scenes',
 ): Promise<void> {
   await page.locator('#theme-builder-preview-show').click();
   await page.locator('#theme-builder-preview-show-search').fill(label);

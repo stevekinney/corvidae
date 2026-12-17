@@ -214,8 +214,8 @@
 >
   <h3 id="palette-heading" class:sr-only={inSheet}>Create a palette from one color</h3>
   <p class="note">
-    Generate a family from one seed color. The proposal is built from the shipped baseline, so your
-    current overrides never move an offset or an anchor. Nothing changes until you apply.
+    Pick one color and get a matching family for light and dark mode. It starts from Cinder’s own
+    colors, so what you have already changed does not shift it. Nothing changes until you apply.
   </p>
 
   <div class="inputs-frame">

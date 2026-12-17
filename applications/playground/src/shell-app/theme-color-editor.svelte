@@ -518,7 +518,7 @@
 
     <!-- Everything else about the color is one step away, after the controls that change it
          (UX audit B4): its color space and channels, and what it is and reaches. -->
-    <ThemeEditorAdvanced {workbench} {row} {compact}>
+    <ThemeEditorAdvanced {controller} {workbench} {row} {compact}>
       {#snippet extra()}
         <div class="editing" data-testid="color-advanced">
           <!-- The phone's sheet is half height (owner decision, 2026-12-15): the value field and

@@ -21,7 +21,6 @@
   import ThemePalettePanel from './theme-palette-panel.svelte';
   import ThemeReferencePanel from './theme-reference-panel.svelte';
   import ThemeScalePresets from './theme-scale-presets.svelte';
-  import ThemeSourceDisclosure from './theme-source-disclosure.svelte';
   import { editorForToken } from './theme-token-editors.ts';
   import ThemeTypographySpecimen from './theme-typography-specimen.svelte';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
@@ -201,7 +200,6 @@
       {/if}
       {#key row.path}
         <ThemeReferencePanel {controller} {workbench} {row} />
-        <ThemeSourceDisclosure {controller} {workbench} {row} />
       {/key}
     {:else}
       <p class="muted">Value editors appear once the theme has loaded.</p>

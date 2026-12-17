@@ -8,14 +8,18 @@
   import { Collapsible, CopyableValue } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
   import type { CatalogueRow } from './theme-builder-catalogue.ts';
+  import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
+  import ThemeSourceDisclosure from './theme-source-disclosure.svelte';
   import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
   let {
+    controller,
     workbench,
     row,
     compact = false,
     extra,
   }: {
+    controller: ThemeBuilderController;
     workbench: ThemeWorkbenchState;
     row: CatalogueRow;
     /** In the phone's sheet, whose header leaves out the path to give the value room. */
@@ -54,6 +58,9 @@
           </dd>
         </div>
       </dl>
+      <!-- Where the value comes from and what reads it: a long list computed on request, so it
+           stays one more step away inside Advanced, a flat toggle rather than a box (C8). -->
+      <ThemeSourceDisclosure {controller} {workbench} {row} />
     </div>
   {/snippet}
 </Collapsible>

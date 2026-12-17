@@ -298,7 +298,7 @@ describe('rebinding an alias', () => {
   test('the picker lists compatible tokens, and choosing one previews before anything changes', async () => {
     const { controller } = await mountPanel(aliasRow());
     expect(h.target.querySelector('[data-testid="reference-alias"]')).not.toBeNull();
-    await click('Rebind alias');
+    await click('Link to another token');
     await typeInto('-search', 'fx.oth');
     expect(h.target.querySelectorAll('[data-testid="alias-candidates"] li')).toHaveLength(1);
     const revision = controller.draft!.revision;

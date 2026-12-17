@@ -178,7 +178,7 @@ test('5. edits a composite shadow member and rebinds an alias, each undoable', a
 
   await select('Foundations', 'radius.surface');
   const reference = page.getByTestId('reference-panel');
-  await reference.getByRole('button', { name: 'Rebind alias' }).click();
+  await reference.getByRole('button', { name: 'Link to another token' }).click();
   await reference.locator('input[id$="-search"]').fill('radius.small');
   const aliasBefore = await frameVar('--cinder-radius-surface');
   await reference.getByRole('button', { name: 'Alias radius.surface to radius.small' }).click();
