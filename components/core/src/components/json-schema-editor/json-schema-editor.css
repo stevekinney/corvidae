@@ -306,6 +306,12 @@
     inline-size: 7rem;
   }
 
+  /* No property has a description yet: the column is not drawn, so Field takes its room. */
+  .cinder-jse-property-table--no-descriptions .cinder-jse-property-table__description-heading,
+  .cinder-jse-property-table--no-descriptions .cinder-jse-property-row__description {
+    display: none;
+  }
+
   .cinder-jse-property-table__required-heading {
     inline-size: 6rem;
   }

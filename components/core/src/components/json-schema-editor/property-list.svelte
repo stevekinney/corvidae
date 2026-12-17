@@ -61,6 +61,14 @@
   }: PropertyListProps = $props();
 
   const propertyNames = $derived(Object.keys(properties));
+  // A Description column no property fills is a wide empty band between Type and Required, so the
+  // column is left out until a property has a description.
+  const anyDescription = $derived(
+    propertyNames.some((name) => {
+      const schema = properties[name];
+      return typeof schema === 'object' && schema !== null && !!schema.description;
+    }),
+  );
   const requiredOnly = $derived(required.filter((name) => !propertyNames.includes(name)));
 
   // Per-row draft names so a partial typed name doesn't reshape the parent.
@@ -371,7 +379,10 @@
     <p class="cinder-jse-property-list__empty">No properties yet.</p>
   {:else}
     <Table
-      class="cinder-jse-property-table"
+      class={classNames(
+        'cinder-jse-property-table',
+        !anyDescription && 'cinder-jse-property-table--no-descriptions',
+      )}
       aria-label={parentKey ? `Properties of ${parentKey}` : 'Schema properties'}
     >
       <Table.Header class={classNames(depth > 0 && 'cinder-sr-only')}>
@@ -590,7 +601,7 @@
       class="cinder-jse-required-only"
       variant="flat"
       trigger={`Required fields not yet defined (${requiredOnly.length})`}
-      open={!readonly || requiredOnly.length > 0}
+      open={requiredOnly.length > 0}
     >
       <div class="cinder-jse-required-only__panel">
         {#each requiredOnly as name (name)}

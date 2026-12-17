@@ -1556,4 +1556,10 @@ describe('JsonSchemaEditor round-three layout', () => {
     expect(source).toContain('cinder-jse-toolbar__compile-warning');
     expect(source).toContain('{editorState.validationResult.compileError}');
   });
+
+  test('a compile warning that restates a listed error is printed once, with no second badge', async () => {
+    const source = await Bun.file(new URL('./json-schema-toolbar.svelte', import.meta.url)).text();
+    expect(source).toContain('{#if compileWarningIsNew}');
+    expect(source).toMatch(/compileError\.includes\(validationError\.message\)/);
+  });
 });
