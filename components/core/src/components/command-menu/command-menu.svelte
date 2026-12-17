@@ -1,5 +1,6 @@
 <script lang="ts" module>
   export type {
+    CommandMenuCaretSource,
     CommandMenuCompletion,
     CommandMenuProps,
     CommandMenuSelection,
@@ -12,6 +13,7 @@
 <script lang="ts">
   import type { CommandMenuProps } from './command-menu.types.ts';
   import { getCaretRect } from './caret-rect.svelte.ts';
+  import { isCaretSource } from './command-menu-anchor.ts';
   import { applyHostAttributes } from './command-menu-host-semantics.ts';
   import {
     computeGhostOverlayFontStyle,
@@ -48,10 +50,21 @@
     class: className,
   }: CommandMenuProps = $props();
 
+  // The anchor is a text field or a caret source (a `contenteditable` host that supplies its own
+  // caret rectangle). Everything that attaches to the DOM (key listeners, the combobox
+  // attributes, the portal's inherited attributes, the outside-pointerdown check) keys on
+  // `anchorElement`, which keeps its identity when a caret source object is replaced with one for
+  // the same element, so a new caret rectangle never re-attaches listeners or resets an IME
+  // composition. Only the caret rectangle and the dismissal latch read the source itself.
+  const caretSource = $derived(anchor && isCaretSource(anchor) ? anchor : null);
+  const fieldAnchor = $derived(anchor && !isCaretSource(anchor) ? anchor : null);
+  const anchorElement = $derived<HTMLElement | null>(fieldAnchor ?? caretSource?.element ?? null);
+  const usesCaretSource = $derived(caretSource !== null);
+
   const portalAttachment = createPortalAttachment({
     target: () => document.body,
     inheritAttributes: true,
-    source: () => anchor,
+    source: () => anchorElement,
   });
 
   let mounted = $state(false);
@@ -62,12 +75,16 @@
   // caret movement (not just prop changes) take a dependency on this.
   let selectionGeneration = $state(0);
   let composing = $state(false);
+  // What the Escape latch keys on. A text field latches on its value and selection. A caret
+  // source cannot expose either, so it latches on the caret rectangle's top-left corner
+  // (`rectKey`): the latch lifts as soon as the caret moves.
   let dismissedTrigger: {
-    anchor: HTMLInputElement | HTMLTextAreaElement;
+    anchor: HTMLElement;
     value: string;
     caretIndex: number;
     selectionStart: number | null;
     selectionEnd: number | null;
+    rectKey: string | null;
   } | null = $state(null);
   const commandList = createCommandListState(() => listboxId);
 
@@ -85,20 +102,43 @@
   const caretIndex = $derived.by(() => {
     if (caretIndexProp !== undefined) return caretIndexProp;
     void selectionGeneration;
-    return anchor?.selectionEnd ?? 0;
+    return fieldAnchor?.selectionEnd ?? 0;
   });
   const caretAnchor = $derived.by<VirtualElement | null>(() => {
-    const anchorElement = anchor;
+    const source = caretSource;
+    if (source) {
+      // A new virtual element on every selection generation makes the overlay read the rectangle
+      // again; `contextElement` lets floating-ui follow the host's scroll ancestors.
+      void selectionGeneration;
+      return {
+        contextElement: source.element,
+        getBoundingClientRect() {
+          return source.getCaretRect() ?? source.element.getBoundingClientRect();
+        },
+      };
+    }
+    const field = fieldAnchor;
     const currentCaretIndex = caretIndex;
-    if (!anchorElement) return null;
+    if (!field) return null;
     return {
       getBoundingClientRect() {
-        return (
-          getCaretRect(anchorElement, currentCaretIndex) ?? anchorElement.getBoundingClientRect()
-        );
+        return getCaretRect(field, currentCaretIndex) ?? field.getBoundingClientRect();
       },
     };
   });
+
+  /**
+   * What identifies a caret source's trigger for the Escape latch: the caret rectangle's top-left
+   * corner, or the host's `query` for a host that reports no rectangle. `null` for a text field,
+   * which latches on its own value and selection instead. The `query` is no key while a rectangle
+   * exists because a host clears it when the menu is dismissed, which would lift the latch at
+   * once.
+   */
+  function readCaretRectKey(): string | null {
+    if (!caretSource) return null;
+    const rect = caretSource.getCaretRect();
+    return rect ? `${rect.left}:${rect.top}` : `query:${query}`;
+  }
 
   const anchoredOverlay = createAnchoredOverlay({
     open: () => open,
@@ -132,7 +172,7 @@
   const caretAtFieldEnd = $derived.by(() => {
     void selectionGeneration;
     void query;
-    const currentAnchor = anchor;
+    const currentAnchor = fieldAnchor;
     if (!currentAnchor) return false;
     return (
       currentAnchor.selectionStart === currentAnchor.selectionEnd &&
@@ -152,7 +192,7 @@
     open: () => open,
     composing: () => composing,
     caretAtFieldEnd: () => caretAtFieldEnd,
-    rightToLeft: () => isRightToLeftElement(anchor),
+    rightToLeft: () => isRightToLeftElement(anchorElement),
     query: () => query,
     caretIndex: () => caretIndex,
     activeItemId: () => (open ? commandList.activeItemId : null),
@@ -161,12 +201,12 @@
 
   const ghostRect = $derived.by(() => {
     void selectionGeneration;
-    if (!anchor || !inlineCompletion.visible) return null;
-    return getCaretRect(anchor, anchor.value.length);
+    if (!fieldAnchor || !inlineCompletion.visible) return null;
+    return getCaretRect(fieldAnchor, fieldAnchor.value.length);
   });
 
   const ghostStyle = $derived.by(() => {
-    if (!anchor) return '';
+    if (!fieldAnchor) return '';
     const rect = ghostRect;
     // No `height` here: the rect's height is a line-height estimate from
     // getCaretRect, not a hard glyph box — clamping to it would clip a
@@ -174,13 +214,13 @@
     const position = rect
       ? `position: fixed; left: ${rect.left}px; top: ${rect.top}px;`
       : 'position: fixed;';
-    return `${position} ${computeGhostOverlayFontStyle(anchor)}`;
+    return `${position} ${computeGhostOverlayFontStyle(fieldAnchor)}`;
   });
 
   const ghostPortalAttachment = createPortalAttachment({
     target: () => document.body,
     inheritAttributes: true,
-    source: () => anchor,
+    source: () => anchorElement,
   });
 
   $effect(() => {
@@ -191,14 +231,23 @@
     commandList.syncListboxId(listboxId);
   });
 
+  /** The text the Escape latch compares: a text field's value. A caret source has none. */
+  function readLatchValue(): string | undefined {
+    return fieldAnchor ? fieldAnchor.value : caretSource ? '' : undefined;
+  }
+
   $effect(() => {
-    const currentAnchor = anchor;
-    const currentValue = currentAnchor?.value;
+    const currentAnchor = anchorElement;
+    const currentValue = readLatchValue();
+    // A caret source's rectangle is not reactive; every caret move bumps this generation.
+    if (caretSource) void selectionGeneration;
+    const currentRectKey = readCaretRectKey();
     if (
       dismissedTrigger &&
       (dismissedTrigger.anchor !== currentAnchor ||
         dismissedTrigger.value !== currentValue ||
-        dismissedTrigger.caretIndex !== caretIndex)
+        dismissedTrigger.caretIndex !== caretIndex ||
+        dismissedTrigger.rectKey !== currentRectKey)
     ) {
       dismissedTrigger = null;
     }
@@ -207,22 +256,25 @@
       dismissedTrigger &&
       dismissedTrigger.anchor === currentAnchor &&
       dismissedTrigger.value === currentValue &&
-      dismissedTrigger.caretIndex === caretIndex
+      dismissedTrigger.caretIndex === caretIndex &&
+      dismissedTrigger.rectKey === currentRectKey
     ) {
       open = false;
     }
   });
 
   $effect(() => {
-    const currentAnchor = anchor;
+    const currentAnchor = anchorElement;
     if (!currentAnchor) return;
 
     function clearDismissalWhenSelectionMoves() {
       if (
         dismissedTrigger?.anchor === currentAnchor &&
-        (dismissedTrigger.value !== currentAnchor.value ||
-          dismissedTrigger.selectionStart !== currentAnchor.selectionStart ||
-          dismissedTrigger.selectionEnd !== currentAnchor.selectionEnd)
+        (dismissedTrigger.value !== readLatchValue() ||
+          dismissedTrigger.rectKey !== readCaretRectKey() ||
+          (fieldAnchor &&
+            (dismissedTrigger.selectionStart !== fieldAnchor.selectionStart ||
+              dismissedTrigger.selectionEnd !== fieldAnchor.selectionEnd)))
       ) {
         dismissedTrigger = null;
       }
@@ -238,6 +290,12 @@
     const stopInput = on(currentAnchor, 'input', clearDismissalWhenSelectionMoves);
     const stopClick = on(currentAnchor, 'click', clearDismissalWhenSelectionMoves);
     const stopKeyup = on(currentAnchor, 'keyup', clearDismissalWhenSelectionMoves);
+    // A `contenteditable` reports caret movement on the document, not on the element, and only
+    // while the menu is open does the rectangle need to follow it.
+    const stopDocumentSelectionchange =
+      usesCaretSource && open
+        ? on(document, 'selectionchange', clearDismissalWhenSelectionMoves)
+        : undefined;
 
     return () => {
       stopSelectionchange();
@@ -245,6 +303,7 @@
       stopInput();
       stopClick();
       stopKeyup();
+      stopDocumentSelectionchange?.();
     };
   });
 
@@ -263,8 +322,8 @@
   // is the only thing that triggers the expensive `getCaretRect` mirror-div
   // read/write cycle downstream.
   $effect(() => {
-    if (!anchor || !inlineCompletion.visible) return;
-    const currentAnchor = anchor;
+    if (!fieldAnchor || !inlineCompletion.visible) return;
+    const currentAnchor = fieldAnchor;
 
     let pendingFrame: number | null = null;
     const bumpSelectionGeneration = () => {
@@ -318,18 +377,21 @@
   // a bare textbox with a scrolling popup it never focuses is not. `aria-autocomplete="both"`,
   // which a host passes when ghost-text completion is on, is kept.
   $effect(() => {
-    const host = anchor;
+    const host = anchorElement;
     if (!open || !host) return;
     return applyHostAttributes(host, {
       role: 'combobox',
       'aria-expanded': 'true',
       'aria-controls': commandList.listboxId,
       'aria-autocomplete': host.getAttribute('aria-autocomplete') === 'both' ? 'both' : 'list',
+      // A combobox does not support `aria-multiline`: a multi-line textbox host (a `contenteditable`
+      // editor) gives it up while the menu is open, and gets it back on close.
+      'aria-multiline': null,
     });
   });
 
   $effect(() => {
-    const host = anchor;
+    const host = anchorElement;
     if (!open || !host) return;
     return applyHostAttributes(host, { 'aria-activedescendant': commandList.activeItemId });
   });
@@ -346,13 +408,14 @@
 
   function dismiss({ latch = false }: { latch?: boolean } = {}) {
     if (!open) return;
-    if (latch && anchor) {
+    if (latch && anchorElement) {
       dismissedTrigger = {
-        anchor,
-        value: anchor.value,
+        anchor: anchorElement,
+        value: readLatchValue() ?? '',
         caretIndex,
-        selectionStart: anchor.selectionStart,
-        selectionEnd: anchor.selectionEnd,
+        selectionStart: fieldAnchor?.selectionStart ?? null,
+        selectionEnd: fieldAnchor?.selectionEnd ?? null,
+        rectKey: readCaretRectKey(),
       };
     }
     open = false;
@@ -456,6 +519,21 @@
       }
     }
 
+    // A caret source has no ghost text, so Tab completes with the active option, as Enter does.
+    // Without an active option, or modified, Tab is left to the host and to focus traversal.
+    if (
+      usesCaretSource &&
+      !isComposingEvent &&
+      event.key === 'Tab' &&
+      !isModifiedKey(event) &&
+      commandList.activeItemId !== null
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      activateItemById(commandList.activeItemId);
+      return;
+    }
+
     commandList.handleKeydown({
       event,
       onEnter: activateItemById,
@@ -466,18 +544,19 @@
   function handleDocumentPointerdown(event: PointerEvent) {
     const target = event.target;
     if (!(target instanceof Node)) return;
-    if (anchor?.contains(target)) return;
+    if (anchorElement?.contains(target)) return;
     if (listElement?.contains(target)) return;
     dismiss();
   }
 
   $effect(() => {
-    if (!open || !anchor) return;
-    const stopKeydown = on(anchor, 'keydown', handleKeydown);
-    const stopCompositionStart = on(anchor, 'compositionstart', () => {
+    const host = anchorElement;
+    if (!open || !host) return;
+    const stopKeydown = on(host, 'keydown', handleKeydown);
+    const stopCompositionStart = on(host, 'compositionstart', () => {
       composing = true;
     });
-    const stopCompositionEnd = on(anchor, 'compositionend', () => {
+    const stopCompositionEnd = on(host, 'compositionend', () => {
       composing = false;
     });
     const stopPointerdown = on(document, 'pointerdown', handleDocumentPointerdown, {
@@ -500,7 +579,7 @@
   });
 </script>
 
-{#if mounted && open && anchor && inlineCompletion.visible}
+{#if mounted && open && fieldAnchor && inlineCompletion.visible}
   <span
     {@attach ghostPortalAttachment}
     aria-hidden="true"

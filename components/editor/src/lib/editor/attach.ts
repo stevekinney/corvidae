@@ -50,6 +50,9 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
     getPlaceholderConfiguration,
     placeholderListboxId,
     onPlaceholderStatusChange,
+    getReferenceSchemes,
+    oncaretcontextchange,
+    onbeforekeydown,
   } = options;
 
   return (element: HTMLElement) => {
@@ -65,6 +68,7 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
     const ariaLabel = untrack(() => getAriaLabel());
     const plugins = untrack(() => getPlugins?.() ?? []);
     const placeholders = untrack(() => getPlaceholderConfiguration?.());
+    const referenceSchemes = untrack(() => getReferenceSchemes?.());
     let latestPlaceholders = placeholders;
 
     const editorConfiguration: EditorConfig = {
@@ -80,6 +84,9 @@ export function createEditorAttachment(options: EditorAttachmentOptions): Attach
       ...(placeholders && { placeholders }),
       ...(placeholderListboxId && { placeholderListboxId }),
       ...(onPlaceholderStatusChange && { onPlaceholderStatusChange }),
+      ...(referenceSchemes && { referenceSchemes }),
+      ...(oncaretcontextchange && { oncaretcontextchange }),
+      ...(onbeforekeydown && { onbeforekeydown }),
     };
 
     // Placeholder configuration is live: every new configuration object is

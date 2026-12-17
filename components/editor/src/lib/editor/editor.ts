@@ -1,9 +1,17 @@
 import { getMarkdown, replaceAll } from '@milkdown/kit/utils';
 import { EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
+import {
+  createCaretContextPlugin,
+  readCaretContext,
+  readCaretRect,
+  replaceBeforeCaret,
+} from './caret-completion.ts';
 import { preloadCommandRuntime } from './commands.ts';
 import { notifySelection } from './editor-selection.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
 import { preloadLazyPluginRuntime } from './milkdown-plugin-runtime.js';
+import { createReferenceKeysPlugin, createReferenceSchemaPlugins } from './reference-plugin.ts';
+import { resolveReferenceSchemes, type ResolvedReferenceSchemes } from './reference-schemes.ts';
 import { createTemplateCompletionPlugin } from './template-completion-plugin.ts';
 import { createTemplateInvalidDecorationPlugin } from './template-invalid-decoration-plugin.ts';
 import {
@@ -114,9 +122,20 @@ function withAriaLabel(
 function addOptionalPlugins(
   builder: EditorBuilder,
   initialPlaceholders: ResolvedPlaceholderConfiguration,
-  config: Pick<EditorConfig, 'placeholderListboxId' | 'onPlaceholderStatusChange'>,
+  config: Pick<
+    EditorConfig,
+    'placeholderListboxId' | 'onPlaceholderStatusChange' | 'oncaretcontextchange'
+  >,
+  referenceSchemes: ResolvedReferenceSchemes,
   plugins: NonNullable<EditorConfig['plugins']>,
 ): EditorBuilder {
+  const { oncaretcontextchange } = config;
+  for (const plugin of createReferenceSchemaPlugins(referenceSchemes))
+    builder = builder.use(plugin);
+  for (const plugin of createReferenceKeysPlugin(referenceSchemes)) builder = builder.use(plugin);
+  if (oncaretcontextchange) {
+    builder = builder.use(createCaretContextPlugin((context) => oncaretcontextchange(context)));
+  }
   builder = builder
     .use(createTemplatePlaceholderConfigurationPlugin(initialPlaceholders))
     .use(
@@ -188,6 +207,30 @@ function createEditorKeymapWithCallbacks(
   return createEditorKeymap({
     ...(onlinkshortcut ? { onlinkshortcut } : {}),
     ...(onCommentShortcut ? { onCommentShortcut } : {}),
+  });
+}
+
+/**
+ * Offer every keydown to the host before the editor's own handling. A direct view prop is
+ * consulted before any plugin's, so the host's hook runs ahead of the keymaps and of the
+ * placeholder completion's keys. A key the hook takes has its default action prevented here,
+ * because the browser would otherwise act on it (Enter inserts a line break, Tab leaves the
+ * editor) with nothing left in the editor to prevent it.
+ */
+function installKeyHook(
+  view: EditorState['view'],
+  onbeforekeydown: NonNullable<EditorConfig['onbeforekeydown']>,
+  isDestroyed: () => boolean,
+): void {
+  view.setProps({
+    handleDOMEvents: {
+      ...view.props.handleDOMEvents,
+      keydown: (_editorView, event) => {
+        if (isDestroyed() || onbeforekeydown(event) !== true) return false;
+        event.preventDefault();
+        return true;
+      },
+    },
   });
 }
 
@@ -315,14 +358,27 @@ export async function createEditor(
     });
   });
   let installedPlaceholders: PlaceholderEditorConfiguration | undefined = placeholders;
+  const referenceSchemes = resolveReferenceSchemes(config.referenceSchemes);
+  const { oncaretcontextchange, onbeforekeydown } = config;
   const editor = await addOptionalPlugins(
     builder,
     resolvePlaceholderConfiguration(placeholders),
-    config,
+    {
+      ...config,
+      ...(oncaretcontextchange
+        ? {
+            oncaretcontextchange: (context) => {
+              if (!isDestroyed) oncaretcontextchange(context);
+            },
+          }
+        : {}),
+    },
+    referenceSchemes,
     plugins,
   ).create();
 
   const view = editor.ctx.get(editorViewCtx);
+  if (onbeforekeydown) installKeyHook(view, onbeforekeydown, () => isDestroyed);
 
   configureView(
     view,
@@ -358,6 +414,19 @@ export async function createEditor(
 
     hasPendingInternalChange() {
       return hasPendingInternalChange;
+    },
+
+    getCaretContext() {
+      return readCaretContext(view.state);
+    },
+
+    getCaretRect() {
+      return isDestroyed ? null : readCaretRect(view);
+    },
+
+    replaceBeforeCaret(length, replacement) {
+      if (isDestroyed) return false;
+      return replaceBeforeCaret(view, length, replacement, referenceSchemes);
     },
 
     setMarkdown(content: string) {

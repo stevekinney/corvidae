@@ -1,0 +1,109 @@
+{
+  "issue": "COR-3203_COR-3204",
+  "branch": "cor-3203-composer-foundations-fix5",
+  "checkedAt": "e25d4c07a277257e56002b6efe0ffdea79fbc9d6",
+  "briefVersion": "d77c25020f95",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3203 AC1",
+      "status": "met-on-branch",
+      "evidence": "command-menu-caret-source.test.ts: opens against a contenteditable, positions from the rect, repositions when it changes"
+    },
+    {
+      "id": "COR-3203 AC2",
+      "status": "met-on-branch",
+      "evidence": "revised 2026-12-17: describe.each over text field and caret source for Arrow Up/Down, Home, End, Enter, Escape; with a caret source Tab selects the active option, is default-prevented and does not propagate (command-menu-caret-source.test.ts), with Shift/Alt/Ctrl/Meta+Tab and Tab during IME composition left alone; the text field Tab test is unchanged (Tab left to the host)"
+    },
+    {
+      "id": "COR-3203 AC3",
+      "status": "met-on-branch",
+      "evidence": "IME tests (isComposing and keyCode 229, now including Tab) in command-menu-caret-source.test.ts"
+    },
+    {
+      "id": "COR-3203 AC4",
+      "status": "met-on-branch",
+      "evidence": "onStateChange test reports listbox id and active option id"
+    },
+    {
+      "id": "COR-3203 AC5",
+      "status": "met-on-branch",
+      "evidence": "the whole components/core suite passes in correction 5, including the command-menu, combobox, multi-select and chat-composer-popover suites; the menu now also lifts aria-multiline off a host while it is a combobox (new test in command-menu-caret-source.test.ts), which no existing test asserted"
+    },
+    {
+      "id": "COR-3203 AC6",
+      "status": "met-on-branch",
+      "evidence": "command-menu.type-test.ts with @ts-expect-error for onComplete and caretIndex on a caret source; core typecheck exit 0"
+    },
+    {
+      "id": "COR-3203 AC7",
+      "status": "met-on-branch",
+      "evidence": "README Caret source anchor section and command-menu.a11y.md updated for Tab and aria-multiline, examples/slash-in-contenteditable.example.svelte (caption names Enter or Tab) and its examples.json entry; core metadata --check OK"
+    },
+    {
+      "id": "COR-3203 AC8",
+      "status": "met-on-branch",
+      "evidence": "spec written, runs on CI: testing/browser-fixtures fixture command-menu-caret-source and tests/command-menu-caret-source.playwright.ts assert the menu corner within 12px of the caret; passed on CI run 49949076017. Correction 5: the open-state fixtures no longer type or hide their root; the host text, a DOM Range and the menu's bindable open place the state on load. visual-diff run 49980314139 rendered all 12 menu-open sweep captures (light and dark, three viewports) with the axe gate passing and the menu open inside the viewport; the spec's two menu-open tests were NOT executed by that run (the dry-run plan requires a full run, so the targeted browser lane was not dispatched), and are CI only"
+    },
+    {
+      "id": "COR-3204 AC1",
+      "status": "met-on-branch",
+      "evidence": "reference-chips.test.ts table: spaces, brackets, backslashes, emphasis characters, non-ASCII, escaped destination"
+    },
+    {
+      "id": "COR-3204 AC2",
+      "status": "met-on-branch",
+      "evidence": "revised 2026-12-17: reference-chips.test.ts 'saves $name as the source plus exactly one trailing line feed, and a second round trip is identical' for every table row (70 tests pass)"
+    },
+    {
+      "id": "COR-3204 AC3",
+      "status": "met-on-branch",
+      "evidence": "unconfigured, http, https, mailto, tel stay links; web schemes never chips even if configured; no schemes registers no node"
+    },
+    {
+      "id": "COR-3204 AC4",
+      "status": "met-on-branch",
+      "evidence": "Arrow Left/Right, Backspace, Delete, selected-chip tests; chip is an atom with contentEditable false"
+    },
+    {
+      "id": "COR-3204 AC5",
+      "status": "met-on-branch",
+      "evidence": "copy via serializeForClipboard then pasteHTML yields the same chip; plain text is the Markdown link; hostile pasted markup tests"
+    },
+    {
+      "id": "COR-3204 AC6",
+      "status": "met-on-branch",
+      "evidence": "role img name test: label, or kind then label"
+    },
+    {
+      "id": "COR-3204 AC7",
+      "status": "met-on-branch",
+      "evidence": "caret context tests for paragraph, list item, code block, inline code, range selection, chip, and the change callback"
+    },
+    {
+      "id": "COR-3204 AC8",
+      "status": "met-on-branch",
+      "evidence": "spec written, runs on CI: components/editor/browser/tests/markdown-editor-caret.playwright.ts (rectangle inside the second line; @ completion in a list item: menu corner within 12px horizontally and 12px plus the 6px offset vertically, Arrow Down moves the active option with the caret on its line, Tab selects and inserts the chip with no indent and focus kept, Enter selects); passed on CI run 49949076017. Correction 5: the completion-open states put the Markdown, the caret (the editor's own view) and the menu's open and query in place directly on a visible root. visual-diff run 49980314139 rendered all 12 completion-open sweep captures with the axe gate passing and the menu at the caret; the spec's two completion-open tests were NOT executed by that run, and are CI only. The open states render a fixture-local composition of the example's pieces (the example owns its open state and takes no test prop); the assertion state and typed tests still use the example itself"
+    },
+    {
+      "id": "COR-3204 AC9",
+      "status": "met-on-branch",
+      "evidence": "replaceBeforeCaret tests: plain text and chip, one undo step, caret after, typing after is its own step, refusals"
+    },
+    {
+      "id": "COR-3204 AC10",
+      "status": "met-on-branch",
+      "evidence": "key hook tests for Enter, Tab, ArrowUp, ArrowDown, Escape taken and declined, and taken before the placeholder completion; reference-completion.example.test.ts mounts the example against the real editor through its .ProseMirror element with DOM events (no prop, no module mock) and shows Tab goes to the menu with no list indent"
+    },
+    {
+      "id": "COR-3204 AC11",
+      "status": "met-on-branch",
+      "evidence": "existing template-completion tests pass unchanged"
+    },
+    {
+      "id": "COR-3204 AC12",
+      "status": "met-on-branch",
+      "evidence": "editor README and component README sections, examples/reference-completion.example.svelte with its examples.json entry; components:check passes in focused checks"
+    }
+  ]
+}
