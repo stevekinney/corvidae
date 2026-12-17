@@ -226,14 +226,16 @@
   // rather than silently truncating to first-N.
   const maxTableBins = 10;
   // A visible table keeps only as many frame columns as fit its box, so no column is cut off
-  // mid-glyph behind a scroll; the caption says how many were sampled. The estimate is generous
-  // (a 144px frequency column and 80px per frame column: a header such as "Frequency bin" and a
-  // value such as "0.532" with their cell padding measure wider than the 64px first assumed), and
-  // two columns is the floor. A screen-reader table has no width, so it keeps ten.
+  // mid-glyph behind a scroll; the visible note under the table says how many were sampled. The
+  // estimate is deliberately pessimistic (the frequency column is the widest, a "Frequency bin"
+  // header with its cell padding measures about 176px, and a frame column about 96px), because a
+  // column cut off at the edge reads as the end of the data. One frame column is the floor: the
+  // full set stays in the table's own scroll box and in the screen-reader table, which has no
+  // width and keeps ten.
   const maxTableFrames = $derived(
     dataTableVisibility === 'screen-reader-only'
       ? 10
-      : Math.min(10, Math.max(2, Math.floor((measuredWidth - 144) / 80))),
+      : Math.min(10, Math.max(1, Math.floor((measuredWidth - 176) / 96))),
   );
   const tableFrameStep = $derived(Math.max(1, Math.ceil(frames.length / maxTableFrames)));
   const tableBinStep = $derived(Math.max(1, Math.ceil(binCount / maxTableBins)));
@@ -373,6 +375,14 @@
       </div>
     {:else}
       {@render dataTable(true)}
+      {#if isTruncated}
+        <!-- The table keeps a sample so no column is cut off; this says so where a sighted reader
+             looks, not only in the caption. -->
+        <p class="cinder-spectrogram__note">
+          Showing {tableFrames.length} of {frames.length} frames and {tableBinIndices.length} of {binCount}
+          frequency bins. The heatmap above shows all of them.
+        </p>
+      {/if}
     {/if}
   {/if}
 </figure>

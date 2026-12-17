@@ -17,7 +17,8 @@
 <RingChart
   label="Audience engagement"
   {series}
-  description="Each ring is a percentage of the 1,000 people in the audience."
+  description="Each ring is the percentage of the 1,000 people in the audience who reached that stage."
+  valueFormatter={(value) => `${value}%`}
   centerLabel="People"
   centerValue="1,000"
   legendPosition="end"

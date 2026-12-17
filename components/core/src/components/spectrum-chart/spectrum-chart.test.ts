@@ -274,3 +274,33 @@ describe('SpectrumChart', () => {
     expect(container.querySelector('svg')?.getAttribute('role')).toBe('img');
   });
 });
+
+describe('SpectrumChart axis labels', () => {
+  const crowded = Array.from({ length: 60 }, (_, index) => ({
+    label: `${(index + 1) * 55} Hz`,
+    value: index === 7 ? 1 : 0.1,
+  }));
+
+  test('the tallest bar and the last bar stay labelled however far the labels are thinned', () => {
+    const { container } = render(SpectrumChart, { label: 'Crowded', bins: crowded });
+    const labels = [...container.querySelectorAll('.cinder-spectrum-chart__tick-label')].map(
+      (node) => node.textContent,
+    );
+    expect(labels).toContain('440 Hz');
+    expect(labels).toContain('3300 Hz');
+  });
+
+  test('a small bin keeps a visible bar', () => {
+    const { container } = render(SpectrumChart, {
+      label: 'Tiny',
+      bins: [
+        { label: 'a', value: 1000 },
+        { label: 'b', value: 0.001 },
+      ],
+    });
+    const heights = [...container.querySelectorAll('rect[data-cinder-bin]')].map((rect) =>
+      Number(rect.getAttribute('height')),
+    );
+    expect(heights[1]).toBeGreaterThanOrEqual(2);
+  });
+});

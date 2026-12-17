@@ -85,6 +85,21 @@
     text-decoration: line-through;
   }
 
+  /* A one-series legend is a label, not a control: no border, no hover, nothing to press. */
+  /* A stacked chart's bands are running totals, not separate scales: the legend says so. */
+  .cinder-area-chart__legend-note {
+    align-self: center;
+    color: var(--_cinder-chart-muted, var(--cinder-text-muted));
+    font-size: var(--cinder-text-xs);
+  }
+
+  .cinder-area-chart__legend-key {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+    font-size: var(--cinder-text-sm);
+  }
+
   .cinder-area-chart__legend span {
     inline-size: 0.75rem;
     block-size: 0.75rem;

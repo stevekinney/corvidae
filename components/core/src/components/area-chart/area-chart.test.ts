@@ -465,6 +465,22 @@ describe('AreaChart tooltip placement', () => {
     const { getByRole } = render(AreaChart, { label: 'Usage trend', tooltip: true, series });
     await fireEvent.focus(getByRole('img', { name: 'Usage, Jan, 30' }));
     const panel = document.body.querySelector('[data-cinder-placement]');
-    expect(panel?.getAttribute('data-cinder-placement')).toBe('top-start');
+    // Beside the point on the plot side, lined up below a rising series: never over the axis.
+    expect(panel?.getAttribute('data-cinder-placement')).toBe('right-start');
+  });
+});
+
+describe('AreaChart legend', () => {
+  test('a stacked chart says its bands add up', () => {
+    const { container } = render(AreaChart, { label: 'Usage trend', mode: 'stacked', series });
+    expect(container.querySelector('.cinder-area-chart__legend-note')?.textContent).toContain(
+      'Stacked',
+    );
+  });
+
+  test('a one-series legend is a plain key with nothing to press', () => {
+    const { container } = render(AreaChart, { label: 'Usage trend', series: [series[0]!] });
+    expect(container.querySelector('.cinder-area-chart__legend-key')).not.toBeNull();
+    expect(container.querySelector('.cinder-area-chart__legend button')).toBeNull();
   });
 });

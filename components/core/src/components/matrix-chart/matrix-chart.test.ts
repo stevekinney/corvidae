@@ -539,4 +539,42 @@ describe('MatrixChart colour key', () => {
     const ramp = container.querySelector<HTMLElement>('.cinder-matrix-chart__legend-ramp');
     expect(ramp?.getAttribute('style')).toContain('--cinder-chart-ramp-neutral');
   });
+
+  test('a diverging key over all-positive values shows only the half of the ramp the cells use', () => {
+    const { container } = render(MatrixChart, { ...props, colorScale: 'diverging' });
+    const style = container
+      .querySelector<HTMLElement>('.cinder-matrix-chart__legend-ramp')
+      ?.getAttribute('style');
+    expect(style).toContain('--cinder-chart-ramp-positive');
+    expect(style).not.toContain('--cinder-chart-ramp-negative');
+  });
+
+  test('a diverging key over values that cross zero runs through both ends', () => {
+    const { container } = render(MatrixChart, {
+      ...props,
+      data: [
+        { actual: 'a', predicted: 'x', count: -5 },
+        { actual: 'a', predicted: 'y', count: 5 },
+      ],
+      colorScale: 'diverging',
+    });
+    const style = container
+      .querySelector<HTMLElement>('.cinder-matrix-chart__legend-ramp')
+      ?.getAttribute('style');
+    expect(style).toContain('--cinder-chart-ramp-negative');
+    expect(style).toContain('--cinder-chart-ramp-positive');
+  });
+
+  test('legendLabel names what the colour encodes and rowHeader names the table rows', () => {
+    const { container } = render(MatrixChart, {
+      ...props,
+      legendLabel: 'Count',
+      rowHeader: 'Actual class',
+      dataTableVisibility: 'visible',
+    });
+    expect(container.querySelector('.cinder-matrix-chart__legend-label')?.textContent).toBe(
+      'Count',
+    );
+    expect(container.querySelector('thead th')?.textContent).toContain('Actual class');
+  });
 });

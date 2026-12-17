@@ -57,6 +57,14 @@ describe('RadarChart', () => {
     expect(ringLabels).toHaveLength(4);
   });
 
+  test('a small plot keeps only the outer ring value so no series edge can cross a crowded scale', () => {
+    const { container } = render(RadarChart, { label: 'Compare', axes, series, height: 140 });
+    const ringLabels = [...container.querySelectorAll('.cinder-radar-chart__ring-label')].map(
+      (node) => node.textContent,
+    );
+    expect(ringLabels).toEqual(['100']);
+  });
+
   test('an explicit max overrides and values above it clamp to the outer ring while the table is truthful', () => {
     const { container, getByRole } = render(RadarChart, {
       label: 'Compare',

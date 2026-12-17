@@ -33,6 +33,8 @@
     colorScale = 'sequential',
     cellLabelsVisible = true,
     legend = true,
+    legendLabel,
+    rowHeader,
     height = 280,
     loading = false,
     dataTableCaption,
@@ -212,6 +214,23 @@
     return numberFormatter.format(value);
   }
 
+  // The colour key runs over the colours the cells actually take: the fill of the lowest value to
+  // the fill of the highest, through the neutral middle only when the data crosses zero. A
+  // diverging chart of all-positive values therefore shows just the half of the ramp it uses,
+  // never a blue end no cell has.
+  const legendBackground = $derived.by(() => {
+    if (colorScale !== 'diverging') {
+      return `linear-gradient(to right in oklch, ${ramp.low}, ${ramp.high})`;
+    }
+    const stops = [cellFill(domain.min)];
+    if (domain.min < 0 && domain.max > 0) {
+      const middle = (-domain.min / (domain.max - domain.min)) * 100;
+      stops.push(`${cellFill(0)} ${middle}%`);
+    }
+    stops.push(cellFill(domain.max));
+    return `linear-gradient(to right in oklab, ${stops.join(', ')})`;
+  });
+
   // Black or white, whichever keeps 4.5:1 on the cell's own fill; never a ramp colour.
   function cellLabelFill(value: number | null): string {
     return heatmapLabelFill(value === null ? null : cellFill(value), resolvedTheme.muted);
@@ -355,12 +374,11 @@
          diverging), so a darker cell is never an unlabelled shade. The numbers are also in the
          data table. -->
     <div class="cinder-matrix-chart__legend" aria-hidden="true">
+      {#if legendLabel}<span class="cinder-matrix-chart__legend-label">{legendLabel}</span>{/if}
       <span class="cinder-matrix-chart__legend-value">{formatValue(domain.min)}</span>
       <span
         class="cinder-matrix-chart__legend-ramp"
-        style:background={colorScale === 'diverging'
-          ? `linear-gradient(to right in oklch, ${ramp.negative}, ${ramp.neutral}, ${ramp.positive})`
-          : `linear-gradient(to right in oklch, ${ramp.low}, ${ramp.high})`}
+        style:--_cinder-legend-gradient={legendBackground}
       ></span>
       <span class="cinder-matrix-chart__legend-value">{formatValue(domain.max)}</span>
     </div>
@@ -368,7 +386,7 @@
   {#if hasDataTable}
     <ChartDataTable
       caption={dataTableCaption ?? label}
-      headers={[yField, ...xLabels]}
+      headers={[rowHeader ?? yField, ...xLabels]}
       rows={tableRows.map((row) => ({
         id: row.yLabel,
         header: row.yLabel,

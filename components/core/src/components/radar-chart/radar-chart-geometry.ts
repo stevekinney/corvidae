@@ -6,6 +6,11 @@ const RADAR_LABEL_GAP = 10;
 const RADAR_LABEL_LINE_HEIGHT = 15;
 /** Smallest plot radius, so the plot stays legible in very narrow containers. */
 export const RADAR_MINIMUM_RADIUS = 24;
+/**
+ * Smallest plot radius, in pixels, that keeps all of its ring values. A smaller plot keeps only the
+ * outer value, since four numbers on a plot that size crowd each other and the series.
+ */
+export const RADAR_RING_LABEL_MINIMUM_RADIUS = 80;
 /** Estimated glyph width as a fraction of the font size, used where text cannot be measured. */
 const ESTIMATED_GLYPH_WIDTH = 0.6;
 const LABEL_FONT_SIZE = 13;

@@ -239,6 +239,24 @@ describe('LineChart', () => {
     expect(queryByText('Jan: 120')).toBeNull();
   });
 
+  test('the first point of a rising line opens its readout beside the point, below the line, never over the axis', async () => {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mar2', 'May'];
+    const { getByRole } = render(LineChart, {
+      label: 'Monthly revenue',
+      tooltip: true,
+      series: [
+        {
+          id: 'revenue',
+          label: 'Revenue',
+          data: months.map((x, index) => ({ x, y: 120 + index * 20 })),
+        },
+      ],
+    });
+    await fireEvent.focus(getByRole('img', { name: 'Revenue, Jan, 120' }));
+    const panel = document.querySelector('[data-cinder-placement]');
+    expect(panel?.getAttribute('data-cinder-placement')).toBe('right-start');
+  });
+
   test('keyboard focus shows an enabled tooltip and escape clears it', async () => {
     const { getByRole, queryByText } = render(LineChart, {
       label: 'Monthly revenue',
@@ -550,5 +568,20 @@ describe('LineChart', () => {
 
     // No focusable per-point button rendered when over the threshold.
     expect(container.querySelectorAll('[role="img"][tabindex="0"]').length).toBe(0);
+  });
+});
+
+describe('LineChart legend', () => {
+  test('a one-series legend is a plain key, since hiding its only series would blank the chart', () => {
+    const { container } = render(LineChart, { label: 'Revenue', series: [series[0]!] });
+    expect(container.querySelector('.cinder-line-chart__legend-key')?.textContent).toContain(
+      'Revenue',
+    );
+    expect(container.querySelector('.cinder-line-chart__legend button')).toBeNull();
+  });
+
+  test('several series keep their toggles', () => {
+    const { container } = render(LineChart, { label: 'Revenue', series });
+    expect(container.querySelectorAll('.cinder-line-chart__legend button')).toHaveLength(2);
   });
 });

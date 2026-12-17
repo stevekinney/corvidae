@@ -9,5 +9,7 @@ describe('Sparkbar trend line', () => {
     const axis = css.match(/\.cinder-sparkbar__axis \{[^}]*margin-inline: ([^;]+);/)?.[1];
     expect(plot).toBeDefined();
     expect(axis).toBe(plot);
+    // Edge to edge, so the trend lines up with the bars stacked around it.
+    expect(plot).toBe('0');
   });
 });

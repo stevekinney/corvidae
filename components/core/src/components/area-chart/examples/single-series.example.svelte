@@ -20,4 +20,4 @@
   ];
 </script>
 
-<AreaChart label="Product usage" {series} tooltip />
+<AreaChart label="Product usage" {series} tooltip yAxis={{ label: 'Active users (thousands)' }} />
