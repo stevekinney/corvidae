@@ -205,7 +205,7 @@ describe('ChatConversationList load more', () => {
     const stylesheet = await Bun.file(
       new URL('./chat-conversation-list.css', import.meta.url),
     ).text();
-    const rule = /\[data-cinder-conversation-list-scrolls\] \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
+    const rule = /\n {2}\.cinder-chat-conversation-list \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
     expect(rule).toContain('padding: var(--cinder-ring-width);');
     // A negative margin pushed the list's content past its parent's box at narrow widths.
     expect(rule).not.toContain('margin-inline');

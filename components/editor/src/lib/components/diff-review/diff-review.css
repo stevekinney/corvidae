@@ -102,6 +102,8 @@
     justify-content: space-between;
     gap: var(--cinder-space-2);
     min-inline-size: 0;
+    /* The Reviewed checkbox keeps clear of the row's tinted edge instead of ending on it. */
+    padding-inline-end: var(--cinder-space-2);
     border-radius: var(--cinder-radius-sm);
   }
 
