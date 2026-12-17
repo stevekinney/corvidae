@@ -1,7 +1,7 @@
 {
   "issue": "COR-3189_COR-3186_COR-3185",
   "branch": "bureau-temporal/b3-contexts-goals-schedules",
-  "checkedAt": "8cf69f217f7fd0b01ea2c5f5363c041721e59a0b",
+  "checkedAt": "65cc28c449d882c0e7978eeb943c4024188ea474",
   "briefVersion": "bd475ad1ac61",
   "status": "BLOCKED",
   "criteria": [
@@ -78,7 +78,7 @@
     {
       "id": "COR-3186/AC3",
       "status": "met-on-branch",
-      "evidence": "session-goal-scenario: attempts carry exact Run references (shown failing with the projection disabled, tmp/scratch/goal-old-code.log); cancel leaves attempt Workflow CANCELLED and no further attempt"
+      "evidence": "session-goal-scenario: attempts carry exact Run references (shown failing with the projection disabled, tmp/scratch/goal-old-code.log); cancel leaves attempt Workflow CANCELLED and no further attempt; a cancel while the owner check is retrying answers canceled with no attempt (hung with the wait outside the cancel scope, tmp/scratch/goal-stuck-old.log)"
     },
     {
       "id": "COR-3186/AC4",
