@@ -91,9 +91,10 @@
     min-inline-size: 100%;
     min-block-size: 100%;
     justify-content: center;
-    /* The control already holds the whole target. The inline face's negative margins hand room back
-     * to a line of running text, and here they would push the button past the control's end. */
-    margin: 0;
+    /* The control already holds the whole target. The inline face's negative end margin hands room
+     * back to a line of running text, and here it would push the button past the control's end.
+     * The block margins stay: they keep the 24px target from making the line taller. */
+    margin-inline-end: 0;
     padding: 0;
   }
 
