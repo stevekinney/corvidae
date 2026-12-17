@@ -151,7 +151,10 @@
     border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
+    /* No reserved gutter: `stable` held back about 15px for a scrollbar that was not there, so the
+       active row sat 6px from the panel's start edge and 22px from its end. A classic scrollbar
+       takes its width only when the list overflows. */
+    scrollbar-gutter: auto;
     flex: 1;
   }
 
