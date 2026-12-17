@@ -23,6 +23,10 @@
   let deleting = $state<string | null>(null);
   let trashOpen = $state(false);
   let permanent = $state<string | null>(null);
+  /** The whole-theme reset waiting for its confirmation: one color mode, or every change. */
+  let resetting = $state<
+    { kind: 'theme' } | { kind: 'color-mode'; colorMode: 'light' | 'dark' } | null
+  >(null);
   let notice = $state('');
 
   const activeId = $derived(controller.library.activeId);
@@ -97,15 +101,10 @@
         Duplicate
       </Dropdown.Item>
       <Dropdown.Separator />
-      <Dropdown.Item
-        onclick={() =>
-          void controller.reset({ kind: 'color-mode', colorMode: mode }, `Reset ${mode} mode`)}
-      >
-        Reset {mode} mode
+      <Dropdown.Item onclick={() => (resetting = { kind: 'color-mode', colorMode: mode })}>
+        Reset {mode} mode…
       </Dropdown.Item>
-      <Dropdown.Item onclick={() => void controller.reset({ kind: 'theme' }, 'Reset theme')}>
-        Reset theme
-      </Dropdown.Item>
+      <Dropdown.Item onclick={() => (resetting = { kind: 'theme' })}>Reset theme…</Dropdown.Item>
       <Dropdown.Separator />
       <Dropdown.Item onclick={() => (trashOpen = true)}>Trash ({trash.length})</Dropdown.Item>
       <Dropdown.Item variant="danger" onclick={() => (deleting = activeId)}>
@@ -199,6 +198,32 @@
     </ul>
   {/if}
 </Modal>
+
+<!-- A whole-theme reset undoes many edits at once from one menu item, beside items that change
+     nothing, so it asks first. Undo still brings the values back, and the dialog says so. -->
+<ConfirmDialog
+  open={resetting !== null}
+  title={resetting?.kind === 'color-mode'
+    ? `Reset ${resetting.colorMode} mode?`
+    : `Reset “${name}”?`}
+  description={resetting?.kind === 'color-mode'
+    ? `Every value you set for ${resetting.colorMode} mode goes back to Cinder’s. Values shared by both modes stay. Undo brings them back.`
+    : `Every value you changed, in light and dark mode, goes back to Cinder’s. Undo brings them back.`}
+  confirmLabel={resetting?.kind === 'color-mode'
+    ? `Reset ${resetting.colorMode} mode`
+    : 'Reset theme'}
+  destructive
+  onConfirm={() => {
+    const scope = resetting;
+    resetting = null;
+    if (scope !== null)
+      void controller.reset(
+        scope,
+        scope.kind === 'color-mode' ? `Reset ${scope.colorMode} mode` : 'Reset theme',
+      );
+  }}
+  onCancel={() => (resetting = null)}
+/>
 
 <ConfirmDialog
   open={permanent !== null}
