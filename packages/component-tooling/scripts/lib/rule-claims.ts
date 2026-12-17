@@ -109,11 +109,14 @@ export function ruleClaimSchema(withSubject: boolean): Record<string, unknown> {
       {
         if: { properties: { handling: { const: 'option' } }, required: ['handling'] },
         // Strict mode wants a `required` property declared beside it, so each names it in `properties`.
+        // `then` is JSON Schema's keyword here, not a thenable.
+        // oxlint-disable-next-line unicorn/no-thenable
         then: { properties: { option: {} }, required: ['option'] },
         else: { not: { properties: { option: {} }, required: ['option'] } },
       },
       {
         if: { properties: { handling: { enum: ['default', 'option'] } }, required: ['handling'] },
+        // oxlint-disable-next-line unicorn/no-thenable
         then: { properties: { test: {} }, required: ['test'] },
       },
     ],
