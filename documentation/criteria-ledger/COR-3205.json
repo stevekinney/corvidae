@@ -1,9 +1,9 @@
 {
   "issue": "COR-3205",
   "branch": "cor-3205-rich-composer-correction-3",
-  "checkedAt": "526f0079a117d43d4644a29a4c09615200eae2dd",
+  "checkedAt": "2d4d133b5cf77ceeb26766c71b66bc7c20b2756f",
   "briefVersion": "328f27a64ca7",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "COR-3205 AC1",
@@ -72,8 +72,8 @@
     },
     {
       "id": "COR-3205 AC14",
-      "status": "met-on-branch",
-      "evidence": "exact-head design comparison (chat, chat-composer, chat-composer-popover fixtures and the chat-new-workflows capture): awaiting coordinator CI on the new head; the Interborough capture draws no font weight above regular (its font-bold h1 greeting too), so its composer bold needs the capture environment's font"
+      "status": "needs-decision",
+      "evidence": "exact-head design comparison awaits coordinator CI on the new head. The chat-new-workflows capture at c9909ec79b computes the strong at 600 but its font draws every weight regular (geometry textStyles: 600 and 700 entries drawn regular in the same frame, the font-bold h1 greeting too); main drew its bold as a text-shadow faux bold. Coordinator decides: capture font or a faux bold in the composer."
     }
   ]
 }
