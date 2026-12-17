@@ -97,6 +97,13 @@
     }
   }
 
+  /* A disabled number draws the dashed edge every other disabled text field draws: the group is the
+     frame here, so the dash is on the group, whose disabled colours are a few steps from enabled
+     ones in dark. */
+  .cinder-input-group:has(> .cinder-number-input__input:disabled) {
+    border-style: dashed;
+  }
+
   .cinder-number-input[data-invalid] .cinder-number-input__stepper {
     border-inline-start-color: var(--cinder-control-border-invalid);
   }
@@ -174,12 +181,13 @@
     }
   }
 
-  /* A stepper at its bound, or in a disabled field, is plainly off: its glyph and its surface both
-     take the disabled colours, so it never reads as a muted but live button (Loupe audit round
-     two, 2026-12-16). */
+  /* A stepper at its bound, or in a disabled field, is plainly off: its glyph takes the disabled
+     colour and fades, and it paints no surface. A grey fill on one stepper read as the pressed or
+     selected one beside its live sibling (Loupe audit round four), so the cue is the glyph alone. */
   .cinder-number-input__stepper:disabled {
-    background: var(--cinder-control-background-disabled);
+    background: transparent;
     color: var(--cinder-text-disabled);
+    opacity: 0.5;
     cursor: not-allowed;
   }
 

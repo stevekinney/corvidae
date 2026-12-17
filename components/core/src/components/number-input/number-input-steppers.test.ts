@@ -253,6 +253,18 @@ describe('isInternalValueChange stale-flag regression', () => {
   });
 });
 
+describe('Stepper at its bound and disabled frame', () => {
+  test('an off stepper fades its glyph and paints no fill, and a disabled number draws a dashed edge', async () => {
+    const css = await Bun.file(new URL('./number-input.css', import.meta.url)).text();
+    const rule = css.match(/\.cinder-number-input__stepper:disabled \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('background: transparent;');
+    expect(rule).toContain('opacity: 0.5;');
+    expect(css).toMatch(
+      /\.cinder-input-group:has\(> \.cinder-number-input__input:disabled\) \{\s*border-style: dashed;/,
+    );
+  });
+});
+
 describe('Stepper corner', () => {
   // Loupe audit round three, 2026-12-16: the round-two disabled fill is a square box on the last
   // stepper, so it painted over the group's rounded right corner and broke the edge of the field.
