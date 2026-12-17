@@ -51,6 +51,9 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
   let lastRevision = -1;
   let context: ThemePreviewContext | null = null;
   let lastSceneId: string | null = null;
+  /** The values the frame shows, and how many places they changed when they arrived. */
+  let shownValues: string | null = null;
+  let shownChangedPlaces: number | null = null;
   const parent = frameWindow.parent === frameWindow ? null : frameWindow.parent;
   const origin = frameWindow.location.origin;
 
@@ -86,15 +89,27 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
     };
     // Only an edit is measured: the same view in the same context, with new values. A first
     // message, a new view or a light and dark switch changes everything, and says nothing about
-    // what one token does.
+    // what one token does. Nor does the message that first brings the theme in: the builder
+    // opens the frame with no values, then sends the whole draft, which on a touch screen
+    // also replaces the coarse-pointer sizes and was outlined and scrolled to on load.
     const stage = frameWindow.document.querySelector('main.stage');
     const measurable =
       stage !== null &&
       context !== null &&
+      applier.appliedNames().length > 0 &&
       lastSceneId === message.sceneId &&
       sameThemePreviewContext(context, message.context);
+    // The builder previews a value as it is typed, then sends the same values again on Apply.
+    // Those change nothing now: report what they changed when they arrived, and outline nothing.
+    const values =
+      message.type === THEME_PREVIEW_MESSAGE_TYPES.apply
+        ? JSON.stringify(message.properties.map(({ name, value }) => [name, value]))
+        : null;
     let changedPlaces: number | null = null;
-    if (measurable) {
+    if (measurable && values !== null && values === shownValues) {
+      apply();
+      changedPlaces = shownChangedPlaces;
+    } else if (measurable) {
       const changed = measureChange(stage, apply);
       changedPlaces = changed.length;
       marks.show(changed, message.context.motion !== 'default');
@@ -102,6 +117,8 @@ export function startThemePreviewFrame(options: ThemePreviewFrameOptions): Theme
       marks.clear();
       apply();
     }
+    shownValues = values;
+    shownChangedPlaces = changedPlaces;
     lastRevision = message.revision;
     context = message.context;
     lastSceneId = message.sceneId;

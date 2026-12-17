@@ -135,6 +135,19 @@ test.describe('a first visit', () => {
     expect(await frame.locator('[data-theme-preview-marks] > *').count()).toBeGreaterThan(0);
   });
 
+  test('a value previewed before Apply still reports what it changed', async ({ page }) => {
+    await openBuilder(page, DESKTOP);
+    await colorText(page).fill('oklch(0.6 0.2 30)');
+    // A pause previews the typed value; Apply then sends the same values again.
+    await expect(page.getByText('Previewing your value')).toBeVisible();
+    await waitForPreviewApplied(page);
+    await apply(page).click();
+    await waitForPreviewApplied(page);
+    const report = page.getByTestId('change-report');
+    await expect(report).toContainText(/Changed \d+ places in the preview/);
+    expect(Number(await report.getAttribute('data-places'))).toBeGreaterThan(0);
+  });
+
   test('the Show picker lists every component that has examples, and shows the one chosen', async ({
     page,
   }) => {
@@ -241,4 +254,34 @@ test('375px: the app bar keeps one row, with Undo, Redo and Import in More', asy
   await expect(page.getByRole('menuitem', { name: /^Redo/ })).toBeVisible();
   await page.getByRole('menuitem', { name: 'Import a theme' }).click();
   await expect(page.getByRole('dialog', { name: /Import/ })).toBeVisible();
+});
+
+test.describe('on a touch phone', () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+  test('opening the builder outlines nothing and leaves the preview strip at the top', async ({
+    page,
+  }) => {
+    await openBuilder(page);
+    const frame = await previewFrame(page);
+    // The whole draft arriving is not an edit: on a coarse pointer it replaces the touch sizes,
+    // which was outlined as a change and scrolled the strip to a form field on load.
+    expect(await frame.locator('[data-theme-preview-marks]').count()).toBe(0);
+    await frame.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    expect(await frame.evaluate(() => window.scrollY)).toBe(0);
+  });
+  test('tapping Apply leaves the on-screen keyboard closed', async ({ page }) => {
+    await openBuilder(page);
+    await page.getByRole('button', { name: 'Edit the brand color' }).tap();
+    await colorText(page).fill('#d6336c');
+    await colorText(page).blur();
+    await apply(page).tap();
+    await expect(page.getByTestId('change-report')).toContainText(/Changed \d+ places/);
+    // Focus in a text field would open the keyboard over the strip and its change report.
+    expect(
+      await page.evaluate(() => document.activeElement?.matches('input, textarea') ?? false),
+    ).toBe(false);
+  });
 });

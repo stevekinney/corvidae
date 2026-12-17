@@ -393,7 +393,7 @@
         disabled={!dirty || textError !== null}
         onclick={(event) => {
           const button = event.currentTarget;
-          void apply().then(() => keepFocusAfterApply(button));
+          void apply().then(() => keepFocusAfterApply(button, event));
         }}
       />
       <Button
