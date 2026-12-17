@@ -519,3 +519,12 @@ test('the menu remove button shares the chip hit area only under a coarse pointe
   expect(declarationsFor(withoutCoarseRules, `${selector}::before`).size).toBe(0);
   expect(declarationsFor(withoutCoarseRules, `button${selector}::before`).size).toBe(0);
 });
+
+test('an applied chip changes colour under the pointer, like an unapplied one', () => {
+  const css = readFileSync(new URL('./filter-bar.css', import.meta.url), 'utf8');
+  const hover = declarationsFor(
+    css,
+    '.cinder-filter-bar__chip[data-cinder-applied]:not([data-cinder-disabled]):hover',
+  );
+  expect(hover.get('background')).toBe('var(--cinder-accent-soft-background-hover)');
+});

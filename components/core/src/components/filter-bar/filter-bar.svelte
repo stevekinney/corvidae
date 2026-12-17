@@ -970,6 +970,11 @@
 
     {#if layout === 'narrow'}
       {@render filterMenu(facets, true)}
+      <!-- Search stays in the Filter menu too, but a phone must still see that the bar can search,
+           so the same icon button the medium form uses sits beside Filter. -->
+      {#if searchVisible}
+        {@render searchButton()}
+      {/if}
     {:else}
       {@render facetControls()}
       {#if searchVisible && !searchAtStart}

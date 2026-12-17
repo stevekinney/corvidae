@@ -1409,6 +1409,29 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     expect(controls).toHaveLength(2);
   });
 
+  test('the narrow form keeps a visible Search button beside Filter so a phone can see the bar searches', () => {
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY],
+    });
+    const row = container.querySelector('.cinder-filter-bar__row')!;
+    expect(row.querySelector('button[aria-label="Search"]')).not.toBeNull();
+    expect(row.querySelector('.cinder-filter-bar__menu-button')).not.toBeNull();
+  });
+
+  test('the narrow form draws no Search button when searchVisible is false', () => {
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      searchVisible: false,
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY],
+    });
+    expect(container.querySelector('button[aria-label="Search"]')).toBeNull();
+  });
+
   test('the Filter menu holds every chip and Search, and a row opens its options in place', async () => {
     const changes: [string, readonly string[]][] = [];
     const { container } = render(FilterBar, {
