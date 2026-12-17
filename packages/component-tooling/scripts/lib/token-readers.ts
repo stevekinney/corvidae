@@ -240,11 +240,11 @@ export async function buildTokenReaders(
  */
 export async function buildCinderTokenReaders(coreRoot: string): Promise<TokenReaders> {
   const { familyPackageRoots } = await import('./component-families.ts');
-  const merged = new Map(Object.entries((await buildTokenReaders(coreRoot)).components));
+  const core = await buildTokenReaders(coreRoot);
+  const merged = new Map(Object.entries(core.components));
   for (const familyRoot of familyPackageRoots(coreRoot)) {
-    for (const [name, tokens] of Object.entries((await buildTokenReaders(familyRoot)).components)) {
-      merged.set(name, tokens);
-    }
+    const family = await buildTokenReaders(familyRoot);
+    for (const [name, tokens] of Object.entries(family.components)) merged.set(name, tokens);
   }
   return {
     components: Object.fromEntries(
