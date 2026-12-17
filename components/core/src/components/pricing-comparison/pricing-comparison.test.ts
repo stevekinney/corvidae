@@ -369,8 +369,13 @@ describe('PricingComparison layout rules', () => {
     );
   });
 
-  test('a value row holds the mark gutter with a dot instead of an empty indent', () => {
-    expect(css).toMatch(/li:not\(:has\(> \.cinder-pricing-comparison__mark\)\)::before/);
+  test('a value row holds the mark gutter with a blank slot, not a dot', () => {
+    const slot = css.match(
+      /li:not\(:has\(> \.cinder-pricing-comparison__mark\)\)::before \{([^}]*)\}/,
+    );
+    expect(slot).not.toBeNull();
+    expect(slot![1]).toContain('flex: 0 0 var(--cinder-space-5)');
+    expect(slot![1]).not.toMatch(/gradient|background/);
     expect(css).not.toMatch(/padding-inline-start:\s*calc\(var\(--cinder-space-5\)/);
   });
 

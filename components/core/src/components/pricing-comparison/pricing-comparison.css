@@ -64,18 +64,13 @@
     min-block-size: var(--cinder-touch-target-min);
   }
 
-  /* A row that states a value rather than a tick or a dash holds the mark's place with a quiet
-     dot, so the words keep the ticked rows' left edge and the gutter does not read as a missing
-     tick. */
+  /* A row that states a value rather than a tick or a dash holds the mark's place with a blank
+     slot of the same width, so the words keep the ticked rows' left edge and only a boolean row
+     shows a mark: a visible dot would read as a third state beside the check and the dash. */
   .cinder-pricing-comparison__included > li:not(:has(> .cinder-pricing-comparison__mark))::before {
     content: '';
     flex: 0 0 var(--cinder-space-5);
     block-size: var(--cinder-space-5);
-    background: radial-gradient(
-      circle,
-      var(--cinder-text-muted) 0.1875rem,
-      transparent calc(0.1875rem + 0.5px)
-    );
   }
 
   /* The featured badge sits on the featured column's own tint, where the soft badge fill vanishes
