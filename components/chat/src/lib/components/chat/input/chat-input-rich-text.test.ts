@@ -170,23 +170,90 @@ describe('text typed as plain characters is sent as typed', () => {
     expect(sent[0]?.content).not.toContain('\\');
   });
 
-  // Text pasted from a web page arrives as HTML, which inserts its characters with no input rule,
-  // as typing with the rules bypassed does: what is sent renders as those characters, never as
-  // formatting. (A plain-text paste reads its Markdown, as typing does.)
+  // Text pasted as plain text (Command or Control, Shift and V) goes in as its characters, with no
+  // input rule and no Markdown read, as typing with the rules bypassed does: what is sent renders
+  // as those characters, never as formatting. (A plain paste is Markdown source; see below.)
   test.each(['Array<T>', '__init__', '*not emphasis*', '# not a heading', '[not a link](x)'])(
     '%s, entered without input rules, renders as its characters',
     async (typed) => {
       const { container, sent } = renderComposer();
       const editor = await composerEditor(container);
-      const paragraph = document.createElement('p');
-      paragraph.textContent = typed;
-      await pasteInto(editor, { html: paragraph.outerHTML, text: typed });
+      await pressKey(editor, 'v', { ...commandModifier(), shiftKey: true });
+      await pasteInto(editor, { text: typed });
       expect(editor.textContent).toBe(typed);
       await send(editor);
 
       expect(rendered(textOf(sent[0]))).toEqual({ text: typed, formatted: false });
     },
   );
+});
+
+/**
+ * One oracle for text that arrives in one piece (COR-3205 round 3): filling it, pasting it as plain
+ * text and setting it with `setValue` (Chat's `setComposerValue`) send the same Markdown, which set
+ * again sends again; text typed as plain characters is sent as typed.
+ */
+describe('fill, paste and setComposerValue send the same Markdown', () => {
+  const TYPED = [
+    'snake_case_name',
+    '2 * 3 * 4',
+    'https://example.com/a_b_c?x=1&y=2',
+    'src/lib/chat_input.ts:12',
+    'a & b',
+    '50% (roughly)',
+  ];
+  const CORPUS = [
+    ...TYPED,
+    // `applications/interborough/tests/e2e/chat-new-workflows.spec.ts` fills this.
+    'Please refund order 4471, it arrived damaged. The carrier flagged it. **Check the photo** first.',
+    'Check **the photo** and *this* with `code` and [a link](https://example.com/a_b)',
+    '**a** and **b**',
+    '- **x** y',
+    '# **x** y',
+    '1. a',
+    '> q',
+    '```\nconst a_b = 1;\nreturn a_b;\n```',
+    '![i](u) **b**',
+    '**a** <b>c</b>',
+    '**a** &amp; b',
+    'one\ntwo',
+    'one\n\ntwo',
+  ];
+
+  type Arrive = (editor: HTMLElement, instance: ChatInputInstance, text: string) => Promise<void>;
+  const ARRIVE: [string, Arrive][] = [
+    ['set', async (_editor, instance, text) => flushSync(() => instance.setValue(text))],
+    ['pasted', async (editor, _instance, text) => void (await pasteInto(editor, { text }))],
+  ];
+
+  async function sentAfter(arrive: Arrive, text: string): Promise<string> {
+    const { container, sent, instance, unmount } = renderComposer();
+    const editor = await composerEditor(container);
+    await arrive(editor, instance, text);
+    await tick();
+    await send(editor);
+    unmount();
+    return textOf(sent[0]);
+  }
+
+  test.each(CORPUS)('%p', async (text) => {
+    const [[, set], ...others] = ARRIVE;
+    const expected = await sentAfter(set!, text);
+    for (const [how, arrive] of others) {
+      expect({ how, sent: await sentAfter(arrive, text) }).toEqual({ how, sent: expected });
+    }
+    expect(await sentAfter(set!, expected)).toBe(expected);
+    if (TYPED.includes(text)) expect(expected).toBe(text);
+  });
+
+  // A fill reaches the editor through its DOM, which carries no line break into a paragraph's
+  // text, so it is checked on the rows that hold none; the editor's own tests fill every row.
+  test.each(CORPUS.filter((text) => !text.includes('\n')))('%p, filled', async (text) => {
+    const [, set] = ARRIVE[0]!;
+    expect(await sentAfter((editor, _instance, value) => commitText(editor, value), text)).toBe(
+      await sentAfter(set, text),
+    );
+  });
 });
 
 describe('Enter sends or goes on by where the caret is', () => {

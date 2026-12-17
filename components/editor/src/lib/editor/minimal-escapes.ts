@@ -67,7 +67,7 @@ function textEscapes(markdown: string, tree: MinimalEscapeNode): number[] {
 }
 
 /** A link the parser found in bare text, as opposed to one written with brackets or angles. */
-function isLiteralAutolink(node: MinimalEscapeNode, markdown: string): boolean {
+export function isLiteralAutolink(node: MinimalEscapeNode, markdown: string): boolean {
   if (node.type !== 'link') return false;
   const start = node.position?.start.offset;
   // Only GFM's literal autolinks are made without a position.

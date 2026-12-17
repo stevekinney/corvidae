@@ -6,7 +6,7 @@
  */
 import { renderMarkdown } from '@lostgradient/markdown';
 import { setupHappyDom } from '@lostgradient/testing';
-import { pasteInto } from '@lostgradient/testing/content-editable';
+import { commandModifier, pasteInto, pressKey } from '@lostgradient/testing/content-editable';
 import type { EditorView } from '@milkdown/prose/view';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { TextSelection } from 'prosemirror-state';
@@ -226,6 +226,15 @@ describe.each(ARRIVALS)('Markdown %s in one piece shows as if typed', (_how, arr
     expect(view.dom.querySelector('strong')).toBeNull();
     expect(view.dom.querySelector('code')?.textContent).toBe('b**x**c');
   });
+
+  test('into a code block it stays as it arrived', async () => {
+    const state = await editorWith('```\nx\n```\n');
+    const { view } = state;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+    await arrive(view, '**not bold** and *not this*');
+    expect(view.dom.querySelector('strong, em')).toBeNull();
+    expect(state.getMarkdown()).toBe('```\n**not bold** and *not this*x\n```\n');
+  });
 });
 
 describe('a plain-text paste', () => {
@@ -238,18 +247,137 @@ describe('a plain-text paste', () => {
     expect(pasted.view.state.doc.toJSON()).toEqual(filled.view.state.doc.toJSON());
   });
 
-  test('into a code block stays as it was pasted', async () => {
-    const state = await editorWith('```\nx\n```\n');
-    const { view } = state;
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
-    await pasteInto(view.dom, { text: '**not bold** and *not this*' });
-    expect(view.dom.querySelector('strong, em')).toBeNull();
-    expect(state.getMarkdown()).toBe('```\n**not bold** and *not this*x\n```\n');
-  });
-
-  test('of several lines keeps a paragraph for each line, each line formatted', async () => {
+  // Round 2 made each line a paragraph; the text is Markdown source now (round 3), where a single
+  // line break stays a line break in its paragraph, as `setMarkdown` reads it.
+  test('of several lines reads them as Markdown, each line formatted', async () => {
     const state = await editorWith();
     await pasteInto(state.view.dom, { text: 'first **one**\nsecond *two*\nthird' });
-    expect(state.getMarkdown()).toBe('first **one**\n\nsecond *two*\n\nthird\n');
+    expect(state.getMarkdown()).toBe('first **one**\nsecond *two*\nthird\n');
   });
+
+  // Command or Control, Shift and V: the platform's paste as plain text.
+  test.each([
+    ['as text', { text: '**x** and *y*' }],
+    ['as unformatted HTML', { text: '**x** and *y*', html: '<p>**x** and *y*</p>' }],
+  ])('with Shift held stays as it was pasted, %s', async (_how, data) => {
+    const formatted = await editorWith();
+    await pasteInto(formatted.view.dom, data);
+    expect(drawn(formatted.view)).toEqual(['strong', 'em']);
+
+    const state = await editorWith();
+    await pressKey(state.view.dom, 'v', { ...commandModifier(), shiftKey: true });
+    await pasteInto(state.view.dom, data);
+    expect(drawn(state.view)).toEqual([]);
+    expect(state.view.state.doc.textContent).toBe('**x** and *y*');
+  });
+});
+
+test('text that arrives while an input method composes stays as it arrived', async () => {
+  const state = await editorWith();
+  const { view } = state;
+  view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  expect(view.composing).toBe(true);
+  commit(view, '**x** y');
+  expect(drawn(view)).toEqual([]);
+  expect(view.state.doc.textContent).toBe('**x** y');
+});
+
+/**
+ * One oracle for text that arrives in one piece (COR-3205 round 3): filling it, pasting it as plain
+ * text, pasting it from a code editor (HTML that wraps it in spans and blocks) and `setMarkdown`
+ * give the same document and send the same Markdown, which set again gives the same document.
+ */
+describe('fill, paste and setMarkdown read text as the same Markdown', () => {
+  const TYPED = [
+    'snake_case_name',
+    '2 * 3 * 4',
+    'https://example.com/a_b_c?x=1&y=2',
+    'src/lib/chat_input.ts:12',
+    'a & b',
+    '50% (roughly)',
+  ];
+  const CORPUS = [
+    ...TYPED,
+    // `applications/interborough/tests/e2e/chat-new-workflows.spec.ts` fills this.
+    'Please refund order 4471, it arrived damaged. The carrier flagged it. **Check the photo** first.',
+    FORMATTED_PIECE,
+    '**a** and **b**',
+    '- **x** y',
+    '# **x** y',
+    '1. a',
+    '> q',
+    '```\nconst a_b = 1;\nreturn a_b;\n```',
+    '![i](u) **b**',
+    '**a** <b>c</b>',
+    '**a** &amp; b',
+    'one\ntwo',
+    'one\n\ntwo',
+  ];
+
+  /** A copy from a code editor: each line in a block of styled spans, its text the plain flavor. */
+  function codeEditorHtml(text: string): string {
+    const escaped = (line: string) =>
+      line.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    return text
+      .split('\n')
+      .map((line) => `<div><span style="color: #0451a5">${escaped(line)}</span><br></div>`)
+      .join('');
+  }
+
+  const ARRIVE: [string, (state: EditorState, text: string) => Promise<void> | void][] = [
+    ['set', (state, text) => state.setMarkdown(text)],
+    ['filled', (state, text) => commit(state.view, text)],
+    ['pasted', async (state, text) => void (await pasteInto(state.view.dom, { text }))],
+    [
+      'pasted from a code editor',
+      async (state, text) =>
+        void (await pasteInto(state.view.dom, { text, html: codeEditorHtml(text) })),
+    ],
+  ];
+
+  /** The document as data; a heading's id carries its editor's own prefix, so it is left out. */
+  function documentOf(state: EditorState): unknown {
+    return JSON.parse(
+      JSON.stringify(state.view.state.doc.toJSON(), (key, value: unknown) =>
+        key === 'id' ? undefined : value,
+      ),
+    );
+  }
+
+  async function arrived(
+    arrive: (state: EditorState, text: string) => Promise<void> | void,
+    text: string,
+    initialContent = '',
+    caret?: number,
+  ): Promise<{ document: unknown; markdown: string }> {
+    const state = await editorWith(initialContent);
+    if (caret !== undefined) {
+      state.view.dispatch(
+        state.view.state.tr.setSelection(TextSelection.create(state.view.state.doc, caret)),
+      );
+    }
+    await arrive(state, text);
+    return { document: documentOf(state), markdown: state.getMarkdown() };
+  }
+
+  test.each(CORPUS)('%p', async (text) => {
+    const [[, set], ...others] = ARRIVE;
+    const expected = await arrived(set!, text);
+    for (const [how, arrive] of others) {
+      expect({ how, ...(await arrived(arrive, text)) }).toEqual({ how, ...expected });
+    }
+    // What is sent, set again, gives the same document.
+    expect((await arrived(set!, expected.markdown)).document).toEqual(expected.document);
+    if (TYPED.includes(text)) expect(expected.markdown).toBe(`${text}\n`);
+  });
+
+  test.each(ARRIVE.slice(1))(
+    '%s between two words gives what the whole line set gives',
+    async (_how, arrive) => {
+      const [, set] = ARRIVE[0]!;
+      const expected = await arrived(set, 'before **mid** after');
+      // The caret after `before `: one past the paragraph's start, then seven characters.
+      expect(await arrived(arrive, '**mid** ', 'before after\n', 8)).toEqual(expected);
+    },
+  );
 });

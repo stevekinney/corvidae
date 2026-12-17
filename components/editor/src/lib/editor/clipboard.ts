@@ -4,10 +4,11 @@
  * Paste rules:
  * - **Code (VSCode)**: Detect `vscode-editor-data` and insert a fenced code block (with language if available).
  * - **Markdown**: If clipboard provides `text/markdown` or `text/x-markdown`, parse and insert structured content.
- * - **HTML**: Sanitize (DEP-47) then parse and insert.
- * - **Plain text**: Read each line's inline Markdown through the editor's parser, so it shows as it
- *   would typed (`markdown-text.ts`); text pasted into code, pasted with Shift (paste as plain text),
- *   or holding no formatting goes in as it is, by the default ProseMirror behavior.
+ * - **HTML**: Sanitize (DEP-47) then parse and insert. HTML that carries no formatting (only the
+ *   spans, paragraphs and line breaks around text) gives way to its plain flavor, read as below.
+ * - **Plain text**: Markdown source, read whole through the editor's parser as `setMarkdown` reads
+ *   it (`markdown-text.ts`); text pasted into code or with Shift (paste as plain text) goes in as it
+ *   is.
  *
  * Copy behavior:
  * - Serialize selection to Markdown via Milkdown serializer
@@ -21,13 +22,14 @@ import {
   DOMParser,
   DOMSerializer,
   type Node as ProseMirrorNode,
+  type ResolvedPos,
   type Schema,
   type Slice,
 } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
-import { markdownTextSlice, plainTextSlice } from './markdown-text.ts';
+import { markdownTextSlice, plainTextSlice, type MarkdownParser } from './markdown-text.ts';
 import { createLazyProsePlugin } from './milkdown-plugin-runtime.js';
 
 function isVscodeClipboardPayload(value: unknown): value is { mode?: unknown } {
@@ -136,11 +138,43 @@ function insertMarkdownPaste(
   }
 }
 
+/**
+ * Whether `slice` holds anything but paragraphs of unmarked text and line breaks: the HTML it was
+ * read from carried formatting the schema knows (bold, a link, a list, a heading, a chip), not only
+ * the spans, paragraphs and line breaks a code editor or a page wraps its text in.
+ */
+function holdsFormatting(slice: Slice): boolean {
+  let formatted = false;
+  slice.content.descendants((node) => {
+    const plain = node.isText || node.type.name === 'paragraph' || node.type.name === 'hardbreak';
+    if (node.marks.length > 0 || !plain) formatted = true;
+    return !formatted;
+  });
+  return formatted;
+}
+
+/** The slice pasted text takes: its Markdown read, or (pasted with Shift, or unreadable) as it is. */
+function pastedTextSlice(
+  schema: Schema,
+  parse: MarkdownParser,
+  text: string,
+  $context: ResolvedPos,
+  plain: boolean,
+): Slice {
+  const marks = $context.marks();
+  const source = plain
+    ? null
+    : markdownTextSlice(schema, parse, text, marks, $context.parentOffset > 0);
+  return source ?? plainTextSlice(schema, text, marks);
+}
+
 function insertHtmlPaste(
   view: EditorView,
   html: string,
   plainText: string,
   schema: Schema,
+  parse: MarkdownParser,
+  plain: boolean,
 ): boolean | undefined {
   if (!html) return undefined;
   const template = document.createElement('template');
@@ -148,6 +182,14 @@ function insertHtmlPaste(
   const dom = template.content.cloneNode(true);
   template.remove();
   const slice = DOMParser.fromSchema(schema).parseSlice(dom);
+  // HTML with no formatting wraps text that is Markdown source (a copy from a code editor, or of
+  // this editor's own text, whose plain flavor is its Markdown): the plain flavor is read instead,
+  // unless it is pasted as plain text.
+  if (plainText && !plain && !holdsFormatting(slice)) {
+    const source = pastedTextSlice(schema, parse, plainText, view.state.selection.$from, false);
+    view.dispatch(view.state.tr.replaceSelection(source).scrollIntoView());
+    return true;
+  }
   const textOnlyNode = isTextOnlySlice(slice);
   if (textOnlyNode) {
     view.dispatch(view.state.tr.replaceSelectionWith(textOnlyNode, true));
@@ -178,11 +220,18 @@ export const clipboardPlugin = createLazyProsePlugin(async (ctx) => {
   }));
 
   const key = new PluginKey('DEP_45_CLIPBOARD');
+  const parse: MarkdownParser = (markdown) => ctx.get(parserCtx)(markdown);
+  // ProseMirror reads a paste's text through `clipboardTextParser`, told whether it is pasted as
+  // plain text (with Shift), just before it offers the paste to `handlePaste`; it asks the parser
+  // only when it reads the text, which pasting as plain text always does.
+  let pastedAsPlainText = false;
 
   return new Plugin({
     key,
     props: {
       handlePaste: (view, event) => {
+        const plain = pastedAsPlainText;
+        pastedAsPlainText = false;
         const editable = view.props.editable?.(view.state);
         const { clipboardData } = event;
         if (!editable || !clipboardData) return false;
@@ -194,21 +243,17 @@ export const clipboardPlugin = createLazyProsePlugin(async (ctx) => {
         const vscodeResult = insertVscodePaste(view, clipboardData, schema);
         if (vscodeResult !== undefined) return vscodeResult;
         const markdown = getMarkdownFromClipboard(clipboardData);
-        const markdownResult = insertMarkdownPaste(view, markdown, schema, (value) =>
-          ctx.get(parserCtx)(value),
-        );
+        const markdownResult = insertMarkdownPaste(view, markdown, schema, parse);
         if (markdownResult !== undefined) return markdownResult;
         const html = clipboardData.getData('text/html');
-        return insertHtmlPaste(view, html, plainText, schema) ?? false;
+        return insertHtmlPaste(view, html, plainText, schema, parse, plain) ?? false;
       },
 
       // ProseMirror asks this only for text pasted outside a block of code. Text pasted as plain
-      // text (with Shift) or holding no formatting goes in as ProseMirror's own plain paste would.
+      // text (with Shift) goes in as it is, as ProseMirror's own plain paste would put it.
       clipboardTextParser: (text, $context, plain) => {
-        const marks = $context.marks();
-        const parse = (markdown: string) => ctx.get(parserCtx)(markdown);
-        const formatted = plain ? null : markdownTextSlice(schema, parse, text, marks);
-        return formatted ?? plainTextSlice(schema, text, marks);
+        pastedAsPlainText = plain;
+        return pastedTextSlice(schema, parse, text, $context, plain);
       },
 
       clipboardTextSerializer: (slice) => {

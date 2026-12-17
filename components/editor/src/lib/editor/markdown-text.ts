@@ -1,14 +1,13 @@
 /**
  * Text that reaches the editor in one piece (an input method's commit, dictation, a browser test's
- * fill) or by a plain-text paste is read as Markdown through the editor's own parser, so the
- * inline formatting it holds shows as it would had each character been typed.
+ * fill) or by a plain-text paste is Markdown source. It is read whole through the editor's own
+ * parser, as `setMarkdown` reads a document, so filling, pasting or setting the same text gives the
+ * same document, and that document sends the same Markdown.
  *
- * Each line becomes a paragraph, as a plain paste makes one. A line is taken as Markdown only when
- * the parser reads it as one paragraph of text, so a line it would read as a block (a list item, a
- * heading, indented code) or as raw HTML stays as it arrived; so does a line with no formatting,
- * whose escapes and entities are characters as typed. Spaces at either end of a line, which a
- * Markdown paragraph drops, are kept. A bare address the parser links (GFM's autolink literal) is
- * left as text, as typing it leaves it.
+ * The spaces at the end of the text, which a Markdown paragraph drops, are kept, as the composer
+ * keeps them on a value it is given; so are the spaces at its start when text sits before it in the
+ * line, where they are inside the line the text joins. Text with code marks where it lands goes in
+ * as it is (`null`): it is code, not Markdown.
  */
 import {
   Fragment,
@@ -21,104 +20,83 @@ import {
 /** The editor's Markdown parser: Milkdown's `parserCtx`. */
 export type MarkdownParser = (markdown: string) => ProseMirrorNode | string | null | undefined;
 
-/** A line split into the spaces at either end and what lies between. */
-const LINE_EDGES = /^([ \t]*)(.*?)([ \t]*)$/s;
-
 /** Whether `marks` hold a mark whose content is code, as inline code is. */
 function holdsCode(marks: readonly Mark[]): boolean {
   return marks.some((mark) => mark.type.spec.code === true);
 }
 
-/** Whether a link to `href` around `text` is one GFM's autolink literal made of a bare address. */
-function isBareAddressLink(href: unknown, text: string, line: string): boolean {
-  const bare = href === text || href === `http://${text}` || href === `mailto:${text}`;
-  // An address written in angle brackets or as a link's text was a link as written.
-  return bare && !line.includes(`<${text}>`) && !line.includes(`](${href}`);
-}
-
-function withoutBareAddressLink(node: ProseMirrorNode, line: string): ProseMirrorNode {
-  const link = node.marks.find((mark) => mark.type.name === 'link');
-  if (link === undefined || !isBareAddressLink(link.attrs['href'], node.text ?? '', line)) {
-    return node;
-  }
-  return node.mark(link.removeFromSet(node.marks));
-}
-
-/** The inline content `line` parses to, when it parses to one paragraph of text with formatting. */
-function formattedLine(parse: MarkdownParser, line: string): ProseMirrorNode[] | null {
-  let doc: ReturnType<MarkdownParser>;
-  try {
-    doc = parse(line);
-  } catch {
-    return null;
-  }
-  if (!doc || typeof doc === 'string' || doc.childCount !== 1) return null;
-  const paragraph = doc.firstChild!;
-  if (paragraph.type.name !== 'paragraph') return null;
+/** `parent`'s content with `marks` added to every text node where its block allows them. */
+function withMarks(parent: ProseMirrorNode, marks: readonly Mark[]): Fragment {
   const nodes: ProseMirrorNode[] = [];
-  for (let index = 0; index < paragraph.childCount; index += 1) {
-    const child = paragraph.child(index);
-    if (!child.isText) return null;
-    nodes.push(withoutBareAddressLink(child, line));
-  }
-  return nodes.some((node) => node.marks.length > 0) ? nodes : null;
+  parent.content.forEach((node) => {
+    if (!node.isText) {
+      nodes.push(node.isLeaf ? node : node.copy(withMarks(node, marks)));
+      return;
+    }
+    let set = node.marks;
+    for (const mark of marks) {
+      if (parent.type.allowsMarkType(mark.type)) set = mark.addToSet(set);
+    }
+    nodes.push(node.mark(set));
+  });
+  return Fragment.fromArray(nodes);
 }
 
-function withMarks(node: ProseMirrorNode, marks: readonly Mark[]): ProseMirrorNode {
-  let set = node.marks;
-  for (const mark of marks) set = mark.addToSet(set);
-  return node.mark(set);
-}
-
-/** The lines of `text`, as ProseMirror's plain paste splits them. */
-function linesOf(text: string): string[] {
-  return text.split(/(?:\r\n?|\n)+/);
-}
-
-function literalParagraph(
-  paragraph: NonNullable<Schema['nodes'][string]>,
-  line: string,
-  marks: readonly Mark[],
-): ProseMirrorNode {
-  return paragraph.create(null, line === '' ? null : paragraph.schema.text(line, marks));
-}
-
-/**
- * `text` as it is, one paragraph per line carrying `marks`, as ProseMirror's plain paste builds it:
- * the slice a paste takes when it holds no formatting or is pasted as plain text.
- */
-export function plainTextSlice(schema: Schema, text: string, marks: readonly Mark[]): Slice {
-  const paragraph = schema.nodes['paragraph'];
-  if (paragraph === undefined) return new Slice(Fragment.from(schema.text(text, marks)), 0, 0);
-  const paragraphs = linesOf(text).map((line) => literalParagraph(paragraph, line, marks));
-  return new Slice(Fragment.fromArray(paragraphs), 1, 1);
+/** `fragment` with `text` put at the start or end of its first or last text block. */
+function withEdgeText(fragment: Fragment, text: ProseMirrorNode, side: 'start' | 'end'): Fragment {
+  const index = side === 'start' ? 0 : fragment.childCount - 1;
+  const node = index < 0 ? null : fragment.child(index);
+  if (node === null || node.isLeaf) return fragment;
+  // A block of code takes no marks; its spaces go in bare.
+  const edge = node.type.allowsMarks(text.marks) ? text : text.mark([]);
+  const content = node.isTextblock
+    ? side === 'start'
+      ? Fragment.from(edge).append(node.content)
+      : node.content.addToEnd(edge)
+    : withEdgeText(node.content, text, side);
+  return fragment.replaceChild(index, node.copy(content));
 }
 
 /**
- * `text` as a slice of paragraphs open at both ends, its inline Markdown parsed and every node
- * carrying `marks` (the marks the text would take where it lands), or `null` when no line of it
- * holds formatting, so the caller inserts it as plain text the way it does today.
+ * `text` as the slice its Markdown parses to, open as far as its ends allow (as ProseMirror opens a
+ * pasted slice), every text node carrying `marks` (the marks the text takes where it lands). Returns
+ * `null` when `marks` hold code, or when the parser fails or reads nothing, so the caller inserts the
+ * text as it is and never drops it.
  */
 export function markdownTextSlice(
   schema: Schema,
   parse: MarkdownParser,
   text: string,
   marks: readonly Mark[],
+  textBefore: boolean,
 ): Slice | null {
+  if (holdsCode(marks)) return null;
+  const trailing = /[ \t]*$/.exec(text)?.[0] ?? '';
+  const leading = textBefore ? (/^[ \t]*/.exec(text)?.[0] ?? '') : '';
+  const source = text.slice(leading.length, text.length - trailing.length);
+  if (source === '') return null;
+  let doc: ReturnType<MarkdownParser>;
+  try {
+    doc = parse(source);
+  } catch {
+    return null;
+  }
+  if (!doc || typeof doc === 'string' || doc.content.size === 0) return null;
+  let content = marks.length === 0 ? doc.content : withMarks(doc, marks);
+  if (leading !== '') content = withEdgeText(content, schema.text(leading, marks), 'start');
+  if (trailing !== '') content = withEdgeText(content, schema.text(trailing, marks), 'end');
+  return Slice.maxOpen(content, false);
+}
+
+/**
+ * `text` as it is, one paragraph per line carrying `marks`, as ProseMirror's plain paste builds it:
+ * the slice a paste takes when it is pasted as plain text (with Shift) or cannot be read as Markdown.
+ */
+export function plainTextSlice(schema: Schema, text: string, marks: readonly Mark[]): Slice {
   const paragraph = schema.nodes['paragraph'];
-  if (paragraph === undefined || holdsCode(marks)) return null;
-  let formatted = false;
-  const paragraphs = linesOf(text).map((line) => {
-    const [, leading = '', body = '', trailing = ''] = LINE_EDGES.exec(line) ?? [];
-    const inline = body === '' ? null : formattedLine(parse, body);
-    if (inline === null) return literalParagraph(paragraph, line, marks);
-    formatted = true;
-    const nodes = [
-      ...(leading === '' ? [] : [schema.text(leading, marks)]),
-      ...inline.map((node) => withMarks(node, marks)),
-      ...(trailing === '' ? [] : [schema.text(trailing, marks)]),
-    ];
-    return paragraph.create(null, nodes);
-  });
-  return formatted ? new Slice(Fragment.fromArray(paragraphs), 1, 1) : null;
+  if (paragraph === undefined) return new Slice(Fragment.from(schema.text(text, marks)), 0, 0);
+  const paragraphs = text
+    .split(/(?:\r\n?|\n)+/)
+    .map((line) => paragraph.create(null, line === '' ? null : schema.text(line, marks)));
+  return new Slice(Fragment.fromArray(paragraphs), 1, 1);
 }

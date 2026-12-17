@@ -1,4 +1,4 @@
-import { $inputRule, getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import { $inputRule, $remark, getMarkdown, replaceAll } from '@milkdown/kit/utils';
 import { EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
 import {
   createCaretContextPlugin,
@@ -12,7 +12,7 @@ import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
 import { markdownTextSlice, type MarkdownParser } from './markdown-text.ts';
 import { preloadLazyPluginRuntime } from './milkdown-plugin-runtime.js';
-import { minimizeEscapes, type MinimalEscapeNode } from './minimal-escapes.ts';
+import { isLiteralAutolink, minimizeEscapes, type MinimalEscapeNode } from './minimal-escapes.ts';
 import { createReferenceKeysPlugin, createReferenceSchemaPlugins } from './reference-plugin.ts';
 import { resolveReferenceSchemes, type ResolvedReferenceSchemes } from './reference-schemes.ts';
 import { createTemplateCompletionPlugin } from './template-completion-plugin.ts';
@@ -145,6 +145,23 @@ function installMinimalEscapes(
     };
     return { ...options, handlers };
   });
+}
+
+/** The parts of a Markdown syntax tree node `literalAutolinksAsText` reads and changes. */
+type MarkdownTreeNode = Omit<MinimalEscapeNode, 'children'> & { children?: MarkdownTreeNode[] };
+
+/**
+ * Read a bare address as the text it is, as typing it leaves it: GFM's literal autolinks become
+ * their text. A bare address read as a link would be written back in angle brackets, so a document
+ * set to `https://example.com/a_b` would not send what it was given. An address written in angle
+ * brackets or as a link stays a link.
+ */
+function literalAutolinksAsText(node: MarkdownTreeNode, markdown: string): void {
+  if (node.children === undefined) return;
+  node.children = node.children.flatMap((child) =>
+    isLiteralAutolink(child, markdown) ? (child.children ?? []) : [child],
+  );
+  for (const child of node.children) literalAutolinksAsText(child, markdown);
 }
 
 function withAriaLabel(
@@ -281,48 +298,38 @@ function installKeyHook(
 
 /**
  * Text that arrives in one piece (an input method's commit, dictation, autocorrect, a browser
- * test's fill) shows as it would typed. Inline Markdown in it is parsed through the editor's own
- * parser (`markdown-text.ts`), as a plain-text paste is, so formatting closed mid-text shows
- * formatted. Text with none reaches the input rules as typing does: all of it but its last
- * character lands as text, and the last character is then typed.
+ * test's fill) is Markdown source, read whole through the editor's own parser as a plain-text paste
+ * and `setMarkdown` read it (`markdown-text.ts`), so the three give the same document.
  *
- * Milkdown's input rules take a rule that matches the end of such a piece as if it matched all of
- * it: the rule's start falls past the text, and the rule throws (`a [b](c)`, `see **this**`), so the
- * editor drops what arrived. A direct view prop runs before every plugin's, the input rules too.
- * Text arriving into code, or while an input method composes, is left to the editor as before.
+ * It never reaches the input rules, which take a rule matching the end of such a piece as if it
+ * matched all of it and throw (`a [b](c)`), dropping what arrived; a direct view prop runs before
+ * every plugin's. Text arriving into a block of code, or while an input method composes, is left to
+ * the editor; text arriving into inline code, or that the parser cannot read, goes in as it is.
  */
 function installOnePieceTextInput(view: EditorState['view'], parse: MarkdownParser): void {
   view.setProps({
     handleTextInput: (editorView, from, to, text) => {
-      // The last character as a person sees it, so an emoji is never split.
-      const last = [...new Intl.Segmenter().segment(text)].at(-1)?.segment;
-      if (last === undefined || last.length === text.length || editorView.composing) return false;
+      // One character as a person sees it (an emoji too) is typing, which the input rules take.
+      const first = [...new Intl.Segmenter().segment(text)].at(0)?.segment;
+      if (first === undefined || first.length === text.length || editorView.composing) return false;
       const { state } = editorView;
       const $from = state.doc.resolve(from);
       if ($from.parent.type.spec.code === true) return false;
+      const { storedMarks } = state;
       const marks =
-        state.storedMarks ??
+        storedMarks ??
         (from === to ? $from.marks() : ($from.marksAcross(state.doc.resolve(to)) ?? []));
-      const slice = markdownTextSlice(state.schema, parse, text, marks);
-      if (slice !== null) {
-        const transaction = state.tr.replaceRange(from, to, slice);
-        const end = transaction.doc.resolve(transaction.mapping.map(to));
-        editorView.dispatch(transaction.setSelection(Selection.near(end, -1)).scrollIntoView());
+      const slice = markdownTextSlice(state.schema, parse, text, marks, $from.parentOffset > 0);
+      if (slice === null) {
+        // As it is, the marks waiting at the caret (Code pressed with nothing selected) waiting on.
+        const transaction = state.tr.insertText(text, from, to);
+        if (storedMarks !== null) transaction.setStoredMarks(storedMarks);
+        editorView.dispatch(transaction);
         return true;
       }
-      const leading = text.slice(0, text.length - last.length);
-      // The marks waiting for the next character (Bold pressed with nothing selected) wait for the
-      // last character too.
-      const storedMarks = editorView.state.storedMarks;
-      const transaction = editorView.state.tr.insertText(leading, from, to);
-      if (storedMarks !== null) transaction.setStoredMarks(storedMarks);
-      editorView.dispatch(transaction);
-      const at = from + leading.length;
-      const typeLast = () => editorView.state.tr.insertText(last, at, at);
-      const handled = editorView.someProp('handleTextInput', (handle) =>
-        handle(editorView, at, at, last, typeLast),
-      );
-      if (handled !== true) editorView.dispatch(typeLast());
+      const transaction = state.tr.replaceRange(from, to, slice);
+      const end = transaction.doc.resolve(transaction.mapping.map(to));
+      editorView.dispatch(transaction.setSelection(Selection.near(end, -1)).scrollIntoView());
       return true;
     },
   });
@@ -469,6 +476,11 @@ export async function createEditor(
   const headingPrefix = `editor-heading-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`;
   builder.config((ctx) =>
     installMinimalEscapes(ctx, core.remarkCtx, core.remarkStringifyOptionsCtx),
+  );
+  builder.use(
+    $remark('literalAutolinksAsText', () => () => (tree, file) => {
+      literalAutolinksAsText(tree, String(file.value));
+    }),
   );
   builder.config((ctx) => {
     ctx.update(headingIdGenerator.key, (slugOf) => (heading) => {
