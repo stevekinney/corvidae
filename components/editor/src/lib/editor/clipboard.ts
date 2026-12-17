@@ -25,9 +25,9 @@ import {
   type Slice,
 } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
-import type { EditorProps, EditorView } from 'prosemirror-view';
+import type { EditorView } from 'prosemirror-view';
 
-import { markdownTextSlice } from './markdown-text.ts';
+import { markdownTextSlice, plainTextSlice } from './markdown-text.ts';
 import { createLazyProsePlugin } from './milkdown-plugin-runtime.js';
 
 function isVscodeClipboardPayload(value: unknown): value is { mode?: unknown } {
@@ -202,17 +202,14 @@ export const clipboardPlugin = createLazyProsePlugin(async (ctx) => {
         return insertHtmlPaste(view, html, plainText, schema) ?? false;
       },
 
-      // ProseMirror reads a missing slice as "insert the text as it is", and asks this only for
-      // text pasted outside a block of code.
-      clipboardTextParser: ((text, $context, plain) =>
-        plain
-          ? null
-          : markdownTextSlice(
-              schema,
-              (markdown) => ctx.get(parserCtx)(markdown),
-              text,
-              $context.marks(),
-            )) as NonNullable<EditorProps['clipboardTextParser']>,
+      // ProseMirror asks this only for text pasted outside a block of code. Text pasted as plain
+      // text (with Shift) or holding no formatting goes in as ProseMirror's own plain paste would.
+      clipboardTextParser: (text, $context, plain) => {
+        const marks = $context.marks();
+        const parse = (markdown: string) => ctx.get(parserCtx)(markdown);
+        const formatted = plain ? null : markdownTextSlice(schema, parse, text, marks);
+        return formatted ?? plainTextSlice(schema, text, marks);
+      },
 
       clipboardTextSerializer: (slice) => {
         const serializer = ctx.get(serializerCtx);

@@ -25,7 +25,7 @@ export type MarkdownParser = (markdown: string) => ProseMirrorNode | string | nu
 const LINE_EDGES = /^([ \t]*)(.*?)([ \t]*)$/s;
 
 /** Whether `marks` hold a mark whose content is code, as inline code is. */
-export function holdsCode(marks: readonly Mark[]): boolean {
+function holdsCode(marks: readonly Mark[]): boolean {
   return marks.some((mark) => mark.type.spec.code === true);
 }
 
@@ -70,6 +70,30 @@ function withMarks(node: ProseMirrorNode, marks: readonly Mark[]): ProseMirrorNo
   return node.mark(set);
 }
 
+/** The lines of `text`, as ProseMirror's plain paste splits them. */
+function linesOf(text: string): string[] {
+  return text.split(/(?:\r\n?|\n)+/);
+}
+
+function literalParagraph(
+  paragraph: NonNullable<Schema['nodes'][string]>,
+  line: string,
+  marks: readonly Mark[],
+): ProseMirrorNode {
+  return paragraph.create(null, line === '' ? null : paragraph.schema.text(line, marks));
+}
+
+/**
+ * `text` as it is, one paragraph per line carrying `marks`, as ProseMirror's plain paste builds it:
+ * the slice a paste takes when it holds no formatting or is pasted as plain text.
+ */
+export function plainTextSlice(schema: Schema, text: string, marks: readonly Mark[]): Slice {
+  const paragraph = schema.nodes['paragraph'];
+  if (paragraph === undefined) return new Slice(Fragment.from(schema.text(text, marks)), 0, 0);
+  const paragraphs = linesOf(text).map((line) => literalParagraph(paragraph, line, marks));
+  return new Slice(Fragment.fromArray(paragraphs), 1, 1);
+}
+
 /**
  * `text` as a slice of paragraphs open at both ends, its inline Markdown parsed and every node
  * carrying `marks` (the marks the text would take where it lands), or `null` when no line of it
@@ -84,11 +108,10 @@ export function markdownTextSlice(
   const paragraph = schema.nodes['paragraph'];
   if (paragraph === undefined || holdsCode(marks)) return null;
   let formatted = false;
-  const paragraphs = text.split(/(?:\r\n?|\n)+/).map((line) => {
+  const paragraphs = linesOf(text).map((line) => {
     const [, leading = '', body = '', trailing = ''] = LINE_EDGES.exec(line) ?? [];
     const inline = body === '' ? null : formattedLine(parse, body);
-    if (inline === null)
-      return paragraph.create(null, line === '' ? null : schema.text(line, marks));
+    if (inline === null) return literalParagraph(paragraph, line, marks);
     formatted = true;
     const nodes = [
       ...(leading === '' ? [] : [schema.text(leading, marks)]),
