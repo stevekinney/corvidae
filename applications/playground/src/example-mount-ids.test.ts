@@ -13,6 +13,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { flushSync, tick } from 'svelte';
 
 import { createExampleMountHelpers } from './component-page-example-mounts.ts';
@@ -23,6 +24,11 @@ import { exampleFilePath, listExampleFiles } from './example-files.test-support.
 import { readExampleMetadata } from './example-metadata.ts';
 
 setupHappyDom();
+
+// Markdown loads its math pipeline only in a real browser realm, where `window` is the global
+// object; under happy-dom it is not, so a math preview would stay pending and never be ready.
+// Present this realm as a browser, as the Markdown tests do, so the real pipeline renders.
+Object.defineProperty(globalThis, 'window', { configurable: true, value: globalThis });
 
 const exampleFiles = await listExampleFiles();
 const components = [...new Set(exampleFiles.map(({ component }) => component))].toSorted();
@@ -86,9 +92,12 @@ describe('featured example mounted twice', () => {
       await tick();
 
       expect(Object.values(mountErrors).filter((error) => error !== undefined)).toEqual([]);
-      for (const element of containers) {
-        expect(element.hasAttribute('data-example-preview-ready')).toBe(true);
-      }
+      // A preview whose content finishes asynchronously (Markdown's lazy render, in a chat
+      // message) is ready only once no output is still pending, so wait for it.
+      await waitUntil(
+        () => containers.every((element) => element.hasAttribute('data-example-preview-ready')),
+        { message: `${component} preview ready` },
+      );
       expect(duplicateIds()).toEqual([]);
     });
   }

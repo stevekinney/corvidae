@@ -28,7 +28,7 @@ import {
   type TypeNode,
 } from 'ts-morph';
 
-import { CINDER_COMPONENT_SOURCE, COMPONENT_SOURCES } from './component-sources.ts';
+import { CINDER_COMPONENT_SOURCE, componentSources } from './component-sources.ts';
 import { discoverComponentFilePaths } from './discover.ts';
 import { repositoryRelativePath, withRepositoryRelativePaths } from './playground-paths.ts';
 import type {
@@ -366,7 +366,7 @@ function inferControlKindFromImportedAlias(
 ): ControlKind | undefined {
   for (const declaration of sourceFile.getImportDeclarations()) {
     const moduleSpecifier = declaration.getModuleSpecifierValue();
-    if (!moduleSpecifier.startsWith('.')) continue;
+    if (!isSourceTypeModule(moduleSpecifier)) continue;
 
     for (const namedImport of declaration.getNamedImports()) {
       const importedName = namedImport.getNameNode().getText();
@@ -404,10 +404,26 @@ function inferControlKindFromRelativeTypeAlias(
   return control ?? { kind: 'unknown', rawType: typeText };
 }
 
+/**
+ * Whether the alias is read from source: a relative module, or the foundation workspace, whose
+ * modules were relative siblings of the components before they moved there. Other packages keep
+ * resolving through the compiler.
+ */
+function isSourceTypeModule(moduleSpecifier: string): boolean {
+  return moduleSpecifier.startsWith('.') || moduleSpecifier.startsWith('@lostgradient/foundation/');
+}
+
 function resolveRelativeTypeModule(
   importerPath: string,
   moduleSpecifier: string,
 ): string | undefined {
+  if (!moduleSpecifier.startsWith('.')) {
+    try {
+      return Bun.resolveSync(moduleSpecifier, dirname(importerPath));
+    } catch {
+      return undefined;
+    }
+  }
   const basePath = resolve(dirname(importerPath), moduleSpecifier);
   const candidates = moduleSpecifier.endsWith('.ts')
     ? [basePath]
@@ -1025,7 +1041,7 @@ const analyzeAllCache = new Map<string, Promise<ComponentManifest[]>>();
  */
 function packageRootForFile(filePath: string): string {
   const resolvedPath = resolve(filePath);
-  const owner = COMPONENT_SOURCES.find(({ packageRoot }) =>
+  const owner = componentSources().find(({ packageRoot }) =>
     resolvedPath.startsWith(`${resolve(packageRoot)}${sep}`),
   );
   return (owner ?? CINDER_COMPONENT_SOURCE).packageRoot;

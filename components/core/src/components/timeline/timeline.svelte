@@ -16,8 +16,8 @@
 
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
-  import { overflowFadeEdges } from '../../utilities/attachments.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { overflowFadeEdges } from '@lostgradient/foundation/utilities/attachments.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import TimelineItem from '../_timeline-item/timeline-item.svelte';
   import { buildTimelineRenderPlan } from './timeline-groups.ts';
   import type { TimelineProps } from './timeline.types.ts';

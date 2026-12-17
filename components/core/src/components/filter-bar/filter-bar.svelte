@@ -22,8 +22,8 @@
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
 
-  import { useViewportBelow } from '../../_internal/viewport-below.svelte.ts';
-  import VisuallyHiddenLiveRegion from '../_visually-hidden-live-region.svelte';
+  import { useViewportBelow } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
+  import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import { default as Button } from '../button/index.ts';
   import { default as Checkbox } from '../checkbox/index.ts';
   import { default as Chip } from '../chip/index.ts';
@@ -32,7 +32,7 @@
   import { default as SegmentedControl } from '../segmented-control/index.ts';
   import { default as SearchField } from '../search-field/index.ts';
   import { default as Select } from '../select/index.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import FilterBarFacetChip from './filter-bar-facet-chip.svelte';
   import FilterBarOptions from './filter-bar-options.svelte';
   import {
@@ -290,10 +290,13 @@
     return appliedFilterFor(key)?.value ?? '';
   }
 
-  /** A select facet as a list of options that begins with the row that clears it. */
+  /**
+   * A select facet as a list of options that begins with the row that clears it. Each option keeps
+   * its `code`, which Select draws in the monospace face in the list and on the control.
+   */
   function selectOptions(
     facet: SelectFacet,
-  ): { value: string; label: string; disabled?: boolean }[] {
+  ): { value: string; label: string; disabled?: boolean; code?: boolean }[] {
     return [{ value: toControlValue(''), label: facet.placeholder ?? 'All' }, ...facet.options];
   }
 
@@ -593,10 +596,15 @@
 {/snippet}
 
 {#snippet selectControl(facet: SelectFacet)}
+  <!-- A facet holding a value other than its clearing row reads as set, the way a tinted chip does:
+       its value in the accent, and the control marked applied. -->
+  {@const applied = resolveFacetValue(facet.key) !== ''}
   <Select
     id={triggerId(facet.key)}
     class="cinder-filter-bar__select"
     presentation="listbox"
+    tone={applied ? 'accent' : 'default'}
+    data-cinder-applied={applied ? '' : undefined}
     data-cinder-compact-touch=""
     label={facet.label}
     labelVisible={false}
@@ -703,7 +711,10 @@
             </div>
           {:else}
             {@const facet = item}
-            {@const summary = facetSummary(facet)}
+            {@const summary =
+              facet.type === 'custom' && facet.summary !== undefined
+                ? facet.summary
+                : facetSummary(facet)}
             {@const open = menuSection === facet.key}
             {@const applied = appliedFilterFor(facet.key)}
             <div class="cinder-filter-bar__menu-heading">

@@ -88,3 +88,27 @@ test('recognizes SDK bundler warnings from both the installed Worker and offline
     ),
   ).toEqual({ startup: '', worker: unexpected, teardown: '' });
 });
+
+test('recognizes the server losing a metrics trailer to a closed stream while Workers run', () => {
+  const trailer =
+    'time=2026-12-14T21:14:20.212 level=ERROR msg="unable to add metrics baggage to gRPC trailer" error="rpc error: code = Internal desc = transport: SendHeader called multiple times"';
+  const otherCause = trailer.replace(
+    'transport: SendHeader called multiple times',
+    'grpc: failed to fetch the stream from the context',
+  );
+  const workerError = '2026-12-14T21:14:20.212Z [ERROR] Worker failed';
+  expect(
+    temporalDiagnostics(
+      developmentServerReady + [trailer, trailer].join('\n') + closingDevelopmentServer,
+    ),
+  ).toEqual({ startup: '', worker: '', teardown: '' });
+  expect(
+    temporalDiagnostics(
+      trailer +
+        developmentServerReady +
+        [trailer, otherCause, workerError].join('\n') +
+        closingDevelopmentServer +
+        trailer,
+    ),
+  ).toEqual({ startup: trailer, worker: otherCause + '\n' + workerError, teardown: trailer });
+});

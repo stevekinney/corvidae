@@ -6,14 +6,14 @@
   import Lock from '@lucide/svelte/icons/lock';
 
   import type { ToggleProps } from './toggle.types.ts';
-  import { getFormFieldContext } from '../../_internal/form-field-context.ts';
+  import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
   import {
     getStaleRegionContext,
     isStaleInert,
     mergeDescribedBy,
-  } from '../../_internal/stale-region-context.ts';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { commitValue } from '../../utilities/value-change.ts';
+  } from '@lostgradient/foundation/_internal/stale-region-context.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { commitValue } from '@lostgradient/foundation/utilities/value-change.ts';
 
   let {
     id,
@@ -33,6 +33,7 @@
     stateText,
     standalone = false,
     labelPosition = 'end',
+    controlHeight,
     name,
     value = 'on',
     form,
@@ -103,6 +104,7 @@
     data-cinder-checked={checked ? '' : undefined}
     data-cinder-readonly={readonly ? '' : undefined}
     data-cinder-pending={pending ? '' : undefined}
+    data-cinder-control-height={controlHeight}
   >
     <span aria-hidden="true" class="cinder-toggle__thumb"
       >{#if readonly}<Lock size={10} strokeWidth={2.5} class="cinder-toggle__lock" />{/if}</span
@@ -162,7 +164,7 @@
 
 {#if context}
   {#if label && !context.labelId}
-    <span class="cinder-toggle-field">
+    <span class="cinder-toggle-field" data-cinder-control-height={controlHeight}>
       {@render control()}
       {@render stateWord()}
       <span
@@ -181,7 +183,11 @@
     {@render descriptionText()}
   {/if}
 {:else if descriptionPlacement === 'below' && description}
-  <span class="cinder-toggle-field" data-cinder-description="below">
+  <span
+    class="cinder-toggle-field"
+    data-cinder-control-height={controlHeight}
+    data-cinder-description="below"
+  >
     {@render control()}
     {@render stateWord()}
     <span class="cinder-toggle-field__text">
@@ -199,7 +205,11 @@
     </span>
   </span>
 {:else}
-  <span class="cinder-toggle-field" data-label-position={labelPosition}>
+  <span
+    class="cinder-toggle-field"
+    data-cinder-control-height={controlHeight}
+    data-label-position={labelPosition}
+  >
     {#if labelPosition === 'start'}
       {@render fieldLabel()}
       {@render stateWord()}

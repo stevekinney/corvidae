@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet, flushSync, tick } from 'svelte';
 import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
+import { resetEscapeStack, resetScrollLock } from '@lostgradient/foundation/_internal/overlay.ts';
 import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
-import { resetEscapeStack, resetScrollLock } from '../../_internal/overlay.ts';
 
 setupHappyDom();
 

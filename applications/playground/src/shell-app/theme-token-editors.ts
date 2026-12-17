@@ -21,6 +21,8 @@ export type TokenEditorProps = {
   controller: ThemeBuilderController;
   workbench: ThemeWorkbenchState;
   row: CatalogueRow;
+  /** In the phone's half-height sheet: an editor folds what most edits skip behind a disclosure. */
+  compact?: boolean;
 };
 
 export type TokenEditor = Component<TokenEditorProps>;

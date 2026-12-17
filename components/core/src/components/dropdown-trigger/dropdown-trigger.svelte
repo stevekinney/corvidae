@@ -9,15 +9,15 @@
     getStaleRegionContext,
     isStaleInert,
     mergeDescribedBy,
-  } from '../../_internal/stale-region-context.ts';
+  } from '@lostgradient/foundation/_internal/stale-region-context.ts';
   import {
     getActionEmphasisContext,
     resolveActionSize,
     resolveActionVariant,
-  } from '../../_internal/action-emphasis-context.ts';
+  } from '@lostgradient/foundation/_internal/action-emphasis-context.ts';
   import { getButtonGroupContext } from '../../_internal/button-group-context.ts';
-  import { CONTROL_SIZE_NAMES } from '../../_internal/control-size-names.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { ButtonSize, ButtonVariant } from '../button/button.types.ts';
   import {
     getDropdownContext,

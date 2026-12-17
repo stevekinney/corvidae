@@ -16,8 +16,8 @@
   } from '../../_internal/chart/chart-utilities.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
   import ChartState from '../_chart-state/chart-state.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { useResizeObserver } from '../../utilities/use-resize-observer.svelte.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import type { SpectrumChartProps } from './spectrum-chart.types.ts';
 
   let {

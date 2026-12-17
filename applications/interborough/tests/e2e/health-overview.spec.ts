@@ -338,8 +338,8 @@ test.describe('the sample world', () => {
       );
       // The last three lines are older than today: yesterday's, and the Oct 29 run's day.
       const times = main.locator('[data-activity] .ib-recent-activity__time');
-      await expect(times.nth(6)).toHaveText('Yesterday, 4:12 PM');
-      await expect(times.nth(7)).toHaveText('Yesterday, 4:12 PM');
+      await expect(times.nth(6)).toHaveText('Yesterday, 4:12\u00a0PM');
+      await expect(times.nth(7)).toHaveText('Yesterday, 4:12\u00a0PM');
       await expect(times.nth(8)).toHaveText('Oct 29');
 
       // 76n: three cards.
@@ -405,11 +405,15 @@ test.describe('the sample world', () => {
             hasText: /^\s*Live updates/,
           });
           await liveRow.click();
-          await expect(page.getByRole('button', { name: 'Go live', exact: true })).toBeVisible();
+          await expect(
+            page.getByRole('switch', { name: 'Live updates', exact: true }),
+          ).toBeVisible();
           await page.locator('.cinder-filter-bar__menu-done').click();
           await expect(page.locator('.cinder-filter-bar__menu-done')).toBeHidden();
         } else {
-          await expect(main.getByRole('button', { name: 'Go live', exact: true })).toBeVisible();
+          await expect(
+            main.getByRole('switch', { name: 'Live updates', exact: true }),
+          ).toBeVisible();
         }
         await expect(main.getByRole('status', { name: /Connection/ })).toHaveCount(1);
         const runLink = table

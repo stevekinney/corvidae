@@ -35,7 +35,7 @@
     padding-block: var(--cinder-space-1);
     /* 40px at the end clears the shared chevron (18px, 12px in from the end), as Select's does. */
     padding-inline: var(--cinder-space-3) var(--cinder-space-10);
-    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
+    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
     font-family: inherit;
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
@@ -101,16 +101,25 @@
     position: absolute;
     inset-block-start: 50%;
     inset-inline: 0;
-    margin-inline: auto calc(var(--cinder-space-3) + 1.125rem + var(--cinder-space-2));
-    inline-size: 1rem;
+    margin-inline: auto
+      calc(var(--cinder-space-3) + var(--_cinder-combobox-chevron-size) + var(--cinder-space-2));
+    inline-size: var(--_cinder-combobox-spinner-size);
     display: flex;
     transform: translateY(-50%);
     pointer-events: none;
     color: var(--cinder-text-muted);
   }
 
+  /* The shared field chevron is 18px; the spinner beside it is 16px. */
+  .cinder-combobox__control:has(.cinder-combobox__spinner) {
+    --_cinder-combobox-chevron-size: 1.125rem;
+    --_cinder-combobox-spinner-size: 1rem;
+  }
+
   .cinder-combobox__control:has(.cinder-combobox__spinner) .cinder-combobox__input {
-    padding-inline-end: calc(var(--cinder-space-10) + 1.5rem);
+    padding-inline-end: calc(
+      var(--cinder-space-10) + var(--_cinder-combobox-spinner-size) + var(--cinder-space-2)
+    );
   }
 
   /* Two lines when the chosen option has a description: its name, then the sentence. */

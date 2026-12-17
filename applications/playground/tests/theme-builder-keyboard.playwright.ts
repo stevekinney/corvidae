@@ -143,6 +143,10 @@ test('a keyboard-only edit: filter, select, type, Apply, Undo', async ({ page })
   // The builder opens on Colors; the empty search offers the category that has the match, and
   // choosing it selects the match.
   await tabTo(page, 'text=Show Foundations');
+  // The empty state's two small buttons are the same height: the column once stretched this one.
+  const show = await page.getByRole('button', { name: 'Show Foundations' }).boundingBox();
+  const clear = await page.getByRole('button', { name: 'Clear filters' }).boundingBox();
+  expect(show?.height).toBe(clear?.height);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('selected-token-path')).toHaveText('radius.medium');
   await tabTo(page, '#theme-builder-foundation-radius-medium-amount');
@@ -231,6 +235,20 @@ test('every dialog returns focus to its trigger, by Escape and by its own button
     button: 'Cancel',
   });
 
+  // Checks is a non-modal drawer that its button announces as a dialog: opening it takes focus
+  // into the drawer, and Escape hands focus back to the button.
+  const checksButton = page.getByTestId('open-checks');
+  await checksButton.focus();
+  await page.keyboard.press('Enter');
+  const checks = page.getByRole('complementary', { name: 'Checks' });
+  await expect(checks).toBeVisible();
+  await expect
+    .poll(() => checks.evaluate((drawer) => drawer.contains(document.activeElement)))
+    .toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(checks).toHaveCount(0);
+  await expect(checksButton).toBeFocused();
+
   const exportButton = button('Export');
   await exportButton.focus();
   await page.keyboard.press('Enter');
@@ -274,4 +292,26 @@ test('trash and permanent delete: nested dialogs return focus one level at a tim
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(trash).toBeFocused();
+});
+
+test('turning Colors only off by keyboard keeps focus on its chip, which can turn it back on', async ({
+  page,
+}) => {
+  await page.goto('/theme-builder?filter=color');
+  await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+  const filters = page.getByRole('group', { name: 'Filters' });
+  const colorsOnly = filters.getByRole('button', { name: 'Colors only' });
+  await expect(colorsOnly).toHaveAttribute('aria-pressed', 'true');
+
+  await colorsOnly.focus();
+  await page.keyboard.press('Enter');
+  // The categories come back, and focus stays on the chip that brought them back.
+  await expect(page.getByRole('radiogroup', { name: 'Token categories' })).toBeVisible();
+  await expect(colorsOnly).toHaveAttribute('aria-pressed', 'false');
+  await expect(colorsOnly).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(colorsOnly).toHaveAttribute('aria-pressed', 'true');
+  await expect(colorsOnly).toBeFocused();
+  await expect(page.getByTestId('catalogue-count')).toContainText('every category');
 });

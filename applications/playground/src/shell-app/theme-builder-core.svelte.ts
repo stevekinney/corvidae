@@ -269,6 +269,10 @@ export class ThemeBuilderCore {
     if (!values.ok) {
       if (values.path !== null || values.message !== SUPERSEDED) {
         this.evaluationError = values.message;
+      } else {
+        // A preview that superseded this render paints the frame, but it is not the draft: the
+        // catalogue and the inspector still need the committed revision's values.
+        void this.#loadDraftValues(entry);
       }
       return;
     }
@@ -278,6 +282,26 @@ export class ThemeBuilderCore {
     this.workbench.proposalPreview = false;
     this.workbench.livePreview = false;
     this.syncStatus();
+  }
+
+  /**
+   * The committed revision's values, evaluated outside the preview gate so nothing painted
+   * supersedes them. They land only while that revision is still the active draft.
+   */
+  async #loadDraftValues(entry: ThemeEntry): Promise<void> {
+    const { envelope, revision } = entry.draft;
+    const context = this.workbench.context;
+    const result = await this.evaluator
+      .evaluate(envelope, revision, contextId(context))
+      .catch((error) => {
+        if (this.stopped) return null;
+        throw error;
+      });
+    if (this.stopped || result === null || !result.ok) return;
+    const active = this.active?.draft;
+    if (active?.envelope.id !== envelope.id || active.revision !== revision) return;
+    if (contextId(this.workbench.context) !== contextId(context)) return;
+    this.draftValues = new Map(result.properties.map(({ name, value }) => [name, value]));
   }
 
   async #renderShipped(envelope: ThemeEnvelope): Promise<void> {

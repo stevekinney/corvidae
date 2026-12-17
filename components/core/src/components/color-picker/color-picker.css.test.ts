@@ -158,7 +158,7 @@ describe('color picker thumb contrast outline', () => {
       'var(--_cinder-color-picker-thumb-shadow-support-dark)',
     ]);
     expect(shadow).toBe(
-      '0 0 0 1px var(--_cinder-color-picker-thumb-shadow-edge), 0 0 0 2px var(--_cinder-color-picker-thumb-shadow-support)',
+      '0 0 0 var(--cinder-border-width) var(--_cinder-color-picker-thumb-shadow-edge), 0 0 0 2px var(--_cinder-color-picker-thumb-shadow-support)',
     );
   });
 });
@@ -272,7 +272,7 @@ test('the hue and alpha rails have a 24px grab area around the 12px rail', () =>
       '.cinder-color-picker__hue::before,\n  .cinder-color-picker__alpha::before',
       'inset-block',
     ),
-  ).toBe('-6px');
+  ).toBe('calc(var(--cinder-space-1-5) * -1)');
 });
 
 test('the copy icon sits on the first line of a readout that wraps', () => {

@@ -24,7 +24,7 @@
   import ChartDataTable from '../_internal/chart-data-table.svelte';
   import ChartState from '../_chart-state/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { AreaChartProps } from './area-chart.types.ts';
 
   let {
@@ -363,6 +363,7 @@
             {#if keyboardEnabled}
               {#each model.targets as target (target.id)}
                 <!-- Area charts use circle focus targets centered on the data point. -->
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (A data point takes focus so a keyboard reader reaches its value and tooltip; it does nothing when pressed, so it is an image, not a button.) -->
                 <circle
                   class="cinder-area-chart__focus-target"
                   cx={target.x}

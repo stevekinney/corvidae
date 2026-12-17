@@ -52,6 +52,14 @@ type DrawerComponentProps = {
    */
   modal?: boolean;
   /**
+   * Whether a non-modal drawer moves focus into itself when it opens: to an autofocused child,
+   * or else its body. Set it for a drawer a button opens as a dialog, so the keyboard lands
+   * where the opened content is; leave it off for a panel that opens beside work in progress.
+   * Modal drawers always take focus and ignore this prop.
+   * @default false
+   */
+  focusOnOpen?: boolean;
+  /**
    * Non-modal panel surface. Use `inset` for a region of the page or `default` for a detail
    * panel beside a master list. Modal drawers ignore this prop.
    * @default 'inset'

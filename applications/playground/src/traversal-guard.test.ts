@@ -76,6 +76,7 @@ describe('allowedSourceRoots and isInsideRoots', () => {
   it('names the source roots of Cinder and of each components workspace it depends on', () => {
     expect(roots).toContain(realpathSync(join(corePackageRoot, 'src')));
     expect(roots).toContain(realpathSync(join(workspaceRoot, 'components', 'tokens', 'src')));
+    expect(roots).toContain(realpathSync(join(workspaceRoot, 'components', 'foundation', 'src')));
     // A root outside `components/` (a package, a testing workspace) is never served from.
     for (const root of roots) expect(root.startsWith(join(workspaceRoot, 'components'))).toBe(true);
   });

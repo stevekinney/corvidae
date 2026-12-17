@@ -11,9 +11,9 @@
   import { createAttachmentKey } from 'svelte/attachments';
 
   import { default as Textarea } from '../textarea/index.ts';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { copyToClipboard } from '../../utilities/clipboard.ts';
-  import VisuallyHiddenLiveRegion from '../_visually-hidden-live-region.svelte';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
+  import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import type { ShareCardAction, ShareCardProps } from './share-card.types.ts';
   import { createShareCardField } from './share-card-field.ts';
 

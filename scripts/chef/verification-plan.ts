@@ -396,6 +396,7 @@ const COMPONENT_DIRECTORIES = [
 
 const CINDER_SOURCE = 'components/core/src/';
 const TOKENS_SOURCE = 'components/tokens/src/';
+const FOUNDATION_SOURCE = 'components/foundation/src/';
 const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
@@ -740,7 +741,9 @@ export function wholeSuiteMatches(changed: readonly string[]): FullRunRule[] {
   const matches: FullRunRule[] = [];
   const shared = changed.find(
     (path) =>
-      (path.startsWith(CINDER_SOURCE) || path.startsWith(TOKENS_SOURCE)) &&
+      (path.startsWith(CINDER_SOURCE) ||
+        path.startsWith(TOKENS_SOURCE) ||
+        path.startsWith(FOUNDATION_SOURCE)) &&
       !TEST_FILE.test(path) &&
       !path.endsWith('.md') &&
       !path.includes('/documentation/'),

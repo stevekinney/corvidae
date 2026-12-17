@@ -621,8 +621,8 @@ describe('Toolbar', () => {
 });
 
 describe('Toolbar responsive CSS', () => {
-  test('horizontal toolbars wrap groups before the narrow container query wraps group contents', () => {
-    expect(toolbarCss).toContain('container-name: cinder-toolbar;');
+  test('horizontal toolbars wrap groups and are no size container', () => {
+    expect(toolbarCss).not.toMatch(/container-type|container-name|@container/);
     expect(toolbarCss).toMatch(/\.cinder-toolbar\s*\{[\s\S]*?flex-wrap:\s*nowrap;/);
     expect(toolbarCss).toMatch(
       /\.cinder-toolbar\[data-cinder-orientation='horizontal'\]\s*\{[\s\S]*?flex-wrap:\s*wrap;/,
@@ -631,10 +631,9 @@ describe('Toolbar responsive CSS', () => {
     expect(toolbarCss).toMatch(
       /\.cinder-toolbar\[data-cinder-orientation='horizontal'\][\s\S]*?> \.cinder-toolbar__spacer[\s\S]*?\+ \.cinder-toolbar__group[\s\S]*?margin-inline-start:\s*auto;/,
     );
-    expect(toolbarCss).toContain('@container cinder-toolbar (max-width: 30rem)');
     expect(toolbarCss).not.toContain('@media (max-width: 30rem)');
     expect(toolbarCss).toMatch(
-      /@container cinder-toolbar \(max-width: 30rem\)[\s\S]*?\.cinder-toolbar\[data-cinder-orientation='horizontal'\]\s+\.cinder-toolbar__group[\s\S]*?flex-wrap:\s*wrap;/,
+      /\.cinder-toolbar\[data-cinder-orientation='horizontal'\]\s+\.cinder-toolbar__group\s*\{[\s\S]*?flex-wrap:\s*wrap;/,
     );
   });
 });
@@ -646,13 +645,5 @@ describe('Toolbar sizing', () => {
     )?.[1];
     expect(vertical).toMatch(/inline-size:\s*fit-content;/);
     expect(vertical).toMatch(/max-inline-size:\s*100%;/);
-    // A size container has no intrinsic width, so it would collapse fit-content to nothing.
-    expect(vertical).toMatch(/container-type:\s*normal;/);
-  });
-
-  test('a narrow horizontal toolbar left-aligns a wrapped trailing group', () => {
-    expect(toolbarCss).toMatch(
-      /@container cinder-toolbar \(max-width: 30rem\)\s*\{[\s\S]*?> \.cinder-toolbar__spacer\s*\+ \.cinder-toolbar__group\s*\{\s*margin-inline-start:\s*0;/,
-    );
   });
 });

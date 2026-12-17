@@ -6,12 +6,12 @@
   This component is NOT part of the public API. Import SchemaForm instead.
 -->
 <script lang="ts">
-  import RequiredMarker from '../../_internal/required-marker.svelte';
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import { tick, untrack, type Snippet } from 'svelte';
 
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { ownEntry } from '@lostgradient/tokens/own-entry';
-  import { normalizeDateValue } from '../../_internal/date-value.ts';
+  import { normalizeDateValue } from '@lostgradient/foundation/_internal/date-value.ts';
   import Button from '../button/button.svelte';
   import Checkbox from '../checkbox/checkbox.svelte';
   import Collapsible from '../collapsible/collapsible.svelte';

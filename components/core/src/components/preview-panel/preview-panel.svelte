@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import StatusDot from '../status-dot/status-dot.svelte';
   import type { StatusDotStatus } from '../status-dot/status-dot.types.ts';
   import type { PreviewPanelProps, PreviewPanelStatus } from './preview-panel.types.ts';

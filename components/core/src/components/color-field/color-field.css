@@ -85,7 +85,6 @@
      live. The value is still legible: the swatch is the preview. */
   .cinder-color-field__swatch-button:disabled .cinder-color-field__swatch {
     filter: grayscale(1);
-    opacity: var(--cinder-opacity-disabled);
   }
 
   /* The hover and press cues sit on the inner swatch (the button has no face), so they are

@@ -81,11 +81,8 @@
     /* The cue is wider than the shared 1.5rem fade: a table clips whole words and numerals, and a
      * 1.5rem ramp left them looking merely cut (round three, 375px captures). */
     --_cinder-table-scroll-cue-size: var(--cinder-space-12);
-    --_cinder-table-scroll-cue-edge: color-mix(
-      in srgb,
-      var(--cinder-text-default) 18%,
-      transparent
-    );
+    /* A shadow is darkness in both themes, never text ink, which glows in dark mode. */
+    --_cinder-table-scroll-cue-edge: var(--cinder-scroll-shadow-color);
   }
 
   /* The page hairline parts a framed table from the white light page; transparent in dark. The frame
@@ -737,6 +734,19 @@
 
   .cinder-table__header-cell[data-cinder-align='right'] {
     text-align: right;
+  }
+
+  /* `verticalAlign` (cinder#1633): a `top` table puts every body cell's first line at the top of its
+   * row, so cells of different heights share one line across it, and a cell's own value overrides
+   * the table's. Declared after the selection and `controls="fit"` cells' `middle`, which a `top`
+   * table overrides too, so a row's checkbox sits on that first line with the rest. */
+  .cinder-table[data-cinder-vertical-align='top'] .cinder-table__cell,
+  .cinder-table .cinder-table__cell[data-cinder-vertical-align='top'] {
+    vertical-align: top;
+  }
+
+  .cinder-table .cinder-table__cell[data-cinder-vertical-align='middle'] {
+    vertical-align: middle;
   }
 
   /* ----------------------------------------

@@ -53,6 +53,8 @@ import { fileURLToPath } from 'node:url';
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
 const componentsSource = join(componentsRoot, 'src');
+/** The foundation workspace's source: the shared partials and `_internal` components moved there (COR-2084). */
+const foundationSource = join(resolve(componentsRoot, '..', 'foundation'), 'src');
 const defaultBaselinePath = join(
   scriptDirectory,
   '../../../components/core/scripts/raw-color-baseline.json',
@@ -192,13 +194,15 @@ export function extractInlineReason(line: string): RawColorReason | null {
  */
 export async function scan(sourceRoot?: string): Promise<RawColorFlag[]> {
   const flags: RawColorFlag[] = [];
-  const componentScanRoots = sourceRoot
-    ? [{ dir: join(sourceRoot, 'components'), prefix: 'src/components' }]
-    : [{ dir: join(componentsSource, 'components'), prefix: 'src/components' }];
-  const sharedStylesRoot = join(sourceRoot ?? componentsSource, 'styles', 'components');
-  const scanRoots = existsSync(sharedStylesRoot)
-    ? [...componentScanRoots, { dir: sharedStylesRoot, prefix: 'src/styles/components' }]
-    : componentScanRoots;
+  // Each source root reports under `src/...`, so a baseline entry's identity is the same whichever
+  // workspace owns the file.
+  const scanRoots = (sourceRoot ? [sourceRoot] : [componentsSource, foundationSource]).flatMap(
+    (root) =>
+      [
+        { dir: join(root, 'components'), prefix: 'src/components' },
+        { dir: join(root, 'styles', 'components'), prefix: 'src/styles/components' },
+      ].filter(({ dir }) => dir === join(root, 'components') || existsSync(dir)),
+  );
 
   for (const { dir, prefix } of scanRoots) {
     const glob = new Glob('**/*.{css,svelte}');

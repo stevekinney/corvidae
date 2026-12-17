@@ -17,8 +17,8 @@
 </script>
 
 <script lang="ts">
-  import { classNames } from '../../utilities/class-names.ts';
-  import { createCopyState } from '../../utilities/use-copy-state.svelte.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { createCopyState } from '@lostgradient/foundation/utilities/copy-state.svelte.ts';
   import {
     Dropdown,
     DropdownItem,

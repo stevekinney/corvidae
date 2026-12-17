@@ -58,8 +58,13 @@
     activeConditionCount: number;
     /** The address names the type, so the list offers no filter for it. */
     lockType?: boolean;
-    /** Controls that sit at the inline end of the filter row, such as the live toggle. */
-    actions?: Snippet;
+    /**
+     * Controls that sit at the inline end of the filter row, such as the live toggle. In the phone's
+     * Filter sheet the row names the control, so it is drawn with its own label hidden.
+     */
+    actions?: Snippet<[{ labelVisible: boolean }]>;
+    /** Whether live updates are on, which the phone's Live updates row says as On or Off. */
+    liveUpdatesOn?: boolean;
   }
 
   let {
@@ -70,6 +75,7 @@
     activeConditionCount,
     lockType = false,
     actions,
+    liveUpdatesOn = false,
   }: WorkflowListFiltersProps = $props();
 
   const statuses = $derived(normalizeWorkflowStatusFilter(filter.status));
@@ -232,6 +238,7 @@
                   type: 'custom' as const,
                   key: 'live',
                   label: 'Live updates',
+                  summary: liveUpdatesOn ? 'On' : 'Off',
                   control: liveControl,
                 },
               ]),
@@ -289,7 +296,7 @@
                 >{activeConditionCount}</span
               >{/if}
           </button>
-          {@render actions?.()}
+          {@render actions?.({ labelVisible: true })}
         </div>
       </div>
     {/if}
@@ -309,7 +316,8 @@
 {/snippet}
 
 {#snippet liveControl()}
-  <div class="weft-workflow-filters__actions">{@render actions?.()}</div>
+  <!-- hidden-label-allowed: the Filter sheet's Live updates row names this switch above it -->
+  <div class="weft-workflow-filters__actions">{@render actions?.({ labelVisible: false })}</div>
 {/snippet}
 
 {#snippet typeControl({ onValueChange }: { value: string; onValueChange: (value: string) => void })}

@@ -18,9 +18,9 @@
  * has no place in a row of single-line controls.
  */
 
+import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
 import { describe, expect, test } from 'bun:test';
 import { parse, type AtRule, type Root, type Rule } from 'postcss';
-import { CONTROL_SIZE_NAMES } from '../_internal/control-size-names.ts';
 
 const read = (path: string) => Bun.file(new URL(path, import.meta.url)).text();
 const ROOT_FONT_SIZE = 16;
@@ -39,14 +39,16 @@ parse(await read(import.meta.resolve('@lostgradient/tokens/tokens-base.css'))).w
 );
 // The painted heights a Button and a SegmentedControl draw at (COR-2489) are the foundation's own
 // `:root` values; the fine-pointer ones, so only a top-level `:root`, never the coarse block.
-parse(await read('./foundation.css')).walkRules((rule: Rule) => {
-  if (rule.selector !== ':root' || rule.parent?.type !== 'root') return;
-  rule.walkDecls((declaration) => {
-    if (declaration.prop.startsWith('--_cinder-painted-height-')) {
-      rootValues.set(declaration.prop, declaration.value);
-    }
-  });
-});
+parse(await read(import.meta.resolve('@lostgradient/foundation/foundation.css'))).walkRules(
+  (rule: Rule) => {
+    if (rule.selector !== ':root' || rule.parent?.type !== 'root') return;
+    rule.walkDecls((declaration) => {
+      if (declaration.prop.startsWith('--_cinder-painted-height-')) {
+        rootValues.set(declaration.prop, declaration.value);
+      }
+    });
+  },
+);
 
 const sheets = new Map<string, Root>();
 async function sheet(path: string): Promise<Root> {

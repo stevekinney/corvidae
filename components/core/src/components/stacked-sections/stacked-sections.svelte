@@ -3,8 +3,8 @@
 </script>
 
 <script lang="ts" generics="TItem">
-  import { classNames } from '../../utilities/class-names.ts';
-  import { useReducedMotion } from '../../utilities/use-reduced-motion.svelte.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { coverProgress, readLength, sectionScale } from './stacked-sections-scale.ts';
   import type { StackedSectionsProps } from './stacked-sections.types.ts';
 

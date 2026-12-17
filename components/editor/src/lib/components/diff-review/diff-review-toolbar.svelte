@@ -20,7 +20,7 @@
 <script lang="ts">
   import { Button, Input, Select } from '@lostgradient/cinder';
 
-  import { copyToClipboard } from '../../utilities/clipboard.ts';
+  import { copyToClipboard } from '@lostgradient/foundation/utilities/clipboard.ts';
   import { buildDiffReviewDownload, triggerDiffReviewDownload } from './diff-review-download.ts';
 
   let { filterQuery, onfilterchange, gate, ongetcontent, onopendrafts }: DiffReviewToolbarProps =

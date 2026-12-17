@@ -84,12 +84,14 @@
   }
 
   /* The select-all box in the header is the one live checkbox (the rows' are disabled), and a
-   * greyscale filter does nothing to a dark outline, so it takes the disabled opacity the rows'
-   * boxes already wear. */
+   * greyscale filter does nothing to a dark outline, so it wears a disabled checkbox's own fill and
+   * dashed edge (Checkbox's disabled tokens), never an opacity fade. */
   .cinder-skeleton-group[data-cinder-variant='table']
     .cinder-table__header-cell--selection
     .cinder-table__selection-checkbox {
-    opacity: var(--cinder-opacity-disabled);
+    background: var(--cinder-control-background-disabled);
+    border-color: var(--cinder-control-border-disabled);
+    border-style: dashed;
   }
 
   .cinder-skeleton-group[data-cinder-variant='table']

@@ -20,7 +20,7 @@
     resolveChartTheme,
   } from '../../_internal/chart/chart-utilities.ts';
   import ChartDataTable from '../_internal/chart-data-table.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { RingChartGap, RingChartProps, RingChartThickness } from './ring-chart.types.ts';
 
   /** Stroke widths in the 200-unit viewBox. */

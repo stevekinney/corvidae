@@ -510,6 +510,12 @@
     min-inline-size: 0;
   }
 
+  /* An option whose label is an identifier (`code`) is drawn in the monospace face, as a Select
+   * option's `code` is; its count keeps the default face. */
+  .cinder-filter-bar__option[data-cinder-code] > :first-child {
+    font-family: var(--cinder-font-mono);
+  }
+
   /* A chosen option reads as chosen at a glance, not only by its small control. */
   .cinder-filter-bar__option[data-cinder-selected] {
     margin-inline: calc(-1 * var(--cinder-space-2));

@@ -8,6 +8,9 @@
   import { Button, FocusTrap } from '@lostgradient/cinder';
 
   let open = $state(false);
+
+  // A per-mount prefix, so the page can show this example twice without repeating an id.
+  const uid = $props.id();
 </script>
 
 <p style="margin-block: 0 var(--cinder-space-3); color: var(--cinder-text-muted);">
@@ -17,7 +20,7 @@
 
 <!-- A column, so the trap's region sits below the opener at every width instead of beside it. -->
 <div style="display: grid; justify-items: start; gap: var(--cinder-space-4);">
-  <Button id="focus-trap-opener" onclick={() => (open = !open)}>
+  <Button id="{uid}-focus-trap-opener" onclick={() => (open = !open)}>
     {open ? 'Close focus trap' : 'Open focus trap'}
   </Button>
 
@@ -28,7 +31,7 @@
     comes back to it, in every browser and when the trap is closed from outside.
   -->
     <FocusTrap
-      restoreFallback="#focus-trap-opener"
+      restoreFallback="#{uid}-focus-trap-opener"
       data-focus-trap-state="active"
       style="
       display: grid;

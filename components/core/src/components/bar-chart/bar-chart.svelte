@@ -22,7 +22,7 @@
   import ChartDataTable from '../_internal/chart-data-table.svelte';
   import ChartState from '../_chart-state/chart-state.svelte';
   import ChartTooltip from '../_internal/chart-tooltip.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import type { BarChartProps } from './bar-chart.types.ts';
 
   let {
@@ -377,6 +377,7 @@
                 Circles are suitable for point-based charts (line/area); rects match the
                 bar geometry and produce better hit areas for bar-shaped data points.
               -->
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (A data point takes focus so a keyboard reader reaches its value and tooltip; it does nothing when pressed, so it is an image, not a button.) -->
                 <rect
                   class="cinder-bar-chart__focus-target"
                   x={(target.x ?? 0) - 6}

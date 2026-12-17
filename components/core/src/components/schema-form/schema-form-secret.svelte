@@ -5,7 +5,7 @@
   value can neither be shown nor typed. Not part of the public API.
 -->
 <script lang="ts">
-  import RequiredMarker from '../../_internal/required-marker.svelte';
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import Button from '../button/button.svelte';
   import ErrorState from '../error-state/error-state.svelte';
   import Link from '../link/link.svelte';

@@ -7,16 +7,11 @@
 <script lang="ts">
   import {
     Chat,
-    ArtifactViewer,
-    ChatArtifactLayout,
     appendMessages,
     appendUserMessage,
     createConversation,
-    type ChatArtifact,
-    type ChatRowContext,
     type ChatAdapter,
   } from '@lostgradient/chat';
-  import { Button } from '@lostgradient/cinder';
 
   const adapter: ChatAdapter = {
     sendMessage: async () => {},
@@ -27,8 +22,6 @@
       kind: 'search',
     }),
   };
-
-  let selectedArtifact = $state<ChatArtifact | undefined>();
 
   let conversation = $state(
     appendMessages(
@@ -71,31 +64,10 @@
 </script>
 
 <div style="height: 34rem;">
-  <ChatArtifactLayout
-    instanceId="tool-call-artifact"
-    open={selectedArtifact !== undefined}
-    panelTitle={selectedArtifact?.title}
-    onclose={() => (selectedArtifact = undefined)}
-  >
-    <Chat
-      id="playground-tool-call-chat"
-      {conversation}
-      {adapter}
-      capabilities={{ attachments: false }}
-    >
-      {#snippet messageActions(context: ChatRowContext)}
-        {#if context.artifact}
-          <Button size="xs" variant="ghost" onclick={() => (selectedArtifact = context.artifact)}>
-            Open artifact
-          </Button>
-        {/if}
-      {/snippet}
-    </Chat>
-
-    {#snippet panel()}
-      {#if selectedArtifact}
-        <ArtifactViewer {...selectedArtifact} />
-      {/if}
-    {/snippet}
-  </ChatArtifactLayout>
+  <Chat
+    id="playground-tool-call-chat"
+    {conversation}
+    {adapter}
+    capabilities={{ attachments: false }}
+  />
 </div>

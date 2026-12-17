@@ -17,7 +17,10 @@ test('the chip control aligns its items to the first line, not the middle of the
 
 test('the marker centres itself on the first text line', () => {
   expect(rule('.cinder-event-calendar__dot')).toContain(
-    'margin-block-start: calc((1lh - 0.5rem) / 2);',
+    'margin-block-start: calc((1lh - var(--_cinder-event-calendar-dot-size)) / 2);',
+  );
+  expect(rule('.cinder-event-calendar__dot')).toContain(
+    '--_cinder-event-calendar-dot-size: 0.5rem;',
   );
 });
 

@@ -402,7 +402,10 @@ describe('PricingCard stylesheet contract', () => {
 
   test('the feature marker is centred on the first line by the line height, not the baseline', async () => {
     const text = await css;
-    expect(text).toContain('margin-block-start: calc((1lh - 0.5rem) / 2)');
+    expect(text).toContain(
+      'margin-block-start: calc((1lh - var(--_cinder-pricing-card-dot-size)) / 2)',
+    );
+    expect(text).toContain('--_cinder-pricing-card-dot-size: 0.5rem;');
     expect(text).not.toContain('align-items: baseline');
   });
 

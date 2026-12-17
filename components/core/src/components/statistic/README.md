@@ -55,6 +55,16 @@ Set `loading` while the figure is still being read. The label stays real text, a
 <Statistic label="Running now" value={0} loading />
 ```
 
+A loading statistic keeps the shape of the loaded one when you tell it what that shape is. Set `loadingCaption` when the loaded statistic will show a caption: a placeholder line of the caption's size stands in its place, so the tile is as tall while it loads. Set `loadingValueWidth` to a CSS length near the figure's width (`6ch` for "1,204") so the value's bar matches it. Both apply only while `loading`.
+
+```svelte
+<script lang="ts">
+  import { Statistic } from '@lostgradient/cinder';
+</script>
+
+<Statistic label="Failed calls" value="" loading loadingCaption loadingValueWidth="5ch" />
+```
+
 ## Trend
 
 Pass `trend` a short series, such as the last seven readings, to draw a small sparkline with a soft area under it. It takes its colour from the `sentiment` of `change` (success for good, danger for bad, muted for neutral or no change), so a falling churn rate with `sentiment: 'good'` draws green. A flat series draws only its line, centred, with no area under it. Entries that are not finite numbers are dropped first, and a series of fewer than two points draws nothing.
@@ -89,6 +99,8 @@ The sparkline is decorative and hidden from assistive technology. Say the moveme
 | `class` | `string` | no | — | Additional class names merged with `.cinder-statistic`. |
 | `label` | `string` | yes | — | Short label describing the metric, e.g. "Monthly Revenue". |
 | `loading` | `boolean` | no | — | Whether the figure is still being read. The label stays real text, a placeholder block stands where the value will be and the caption is left out, so a count never reads as zero while it waits for its data. The group is marked busy and says nothing of a value. |
+| `loadingCaption` | `boolean` | no | `false` | While `loading`, keeps a placeholder line where the caption will be, so a statistic whose loaded form has a caption is as tall while it loads and nothing moves when the data arrives. Set it when the loaded statistic will show a caption. It has no effect when `loading` is false. |
+| `loadingValueWidth` | `string` | no | `"3rem"` | While `loading`, the width of the placeholder bar that stands where the value will be, as a CSS length (`'6ch'`, `'5rem'`), so the bar matches the figure it stands in for. It has no effect when `loading` is false. |
 | `style` | `string` | no | — | Inline style string applied to the `.cinder-statistic` root. |
 | `theme` | { background?: `string`; foreground?: `string`; grid?: `string`; muted?: `string`; palette?: `string`[] } | no | — | Partial visual theme override. Omitted fields inherit the surrounding application. |
 | `trend` | `number`[] | no | — | A short series drawn as a small decorative sparkline beside or under the value, coloured by the sentiment of `change`. It needs at least two finite points (other entries are dropped first) and draws nothing with fewer. It is hidden from assistive technology, so state the movement in `change` and `caption`. |

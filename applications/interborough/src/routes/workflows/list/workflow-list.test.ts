@@ -160,6 +160,27 @@ describe('WorkflowList', () => {
     ).toHaveLength(0);
   });
 
+  // The phone's Filter sheet names this control Live updates, so the desktop says the same: one
+  // switch with one name, on or off, and no "Go live" (owner decision, 2026-12-16).
+  test('names the live switch Live updates, off until it is turned on', async () => {
+    fetchScript.routeJsonRpcMethod('weft.workflows.list', {
+      items: [summary()],
+      total: 1,
+      offset: 0,
+      limit: 50,
+    });
+
+    const view = render(WorkflowListHarness, {
+      props: { client: realClient(), principal: GRANTED_PRINCIPAL, queryClient: newQueryClient() },
+    });
+
+    const live = await view.findByRole('switch', { name: 'Live updates' });
+    expect(live.getAttribute('aria-checked')).toBe('false');
+    expect(view.container.textContent).not.toContain('Go live');
+    await fireEvent.click(live);
+    await waitFor(() => expect(live.getAttribute('aria-checked')).toBe('true'));
+  });
+
   test('renders the table once the list query resolves', async () => {
     fetchScript.routeJsonRpcMethod('weft.workflows.list', {
       items: [summary()],

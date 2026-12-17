@@ -52,7 +52,7 @@ describe('a long Button label is bounded by its container', () => {
 
   test('a loading label keeps its words and lets the spinner overflow into the padding', () => {
     // The script pins the resting width while loading and the spinner joins the row, so a label
-    // that could shrink would take the whole shortfall as an ellipsis ("Save" drawn as "S…").
+    // that could shrink would take the whole shortfall by rewrapping and the button would grow.
     expect(declarationsFor(css, '.cinder-button[data-cinder-loading]::after').get('flex')).toBe(
       'none',
     );
@@ -61,7 +61,7 @@ describe('a long Button label is bounded by its container', () => {
       '.cinder-button[data-cinder-loading] > .cinder-button__label',
     );
     expect(loadingLabel.get('flex-shrink')).toBe('0');
-    // A label already truncated at rest stays inside the button rather than growing to its words.
+    // A label already wrapped at rest stays inside the button rather than growing to its words.
     expect(loadingLabel.get('max-inline-size')).toBe('100%');
   });
 

@@ -11,10 +11,10 @@ import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
 // when a server bundle also reaches `prosemirror-state` from a dynamic
 // `import('@milkdown/kit/core')`, Bun lazily wraps it and drops the initializer
 // call for that chain, so `new PluginKey` runs before `keys` exists.
+import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 import { PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import type { AnchorPluginMeta, AnchorPluginState, AnchorState } from './anchor-plugin-types.js';
 import { proseMirrorPositionToTextOffset } from './editor/bridge.js';
-import { devWarn } from './utilities/dev-warn.js';
 
 export const anchorPluginKey = new PluginKey<AnchorPluginState>('anchor');
 

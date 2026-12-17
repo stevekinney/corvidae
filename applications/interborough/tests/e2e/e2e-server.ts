@@ -30,7 +30,7 @@ import {
   LongPollWorker,
   RemoteWorker,
 } from '@lostgradient/weft';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -83,6 +83,8 @@ import {
   isBindCollision,
 } from './e2e-constants.ts';
 
+import { fixtureEngineClock, sampleWorldSeedClock } from './capture-host-clock.ts';
+import { withDeterministicRunIds } from './deterministic-run-ids.ts';
 import { createEchoAgents } from './echo-agent.ts';
 import {
   createFailingAgents,
@@ -158,7 +160,14 @@ process.on('SIGTERM', handleStartupSignal);
 // `shutDown` once startup is complete, stops every host and removes the scratch directory.
 exitWhenOrphaned();
 
-const scratch = await mkdtemp(join(tmpdir(), 'interborough-e2e-'));
+// The directory's name reaches the page (Health, Workers and Settings show the database path), so a
+// random `mkdtemp` suffix made two captures of one revision differ (COR-3148). It is named by the
+// host's port instead: each Playwright worker's host has its own port (`INTERBOROUGH_E2E_PORT`,
+// nine apart), so no two workers share a directory, and a directory a killed run left behind is
+// cleared before this run writes into it.
+const scratch = join(tmpdir(), `interborough-e2e-${String(E2E_PORT)}`);
+await rm(scratch, { recursive: true, force: true });
+await mkdir(scratch, { recursive: true });
 const preparedBuild = processEnvironment()['INTERBOROUGH_E2E_BUILD_DIRECTORY'] || undefined;
 const buildDirectory = preparedBuild ?? join(scratch, 'build');
 if (preparedBuild === undefined) {
@@ -404,8 +413,11 @@ for (const [name, document] of Object.entries(SEEDED_WORKFLOW_FILES)) {
 function createFixtureEngine() {
   // The run page shows the lines a run logged, so the engine keeps them (as the host's own does).
   const storage = new MemoryStorage();
-  const logs = createWorkflowLogStore(storage);
-  return Engine.create({ workflows, storage, onLog: logs.sink, workflowLogs: logs });
+  // In a design-review capture the engine stamps its runs on the sample world's clock, as the
+  // browser reads it, so the time a seeded run shows is the same on every boot (COR-3148).
+  const getNow = fixtureEngineClock();
+  const logs = createWorkflowLogStore(storage, { getNow });
+  return Engine.create({ workflows, storage, getNow, onLog: logs.sink, workflowLogs: logs });
 }
 
 // The host takes any engine; the fixtures want the typed one, so it is kept as it is created.
@@ -416,8 +428,11 @@ let fixtureEngine: Awaited<ReturnType<typeof createFixtureEngine>> | undefined;
 // (`text-echo-agent.ts`), answer with what they were sent, so a memory spec can store a memory that
 // is its own. Two more again (`question-agents.ts`) ask the person more than one thing.
 const barrier = createBarrier();
+// In a capture the story's clock stands still while it is seeded, and runs on once the seed is done.
+const showcaseSeedClock = sampleWorldSeedClock();
 const showcaseStartup = trackStartupPromise(
   seedSampleWorld(join(scratch, 'showcase-home'), {
+    ...(showcaseSeedClock === undefined ? {} : { realNow: showcaseSeedClock.now }),
     ownership: { root: scratch, owner: join(import.meta.dir, '../../../..') },
     host: { port: E2E_SHOWCASE_PORT, buildDirectory },
     beforeProviderKeyRemoved: createShowcaseEditableAgent,
@@ -425,6 +440,7 @@ const showcaseStartup = trackStartupPromise(
     // it stopped on as the last showcase line of the startup log (COR-2632).
     onStep: (step) => reportStartupPhase(`showcase: ${step}`),
   }).then(({ host: started }) => {
+    showcaseSeedClock?.thaw();
     startupCleanup.push(() => started.close());
     reportStartupPhase('showcase-ready');
     return started;
@@ -477,7 +493,7 @@ chatProofBureau = host.bureau;
 // for, and the specs read both as soon as the server says it is listening.
 await host.bureau.plugins.ready();
 
-await seed(engine);
+await seed(withDeterministicRunIds(engine));
 
 // Second, deliberately incompatible installed-but-inactive revision of
 // `order-processing` (WFT-115) — `07-activate-workflow-revision.spec.ts`

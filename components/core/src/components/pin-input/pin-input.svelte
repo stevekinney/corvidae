@@ -3,19 +3,19 @@
 </script>
 
 <script lang="ts">
-  import RequiredMarker from '../../_internal/required-marker.svelte';
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import type { PinInputProps } from './pin-input.types.ts';
 
-  import { devWarn } from '../../utilities/dev-warn.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 
   import {
     ariaInvalid,
     composeDescribedBy,
     describeId,
     errorId as buildErrorId,
-  } from '../../_internal/field-control.ts';
-  import { getFormFieldContext } from '../../_internal/form-field-context.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  } from '@lostgradient/foundation/_internal/field-control.ts';
+  import { getFormFieldContext } from '@lostgradient/foundation/_internal/form-field-context.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   let {
     id,

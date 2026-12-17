@@ -12,7 +12,7 @@ import {
 
 setupHappyDom();
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
-const { resetEscapeStack } = await import('../../_internal/overlay.ts');
+const { resetEscapeStack } = await import('@lostgradient/foundation/_internal/overlay.ts');
 const { default: Harness } = await import('./_navigation-bar-mega-menu-harness.svelte');
 const { tick } = await import('svelte');
 

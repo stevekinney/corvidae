@@ -510,6 +510,9 @@ describe('evidence plan: whole-suite plans require the sharded full run', () => 
     expect(rules('components/core/src/components/button/button.svelte')).toEqual([
       'whole-suite: shared Cinder component or token change reaches the whole Interborough suite',
     ]);
+    expect(rules('components/foundation/src/utilities/class-names.ts')).toEqual([
+      'whole-suite: shared Cinder component or token change reaches the whole Interborough suite',
+    ]);
     expect(rules('components/tokens/src/styles/tokens-base.css')).toContain(
       'whole-suite: token change reaches every fixture slug',
     );

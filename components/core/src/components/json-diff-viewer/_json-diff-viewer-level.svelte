@@ -13,7 +13,7 @@
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import Self from './_json-diff-viewer-level.svelte';
   import Button from '../button/button.svelte';
-  import { formatNumber } from '../../utilities/format-number.ts';
+  import { formatNumber } from '@lostgradient/foundation/utilities/format-number.ts';
   import {
     JSON_DIFF_PAGE_SIZE,
     type JsonDiffEntry,

@@ -51,8 +51,8 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { truncate } from '../../utilities/truncate.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { truncate } from '@lostgradient/foundation/utilities/truncate.ts';
   import {
     FileText,
     MessageSquare,

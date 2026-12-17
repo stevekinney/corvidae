@@ -436,7 +436,7 @@ async function renderFixturePageResponse(
   if (componentDefinition === undefined) {
     return notFound(`Component "${componentName}" not found`);
   }
-  const fixturesRoot = componentDefinition.source.componentsRoot;
+  const fixturesRoot = dirname(componentDefinition.source.componentDirectory(componentName));
   const fixtureFilePath = resolveFixtureFilePath(componentName, fixturesRoot);
   let fixtureFile;
   try {

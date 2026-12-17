@@ -234,10 +234,10 @@
    */
 
   import { flushSync, tick, untrack } from 'svelte';
-  import { classNames } from '../../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { resolveChatLabels } from '../chat-labels.ts';
-  import { useAnnouncer } from '../../../utilities/use-announcer.svelte.ts';
-  import { createIdFactory, useStableId } from '../../../utilities/id-factory.ts';
+  import { useAnnouncer } from '@lostgradient/foundation/utilities/use-announcer.svelte.ts';
+  import { createIdFactory, useStableId } from '@lostgradient/foundation/utilities/id-factory.ts';
   import {
     Bold,
     Button,
@@ -284,7 +284,7 @@
     needsAttention,
     typeNotAcceptedText,
   } from './attachment-tile.ts';
-  import { formatBytes } from '../../../utilities/format-bytes.ts';
+  import { formatBytes } from '@lostgradient/foundation/utilities/format-bytes.ts';
   import ChatAttachmentPreview from './chat-attachment-preview.svelte';
   import RetryButton from '../message/retry-button.svelte';
 

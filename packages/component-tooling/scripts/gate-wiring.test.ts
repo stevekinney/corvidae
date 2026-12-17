@@ -17,6 +17,7 @@ const SCRIPTS_DIRECTORY = import.meta.dirname;
 const GATED_PACKAGES = [
   'components/core',
   'components/tokens',
+  'components/foundation',
   'components/chat',
   'components/editor',
   'packages/component-tooling',

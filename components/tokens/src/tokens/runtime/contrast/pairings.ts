@@ -220,18 +220,21 @@ export const CONTRAST_PAIRINGS: readonly ContrastPairing[] = [
   // The raised surface and the neutral chip fill join the others for the suggested treatment
   // (COR-2326), which draws accent text on grouped-list and inspector rows (both on
   // `--cinder-surface-raised`) and on a neutral chip (on `--cinder-status-neutral-background`).
-  ...[
-    '--cinder-surface',
-    '--cinder-surface-canvas',
-    '--cinder-surface-inset',
-    '--cinder-surface-raised',
-    '--cinder-status-neutral-background',
-  ].map((background): ContrastPairing => ({
+  // Named in words, as the other pairings are: the id keeps the property, the description does not.
+  ...(
+    [
+      ['--cinder-surface', SURFACE_LABELS['--cinder-surface']],
+      ['--cinder-surface-canvas', SURFACE_LABELS['--cinder-surface-canvas']],
+      ['--cinder-surface-inset', SURFACE_LABELS['--cinder-surface-inset']],
+      ['--cinder-surface-raised', SURFACE_LABELS['--cinder-surface-raised']],
+      ['--cinder-status-neutral-background', 'a neutral chip'],
+    ] as const
+  ).map(([background, label]): ContrastPairing => ({
     id: `accent:text:${background.replace('--cinder-', '')}`,
     ...text('accent'),
     foreground: '--cinder-accent-text',
     background,
-    description: `Accent text on ${background.replace('--cinder-', '')}`,
+    description: `Accent text on ${label}`,
   })),
   ...(['solid', 'solid-hover', 'solid-active-on-fill'] as const).map((state): ContrastPairing => ({
     id: `accent:contrast:${state}`,

@@ -196,12 +196,14 @@
   .cinder-pricing-card__feature::before {
     content: '';
     display: block;
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
+    --_cinder-pricing-card-dot-size: 0.5rem;
+    inline-size: var(--_cinder-pricing-card-dot-size);
+    block-size: var(--_cinder-pricing-card-dot-size);
     border-radius: var(--cinder-radius-full);
     background: var(--cinder-accent-solid);
     flex-shrink: 0;
-    margin-block-start: calc((1lh - 0.5rem) / 2);
+    /* Centred on the first text line. */
+    margin-block-start: calc((1lh - var(--_cinder-pricing-card-dot-size)) / 2);
   }
 
   /* ----------------------------------------

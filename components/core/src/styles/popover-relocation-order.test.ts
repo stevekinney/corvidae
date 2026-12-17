@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
+import { parse, type Rule } from 'postcss';
 
 /**
  * The popover's base rules used to load from an aggregator imported between `feed/feed.css` and
@@ -34,5 +35,45 @@ describe('popover surface stylesheet', () => {
   test('the popover surface is a single cinder.components block', () => {
     const source = readFileSync(surface, 'utf8');
     expect(source.match(/^@layer cinder\.components \{/gm)).toHaveLength(1);
+  });
+});
+
+/**
+ * COR-3174: the fallback placement rules share (or beat) the specificity of
+ * `.cinder-_floating-surface` and its docked-sheet rule, so whichever stylesheet a bundler emits
+ * last wins. Loaded after the sheet rule, they turned a docked Combobox or Popover into a 9px
+ * absolutely positioned strip, and an anchored one into an absolutely positioned panel that sat off
+ * screen. The browser-fixture host's single shared bundle began carrying them once `all.css` joined
+ * it.
+ */
+describe('popover surface fallback placement', () => {
+  function placementFallbackRules(): Rule[] {
+    const rules: Rule[] = [];
+    parse(readFileSync(surface, 'utf8')).walkRules((rule) => {
+      const positionsAbsolutely = rule.nodes.some(
+        (node) => node.type === 'decl' && node.prop === 'position' && node.value === 'absolute',
+      );
+      if (positionsAbsolutely && rule.selector.includes('data-cinder-placement=')) rules.push(rule);
+    });
+    return rules;
+  }
+
+  test('finds the four anchored placement rules', () => {
+    expect(placementFallbackRules()).toHaveLength(4);
+  });
+
+  test('applies only in browsers without the popover API', () => {
+    for (const rule of placementFallbackRules()) {
+      const guard = rule.parent;
+      expect(guard?.type === 'atrule' && guard.name === 'supports' ? guard.params : null).toBe(
+        'not selector(:popover-open)',
+      );
+    }
+  });
+
+  test('never applies to a docked sheet or a drawer', () => {
+    for (const rule of placementFallbackRules()) {
+      expect(rule.selector).toContain(':not([data-cinder-sheet])');
+    }
   });
 });

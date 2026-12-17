@@ -323,6 +323,27 @@ describe('useChatScrollState — isUserScrolling guard (regression for #774)', (
     }
   });
 
+  test('follows the page-level data-reduced-motion attribute, as every Cinder component does', async () => {
+    const root = document.documentElement;
+    const state = useChatScrollState();
+    expect(state.getScrollBehavior()).toBe('smooth');
+
+    root.dataset['reducedMotion'] = 'on';
+    try {
+      // load-proof: happy-dom delivers MutationObserver records through the microtask queue, so draining it is the whole wait
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(state.getScrollBehavior()).toBe('auto');
+
+      root.dataset['reducedMotion'] = 'off';
+      // load-proof: happy-dom delivers MutationObserver records through the microtask queue, so draining it is the whole wait
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(state.getScrollBehavior()).toBe('smooth');
+    } finally {
+      delete root.dataset['reducedMotion'];
+      delete root.dataset['cinderReducedMotion'];
+    }
+  });
+
   test('isUserScrolling never gets stuck true across repeated guarded scrolls', () => {
     jest.useFakeTimers();
     const state = useChatScrollState();

@@ -257,10 +257,11 @@
 
   .cinder-event-calendar__dot {
     flex-shrink: 0;
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
+    --_cinder-event-calendar-dot-size: 0.5rem;
+    inline-size: var(--_cinder-event-calendar-dot-size);
+    block-size: var(--_cinder-event-calendar-dot-size);
     /* Centred on the first text line, whatever the title does after it. */
-    margin-block-start: calc((1lh - 0.5rem) / 2);
+    margin-block-start: calc((1lh - var(--_cinder-event-calendar-dot-size)) / 2);
     background: var(--_event-tone);
   }
 

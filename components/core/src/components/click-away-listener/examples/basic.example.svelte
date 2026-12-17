@@ -9,16 +9,19 @@
 
   let open = $state(false);
 
+  // A per-mount prefix, so the page can show this example twice without repeating an id.
+  const uid = $props.id();
+
   // ClickAwayListener does not manage focus. Closing from the keyboard or the Close button removes
   // the region that held focus, so return it to the opener. A click away leaves focus where the
   // person pressed.
   function closeAndRestoreFocus() {
     open = false;
-    document.getElementById('inline-editor-opener')?.focus();
+    document.getElementById(`${uid}-inline-editor-opener`)?.focus();
   }
 </script>
 
-<Button id="inline-editor-opener" onclick={() => (open = true)}>Open inline editor</Button>
+<Button id="{uid}-inline-editor-opener" onclick={() => (open = true)}>Open inline editor</Button>
 
 {#if open}
   <ClickAwayListener

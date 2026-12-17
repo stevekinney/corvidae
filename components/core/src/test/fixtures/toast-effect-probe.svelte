@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-  import { useToast } from '../../utilities/use-toast.ts';
+  import { useToast } from '@lostgradient/foundation/utilities/use-toast.ts';
 
   let { onDone }: ToastEffectProbeProps = $props();
   const toast = useToast();

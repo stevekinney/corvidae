@@ -10,9 +10,9 @@
 </script>
 
 <script lang="ts">
-  import { getLocaleContext } from '../../_internal/locale-context.ts';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { formatDate } from '../../utilities/format-date.ts';
+  import { getLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { formatDate } from '@lostgradient/foundation/utilities/format-date.ts';
   import Avatar from '../avatar/avatar.svelte';
   import Badge from '../badge/badge.svelte';
   import Image from '../image/image.svelte';

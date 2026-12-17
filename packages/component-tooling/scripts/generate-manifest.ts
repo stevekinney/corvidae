@@ -16,6 +16,7 @@ import Ajv from 'ajv/dist/2020.js';
 import type { CategoryId, StatusLevel } from '../src/manifest.meta.ts';
 import { categories, overlapFamilies, statusLevels } from '../src/manifest.meta.ts';
 import { discoverComponentEnhancements } from './lib/component-enhancements.ts';
+import { resolvePackageComponents, type ResolvedComponent } from './lib/component-families.ts';
 import type { A11yMetadata, AvoidWhenEntry, ComponentMetadata } from './lib/component-meta.ts';
 import { extractAllComponentMetadata } from './lib/component-meta.ts';
 import {
@@ -69,6 +70,12 @@ export type ManifestComponent = {
    * read by local component tooling.
    */
   hasExamples: boolean;
+  /**
+   * The component's source directory relative to the repository root, with forward slashes. It
+   * names the directory the component lives in, whether core or a family dependency owns it, so a
+   * source link never derives it from a package layout.
+   */
+  sourceDirectory: string;
   /** Package-relative paths for local machine-readable artifacts. */
   artifacts: {
     schema: string;
@@ -104,6 +111,7 @@ export type Manifest = {
 // ---------------------------------------------------------------------------
 
 const PACKAGE_ROOT = join(import.meta.dir, '../../../components/core');
+const REPOSITORY_ROOT = join(PACKAGE_ROOT, '..', '..');
 const COMPONENTS_ROOT = join(PACKAGE_ROOT, 'src', 'components');
 
 /** Every package's manifest validates against the manifest schema the tooling owns. */
@@ -150,8 +158,8 @@ function kebabToPascal(id: string): string {
  * component. We base the manifest flag on the artifact's presence so the
  * manifest cannot advertise an artifact that is absent from the package.
  */
-function hasExamplesArtifact(pkg: ComponentPackage, id: string): boolean {
-  return existsSync(join(pkg.componentsRoot, id, `${id}.examples.json`));
+function hasExamplesArtifact(directory: string, id: string): boolean {
+  return existsSync(join(directory, `${id}.examples.json`));
 }
 
 /**
@@ -159,8 +167,8 @@ function hasExamplesArtifact(pkg: ComponentPackage, id: string): boolean {
  * the manifest flag on the artifact, not the source sidecar, for the same
  * reason as `hasExamplesArtifact`.
  */
-function hasConstraintsArtifact(pkg: ComponentPackage, id: string): boolean {
-  return existsSync(join(pkg.componentsRoot, id, `${id}.constraints.json`));
+function hasConstraintsArtifact(directory: string, id: string): boolean {
+  return existsSync(join(directory, `${id}.constraints.json`));
 }
 
 /**
@@ -172,12 +180,13 @@ function artifactPath(
   id: string,
   suffix: string,
   pkg: ComponentPackage = componentPackage(),
+  directory: string = join(pkg.componentsRoot, id),
 ): string {
   if (suffix === 'schema' || suffix === 'variables' || suffix === 'examples') {
     return packageRelative(pkg, componentMetadataPath(pkg.root, id, suffix));
   }
   const filename = suffix === 'enhancement' ? `${id}-enhancement.ts` : `${id}.${suffix}.json`;
-  return packageRelative(pkg, join(pkg.componentsRoot, id, filename));
+  return packageRelative(pkg, join(directory, filename));
 }
 
 /** Return the manifest subpath when this component owns a runtime enhancement. */
@@ -257,14 +266,43 @@ export function formatDanglingAlternativeMessage(dangling: DanglingAlternative[]
   return `Cannot build manifest — ${dangling.length} @avoidWhen alternative(s) do not match any component id:\n${lines.join('\n')}\n\nUse the kebab-case id of an existing component, or drop the ' | <id>' suffix.`;
 }
 
-export async function buildManifest(packageRoot: string = PACKAGE_ROOT): Promise<Manifest> {
-  const pkg = componentPackage(packageRoot);
-  // 1. Read every component's `<name>.meta.json`, in the manifest's id order.
-  const { metadata, errors } = await extractAllComponentMetadata(pkg.root);
+/** Where the manifest looks for components, and how it finds the repository. */
+export type BuildManifestOptions = {
+  /** The repository root `sourceDirectory` is relative to. Defaults to this repository. */
+  repositoryRoot?: string;
+  /**
+   * List the components of the package's family dependencies beside its own. Defaults to true for
+   * core and false for every other package, whose dependencies on core are not its components.
+   */
+  includeFamilies?: boolean;
+};
 
+export async function buildManifest(
+  packageRoot: string = PACKAGE_ROOT,
+  options: BuildManifestOptions = {},
+): Promise<Manifest> {
+  const pkg = componentPackage(packageRoot);
+  // 1. Enumerate the components, each exactly once, wherever they live.
+  const located = resolvePackageComponents(pkg.root, options.repositoryRoot ?? REPOSITORY_ROOT, {
+    includeFamilies: options.includeFamilies ?? pkg.isCinder,
+  });
+  const locationById = new Map<string, ResolvedComponent>(
+    located.map((component) => [component.id, component]),
+  );
+
+  // 2. Read every component's `<name>.meta.json` from the package that owns it, in id order.
+  const results = await Promise.all(
+    [...new Set(located.map((component) => component.packageRoot))].map((root) =>
+      extractAllComponentMetadata(root),
+    ),
+  );
+  const errors = results.flatMap((result) => result.errors);
   if (errors.length > 0) {
     throw new Error(formatExtractionErrorMessage(errors));
   }
+  const metadata = results
+    .flatMap((result) => result.metadata)
+    .toSorted((left, right) => left.id.localeCompare(right.id));
 
   // The internal library uses the same framework version as the root catalog.
   const rootPackage = await readJsonFile<{ catalog: { svelte: string } }>(
@@ -276,8 +314,9 @@ export async function buildManifest(packageRoot: string = PACKAGE_ROOT): Promise
   const componentEntries = await Promise.all(
     metadata.map(async (meta: ComponentMetadata): Promise<ManifestComponent> => {
       const exportName = kebabToPascal(meta.id);
-      const hasExamplesFlag = hasExamplesArtifact(pkg, meta.id);
-      const hasConstraintsFlag = hasConstraintsArtifact(pkg, meta.id);
+      const location = locationById.get(meta.id)!;
+      const hasExamplesFlag = hasExamplesArtifact(location.directory, meta.id);
+      const hasConstraintsFlag = hasConstraintsArtifact(location.directory, meta.id);
 
       const artifacts: ManifestComponent['artifacts'] = {
         schema: artifactPath(meta.id, 'schema', pkg),
@@ -288,9 +327,13 @@ export async function buildManifest(packageRoot: string = PACKAGE_ROOT): Promise
         artifacts.examples = artifactPath(meta.id, 'examples', pkg);
       }
       if (hasConstraintsFlag) {
-        artifacts.constraints = artifactPath(meta.id, 'constraints', pkg);
+        artifacts.constraints = artifactPath(meta.id, 'constraints', pkg, location.directory);
       }
-      const enhancementArtifact = pkg.isCinder ? enhancementArtifactPath(meta.id) : undefined;
+      const enhancementArtifact =
+        pkg.isCinder &&
+        discoverComponentEnhancements([{ name: meta.id }], dirname(location.directory))[0]
+          ? artifactPath(meta.id, 'enhancement', pkg, location.directory)
+          : undefined;
       if (enhancementArtifact !== undefined) {
         artifacts.enhancement = enhancementArtifact;
       }
@@ -309,6 +352,7 @@ export async function buildManifest(packageRoot: string = PACKAGE_ROOT): Promise
         related: meta.related,
         hasConstraints: hasConstraintsFlag,
         hasExamples: hasExamplesFlag,
+        sourceDirectory: location.sourceDirectory,
         artifacts,
         ...(meta.a11y !== undefined ? { a11y: meta.a11y } : {}),
       };
@@ -373,8 +417,11 @@ export async function buildManifest(packageRoot: string = PACKAGE_ROOT): Promise
  * The `components.json` of a package (cinder by default), as the `metadata` task writes it into
  * `.metadata/`: plain `JSON.stringify` output, with no Prettier pass, since nothing commits it.
  */
-export async function renderManifest(packageRoot: string = PACKAGE_ROOT): Promise<string> {
-  const manifest = await buildManifest(packageRoot);
+export async function renderManifest(
+  packageRoot: string = PACKAGE_ROOT,
+  options: BuildManifestOptions = {},
+): Promise<string> {
+  const manifest = await buildManifest(packageRoot, options);
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 

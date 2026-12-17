@@ -19,7 +19,7 @@
 </script>
 
 <script lang="ts">
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { formatRelativeTime } from '../../utilities/format-date.ts';
   import { Button, Pencil, Trash2 } from '@lostgradient/cinder';
 

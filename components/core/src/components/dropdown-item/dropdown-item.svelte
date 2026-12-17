@@ -13,7 +13,7 @@
 
   import type { DropdownItemProps } from './dropdown-item.types.ts';
 
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { getDropdownContext } from '../dropdown/dropdown.context.ts';
 
   let {

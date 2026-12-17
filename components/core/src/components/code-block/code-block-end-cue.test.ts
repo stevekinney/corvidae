@@ -1,13 +1,13 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
 import {
   FakeResizeObserver,
   flushAnimationFrames,
   setScrollMeasurements,
   setupAttachmentTests,
-} from '../../utilities/attachments-test-support.ts';
+} from '@lostgradient/foundation/utilities/attachments-test-support.ts';
+import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 setupAttachmentTests();

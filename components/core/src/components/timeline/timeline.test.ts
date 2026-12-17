@@ -138,7 +138,7 @@ describe('Timeline', () => {
   });
 
   test('a horizontal timeline that fits is no tab stop, and one that scrolls is', async () => {
-    const { stubCutLayout } = await import('../../_internal/cut-layout-stub.ts');
+    const { stubCutLayout } = await import('@lostgradient/foundation/_internal/cut-layout-stub.ts');
     const restoreFits = stubCutLayout(false);
     try {
       const { container } = render(Wrapper, { items, orientation: 'horizontal' });

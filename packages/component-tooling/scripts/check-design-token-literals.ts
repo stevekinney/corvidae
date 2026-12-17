@@ -55,7 +55,14 @@ const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const componentsRoot = resolve(scriptDirectory, '../../../components/core');
 const tokensRoot = resolve(scriptDirectory, '../../../components/tokens');
 const componentsSource = join(componentsRoot, 'src', 'components');
-const stylesSource = join(componentsRoot, 'src', 'styles');
+/** The foundation workspace's `src/components`, where the shared components moved (COR-2084). */
+const foundationComponentsSource = join(
+  resolve(componentsRoot, '..', 'foundation'),
+  'src',
+  'components',
+);
+/** The foundation workspace's `src/styles`: the shared surface partials and utility classes (COR-2084). */
+const stylesSource = join(resolve(componentsRoot, '..', 'foundation'), 'src', 'styles');
 
 // ── Matchers ─────────────────────────────────────────────────────────────────
 
@@ -399,12 +406,14 @@ export async function scan(): Promise<LiteralViolation[]> {
   const glob = new Glob('**/*.{css,svelte}');
 
   const sources: Array<{ relativePath: string; absolutePath: string; reportedPath: string }> = [];
-  for await (const relativePath of glob.scan({ cwd: componentsSource })) {
-    sources.push({
-      relativePath,
-      absolutePath: join(componentsSource, relativePath),
-      reportedPath: `src/components/${relativePath}`,
-    });
+  for (const root of [componentsSource, foundationComponentsSource]) {
+    for await (const relativePath of glob.scan({ cwd: root })) {
+      sources.push({
+        relativePath,
+        absolutePath: join(root, relativePath),
+        reportedPath: `src/components/${relativePath}`,
+      });
+    }
   }
   // The shared surface partials and utility classes draw borders for every component.
   for (const relativePath of ['utilities.css']) {

@@ -43,8 +43,8 @@ export function resolveSafePath(baseDir: string, requestedPath: string): string 
 
 /**
  * The source directories of the workspaces the playground serves stylesheets from: Cinder's own
- * `src` and the `src` of every `components/*` workspace Cinder depends on (the tokens workspace
- * today, and foundation and each family once they are extracted). They are read from Cinder's
+ * `src` and the `src` of every `components/*` workspace Cinder depends on (the tokens and
+ * foundation workspaces today, and each family once it is extracted). They are read from Cinder's
  * `package.json` dependencies, so a workspace Cinder gains is served without a list kept here.
  * Each root is a real path, so a file reached through a `node_modules` symlink compares equal.
  */

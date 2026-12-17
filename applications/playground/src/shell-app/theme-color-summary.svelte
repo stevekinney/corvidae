@@ -128,7 +128,7 @@
 
   {#if color.colorSpace !== 'srgb'}
     <p class="note" data-testid="color-preview-note">
-      The swatch is drawn from the authored {spaceLabel} value. A display narrower than the value's gamut
+      The swatch is drawn from the authored {spaceLabel} value. A display narrower than the value’s gamut
       maps it for display only; the source value is not changed.
     </p>
   {/if}
@@ -264,7 +264,8 @@
     display: block;
     height: 1.25rem;
     border: 1px solid;
-    border-radius: var(--cinder-radius-sm);
+    /* Concentric with the sample around it: its radius less the sample's padding. */
+    border-radius: max(0px, calc(var(--cinder-radius-md) - 6px));
   }
   .facts {
     display: grid;
@@ -315,13 +316,13 @@
     padding-inline-start: 1.25rem;
     font-size: var(--cinder-text-sm);
   }
+  /* An action that selects another token, not a link: accent text, never an underline. */
   .link {
     padding: 0;
     border: 0;
     background: none;
     color: var(--cinder-accent-text);
     font: inherit;
-    text-decoration: underline;
     cursor: pointer;
   }
   .link:focus-visible {

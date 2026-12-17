@@ -15,6 +15,24 @@ const CINDER_SOURCE = join(
   'src',
 );
 
+/**
+ * The foundation workspace's `src` directory, which holds the shared stylesheets that Cinder's
+ * components compose. Foundation depends on this workspace, so tests read it by path too.
+ */
+const FOUNDATION_SOURCE = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  '..',
+  'foundation',
+  'src',
+);
+
+/** A path below the foundation workspace's `src` directory. */
+export function foundationSource(...segments: string[]): string {
+  return join(FOUNDATION_SOURCE, ...segments);
+}
+
 /** A path below Cinder's `src` directory. */
 export function cinderSource(...segments: string[]): string {
   return join(CINDER_SOURCE, ...segments);

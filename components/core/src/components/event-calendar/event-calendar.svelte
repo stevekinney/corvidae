@@ -9,7 +9,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import type { EventCalendarProps, EventCalendarTone } from './event-calendar.types.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import {
     addDays,
     addMonths,
@@ -22,10 +22,10 @@
     startOfWeek,
     toIsoDate,
   } from '../../_internal/calendar-date.ts';
-  import VisuallyHiddenLiveRegion from '../_visually-hidden-live-region.svelte';
+  import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
   import Button from '../button/button.svelte';
   import Popover from '../popover/popover.svelte';
-  import { ChevronLeft, ChevronRight } from '../icons/index.ts';
+  import { ChevronLeft, ChevronRight } from '@lostgradient/foundation/components/icons/index.ts';
   import { placeEvents, type EventCalendarDayEntry } from './event-calendar-days.ts';
 
   type EventCalendarCell = {

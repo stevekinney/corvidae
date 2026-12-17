@@ -270,8 +270,10 @@ describe('Skeleton table selection placeholders', () => {
   test('dims the live select-all box in the header, where greyscale does nothing to a dark outline', async () => {
     const css = await Bun.file(new URL('./skeleton.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\.cinder-table__header-cell--selection\s*\.cinder-table__selection-checkbox\s*\{\s*opacity: var\(--cinder-opacity-disabled\)/,
+      /\.cinder-table__header-cell--selection\s*\.cinder-table__selection-checkbox\s*\{\s*background: var\(--cinder-control-background-disabled\);\s*border-color: var\(--cinder-control-border-disabled\);\s*border-style: dashed;/,
     );
+    // A disabled state takes colour tokens, never an opacity fade.
+    expect(css).not.toContain('opacity: var(--cinder-opacity-disabled)');
   });
 
   test('the card placeholder wears the loaded Card surface', async () => {

@@ -75,7 +75,6 @@
   "components/core/src/components/citation/citation.css": 3,
   "components/core/src/components/code-block/code-block.css": 1,
   "components/core/src/components/command-palette/command-palette.css": 1,
-  "components/core/src/components/copy-button/copy-button.css": 2,
   "components/core/src/components/data-list/data-list.css": 1,
   "components/core/src/components/disclosure-trigger/disclosure-trigger.css": 1,
   "components/core/src/components/form-section/form-section.css": 1,
@@ -102,5 +101,5 @@
   "components/core/src/components/toggle/toggle.css": 1,
   "components/core/src/components/tool-call-rail/tool-call-rail.css": 7,
   "components/core/src/components/tree/tree.css": 17,
-  "components/core/src/styles/utilities.css": 5
+  "components/foundation/src/styles/utilities.css": 5
 }

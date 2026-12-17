@@ -32,7 +32,7 @@ const HAIRLINE = 'var(--cinder-border-width) solid var(--_cinder-page-edge)';
 
 describe('surfaces that met the page by fill draw the hairline on a white page', () => {
   test('the page edge is the structural border in light and transparent in dark', () => {
-    expect(css('./foundation.css')).toContain(
+    expect(css(import.meta.resolve('@lostgradient/foundation/foundation.css'))).toContain(
       '--_cinder-page-edge: light-dark(var(--cinder-border), transparent);',
     );
   });

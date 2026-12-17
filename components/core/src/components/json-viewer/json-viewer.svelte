@@ -6,8 +6,8 @@
   import type { JsonViewerProps } from './json-viewer.types.ts';
   import JsonViewerNode from './_json-viewer-node.svelte';
   import CopyButton from '../copy-button/copy-button.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
-  import { formatBytes } from '../../utilities/format-bytes.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { formatBytes } from '@lostgradient/foundation/utilities/format-bytes.ts';
 
   let {
     value,

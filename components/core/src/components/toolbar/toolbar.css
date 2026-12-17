@@ -6,8 +6,6 @@
     gap: var(--cinder-space-2);
     min-inline-size: 0;
     flex-wrap: nowrap;
-    container-type: inline-size;
-    container-name: cinder-toolbar;
   }
 
   .cinder-toolbar[data-cinder-orientation='horizontal'] {
@@ -16,12 +14,10 @@
 
   /* A vertical toolbar is as wide as its widest control, not its container: three short tools
      stretched across 1230px read as wide form rows. Its items still stretch to that one width so
-     the column lines up. Only the horizontal toolbar needs the inline-size container (its wrap
-     rule below), and a size container has no intrinsic width to shrink to, so vertical drops it. */
+     the column lines up. */
   .cinder-toolbar[data-cinder-orientation='vertical'] {
     flex-direction: column;
     align-items: stretch;
-    container-type: normal;
     inline-size: fit-content;
     max-inline-size: 100%;
   }
@@ -32,6 +28,12 @@
     gap: var(--cinder-space-2);
     min-inline-size: 0;
     flex-wrap: nowrap;
+  }
+
+  /* A horizontal group wraps its own controls when the toolbar is narrower than they are. The
+   * toolbar is no size container, so it keeps its content's width as a flex item. */
+  .cinder-toolbar[data-cinder-orientation='horizontal'] .cinder-toolbar__group {
+    flex-wrap: wrap;
   }
 
   .cinder-toolbar[data-cinder-orientation='vertical'] .cinder-toolbar__group,
@@ -58,23 +60,5 @@
     > .cinder-toolbar__spacer
     + .cinder-toolbar__group {
     margin-inline-start: auto;
-  }
-
-  @container cinder-toolbar (max-width: 30rem) {
-    .cinder-toolbar[data-cinder-orientation='horizontal'] {
-      align-items: stretch;
-    }
-
-    .cinder-toolbar[data-cinder-orientation='horizontal'] .cinder-toolbar__group {
-      flex-wrap: wrap;
-    }
-
-    /* When the trailing group wraps under the first it starts at the inline start with it, not
-       alone at the far edge under nothing. */
-    .cinder-toolbar[data-cinder-orientation='horizontal']
-      > .cinder-toolbar__spacer
-      + .cinder-toolbar__group {
-      margin-inline-start: 0;
-    }
   }
 }

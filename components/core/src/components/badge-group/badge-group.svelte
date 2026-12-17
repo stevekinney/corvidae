@@ -11,7 +11,7 @@
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import type { HTMLAnchorAttributes, HTMLAttributes } from 'svelte/elements';
 
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Badge from '../badge/badge.svelte';
 
   import type { BadgeGroupProps } from './badge-group.types.ts';

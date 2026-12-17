@@ -127,7 +127,7 @@ describe('DropdownTrigger', () => {
     );
     // The painted height is not the coarse control height, which rises to 44px.
     const foundation = readFileSync(
-      new URL('../../styles/foundation.css', import.meta.url),
+      new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')),
       'utf8',
     );
     expect(foundation).toContain('--_cinder-painted-height-md: 2rem;');

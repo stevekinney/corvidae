@@ -17,7 +17,8 @@ import ts from 'typescript';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(scriptDirectory, '../../../components/core');
-const utilitiesRoot = resolve(packageRoot, 'src', 'utilities');
+// The shared utilities moved to the foundation workspace (COR-2084).
+const utilitiesRoot = resolve(packageRoot, '..', 'foundation', 'src', 'utilities');
 const repositoryRoot = resolve(packageRoot, '..', '..');
 
 type Violation = { filePath: string; line: number; kind: string };

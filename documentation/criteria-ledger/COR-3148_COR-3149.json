@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3148_COR-3149",
+  "branch": "cor-3148-3149",
+  "checkedAt": "33a38ffad9fe1a8563fa5be00efd2e10d2b9199b",
+  "briefVersion": "e6260e965932",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3148 AC1",
+      "status": "met-on-main",
+      "evidence": "Cause: #1718 (32a05b6fe4, COR-3147) held the overview to one content frame after 87b81540a5; design-review-compare 49820389783 on main ran both capture jobs green"
+    },
+    {
+      "id": "COR-3148 AC2",
+      "status": "met-on-main",
+      "evidence": "Same evidence as AC1 (design-review-compare 49820389783 on main); this branch does not touch health-overview.spec.ts"
+    },
+    {
+      "id": "COR-3148 AC3",
+      "status": "not-met",
+      "evidence": "Pending: per-boot random values on the e2e host (seeded run ids, the interborough-e2e mkdtemp suffix shown through /host/paths, Storage keys from run ids) made comparisons of one revision differ (run 49823672452, 22 screens). This branch makes them deterministic (deterministic-run-ids.ts, e2e-server.ts). Proof after merge: design-review-compare with specification=health-overview.spec.ts and ref = the new main head"
+    },
+    {
+      "id": "COR-3149 AC1",
+      "status": "met-on-branch",
+      "evidence": "The getContext catch in recent-activity-data.ts falls back to the agent name when stopHost aborts the read"
+    },
+    {
+      "id": "COR-3149 AC2",
+      "status": "met-on-branch",
+      "evidence": "health-states.spec.ts waits for [data-activity] and the loading status to be gone before stopHost; identical comparisons 49823634198, 49823656595 and 49860059828 passed"
+    }
+  ]
+}

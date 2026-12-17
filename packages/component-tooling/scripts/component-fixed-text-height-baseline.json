@@ -24,6 +24,5 @@
   ],
   "components/core/src/components/steps/steps.css": [
     ".cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item | block-size"
-  ],
-  "components/core/src/styles/components/_dismiss-button.css": [".cinder-_dismiss-button | height"]
+  ]
 }

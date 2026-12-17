@@ -33,7 +33,7 @@
       var(--_cinder-color-picker-thumb-shadow-support-dark)
     );
     --_cinder-color-picker-thumb-shadow:
-      0 0 0 1px var(--_cinder-color-picker-thumb-shadow-edge),
+      0 0 0 var(--cinder-border-width) var(--_cinder-color-picker-thumb-shadow-edge),
       0 0 0 2px var(--_cinder-color-picker-thumb-shadow-support);
   }
 
@@ -108,7 +108,8 @@
   .cinder-color-picker__alpha::before {
     content: '';
     position: absolute;
-    inset-block: -6px;
+    /* Half of the 12px the 24px grab area adds to the rail, above and below. */
+    inset-block: calc(var(--cinder-space-1-5) * -1);
     inset-inline: 0;
   }
 
@@ -141,6 +142,23 @@
       0 4px,
       4px -4px,
       -4px 0;
+  }
+
+  /* The rails are dragged and clicked, so they say so: a pointer, and an edge on hover. A
+     disabled picker keeps its not-allowed cursor and gets no edge. */
+  .cinder-color-picker__hue,
+  .cinder-color-picker__alpha {
+    cursor: pointer;
+  }
+
+  .cinder-color-picker[data-cinder-disabled] .cinder-color-picker__hue,
+  .cinder-color-picker[data-cinder-disabled] .cinder-color-picker__alpha {
+    cursor: not-allowed;
+  }
+
+  .cinder-color-picker:not([data-cinder-disabled]) .cinder-color-picker__hue:hover,
+  .cinder-color-picker:not([data-cinder-disabled]) .cinder-color-picker__alpha:hover {
+    box-shadow: 0 0 0 var(--cinder-border-width) var(--cinder-border-strong);
   }
 
   .cinder-color-picker__hue:focus-visible,
@@ -320,7 +338,7 @@
     /* The swatch has no edge of its own; forced colours keep its colour and give it one. */
     .cinder-color-picker__preview {
       forced-color-adjust: none;
-      border: 1px solid CanvasText;
+      border: var(--cinder-border-width) solid CanvasText;
     }
   }
 }

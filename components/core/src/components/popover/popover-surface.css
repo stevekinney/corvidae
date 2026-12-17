@@ -29,28 +29,35 @@
   }
 
   /* Fallback positioning for browsers without the popover API. The platform
- * popover API takes care of positioning when supported. */
-  .cinder-popover[data-cinder-placement='bottom-start'] {
-    position: absolute;
-    top: calc(100% + var(--cinder-space-1));
-    left: 0;
-  }
+ * popover API takes care of positioning when supported, so these rules apply only where
+ * `:popover-open` does not exist: elsewhere they outrank `.cinder-popover` and
+ * `.cinder-_floating-surface`'s `position: fixed` and turn an anchored panel into an absolutely
+ * positioned strip (COR-3174). A sheet (docked to the bottom edge, or a drawer) owns its own
+ * geometry in `_floating-surface.css`, so the rules skip it too: they share the sheet rule's
+ * specificity, and a later import order would otherwise win. */
+  @supports not selector(:popover-open) {
+    .cinder-popover[data-cinder-placement='bottom-start']:not([data-cinder-sheet]) {
+      position: absolute;
+      top: calc(100% + var(--cinder-space-1));
+      left: 0;
+    }
 
-  .cinder-popover[data-cinder-placement='bottom-end'] {
-    position: absolute;
-    top: calc(100% + var(--cinder-space-1));
-    right: 0;
-  }
+    .cinder-popover[data-cinder-placement='bottom-end']:not([data-cinder-sheet]) {
+      position: absolute;
+      top: calc(100% + var(--cinder-space-1));
+      right: 0;
+    }
 
-  .cinder-popover[data-cinder-placement='top-start'] {
-    position: absolute;
-    bottom: calc(100% + var(--cinder-space-1));
-    left: 0;
-  }
+    .cinder-popover[data-cinder-placement='top-start']:not([data-cinder-sheet]) {
+      position: absolute;
+      bottom: calc(100% + var(--cinder-space-1));
+      left: 0;
+    }
 
-  .cinder-popover[data-cinder-placement='top-end'] {
-    position: absolute;
-    bottom: calc(100% + var(--cinder-space-1));
-    right: 0;
+    .cinder-popover[data-cinder-placement='top-end']:not([data-cinder-sheet]) {
+      position: absolute;
+      bottom: calc(100% + var(--cinder-space-1));
+      right: 0;
+    }
   }
 }

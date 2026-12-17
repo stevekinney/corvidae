@@ -7,8 +7,8 @@
 
   import type { FormProps } from './form.types.ts';
   import { focusFirstProblem, PROBLEM_SELECTOR } from './focus-first-problem.ts';
-  import { classNames } from '../../utilities/class-names.ts';
-  import VisuallyHiddenLiveRegion from '../_visually-hidden-live-region.svelte';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
 
   let {
     onSubmit,

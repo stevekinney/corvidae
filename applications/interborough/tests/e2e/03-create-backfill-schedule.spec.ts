@@ -40,7 +40,7 @@ test('operator creates a cron schedule with backfill and lands on its detail', a
   await page.getByRole('combobox', { name: /^Time zone/ }).click();
   await page.getByPlaceholder('Search time zones').fill('UTC');
   await page.getByRole('option', { name: /^UTC/ }).first().click();
-  await expect(page.getByText('Every day at 3:00 AM UTC').first()).toBeVisible();
+  await expect(page.getByText('Every day at 3:00\u00a0AM UTC').first()).toBeVisible();
 
   // The two policy selects: skip a run that is due while one is going, and catch up on what the
   // host missed while it was off.

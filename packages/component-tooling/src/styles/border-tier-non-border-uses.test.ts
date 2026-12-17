@@ -53,7 +53,8 @@
  * that file, and `border-tier-audit.ts` next to it, for the mechanism.
  */
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
@@ -156,6 +157,8 @@ export const REPOSITORY_ROOT = join(import.meta.dirname, '..', '..', '..', '..')
 const SCAN_ROOTS = [
   ['components/core/src/components', 'components/core/src/components'],
   ['components/core/src/styles', 'components/core/src/styles'],
+  ['components/foundation/src/components', 'components/foundation/src/components'],
+  ['components/foundation/src/styles', 'components/foundation/src/styles'],
   ['components/chat/src', 'components/chat/src'],
   ['components/editor/src', 'components/editor/src'],
   ['packages/components/src/components', 'components/core/src/components'],
@@ -251,6 +254,10 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
         'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
       category: 'hairline',
     },
+  ],
+  // The hue and alpha rails' hover edge: a 1px ring outside the rail, drawn where a border would be.
+  'components/core/src/components/color-picker/color-picker.css': [
+    { declaration: 'box-shadow: 0 0 0 1px var(--cinder-border-strong);', category: 'hairline' },
   ],
   'components/core/src/components/data-grid/data-grid.css': [
     {
@@ -510,13 +517,13 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   'components/core/src/components/timeline/timeline.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
-  'components/core/src/styles/components/_row-item.css': [
+  'components/foundation/src/styles/components/_row-item.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
   // The page hairline (COR-2697): the structural border on the white light page, transparent in
   // dark. Every reader paints it as a border colour, on the GroupedList group, Inspector group,
   // ListDetail panel, Sidebar and Steps edges, so it inherits the border case.
-  'components/core/src/styles/foundation.css': [
+  'components/foundation/src/styles/foundation.css': [
     {
       declaration: '--_cinder-page-edge: light-dark(var(--cinder-border), transparent);',
       category: 'alias',
@@ -530,13 +537,42 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   ],
 };
 
-function styleFiles(directory: string): string[] {
+/**
+ * Whether `error` says the path is gone. Another test in a parallel task briefly writes and
+ * deletes fixture files in these trees (core's `components.test.ts`), so a file listed a moment ago
+ * can be absent by the time it is read.
+ */
+function isVanished(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+}
+
+/** The text of a file, or `undefined` when it vanished since it was listed. */
+function readIfPresent(path: string, read: typeof readFileSync = readFileSync): string | undefined {
+  try {
+    return read(path, 'utf8');
+  } catch (error) {
+    if (isVanished(error)) return undefined;
+    throw error;
+  }
+}
+
+function styleFiles(directory: string, statEntry: typeof statSync = statSync): string[] {
   const found: string[] = [];
-  for (const entry of readdirSync(directory)) {
+  let entries: string[];
+  try {
+    entries = readdirSync(directory);
+  } catch (error) {
+    if (isVanished(error)) return found;
+    throw error;
+  }
+  for (const entry of entries) {
     if (entry === 'node_modules' || entry === 'dist' || entry.startsWith('.')) continue;
     const path = join(directory, entry);
-    if (statSync(path).isDirectory()) {
-      found.push(...styleFiles(path));
+    const stats = statEntry(path, { throwIfNoEntry: false });
+    // An entry that vanished between the listing and the stat is not a site.
+    if (stats === undefined) continue;
+    if (stats.isDirectory()) {
+      found.push(...styleFiles(path, statEntry));
       continue;
     }
     // A documentation example is not the shipped component surface (translucent-border-seams.md
@@ -601,7 +637,9 @@ function scanUseSites(): Array<readonly [string, string]> {
     for (const path of styleFiles(absoluteRoot)) {
       if (path.endsWith(GENERATED)) continue;
       const relativePath = relative(REPOSITORY_ROOT, path).replace(root, canonicalRoot);
-      for (const use of tierUses(readFileSync(path, 'utf8'))) sites.push([relativePath, use]);
+      const source = readIfPresent(path);
+      if (source === undefined) continue;
+      for (const use of tierUses(source)) sites.push([relativePath, use]);
     }
   }
   return sites;
@@ -635,7 +673,8 @@ describe('CIN-245: structural border tiers used outside a border declaration', (
       if (!statSync(absoluteRoot, { throwIfNoEntry: false })) continue;
       for (const path of styleFiles(absoluteRoot)) {
         if (path.endsWith(GENERATED)) continue;
-        const source = readFileSync(path, 'utf8');
+        const source = readIfPresent(path);
+        if (source === undefined) continue;
         // Rule bodies, roughly: everything between a `{` and the next `}`.
         for (const block of source.split('}')) {
           const body = block.slice(block.lastIndexOf('{') + 1);
@@ -660,5 +699,41 @@ describe('CIN-245: structural border tiers used outside a border declaration', (
         'the scan above exempts -- record it here and give its effective contrast in the seam ' +
         'audit.',
     ).toEqual([]);
+  });
+});
+
+describe('a file that vanishes while the scan runs', () => {
+  const enoent = (path: string) =>
+    Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), {
+      code: 'ENOENT',
+    });
+
+  test('is skipped when it is gone between the listing and the stat', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'border-tier-vanish-'));
+    try {
+      writeFileSync(join(directory, 'kept.css'), '.a {}');
+      writeFileSync(join(directory, 'gone.css'), '.b {}');
+      // The listing names both files; the second is deleted before it is statted.
+      const statAfterDeletion = ((path: string, options: { throwIfNoEntry: false }) => {
+        if (path.endsWith('gone.css')) rmSync(path);
+        return statSync(path, options);
+      }) as typeof statSync;
+
+      expect(styleFiles(directory, statAfterDeletion)).toEqual([join(directory, 'kept.css')]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('is skipped when it is gone between the stat and the read, and any other failure throws', () => {
+    const gone = ((path: string) => {
+      throw enoent(path);
+    }) as typeof readFileSync;
+    const denied = (() => {
+      throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
+    }) as typeof readFileSync;
+
+    expect(readIfPresent('/never/there.css', gone)).toBeUndefined();
+    expect(() => readIfPresent('/never/there.css', denied)).toThrow('EACCES');
   });
 });

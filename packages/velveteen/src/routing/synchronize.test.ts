@@ -2,7 +2,7 @@ import {
   rejectionOf,
   throwingRejectionOf,
 } from "@lostgradient/testing/promise-outcome";
-import { quietFor } from "@lostgradient/testing/wait-until";
+import { quietFor, waitUntil } from "@lostgradient/testing/wait-until";
 import { expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -188,6 +188,109 @@ test("C06: real file changes synchronize declarations and both routing consumers
   }
 });
 
+test("C06: a watcher that drops every change still publishes them, in order, until close", async () => {
+  const parent = join(import.meta.dir, "../../.velveteen/routing");
+  await mkdir(parent, { recursive: true });
+  const directory = await mkdtemp(join(parent, "synchronize-dropped-"));
+  const routesDirectory = join(directory, "routes");
+  await mkdir(routesDirectory);
+  await Bun.write(join(routesDirectory, "+page.svelte"), "<h1>Home</h1>");
+  const publications: RoutePublication[] = [];
+  const errors: unknown[] = [];
+  let watcherClosed = false;
+  const synchronization = await synchronizeRoutes({
+    routesDirectory,
+    typesDirectory: join(directory, "types"),
+    publish: (publication) => publications.push(publication),
+    onError: (error) => errors.push(error),
+    // Never reports a change, as Bun's recursive watch sometimes does not.
+    watch: () => ({
+      close: () => {
+        watcherClosed = true;
+      },
+      on() {
+        return this as never;
+      },
+    }),
+  });
+  const routeIds = () =>
+    publications.map(({ manifest }) =>
+      manifest.routes.map((route) => route.id).toSorted(),
+    );
+  try {
+    await mkdir(join(routesDirectory, "gamma"));
+    await Bun.write(join(routesDirectory, "gamma/+page.svelte"), "<h1>G</h1>");
+    await waitUntil(() => routeIds().some((ids) => ids.includes("/gamma")), {
+      message: "the added route to publish without a watch event",
+    });
+    await rm(join(routesDirectory, "gamma"), { recursive: true });
+    await waitUntil(() => routeIds().at(-1)?.includes("/gamma") === false, {
+      message: "the removed route to publish without a watch event",
+    });
+    const published = routeIds();
+    expect(published.at(0)).toEqual(["/"]);
+    expect(published.findIndex((ids) => ids.includes("/gamma"))).toBeLessThan(
+      published.length - 1,
+    );
+    expect(errors).toEqual([]);
+
+    await synchronization.close();
+    expect(watcherClosed).toBe(true);
+    const count = publications.length;
+    await Bun.write(join(routesDirectory, "delta.txt"), "x");
+    await Bun.write(join(routesDirectory, "+page.svelte"), "<h1>Closed</h1>");
+    await quietFor(250);
+    expect(publications).toHaveLength(count);
+  } finally {
+    await synchronization.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("C06: a watch event during startup publishes in order and the last publication is current", async () => {
+  const parent = join(import.meta.dir, "../../.velveteen/routing");
+  await mkdir(parent, { recursive: true });
+  const directory = await mkdtemp(join(parent, "synchronize-startup-"));
+  const routesDirectory = join(directory, "routes");
+  await mkdir(routesDirectory);
+  await Bun.write(join(routesDirectory, "+page.svelte"), "<h1>Home</h1>");
+  const publications: string[][] = [];
+  const synchronization = await synchronizeRoutes({
+    routesDirectory,
+    typesDirectory: join(directory, "types"),
+    publish: ({ manifest }) =>
+      publications.push(manifest.routes.map((route) => route.id).toSorted()),
+    onError: (error) => {
+      throw error;
+    },
+    // Reports one change as soon as the event loop turns, while startup is still in progress.
+    watch: (_path, _options, listener) => {
+      setImmediate(listener);
+      return {
+        close() {},
+        on() {
+          return this as never;
+        },
+      };
+    },
+  });
+  try {
+    await mkdir(join(routesDirectory, "gamma"));
+    await Bun.write(join(routesDirectory, "gamma/+page.svelte"), "<h1>G</h1>");
+    await waitUntil(() => publications.at(-1)?.includes("/gamma") === true, {
+      message: "the added route to be the last publication",
+    });
+    await quietFor(250);
+    expect(publications.at(-1)).toEqual(["/", "/gamma"]);
+    expect(
+      synchronization.current.manifest.routes.map((route) => route.id),
+    ).toContain("/gamma");
+  } finally {
+    await synchronization.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("C06: generated output cannot create a watcher feedback loop", async () => {
   expect(
     await throwingRejectionOf(
@@ -199,6 +302,61 @@ test("C06: generated output cannot create a watcher feedback loop", async () => 
       }),
     ),
   ).toThrow("outside the watched routes directory");
+});
+
+test("C06: a removal that outlasts the scan's retry is rescanned, not reported", async () => {
+  const parent = join(import.meta.dir, "../../.velveteen/routing");
+  await mkdir(parent, { recursive: true });
+  const directory = await mkdtemp(join(parent, "synchronize-removal-"));
+  const routesDirectory = join(directory, "routes");
+  await mkdir(routesDirectory);
+  await Bun.write(join(routesDirectory, "+page.svelte"), "<h1>Home</h1>");
+  const publications: string[][] = [];
+  const errors: unknown[] = [];
+  const synchronization = await synchronizeRoutes({
+    routesDirectory,
+    typesDirectory: join(directory, "types"),
+    publish: ({ manifest }) =>
+      publications.push(manifest.routes.map(({ id }) => id).toSorted()),
+    onError: (error) => errors.push(error),
+    // Only the poll reports changes, so every rescan below comes from it.
+    watch: () => ({
+      close() {},
+      on() {
+        return this as never;
+      },
+    }),
+  });
+  const scan = spyOn(Bun.Glob.prototype, "scan");
+  const vanished = () =>
+    Object.assign(new Error("directory disappeared during scan"), {
+      code: "ENOENT",
+      path: "broken",
+    });
+  try {
+    // A nested removal still in progress fails both the scan and its one retry.
+    scan
+      .mockImplementationOnce(() => {
+        throw vanished();
+      })
+      .mockImplementationOnce(() => {
+        throw vanished();
+      });
+    await mkdir(join(routesDirectory, "epsilon"));
+    await Bun.write(
+      join(routesDirectory, "epsilon/+page.svelte"),
+      "<h1>E</h1>",
+    );
+    await waitUntil(
+      () => publications.some((ids) => ids.includes("/epsilon")),
+      { message: "the route to publish once the tree settles" },
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    scan.mockRestore();
+    await synchronization.close();
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("C06: a vanished route directory rescans, while a missing root still fails", async () => {

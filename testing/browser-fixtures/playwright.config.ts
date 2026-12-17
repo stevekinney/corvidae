@@ -23,7 +23,10 @@ export default defineConfig({
   // The one deadline every blocking test shares (`scripts/test-deadlines.ts`), as the Bun lanes use.
   timeout: TEST_TIMEOUT_MILLISECONDS,
   expect: { timeout: HANG_GUARD_MILLISECONDS },
-  use: { baseURL: FIXTURE_ORIGIN, trace: 'retain-on-failure' },
+  use: {
+    baseURL: FIXTURE_ORIGIN,
+    trace: 'retain-on-failure',
+  },
   webServer: {
     command: isPreview
       ? `bun scripts/build.ts && bun scripts/serve.ts --preview --port ${FIXTURE_PORT}`

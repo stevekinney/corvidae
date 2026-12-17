@@ -46,7 +46,9 @@ describe('Breadcrumbs item', () => {
     expect(topLevelRule('.cinder-breadcrumbs__item').get('margin')).toBe('0');
     // The rule this guards against is still there, so the reset still matters.
     const foundation = parse(
-      await Bun.file(new URL('../../styles/foundation.css', import.meta.url)).text(),
+      await Bun.file(
+        new URL(import.meta.resolve('@lostgradient/foundation/foundation.css')),
+      ).text(),
     );
     let listItemMargin = false;
     foundation.walkRules(':where(li)', (rule) => {

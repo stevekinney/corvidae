@@ -3,9 +3,9 @@
 </script>
 
 <script lang="ts">
-  import RequiredMarker from '../../_internal/required-marker.svelte';
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import type { LabelProps } from './label.types.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
 
   let {
     for: forId,

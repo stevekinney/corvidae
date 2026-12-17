@@ -60,6 +60,20 @@ const stateOf = (target: HTMLElement) =>
     node.getAttribute('data-state'),
   );
 
+describe('the composer announcement for an attachment', () => {
+  test('is empty at first and says the file was attached once the announcer has run', async () => {
+    const { target, instance } = mountInput({});
+    const region = () =>
+      target.querySelector('[aria-live="polite"][aria-atomic="true"]:last-of-type')?.textContent;
+    expect(region()?.trim()).toBe('');
+
+    instance.addFiles([png('photo.png')]);
+    await tick();
+    await waitUntil(() => region()?.trim() === 'Image attached: photo.png');
+    unmount(instance);
+  });
+});
+
 describe('an attachment with an upload hook', () => {
   test('shows uploading until the hook settles, then ready, and carries the reference', async () => {
     const { upload, calls } = heldUpload();

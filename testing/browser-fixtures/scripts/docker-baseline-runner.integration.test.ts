@@ -309,6 +309,9 @@ describe('container command and run arguments', () => {
       "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6' '--config=testing/browser-fixtures/.capture-playwright.config.ts'; status=$?",
     );
     expect(command).not.toContain('-delete');
+    // The font reaches only the screenshot tests, which request it; a process-wide export would
+    // reach the behavioral specs of an unscoped run (COR-3198).
+    expect(command).not.toContain('FONTCONFIG_FILE');
     expect(command).toContain(
       "(cd testing/browser-fixtures/snapshots/chromium/linux && find . -type f -name '*.png' > /out/expected-images.txt)",
     );

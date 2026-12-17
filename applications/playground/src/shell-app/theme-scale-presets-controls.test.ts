@@ -49,6 +49,11 @@ describe('the preset controls', () => {
     [...target.querySelectorAll('button')].find(
       (candidate) => candidate.textContent?.trim() === label,
     )!;
+  /** The proposal's confirmation, which names how many tokens it changes. */
+  const applyButton = () =>
+    [...target.querySelectorAll('button')].find((candidate) =>
+      /^Apply( to \d+ tokens?)?$/.test(candidate.textContent?.trim() ?? ''),
+    )!;
   async function open() {
     const { controller, workbench } = await controllerFor();
     mounted = mount(ThemeScalePresets, {
@@ -78,11 +83,33 @@ describe('the preset controls', () => {
     expect(controller.draft!.envelope.overrides.shared).toEqual({});
   });
 
+  // The radius proposal once named radius.control and radius.surface both as followers that
+  // "are not changed" and as skipped, so a person could not tell whether they would change.
+  test('every alias a proposal mentions is named once, as following or as left alone', async () => {
+    const { controller, workbench } = await controllerFor();
+    mounted = mount(ThemeScalePresets, {
+      target,
+      props: { controller, workbench, scale: 'radius', label: 'Radius' },
+    });
+    await settle();
+    button('Comfortable (1.25)').click();
+    await settle();
+    const following = target.querySelector('[data-testid="proposal-radius-dependents"]');
+    const leftAlone = target.querySelector('[data-testid="proposal-radius-skipped"]');
+    expect(following?.textContent).toContain('without being written');
+    const named = (node: Element | null) =>
+      (node?.textContent ?? '').match(/[a-z]+(?:\.[a-z0-9-]+)+/g) ?? [];
+    const followers = new Set(named(following));
+    expect(followers.size).toBeGreaterThan(0);
+    for (const path of named(leftAlone)) expect(followers.has(path)).toBe(false);
+  });
+
   test('Apply is one undoable transaction, reapplying says so, and a stale proposal cannot apply', async () => {
     const { controller } = await open();
     button('Compact (0.75)').click();
     await settle();
-    button('Apply proposal').click();
+    expect(applyButton().textContent?.trim()).toMatch(/^Apply to \d+ tokens$/);
+    applyButton().click();
     await settle();
     expect(controller.history!.entries).toHaveLength(1);
     expect(target.querySelector('[data-testid="presets-spacing-active"]')?.textContent).toContain(
@@ -94,7 +121,7 @@ describe('the preset controls', () => {
     expect(button('Standard (1)').getAttribute('aria-label')).toBe('Standard (1)');
     button('Compact (0.75)').click();
     await settle();
-    button('Apply proposal').click();
+    applyButton().click();
     await settle();
     expect(controller.history!.entries).toHaveLength(1);
     expect(target.querySelector('[data-testid="presets-spacing-result"]')?.textContent).toContain(
@@ -106,7 +133,7 @@ describe('the preset controls', () => {
     await controller.setLocked('space.4', true);
     await settle();
     expect(target.querySelector('[data-testid="proposal-spacing-stale"]')).not.toBeNull();
-    expect(button('Apply proposal').disabled).toBe(true);
+    expect(applyButton().disabled).toBe(true);
     expect(controller.history!.entries).toHaveLength(2);
   });
 

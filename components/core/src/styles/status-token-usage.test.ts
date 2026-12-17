@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
 const COMPONENTS_DIR = join(import.meta.dir, '..', 'components');
-const STYLES_DIR = join(import.meta.dir, 'components');
+const STYLES_DIR = dirname(
+  new URL(import.meta.resolve('@lostgradient/foundation/components/json-highlight.css')).pathname,
+);
 
 // diff-viewer and review-editor moved to @lostgradient/editor (see
 // documentation/decisions/package-boundaries.md); their audit entries moved with them

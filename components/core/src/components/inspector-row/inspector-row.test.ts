@@ -370,12 +370,9 @@ describe('InspectorRow editor geometry', () => {
     const trigger = container.querySelector('button') as HTMLButtonElement;
     await fireEvent.click(trigger);
     const field = container.querySelector('input') as HTMLInputElement;
-    await waitFor(() => expect(document.activeElement).toBe(field));
+    await waitFor(() => expect(document.activeElement === field).toBe(true));
     await fireEvent.keyDown(field, { key: 'Escape' });
-    await waitFor(() =>
-      expect(document.activeElement).toBe(
-        container.querySelector('.cinder-inspector-row__trigger'),
-      ),
-    );
+    const rowTrigger = container.querySelector('.cinder-inspector-row__trigger');
+    await waitFor(() => expect(document.activeElement === rowTrigger).toBe(true));
   });
 });

@@ -18,6 +18,9 @@
     'loading',
     'unavailable',
   ];
+
+  // A per-mount prefix, so the page can show this example twice without repeating an id.
+  const uid = $props.id();
 </script>
 
 <div style="display: flex; flex-direction: column; gap: 1rem;">
@@ -50,14 +53,14 @@
 
   <!-- The preview picker is documentation, not part of the gate: a rule and a caption set it apart. -->
   <span
-    id="microphone-state-label"
+    id="{uid}-microphone-state-label"
     style="font-size: 0.875rem; color: var(--cinder-text-muted); padding-block-start: var(--cinder-space-3); border-block-start: var(--cinder-border-width) solid var(--cinder-border);"
   >
     Preview the Microphone gate in each state
   </span>
   <div
     role="group"
-    aria-labelledby="microphone-state-label"
+    aria-labelledby="{uid}-microphone-state-label"
     style="display: flex; gap: 0.5rem; flex-wrap: wrap;"
   >
     {#each states as s (s)}

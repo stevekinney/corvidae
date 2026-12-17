@@ -37,6 +37,20 @@ export type StatisticProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
    * waits for its data. The group is marked busy and says nothing of a value.
    */
   loading?: boolean;
+  /**
+   * While `loading`, keeps a placeholder line where the caption will be, so a statistic whose loaded
+   * form has a caption is as tall while it loads and nothing moves when the data arrives. Set it when
+   * the loaded statistic will show a caption. It has no effect when `loading` is false.
+   * @default false
+   */
+  loadingCaption?: boolean;
+  /**
+   * While `loading`, the width of the placeholder bar that stands where the value will be, as a CSS
+   * length (`'6ch'`, `'5rem'`), so the bar matches the figure it stands in for. It has no effect
+   * when `loading` is false.
+   * @default '3rem'
+   */
+  loadingValueWidth?: string;
   /** Draws an amber attention dot before the label. Set it only when the value is a non-zero bad count (such as missed runs or items waiting on you), never on a zero or a healthy count. The dot is decorative: the label wording carries the meaning. */
   attention?: boolean;
   /** A short muted line under the value that says what it means in words, such as "Nothing is running", "An approval and a question" or "3 done, 2 waiting on you". It describes the group for assistive technology, so state it as a sentence fragment that stands on its own. */
@@ -71,6 +85,20 @@ export interface StatisticSchemaProps {
    * waits for its data. The group is marked busy and says nothing of a value.
    */
   loading?: boolean;
+  /**
+   * While `loading`, keeps a placeholder line where the caption will be, so a statistic whose loaded
+   * form has a caption is as tall while it loads and nothing moves when the data arrives. Set it when
+   * the loaded statistic will show a caption. It has no effect when `loading` is false.
+   * @default false
+   */
+  loadingCaption?: boolean;
+  /**
+   * While `loading`, the width of the placeholder bar that stands where the value will be, as a CSS
+   * length (`'6ch'`, `'5rem'`), so the bar matches the figure it stands in for. It has no effect
+   * when `loading` is false.
+   * @default '3rem'
+   */
+  loadingValueWidth?: string;
   /** Draws an amber attention dot before the label. Set it only when the value is a non-zero bad count (such as missed runs or items waiting on you), never on a zero or a healthy count. The dot is decorative: the label wording carries the meaning. */
   attention?: boolean;
   /** A short muted line under the value that says what it means in words, such as "Nothing is running", "An approval and a question" or "3 done, 2 waiting on you". It describes the group for assistive technology, so state it as a sentence fragment that stands on its own. */

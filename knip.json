@@ -78,6 +78,22 @@
         "!src/**/*.test-support.ts!"
       ]
     },
+    "components/foundation": {
+      "entry": [
+        "src/index.ts",
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "**/*.bench.ts",
+        "**/*.fixture.svelte"
+      ],
+      "project": [
+        "src/**/*.{ts,svelte}!",
+        "!src/**/*.test.ts!",
+        "!src/**/*.fixture.svelte!",
+        "!src/**/*.test-support.ts!"
+      ]
+    },
     "components/core": {
       "entry": [
         "src/index.ts",

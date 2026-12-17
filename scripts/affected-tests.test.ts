@@ -29,7 +29,6 @@ import {
   planInvocations,
   shouldRunIsolatedTests,
   sourceAnalysisCache,
-  touchesChef,
 } from './affected-tests.ts';
 import { computedPathRules } from './computed-path-tests.ts';
 
@@ -218,6 +217,33 @@ describe('import graph selection', () => {
       'packages/alpha/package.json',
     );
     expect(resolveSpecifier('x.ts', 'react', paths, everyWorkspace)).toBeNull();
+  });
+
+  test('resolves a wildcard exports key by its longest matching prefix and its suffix', () => {
+    const delta = workspace('@scope/delta', 'packages/delta', {
+      exports: {
+        '.': './src/index.ts',
+        './components/*.svelte': './src/components/*.svelte',
+        './components/*.css': './src/styles/components/*.css',
+        './*.css': './src/styles/*.css',
+      },
+    });
+    const paths = new Set([
+      'packages/delta/package.json',
+      'packages/delta/src/components/menu.svelte',
+      'packages/delta/src/styles/components/_menu.css',
+      'packages/delta/src/styles/base.css',
+    ]);
+    const resolve = (specifier: string) =>
+      resolveSpecifier('x.ts', specifier, paths, [rootWorkspace, delta]);
+    expect(resolve('@scope/delta/components/menu.svelte')).toBe(
+      'packages/delta/src/components/menu.svelte',
+    );
+    expect(resolve('@scope/delta/components/_menu.css')).toBe(
+      'packages/delta/src/styles/components/_menu.css',
+    );
+    expect(resolve('@scope/delta/base.css')).toBe('packages/delta/src/styles/base.css');
+    expect(resolve('@scope/delta/components/missing.svelte')).toBe('packages/delta/package.json');
   });
 
   test('resolves the workspace-root alias against the importing file workspace', () => {
@@ -765,34 +791,6 @@ describe('invocation plan and manifest', () => {
       extra: [],
     });
     expect(steps.some((step) => step.tasks.includes('test:self:slow'))).toBe(true);
-  });
-
-  test('--isolated-chef adds only the root isolated lane, and only for a change under scripts/chef/', () => {
-    expect(touchesChef(['scripts/chef/landing-comparison.ts'])).toBe(true);
-    expect(touchesChef(['scripts/affected-tests.ts', 'packages/alpha/src/extra.ts'])).toBe(false);
-    const files = {
-      ...baseFiles,
-      'scripts/chef/rule.ts': 'export const rule = 1;\n',
-      'scripts/chef/rule.integration.test.ts': "import { rule } from './rule.ts';\nvoid rule;\n",
-      'scripts/chef/rule.test.ts': "import { rule } from './rule.ts';\nvoid rule;\n",
-    };
-    const steps = planInvocations(select(files, ['scripts/chef/rule.ts']).selection, {
-      isolatedRoot: true,
-    });
-    expect(steps.at(-1)).toEqual({
-      tasks: ['test:self:slow'],
-      filters: ['--filter=//'],
-      narrowed: true,
-      extra: ['--concurrency=1'],
-    });
-    expect(steps.flatMap((step) => step.tasks)).not.toContain('test:slow');
-    const unselected = planInvocations(
-      select(baseFiles, ['packages/alpha/src/extra.ts']).selection,
-      {
-        isolatedRoot: true,
-      },
-    );
-    expect(unselected.flatMap((step) => step.tasks)).not.toContain('test:self:slow');
   });
 
   test('the manifest lists each non-empty workspace relative to where its lane runs', () => {

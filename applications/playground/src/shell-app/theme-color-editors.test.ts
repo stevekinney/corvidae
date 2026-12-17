@@ -171,12 +171,12 @@ describe('the color editor', () => {
     ).not.toBeNull();
   });
 
-  test('a brand color leads with the palette, the single-mode edit coming after it', async () => {
+  test("a family's main color leads with the palette, the single-mode edit coming after it", async () => {
     const { workbench } = await open('accent.solid');
     const editor = target.querySelector('[data-testid="color-token-editor"]')!;
     const suggestion = editor.querySelector('[data-testid="palette-suggestion"]')!;
     expect(editor.firstElementChild).toBe(suggestion);
-    const build = button('Build a palette from this color')!;
+    const build = button('Create a palette from this color')!;
     expect(suggestion.contains(build)).toBe(true);
     expect(build.getAttribute('data-variant') ?? build.className).toContain('primary');
     expect(button('Apply')!.getAttribute('data-variant') ?? button('Apply')!.className).toContain(
@@ -187,7 +187,19 @@ describe('the color editor', () => {
     expect(workbench.paletteOpen).toBe(true);
   });
 
-  test('a color that is not a brand color has no palette lead and a primary Apply', async () => {
+  test("a typed value waiting on a family's main color makes Apply the filled action", async () => {
+    await open('accent.solid');
+    const variant = (label: string) =>
+      button(label)!.getAttribute('data-variant') ?? button(label)!.className;
+    await type('theme-builder-color-accent-solid-text', 'oklch(0.62 0.2 30)');
+    expect(variant('Apply')).toContain('primary');
+    expect(variant('Create a palette from this color')).toContain('secondary');
+    // A value that does not parse cannot be kept, so Apply does not lead.
+    await type('theme-builder-color-accent-solid-text', 'not a color');
+    expect(variant('Apply')).toContain('secondary');
+  });
+
+  test("a color that is not a family's main color has no palette lead and a primary Apply", async () => {
     await open('accent.text');
     expect(target.querySelector('[data-testid="palette-suggestion"]') === null).toBe(true);
     expect(button('Apply')!.getAttribute('data-variant') ?? button('Apply')!.className).toContain(
@@ -396,9 +408,10 @@ describe('the border-ink editor previews every tier it drives', () => {
       { path: 'modal.edge', alpha: 0.05 },
       { path: 'border.muted', alpha: 0.09 },
       { path: 'border', alpha: 0.16 },
-      { path: 'control.border.disabled', alpha: 0.16 },
       { path: 'skeleton.background', alpha: 0.16 },
       { path: 'border.strong', alpha: 0.24 },
+      // The disabled control edge rose from 16% to 28% (Loupe audit round three, 2026-12-16).
+      { path: 'control.border.disabled', alpha: 0.28 },
       { path: 'border.control.quiet', alpha: 0.48 },
       { path: 'border.control', alpha: 0.5 },
       { path: 'border.control.hover', alpha: 0.6 },
@@ -460,9 +473,9 @@ describe('the border-ink editor previews every tier it drives', () => {
       'modal.edge',
       'border.muted',
       'border',
-      'control.border.disabled',
       'skeleton.background',
       'border.strong',
+      'control.border.disabled',
       'border.control.quiet',
       'border.control',
       'border.control.hover',

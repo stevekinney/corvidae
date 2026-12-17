@@ -62,7 +62,9 @@
     color: var(--cinder-text-default);
   }
 
+  /* The label gives way to a long value, never the icon. */
   .cinder-copy-button__icon {
+    flex: none;
     inline-size: 1rem;
     block-size: 1rem;
   }

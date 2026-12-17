@@ -13,7 +13,7 @@ const { default: ColorFieldFormFixture } =
   await import('../../test/fixtures/color-field-form-fixture.svelte');
 const { default: ColorFieldFormFieldFixture } =
   await import('../../test/fixtures/color-field-form-field-fixture.svelte');
-const { resetEscapeStack } = await import('../../_internal/overlay.ts');
+const { resetEscapeStack } = await import('@lostgradient/foundation/_internal/overlay.ts');
 
 afterEach(() => {
   cleanup();
@@ -1574,7 +1574,7 @@ describe('ColorField swatch CSS contract (layout cannot run here)', () => {
 
   test('a disabled field dims its swatch', () => {
     expect(colorFieldCss).toMatch(
-      /__swatch-button:disabled \.cinder-color-field__swatch \{[^}]*filter: grayscale\(1\);\s*opacity: var\(--cinder-opacity-disabled\)/,
+      /__swatch-button:disabled \.cinder-color-field__swatch \{[^}]*filter: grayscale\(1\);\s*\}/,
     );
   });
 

@@ -5,7 +5,7 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
   import { tick } from 'svelte';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { statusGlyph } from '../../utilities/status-glyph.ts';
   import type { AlertProps } from './alert.types.ts';
 

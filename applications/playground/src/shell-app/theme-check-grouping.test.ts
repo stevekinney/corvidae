@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   describeContexts,
+  describeContextsByMode,
   distinctOutstanding,
   groupAcrossMotion,
 } from './theme-check-grouping.ts';
@@ -63,5 +64,22 @@ describe('findings across motion settings', () => {
     ];
     expect(groupAcrossMotion(records)).toHaveLength(3);
     expect(distinctOutstanding(records)).toBe(2);
+  });
+});
+
+describe('describeContextsByMode', () => {
+  test('names each color mode with its own motions, so an uneven set is never overstated', () => {
+    const contexts: ThemeContextId[] = [
+      'light/default',
+      'light/reduced',
+      'light/forced-reduced-motion',
+      'dark/reduced',
+    ];
+    // As one set, modes times motions would claim dark in every motion setting too.
+    expect(describeContexts(contexts)).toBe('light and dark mode, every motion setting');
+    expect(describeContextsByMode(contexts)).toBe(
+      'light mode, every motion setting; dark mode, reduced motion',
+    );
+    expect(describeContextsByMode(['dark/default'])).toBe('dark mode, default motion');
   });
 });

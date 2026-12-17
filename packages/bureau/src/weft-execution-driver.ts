@@ -69,7 +69,12 @@ interface AgentExecutionSchedule extends Pick<
 
 /** The fixed interactions supported by a durable agent execution driver. */
 export interface AgentExecutionDriver {
-  /** Whether this Bureau can serve each durable interaction. */
+  /**
+   * Whether this Bureau can serve each durable interaction and which Bureau features a session
+   * on this engine can use. An operation key (`start` through `schedule`) describes a driver call.
+   * A feature key (`memory` through `existingContext`) says whether the engine can provide that
+   * feature, not whether this Bureau configured it.
+   */
   readonly capabilities: Readonly<
     Record<
       | 'start'
@@ -80,7 +85,15 @@ export interface AgentExecutionDriver {
       | 'review'
       | 'goal'
       | 'goalAttempt'
-      | 'schedule',
+      | 'schedule'
+      | 'memory'
+      | 'guardrails'
+      | 'toolApproval'
+      | 'expiringWait'
+      | 'recurringSchedule'
+      | 'childAgents'
+      | 'tasks'
+      | 'existingContext',
       AgentExecutionCapability
     >
   >;
@@ -209,6 +222,14 @@ export function createWeftExecutionDriver({
     goal: 'unsupported',
     goalAttempt: 'unsupported',
     schedule: 'unsupported',
+    memory: durable,
+    guardrails: durable,
+    toolApproval: durable,
+    expiringWait: durable,
+    recurringSchedule: durable,
+    childAgents: durable,
+    tasks: durable,
+    existingContext: durable,
   } as const);
   const runRef = (id: string): AgentExecutionReference['run'] => ({ kind: 'agent-run', scope, id });
 

@@ -6,15 +6,16 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
 
-  import { createCutText } from '../../_internal/cut-text.svelte.ts';
+  import { createCutText } from '@lostgradient/foundation/_internal/cut-text.svelte.ts';
   import { tryGetTableContext, tryGetTableRowColumnsContext } from '../table/table.context.ts';
   import { columnOf, spanOf } from '../table/table-column.ts';
   import type { TableCellProps } from './table-cell.types.ts';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import FullTextTooltip from '../../_internal/full-text-tooltip.svelte';
 
   let {
     align = 'left',
+    verticalAlign,
     as = 'td',
     weight,
     truncate = false,
@@ -132,6 +133,7 @@
   scope={as === 'th' ? 'row' : undefined}
   class={classNames('cinder-table__cell', className)}
   data-cinder-align={align}
+  data-cinder-vertical-align={verticalAlign}
   data-cinder-weight={weight}
   data-cinder-truncate={truncate || undefined}
   data-cinder-stack={stack}

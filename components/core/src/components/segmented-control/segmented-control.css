@@ -216,6 +216,10 @@
     .cinder-segmented-control
     .cinder-segmented-control-option[role='radio'] {
     position: relative;
+    /* A row is as tall as its label. The full-width rule's zero basis, and an explicit minimum
+       that replaces a flex item's automatic one, sized a row in this column by a share of the
+       column instead, so a label that wrapped ran into the next row. */
+    flex: none;
     min-block-size: calc(var(--cinder-text-sm) * var(--cinder-leading-normal));
     padding-block: 0;
   }
@@ -286,7 +290,9 @@
     color: var(--cinder-text-muted);
     cursor: pointer;
     font-weight: var(--cinder-font-medium);
-    line-height: 1;
+    /* Room for a label that wraps at large text: with lines one em apart the glyphs of a second
+       line ran past the option's edges. One line still sits inside the option's minimum height. */
+    line-height: 1.25;
     text-decoration: none;
     transition:
       background-color var(--cinder-duration-fast) var(--cinder-ease-standard),

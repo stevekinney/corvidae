@@ -14,9 +14,9 @@
     setTreeItemParentContext,
     tryGetTreeItemParentContext,
   } from '../../_internal/tree-context.ts';
-  import { classNames } from '../../utilities/class-names.ts';
-  import VisuallyHiddenLiveRegion from '../_visually-hidden-live-region.svelte';
-  import { exposeCutTitle } from '../../_internal/cut-text.svelte.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import VisuallyHiddenLiveRegion from '@lostgradient/foundation/components/_visually-hidden-live-region.svelte';
+  import { exposeCutTitle } from '@lostgradient/foundation/_internal/cut-text.svelte.ts';
   import { TreeItemAsyncLoader } from './tree-item-async-load.svelte.ts';
   import { TreeItemDragHandlers } from './tree-item-drag.svelte.ts';
   import { splitLabelForHighlight } from './tree-item-label-highlight.ts';

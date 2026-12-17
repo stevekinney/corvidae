@@ -6,8 +6,10 @@ const read = (name: string) =>
 describe('FocusTrap examples', () => {
   test('the basic example names its opener as the restore fallback, because Safari does not focus a clicked button', async () => {
     const source = await read('basic');
-    expect(source).toContain('restoreFallback="#focus-trap-opener"');
-    expect(source).toContain('id="focus-trap-opener"');
+    // The id carries a per-mount prefix, so two mounts on one page never share it.
+    expect(source).toContain('restoreFallback="#{uid}-focus-trap-opener"');
+    expect(source).toContain('id="{uid}-focus-trap-opener"');
+    expect(source).toContain('const uid = $props.id();');
   });
 });
 

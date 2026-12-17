@@ -9,8 +9,8 @@
 <script lang="ts">
   import { Lock } from '@lucide/svelte';
 
-  import { classNames } from '../../utilities/class-names.ts';
-  import { devWarn } from '../../utilities/dev-warn.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
 
   import AccessGateInline from './access-gate-inline.svelte';
   import type { AccessGateProps } from './access-gate.types.ts';

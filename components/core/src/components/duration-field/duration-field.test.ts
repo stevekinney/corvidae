@@ -260,7 +260,10 @@ describe('DurationField', () => {
     expect(sizer).toMatch(/block-size:\s*0;/);
     expect(sizer).toMatch(/visibility:\s*hidden;/);
     expect(sizer).toMatch(/white-space:\s*pre;/);
-    expect(sizer).toMatch(/font-size:\s*var\(--cinder-text-sm\);/);
+    // The number input's own size, touch floor included, so a 16px number is measured at 16px.
+    expect(sizer).toMatch(
+      /font-size:\s*max\(var\(--_cinder-field-text-floor, 0px\), var\(--cinder-text-sm\)\);/,
+    );
     // No width of a text is typed in: an estimate is what gave "Not set" room to a field that
     // never says it, and wrapped a pair that fits.
     expect(css).not.toContain('--_cinder-duration-slot-floor');

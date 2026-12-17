@@ -16,7 +16,7 @@ import { join } from 'node:path';
 
 import { parse, type AtRule, type Rule } from 'postcss';
 
-import { cinderSource } from '../styles/cinder-source.test-support.ts';
+import { cinderSource, foundationSource } from '../styles/cinder-source.test-support.ts';
 import { readJsonRecord } from '../styles/token-contrast-test-readers.ts';
 
 const TOKENS_DIRECTORY = import.meta.dirname;
@@ -41,6 +41,10 @@ function readToken(theme: string, path: string): { value: unknown; cssProperty: 
 
 function readStylesheet(...segments: string[]) {
   return parse(readFileSync(cinderSource(...segments), 'utf8'));
+}
+
+function readFoundationStylesheet(...segments: string[]) {
+  return parse(readFileSync(foundationSource(...segments), 'utf8'));
 }
 
 /** The value a rule gives `property`, with its `!important` flag. */
@@ -121,7 +125,7 @@ describe('where motion.pulse is zero, the tool pulse was already off', () => {
 
   test('the foundation turns every animation off under the forced opt-in', () => {
     const values: Array<string | undefined> = [];
-    readStylesheet('styles', 'foundation.css').walkRules((rule) => {
+    readFoundationStylesheet('styles', 'foundation.css').walkRules((rule) => {
       if (rule.selectors.includes(":root[data-reduced-motion='on'] *")) {
         values.push(declarationOf(rule, 'animation'));
       }

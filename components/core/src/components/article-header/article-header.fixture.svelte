@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { setLocaleContext } from '../../_internal/locale-context.ts';
+  import { setLocaleContext } from '@lostgradient/foundation/_internal/locale-context.ts';
 
   import ArticleHeader from './article-header.svelte';
 

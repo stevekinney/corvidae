@@ -6,6 +6,7 @@ import {
   CATALOGUE_GROUPS,
   catalogueRowByPath,
   catalogueRows,
+  describeColorValue,
   filterRows,
   filterRowsBy,
   NO_FILTERS,
@@ -119,5 +120,27 @@ describe('the token catalogue', () => {
 
   it('opens on the accent color', () => {
     expect(startingSelection()).toEqual({ group: 'semantic', path: 'accent.solid' });
+  });
+});
+
+describe('describeColorValue', () => {
+  it('names the tokens a derived color is made from, by their paths', () => {
+    expect(describeColorValue('var(--cinder-surface-raised)')).toBe('same as surface.raised');
+    expect(describeColorValue('oklch(from var(--cinder-accent-solid) calc(l - 0.08) c h)')).toBe(
+      'from accent.solid',
+    );
+    expect(
+      describeColorValue(
+        'color-mix(in oklch, var(--cinder-accent-solid) 12%, var(--cinder-surface))',
+      ),
+    ).toBe('accent.solid + surface.base');
+    // A mix with one token is still derived from it, not the token itself.
+    expect(
+      describeColorValue('color-mix(in oklch, var(--cinder-accent-solid) 30%, transparent)'),
+    ).toBe('from accent.solid');
+  });
+
+  it('keeps a literal color as it is', () => {
+    expect(describeColorValue('oklch(45% 0.22 272)')).toBe('oklch(45% 0.22 272)');
   });
 });

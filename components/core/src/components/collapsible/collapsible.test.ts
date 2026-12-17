@@ -530,13 +530,18 @@ describe('Collapsible disabled trigger', () => {
 });
 
 describe('Collapsible flat variant at a narrow width', () => {
-  test('the padded-in trigger is pulled out on its start side only, so it cannot overflow the end', async () => {
+  test('the narrow trigger keeps its own box and draws its ring as an outline, so nothing overflows', async () => {
+    // A trigger pulled outward by a negative margin reached past the Collapsible's end edge and
+    // made narrow columns scroll sideways. The trigger now keeps its box, and the focus ring is an
+    // outline on a layer inside it, which paints without taking room.
     const css = await Bun.file(new URL('./collapsible.css', import.meta.url)).text();
     const rule = css.match(
       /@container \(width < 640px\) \{\s*\.cinder-collapsible\[data-cinder-variant='flat'\] > \.cinder-collapsible__trigger \{([^}]*)\}/,
     )?.[1];
-    expect(rule).toContain('margin-inline-start: calc(-1 * var(--cinder-space-2))');
-    expect(rule).toContain('inline-size: calc(100% + var(--cinder-space-2))');
-    expect(rule).not.toMatch(/margin-inline:/);
+    expect(rule).toContain('position: relative');
+    expect(rule).not.toMatch(/margin-inline|inline-size/);
+    const ring = css.match(/> \.cinder-collapsible__trigger:focus-visible::after \{([^}]*)\}/)?.[1];
+    expect(ring).toContain('outline: var(--cinder-ring-width) solid var(--cinder-ring-color)');
+    expect(ring).toContain('inset-inline: 0');
   });
 });

@@ -588,11 +588,17 @@ describe('SearchField as the top bar trigger', () => {
 });
 
 describe('SearchField clear hit area', () => {
-  test('reaches only 6px past the button on each side so it cannot widen the page', () => {
+  test('ends at the button and reaches back over the field, so it cannot widen the page', () => {
+    // Centred on the button, a 44px area ran past the field's end edge and widened any narrow
+    // scrolling column around it. It now spans the button and extends only toward the field.
     const css = readFileSync(new URL('./search-field.css', import.meta.url), 'utf8');
     const hit = /\.cinder-search-field__clear::after \{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(hit).toContain('inline-size: 2rem');
-    expect(hit).not.toContain('inline-size: 44px');
+    expect(hit).toContain('inset-inline: 0');
+    expect(hit).toContain(
+      'margin-inline-start: calc(var(--cinder-space-5) - var(--cinder-touch-target-min))',
+    );
+    expect(hit).toContain('block-size: var(--cinder-touch-target-min)');
+    expect(hit).not.toMatch(/inline-size:\s*44px/);
   });
 
   test('the clear button is drawn at the 24px target floor and may grow with the text, never a fixed 20px box', () => {

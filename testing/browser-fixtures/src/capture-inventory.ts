@@ -23,22 +23,22 @@ const desktop = (slug: string, fixture: string): ArtifactKey => ({
 
 export const interactionCaptures = {
   nestedMegaMenu: {
-    spec: 'mega-menu.playwright.ts',
+    spec: 'interaction-captures.playwright.ts',
     title: 'nested submenu keyboard navigation enters, traverses, and exits',
     key: desktop('mega-menu', 'nested-open'),
   },
   megaMenuAccessibility: {
-    spec: 'mega-menu.playwright.ts',
+    spec: 'interaction-captures.playwright.ts',
     title: 'Accessibility shortcut alternatives wrap without overflowing',
     key: desktop('mega-menu', 'accessibility'),
   },
   popoverPosition: {
-    spec: 'overlay-positioning.playwright.ts',
+    spec: 'interaction-captures.playwright.ts',
     title: 'popover anchors inside transformed and scrolled preview shells',
     key: desktop('popover', 'transformed-ancestor-shell'),
   },
   tooltipPosition: {
-    spec: 'overlay-positioning.playwright.ts',
+    spec: 'interaction-captures.playwright.ts',
     title: 'tooltip anchors inside transformed and scrolled preview shells',
     key: desktop('tooltip', 'transformed-ancestor-shell'),
   },

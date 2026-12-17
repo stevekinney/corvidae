@@ -20,7 +20,7 @@
   import Button from '../button/button.svelte';
   import { bannerPresetCopy, type BannerPreset } from './banner-presets.ts';
   import RelativeTime from '../relative-time/relative-time.svelte';
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { statusGlyph } from '../../utilities/status-glyph.ts';
 
   const FOCUSABLE_SELECTOR =

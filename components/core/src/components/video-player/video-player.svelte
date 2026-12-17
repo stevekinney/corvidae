@@ -10,7 +10,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { classNames } from '../../utilities/class-names.ts';
+  import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { MediaPlayerState } from '../_internal/media-player-state.svelte.ts';
   import MediaControls from '../_internal/media-controls.svelte';
   import { formatMediaTime } from '../_internal/media-time.ts';
