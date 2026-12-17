@@ -40,7 +40,7 @@
     replay={player.ended}
     loading={player.waiting}
     unavailable={player.unavailable}
-    progress={player.unavailable ? 0 : player.progress}
+    progress={player.unavailable ? 0 : (player.progress ?? 0)}
     progressLabel="{label} position"
     onPlay={player.play}
     onPause={player.pause}
@@ -50,9 +50,10 @@
     duration={player.duration}
   />
   {#if player.unavailable}
-    <!-- The control says only "Unavailable"; this line names the player and says what to check. -->
-    <p class="cinder-audio-player__unavailable">
-      {label} couldn’t be loaded. Check the address of the source, then try again.
+    <!-- The control says only "Unavailable"; this line names the player in words a listener can use,
+         not advice for the developer who wired the source. -->
+    <p class="cinder-audio-player__unavailable" role="status">
+      {label} isn’t available right now.
     </p>
   {/if}
 </div>

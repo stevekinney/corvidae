@@ -945,12 +945,14 @@ describe('VideoPlayer unavailable frame and size cap', () => {
   test('an unavailable source says so inside a frame, with the label, instead of an empty box', async () => {
     const { container } = render(VideoPlayer, { src: 'data:text/html,unsupported', label: LABEL });
     const notice = container.querySelector('.cinder-video-player__unavailable');
-    expect(notice?.textContent).toContain(`${LABEL} couldn’t be loaded`);
-    expect(notice?.textContent).toContain('try again');
-    // One statement of the failure: the control beside the frame drops its own "Unavailable".
+    // Words for the viewer, not advice for the developer who wired the source.
+    expect(notice?.textContent).toContain(`${LABEL} isn’t available right now`);
+    expect(notice?.textContent).not.toContain('Check the address');
+    // One statement of the failure: the control strip under the frame draws nothing, so no lone
+    // blocked glyph is left beside the frame's own.
     const css = await Bun.file(new URL('./video-player.css', import.meta.url)).text();
     expect(css).toMatch(
-      /\[data-cinder-unavailable\]\s*\.cinder-media-controls__button\[data-cinder-state='unavailable'\]\s*\.cinder-media-controls__label\s*\{\s*display:\s*none/,
+      /\.cinder-video-player\[data-cinder-unavailable\] \.cinder-video-player__controls \{\s*display:\s*none/,
     );
     expect(notice?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     // The element stays so its accessible name and error state are unchanged.
