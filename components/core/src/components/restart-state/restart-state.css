@@ -158,14 +158,19 @@
     transform: scaleX(-1);
   }
 
-  /* The error text is a small inset block at the card's small text size, not loose mono lines. */
+  /* The error text is drawn the way the command below it is: flat, in the code face, with no well
+     around it, so the card holds one code treatment, not two. */
   .cinder-restart-state__details-body {
     margin-block-start: var(--cinder-space-2);
-    padding: var(--cinder-space-2) var(--cinder-space-3);
-    border-radius: var(--cinder-radius-md);
-    background: var(--cinder-surface-inset);
+    font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
     overflow-wrap: anywhere;
+  }
+
+  .cinder-restart-state__details-body :is(code, pre) {
+    font: inherit;
+    white-space: pre-wrap;
   }
 
   /* The copy button's press area reaches past its one-em box; the row leaves room for it, so the
@@ -204,7 +209,9 @@
 
   .cinder-restart-state__actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    gap: var(--cinder-space-2);
   }
 
   /* On a coarse pointer the summary keeps its painted box; a pseudo-element, which takes no layout

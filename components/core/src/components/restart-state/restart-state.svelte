@@ -178,9 +178,21 @@
             </div>
           </div>
         {/if}
-        {#if onKeepWaiting}
+        {#if onKeepWaiting || onRetry}
+          <!-- Asking again is the same word in `failed` as in `reconnecting`, and the one primary
+               action when it is offered; Keep waiting steps back to secondary beside it. -->
           <div class="cinder-restart-state__actions">
-            <Button variant="primary" onclick={() => onKeepWaiting?.()}>{keepWaitingLabel}</Button>
+            {#if onKeepWaiting}
+              <Button variant={onRetry ? 'secondary' : 'primary'} onclick={() => onKeepWaiting?.()}
+                >{keepWaitingLabel}</Button
+              >
+            {/if}
+            {#if onRetry}
+              <Button variant="primary" onclick={() => onRetry?.()}>
+                {#snippet leadingIcon()}<RotateCw size={14} />{/snippet}
+                {retryLabel}
+              </Button>
+            {/if}
           </div>
         {/if}
       {/if}

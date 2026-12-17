@@ -64,7 +64,10 @@ export type RestartStateProps = {
    * @default "Try again"
    */
   retryLabel?: string;
-  /** Fired when the person asks to try at once. The button shows only when this is set. */
+  /**
+   * Fired when the person asks to try at once, in `reconnecting` and in `failed`. The button shows
+   * only when this is set; in `failed` it is the primary action and Keep waiting is secondary.
+   */
   onRetry?: (() => void) | undefined;
   /**
    * Heading of the checklist in `failed`.
@@ -103,7 +106,7 @@ export type RestartStateProps = {
    */
   copyLabel?: string;
   /**
-   * Label of the primary button in `failed`. There is no restart-again action, because the route
+   * Label of the Keep waiting button in `failed`. There is no restart-again action, because the route
    * that restarts lives on the host that is not answering.
    * @default "Keep waiting"
    */
