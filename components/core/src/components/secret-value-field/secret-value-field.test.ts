@@ -554,9 +554,11 @@ describe('SecretValueField', () => {
       expect(toggle.getAttribute('aria-label')).toBe('Reveal API Key');
 
       await fireEvent.click(toggle);
+      // The name stays put and aria-pressed carries the state, so it is announced once, not twice.
       await waitFor(() => {
-        expect(toggle.getAttribute('aria-label')).toBe('Hide API Key');
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
       });
+      expect(toggle.getAttribute('aria-label')).toBe('Reveal API Key');
     });
 
     test('keyboard: reveal toggle is focusable as a button element', () => {

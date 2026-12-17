@@ -124,7 +124,7 @@
           type="button"
           class="cinder-secret-value-field__toggle"
           aria-pressed={revealed}
-          aria-label={revealed ? `Hide ${label}` : `Reveal ${label}`}
+          aria-label={`Reveal ${label}`}
           onclick={handleRevealToggle}
         >
           {#if revealed}
