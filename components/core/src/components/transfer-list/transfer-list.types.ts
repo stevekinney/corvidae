@@ -26,7 +26,7 @@ export type TransferListProps = Omit<
   /**
    * Accessible and visible label for the one list drawn. The component has a single list, so it
    * has a single label; the announcement after a change reads "Read selected. 1 item selected."
-   * @default "Available"
+   * @default "Items"
    */
   label?: string;
   /** Called with the next selected value after an option is toggled. */
@@ -44,7 +44,7 @@ export interface TransferListSchemaProps {
   /**
    * Accessible and visible label for the one list drawn. The component has a single list, so it
    * has a single label; the announcement after a change reads "Read selected. 1 item selected."
-   * @default "Available"
+   * @default "Items"
    */
   label?: string;
   /** Custom class merged with `.cinder-transfer-list`. */

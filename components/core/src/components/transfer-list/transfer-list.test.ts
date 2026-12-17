@@ -226,3 +226,8 @@ describe('TransferList layout', () => {
     expect(rule).toContain('outline-color: transparent');
   });
 });
+
+test('the default label names the one list without promising a source pane', () => {
+  render(TransferList, { props: { items } });
+  expect(screen.getByRole('listbox', { name: 'Items' })).toBeTruthy();
+});
