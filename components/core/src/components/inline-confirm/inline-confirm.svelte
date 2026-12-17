@@ -260,13 +260,13 @@
     </p>
     {@render children?.()}
     <div class="cinder-inline-confirm__actions">
-      <!-- A quiet X dismisses (COR-2825), so the confirm action is the strip's one labelled
-           button and keeps the trailing edge. `cancelLabel` is its accessible name. -->
+      <!-- An icon-only X dismisses (COR-2825), so the confirm action is the strip's one labelled
+           button and keeps the trailing edge. It is a secondary button, with an edge of its own,
+           so it reads as a control and not as a stray mark. `cancelLabel` is its accessible name. -->
       <Button
-        variant="ghost"
+        variant="secondary"
         size="sm"
         iconOnly
-        quiet
         data-cinder-inline-cancel
         onclick={cancel}
         label={cancelLabel}
