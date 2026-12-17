@@ -13,11 +13,11 @@ import { originAllowed } from './origin-policy.ts';
 
 export type AssetBinding = { fetch(request: Request): Promise<Response> };
 
-export const MCP_PATH = '/mcp';
+const MCP_PATH = '/mcp';
 export const SERVER_CARD_PATH = '/mcp/server-card';
 
 export const SERVER_NAME = 'cinder';
-export const SERVER_VERSION = '0.1.0';
+const SERVER_VERSION = '0.1.0';
 const SERVER_TITLE = 'Cinder components';
 
 /** The two protocol revisions the mount serves: its modern lane and its stateless legacy lane. */
@@ -26,7 +26,7 @@ export const PROTOCOL_VERSIONS = ['2026-07-28', '2025-11-25'] as const;
 /** No call carries more than a few identifiers, so a request body past this is refused as too large. */
 export const MAXIMUM_REQUEST_BYTES = 16_384;
 
-export const SERVER_INSTRUCTIONS =
+const SERVER_INSTRUCTIONS =
   'Cinder is a Svelte component library, with Chat, Editor and Terminal packages. Before you build or hand-write an interface element, look the component up. ' +
   'Call search_components with the job in plain words, read the best match with get_component, and call compare_components when two components seem to fit. ' +
   'Import each component from the specifier its result names, under the export name it names, and never from a guess. ' +
@@ -91,7 +91,7 @@ function handlerFor(assets: AssetBinding): (request: Request) => Promise<Respons
  * type for it, so it holds only what a client needs to connect: the server's name and version,
  * the endpoint, the protocol versions it negotiates and the tools it serves.
  */
-export function serverCard(requestUrl: URL) {
+function serverCard(requestUrl: URL) {
   return {
     name: SERVER_NAME,
     version: SERVER_VERSION,

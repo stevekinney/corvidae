@@ -100,7 +100,7 @@ function request(path: string, init: RequestInit = {}): Promise<Response> {
   return worker.dispatchFetch(new URL(path, origin).href, {
     ...init,
     headers,
-  } as never) as Promise<Response>;
+  } as never) as unknown as Promise<Response>;
 }
 
 async function statusOf(path: string, init: RequestInit = {}): Promise<number> {
@@ -156,7 +156,8 @@ const listTools = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', 
  * has already checked it against the tool's output schema: `callTool` compiles the schema from
  * `tools/list` and throws when a successful result does not conform.
  */
-function structured(result: Awaited<ReturnType<Client['callTool']>>): Record<string, any> {
+/* The tests read many shapes of tool result, which they assert on one by one. */
+function structured(result: Awaited<ReturnType<Client['callTool']>>): any {
   expect(result.structuredContent).toBeDefined();
   const [first] = result.content as Array<{ type: string; text: string }>;
   expect(first?.type).toBe('text');
@@ -176,7 +177,7 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
     ]);
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint).toBe(true);
-      expect(tool.outputSchema?.type).toBe('object');
+      expect(tool.outputSchema?.['type']).toBe('object');
     }
   });
 
@@ -229,7 +230,7 @@ describe.each(lanes)('on the $version lane', ({ version, mode }) => {
       for (const internal of ['"score"', '"matched"', '"hasExamples"', '"hasConstraints"']) {
         expect(wire).not.toContain(internal);
       }
-      for (const required of (tool.outputSchema?.required as string[] | undefined) ?? []) {
+      for (const required of (tool.outputSchema?.['required'] as string[] | undefined) ?? []) {
         expect(content).toHaveProperty(required);
       }
     }

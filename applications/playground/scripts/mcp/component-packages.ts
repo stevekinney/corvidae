@@ -17,7 +17,7 @@ import { ComponentKnowledge, type KnowledgeSource } from './component-knowledge.
  * workflow takes each one as an input), and this site describes `main`, so it is the sentinel the
  * workspace already uses for the same fact (`CINDER_BASE.packageVersion`).
  */
-export const WORKSPACE_VERSION = 'workspace';
+const WORKSPACE_VERSION = 'workspace';
 
 export const COMPONENT_SOURCES: readonly KnowledgeSource[] = [
   { name: '@lostgradient/cinder', version: WORKSPACE_VERSION, manifest: coreManifest },

@@ -46,8 +46,8 @@ export type KnowledgeSource = {
   readonly manifest: unknown;
 };
 
-export type AvoidWhen = z.infer<typeof avoidWhenSchema>;
-export type Accessibility = z.infer<typeof accessibilitySchema>;
+type AvoidWhen = z.infer<typeof avoidWhenSchema>;
+type Accessibility = z.infer<typeof accessibilitySchema>;
 
 /** A component as the tools describe it. Every one names the package it belongs to. */
 export type KnowledgeComponent = {
@@ -87,7 +87,7 @@ export type Comparison = {
   readonly sharedOverlapFamilies: Readonly<Record<string, readonly string[]>>;
 };
 
-export const DEFAULT_SEARCH_LIMIT = 10;
+const DEFAULT_SEARCH_LIMIT = 10;
 
 function normalize(value: string): string {
   return value.trim().toLowerCase();

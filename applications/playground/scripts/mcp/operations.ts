@@ -27,9 +27,9 @@ export type KnowledgeHost = {
 /** The most results one search returns. */
 export const MAXIMUM_SEARCH_LIMIT = 50;
 /** The most components one comparison takes. */
-export const MAXIMUM_COMPARED_COMPONENTS = 12;
+const MAXIMUM_COMPARED_COMPONENTS = 12;
 /** The longest identifier or query a call may carry. */
-export const MAXIMUM_TEXT_LENGTH = 200;
+const MAXIMUM_TEXT_LENGTH = 200;
 
 const text = z.string().min(1).max(MAXIMUM_TEXT_LENGTH);
 
@@ -111,11 +111,7 @@ const searchOutput = z.object({
   results: z.array(z.object(componentShape)).describe('The best match first.'),
 });
 
-export const searchComponents = defineOperation<
-  typeof searchInput,
-  typeof searchOutput,
-  KnowledgeHost
->({
+const searchComponents = defineOperation<typeof searchInput, typeof searchOutput, KnowledgeHost>({
   ...common,
   name: 'cinder.components.search',
   summary: 'Search Cinder components',
@@ -159,7 +155,7 @@ const getOutput = z.object({
     .describe('Rules the component enforces, where it has them.'),
 });
 
-export const getComponent = defineOperation<typeof getInput, typeof getOutput, KnowledgeHost>({
+const getComponent = defineOperation<typeof getInput, typeof getOutput, KnowledgeHost>({
   ...common,
   name: 'cinder.components.get',
   summary: 'Get a Cinder component',
@@ -213,56 +209,54 @@ const COMPARISON_GUIDANCE = [
   'Read a component with get_component before you generate code that uses it.',
 ];
 
-export const compareComponents = defineOperation<
-  typeof compareInput,
-  typeof compareOutput,
-  KnowledgeHost
->({
-  ...common,
-  name: 'cinder.components.compare',
-  summary: 'Compare Cinder components',
-  description:
-    'Compare two or more components that could do the same job, by when each fits and when it does not.',
-  inputSchema: compareInput,
-  outputSchema: compareOutput,
-  producibleFaults: ['NotFound', 'Unprocessable'],
-  invoke: async ({ input, host }) => {
-    const unknown = input.ids.filter((requested) => host.knowledge.find(requested) === undefined);
-    if (unknown.length > 0) {
-      throw {
-        code: 'NotFound',
-        message: `Unknown ${unknown.length === 1 ? 'component' : 'components'} ${unknown.map((requested) => `"${requested}"`).join(', ')}.`,
-        data: { resource: 'component', identifier: unknown[0] },
-        remediation: oneLine(
-          unknown
-            .map(
-              (requested) =>
-                `For "${requested}" try ${host.knowledge.suggest(requested, 3).join(', ')}.`,
-            )
-            .join(' '),
+const compareComponents = defineOperation<typeof compareInput, typeof compareOutput, KnowledgeHost>(
+  {
+    ...common,
+    name: 'cinder.components.compare',
+    summary: 'Compare Cinder components',
+    description:
+      'Compare two or more components that could do the same job, by when each fits and when it does not.',
+    inputSchema: compareInput,
+    outputSchema: compareOutput,
+    producibleFaults: ['NotFound', 'Unprocessable'],
+    invoke: async ({ input, host }) => {
+      const unknown = input.ids.filter((requested) => host.knowledge.find(requested) === undefined);
+      if (unknown.length > 0) {
+        throw {
+          code: 'NotFound',
+          message: `Unknown ${unknown.length === 1 ? 'component' : 'components'} ${unknown.map((requested) => `"${requested}"`).join(', ')}.`,
+          data: { resource: 'component', identifier: unknown[0] },
+          remediation: oneLine(
+            unknown
+              .map(
+                (requested) =>
+                  `For "${requested}" try ${host.knowledge.suggest(requested, 3).join(', ')}.`,
+              )
+              .join(' '),
+          ),
+        };
+      }
+      const found = input.ids.flatMap((requested) => host.knowledge.find(requested) ?? []);
+      const components = [...new Map(found.map((component) => [component.id, component])).values()];
+      if (components.length < 2) {
+        throw {
+          code: 'Unprocessable',
+          message: 'Comparing needs two different components.',
+          data: { reason: 'the identifiers name one component' },
+          remediation: 'Give the identifiers of two or more different components.',
+        };
+      }
+      const { sharedOverlapFamilies } = host.knowledge.compare(components);
+      return {
+        components,
+        sharedOverlapFamilies: Object.fromEntries(
+          Object.entries(sharedOverlapFamilies).map(([family, members]) => [family, [...members]]),
         ),
+        guidance: COMPARISON_GUIDANCE,
       };
-    }
-    const found = input.ids.flatMap((requested) => host.knowledge.find(requested) ?? []);
-    const components = [...new Map(found.map((component) => [component.id, component])).values()];
-    if (components.length < 2) {
-      throw {
-        code: 'Unprocessable',
-        message: 'Comparing needs two different components.',
-        data: { reason: 'the identifiers name one component' },
-        remediation: 'Give the identifiers of two or more different components.',
-      };
-    }
-    const { sharedOverlapFamilies } = host.knowledge.compare(components);
-    return {
-      components,
-      sharedOverlapFamilies: Object.fromEntries(
-        Object.entries(sharedOverlapFamilies).map(([family, members]) => [family, [...members]]),
-      ),
-      guidance: COMPARISON_GUIDANCE,
-    };
+    },
   },
-});
+);
 
 /** The operations, in the order the tools list. */
 export const knowledgeOperations = [searchComponents, getComponent, compareComponents] as const;
