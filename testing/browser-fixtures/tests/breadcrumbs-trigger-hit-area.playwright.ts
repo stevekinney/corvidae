@@ -108,13 +108,31 @@ test.describe('Breadcrumbs crumb link', () => {
 });
 
 test.describe('Breadcrumbs popover trigger, coarse pointer', () => {
-  test('paints 30px and answers a press 44px tall', async ({ browser }) => {
-    const { page, close } = await coarsePage(browser);
+  test('paints 32px on a one-line trail and answers a press 44px tall', async ({ browser }) => {
+    // A trail narrower than 30rem lets the title take a second line, so a one-line trigger is
+    // measured where the trail has the room (a tablet), as the fine pointer's is.
+    const { page, close } = await coarsePage(browser, 768);
     try {
       await openTrail(page);
       expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
       const read = await readTrigger(page);
       expect(read.height).toBeCloseTo(PAINTED, 0);
+      expect(read.centre).toBe(true);
+      expect(read.above).toBe(true);
+      expect(read.below).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  test('wraps a long title to a second line on a phone, a box taller than the 44px target', async ({
+    browser,
+  }) => {
+    const { page, close } = await coarsePage(browser);
+    try {
+      await openTrail(page);
+      const read = await readTrigger(page);
+      expect(read.height).toBeGreaterThanOrEqual(44);
       expect(read.centre).toBe(true);
       expect(read.above).toBe(true);
       expect(read.below).toBe(true);
