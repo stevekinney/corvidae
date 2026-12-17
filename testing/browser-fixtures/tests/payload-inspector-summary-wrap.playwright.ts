@@ -116,13 +116,14 @@ test('a line that fits is unchanged in a 600px card, and so is the header row', 
     card: { width: 600, height: 90.5 },
     line: { left: 13, top: 58, width: 574, height: 19.5 },
     pairs: [
-      { left: 13, top: 59, width: 245.421875, height: 17 },
-      { left: 266.21875, top: 59, width: 59.234375, height: 17 },
-      { left: 333.25, top: 59, width: 63.65625, height: 17 },
+      { left: 13, top: 58, width: 249.328125, height: 19.5 },
+      { left: 266.21875, top: 58, width: 63.140625, height: 19.5 },
+      { left: 333.25, top: 58, width: 63.65625, height: 19.5 },
     ],
     count: { left: 57.09375, top: 13.25, width: 42.59375, height: 19.5 },
-    copy: { left: 574, top: 16.5, width: 13, height: 13 },
-    switcher: { left: 457.28125, top: 9, width: 108.71875, height: 28 },
+    // The copy button's box is its 24px floor, and it sits that much further in from the edge.
+    copy: { left: 563, top: 11, width: 24, height: 24 },
+    switcher: { left: 446.28125, top: 9, width: 108.71875, height: 28 },
   };
   const close = (
     actual: Record<string, number> | null,

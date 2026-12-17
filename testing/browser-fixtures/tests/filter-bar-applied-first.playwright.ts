@@ -74,10 +74,20 @@ async function rowDetail(bar: Locator): Promise<string> {
     const row = element.querySelector<HTMLElement>('.cinder-filter-bar__row');
     if (row === null) return 'no row';
     const box = row.getBoundingClientRect();
-    const parts = [...row.children].map((child) => {
+    // A wrapper that is `display: contents` has no box, so the row's laid-out items are found by
+    // walking down through such wrappers.
+    const items: Element[] = [];
+    const collect = (parent: Element) => {
+      for (const child of parent.children) {
+        if (getComputedStyle(child).display === 'contents') collect(child);
+        else items.push(child);
+      }
+    };
+    collect(row);
+    const parts = items.map((child) => {
       const rect = child.getBoundingClientRect();
-      const first = typeof child.className === 'string' ? child.className.split(' ')[0] : '';
-      return `${child.tagName.toLowerCase()}.${first} ${Math.round(rect.left - box.left)}..${Math.round(rect.right - box.left)}`;
+      const first = child.getAttribute('class')?.split(' ')[0] ?? '';
+      return `${child.tagName.toLowerCase()}.${first} ${Math.round(rect.left - box.left)}..${Math.round(rect.right - box.left)} x ${Math.round(rect.top - box.top)}`;
     });
     return `row ${Math.round(box.width)}w, scroll ${row.scrollWidth}: ${parts.join(', ')}`;
   });

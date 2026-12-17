@@ -145,10 +145,16 @@ for (const { width, colorScheme } of [
           TRACK_TOLERANCE,
         );
         expect(focus.anchor.left).toBeLessThan(focusedLabel.x);
+        // On touch the anchor is a 44px hit area around a 24px marker, so it starts above the
+        // marker by half the difference and still holds it.
         expect(
-          Math.abs(focus.anchor.top - focus.marker.top),
+          focus.marker.top - focus.anchor.top,
           `anchor ${JSON.stringify(focus.anchor)}, marker ${JSON.stringify(focus.marker)}`,
-        ).toBeLessThanOrEqual(TRACK_TOLERANCE);
+        ).toBeGreaterThanOrEqual(-TRACK_TOLERANCE);
+        expect(focus.marker.top - focus.anchor.top).toBeLessThanOrEqual(
+          (44 - (focus.marker.bottom - focus.marker.top)) / 2 + TRACK_TOLERANCE,
+        );
+        expect(focus.anchor.bottom).toBeGreaterThanOrEqual(focus.marker.bottom - TRACK_TOLERANCE);
       }
     });
   });
