@@ -102,8 +102,10 @@ async function until(done: () => boolean): Promise<void> {
   await waitUntil(done, { message: 'until' });
 }
 
-async function open(path: string) {
+/** Mount a token's editor; `advanced` opens its Advanced section, closed by default. */
+async function open(path: string, { advanced = false }: { advanced?: boolean } = {}) {
   const workbench = new ThemeWorkbenchState();
+  workbench.advancedOpen = advanced;
   const controller = new ThemeBuilderController({
     workbench,
     evaluator,
@@ -165,7 +167,7 @@ const lightOverride = (controller: ThemeBuilderController, path: string) =>
 
 describe('the color editor', () => {
   test('shows rendered color, authored space, alpha, gamut, background, and both modes', async () => {
-    await open('accent.solid');
+    await open('accent.solid', { advanced: true });
     expect(text('color-space')).toBe('OKLCH');
     expect(text('color-alpha')).toBe('1');
     expect(text('color-gamut')).toBe('Inside sRGB and Display P3');
@@ -280,6 +282,22 @@ describe('the color editor', () => {
     expect(button('Discard draft')).toBeUndefined();
   });
 
+  // UX audit B4, B5: the picker and the value lead; the color space, its channels and what
+  // the color reaches wait under Advanced, closed until asked for.
+  test('the picker and the value lead, and Advanced holds the color space and channels', async () => {
+    await open('accent.solid');
+    const order = [
+      ...target.querySelectorAll(
+        '[data-testid="color-picker-region"], input[id$="-text"], [data-testid="draft-value"]',
+      ),
+    ].map((element) => element.getAttribute('data-testid') ?? 'value field');
+    expect(order).toEqual(['color-picker-region', 'value field', 'draft-value']);
+    expect(target.querySelector('select[id$="-space"]')).toBeNull();
+    expect(target.querySelector('[data-testid="color-advanced"]')).toBeNull();
+    await press('Advanced');
+    expect(target.querySelector('select[id$="-space"]')).not.toBeNull();
+  });
+
   test("a color that is not a family's main color has no palette lead and a primary Apply", async () => {
     await open('accent.text');
     expect(target.querySelector('[data-testid="palette-suggestion"]') === null).toBe(true);
@@ -289,7 +307,7 @@ describe('the color editor', () => {
   });
 
   test('the text field, the channel fields, and Apply edit one authored value', async () => {
-    const { controller } = await open('accent.solid');
+    const { controller } = await open('accent.solid', { advanced: true });
     const id = 'theme-builder-color-accent-solid';
     await choose(`${id}-scope`, 'color-mode');
     await type(`${id}-l-input`, '0.55');
@@ -321,7 +339,7 @@ describe('the color editor', () => {
   });
 
   test('light and dark are edited independently and compared without touching the other mode', async () => {
-    const { controller, workbench } = await open('accent.solid');
+    const { controller, workbench } = await open('accent.solid', { advanced: true });
     await choose(`${ACCENT}-scope`, 'color-mode');
     await type('theme-builder-color-accent-solid-text', 'oklch(0.6 0.1 250)');
     await press('Apply');
@@ -347,7 +365,7 @@ describe('the color editor', () => {
   });
 
   test('a Display P3 source is shown as P3 and left alone by the picker', async () => {
-    const { controller } = await open('accent.solid');
+    const { controller } = await open('accent.solid', { advanced: true });
     const p3 = { colorSpace: 'display-p3', components: [0.2, 0.3, 0.9] };
     await controller.commit({
       kind: 'edit',
@@ -370,7 +388,7 @@ describe('the color editor', () => {
   });
 
   test('an out-of-sRGB source is reported, not clamped', async () => {
-    const { controller } = await open('accent.solid');
+    const { controller } = await open('accent.solid', { advanced: true });
     const wide = { colorSpace: 'oklch', components: [0.6, 0.35, 150] };
     await controller.commit({
       kind: 'edit',

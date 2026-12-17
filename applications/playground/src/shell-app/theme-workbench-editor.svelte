@@ -7,7 +7,7 @@
    * specimen for a type token, and a reset for the whole family. References and the source
    * disclosure come last. When the palette generator is open, it takes the editor's place.
    */
-  import { Button, Collapsible, CopyableValue } from '@lostgradient/cinder';
+  import { Button } from '@lostgradient/cinder';
   import { tick, type Snippet } from 'svelte';
 
   import {
@@ -128,35 +128,18 @@
           <dd><code data-testid="selected-token-path">{row.path}</code></dd>
         </div>
       {/snippet}
-      {#snippet otherFacts()}
-        <div>
-          <dt>CSS property</dt>
-          <dd><CopyableValue value={row.cssProperty} label={`Copy ${row.cssProperty}`} /></dd>
-        </div>
-        <div>
-          <dt>Type</dt>
-          <dd>
-            {row.type}, {row.themeAware ? 'set per color mode' : 'shared by both color modes'}
-          </dd>
-        </div>
-      {/snippet}
       {#if row.path === STARTING_PATH}
         <p class="editor__start" data-testid="start-here">
           Start here: this is your brand color, on primary buttons, checked boxes and selected tabs.
         </p>
       {/if}
       <!-- What the token is for comes first, then its path, which is how the list names it. The
-           CSS property and type are for someone wiring the theme into code, so they fold a click
-           away and the value editor starts higher, at every width. -->
+           CSS property and type are for someone wiring the theme into code: they are in the
+           editor's Advanced section, last, so the value editor starts higher (UX audit B4). -->
       {#if row.description !== ''}
         <p class="muted">{row.description}</p>
       {/if}
       <dl class="editor__facts">{@render pathFact()}</dl>
-      <Collapsible variant="flat" trigger="Details" data-testid="token-details">
-        {#snippet children()}
-          <dl class="editor__facts">{@render otherFacts()}</dl>
-        {/snippet}
-      </Collapsible>
       {#if family?.scale !== undefined && controller !== undefined && editor === undefined}
         <!-- The presets that change the whole scale sit below this token's own editor, where a
              person looking to make every corner rounder did not find them. -->

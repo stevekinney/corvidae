@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { trackConsoleProblems } from './support/theme-builder.ts';
+import { openAdvanced, trackConsoleProblems } from './support/theme-builder.ts';
 
 /**
  * The documentation shell's color-token entry point: a link into the theme builder's catalogue
@@ -88,5 +88,6 @@ test('the documentation shell links its color entry point to the filtered builde
 
   await page.locator('[data-token-path="accent.solid"]').click();
   await expect(page.getByTestId('color-token-editor')).toBeVisible();
+  await openAdvanced(page);
   await expect(page.getByTestId('color-space')).toHaveText('OKLCH');
 });

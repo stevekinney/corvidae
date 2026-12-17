@@ -33,6 +33,9 @@ async function openFailingDraft(page: Page): Promise<void> {
   await page.locator('[data-token-path="text.default"]').click();
   await expect(page.getByTestId('color-token-editor')).toBeVisible();
   // Pale text on the light surfaces: a real contrast failure in the light contexts.
+  // A family's main color repairs contrast across its palette by default (UX audit A5); one
+  // mode alone keeps the pale value, so the failure is real.
+  await page.getByLabel('Apply to').selectOption('color-mode');
   await page.locator('[id="theme-builder-color-text-default-text"]').fill('oklch(0.93 0.01 245)');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   // The checks run for the page whether or not the drawer is open; the report is in the drawer.

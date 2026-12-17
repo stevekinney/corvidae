@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   chooseCategory,
   chooseThemeMenuItem,
+  openAdvanced,
   openBuilder,
   previewFrame,
   selectToken,
@@ -27,6 +28,7 @@ test.afterEach(() => {
 
 async function applyAccent(page: Page, value: string): Promise<void> {
   await selectToken(page, 'Colors', 'accent.solid');
+  await openAdvanced(page);
   // One mode, so the value lands exactly as typed; the whole palette is tested elsewhere.
   await page.getByLabel('Apply to').selectOption('color-mode');
   await page.locator('[id="theme-builder-color-accent-solid-text"]').fill(value);
@@ -195,4 +197,29 @@ test('C3: the token list names what a value reads by its path, never by a CSS na
     const raw = texts.filter((text) => text.includes('var('));
     expect(raw, category).toEqual([]);
   }
+});
+
+test('B4: a color opens on its picker and value; its space and channels wait under Advanced', async ({
+  page,
+}) => {
+  await openBuilder(page, DESKTOP);
+  await selectToken(page, 'Colors', 'accent.solid');
+  const editor = page.getByTestId('color-token-editor');
+  const picker = editor.getByTestId('color-picker-region');
+  const value = page.locator('[id="theme-builder-color-accent-solid-text"]');
+  await expect(picker).toBeVisible();
+  const pickerTop = (await picker.boundingBox())!.y;
+  expect(pickerTop).toBeLessThan((await value.boundingBox())!.y);
+  await expect(page.getByLabel('Color space')).toHaveCount(0);
+  await expect(editor.getByTestId('color-authored-text')).toHaveCount(0);
+  const advanced = page.getByRole('button', { name: 'Advanced', exact: true });
+  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  await advanced.click();
+  await expect(page.getByLabel('Color space')).toBeVisible();
+  // Opened once, it stays open for the next color, so a reader of channels is not asked again.
+  await selectToken(page, 'Colors', 'accent.text');
+  await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
 });

@@ -28,6 +28,7 @@
     type EditScope,
   } from './theme-token-edit.ts';
   import type { TokenEditorProps } from './theme-token-editors.ts';
+  import ThemeEditorAdvanced from './theme-editor-advanced.svelte';
 
   let { controller, workbench, row }: TokenEditorProps = $props();
 
@@ -230,6 +231,7 @@
       />
     {/if}
   </div>
+  <ThemeEditorAdvanced {workbench} {row} />
 </div>
 
 <style>

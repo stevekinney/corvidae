@@ -50,12 +50,14 @@ test.describe('a first visit', () => {
     await expect(page.getByTestId('start-here')).toBeVisible();
     // The editor says where to start on a wide screen, so the list's phone cue stays hidden.
     await expect(page.getByTestId('start-brand-color')).toBeHidden();
-    // The developer facts fold away behind Details until asked for.
-    const details = page.getByTestId('token-details');
-    await expect(details).toBeVisible();
-    await expect(details.getByText('CSS property')).toHaveCount(0);
-    await details.getByRole('button', { name: 'Details' }).click();
-    await expect(details.getByText('CSS property')).toBeVisible();
+    // The developer facts fold away in the editor's one Advanced section, last, until asked for
+    // (UX audit B4): there is no second "Details" disclosure in the header.
+    const advanced = page.getByTestId('token-advanced');
+    await expect(advanced).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Details', exact: true })).toHaveCount(0);
+    await expect(advanced.getByText('CSS property')).toHaveCount(0);
+    await advanced.getByRole('button', { name: 'Advanced' }).click();
+    await expect(advanced.getByText('CSS property')).toBeVisible();
   });
 
   test('opens the preview on Everything, a broad sample of Cinder', async ({ page }) => {

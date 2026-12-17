@@ -48,6 +48,7 @@
   import { PaletteFitCancelled } from './theme-palette-contrast.ts';
   import { fittedPaletteState, paletteDraftState } from './theme-palette-from-color.ts';
   import { anchoredFamily, familyMembers } from './theme-palette-proposal.ts';
+  import ThemeEditorAdvanced from './theme-editor-advanced.svelte';
 
   let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
 
@@ -410,10 +411,6 @@
       </dl>
     {/snippet}
 
-    {#if !compact}
-      {@render valuesList()}
-    {/if}
-
     <Select
       id={`${idBase}-scope`}
       label="Apply to"
@@ -441,11 +438,18 @@
         label={mode === 'alias' ? 'Detach alias' : 'Replace recipe with literal color'}
       />
     {:else}
+      <!-- The picker and the value lead; the color space and its channels are in Advanced
+           (UX audit B4, B5): the picker is not an OKLCH control, so the two never sat together
+           as one. -->
       <div class="editing" onkeydown={keydown} role="presentation">
+        {#if !compact}
+          {@render picker()}
+        {/if}
         <Input
           id={`${idBase}-text`}
           label="Color value"
-          description="A literal color in the space you type it in, for example oklch(0.5 0.22 270) or color(display-p3 1 0 0)."
+          data-editor-field
+          description="Any CSS color, for example #3366ff or oklch(0.5 0.22 270)."
           value={text}
           {...error === undefined ? {} : { error }}
           onValueChange={editText}
@@ -453,32 +457,32 @@
 
         {#if compact}
           <!-- The phone's sheet sits under the preview strip at half height (owner decision,
-               2026-12-15): the value field and Apply fit, and the other ways in fold away. -->
+               2026-12-15): the value field and Apply fit, and the picker folds away. -->
           <Collapsible variant="flat" trigger="More ways to set the color">
             {#snippet children()}
               <div class="editing">
                 {@render valuesList()}
-                {@render otherWays()}
+                {@render picker()}
               </div>
             {/snippet}
           </Collapsible>
-        {:else}
-          {@render otherWays()}
         {/if}
       </div>
     {/if}
 
-    {#snippet otherWays()}
+    {#snippet channels()}
       <Select
         id={`${idBase}-space`}
-        label="Authored color space"
+        label="Color space"
         options={authoredSpaces().map((space) => ({ value: space.space, label: space.label }))}
         value={shown.colorSpace}
         onchange={(event) => changeSpace(event.currentTarget.value)}
       />
 
       <ThemeColorChannels color={shown} {subject} idPrefix={idBase} onChange={setWorking} />
+    {/snippet}
 
+    {#snippet picker()}
       {#if binding !== null}
         <div class="picker" data-testid="color-picker-region">
           <ColorPicker
@@ -540,17 +544,33 @@
       {/if}
     </div>
 
-    <!-- What the color is and what it reaches comes after the controls that change it, so the
-         value field and Apply are in view when the editor opens. -->
-    {#if envelope !== null}
-      <ThemeColorSummary
-        {row}
-        {envelope}
-        {context}
-        color={shown}
-        onFollow={(path) => workbench.followToken(path, row.path)}
-      />
+    {#if !compact}
+      {@render valuesList()}
     {/if}
+
+    <!-- Everything else about the color is one step away, after the controls that change it
+         (UX audit B4): its color space and channels, and what it is and reaches. -->
+    <ThemeEditorAdvanced {workbench} {row}>
+      {#snippet extra()}
+        <div class="editing" data-testid="color-advanced">
+          {#if !linked}
+            <!-- Enter applies and Escape discards from a channel field as from the value. -->
+            <div class="editing" onkeydown={keydown} role="presentation">
+              {@render channels()}
+            </div>
+          {/if}
+          {#if envelope !== null}
+            <ThemeColorSummary
+              {row}
+              {envelope}
+              {context}
+              color={shown}
+              onFollow={(path) => workbench.followToken(path, row.path)}
+            />
+          {/if}
+        </div>
+      {/snippet}
+    </ThemeEditorAdvanced>
   </div>
 {/if}
 

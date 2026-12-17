@@ -69,6 +69,16 @@ export async function selectToken(
   await expect(page.getByTestId('selected-token-path')).toHaveText(path);
 }
 
+/**
+ * Open the selected token's Advanced section: a color's space, channels, authored form and
+ * light and dark comparison. It stays open from token to token until closed.
+ */
+export async function openAdvanced(page: Page): Promise<void> {
+  const trigger = page.getByRole('button', { name: 'Advanced', exact: true });
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** Open the theme menu in the app bar and choose one of its items. */
 export async function chooseThemeMenuItem(page: Page, name: string | RegExp): Promise<void> {
   await page.getByRole('button', { name: /^Theme: / }).click();

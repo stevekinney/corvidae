@@ -6,6 +6,7 @@ import {
   chooseThemeMenuItem,
   closeChecks,
   hasNoHorizontalOverflow,
+  openAdvanced,
   openChecks,
   previewFrame,
   selectContext,
@@ -153,6 +154,7 @@ test('3. rejects invalid input without losing the typed text, then recovers', as
 
 test('4. edits a color, and the checks stay clear', async () => {
   await select('Colors', 'accent.solid');
+  await openAdvanced(page);
   await page.locator('[id="theme-builder-color-accent-solid-text"]').fill('oklch(0.45 0.2 260)');
   await apply().click();
   await expect(page.getByTestId('color-authored-text')).toHaveText('oklch(0.45 0.2 260)');

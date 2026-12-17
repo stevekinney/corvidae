@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   chooseCategory,
+  openAdvanced,
   previewFrame,
   selectContext,
   trackConsoleProblems,
@@ -36,6 +37,8 @@ async function openColors(page: Page, path = 'accent.solid'): Promise<void> {
   await waitForPreviewApplied(page);
   await page.locator(`[data-token-path="${path}"]`).click();
   await expect(page.getByTestId('color-token-editor')).toBeVisible();
+  // These tests read the color space, channels, authored form and comparison under Advanced.
+  await openAdvanced(page);
 }
 
 /**
@@ -189,10 +192,10 @@ test.describe('on a phone', () => {
         return fieldBox.y + fieldBox.height <= applyBox.y;
       })
       .toBe(true);
-    // The half-height sheet folds the other ways in, which once pushed Apply out of view.
-    await expect(field(page, 'l-input')).toHaveCount(0);
+    // The half-height sheet folds the picker away, which once pushed Apply out of view.
+    await expect(page.getByTestId('color-picker-region')).toHaveCount(0);
     await page.getByRole('button', { name: 'More ways to set the color' }).click();
-    await expect(field(page, 'l-input')).toBeVisible();
+    await expect(page.getByTestId('color-picker-region')).toBeVisible();
   });
 
   test('Enter on a button in the editor presses that button instead of applying the color', async ({
@@ -357,6 +360,8 @@ test('a Display P3 source survives edits, a reload and the picker unconverted', 
   await page.reload();
   await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
   await page.locator('[data-token-path="accent.solid"]').click();
+  // Advanced starts closed on a fresh page.
+  await openAdvanced(page);
   await expect(page.getByTestId('color-space')).toHaveText('Display P3');
   await expect(authored(page)).toHaveText('color(display-p3 0.2 0.3 0.9)');
   await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).toContain('display-p3');

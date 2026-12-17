@@ -1,0 +1,79 @@
+<!--
+  @component
+  The one place, last in every token editor, for what most people never need (UX audit B4): an
+  editor's own extra controls first, then the facts someone wiring the theme into code looks
+  for, the CSS property and the type. It stays open or closed from token to token.
+-->
+<script lang="ts">
+  import { Collapsible, CopyableValue } from '@lostgradient/cinder';
+  import type { Snippet } from 'svelte';
+  import type { CatalogueRow } from './theme-builder-catalogue.ts';
+  import type { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
+
+  let {
+    workbench,
+    row,
+    extra,
+  }: {
+    workbench: ThemeWorkbenchState;
+    row: CatalogueRow;
+    /** The editor's own controls that belong here, before the facts. */
+    extra?: Snippet;
+  } = $props();
+</script>
+
+<Collapsible
+  variant="flat"
+  trigger="Advanced"
+  bind:open={workbench.advancedOpen}
+  data-testid="token-advanced"
+>
+  {#snippet children()}
+    <div class="advanced">
+      {@render extra?.()}
+      <dl class="facts">
+        {#if row.cssProperty !== ''}
+          <div>
+            <dt>CSS property</dt>
+            <dd><CopyableValue value={row.cssProperty} label={`Copy ${row.cssProperty}`} /></dd>
+          </div>
+        {/if}
+        <div>
+          <dt>Type</dt>
+          <dd>
+            {row.type}, {row.themeAware ? 'set per color mode' : 'shared by both color modes'}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  {/snippet}
+</Collapsible>
+
+<style>
+  .advanced {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  .facts {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+  }
+  .facts > div {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    /* Start, not baseline: a copyable value wraps beside its button, and a baseline taken from
+       the button lifted the value's first line above its label. */
+    align-items: start;
+    gap: 8px;
+  }
+  dt {
+    color: var(--cinder-text-muted);
+  }
+  dd {
+    margin: 0;
+    min-width: 0;
+  }
+</style>

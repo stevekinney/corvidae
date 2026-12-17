@@ -83,6 +83,8 @@ export class ThemeWorkbenchState {
   previewExpanded = $state(false);
   /** Whether the editor shows the palette generator (COR-263) in place of the selected token. */
   paletteOpen = $state(false);
+  /** Whether an editor's Advanced section is open; it stays as chosen from token to token. */
+  advancedOpen = $state(false);
   /** The family and seed the palette generator starts from when a color editor opens it. */
   paletteStart = $state.raw<{ family: PaletteFamily; seed: string } | null>(null);
 
