@@ -98,6 +98,26 @@ describe('Sparkbar', () => {
     expect(style).toContain('--_cinder-chart-accent: var(--cinder-chart-series-1)');
   });
 
+  // Loupe audit round three, 2026-12-16: the stylesheet reads `--cinder-fill-track` for the track,
+  // but this inline property overrode it with the inset (1.05:1 in dark, 1.1:1 in light), so the
+  // round-two fix never reached the page. With no themed background the track is left to the
+  // stylesheet.
+  test('leaves the track to the stylesheet fill unless a theme background is given', () => {
+    const plain = render(Sparkbar, { value: 0.5, label: 'Usage' });
+    const plainStyle = plain.container.querySelector('[role="meter"]')?.getAttribute('style') ?? '';
+    expect(plainStyle).not.toContain('--_cinder-sparkbar-track-background');
+    expect(plainStyle).not.toContain('--cinder-surface-inset');
+
+    const themed = render(Sparkbar, {
+      value: 0.5,
+      label: 'Usage',
+      theme: { background: 'Canvas' },
+    });
+    const themedStyle =
+      themed.container.querySelector('[role="meter"]')?.getAttribute('style') ?? '';
+    expect(themedStyle).toContain('--_cinder-sparkbar-track-background: Canvas');
+  });
+
   test('uses custom theme colors for foreground, background, and accent', () => {
     const { container } = render(Sparkbar, {
       value: 0.5,
