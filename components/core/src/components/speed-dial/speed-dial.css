@@ -190,7 +190,8 @@
     position: absolute;
     visibility: hidden;
     pointer-events: none;
-    inline-size: var(--cinder-space-3);
+    /* The offset between the trigger and the surface; the surface's own padding adds to it. */
+    inline-size: var(--cinder-space-1);
     block-size: 0;
   }
 }

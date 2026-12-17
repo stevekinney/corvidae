@@ -411,3 +411,14 @@ describe('Button flush', () => {
     expect(css).toContain('border: var(--cinder-border-width) solid var(--cinder-button-border);');
   });
 });
+
+describe('Button loading spinner', () => {
+  test('the spinner is a faint full ring with a bright arc, so a frozen frame is not a letter C', () => {
+    const spinner = declarationsFor(
+      readButtonSource(),
+      '.cinder-button[data-cinder-loading]::after',
+    );
+    expect(spinner.get('border')).toContain('color-mix(in srgb, currentColor 25%, transparent)');
+    expect(spinner.get('border-inline-end-color')).toBe('currentColor');
+  });
+});

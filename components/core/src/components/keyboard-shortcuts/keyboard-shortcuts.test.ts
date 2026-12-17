@@ -251,3 +251,14 @@ describe('KeyboardShortcuts key tokens', () => {
     expect(container.querySelector('kbd')?.textContent?.trim()).toBe('Ctrl');
   });
 });
+
+describe('KeyboardShortcuts row padding', () => {
+  test('a row keeps a clear step of padding inside the list border', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { declarationsFor } = await import('@lostgradient/component-tooling/test/css.ts');
+    const css = readFileSync(new URL('./keyboard-shortcuts.css', import.meta.url), 'utf8');
+    expect(declarationsFor(css, '.cinder-keyboard-shortcuts__row').get('padding')).toBe(
+      'var(--cinder-space-2) var(--cinder-space-3)',
+    );
+  });
+});
