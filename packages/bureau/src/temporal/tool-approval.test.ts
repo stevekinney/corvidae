@@ -341,18 +341,128 @@ it('leaves the call unclaimed when the request authority check fails before the 
         return true;
       },
       scan: async (result) => result,
-      activity: { id: 'settlement-1', attempt },
+      activity: { id: 'settlement-1', attempt, maximumAttempts: 3 },
       signal: new AbortController().signal,
     }).catch((error: unknown) => ({
       failed: (error as { type?: string }).type ?? (error as Error).message,
     }));
-  // The validator fails before the call runs, so the attempt claims nothing.
+  // The validator fails before the call runs, on an attempt Temporal retries, so the attempt
+  // claims nothing.
   expect(await settleWith(1)).toEqual({ failed: 'The authority validator is unavailable.' });
   validatorFails = false;
   // The retry finds no claim, so it reaches the call that never ran, and is not answered as one
   // that may have run.
   expect(await settleWith(2)).toEqual(stopped);
   expect(ran).toBe(1);
+});
+
+it('fences an attempt that stalled before its claim when the last attempt’s authority check throws', async () => {
+  let ran = 0;
+  let bindingReads = 0;
+  const toolbox = {
+    tools: () => [],
+    resumeApproval: async () => {
+      ran += 1;
+      return { callId: 'call-1', toolCallId: 'call-1', toolName: 'transfer', outcome: 'success' };
+    },
+  } as unknown as AnyToolbox;
+  const savedResults = createToolResultCache({ store: memoryStore() });
+  const { gated, reached, release } = stallingFirstClaim(savedResults);
+  const settleWith = (attempt: number, store: ToolResultCache, validatorFails: boolean) =>
+    settleToolApproval(approveRequest, {
+      toolbox,
+      tools: toolbox,
+      approvalStateStore: {
+        state: async () => {
+          bindingReads += 1;
+          return 'issued';
+        },
+      } as unknown as ApprovalStateStore,
+      savedResults: store,
+      tenant: 'tenant',
+      requestContext: {} as never,
+      authorityCurrent: async () => {
+        if (validatorFails) throw new Error('The authority validator is unavailable.');
+        return true;
+      },
+      scan: async (result) => result,
+      activity: { id: 'settlement-1', attempt, maximumAttempts: 3 },
+      signal: new AbortController().signal,
+    }).catch((error: unknown) => ({
+      failed: (error as { type?: string }).type ?? (error as Error).message,
+    }));
+  // The first attempt stalls just before it claims the call, and Temporal starts later ones.
+  const stalledAttempt = settleWith(1, gated, false);
+  await reached;
+  // The last attempt's validator throws a retryable error, which Temporal no longer retries, so
+  // the approver is told the settlement failed.
+  expect(await settleWith(3, savedResults, true)).toEqual({
+    failed: 'The authority validator is unavailable.',
+  });
+  // The stalled attempt goes on: it finds the last attempt's claim, so it never reaches the call.
+  release();
+  expect(await stalledAttempt).toEqual(mayHaveRun);
+  expect(ran).toBe(0);
+  expect(bindingReads).toBe(0);
+});
+
+it('fences an attempt that stalled before its claim when the last attempt cannot settle', async () => {
+  const savedResults = createToolResultCache({ store: memoryStore() });
+  const { gated, reached, release } = stallingFirstClaim(savedResults);
+  let bindingReads = 0;
+  const approvals = {
+    issue: async () => undefined,
+    reserve: async () => undefined,
+    commit: async () => undefined,
+    release: async () => undefined,
+    consume: async () => undefined,
+    revoke: async () => undefined,
+    state: async () => {
+      bindingReads += 1;
+      return 'issued';
+    },
+  } as unknown as ApprovalStateStore;
+  const transfer = () =>
+    createTool({
+      name: 'transfer',
+      description: 'Moves money.',
+      input: z.object({ id: z.string() }),
+      execute: async () => 'moved',
+    });
+  const signed = createToolbox([transfer()], {
+    approvalSecret: 'fixture-secret',
+    approvalStateStore: approvals,
+  });
+  // A rolling deploy: the Worker that takes the last attempt resolves a toolbox it cannot sign
+  // with, a failure Temporal retries, but not after the last attempt.
+  const unsigned = createToolbox([transfer()]);
+  let signs = true;
+  const activities = createTemporalSessionActivities({
+    savedResults: gated,
+    approvalStateStore: approvals,
+    resolveAgent: () => ({
+      generate: async () => ({ content: '', toolCalls: [] }),
+      toolbox: signs ? signed : unsigned,
+    }),
+  });
+  const quiet = () => undefined;
+  const logger = { log: quiet, trace: quiet, debug: quiet, info: quiet, warn: quiet, error: quiet };
+  const attempt = (number: number) =>
+    new MockActivityEnvironment(
+      { attempt: number, activityId: 'settlement-1', retryPolicy: { maximumAttempts: 3 } },
+      { logger },
+    )
+      .run(activities.bureauSettleToolApproval, approveRequest)
+      .catch((error: unknown) => ({
+        failed: (error as { type?: string }).type ?? (error as Error).message,
+      }));
+  const stalledAttempt = attempt(1);
+  await reached;
+  signs = false;
+  expect(await attempt(3)).toEqual({ failed: 'BUREAU_TOOL_APPROVAL_UNSIGNED' });
+  release();
+  expect(await stalledAttempt).toEqual(mayHaveRun);
+  expect(bindingReads).toBe(0);
 });
 
 it('reads every attempt after the first as one that may have run without a saved-result store', async () => {

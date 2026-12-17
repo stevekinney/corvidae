@@ -294,10 +294,14 @@ export interface SettlementDependencies {
   /** Scans an approved call's result with the agent's guardrails, as Weft does (COR-2299). */
   readonly scan: (result: ToolExecutionResult) => Promise<ToolExecutionResult>;
   /**
-   * The settling Activity: its ID, the same in each of its attempts and unique in the Run, and
-   * this attempt's number, from 1.
+   * The settling Activity: its ID, the same in each of its attempts and unique in the Run, this
+   * attempt's number, from 1, and the most attempts its retry policy allows, when the server said.
    */
-  readonly activity: { readonly id: string; readonly attempt: number };
+  readonly activity: {
+    readonly id: string;
+    readonly attempt: number;
+    readonly maximumAttempts?: number | undefined;
+  };
   readonly now?: () => number;
   /** The attempt's abort signal, read only before the attempt claims the call. */
   readonly signal: AbortSignal;
@@ -343,6 +347,17 @@ function settlementRecord(
       return claim.outcome === 'claimed';
     },
   };
+}
+
+/**
+ * Whether Temporal makes no further attempt of the settlement once this one fails with `error`: the
+ * failure is non-retryable, or this is the last attempt its retry policy allows. Such a failure
+ * answers the approver, so the attempt claims the call before it throws.
+ */
+export function settlementEnds(error: unknown, activity: SettlementDependencies['activity']) {
+  if (error instanceof ApplicationFailure && error.nonRetryable) return true;
+  const { attempt, maximumAttempts } = activity;
+  return maximumAttempts !== undefined && maximumAttempts > 0 && attempt >= maximumAttempts;
 }
 
 function refused(message: string): ApprovalSettlement {
@@ -421,8 +436,10 @@ async function savedApprovedResult(
  * refusal, the request authority's included, so an earlier attempt that stalled before its own
  * claim loses it to the attempt that answered `Cannot approve`, and never runs the call that answer
  * left held. It asks whether the request authority is current before it claims, so a check that
- * throws leaves no claim and the retry can still run the call that never ran, and answers the
- * refusal only once it holds the claim. Once this attempt holds the claim it reads no abort signal, as Weft's resolve passes
+ * throws on an attempt Temporal retries leaves no claim and the retry can still run the call that
+ * never ran, and answers the refusal only once it holds the claim. A check that throws on the last
+ * attempt, or throws a non-retryable failure, claims the call before it throws, since that failure
+ * answers the approver. Once this attempt holds the claim it reads no abort signal, as Weft's resolve passes
  * `resumeApproval` none: a Run's cancel never reaches it, and a timeout reaches it only through a
  * later heartbeat's answer, so the signal is checked only before the claim, where it ends an
  * attempt that has run nothing.
@@ -441,8 +458,15 @@ async function runApproved(
   // An earlier attempt claimed the call, and may have run it.
   if (await record.begun()) return mayHaveRun();
   // Asked before the claim, so a validator that throws leaves the call unclaimed for the retry,
-  // and answered after it, so the attempt that refuses still fences one that stalled.
-  const authorized = await dependencies.authorityCurrent();
+  // and answered after it, so the attempt that refuses still fences one that stalled. A throw no
+  // later attempt retries answers the approver, so it claims the call first, as a refusal does.
+  let authorized: boolean;
+  try {
+    authorized = await dependencies.authorityCurrent();
+  } catch (error) {
+    if (settlementEnds(error, dependencies.activity)) await record.claim();
+    throw error;
+  }
   signal.throwIfAborted();
   // Another attempt claimed the call first, and may have run it.
   if (!(await record.claim())) return mayHaveRun();

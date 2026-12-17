@@ -64,6 +64,7 @@ import {
   fenceApprovedCall,
   isAsk,
   isHeldApproval,
+  settlementEnds,
   settleToolApproval,
   unsettleableApproval,
   unsignedApproval,
@@ -704,32 +705,35 @@ export function createTemporalSessionActivities({
     request: ApprovalSettlementRequest,
     signal: AbortSignal,
   ): Promise<ApprovalSettlement> {
-    const { activityId, attempt } = Context.current().info;
+    const { activityId, attempt, retryPolicy } = Context.current().info;
+    const activity = { id: activityId, attempt, maximumAttempts: retryPolicy?.maximumAttempts };
     const tenant = savedResultTenant(request.scope, request.principal);
-    let definition: Awaited<ReturnType<typeof pinnedDefinition>>;
+    const settleable = async () => {
+      const pinned = await pinnedDefinition(request, signal);
+      const pinnedTools = pinned.toolbox;
+      if (
+        approvalStateStore === undefined ||
+        pinnedTools === undefined ||
+        !hasSignedApprovalState(pinnedTools, approvalStateStore)
+      ) {
+        throw unsettleableApproval(request.approval.toolName);
+      }
+      return { definition: pinned, tools: pinnedTools, approvalStateStore };
+    };
+    let prepared: Awaited<ReturnType<typeof settleable>>;
     try {
-      definition = await pinnedDefinition(request, signal);
+      prepared = await settleable();
     } catch (error) {
-      // A failure no later attempt retries answers the approver, so this attempt claims the call
-      // first: an earlier attempt that stalled before its own claim then never runs it. A failure
-      // Temporal retries leaves the claim to the attempt that settles.
-      if (error instanceof ApplicationFailure && error.nonRetryable) {
-        await fenceApprovedCall(request, {
-          savedResults,
-          tenant,
-          activity: { id: activityId, attempt },
-        });
+      // A failure no later attempt retries, non-retryable or on the last attempt, answers the
+      // approver, so this attempt claims the call first: an earlier attempt that stalled before
+      // its own claim then never runs it. A failure Temporal retries leaves the claim to the
+      // attempt that settles.
+      if (settlementEnds(error, activity)) {
+        await fenceApprovedCall(request, { savedResults, tenant, activity });
       }
       throw error;
     }
-    const tools = definition.toolbox;
-    if (
-      approvalStateStore === undefined ||
-      tools === undefined ||
-      !hasSignedApprovalState(tools, approvalStateStore)
-    ) {
-      throw unsettleableApproval(request.approval.toolName);
-    }
+    const { definition, tools } = prepared;
     const toolbox = wrappedTools(request, tools, savedResults, requestAuthorityValidator, true);
     const requestContext = stepRequestContext(request, true);
     let raised: PersistedSessionTaint | undefined;
@@ -738,10 +742,10 @@ export function createTemporalSessionActivities({
     };
     const agent = createAgent({ ...definition, maximumSteps: 1 });
     const settled = await settleToolApproval(request, {
-      activity: { id: activityId, attempt },
+      activity,
       toolbox: toolbox ?? tools,
       tools,
-      approvalStateStore,
+      approvalStateStore: prepared.approvalStateStore,
       savedResults,
       tenant,
       requestContext,
