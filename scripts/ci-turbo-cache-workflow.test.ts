@@ -110,15 +110,17 @@ describe('Turborepo cache in the workflows', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  test('the isolated candidate preflight has no cache or persisted checkout credential', () => {
+  test('the isolated candidate preflight only restores the cache and persists no credential', () => {
     const job = jobs().find(
       (item) => item.workflow === 'chef-candidate-preflight.yml' && item.id === 'checks',
     );
     expect(job).toBeDefined();
     if (job === undefined) throw new Error('candidate preflight job is missing');
     const text = job.lines.join('\n');
-    expect(text).not.toContain('actions/cache');
-    expect(text).not.toContain('turbo-cache');
+    expect(text).toContain('uses: actions/cache/restore@');
+    expect(text).not.toContain('actions/cache/save');
+    expect(text).not.toContain('actions/cache@');
+    expect(text).not.toContain('./.github/actions/turbo-cache');
     expect(text).not.toContain('secrets.');
     expect(text).not.toContain('github.token');
     expect(text).toContain('persist-credentials: false');
@@ -168,7 +170,9 @@ describe('Turborepo cache in the workflows', () => {
 
   test('no job deletes the cache directory', () => {
     for (const job of jobs()) {
-      expect(job.lines.filter((line) => /\.turbo\b|turbo prune/u.test(line))).toEqual([]);
+      // The preflight's read-only restore names the cache path; nothing may delete it.
+      const lines = job.lines.filter((line) => line.trim() !== 'path: .turbo/cache');
+      expect(lines.filter((line) => /\.turbo\b|turbo prune/u.test(line))).toEqual([]);
     }
   });
 
