@@ -99,7 +99,7 @@
     {#snippet menuToggle(attrs)}
       <Button
         {...attrs}
-        variant="secondary"
+        variant="ghost"
         iconOnly
         label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
       >

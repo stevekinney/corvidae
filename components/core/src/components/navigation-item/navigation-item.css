@@ -38,13 +38,11 @@
       background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
-  /* A row divider separates stacked rows, so only the vertical variant (the side navigation's rows)
-   * draws one. Items set side by side draw none, in a NavigationBar or on their own: there it read
-   * as a short underline beneath every tab but the last. This used to be switched off only inside a
-   * NavigationBar, so the same row of items outside one was still broken. */
-  .cinder-navigation-item[data-variant='horizontal'][data-cinder-row-divider]::after,
-  .cinder-navigation-bar[data-cinder-placement='bottom']
-    .cinder-navigation-item[data-cinder-row-divider]::after {
+  /* A navigation item draws no row divider in any variant. Side by side it read as a short
+   * underline beneath every tab but the last. Stacked in a sidebar the rows are already set apart by
+   * their gap, and a hairline under only the rows that have a later sibling sat under the selected
+   * fill and above a disabled row, so it looked accidental (Loupe audit round four, 2026-12-17). */
+  .cinder-navigation-item[data-cinder-row-divider]::after {
     content: none;
   }
 

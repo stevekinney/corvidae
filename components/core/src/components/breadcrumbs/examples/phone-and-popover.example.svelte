@@ -18,7 +18,7 @@
       { label: 'Chat', href: '/chat' },
       { label: title, popover: true },
     ]}
-    collapseBelow={false}
+    collapseBelow="9999px"
   />
   <Breadcrumbs
     collapseBelow="9999px"

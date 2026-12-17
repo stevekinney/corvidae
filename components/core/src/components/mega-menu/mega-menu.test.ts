@@ -321,6 +321,14 @@ describe('MegaMenu', () => {
     );
   });
 
+  test('the submenu rows are not capped, so they fill the panel when the flyout wraps beneath', () => {
+    const rule = megaMenuCss.match(
+      /\.cinder-mega-menu__sub\s*>\s*\.cinder-mega-menu__submenu-list\s*\{[^}]*\}/,
+    )?.[0];
+    expect(rule).toContain('flex: 1 1 10rem;');
+    expect(rule).not.toContain('max-inline-size');
+  });
+
   test('the submenu flyout wraps beneath its list instead of squeezing beside it', () => {
     expect(megaMenuCss).toMatch(
       /\.cinder-mega-menu__sub\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/s,

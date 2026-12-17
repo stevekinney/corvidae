@@ -13,7 +13,9 @@
 {#snippet shareIcon()}<Share class="cinder-icon-md" aria-hidden="true" />{/snippet}
 {#snippet saveIcon()}<Star class="cinder-icon-md" aria-hidden="true" />{/snippet}
 
-<div style="max-inline-size: 375px; block-size: 20rem; overflow: auto;">
+<div
+  style="max-inline-size: 375px; block-size: 20rem; overflow: auto; margin-inline: auto; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-lg);"
+>
   <AppBar
     title="Death & Co"
     headingLevel={2}

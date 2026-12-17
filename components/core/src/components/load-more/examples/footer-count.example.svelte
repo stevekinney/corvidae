@@ -27,36 +27,43 @@
   }
 </script>
 
-<div data-example="rest">
-  <ul style="margin: 0; padding-inline-start: 1.25rem;">
-    {#each Array.from({ length: restLoaded }, (_, index) => index + 1) as run (run)}
-      <li>Run {run}</li>
-    {/each}
-  </ul>
+<!-- Two lists stacked: a large gap between them, so each footer reads as the foot of its own list. -->
+<div style="display: grid; gap: var(--cinder-space-12);">
+  <div data-example="rest">
+    <ul style="margin: 0; padding-inline-start: 1.25rem;">
+      {#each Array.from({ length: restLoaded }, (_, index) => index + 1) as run (run)}
+        <li>Run {run}</li>
+      {/each}
+    </ul>
 
-  <LoadMore
-    onLoadMore={() => {
-      restLoaded = Math.min(total, restLoaded + 10);
-    }}
-    hasMore={restHasMore}
-    maxRetries={0}
-    loadedCount={restLoaded}
-    totalCount={total}
-    itemLabel="runs"
-  />
+    <LoadMore
+      onLoadMore={() => {
+        restLoaded = Math.min(total, restLoaded + 10);
+      }}
+      hasMore={restHasMore}
+      maxRetries={0}
+      loadedCount={restLoaded}
+      totalCount={total}
+      itemLabel="runs"
+      variant="footer"
+    />
+  </div>
+
+  <div>
+    <ul aria-busy={loading} style="margin: 0; padding-inline-start: 1.25rem;">
+      {#each Array.from({ length: loaded }, (_, index) => index + 1) as run (run)}
+        <li>Run {run}</li>
+      {/each}
+    </ul>
+
+    <LoadMore
+      onLoadMore={fetchNext}
+      {hasMore}
+      bind:loading
+      loadedCount={loaded}
+      totalCount={total}
+      itemLabel="runs"
+      variant="footer"
+    />
+  </div>
 </div>
-
-<ul aria-busy={loading} style="margin: 0; padding-inline-start: 1.25rem;">
-  {#each Array.from({ length: loaded }, (_, index) => index + 1) as run (run)}
-    <li>Run {run}</li>
-  {/each}
-</ul>
-
-<LoadMore
-  onLoadMore={fetchNext}
-  {hasMore}
-  bind:loading
-  loadedCount={loaded}
-  totalCount={total}
-  itemLabel="runs"
-/>

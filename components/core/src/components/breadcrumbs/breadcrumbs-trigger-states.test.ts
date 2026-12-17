@@ -48,6 +48,19 @@ describe('docked sheet and focus air', () => {
     );
   });
 
+  test('the list leaves room for the first crumb link padding as well as its ring, so the ring is not cut flat', () => {
+    const list = declarations('.cinder-breadcrumbs__list');
+    expect(list.get('--_cinder-breadcrumbs-list-inline')).toContain(
+      'var(--_cinder-breadcrumbs-focus-reach) + var(--cinder-space-1)',
+    );
+    expect(list.get('padding')).toContain('var(--_cinder-breadcrumbs-list-inline)');
+    expect(list.get('margin')).toContain('calc(var(--_cinder-breadcrumbs-list-inline) * -1)');
+  });
+
+  test('the trail line grows with the text, so a crumb is never clipped at a large text size', () => {
+    expect(declarations('.cinder-breadcrumbs__list').get('line-height')).toBe('1.5385');
+  });
+
   test('a crumb link has inline padding, given back by a negative margin, so its ring does not hug the text', async () => {
     const css = await Bun.file(new URL('./breadcrumbs.css', import.meta.url)).text();
     expect(css).toMatch(

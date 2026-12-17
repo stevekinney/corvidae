@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Fill pane tabs';
   export const description =
-    'Tabs can fill a bounded flex pane so the active panel takes the remaining height.';
+    "Tabs can fill a bounded flex pane so the active panel takes the remaining height. The 15rem pane is this demonstration's own bound; the panel sizes to its pane, not to a minimum of its own.";
 </script>
 
 <script lang="ts">
@@ -11,7 +11,7 @@
 </script>
 
 <div
-  style="display: flex; flex-direction: column; block-size: 20rem; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md); padding: var(--cinder-space-3);"
+  style="display: flex; flex-direction: column; block-size: 15rem; border: 1px solid var(--cinder-border); border-radius: var(--cinder-radius-md); padding: var(--cinder-space-3);"
 >
   <Tabs bind:value={active} fill>
     <Tabs.List label="Run inspector">
