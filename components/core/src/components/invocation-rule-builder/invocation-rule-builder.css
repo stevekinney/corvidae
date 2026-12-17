@@ -67,9 +67,15 @@
   }
 
   .cinder-invocation-rule-builder__rule-label-input {
+    display: block;
+    box-sizing: border-box;
     inline-size: 100%;
-    text-overflow: ellipsis;
+    /* Grows with the name: a long name wraps onto more lines and is read whole. */
+    field-sizing: content;
+    resize: none;
+    overflow-wrap: anywhere;
     min-block-size: var(--cinder-control-height-sm, 1.75rem);
+    padding-block: var(--cinder-space-1);
     padding-inline: var(--cinder-space-2);
     border: var(--cinder-border-width) solid var(--cinder-control-border);
     border-radius: var(--cinder-control-radius);
@@ -358,6 +364,8 @@
     color: var(--cinder-text-disabled);
     background: var(--cinder-control-background-disabled);
     border-color: var(--cinder-control-border-disabled);
+    /* The dashed edge every disabled field draws, so a spent arrow never reads as an enabled one. */
+    border-style: dashed;
     cursor: not-allowed;
   }
 
@@ -383,6 +391,14 @@
     padding-inline: var(--cinder-space-2);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
+  }
+
+  /* Armed (pressed once, awaiting the confirming press): solid danger, so the second press is a
+     deliberate one. */
+  .cinder-invocation-rule-builder__icon-btn[data-irb-rule-remove][data-irb-armed] {
+    background: var(--cinder-status-danger-background);
+    border-color: var(--cinder-status-danger-border);
+    color: var(--cinder-status-danger-text);
   }
 
   /* The destructive button sits apart from the reorder pair. */
