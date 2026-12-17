@@ -1,64 +1,64 @@
 {
   "issue": "COR-2087",
   "branch": "cor-2087",
-  "checkedAt": "fcbaf0c117ec240af9ca30b9f7602f99295c7e7e",
-  "briefVersion": "c99c751456e0",
+  "checkedAt": "a31cd3a2d7a1147fc695cf34cf9da20abc778317",
+  "briefVersion": "fe7c211faf71",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "COR-2087 AC1",
       "status": "met-on-branch",
-      "evidence": "No component directory of the 79 layer-1 families is in git ls-files under components/core/src/components (82 directories checked)."
+      "evidence": "families.json layer 1: 79 families, 84 components, none tracked under components/core/src/components, every family directory present, and no examples directory tracked under core (scratch final/ac1-check.txt). _internal and icons exist in core and foundation as before the merge."
     },
     {
       "id": "COR-2087 AC2",
       "status": "met-on-branch",
-      "evidence": "CI=true bunx turbo run lint typecheck test --filter='./components/*' exits 0 at 7bfa21f9, 434/434 tasks (tmp/chef/scratch/COR-2087-c9e3fd33/final/ac2.log)."
+      "evidence": "bunx turbo run lint typecheck test --filter='./components/*' exits 0 at d6c28be3e7, 434 of 434 tasks (scratch final/ac2.log). A first run failed on a race in components/core/scripts/ensure-cinder-generated.ts (stat after existsSync while a family's metadata task rewrote its .metadata); fixed in d6c28be3e7, first run kept as final/ac2-run1-race.log."
     },
     {
       "id": "COR-2087 AC3",
       "status": "met-on-branch",
-      "evidence": "export-names.ts on core's barrel identical to merged main cfb36853 (tmp/chef/scratch/COR-2087-c9e3fd33/base2 vs final/export-names-head.txt)."
+      "evidence": "export-names.ts src/index.ts on core: 1259 lines, identical to merged main 6f50af8696 (scratch final/export-names-base.txt and export-names-head.txt)."
     },
     {
       "id": "COR-2087 AC4",
       "status": "met-on-branch",
-      "evidence": "css-fingerprint identical to cfb36853; export names identical; resolved theme is part of the fingerprint."
+      "evidence": "css-fingerprint.ts all.css 62021d0e... and index.css afcb539f... identical to main 6f50af8696; --rules is 18214 lines, identical; resolved theme JSON in components/tokens identical (tokens untouched apart from two test files). Packed tarballs: every CSS file identical except lib/ and src/styles/components.css (generated header comment only). Scratch final/css-fingerprint-*.txt, css-rules-*.txt, tarball-diff.txt."
     },
     {
       "id": "COR-2087 AC5",
-      "status": "met-on-branch",
-      "evidence": "Accepted under coordinator decision D4: 250 dev URLs identical, 31 stylesheets differ only in @import URLs, /styles/components.css changes its generated header. Static export runs in CI."
+      "status": "not-met",
+      "evidence": "Not re-run after the merge of main. Last served-URL comparison was at 7bfa21f9 (250 dev URLs identical, 31 stylesheets differ only in @import URLs, /styles/components.css header, decision D4). Post-merge proxy: flattened cascade fingerprint and tarball CSS parity above. The static export is the CI run."
     },
     {
       "id": "COR-2087 AC6",
       "status": "met-on-branch",
-      "evidence": "cinder exports-surface test passes in the AC2 run."
+      "evidence": "components/core/src/exports-surface.test.ts passes in the AC2 run (final/ac2.log line 23618)."
     },
     {
       "id": "COR-2087 AC7",
       "status": "met-on-branch",
-      "evidence": "Sharded inherited-key-reads allowlist entries 74, against 74 at cfb36853."
+      "evidence": "Sharded inherited-key-reads allowlists: 74 entries (103 sites) in 15 files at d6c28be3e7, and 74 entries (103 sites) at main 6f50af8696."
     },
     {
       "id": "COR-2087 AC8",
       "status": "not-met",
-      "evidence": "CI not run; dispatch: gh workflow run main.yml --ref cor-2087 -f chef_candidate=fcbaf0c117ec240af9ca30b9f7602f99295c7e7e"
+      "evidence": "CI not run; coordinator dispatches gh workflow run main.yml --ref cor-2087 -f chef_candidate=<pushed head>."
     },
     {
       "id": "COR-2087 AC9",
       "status": "met-on-branch",
-      "evidence": "derive-families.ts --check exits 0 at 7bfa21f9; 198 packages in 10 layers, family workspaces counted."
+      "evidence": "derive-families.ts --check exits 0 at d6c28be3e7; 198 packages in 10 layers, layer sizes [2,79,24,14,37,20,10,7,4,1]. Family inventory (195 families, components and layers) identical to main; main has one more package, tooling, a single test-support module that this branch folded away earlier (final/derive-families-check.txt)."
     },
     {
       "id": "COR-2087 AC10",
       "status": "not-met",
-      "evidence": "Needs a publish=false Cinder release dispatch in CI; pack-cinder-release vendors family sources and their dependencies (qrcode from qr-code)."
+      "evidence": "Local reproduction of the dispatch passes after the fix in e8e71a3d05. Pack and lint: pack-cinder-release.ts, publint --strict and attw all exit 0 (scratch publint-head.log, attw-workflow-lines.log). The failure was the attw NoResolution on ./markup-reference (a .md export), identical on main 6f50af8696 and main's own dispatch 49960506528. Installed-tarball verification: verify-cinder-release.ts cinder exits 0 (imports or resolves every one of 1172 exports; SSR renders Button and, new in this change, the moved Divider family with its schema, examples and styles subpaths; browser build with browser and svelte conditions, now importing divider/styles, resolving only from lib; one base stylesheet; npm audit high). Tarball dependencies name no private family workspace (tarball-deps.txt). Dispatch itself not run."
     },
     {
       "id": "COR-2087 AC11",
       "status": "met-on-branch",
-      "evidence": "Dry run after editing divider.css: 34 of 584 task hashes change, in divider and its dependents chat, cinder, editor, examples, terminal, plus foundation#test and tokens#test, whose inputs read every component stylesheet (components/*/src/**) as they read core's before (tmp/chef/scratch/COR-2087-c9e3fd33/final/dry-diff.txt)."
+      "evidence": "Dry run after editing divider.css: 88 of 924 task hashes change, in divider and its dependents (chat, cinder, editor, examples, terminal and their downstream), plus foundation#test, tokens#test and component-tooling#test, whose turbo.json inputs read every components/*/src/** as they read core's before (scratch final/dry-diff.txt)."
     },
     {
       "id": "COR-2088 AC1",
@@ -82,8 +82,8 @@
     },
     {
       "id": "COR-2088 AC5",
-      "status": "met-on-branch",
-      "evidence": "Accepted under coordinator decision D4: 250 dev URLs identical, 31 stylesheets differ only in @import URLs, /styles/components.css changes its generated header. Static export runs in CI."
+      "status": "not-met",
+      "evidence": "As COR-2087 AC5: not re-run after the merge of main."
     },
     {
       "id": "COR-2088 AC6",
