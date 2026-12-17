@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import ts from 'typescript';
+import { sweepRendersComponent } from '../../testing/browser-fixtures/src/screenshot-sweep-scope.ts';
 import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 import { captureProducer, registeredCaptures, type CaptureData } from './capture-inventory.ts';
 import {
@@ -392,6 +393,8 @@ const COMPONENT_DIRECTORIES = [
   /^components\/core\/src\/components\/([\w-]+)\//,
   /^components\/chat\/src\/lib\/components\/([\w-]+)\//,
   /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
+  // The application fixtures the chat, editor and terminal packages own (COR-2080).
+  /^components\/(?:chat|editor|terminal)\/browser\/fixtures\/([\w-]+)\.svelte$/,
 ];
 
 const CINDER_SOURCE = 'components/core/src/';
@@ -1482,6 +1485,23 @@ export function plannedFixtureSlugs(
   return changed.some((path) => TOKEN_PATH.test(path))
     ? [...knownSlugs].toSorted()
     : concreteFixtureSlugs(changed, knownSlugs);
+}
+
+/**
+ * The fixture slugs a fixture comparison of a diff must select: those it plans (only those its
+ * paths name, under a wildcard plan) that the component screenshot sweep renders. Terminal and Chat
+ * stress capture their own cases outside the sweep, so a comparison renders no image for either;
+ * the fixture suite still runs them from the plan.
+ */
+export function comparedFixtureSlugs(
+  changed: readonly string[],
+  knownSlugs: ReadonlySet<string>,
+  wildcard: boolean,
+): string[] {
+  const planned = wildcard
+    ? concreteFixtureSlugs(changed, knownSlugs)
+    : plannedFixtureSlugs(changed, knownSlugs);
+  return planned.filter(sweepRendersComponent);
 }
 
 /** The evidence a diff requires, computed from its changed files. Pure. */
