@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CINDER_BASE, evaluateThemeProperties } from '@lostgradient/cinder/tokens/runtime';
+import tokenRegistry from '@lostgradient/tokens/registry.json' with { type: 'json' };
 
 import {
   ComponentKnowledge,
@@ -107,15 +108,12 @@ async function readThemeValues(): Promise<{ light: ThemeValues; dark: ThemeValue
   return { light: valuesOf('light'), dark: valuesOf('dark') };
 }
 
-async function readRegistry(): Promise<ReturnType<typeof registrySchema.parse>> {
+function readRegistry(): ReturnType<typeof registrySchema.parse> {
   try {
-    const { default: registry } = await import('@lostgradient/tokens/registry.json', {
-      with: { type: 'json' },
-    });
-    return registrySchema.parse(registry);
+    return registrySchema.parse(tokenRegistry);
   } catch (error) {
     throw new Error(
-      `Cannot read @lostgradient/tokens/registry.json, which find_tokens is projected from: ${
+      `@lostgradient/tokens/registry.json is not the registry find_tokens is projected from: ${
         error instanceof Error ? error.message : String(error)
       }`,
       { cause: error },
@@ -247,8 +245,7 @@ export async function writeKnowledgeAssets(
     written.push(urlPath);
   }
   const { light, dark } = await readThemeValues();
-  const registry = await readRegistry();
-  await writeJson(outputDirectory, TOKENS_PATH, projectTokens(registry.entries, light, dark));
+  await writeJson(outputDirectory, TOKENS_PATH, projectTokens(readRegistry().entries, light, dark));
   written.push(TOKENS_PATH);
   return written;
 }
