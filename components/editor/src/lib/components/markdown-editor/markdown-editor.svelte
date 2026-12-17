@@ -1127,7 +1127,8 @@
     z-index: 0;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-sm);
+    /* A phone's field floor keeps the raw editor at 16px, so focusing it never zooms the page. */
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor, 0px));
     line-height: var(--cinder-leading-normal);
     tab-size: var(--cinder-type-tab-size);
     white-space: pre-wrap;
