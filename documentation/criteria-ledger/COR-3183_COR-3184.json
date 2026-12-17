@@ -1,7 +1,7 @@
 {
   "issue": "COR-3183_COR-3184",
-  "branch": "bureau-temporal/b5-expiry-reviews",
-  "checkedAt": "283976386306043deb84f74b4f35f473a932ddae",
+  "branch": "bureau-temporal/b5-correction-2",
+  "checkedAt": "37e68ba9799dce0dc537634659e5509be57e22e4",
   "briefVersion": "32a5887d2a22",
   "status": "READY",
   "criteria": [
@@ -18,12 +18,12 @@
     {
       "id": "COR-3183 AC3",
       "status": "met-on-branch",
-      "evidence": "same test, decided-before-lapse and resend cases: call runs once"
+      "evidence": "same test, decided-before-lapse and resend cases: call runs once Correction 2: tool-approval.test \"fences an attempt that stalled before its claim when the last attempt’s authority check throws\" and \"... when the last attempt cannot settle\" (red: stalled attempt ran the call)."
     },
     {
       "id": "COR-3183 AC4",
       "status": "met-on-branch",
-      "evidence": "session.integration 'ends a Temporal Run whose approvals all expired': new cases 'input admitted while a call was held, then the call lapsed' (red: receipt rejected) and 'one call settled, then the other lapsed' (red: generate:settled-first:1 was 1); existing mixed case still continues"
+      "evidence": "session.integration 'ends a Temporal Run whose approvals all expired': new cases 'input admitted while a call was held, then the call lapsed' (red: receipt rejected) and 'one call settled, then the other lapsed' (red: generate:settled-first:1 was 1); existing mixed case still continues Correction 2: case \"input that expired while a call was held, then the call lapsed\" (red: generate:stale-input:1 was 1, now 0, receipt expired); \"input admitted ... then the call lapsed\" now asserts rows (lapsed row action_required, input after it); \"a settlement and a lapse in one Workflow Task\" pins the tie rule (settlement counts last; no red, documents existing behaviour)."
     },
     {
       "id": "COR-3183 AC5",
