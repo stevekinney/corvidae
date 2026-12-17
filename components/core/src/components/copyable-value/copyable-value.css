@@ -59,6 +59,7 @@
     min-inline-size: 1.5rem;
     min-block-size: 1.5rem;
     vertical-align: middle;
+    line-height: 1;
     /* The standard gap between a value and the control that copies it. */
     margin-inline-start: var(--cinder-space-1-5);
   }
@@ -72,6 +73,12 @@
    * One step more specific than CopyButton's inline face, which loads later and would otherwise
    * hold the icon at its own one-em box against the start of this target. */
   .cinder-copyable-value__control > .cinder-tooltip-wrapper {
+    /* A flex box centres the button on the target on both axes. As an inline box the wrapper left
+     * a line-height strut under the button, which lifted the icon about 3px above the text's
+     * centre line (round four). */
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex: 1 1 auto;
     align-self: stretch;
   }
