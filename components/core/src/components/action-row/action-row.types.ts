@@ -39,6 +39,12 @@ export type ActionRowProps = Omit<
   meta?: Snippet;
   /** Trailing region such as a timestamp, count, badge, chevron, or shortcut hint. */
   trailing?: Snippet;
+  /**
+   * Whether the row ends in a chevron, the rest-state cue that pressing it opens something.
+   * Set `false` only when the trailing region already carries its own cue.
+   * @default true
+   */
+  chevron?: boolean;
   /** Additional classes merged with `.cinder-action-row`. */
   class?: string;
 };
@@ -76,6 +82,12 @@ export interface ActionRowSchemaProps {
   meta?: Snippet;
   /** Trailing region such as a timestamp, count, badge, chevron, or shortcut hint. */
   trailing?: Snippet;
+  /**
+   * Whether the row ends in a chevron, the rest-state cue that pressing it opens something.
+   * Set `false` only when the trailing region already carries its own cue.
+   * @default true
+   */
+  chevron?: boolean;
   /** Additional classes merged with `.cinder-action-row`. */
   class?: string;
   /** Inline style string applied to the `.cinder-action-row` root. */
