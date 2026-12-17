@@ -2658,6 +2658,13 @@
     padding-block-start: var(--cinder-space-3);
   }
 
+  /* Under the agent header row or the formatting row the strip needs no inset of its own: the row
+   * above already stands it off the composer's edge. */
+  .chat-input-header ~ .chat-input-attachment-strip,
+  .chat-input-format ~ .chat-input-attachment-strip {
+    padding-block-start: 0;
+  }
+
   /* On a coarse pointer the editor row itself is a touch target tall. Block padding keeps one line
    * on the centre line Send and Stop share, because the editor and the placeholder both derive
    * their padding from this height. */
