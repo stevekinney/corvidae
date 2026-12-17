@@ -37,7 +37,7 @@ describe('the scroll cue of a framed table', () => {
 describe('the current or open row', () => {
   test('carries a solid bar on its inline-start edge, not a tint alone', () => {
     expect(css).toMatch(
-      /\.cinder-table \.cinder-table__row:is\(\[data-cinder-open\], \[data-cinder-current\]\) > :first-child \{[^}]*box-shadow: inset var\(--cinder-space-1\) 0 0 var\(--cinder-accent-solid\)/s,
+      /\.cinder-table\s+\.cinder-table__row:is\(\[data-cinder-open\], \[data-cinder-current\], \[data-cinder-selected\]\)\s+> :first-child \{[^}]*box-shadow: inset var\(--cinder-space-1\) 0 0 var\(--cinder-accent-solid\)/s,
     );
   });
 });

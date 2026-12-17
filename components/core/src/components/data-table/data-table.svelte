@@ -734,6 +734,7 @@
         <TableRow
           data-cinder-row-id={rowId}
           data-cinder-open={openRowId === rowId ? '' : undefined}
+          data-cinder-selected={selectedRowIdSet.has(rowId) ? '' : undefined}
           data-cinder-message={withMessage ? '' : undefined}
           aria-current={openRowId === rowId ? 'true' : undefined}
           {...shouldVirtualizeRows

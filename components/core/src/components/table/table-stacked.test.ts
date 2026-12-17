@@ -796,7 +796,9 @@ describe('Table fit stacks into cards', () => {
     expect(tint.get('margin-inline-start')).toBe('calc(var(--cinder-space-3) * -1)');
     expect(tint.get('z-index')).toBe('-1');
     expect(
-      card(`${row}:is([data-cinder-open], [data-cinder-current])::after`).get('background'),
+      card(
+        `${row}:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])::after`,
+      ).get('background'),
     ).toBe('color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)');
     expect(
       card(`${row}:has(.cinder-table__cell[data-cinder-stack-title] a:focus-visible)::after`).get(
@@ -805,7 +807,9 @@ describe('Table fit stacks into cards', () => {
     ).toBe('inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color)');
     // The row itself paints no tint and no ring.
     expect(
-      card(`${row}:is(:hover, [data-cinder-open], [data-cinder-current])`).get('background'),
+      card(
+        `${row}:is(:hover, [data-cinder-open], [data-cinder-current], [data-cinder-selected])`,
+      ).get('background'),
     ).toBe('transparent');
     expect(
       card(`${row}:has(.cinder-table__cell[data-cinder-stack-title] a:focus-visible)`).size,

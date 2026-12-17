@@ -885,26 +885,41 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  /* A row whose selection is switched off keeps a box that still reads as a checkbox: the dark
+   * theme's disabled fill is darker than the page, which left a hole with a hairline dash. The mid
+   * disabled fill and a solid control edge keep the shape in both themes. */
+  :is(.cinder-table__cell--selection-disabled, [data-cinder-selection-disabled])
+    .cinder-checkbox:disabled:not(:checked):not(:indeterminate) {
+    background: var(--cinder-fill-disabled);
+    border-style: solid;
+    border-color: var(--cinder-border-control);
+  }
+
   /* The row itself carries the tint in the table; a card draws it on the row's `::after` instead. */
-  .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]),
-  .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]):hover {
+  .cinder-table
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]),
+  .cinder-table
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]):hover {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
   }
 
   /* A tint alone is a colour-only cue, so the current or open row also carries a solid bar on its
    * inline-start edge: it survives a monochrome display and a low-contrast tint. */
-  .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]) > :first-child {
+  .cinder-table
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
+    > :first-child {
     box-shadow: inset var(--cinder-space-1) 0 0 var(--cinder-accent-solid);
   }
 
   .cinder-table
-    .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
     > :first-child:is([dir='rtl'], [dir='rtl'] *) {
     box-shadow: inset calc(-1 * var(--cinder-space-1)) 0 0 var(--cinder-accent-solid);
   }
 
   @media (forced-colors: active) {
-    .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]) {
+    .cinder-table
+      .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]) {
       outline: 1px solid Highlight;
       outline-offset: -1px;
     }
@@ -922,21 +937,25 @@
 
   @media (hover: hover) {
     .cinder-table__body
-      .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(
+      .cinder-table__row:not([data-cinder-open], [data-cinder-current], [data-cinder-selected]):has(
         + .cinder-table__row[data-cinder-attached]:hover
       ),
     .cinder-table__body
-      .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current])
+      .cinder-table__row:hover:not(
+        [data-cinder-open],
+        [data-cinder-current],
+        [data-cinder-selected]
+      )
       + .cinder-table__row[data-cinder-attached] {
       background: var(--_cinder-table-row-hover);
     }
   }
 
   .cinder-table
-    .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
     + .cinder-table__row[data-cinder-attached],
   .cinder-table
-    .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
     + .cinder-table__row[data-cinder-attached]:hover {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
   }
@@ -2752,7 +2771,12 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is(:hover, [data-cinder-open], [data-cinder-current]) {
+      .cinder-table__row:is(
+        :hover,
+        [data-cinder-open],
+        [data-cinder-current],
+        [data-cinder-selected]
+      ) {
       background: transparent;
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
@@ -2803,7 +2827,11 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
+      .cinder-table__row:is(
+        [data-cinder-open],
+        [data-cinder-current],
+        [data-cinder-selected]
+      )::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
     @media (hover: hover) {
@@ -2818,9 +2846,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(
-          + .cinder-table__row[data-cinder-attached]:hover
-        )::after,
+        .cinder-table__row:not(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        ):has(+ .cinder-table__row[data-cinder-attached]:hover)::after,
       .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
           [data-cinder-stack-form='card'],
           :where(:not([data-cinder-stack-form])):not(
@@ -2832,7 +2862,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current])
+        .cinder-table__row:hover:not(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        )
         + .cinder-table__row[data-cinder-attached]::after {
         background: var(--_cinder-table-row-hover);
       }
@@ -2848,7 +2882,7 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+      .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
       + .cinder-table__row[data-cinder-attached]::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
@@ -2879,7 +2913,7 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:is([data-cinder-open], [data-cinder-current]) {
+        .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]) {
         outline: none;
       }
     }
@@ -2895,7 +2929,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
+        .cinder-table__row:is(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        )::after {
         outline: 1px solid Highlight;
         outline-offset: -1px;
       }
@@ -4792,7 +4830,12 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is(:hover, [data-cinder-open], [data-cinder-current]) {
+      .cinder-table__row:is(
+        :hover,
+        [data-cinder-open],
+        [data-cinder-current],
+        [data-cinder-selected]
+      ) {
       background: transparent;
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
@@ -4843,7 +4886,11 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
+      .cinder-table__row:is(
+        [data-cinder-open],
+        [data-cinder-current],
+        [data-cinder-selected]
+      )::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
     @media (hover: hover) {
@@ -4858,9 +4905,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(
-          + .cinder-table__row[data-cinder-attached]:hover
-        )::after,
+        .cinder-table__row:not(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        ):has(+ .cinder-table__row[data-cinder-attached]:hover)::after,
       .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
           [data-cinder-stack-form='card'],
           :where(:not([data-cinder-stack-form])):not(
@@ -4872,7 +4921,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current])
+        .cinder-table__row:hover:not(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        )
         + .cinder-table__row[data-cinder-attached]::after {
         background: var(--_cinder-table-row-hover);
       }
@@ -4888,7 +4941,7 @@
         )
       )
       .cinder-table__body
-      .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+      .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected])
       + .cinder-table__row[data-cinder-attached]::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
@@ -4919,7 +4972,7 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:is([data-cinder-open], [data-cinder-current]) {
+        .cinder-table__row:is([data-cinder-open], [data-cinder-current], [data-cinder-selected]) {
         outline: none;
       }
     }
@@ -4935,7 +4988,11 @@
           )
         )
         .cinder-table__body
-        .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
+        .cinder-table__row:is(
+          [data-cinder-open],
+          [data-cinder-current],
+          [data-cinder-selected]
+        )::after {
         outline: 1px solid Highlight;
         outline-offset: -1px;
       }
