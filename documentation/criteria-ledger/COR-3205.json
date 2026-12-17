@@ -1,0 +1,79 @@
+{
+  "issue": "COR-3205",
+  "branch": "cor-3205-rich-composer",
+  "checkedAt": "dc4048f93b08663ab33eab4b3bfd03374be15a8b",
+  "briefVersion": "328f27a64ca7",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3205 AC1",
+      "status": "met-on-branch",
+      "evidence": "components/chat/src/lib/components/chat/input/chat-input-rich-text.test.ts 'typing Markdown shows it formatted and sends it as Markdown' plus the fenced code test; transcript rendering through packages/markdown"
+    },
+    {
+      "id": "COR-3205 AC2",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts 'text typed as plain characters is sent as typed' table of the six inputs, no backslash"
+    },
+    {
+      "id": "COR-3205 AC3",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts test.each over Array<T>, __init__, *not emphasis*, # not a heading, [not a link](x) pasted without input rules"
+    },
+    {
+      "id": "COR-3205 AC4",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts fenced code byte for byte; two paragraphs with one blank line"
+    },
+    {
+      "id": "COR-3205 AC5",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts 'Enter sends or goes on by where the caret is' every submitOn mode by paragraph, list item and code block; IME Enter never sends"
+    },
+    {
+      "id": "COR-3205 AC6",
+      "status": "met-on-branch",
+      "evidence": "components/chat bun run test 3697 pass 0 fail: drafts, prefill, quoting, clearOnSubmit, form action hidden input, disabled/paused/sending/queueing/answering, placeholder and status line tests"
+    },
+    {
+      "id": "COR-3205 AC7",
+      "status": "met-on-branch",
+      "evidence": "chat-input-upload.test.ts and chat-input-rich-text.test.ts 'a large paste' (becomes an attachment, restores where pasted)"
+    },
+    {
+      "id": "COR-3205 AC8",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts 'formatting the selection': toolbar and Mod+B/I/E/Shift+K Markdown, and shortcut bold or italic with no selection formats only what is typed until pressed again"
+    },
+    {
+      "id": "COR-3205 AC9",
+      "status": "met-on-branch",
+      "evidence": "chat-composer-api.test.ts asserts no getEditorElement or insertAtRange and the new API; applications/interborough/src/routes/chat/chat-conversation.svelte call sites"
+    },
+    {
+      "id": "COR-3205 AC10",
+      "status": "met-on-branch",
+      "evidence": "chat-input-rich-text.test.ts 'the editor as a textbox'; 44 px at 320 px in components/chat/browser/tests/chat-harness.playwright.ts (CI)"
+    },
+    {
+      "id": "COR-3205 AC11",
+      "status": "met-on-branch",
+      "evidence": "chat-input.module-graph.integration.test.ts (passed on CI round 1); chat-input-rich-text.test.ts 'before the editor is ready'"
+    },
+    {
+      "id": "COR-3205 AC12",
+      "status": "not-met",
+      "evidence": "components/chat/browser/tests/chat-composer.playwright.ts failed on CI run 50010859928 (shortcut bold unbolded the word); fixed in a013dfeeb4 with a unit regression test, not yet re-run on CI because the push was denied"
+    },
+    {
+      "id": "COR-3205 AC13",
+      "status": "not-met",
+      "evidence": "components/chat/browser/fixtures/chat-composer.svelte states assertion, formatted, disabled, attachment declared in fixture-declarations.ts; not yet captured on CI (visual diff blocked by chat-stress tooling)"
+    },
+    {
+      "id": "COR-3205 AC14",
+      "status": "not-met",
+      "evidence": "No exact-head design comparison: visual-diff runs 50010854870 and 50014671048 failed on the chat-stress selection rule"
+    }
+  ]
+}
