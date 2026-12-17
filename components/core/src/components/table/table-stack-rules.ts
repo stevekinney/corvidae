@@ -276,9 +276,9 @@ const CARD_RULES: readonly StackRule[] = [
     ],
     declarations: 'display: flex;',
   },
-  // DataTable uses Checkbox, whose row already pads its press area out to the hit size and forwards
-  // a press to the input. An input draws no pseudo-element, so nothing extends the input itself.
-  // Table uses a native checkbox, so its label extends the hit area without changing the face.
+  // Table and DataTable both draw a Checkbox, whose row already pads its press area out to the hit
+  // size and forwards a press to the input. The wrapper paints nothing over that row: an overlay
+  // here would take the press and forward it nowhere.
   {
     selectors: ['& .cinder-table__cell--selection .cinder-table__selection-hit'],
     declarations: 'display: flex; position: relative;',
@@ -286,12 +286,6 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: ['& .cinder-table__selection-hit > .cinder-table__selection-checkbox'],
     declarations: 'margin: 0;',
-  },
-  {
-    selectors: ['& .cinder-table__cell--selection .cinder-table__selection-hit::before'],
-    declarations:
-      "content: ''; position: absolute; inset: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));",
-    media: '(any-pointer: coarse)',
   },
   // No break line: there is no control line to separate.
   {
