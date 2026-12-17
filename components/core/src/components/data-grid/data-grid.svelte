@@ -2033,6 +2033,7 @@
             data-cinder-row-dom-id={rowDomId}
             data-cinder-column-key={column.key}
             data-cinder-row-index={rowIndex}
+            title={!isEditingCell && !column.cell ? formatDataGridValue(value) : undefined}
             style={getCellStyle(column)}
           >
             {#if isEditingCell && !column.cell}

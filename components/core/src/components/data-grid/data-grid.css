@@ -209,6 +209,12 @@
     font-weight: var(--cinder-font-medium);
     color: var(--cinder-text-muted);
     text-wrap: balance;
+    /* A header label wraps instead of clipping or running into its neighbour, and the header row
+       (a min-block-size, not a height) grows with it, so large text and the WCAG text-spacing
+       override never cut a label off. A body cell stays one line with an ellipsis and a title,
+       because a virtual row has a fixed height. */
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .cinder-data-grid__header-cell[data-cinder-sortable] {
@@ -341,8 +347,8 @@
 
   .cinder-data-grid__header-content {
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .cinder-data-grid__sort-indicator,
@@ -524,7 +530,7 @@
   .cinder-data-grid__header-cell[data-cinder-pin='left'],
   .cinder-data-grid__cell[data-cinder-pin='left'] {
     --_cinder-data-grid-pin-shadow:
-      inset -1px 0 0 var(--cinder-border),
+      var(--_cinder-data-grid-pin-edge-start, 0 0 0 0 transparent),
       var(--_cinder-data-grid-pin-soft-start, 0 0 0 0 transparent);
   }
 
@@ -553,7 +559,16 @@
   .cinder-data-grid__header-cell[data-cinder-pin='right'],
   .cinder-data-grid__cell[data-cinder-pin='right'] {
     --_cinder-data-grid-pin-shadow:
-      inset 1px 0 0 var(--cinder-border), var(--_cinder-data-grid-pin-soft-end, 0 0 0 0 transparent);
+      var(--_cinder-data-grid-pin-edge-end, 0 0 0 0 transparent),
+      var(--_cinder-data-grid-pin-soft-end, 0 0 0 0 transparent);
+  }
+
+  /* The pin's divider hairline marks where scrolling content slides under it, so it is drawn only
+     when the columns overflow the scrollport. A grid whose columns all fit scrolls nowhere, and a
+     pinned column there keeps only the ordinary cell border, so nothing reads as a shadow. */
+  .cinder-data-grid[data-cinder-column-overflow] {
+    --_cinder-data-grid-pin-edge-start: inset -1px 0 0 var(--cinder-border);
+    --_cinder-data-grid-pin-edge-end: inset 1px 0 0 var(--cinder-border);
   }
 
   /* A pinned column's soft shadow says "more is scrolled under me", so it appears only on a side
