@@ -256,6 +256,7 @@
         "src/inherited-key-reads.test.ts",
         "src/token-root-exports.test.ts",
         "src/token-runtime.ts",
+        "src/token-registry.ts",
         "src/styles/token-utilities-entry.css",
         "src/styles/token-utilities-entry.test.ts",
         "src/styles/json-highlight.css",

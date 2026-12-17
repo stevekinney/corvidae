@@ -49,7 +49,9 @@ async function showPaletteGenerator(page: Page): Promise<void> {
 }
 
 const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
-const undo = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true });
+// The app bar's Undo; applying a palette also shows an Undo in its toast.
+const undo = (page: Page) =>
+  page.locator('header.app-bar').getByRole('button', { name: 'Undo', exact: true });
 
 const frameVariable = async (page: Page, name: string): Promise<string> => {
   const frame = await previewFrame(page);
@@ -58,6 +60,34 @@ const frameVariable = async (page: Page, name: string): Promise<string> => {
     name,
   );
 };
+
+test('a token named in the editor selects it, and reads as an action rather than a link', async ({
+  page,
+}) => {
+  await openColors(page);
+  const tier = page.getByTestId('color-alpha-steps').getByRole('button').first();
+  await expect(tier).toBeVisible();
+  // Underlines mean links; these buttons select a token in place.
+  const underlined = await page
+    .getByTestId('color-token-editor')
+    .locator('button')
+    .evaluateAll((buttons) =>
+      buttons
+        .filter((button) => getComputedStyle(button).textDecorationLine.includes('underline'))
+        .map((button) => button.textContent?.trim()),
+    );
+  expect(underlined).toEqual([]);
+  // The editor is one column. The pinned Apply row overlaps what scrolls under it, which once
+  // laid out as a grid read as two items in one row.
+  const layout = await page.getByTestId('color-token-editor').evaluate((editor) => ({
+    display: getComputedStyle(editor).display,
+    wraps: getComputedStyle(editor).flexWrap,
+  }));
+  expect(layout.display === 'grid' || layout.wraps === 'wrap').toBe(false);
+  const path = (await tier.textContent())!.trim();
+  await tier.click();
+  await expect(page.locator(`[data-token-path="${path}"]`)).toHaveAttribute('aria-current', 'true');
+});
 
 test('the picker, the text field and the channel fields edit one authored value', async ({
   page,
@@ -96,8 +126,15 @@ test('the preview follows a typed color before Apply, and Escape puts it back', 
 }) => {
   await openColors(page);
   const before = await frameVariable(page, '--cinder-accent-solid');
+  const resting = (await page.getByTestId('theme-preview-frame').boundingBox())!;
   await field(page, 'l-input').fill('0.8');
   await expect(page.getByTestId('live-preview')).toBeVisible();
+  // The note covers none of the preview it describes, and the scene does not jump when it
+  // appears: the frame's top edge stays where it was.
+  const note = (await page.getByTestId('live-preview').boundingBox())!;
+  const frame = (await page.getByTestId('theme-preview-frame').boundingBox())!;
+  expect(frame.y).toBe(resting.y);
+  expect(note.y).toBeGreaterThanOrEqual(frame.y + frame.height);
   await expect.poll(() => frameVariable(page, '--cinder-accent-solid')).not.toBe(before);
   // Nothing is committed while it previews.
   await expect(undo(page)).toBeDisabled();
@@ -138,13 +175,117 @@ test.describe('on a phone', () => {
     const sheetTop = (await page.locator('.cinder-drawer__drag-handle').first().boundingBox())!.y;
     expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(sheetTop);
     await expect(apply(page)).toBeInViewport();
+    // The field being typed in is in full view, not half under the pinned Apply row.
+    await expect
+      .poll(async () => {
+        const fieldBox = (await field(page, 'text').boundingBox())!;
+        const applyBox = (await apply(page).boundingBox())!;
+        return fieldBox.y + fieldBox.height <= applyBox.y;
+      })
+      .toBe(true);
+    // The half-height sheet folds the other ways in, which once pushed Apply out of view.
+    await expect(field(page, 'l-input')).toHaveCount(0);
+    await page.getByRole('button', { name: 'More ways to set the color' }).click();
+    await expect(field(page, 'l-input')).toBeVisible();
+  });
+
+  test('Enter on a button in the editor presses that button instead of applying the color', async ({
+    page,
+  }) => {
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+    await page.locator(`[data-token-path="accent.solid"]`).click();
+    const more = page.getByRole('button', { name: 'More ways to set the color' });
+    await more.focus();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Enter');
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('the editor sheet keeps its body and grabber focus outlines inside the panel', async ({
+    page,
+  }) => {
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+    await page.locator(`[data-token-path="accent.solid"]`).click();
+    await expect(page.locator('.cinder-drawer__body')).toBeVisible();
+    // A key press first, so programmatic focus matches :focus-visible as a keyboard user's would.
+    await page.keyboard.press('Shift');
+    const reaches = await page.evaluate(() => {
+      const panel = document.querySelector('.cinder-drawer__panel')!.getBoundingClientRect();
+      const found: Record<string, number> = {};
+      for (const selector of [
+        '.cinder-drawer__body',
+        '.cinder-drawer__drag-handle[data-cinder-resizable]',
+      ]) {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (!element) continue;
+        element.tabIndex = element.tabIndex < 0 ? 0 : element.tabIndex;
+        element.focus({ preventScroll: true });
+        const style = getComputedStyle(element);
+        const reach =
+          style.outlineStyle === 'none'
+            ? 0
+            : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset || '0');
+        const box = element.getBoundingClientRect();
+        found[selector] = Math.max(
+          panel.left - (box.left - reach),
+          box.right + reach - panel.right,
+          box.bottom + reach - panel.bottom,
+        );
+      }
+      return found;
+    });
+    expect(Object.keys(reaches)).toContain('.cinder-drawer__body');
+    for (const [selector, past] of Object.entries(reaches)) {
+      expect(past, selector).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test('tabbing through the editor sheet never leaves a control under the pinned Apply row', async ({
+    page,
+  }) => {
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+    await page.locator(`[data-token-path="accent.solid"]`).click();
+    const editor = page.getByTestId('color-token-editor');
+    await expect(editor).toBeVisible();
+    // Every control the keyboard reaches in the editor, a select and buttons included, is
+    // scrolled clear of the pinned row when focus moves down the sheet to it. The sheet starts
+    // scrolled to the top each time, so focusing a control lower down has to scroll to it.
+    const covered = await editor.evaluate((root) => {
+      const pinned = root.querySelector('.actions');
+      const sheet = root.closest('.cinder-drawer__body');
+      if (!pinned || !sheet) return ['no pinned row or sheet'];
+      const controls = [
+        ...root.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea'),
+      ].filter((control) => !pinned.contains(control) && control.getClientRects().length > 0);
+      const names: string[] = [];
+      for (const control of controls) {
+        sheet.scrollTop = 0;
+        control.focus();
+        if (document.activeElement !== control) continue;
+        const box = control.getBoundingClientRect();
+        const row = pinned.getBoundingClientRect();
+        if (Math.min(box.bottom, row.bottom) - Math.max(box.top, row.top) > 0.5)
+          names.push(`${control.tagName.toLowerCase()} ${control.id}`);
+      }
+      return names;
+    });
+    expect(covered).toEqual([]);
   });
 });
 
-test('a brand color leads to the palette that sets light and dark together', async ({ page }) => {
+test("a family's main color leads to the palette that sets light and dark together", async ({
+  page,
+}) => {
   await openColors(page);
-  await page.getByRole('button', { name: 'Build a palette from this color' }).click();
-  await expect(page.getByRole('heading', { name: 'Build a palette from one color' })).toBeVisible();
+  await page.getByRole('button', { name: 'Create a palette from this color' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Create a palette from one color' }),
+  ).toBeVisible();
 });
 
 test('light and dark are edited independently and compared side by side', async ({ page }) => {
@@ -229,6 +370,8 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
 
   await showPaletteGenerator(page);
   await expect(page.getByTestId('palette-panel')).toBeVisible();
+  // The note on the gamut says what happens to a color in words, with no internal identifier.
+  await expect(page.getByTestId('palette-algorithm')).not.toContainText(/grid|\(/);
   await page.locator('[id="palette-seed"]').fill('#0ea5e9');
   await expect(page.getByTestId('palette-roles-light')).toBeVisible();
   await expect(page.getByTestId('palette-roles-dark')).toBeVisible();
@@ -271,6 +414,37 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.14 270)');
 });
 
+test('applying a palette says so where the panel was, with an Undo', async ({ page }) => {
+  await openColors(page);
+  const shipped = (await authored(page).textContent())!;
+  await showPaletteGenerator(page);
+  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
+  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
+  await page.getByRole('button', { name: 'Apply palette' }).click();
+  const toast = page
+    .locator('.cinder-toast-region')
+    .getByText(/^Applied the Accent palette to \d+ roles? in (light|dark|light and dark) mode\.$/);
+  await expect(toast).toBeVisible();
+  await page.locator('.cinder-toast-region').getByRole('button', { name: 'Undo' }).click();
+  await expect(authored(page)).toHaveText(shipped);
+  await expect(undo(page)).toBeDisabled();
+});
+
+// Its Undo belongs to the palette: once another edit lands, the toast is withdrawn.
+test("a later edit withdraws the palette toast's Undo", async ({ page }) => {
+  await openColors(page);
+  await showPaletteGenerator(page);
+  await page.locator('[id="palette-seed"]').fill('#0ea5e9');
+  await expect(page.getByTestId('palette-fit')).toContainText('Fitted to the contrast checks');
+  await page.getByRole('button', { name: 'Apply palette' }).click();
+  const toastUndo = page.locator('.cinder-toast-region').getByRole('button', { name: 'Undo' });
+  await expect(toastUndo).toBeVisible();
+  await field(page, 'text').fill('oklch(0.5 0.12 250)');
+  await apply(page).click();
+  await expect(authored(page)).toHaveText('oklch(0.5 0.12 250)');
+  await expect(toastUndo).toHaveCount(0);
+});
+
 test('a locked role and an existing override are never silently replaced', async ({ page }) => {
   await openColors(page);
   await field(page, 'text').fill('oklch(0.6 0.1 250)');
@@ -284,4 +458,37 @@ test('a locked role and an existing override are never silently replaced', async
   // The light accent.solid override was not included, so it keeps its value.
   await expect(authored(page)).toHaveText('oklch(0.6 0.1 250)');
   await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.68469 0.14787 237.322)');
+});
+
+test('the Checks count and a changed row keep their words centred in the button', async ({
+  page,
+}) => {
+  await openColors(page, 'accent.text');
+  await page.locator('#theme-builder-color-accent-text-text').fill('oklch(0.92 0.05 150)');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('findings-count')).toBeVisible();
+  // Hidden words left at their static place hung below the visible label, so every line of text
+  // together sat low in its button: off centre by 2px in Checks and 3px in the row.
+  const offsets = await page
+    .locator('[data-testid="open-checks"], [data-token-path="accent.text"]')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const box = button.getBoundingClientRect();
+        let top = Infinity;
+        let bottom = -Infinity;
+        const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const line of range.getClientRects()) {
+            if (line.width === 0) continue;
+            top = Math.min(top, line.top);
+            bottom = Math.max(bottom, line.bottom);
+          }
+        }
+        return Math.abs((top + bottom) / 2 - (box.top + box.height / 2));
+      }),
+    );
+  for (const offset of offsets) expect(offset).toBeLessThanOrEqual(1);
 });

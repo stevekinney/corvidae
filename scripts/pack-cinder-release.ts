@@ -421,7 +421,11 @@ const entries =
       : editorEntries(publishedSurfaces.packages['@lostgradient/editor'].exports);
 entries.set('./package.json', './package.json');
 entries.set('./manifest', './.metadata/components.json');
-if (isCinder) entries.set('./markup-reference', './markup-reference.md');
+if (isCinder) {
+  entries.set('./markup-reference', './markup-reference.md');
+  // The authored guidance the Cinder MCP serves, which the `metadata` task writes with the manifest.
+  entries.set('./guidance', './.metadata/guidance.json');
+}
 if (name !== 'chat') await addComponentEntries(entries, workspaceRoot, metadata, isCinder);
 const testOnly =
   /(?:^|\/)(?:__tests__|__fixtures__|[^/]+[-.]fixtures?(?:\.[^/]+)?|[^/]+\.(?:test|spec|test-support)\.[^/]+)$/;

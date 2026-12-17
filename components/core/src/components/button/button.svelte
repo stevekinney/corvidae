@@ -134,8 +134,7 @@
   /**
    * The button's border-box width, fractional and in layout pixels. `offsetWidth` rounds: the
    * words of "Save changes" are 82.4px wide, `offsetWidth` says 82, and a pin 0.4px short of its
-   * words makes the label box overflow, so `text-overflow: ellipsis` cuts the label to "Save
-   * chang…". `getBoundingClientRect` is fractional but scaled by a transform or `zoom`, which
+   * words makes the label wrap, so "changes" drops to a second line. `getBoundingClientRect` is fractional but scaled by a transform or `zoom`, which
    * pins a box that is too small. The computed width is neither, though it is printed with three
    * decimals, so it is rounded up to the 1/64px a layout works in: the pin is never short of the
    * words. A browser without layout (no computed width) falls back to `offsetWidth`.

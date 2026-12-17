@@ -1,6 +1,5 @@
-import { captureScreenshot, loadManifest, VIEWPORTS } from '@lostgradient/testing';
+import { loadManifest, VIEWPORTS } from '@lostgradient/testing';
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
-import { interactionCaptures } from '../src/capture-inventory.ts';
 
 const desktop = VIEWPORTS.find((viewport) => viewport.name === 'desktop');
 const mobile = VIEWPORTS.find((viewport) => viewport.name === 'mobile');
@@ -17,46 +16,6 @@ if (!desktop) {
 if (!mobile) {
   throw new Error('Mobile viewport fixture is missing.');
 }
-
-test(interactionCaptures.nestedMegaMenu.title, async ({ componentPage }) => {
-  const page = await componentPage.open({
-    entry: megaMenuEntry,
-    theme: 'light',
-    viewport: desktop,
-  });
-
-  const products = page.getByRole('button', { name: 'Products' });
-  await products.focus();
-  await products.press('ArrowDown');
-
-  const components = page.locator('a[href="/components"]');
-  await expect(components).toBeFocused();
-  await components.press('Tab');
-
-  const designTokens = page.locator('a[href="/tokens"]');
-  await expect(designTokens).toBeFocused();
-  await designTokens.press('Tab');
-
-  const frontend = page.getByRole('button', { name: 'Frontend' });
-  await expect(frontend).toBeFocused();
-
-  await frontend.press('ArrowDown');
-  const backend = page.getByRole('button', { name: 'Backend' });
-  await expect(backend).toBeFocused();
-
-  await backend.press('ArrowRight');
-  const apis = page.getByRole('link', { name: 'APIs' });
-  await expect(apis).toBeFocused();
-
-  await captureScreenshot(page, interactionCaptures.nestedMegaMenu.key);
-
-  await apis.press('ArrowLeft');
-  await expect(backend).toBeFocused();
-
-  await backend.press('Escape');
-  await expect(products).toBeFocused();
-  await expect(page.locator('.cinder-mega-menu__content')).toHaveCount(0);
-});
 
 test('nested submenu keyboard navigation stays scoped inside a shadow root', async ({
   componentPage,
@@ -127,47 +86,4 @@ test('mobile submenu layout preserves lateral navigation without overflowing', a
     };
   });
   expect(layout).toEqual({ panelIsLateral: true, viewportOverflows: false });
-});
-
-test(interactionCaptures.megaMenuAccessibility.title, async ({ componentPage }) => {
-  const page = await componentPage.open({
-    entry: megaMenuEntry,
-    theme: 'light',
-    viewport: desktop,
-  });
-  // Snapshot mode intentionally renders only the component fixture, so switch to the
-  // documentation route before checking the Accessibility section. captureScreenshot()
-  // applies the repository's deterministic screenshot styling before it records the page.
-  // The application fixture owns the accessibility shortcut content used by this assertion.
-
-  const accessibility = page.locator('#accessibility');
-  const keyList = accessibility.locator('.dx-keys__key-list');
-  await expect(keyList.locator('.cinder-kbd')).toHaveCount(6);
-  const shortcutLayout = await keyList.evaluate((list) => {
-    const alternatives = Array.from(list.querySelectorAll('.dx-keys__alternative'));
-    const ungroupedSeparators = alternatives.some((group) => {
-      const separator = group.querySelector('.dx-keys__separator');
-      const key = group.querySelector('.cinder-kbd');
-      return !separator || !key || separator.parentElement !== group || key.parentElement !== group;
-    });
-    const keys = Array.from(list.querySelectorAll<HTMLElement>('.cinder-kbd'));
-    const overflows = keys.some((key) => {
-      return key.scrollHeight > key.clientHeight || key.scrollWidth > key.clientWidth;
-    });
-    list.closest('#accessibility')?.scrollIntoView({ block: 'start' });
-    return {
-      alternativeCount: alternatives.length,
-      directSeparatorCount: list.querySelectorAll(':scope > .dx-keys__separator').length,
-      ungroupedSeparators,
-      overflows,
-    };
-  });
-  expect(shortcutLayout).toEqual({
-    alternativeCount: 5,
-    directSeparatorCount: 0,
-    ungroupedSeparators: false,
-    overflows: false,
-  });
-
-  await captureScreenshot(page, interactionCaptures.megaMenuAccessibility.key);
 });

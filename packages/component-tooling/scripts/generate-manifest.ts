@@ -26,6 +26,13 @@ import {
 } from './lib/component-package.ts';
 import { componentMetadataPath, manifestMetadataPath } from './lib/metadata-files.ts';
 import { parseJsonFile, readJsonFile } from './lib/read-json-file.ts';
+import {
+  readPackageRules,
+  ruleClaimRoots,
+  sortPackageClaims,
+  type PackageRuleClaim,
+  type RuleClaim,
+} from './lib/rule-claims.ts';
 import { readTokenNamespaces } from './token-namespaces.ts';
 
 // ---------------------------------------------------------------------------
@@ -60,6 +67,8 @@ export type ManifestComponent = {
   related: string[];
   /** Accessibility metadata, present only when a11y tags were authored. */
   a11y?: A11yMetadata;
+  /** Which Loupe rules the component satisfies, and how. Present only when it makes a claim. */
+  rules?: RuleClaim[];
   /**
    * True when the component directory contains a `{id}.constraints.json` file.
    * The constraints sidecar is read by local component tooling.
@@ -103,6 +112,13 @@ export type Manifest = {
   categories: Record<CategoryId, { label: string; description: string }>;
   statusLevels: Record<StatusLevel, string>;
   overlapFamilies: Record<string, readonly string[]>;
+  /**
+   * Loupe rules the package satisfies where no component owns the answer (a date formatter, a
+   * token contrast guarantee), from the `rules.meta.json` of the package and, for core, of the
+   * workspaces it vendors. Absent when there are none, so a consumer that ignores rules sees the
+   * manifest it always did.
+   */
+  rules?: PackageRuleClaim[];
   components: ManifestComponent[];
 };
 
@@ -291,9 +307,10 @@ export async function buildManifest(
   );
 
   // 2. Read every component's `<name>.meta.json` from the package that owns it, in id order.
+  const repositoryRoot = options.repositoryRoot ?? REPOSITORY_ROOT;
   const results = await Promise.all(
     [...new Set(located.map((component) => component.packageRoot))].map((root) =>
-      extractAllComponentMetadata(root),
+      extractAllComponentMetadata(root, repositoryRoot),
     ),
   );
   const errors = results.flatMap((result) => result.errors);
@@ -355,6 +372,7 @@ export async function buildManifest(
         sourceDirectory: location.sourceDirectory,
         artifacts,
         ...(meta.a11y !== undefined ? { a11y: meta.a11y } : {}),
+        ...(meta.rules !== undefined ? { rules: meta.rules } : {}),
       };
     }),
   );
@@ -369,6 +387,20 @@ export async function buildManifest(
   if (danglingAlternatives.length > 0) {
     throw new Error(formatDanglingAlternativeMessage(danglingAlternatives));
   }
+
+  // 4b. The claims that belong to no component: the package's own `rules.meta.json`, and for core
+  //     those of the workspaces it vendors. A claim that does not read fails the build.
+  const packageRules = sortPackageClaims(
+    ruleClaimRoots(pkg.root, pkg.isCinder).flatMap((root) => {
+      const read = readPackageRules(root, repositoryRoot);
+      if (!read.ok) {
+        throw new Error(
+          `Cannot build manifest — ${relative(repositoryRoot, read.file)} is invalid: ${read.reason}`,
+        );
+      }
+      return read.claims;
+    }),
+  );
 
   // 5. Assemble the manifest.
   const manifest: Manifest = {
@@ -392,6 +424,7 @@ export async function buildManifest(
     statusLevels,
     // The overlap families name Cinder's own components.
     overlapFamilies: pkg.isCinder ? overlapFamilies : {},
+    ...(packageRules.length > 0 ? { rules: packageRules } : {}),
     components: componentEntries,
   };
 

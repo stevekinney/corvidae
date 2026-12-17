@@ -622,6 +622,50 @@ describe('createOperationMcpMount options', () => {
     expect(() => createOperationMcpMount({ serverInfo, maxEvents: 0 })).toThrow(RangeError);
     expect(() => createOperationMcpMount({ serverInfo, idleMs: -1 })).toThrow(RangeError);
   });
+
+  it('refuses blank instructions', () => {
+    expect(() => createOperationMcpMount({ serverInfo, instructions: '  ' })).toThrow(RangeError);
+  });
+
+  it('refuses an invalid tool name and a tool name given twice', () => {
+    expect(() =>
+      createOperationMcpMount({ serverInfo, toolNames: { 'probe.echo': 'echo message' } }),
+    ).toThrow(RangeError);
+    expect(() =>
+      createOperationMcpMount({ serverInfo, toolNames: { 'probe.echo': 'x', 'probe.write': 'x' } }),
+    ).toThrow(RangeError);
+  });
+});
+
+describe.each(eras)('tool names ($era era)', ({ mode }) => {
+  it('lists and runs a renamed tool under its tool name, and leaves the others alone', async () => {
+    const { client } = await connect(mode, readerContext, {
+      toolNames: { 'probe.echo': 'echo_message', 'probe.absent': 'never_served' },
+    });
+    const { tools } = await client.listTools();
+    const names = tools.map((tool) => tool.name);
+    expect(names).toContain('echo_message');
+    expect(names).toContain('probe.disclosure');
+    expect(names).not.toContain('probe.echo');
+    expect(names).not.toContain('never_served');
+    const result = await client.callTool({ name: 'echo_message', arguments: { message: 'hi' } });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ message: 'hi' });
+  });
+});
+
+describe.each(eras)('server instructions ($era era)', ({ mode }) => {
+  it('hands the instructions to the client in the handshake', async () => {
+    const { client } = await connect(mode, readerContext, {
+      instructions: 'Look a component up before you build one.',
+    });
+    expect(client.getInstructions()).toBe('Look a component up before you build one.');
+  });
+
+  it('sends none when the option is absent', async () => {
+    const { client } = await connect(mode);
+    expect(client.getInstructions()).toBeUndefined();
+  });
 });
 
 describe.each(eras)('injected resources and tool metadata ($era era)', ({ mode }) => {

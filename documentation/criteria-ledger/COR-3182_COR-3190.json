@@ -1,0 +1,114 @@
+{
+  "issue": "COR-3182_COR-3190",
+  "branch": "bureau-temporal/b4-correction-3",
+  "checkedAt": "12ccfce0a430e6a560a01f388ee046ce6669bc34",
+  "briefVersion": "11ad17a540c6",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3182 AC1",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'holds a Temporal tool call for approval and runs it once after the owner approves' passes"
+    },
+    {
+      "id": "COR-3182 AC2",
+      "status": "met-on-branch",
+      "evidence": "same test: approve answers after the call ran, effect count 1, no new generation, next step sees the result"
+    },
+    {
+      "id": "COR-3182 AC3",
+      "status": "met-on-branch",
+      "evidence": "'settles Temporal approval decisions as Weft does': deny and reject leave effect 0, next step sees the reason"
+    },
+    {
+      "id": "COR-3182 AC4",
+      "status": "met-on-branch",
+      "evidence": "settles Temporal approval decisions as Weft does: correction 1-2 cases pass; another revision answers Weft's round-changed CONFLICT (red on ef62cc6: review-mismatch); under Bureau's real reviewed-tools policy a decision with no reviewer answers BAD_REQUEST and one whose reviewer mayDecide refuses answers NOT_FOUND 'No pending review with id', call held, effect 0 (red on ef62cc6: admitted)"
+    },
+    {
+      "id": "COR-3182 AC5",
+      "status": "met-on-branch",
+      "evidence": "same test: a repeated decision ID replays and another decision under it conflicts, during and after the Run (a resend after a cancel-time settlement answers replayed); a resent superseded approve answers the round-changed CONFLICT with the call still held at revision 2 (red on ef62cc6: review-mismatch)"
+    },
+    {
+      "id": "COR-3182 AC6",
+      "status": "met-on-branch",
+      "evidence": "same test: another principal's wait and decision answer as an unknown Run"
+    },
+    {
+      "id": "COR-3182 AC7",
+      "status": "met-on-branch",
+      "evidence": "'keeps a pending Temporal approval across a Worker restart': killed while held and while the settlement is parked; the approve answers after the restart; effect 1"
+    },
+    {
+      "id": "COR-3182 AC8",
+      "status": "met-on-branch",
+      "evidence": "same tests: lost ask, lost repeat-safe and lost non-repeatable settlements as before; an attempt that stops after its claim makes the retry fail closed NOT_REPEATABLE to the approver, effect 0 (red on ef62cc6: ran and admitted); an attempt abandoned before its claim while its retry runs never reads the binding, effect 1 (red with ef62cc6's runApproved: it read the binding twice); cancel before the Update is accepted answers closed 'No pending review', effect 0; cancel before the claim and while the call runs answer admitted with the real result in the conversation, effect 1, Run canceled, no ActivityTaskCancelRequested (both red on ef62cc6); a cancel with two accepted approves settles both (red with the snapshot loop); a terminate during settlement answers closed (red on ef62cc6: rethrown failure)"
+    },
+    {
+      "id": "COR-3182 AC9",
+      "status": "met-on-branch",
+      "evidence": "'carries session taint across a Temporal approval wait' passes; the approved call is scanned at step 0"
+    },
+    {
+      "id": "COR-3182 AC10",
+      "status": "met-on-branch",
+      "evidence": "session.integration replays the 0.1.0 history and every scenario history, including the canceled, paired, abandoned and claimed-stops Runs (exit 0 by hand at 12ccfce0a4); agent-engine.integration passes unchanged (exit 0); step-retry.integration passes (exit 0)"
+    },
+    {
+      "id": "COR-3182 AC11",
+      "status": "met-on-branch",
+      "evidence": "toolApproval supported; driver.test.ts and the session capability table assert it"
+    },
+    {
+      "id": "COR-3182 AC12",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md Tool approvals: the outcome matrix in prose (cancel before and after an accepted Update, claim as the fence, signal read only before the claim and not relied on, the Run ends failed with a may-have-run failure even with a cancel pending), reviewer and mayDecide under a matching policy, round-changed CONFLICT, closed with Weft's NOT_FOUND message"
+    },
+    {
+      "id": "COR-3190 AC1",
+      "status": "met-on-branch",
+      "evidence": "session scenario publishesArtifact: the owner resolves the same bytes and digest"
+    },
+    {
+      "id": "COR-3190 AC2",
+      "status": "met-on-branch",
+      "evidence": "same: another principal gets AssetNotFoundError"
+    },
+    {
+      "id": "COR-3190 AC3",
+      "status": "met-on-branch",
+      "evidence": "same: the result deep-equals {status, assetId}; the published body is in no tool result row of the committed result or history"
+    },
+    {
+      "id": "COR-3190 AC4",
+      "status": "met-on-branch",
+      "evidence": "activities-assets.test.ts: with no asset service both asset tools are offered and publish answers not-found"
+    },
+    {
+      "id": "COR-3190 AC5",
+      "status": "met-on-branch",
+      "evidence": "agent-engine.integration generated-artifact runs on both engines, projections match (passes on 25c20a1)"
+    },
+    {
+      "id": "COR-3190 AC6",
+      "status": "met-on-branch",
+      "evidence": "testing/evaluation/README.md unchanged from the stable candidate"
+    },
+    {
+      "id": "COR-3190 AC7",
+      "status": "met-on-branch",
+      "evidence": "no capability key added; capability assertions pass"
+    },
+    {
+      "id": "COR-3190 AC8",
+      "status": "met-on-branch",
+      "evidence": "0.1.0 history replays; workflow.ts changes in this correction are COR-3182's, under bureau-tool-approval-v1"
+    },
+    {
+      "id": "COR-3190 AC9",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md Artifacts paragraph"
+    }
+  ]
+}

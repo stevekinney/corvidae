@@ -4,7 +4,6 @@ import { describe, expect, test } from 'bun:test';
 
 import { ObjectStoreError } from './operations.ts';
 import { createSigV4Presigner } from './presign.ts';
-import type { R2Bucket } from './r2.ts';
 import { createR2ObjectOperations } from './r2.ts';
 import { createS3ObjectOperations } from './s3.ts';
 
@@ -61,9 +60,7 @@ describe('object-store operations contract', () => {
         r2Buckets: ['BUCKET'],
       },
       async ({ getR2Bucket }) => {
-        const operations = createR2ObjectOperations(
-          (await getR2Bucket('BUCKET')) as unknown as R2Bucket,
-        );
+        const operations = createR2ObjectOperations(await getR2Bucket('BUCKET'));
         for (let index = 0; index < 1_001; index += 1) {
           await operations.put(
             `page/${String(index).padStart(4, '0')}`,

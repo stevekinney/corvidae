@@ -92,6 +92,14 @@
     grid-column: 2;
   }
 
+  /* `loadingCaption`: the caption's placeholder is exactly one line of the caption, in its size and
+   * leading, with the bar inside it, as the value's placeholder is one line of the figure. */
+  .cinder-statistic__caption--loading {
+    display: flex;
+    align-items: center;
+    block-size: 1lh;
+  }
+
   .cinder-statistic__change {
     display: inline-flex;
     align-items: center;

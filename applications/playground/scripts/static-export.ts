@@ -30,6 +30,8 @@ import { COMPOUND_COMPONENT_FAMILIES } from '../src/shell-app/compound-families.
 import { THEME_BUILDER_PATH, THEME_PREVIEW_PATH } from '../src/theme-builder-page.ts';
 import { createExportReport, EXPORT_REPORT_PATH, writeExportReport } from './export-report.ts';
 import { assertInitialRoutePayloadBudgets, assetUrlsFromHtml } from './initial-route-payload.ts';
+import type { PublishedVersionLookup } from './mcp/latest-published-version.ts';
+import { writeKnowledgeAssets } from './mcp/write-knowledge-assets.ts';
 import { fingerprintStaticAssets } from './static-asset-fingerprints.ts';
 
 const PLAYGROUND_ROOT = join(import.meta.dirname, '..');
@@ -48,6 +50,8 @@ export type StaticExportOptions = {
   allComponents?: string[];
   /** Test-only override. Real exports must supply PLAYGROUND_BASE_URL. */
   baseUrl?: string;
+  /** Test-only override of the npm registry lookup the MCP knowledge assets record. */
+  publishedVersion?: PublishedVersionLookup;
 };
 
 /**
@@ -257,6 +261,28 @@ async function render(pathname: string, context: StaticExportContext): Promise<s
   return body;
 }
 
+/** An address no route serves, rendered once to become the host's not-found page. */
+export const NOT_FOUND_PROBE_PATH = '/__static-export-not-found';
+
+/**
+ * Render the application's not-found page and write it as `404.html`, which the Worker's
+ * `not_found_handling: "404-page"` serves for every address no asset matches. The probe must
+ * answer 404 with HTML: anything else means the root error page is missing.
+ */
+async function renderNotFoundPage(context: StaticExportContext): Promise<string> {
+  const response = await context.fetch(
+    new Request(`${context.origin}${NOT_FOUND_PROBE_PATH}`, { headers: { accept: 'text/html' } }),
+  );
+  const body = await response.text();
+  if (response.status !== 404 || !(response.headers.get('Content-Type') ?? '').includes('html')) {
+    throw new Error(
+      `[static-export] the not-found page answered HTTP ${response.status} (expected a 404 HTML page)`,
+    );
+  }
+  await writeFile(join(context.outputDirectory, '404.html'), body);
+  return body;
+}
+
 /** Write a file, creating parent directories as needed. */
 async function writeFile(path: string, contents: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
@@ -413,6 +439,7 @@ export async function runStaticExport(
   assertThemeBuilderPages(themeBuilderHtml, themePreviewHtml, baseUrl);
   collect(themeBuilderHtml);
   collect(themePreviewHtml);
+  collect(await renderNotFoundPage(context));
   for (const asset of documents.assets) await render(asset, context);
   // The evaluation worker is created by URL, so no import in the entry names it.
   await renderJsBundleGraph('/theme-builder-bundle/theme-runtime-worker.js', context);
@@ -512,6 +539,15 @@ export async function runStaticExport(
   for (const [sourceUrl, fingerprintedUrl] of fingerprintedUrlBySourceUrl) {
     context.rendered.delete(sourceUrl);
     context.rendered.add(fingerprintedUrl);
+  }
+
+  // The Cinder MCP server reads each component's detail from here (`scripts/mcp/`). It lists no
+  // asset URL and is no documentation page, so it is written after the fingerprinting, which would
+  // otherwise rewrite the example source it holds.
+  for (const urlPath of await writeKnowledgeAssets(outputDirectory, {
+    publishedVersion: options.publishedVersion,
+  })) {
+    context.rendered.add(urlPath);
   }
 
   assertDocumentationPagesArePreRendered(documentationPages);

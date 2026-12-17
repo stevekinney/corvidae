@@ -1,6 +1,8 @@
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
+import { offScaleText } from './support/type-scale.ts';
+
 /** Documentation pages on a phone: nothing an example does may take the page away from its reader. */
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -27,6 +29,71 @@ test('the component navigation stays within reach at the bottom edge', async ({ 
     return content.bottom - document.querySelector('.dx-nav')!.getBoundingClientRect().top;
   });
   expect(overlap).toBeLessThanOrEqual(0);
+});
+
+test('tabbing down the page never leaves the focused control under the bottom bar', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const navigation = page.locator('.dx-nav');
+  await expect(navigation).toBeInViewport({ ratio: 1 });
+  await page
+    .locator('.dx__inner')
+    .first()
+    .evaluate((inner) => {
+      inner.setAttribute('tabindex', '-1');
+      inner.focus();
+    });
+  const covered: string[] = [];
+  for (let stop = 0; stop < 30; stop += 1) {
+    await page.keyboard.press('Tab');
+    const result = await page.evaluate(() => {
+      const focused = document.activeElement as HTMLElement | null;
+      const bar = document.querySelector('.dx-nav')!;
+      if (!focused || bar.contains(focused)) return null;
+      const box = focused.getBoundingClientRect();
+      const barTop = bar.getBoundingClientRect().top;
+      return box.height < barTop && box.bottom > barTop
+        ? `${focused.tagName} ${focused.textContent?.trim().slice(0, 30)} (${Math.round(box.bottom - barTop)}px under)`
+        : '';
+    });
+    if (result === null) break;
+    if (result !== '') covered.push(result);
+  }
+  expect(covered).toEqual([]);
+});
+
+test('at twice the text size the bar wraps instead of squeezing the search label, and the page clears it', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  const search = page
+    .getByRole('navigation', { name: 'Components' })
+    .getByRole('button', { name: /search/i });
+  await expect(search).toBeVisible();
+  const metrics = await page.evaluate(() => {
+    const navigation = document.querySelector('.dx-nav')!.getBoundingClientRect();
+    const button = [...document.querySelectorAll('.dx-nav button')].find((candidate) =>
+      /search/i.test(candidate.textContent ?? ''),
+    )!;
+    const label = button.querySelector('.cinder-button__label')!.getBoundingClientRect();
+    const fontSize = parseFloat(
+      getComputedStyle(button.querySelector('.cinder-button__label')!).fontSize,
+    );
+    return {
+      navigationHeight: navigation.height,
+      labelWidthInEms: label.width / fontSize,
+      reserved: parseFloat(getComputedStyle(document.querySelector('.dx')!).paddingBottom),
+    };
+  });
+  // The longer word, "components", is about five ems wide; squeezed, the label was a column of
+  // single letters.
+  expect(metrics.labelWidthInEms).toBeGreaterThanOrEqual(4);
+  expect(metrics.reserved).toBeGreaterThanOrEqual(metrics.navigationHeight);
 });
 
 test('the preview controls fit at 320px and open and exit the expanded stage', async ({ page }) => {
@@ -76,6 +143,37 @@ test('wide documentation keeps paragraphs readable and code samples use the avai
       return code.getBoundingClientRect().width - paragraph.getBoundingClientRect().width;
     });
   expect(widthDifference).toBeGreaterThan(0);
+});
+
+test('wide documentation sets no prose line longer than 75 characters', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  for (const path of ['/', '/page/button']) {
+    await page.goto(path);
+    const longest = await page.evaluate(() => {
+      let found = { characters: 0, text: '' };
+      for (const paragraph of [...document.querySelectorAll('.dx-prose > p')].slice(0, 12)) {
+        const lines = new Map<number, number>();
+        const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? '';
+          for (let index = 0; index < text.length; index += 1) {
+            const range = document.createRange();
+            range.setStart(node, index);
+            range.setEnd(node, index + 1);
+            const box = range.getClientRects()[0];
+            if (!box) continue;
+            const line = Math.round(box.top);
+            lines.set(line, (lines.get(line) ?? 0) + 1);
+          }
+        }
+        const characters = Math.max(0, ...lines.values());
+        if (characters > found.characters)
+          found = { characters, text: paragraph.textContent?.slice(0, 40) ?? '' };
+      }
+      return found;
+    });
+    expect(longest.characters, `${path}: ${longest.text}`).toBeLessThanOrEqual(75);
+  }
 });
 
 test('a jump link lands its section clear of the section index', async ({ page }) => {
@@ -159,4 +257,12 @@ test('a long badge never squeezes a timeline step name', async ({ page }) => {
         ),
     )
     .toBeLessThanOrEqual(0.5);
+});
+
+test('inline code in the README sits on the type scale', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto('/');
+  const readme = page.locator('.readme-content');
+  await expect(readme.locator('p code').first()).toBeVisible();
+  expect(await offScaleText(readme)).toEqual([]);
 });

@@ -1,4 +1,6 @@
+import type { Principal } from '@lostgradient/backchannel';
 import type {
+  PersistedSessionTaint,
   RunResult,
   projectValidatorResult,
   Validator,
@@ -8,13 +10,72 @@ import type {
   SessionInputReceipt,
   StepResult,
 } from '@lostgradient/operative';
-import type { JSONValue, ToolExecutionResult } from 'armorer';
+import type {
+  ApprovalBindingPayload,
+  JSONValue,
+  SignedPendingToolApproval,
+  ToolAction,
+  ToolAuthority,
+  ToolExecutionResult,
+} from 'armorer';
 import type { ConversationHistory } from 'conversationalist';
 
+import { canonicalJson } from '../canonical-json';
+import type { GoalState } from '../goal-state';
+
 export const sessionWorkflowName = 'bureauAgentSession';
+/**
+ * A session that continues a context or whose start carries request authority (COR-3189). It is
+ * its own Workflow type, so a Worker from before contexts never runs one: it cannot drop the
+ * authority and run the session's tools under Bureau's default grant, or give the step's memory the
+ * Run's own Workflow ID for its session.
+ */
+export const contextSessionWorkflowName = 'bureauContextAgentSession';
+/**
+ * A record of a context that is not a Run (COR-3189): a revision of its title, archive or
+ * deletion, or the root of a forked context. It closes on its own, and its data is in its memo and
+ * start input, so reading it never needs a Worker.
+ */
+export const contextRecordWorkflowName = 'bureauContextRecord';
+export const contextRecordMemoKey = 'bureauContextRecord';
+/**
+ * The memo key of a context record an archive leaves at the Workflow ID of a Run a stalled start
+ * claimed (COR-3189), so that start, and every retry of its command, is refused and starts no Run.
+ */
+export const contextRefusalMemoKey = 'bureauContextRefusal';
+/**
+ * The memo key of a context record that holds a continuing start's command ID (COR-3189), at the
+ * Workflow ID a new session under that command has, so one command ID names one start across every
+ * context and new session, as Weft's command ledger holds a request ID.
+ */
+export const commandMemoKey = 'bureauCommand';
 export const sessionInputUpdate = 'bureau/session/input';
+/**
+ * Input that replaces a queued input (COR-3189). A Workflow from before superseding registers no
+ * handler for it, so such a Run rejects the input instead of admitting it and ignoring `supersedes`.
+ */
+export const sessionInputSupersedeUpdate = 'bureau/session/input/supersede';
 export const sessionInputReceiptQuery = 'bureau/session/input/receipt';
 export const sessionReviewUpdate = 'bureau/session/review';
+/**
+ * A decision on a tool call held for approval (COR-3182). A Workflow from before tool approvals
+ * registers no handler for it, so such a Run refuses the Update instead of reading a `reject` as
+ * an approval of the review before its first step.
+ */
+export const sessionApprovalUpdate = 'bureau/session/approval';
+/**
+ * A call a Run holds for approval, by its review ID, with the signed approval a review policy is
+ * asked about (COR-3182): the one the Run holds now, which after a re-gate is not the one its
+ * committed step result holds. The state query's `result` also carries each waiting row's signed
+ * pending approval, token included, as the step committed it; `wait` reads only its `approvals`,
+ * which carry no token.
+ */
+export const sessionHeldApprovalQuery = 'bureau/session/approval/held';
+/**
+ * Marks the failure a tool approval's settlement ended with, which its decision's Update fails with
+ * (COR-3182), so the driver tells it from an Update that failed because an operator ended the Run.
+ */
+export const APPROVAL_SETTLEMENT_FAILED = 'bureau/session/approval/settlement-failed';
 export const sessionReviewReceiptQuery = 'bureau/session/review/receipt';
 export const sessionStateQuery = 'bureau/session/state';
 export const sessionMemoKey = 'bureauAgentSession';
@@ -37,6 +98,39 @@ export interface SessionIdentity {
   readonly digest: string;
   readonly scheduleId?: string | undefined;
   readonly goalId?: string | undefined;
+  /** The agent the Run is, so a context can be read without its Workflow's input (COR-3189). */
+  readonly agentName?: string | undefined;
+  /**
+   * A Run that continues a context (COR-3189): the Run ID of the context's root, which names the
+   * context's incarnation. Absent on the root itself, whose own Run ID is the incarnation.
+   */
+  readonly incarnation?: string | undefined;
+  /** A forked context's root: the context and message it was branched at (COR-3189). */
+  readonly parentContextId?: string | undefined;
+  readonly forkedFromMessageId?: string | null | undefined;
+}
+
+/**
+ * The request authority a start carries (COR-3189), as Weft keeps it for a run: the authority, its
+ * audience and locale, and never its credentials, which do not enter Workflow history.
+ */
+export interface StoredRequestContext {
+  readonly authority: ToolAuthority;
+  readonly audience?: 'public' | 'tenant' | 'operator' | undefined;
+  readonly locale?: string | undefined;
+}
+
+/** One revision of a context's mutable state (COR-3189), held in a context record's memo. */
+export interface ContextRecord {
+  readonly version: 1;
+  readonly scope: string;
+  readonly principal: string;
+  readonly contextId: string;
+  readonly incarnation: string;
+  readonly revision: number;
+  readonly title: string | null;
+  readonly archivedAt: string | null;
+  readonly deleted: boolean;
 }
 
 export function sessionIdOf(identity: SessionIdentity, workflowId: string): string {
@@ -51,6 +145,8 @@ export interface SessionStart {
   readonly definition: TemporalAgentDefinition;
   readonly input: SessionSeed;
   readonly goalAttempt?: GoalAttempt;
+  /** Only a {@link contextSessionWorkflowName} session carries it. */
+  readonly requestContext?: StoredRequestContext;
 }
 
 export interface InputCommand {
@@ -59,28 +155,145 @@ export interface InputCommand {
   readonly payload: SessionInputPayload;
   readonly payloadDigest: string;
   readonly expiresAt?: string;
+  /** The queued input this one replaces; only {@link sessionInputSupersedeUpdate} carries it. */
+  readonly supersedes?: string;
 }
 
 export interface ReviewCommand {
   readonly id: string;
   readonly reviewId: string;
   readonly revision: number;
-  readonly decision: 'approve' | 'deny';
+  /** `reject` is a `deny` with a required reason; only a tool approval takes it (COR-3182). */
+  readonly decision: 'approve' | 'deny' | 'reject';
+  /** The note a tool approval's decision leaves, which a refused call's error result carries. */
+  readonly reason?: string;
+  /**
+   * The arguments a tool approval's `approve` resumes the call with (COR-3182), as Weft passes a
+   * reviewer's edited arguments to `resumeApproval`; left out, the call runs with its own. A tool
+   * policy that asks again for the edited arguments holds the call under the next revision, and
+   * the approve answers `superseded`, as on Weft. The driver refuses a decision that names them when its review policy matches the review, as Weft
+   * does. A repeated decision ID replays only with the same arguments.
+   */
+  readonly arguments?: JSONValue;
+  /** Who decided a tool approval, which the driver sets from the caller it checked. */
+  readonly principal?: string;
+  /**
+   * The reviewer a tool approval's decision is made by, as Weft's `ResolveReviewInput.reviewer`
+   * (COR-3182): verified by the host's trusted ingress, never read from a request payload. A
+   * review policy that matches the held call requires one and asks its `mayDecide` about it. The
+   * driver never sends it to the Run, so no Run history holds it.
+   */
+  readonly reviewer?: Principal;
 }
 
 export type ReviewOutcome =
-  | { readonly status: 'admitted' | 'replayed'; readonly decision: ReviewCommand['decision'] }
-  | { readonly status: 'conflict' | 'review-mismatch' | 'closed' };
+  | {
+      readonly status: 'admitted' | 'replayed';
+      readonly decision: ReviewCommand['decision'];
+      /**
+       * An approve whose call the tool's policy asked again for (COR-3182), as Weft's
+       * `ResolveReviewResult.superseded`: the call did not run and is held under the review's next
+       * revision.
+       */
+      readonly superseded?: true;
+    }
+  | {
+      readonly status: 'conflict' | 'review-mismatch' | 'closed';
+      /**
+       * Why a tool approval's decision was refused without being recorded (COR-3182), as Weft says
+       * it: its CONFLICT `Cannot approve: ...` for an approve refused before the call ran, that the
+       * review is already being resolved, or that its round changed, and, with `closed`, its
+       * `NOT_FOUND` `No pending review with id "<review ID>"` for a review no longer pending. Absent
+       * for a decision ID's own conflict and for a review that is not a tool approval.
+       */
+      readonly message?: string;
+    };
 
 export interface ReviewWait {
   readonly reviewId: string;
   readonly revision: number;
+  /** A tool approval's call (COR-3182); absent for the review before the first step. */
+  readonly callId?: string;
+  readonly toolName?: string;
+  readonly arguments?: JSONValue;
+  /**
+   * The action a held call asked approval with, as Weft lists it on the call's review, so a
+   * review policy can match it (COR-3182).
+   */
+  readonly action?: ToolAction;
 }
+
+/** The review ID of the tool approval that holds `callId` in a Run (COR-3182). */
+export function approvalReviewId(executionId: string, callId: string): string {
+  return `${executionId}/approval/${callId}`;
+}
+
+/** Whether a review ID names a tool approval of the Run `executionId` (COR-3182). */
+export function isApprovalReviewId(executionId: string, reviewId: string): boolean {
+  return reviewId.startsWith(`${executionId}/approval/`);
+}
+
+/**
+ * A tool call held for approval as a Run keeps it (COR-3182): the step's signed pending approval,
+ * with its token and binding, as the step committed it.
+ */
+export type HeldApproval = SignedPendingToolApproval & {
+  readonly approvalBinding: ApprovalBindingPayload;
+};
+
+/** A call a Run holds for approval, as {@link sessionHeldApprovalQuery} answers it (COR-3182). */
+export interface HeldApprovalQuery {
+  readonly wait: ReviewWait;
+  /** The call's signed approval, with its token and binding, as the Run holds it. */
+  readonly approval: HeldApproval;
+  /** The agent the Run runs, as Weft names it on the call's review. */
+  readonly agentName: string;
+}
+
+/** How the owner decided a held call, as the settling Activity is told (COR-3182). */
+interface ApprovalDecision {
+  readonly decision: ReviewCommand['decision'];
+  readonly decidedBy: string;
+  readonly decidedAt: string;
+  readonly reason?: string;
+  /** The arguments an `approve` resumes the call with, when the decider named them. */
+  readonly arguments?: JSONValue;
+}
+
+/** What settling a decided tool approval asks a Worker to do (COR-3182). */
+export interface ApprovalSettlementRequest extends StepRequest {
+  /** The step's committed conversation, whose waiting row the outcome replaces. */
+  readonly seed: { readonly conversation: ConversationHistory };
+  /** The call ID of the waiting row, which can differ from the one the approval was signed with. */
+  readonly callId: string;
+  readonly approval: HeldApproval;
+  readonly decision: ApprovalDecision;
+}
+
+/**
+ * What settling a tool approval did (COR-3182): the outcome replaced the waiting row
+ * (`settled`); the resumed call asked for approval again, so the review stays open with the new
+ * approval (`asked-again`); or the call was refused before it ran, so it stays open as it was
+ * (`refused`).
+ */
+export type ApprovalSettlement =
+  | {
+      readonly status: 'settled';
+      readonly conversation: ConversationHistory;
+      /** A taint a guardrail's scan of the approved call's result raised. */
+      readonly taint?: PersistedSessionTaint;
+    }
+  | { readonly status: 'asked-again'; readonly approval: HeldApproval }
+  | { readonly status: 'refused'; readonly message: string };
 
 export interface GoalAttempt {
   readonly goalId: string;
   readonly attemptIndex: number;
   readonly validator: Validator['identity'];
+  /** The configuration a goal run across attempts passes its validator (COR-3186). */
+  readonly configuration?: JSONValue | undefined;
+  /** How long a goal run across attempts lets its validator run (COR-3186). */
+  readonly timeoutMs?: number | undefined;
 }
 
 export type GoalAttemptVerdict = ReturnType<typeof projectValidatorResult>;
@@ -97,6 +310,8 @@ export interface SessionState {
   readonly review: ReviewWait | undefined;
   readonly result: StoredRunResult | undefined;
   readonly verdict: GoalAttemptVerdict | undefined;
+  /** The tool calls the Run holds for an owner decision (COR-3182), oldest first. */
+  readonly approvals?: readonly ReviewWait[];
 }
 
 export interface StepRequest {
@@ -108,6 +323,12 @@ export interface StepRequest {
   readonly step: number;
   readonly seed: SessionSeed;
   readonly pending: readonly SessionInputPayload[];
+  /** The session's taint from an earlier step: a step starts tainted when the session is. */
+  readonly taint?: PersistedSessionTaint;
+  /** The context the Run belongs to; only `bureauContextAgentStep` carries it (COR-3189). */
+  readonly sessionId?: string;
+  /** The start's request authority; only `bureauContextAgentStep` carries it (COR-3189). */
+  readonly requestContext?: StoredRequestContext;
 }
 
 type StoredToolResult = Omit<ToolExecutionResult, 'result' | 'stream'> & {
@@ -130,11 +351,211 @@ export type StoredRunResult = Omit<
 interface StepOutcome {
   readonly result: StoredRunResult;
   readonly finished: boolean;
+  /** The taint this step raised, which holds for the session's later steps. */
+  readonly taint?: PersistedSessionTaint;
+}
+
+/**
+ * The lifetime Bureau gives each record a step writes to the Worker's saved-result store, from when
+ * it is written: its saved tool results and their started entries, its call list, its attempt
+ * records and its taint record (COR-3179). Expiring them is the store's responsibility: Armorer's
+ * `createToolResultCache` expires a saved result after it, and never expires a started entry, which
+ * each of the others is.
+ */
+export const SAVED_RESULT_TTL_MILLISECONDS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long every attempt of a retrying step may take together, from when the Workflow schedules it
+ * (COR-3179). Derived from the saved-result lifetime and well under it, because everything a step
+ * records is written after it is scheduled: a store that expires records no sooner than that
+ * lifetime never expires one while an attempt of its step can still read it.
+ */
+export const RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS = SAVED_RESULT_TTL_MILLISECONDS / 24;
+
+/**
+ * How long each attempt of a session's Activities may run, the goal validator's included: the
+ * `startToCloseTimeout` of `activityOptions` in `workflow.ts`.
+ */
+const SESSION_ACTIVITY_START_TO_CLOSE_MILLISECONDS = 5 * 60 * 1000;
+
+/**
+ * How much longer than its goal's validator timeout a validation Activity may run (COR-3186): time
+ * to resolve the validator and report its verdict after the timeout ends it.
+ */
+const VALIDATOR_ACTIVITY_MARGIN_MILLISECONDS = 60 * 1000;
+
+/**
+ * The start-to-close timeout of the validation Activity of a goal that set no validator timeout
+ * (COR-3186): a year, so the validator runs as long as it does on Weft, which sets it no bound. Its
+ * heartbeat timeout still ends an attempt whose Worker stopped.
+ */
+export const UNBOUNDED_VALIDATION_MILLISECONDS = 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * The start-to-close timeout of a goal attempt's validation Activity when its goal's validator
+ * timeout, with the margin, outlasts the session Activities' own (COR-3186), so the validator's
+ * timeout always ends it first and the attempt records the verdict Weft records; `undefined` when
+ * the session Activities' timeout already does.
+ */
+export function validationActivityTimeoutMilliseconds(
+  validatorTimeoutMs: number | undefined,
+): number | undefined {
+  if (validatorTimeoutMs === undefined) return undefined;
+  const needed = Math.ceil(validatorTimeoutMs) + VALIDATOR_ACTIVITY_MARGIN_MILLISECONDS;
+  return needed > SESSION_ACTIVITY_START_TO_CLOSE_MILLISECONDS ? needed : undefined;
 }
 
 export interface SessionActivities {
+  /** A step of a Run started before step retries, or of a Run's single-attempt step. */
   bureauAgentStep(request: StepRequest): Promise<StepOutcome>;
+  /**
+   * A step that may make several attempts (COR-3179). It is its own Activity type, which every
+   * Worker from step retries on registers, with or without a saved-result store, so a Worker from
+   * before step retries never runs one: it fails the attempt without running it, with the SDK's
+   * retryable `NotFoundError`, which uses up the attempt. A later attempt on an upgraded Worker then
+   * refuses to run, as one after an attempt on a Worker given no store does.
+   */
+  bureauRetryingAgentStep(request: StepRequest): Promise<StepOutcome>;
+  /**
+   * A step of a {@link contextSessionWorkflowName} session (COR-3189), retried as
+   * `bureauRetryingAgentStep` is. It is its own Activity type, so a Worker from before contexts
+   * never runs one: it fails the attempt with the SDK's `NotFoundError` instead of running the
+   * step's tools under the default grant or remembering it under the Run's own Workflow ID.
+   */
+  bureauContextAgentStep(request: StepRequest): Promise<StepOutcome>;
+  /**
+   * A step of a Run that holds a tool call for its owner's approval (COR-3182), with or without a
+   * context, retried as `bureauRetryingAgentStep` is. A call that asks for approval ends the step
+   * with the signed pending approval in its result, which the Workflow holds as a wait. It is its
+   * own Activity type, so a Worker from before tool approvals never runs one: such a Worker would
+   * neither sign the approval for another process nor keep a retry from asking twice.
+   */
+  bureauApprovalAgentStep(request: StepRequest): Promise<StepOutcome>;
+  /**
+   * Settles a decided tool approval (COR-3182): runs the approved call through `resumeApproval`,
+   * or revokes a refused one, and writes the outcome over the call's waiting row. Its claim of the
+   * call, compared and set in the saved-result store, is the fence between attempts: an attempt
+   * that finds or loses it never runs the call, and fails closed as one that may have run it.
+   */
+  bureauSettleToolApproval(request: ApprovalSettlementRequest): Promise<ApprovalSettlement>;
   bureauValidateGoalAttempt(request: GoalValidationRequest): Promise<GoalAttemptVerdict>;
+  /**
+   * The goal controller's next move (COR-3186): commits what happened to the goal's record and,
+   * when the goal goes on, checks the owner's authority and prepares the next attempt's start. It
+   * starts nothing, so a retry or a lost Worker repeats no effect: the controller starts each
+   * attempt itself, as a child Workflow under the ID this returns. It is its own Activity type, so a
+   * Worker from before goals never runs one.
+   */
+  bureauAdvanceGoal(request: GoalAdvanceRequest): Promise<GoalAdvance>;
+}
+
+/**
+ * A goal's controller (COR-3186): its record is the Workflow's state, read through
+ * {@link goalStateQuery} while it runs and from its result once it ends.
+ */
+export const goalControllerWorkflowName = 'bureauGoalController';
+/**
+ * One attempt of a goal run by a {@link goalControllerWorkflowName} (COR-3186): a session that
+ * validates its own result, as an attempt started on its own does, and returns the verdict with it.
+ */
+export const goalAttemptWorkflowName = 'bureauGoalAttemptSession';
+export const goalStateQuery = 'bureau/goal/state';
+export const goalCancelUpdate = 'bureau/goal/cancel';
+export const goalMemoKey = 'bureauGoal';
+
+/** What a goal controller's memo says of it, so a goal is found without asking a Worker. */
+export interface GoalControllerIdentity {
+  readonly version: 1;
+  readonly scope: string;
+  readonly principal: string;
+  readonly goalRunId: string;
+  /** The digest of the create request, so a repeated create is told from a conflicting one. */
+  readonly digest: string;
+}
+
+/** What every attempt of a goal starts from, fixed when the goal is created (COR-3186). */
+export interface GoalAttemptPlan {
+  readonly definition: TemporalAgentDefinition;
+  /**
+   * The conversation a `fresh-from-artifact` retry starts from: the instructions and the handoff
+   * artifact the host vouched for when the goal was created.
+   */
+  readonly freshConversation?: ConversationHistory | undefined;
+}
+
+export interface GoalControllerStart {
+  readonly identity: GoalControllerIdentity;
+  /** The goal's record as created, with only an attempt bound. */
+  readonly state: GoalState;
+  readonly plan: GoalAttemptPlan;
+}
+
+/** What an attempt of a goal returns: its result and its pinned validator's verdict. */
+export interface GoalAttemptOutcome {
+  readonly result: StoredRunResult | undefined;
+  readonly verdict: GoalAttemptVerdict | undefined;
+  /** The validator could not run: the pinned version was unavailable, or its Activity failed. */
+  readonly validatorFailure?:
+    | {
+        readonly unavailable: boolean;
+        readonly message: string;
+        readonly startedAt: string;
+        readonly completedAt: string;
+      }
+    | undefined;
+}
+
+/**
+ * What the goal controller asks `bureauAdvanceGoal` to record or decide. Only `next`, the next
+ * attempt's start, asks for the owner's authority; every other event records an outcome.
+ */
+export type GoalEvent =
+  | { readonly kind: 'next' }
+  | { readonly kind: 'started'; readonly attemptIndex: number }
+  | { readonly kind: 'start-failed'; readonly message: string }
+  | { readonly kind: 'ended'; readonly attemptIndex: number; readonly outcome: GoalAttemptOutcome }
+  | { readonly kind: 'failed'; readonly attemptIndex: number; readonly message: string }
+  | {
+      readonly kind: 'cancel';
+      readonly marker: {
+        readonly requestedAt: string;
+        readonly principal?: string | undefined;
+        readonly reason?: string | undefined;
+      };
+    };
+
+export interface GoalAdvanceRequest {
+  readonly start: GoalControllerStart;
+  readonly state: GoalState;
+  readonly event: GoalEvent;
+  /** The conversation the last attempt committed, which a `continue` retry starts from. */
+  readonly previous?: ConversationHistory | undefined;
+  /** The conversation attempt 0 committed, which a `fork-from-baseline` retry starts from. */
+  readonly baseline?: ConversationHistory | undefined;
+}
+
+export interface GoalAdvance {
+  readonly state: GoalState;
+  /** The attempt to start next; absent when the goal has ended or waits on its running attempt. */
+  readonly next?:
+    | {
+        readonly attemptIndex: number;
+        readonly workflowId: string;
+        readonly start: SessionStart;
+      }
+    | undefined;
+}
+
+export interface GoalCancelCommand {
+  /** The caller, which the cancellation records; a trusted cancel names none, as on Weft. */
+  readonly principal?: string | undefined;
+  readonly reason?: string | undefined;
+  readonly expectedRevision?: number | undefined;
+}
+
+export interface GoalCancelResult {
+  readonly outcome: 'canceled' | 'already-terminal' | 'stale-revision';
+  readonly goal: GoalState;
 }
 
 export interface InputObservation {
@@ -161,10 +582,13 @@ export function replayInput(prior: InputObservation, command: InputCommand): Inp
       };
 }
 
+/** A repeated decision ID replays its receipt when it asks the same; otherwise it conflicts. */
 export function replayReview(prior: ReviewCommand, command: ReviewCommand): ReviewOutcome {
   return prior.reviewId === command.reviewId &&
     prior.revision === command.revision &&
-    prior.decision === command.decision
+    prior.decision === command.decision &&
+    prior.reason === command.reason &&
+    canonicalJson(prior.arguments) === canonicalJson(command.arguments)
     ? { status: 'replayed', decision: prior.decision }
     : { status: 'conflict' };
 }

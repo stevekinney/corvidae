@@ -67,7 +67,7 @@
     width: 100%;
     min-height: var(--_cinder-input-height);
     padding: var(--cinder-space-1) var(--cinder-space-3);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
     font-family: inherit;
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
@@ -247,7 +247,7 @@
 
   .cinder-input[data-cinder-variant='code'] {
     font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
     line-height: var(--cinder-leading-normal);
     tab-size: var(--cinder-type-tab-size);
   }
@@ -274,7 +274,7 @@
     ) {
     all: unset;
     font-family: var(--cinder-font-mono);
-    font-size: var(--cinder-text-sm);
+    font-size: max(var(--_cinder-field-text-floor, 0px), var(--cinder-text-sm));
     line-height: var(--cinder-leading-normal);
     tab-size: var(--cinder-type-tab-size);
   }

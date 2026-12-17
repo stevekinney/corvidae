@@ -48,8 +48,14 @@ Bun.serve({
   port,
   async fetch(request) {
     const file = await resolveFile(new URL(request.url).pathname);
-    if (file === null) return new Response('Not Found', { status: 404 });
-    return new Response(file);
+    if (file !== null) return new Response(file);
+    // As the deployed host does, an address no file serves gets the export's own 404 page.
+    const notFound = await resolveFile('/404.html');
+    if (notFound === null) return new Response('Not Found', { status: 404 });
+    return new Response(notFound, {
+      status: 404,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
   },
 });
 process.stdout.write(`[serve-static-export] http://127.0.0.1:${port}\n`);

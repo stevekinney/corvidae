@@ -11,10 +11,23 @@ While `open` and `anchor` are both set, `CommandMenu` writes these attributes on
 - `aria-controls` set to the listbox id
 - `aria-autocomplete="list"`, or `"both"` when the host already says `both` (the host does that when it passes `onComplete` for inline ghost-text completion; see below)
 - `aria-activedescendant` set to the active row, and removed while no row is active
+- `aria-multiline` removed, because a `combobox` does not support it; a multi-line host gets it back on close
 
 Closing puts every attribute it changed back to its exact prior value, including a role or `aria-controls` the host had before, and removes the ones it added. An attribute is restored only while it still holds the value `CommandMenu` wrote, so a value the host's own markup sets in the meantime (for example `aria-expanded` bound to `open`) is never overwritten by a stale one. A host that already sets the same attributes, as the playground example and `ChatComposerPopover` do, keeps working: the writes match and change nothing.
 
 This is the textarea-autocomplete pattern. ARIA gives a textbox that suggests values in a popup the `combobox` role, and it is also what axe's `scrollable-region-focusable` rule needs a scrolling region to be in the tab order, to hold something that is, or to be the popup of a `role="combobox"`. The listbox is that popup, because the host is a combobox while the menu is open (see "Host semantics"), so the list needs no tab stop of its own. A tab stop on the listbox or on an option would not help a keyboard user anyway: the arrow keys are bound to the host, so a focused listbox would be a dead stop.
+
+## Caret source anchors
+
+A host that is not a text field, a `contenteditable` editor for one, anchors the menu with a caret source: `{ element, getCaretRect }`. Everything above applies to `element` exactly as it does to a text field, so the listbox, the combobox semantics and the keyboard model are the same for both.
+
+- **Host semantics.** `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-autocomplete="list"` and `aria-activedescendant` are written onto `element` while the menu is open and restored on close, the same as for a text field. A `contenteditable` host that is a `role="textbox"` becomes a `combobox` while the menu is open and goes back afterwards. `onStateChange` reports the listbox id and the active option id, so a host that sets `aria-controls` and `aria-activedescendant` itself can.
+- **Focus.** Focus stays in `element` for as long as the menu is open. The listbox is never focused, and the menu takes no tab stop.
+- **Keys.** Arrow Up, Arrow Down, Home and End move the active option; Enter and Tab select it; Escape dismisses. Each is default-prevented, and Enter, Tab and Escape also stop propagating, so a host listener above `element` does not also act on them. Tab selects exactly as Enter does, which is how a rich composer completes (a text field anchor leaves Tab to focus traversal unless ghost text is visible). Tab with no active option, and Shift, Alt, Control or Meta with Tab, are left alone, so Shift+Tab always moves focus backward. The menu's listener sits on `element` itself and is added when the menu opens, so a host handler on the same element that was added earlier still runs first: a rich editor hands the menu these keys, Tab included, through its own key hook. Modified navigation keys are left alone.
+- **IME composition.** Keys pressed during composition (`isComposing`, or the legacy `keyCode` 229) never navigate, select or dismiss.
+- **Escape latch.** After Escape, the menu stays closed for as long as the caret has not moved: a text field latches on its value and selection, a caret source on the caret rectangle's top-left corner, or on the host's `query` when the host reports no rectangle. The caret moving lifts it.
+- **No ghost text.** Inline ghost-text completion is a text field feature, and `onComplete` together with a caret source is a type error.
+- **Reading the caret.** `getCaretRect` is read on every reposition. The menu also reads it again on each input, click, key release and, while open, each selection change in the document. A host with another trigger for moving the caret hands the menu a new caret source object.
 
 ## Empty state
 
@@ -52,7 +65,7 @@ The ghost span is `aria-hidden="true"` — it is never announced as user-entered
 | `End` | Pre-existing, now documented: jumps the active item to the last enabled option. Does **not** accept ghost text — see (b). |
 | `ArrowRight`, unmodified, at field end | Accepts ghost text when visible (see (b)). Otherwise native caret move (no-op, since caret is already at the end). |
 | `ArrowRight`, caret mid-value | Native caret move. Ghost text is never visible here (gated on caret-at-field-end), so nothing is intercepted. |
-| `Tab`, unmodified | Accepts ghost text when visible (see (b)). Otherwise untouched — native focus traversal. |
+| `Tab`, unmodified | Accepts ghost text when visible (see (b)). Otherwise untouched with a text field anchor — native focus traversal. A caret source anchor has no ghost text and selects the active option instead (see "Caret source anchors"). |
 | `Shift+Tab` | Never intercepted, ghost visible or not. |
 | `Enter` | Always activates the listbox selection (pre-existing). Never accepts ghost text. |
 | `Escape`, ghost visible | First stage: dismisses the ghost text only. Menu stays open. Does not touch the existing Escape-dismiss latch. |

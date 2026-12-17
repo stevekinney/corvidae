@@ -126,7 +126,11 @@
     >
       Checks
       {#if issues > 0}
-        <Badge variant={exportBlocked ? 'danger' : 'warning'} size="xs" data-testid="findings-count"
+        <Badge
+          variant={exportBlocked ? 'danger' : 'warning'}
+          size="md"
+          class="app-bar__count"
+          data-testid="findings-count"
           >{issues}<span class="sr-only">&nbsp;{issues === 1 ? 'issue' : 'issues'}</span></Badge
         >
       {/if}
@@ -148,6 +152,11 @@
 </header>
 
 <style>
+  /* The medium badge keeps the bar's 12px type step; without its block padding it stays no
+     taller than the Checks label, so the label stays centred in its button. */
+  .app-bar :global(.app-bar__count) {
+    padding-block: 0;
+  }
   .app-bar {
     display: flex;
     flex-wrap: wrap;
@@ -167,38 +176,48 @@
     gap: 8px;
     min-width: 0;
   }
+  /* At large text the theme menu drops under the title rather than squeezing its name. */
   .app-bar__start {
     flex: 1 1 auto;
+    flex-wrap: wrap;
   }
   .app-bar__end {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
   .app-bar__history {
+    flex-shrink: 0;
     gap: 2px;
   }
+  /*
+   * The title and the save state may shrink and wrap, breaking inside a long word, so a long
+   * title or a translated status stays inside the bar instead of pushing the controls off it.
+   */
   h1 {
+    min-width: 0;
     margin: 0;
     font-size: var(--cinder-text-md);
     font-weight: var(--cinder-font-semibold);
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   h1:focus {
     outline: none;
   }
+  /* Whole at its own width, and never wider than the bar: a long status breaks inside itself. */
   .app-bar__theme,
   .app-bar__save {
+    flex-shrink: 0;
+    max-width: 100%;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
+  /* The notice wraps rather than cutting the name of what was undone (WCAG 1.4.4). */
   .app-bar__notice {
-    overflow: hidden;
-    max-width: 22rem;
+    max-width: min(22rem, 100%);
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .app-bar__blocked {
     color: var(--cinder-status-danger-text, var(--cinder-text-default));
@@ -216,14 +235,27 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /*
+   * The count's hidden "issues" word sits inside the badge's own box. Left at its static place
+   * it hung below the button's label, so the label read as sitting low in the button.
+   */
+  :global([data-testid='findings-count']) {
+    position: relative;
+  }
+  :global([data-testid='findings-count'] > .sr-only) {
+    inset-block-start: 0;
+    inset-inline-start: 0;
+  }
   /* A phone keeps the start side on one line and moves the actions to a second row. */
   @media (max-width: 767.98px) {
     .app-bar {
       padding: 8px 12px;
     }
+    /* The actions keep their size; at the narrowest widths they take another row instead of
+       squeezing Undo and Redo below their targets. */
     .app-bar__end {
       flex: 1 1 100%;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       gap: 4px;
       justify-content: space-between;
     }
@@ -232,8 +264,9 @@
     .app-bar__back-text {
       display: none;
     }
+    /* Beside the save state when it fits, otherwise on a row of its own, never a sliver. */
     .app-bar__notice {
-      flex: 1 1 0;
+      flex: 1 1 8rem;
       min-width: 0;
     }
   }

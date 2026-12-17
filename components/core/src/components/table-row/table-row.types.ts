@@ -48,6 +48,16 @@ export type TableRowProps = Omit<HTMLAttributes<HTMLTableRowElement>, 'class'> &
   class?: string;
   /** Marks the current row. The consumer is responsible for marking only one row current per table. */
   current?: boolean;
+  /**
+   * Attaches this body row to the row before it, for a row that belongs to it, such as a
+   * full-width note about it (a Callout in a cell that spans every column). No divider falls
+   * between the two, so the divider under this row is the pair's. Hovering either row tints both,
+   * and the row before's open or current tint covers this row too. In a selectable table an
+   * attached row takes no selection props and draws an empty selection cell: the row before it is
+   * the one selected.
+   * @default false
+   */
+  attached?: boolean;
   /** Cell children (TableCell or TableHeaderCell). */
   children: Snippet;
 } & TableRowSelectionProps;

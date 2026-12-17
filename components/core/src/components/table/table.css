@@ -664,6 +664,19 @@
     text-align: right;
   }
 
+  /* `verticalAlign` (cinder#1633): a `top` table puts every body cell's first line at the top of its
+   * row, so cells of different heights share one line across it, and a cell's own value overrides
+   * the table's. Declared after the selection and `controls="fit"` cells' `middle`, which a `top`
+   * table overrides too, so a row's checkbox sits on that first line with the rest. */
+  .cinder-table[data-cinder-vertical-align='top'] .cinder-table__cell,
+  .cinder-table .cinder-table__cell[data-cinder-vertical-align='top'] {
+    vertical-align: top;
+  }
+
+  .cinder-table .cinder-table__cell[data-cinder-vertical-align='middle'] {
+    vertical-align: middle;
+  }
+
   /* ----------------------------------------
    * Stacking (COR-2771) — a table whose cells hold controls, or a `fit` table, never scrolls
    * sideways on a narrow container: below its stack width each body row becomes a card. CSS
@@ -801,6 +814,37 @@
       outline: 1px solid Highlight;
       outline-offset: -1px;
     }
+  }
+
+  /* `attached` (cinder#1635): a row attached to the row before it (a note about that row) reads as
+   * one with it. No divider falls between them, so the divider under the attached row is the pair's;
+   * hovering either row tints both; and the row before's open or current tint covers the attached
+   * row too. The hover pair skips an open or current row, which keeps its own tint. */
+  .cinder-table__body
+    .cinder-table__row:has(+ .cinder-table__row[data-cinder-attached])
+    > .cinder-table__cell {
+    border-bottom: 0;
+  }
+
+  @media (hover: hover) {
+    .cinder-table__body
+      .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(
+        + .cinder-table__row[data-cinder-attached]:hover
+      ),
+    .cinder-table__body
+      .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current])
+      + .cinder-table__row[data-cinder-attached] {
+      background: var(--_cinder-table-row-hover);
+    }
+  }
+
+  .cinder-table
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+    + .cinder-table__row[data-cinder-attached],
+  .cinder-table
+    .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+    + .cinder-table__row[data-cinder-attached]:hover {
+    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
   }
 
   /* The stacked forms, generated from `table-stack-rules.ts` by
@@ -959,6 +1003,23 @@
       )
       .cinder-table__body
       .cinder-table__row:last-child {
+      border-bottom: 0;
+    }
+    .cinder-table:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__row:has(+ .cinder-table__row[data-cinder-attached]) {
       border-bottom: 0;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
@@ -1439,6 +1500,20 @@
       )
       .cinder-table__body
       .cinder-table__row:last-child {
+      border-bottom: 0;
+    }
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__row:has(+ .cinder-table__row[data-cinder-attached]) {
       border-bottom: 0;
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
@@ -2637,6 +2712,52 @@
       .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
+    @media (hover: hover) {
+      .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+          [data-cinder-stack-form='card'],
+          :where(:not([data-cinder-stack-form])):not(
+            :has(
+              > .cinder-table__body
+                > .cinder-table__row
+                > .cinder-table__cell[data-cinder-controls='']
+            )
+          )
+        )
+        .cinder-table__body
+        .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(
+          + .cinder-table__row[data-cinder-attached]:hover
+        )::after,
+      .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+          [data-cinder-stack-form='card'],
+          :where(:not([data-cinder-stack-form])):not(
+            :has(
+              > .cinder-table__body
+                > .cinder-table__row
+                > .cinder-table__cell[data-cinder-controls='']
+            )
+          )
+        )
+        .cinder-table__body
+        .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current])
+        + .cinder-table__row[data-cinder-attached]::after {
+        background: var(--_cinder-table-row-hover);
+      }
+    }
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+      + .cinder-table__row[data-cinder-attached]::after {
+      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
+    }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
         [data-cinder-stack-form='card'],
         :where(:not([data-cinder-stack-form])):not(
@@ -2922,6 +3043,23 @@
       )
       .cinder-table__body
       .cinder-table__row:last-child {
+      border-bottom: 0;
+    }
+    .cinder-table[data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__row:has(+ .cinder-table__row[data-cinder-attached]) {
       border-bottom: 0;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
@@ -3402,6 +3540,20 @@
       )
       .cinder-table__body
       .cinder-table__row:last-child {
+      border-bottom: 0;
+    }
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__row:has(+ .cinder-table__row[data-cinder-attached]) {
       border-bottom: 0;
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
@@ -4598,6 +4750,52 @@
       )
       .cinder-table__body
       .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
+      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
+    }
+    @media (hover: hover) {
+      .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+          [data-cinder-stack-form='card'],
+          :where(:not([data-cinder-stack-form])):not(
+            :has(
+              > .cinder-table__body
+                > .cinder-table__row
+                > .cinder-table__cell[data-cinder-controls='']
+            )
+          )
+        )
+        .cinder-table__body
+        .cinder-table__row:not([data-cinder-open], [data-cinder-current]):has(
+          + .cinder-table__row[data-cinder-attached]:hover
+        )::after,
+      .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+          [data-cinder-stack-form='card'],
+          :where(:not([data-cinder-stack-form])):not(
+            :has(
+              > .cinder-table__body
+                > .cinder-table__row
+                > .cinder-table__cell[data-cinder-controls='']
+            )
+          )
+        )
+        .cinder-table__body
+        .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current])
+        + .cinder-table__row[data-cinder-attached]::after {
+        background: var(--_cinder-table-row-hover);
+      }
+    }
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-table__body
+      .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+      + .cinder-table__row[data-cinder-attached]::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(

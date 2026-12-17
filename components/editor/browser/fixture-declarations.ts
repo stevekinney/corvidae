@@ -6,6 +6,9 @@ export const editorAppFixtureDeclarations = {
   'diff-review': ['assertion'],
   'diff-viewer': ['assertion'],
   'markdown-editor': ['assertion'],
+  // The two `completion-open` states capture the `@` completion open at the caret, and at the
+  // caret's inline end; the host reads the name from `?fixture=` (`markdown-editor-caret.svelte`).
+  'markdown-editor-caret': ['assertion', 'completion-open', 'completion-open-inline-end'],
   'markdown-editor-template-placeholders': ['assertion'],
   'review-editor': ['assertion'],
   'review-editor-accessibility': ['assertion'],

@@ -1,4 +1,5 @@
 import staticHostConfiguration from '../static-host.json';
+import { handleMcpRequest } from './mcp/mcp-endpoint.ts';
 import { headersFor, parseStaticHostConfiguration, staticRedirect } from './static-host-policy.ts';
 
 type Environment = {
@@ -14,8 +15,10 @@ export default {
     const redirect = staticRedirect(configuration, url);
     if (redirect !== undefined) return redirect;
 
-    const asset = await env.ASSETS.fetch(request);
-    const response = new Response(asset.body, asset);
+    // The MCP server answers `/mcp`; every other path is the static site's.
+    const answer =
+      (await handleMcpRequest(request, env.ASSETS)) ?? (await env.ASSETS.fetch(request));
+    const response = new Response(answer.body, answer);
     for (const [name, value] of headersFor(configuration, url.pathname)) {
       response.headers.set(name, value);
     }

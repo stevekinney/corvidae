@@ -67,6 +67,71 @@ const SLOW_LANE_FLAGS = ['--conditions', 'browser', '--conditions', 'svelte', '-
 const MOUNT_HEAVY_TEST = 'src/component-page.test.ts';
 
 /**
+ * The shell unit tests (COR-2086): discovery, component sources, watcher invalidation, the server
+ * and the component page. They run against two or three synthetic component sources
+ * (`src/synthetic-component-sources.test-support.ts`), so their cost does not grow with the
+ * packages' real component inventory, and `shell-test-sources.test.ts` fails a file here that
+ * imports or names a real package's source.
+ */
+export const SHELL_TEST_FILES = [
+  'src/component-page.test.ts',
+  'src/component-sources.test.ts',
+  'src/discover.test.ts',
+  'src/family-discovery.test.ts',
+  'src/file-watcher-invalidation.test.ts',
+  'src/playground-server.test.ts',
+] as const;
+
+/**
+ * The tests that intentionally read the real packages' sources and assets, each with what only the
+ * real tree can show. They are not shell tests and run in the lane their suffix names. The list
+ * names the cases confirmed from the line that reads a real asset, not every test that spells a
+ * package name.
+ */
+export const REAL_ASSET_TEST_FILES = {
+  // The cases split out of the shell tests, which keep what only the real tree can show.
+  'src/discover-real-sources.slow.test.ts':
+    'the compose-only filter and its drift guard, the real example inventory, and the analyzer agreeing with discovery over every real component',
+  'src/component-sources-real-packages.slow.test.ts':
+    'the real Chat and Editor manifests list every documented component, and the documentation-primitive exclusion over the real Cinder',
+  'src/playground-server-real-assets.slow.test.ts':
+    'the /styles and /components routes bound to the real core by static-assets.ts, the bundled documentation CSS, the compose-only manifest, and the full canonical/2 size ratio of a real page',
+  // Integration and slow cases that read the real packages' source or serve their stylesheets.
+  'src/playground-server.slow.test.ts':
+    'the real Chat stylesheet route (/package-components/chat/chat/chat.css) served by the booted server',
+  'src/analyze.slow.test.ts':
+    'the shared ts-morph projects over the real Cinder, Chat and Editor sources',
+  'scripts/static-export.integration.test.ts':
+    'a static export built from the real Cinder source (CINDER_COMPONENT_SOURCE)',
+  'scripts/static-export.slow.test.ts': 'runStaticExport over the real packages',
+  // Theme and stylesheet cases that read real assets.
+  'src/static-assets.test.ts':
+    'a probe stylesheet written into the real core src/styles and served back',
+  'src/theme-runtime-bundle.test.ts': 'the theme runtime bundle, read from its real source file',
+  'src/shell-app/color-token-registry.test.ts':
+    'the real token registry, imported from the Cinder tokens runtime',
+  'src/shell-app/theme-accessibility.test.ts':
+    'the real contrast pairings (CONTRAST_PAIRINGS) from the Cinder tokens runtime',
+  'src/shell-app/theme-export.test.ts':
+    'the real base theme (CINDER_BASE) from the Cinder tokens runtime',
+  // Unit cases that read the real component tree.
+  'src/analyze.test.ts': 'analysis of real component files, with real repository-relative paths',
+  'src/cinder-dependencies.test.ts': 'the real core package.json dependencies',
+  'src/component-documentation.test.ts': 'the documentation payload of real Cinder and Chat',
+  'src/declared-examples.test.ts': 'the real `<name>.examples.json` files',
+  'src/fixture-bundle.test.ts': 'fixtures built from the real core components root',
+  'src/manifest-reference.test.ts': 'manifests analyzed from the real core components root',
+  'src/readme-tables.test.ts': 'the tables of the real component READMEs',
+  'src/source-fingerprint.test.ts': 'the fingerprint source directories of the real packages',
+  'scripts/check-raw-native-controls.test.ts': 'the raw native control check over the real roots',
+  'src/component-page-children-seed.test.ts': 'the real component implementations it seeds',
+  'src/component-page-live-preview.test.ts': 'the real component implementations it previews',
+  'src/component-page-static-code-block.test.ts': 'the real code-block source and stylesheet',
+  'src/component-page-overview-stage.test.ts':
+    'every real component and its examples through real discovery',
+} as const satisfies Record<string, string>;
+
+/**
  * Tests that are slow by nature (COR-1499) live in `*.slow.test.ts` files. The default lane skips
  * them and `--slow` runs only them, serially after the fast phase, so their contention stays out
  * of the fast lane. The fast lane writes one JUnit report per process for the root duration ratchet.

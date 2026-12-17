@@ -17,7 +17,7 @@ let database: D1Database;
 
 beforeAll(async () => {
   worker = await startWorker({ entry, d1Databases: ['DB'] });
-  database = (await worker.getD1Database('DB')) as D1Database;
+  database = await worker.getD1Database('DB');
   await migrate(database);
 });
 

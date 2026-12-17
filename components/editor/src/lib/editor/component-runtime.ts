@@ -52,4 +52,10 @@ export {
 export { setEditorReadonly } from './editor-lifecycle.ts';
 export { getShortcutDisplay } from './keymap-shortcuts.ts';
 export { DEFAULT_DEBOUNCE_MS } from './types.ts';
-export type { EditorHandle, EditorSelection, EditorState } from './types.ts';
+export type {
+  CaretContext,
+  CaretReplacement,
+  EditorHandle,
+  EditorSelection,
+  EditorState,
+} from './types.ts';

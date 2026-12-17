@@ -1,7 +1,9 @@
 import type { LucideProps } from '@lucide/svelte';
 import type { Component } from 'svelte';
 export { default as ArrowDown } from '@lucide/svelte/icons/arrow-down';
+export { default as ArrowDownWideNarrow } from '@lucide/svelte/icons/arrow-down-wide-narrow';
 export { default as ArrowUp } from '@lucide/svelte/icons/arrow-up';
+export { default as ArrowUpDown } from '@lucide/svelte/icons/arrow-up-down';
 export { default as Ban } from '@lucide/svelte/icons/ban';
 export { default as Bold } from '@lucide/svelte/icons/bold';
 export { default as Bookmark } from '@lucide/svelte/icons/bookmark';

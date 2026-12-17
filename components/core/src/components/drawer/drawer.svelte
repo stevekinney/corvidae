@@ -38,6 +38,7 @@
     closeButtonVisible = true,
     fitContent = false,
     modal = true,
+    focusOnOpen = false,
     surface = 'inset',
     title,
     titleText,
@@ -215,6 +216,16 @@
         (isValidNonModalFocusTarget(activeElement) && activeElement) ||
         null;
       wasNonModalOpen = true;
+      // Opt-in: the panel mounts in this same update, so focus moves once it has rendered.
+      if (untrack(() => focusOnOpen)) {
+        void tick().then(() => {
+          if (!open || !nonModalAsideElement) return undefined;
+          const autofocused = nonModalAsideElement.querySelector<HTMLElement>('[autofocus]');
+          if (autofocused) autofocused.focus();
+          if (!autofocused || document.activeElement !== autofocused) bodyElement?.focus();
+          return undefined;
+        });
+      }
       return;
     }
 

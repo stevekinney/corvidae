@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Search and select facets';
   export const description =
-    'Two separate single-choice selects beside a search field, as a memory list uses them: "Kind: All" and "Written by: Anyone". A bar of selects has nothing to collapse, so it stacks in a narrow container instead.';
+    'Two separate single-choice selects beside a search field, as a memory list uses them: "Kind: Fact" and "Written by: Anyone". Kind holds a value, so it reads as set in the accent; Written by is at its clearing row. A bar of selects has nothing to collapse, so it stacks in a narrow container instead.';
 </script>
 
 <script lang="ts">
@@ -29,7 +29,7 @@
     },
   ];
 
-  let appliedFilters = $state<AppliedFilter[]>([]);
+  let appliedFilters = $state<AppliedFilter[]>([{ key: 'kind', value: 'fact', label: 'Kind' }]);
   let searchQuery = $state('');
 
   function setFilter(key: string, value: string) {

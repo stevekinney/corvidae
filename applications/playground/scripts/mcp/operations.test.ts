@@ -1,0 +1,466 @@
+import { describe, expect, test } from 'bun:test';
+
+import { ComponentKnowledge } from './component-knowledge.ts';
+import { createKnowledgeHandler } from './mcp-endpoint.ts';
+import type { KnowledgeHost } from './operations.ts';
+import { TokenKnowledge } from './token-knowledge.ts';
+
+const component = (id: string, overrides: Record<string, unknown> = {}) => ({
+  id,
+  name: id,
+  exportName: id,
+  import: '@example/one',
+  category: 'action',
+  status: 'stable',
+  purpose: `The ${id}.`,
+  tags: [],
+  useWhen: ['Anything.'],
+  avoidWhen: [],
+  related: [],
+  hasExamples: true,
+  hasConstraints: true,
+  ...overrides,
+});
+
+/** Two packages that both have a `Card`, so the name names neither. */
+const knowledge = new ComponentKnowledge([
+  {
+    name: '@example/one',
+    manifest: {
+      overlapFamilies: { surface: ['first-card', 'tile'] },
+      rules: [
+        {
+          subject: 'formatThing',
+          id: 'UI-206',
+          handling: 'default',
+          note: 'Joined.',
+          test: 'a.test.ts',
+        },
+      ],
+      components: [
+        component('first-card', { name: 'Card', exportName: 'FirstCard' }),
+        component('tile', {
+          name: 'Tile',
+          exportName: 'Tile',
+          rules: [
+            { id: 'UI-206', handling: 'option', option: 'wrap', note: 'Wraps.', test: 'b.test.ts' },
+            { id: 'UI-002', handling: 'caller', note: 'The page must.' },
+          ],
+        }),
+      ],
+    },
+  },
+  {
+    name: '@example/two',
+    manifest: {
+      overlapFamilies: {},
+      components: [
+        component('second-card', {
+          name: 'Card',
+          exportName: 'SecondCard',
+          import: '@example/two',
+        }),
+      ],
+    },
+  },
+]);
+
+const guidanceTopics = [
+  {
+    topic: 'composition',
+    summary: 'How a page is laid out.',
+    sections: ['Composing a page'],
+    text: '## Composing a page\n\nUse a `Tile`.',
+    components: ['tile', 'not-in-the-manifest'],
+  },
+  {
+    topic: 'page-archetypes',
+    summary: 'The kinds of page.',
+    sections: ['Page archetypes'],
+    text: '## Page archetypes\n\nA page is one of these.',
+    components: ['first-card'],
+    archetypes: [
+      {
+        name: 'Browse',
+        purpose: 'Find records.',
+        focalElement: 'The record.',
+        components: ['tile'],
+      },
+    ],
+  },
+];
+
+const tokenDocument = {
+  namespaces: ['accent', 'surface'],
+  tokens: [
+    {
+      name: '--cinder-accent-text',
+      namespace: 'accent',
+      category: 'color',
+      component: null,
+      description: 'Accent used as text.',
+      light: 'oklch(45% 0.22 270)',
+      dark: 'oklch(72% 0.14 270)',
+    },
+    {
+      name: '--cinder-surface-raised',
+      namespace: 'surface',
+      category: 'color',
+      component: null,
+      description: 'A lifted surface.',
+      light: 'white',
+      dark: null,
+    },
+  ],
+};
+
+const host: KnowledgeHost = {
+  knowledge,
+  readAsset: async () => ({ props: {}, variables: [] }),
+  guidanceIndex: async () => guidanceTopics.map(({ topic, summary }) => ({ topic, summary })),
+  guidanceTopic: async (topic) => guidanceTopics.find((entry) => entry.topic === topic)!,
+  tokens: async () => new TokenKnowledge(tokenDocument),
+  publishedVersions: async () =>
+    new Map<string, string | null>([
+      ['@example/one', '4.5.6'],
+      ['@example/two', null],
+      ['@lostgradient/cinder', '9.8.7'],
+    ]),
+};
+
+const handler = createKnowledgeHandler(host);
+
+/** A JSON-RPC call to the stateless legacy lane, answered as JSON. */
+async function rpc(method: string, params: Record<string, unknown>): Promise<any> {
+  const response = await handler(
+    new Request('https://cinder.test/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': '2025-11-25',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    }),
+  );
+  const body = await response.text();
+  const data = body.split('\n').find((line) => line.startsWith('data: '));
+  return JSON.parse(data === undefined ? body : data.slice('data: '.length)).result;
+}
+
+const call = (name: string, args: Record<string, unknown>) =>
+  rpc('tools/call', { name, arguments: args });
+
+describe('get_component', () => {
+  test('is a tool error listing the candidates when a name names two components', async () => {
+    const result = await call('get_component', { id: 'Card' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('Unprocessable');
+    for (const text of [result.structuredContent.message, result.structuredContent.remediation]) {
+      expect(text).toContain('first-card (@example/one)');
+      expect(text).toContain('second-card (@example/two)');
+    }
+  });
+
+  test('answers an id, and a name or export name that only one component has', async () => {
+    for (const id of ['first-card', 'FirstCard', 'tile', 'Tile']) {
+      const result = await call('get_component', { id });
+      expect(result.isError).toBeFalsy();
+      expect(result.structuredContent.id).toBe(
+        id.toLowerCase() === 'firstcard' ? 'first-card' : id.toLowerCase(),
+      );
+    }
+  });
+});
+
+describe('get_rule_guidance', () => {
+  test('lists the component claims, then the package claims, and never the test that shows one', async () => {
+    const result = await call('get_rule_guidance', { id: 'ui-206' });
+    expect(result.isError).toBeFalsy();
+    const answer = result.structuredContent;
+    expect(answer).toMatchObject({ id: 'UI-206', claimed: true });
+    expect(answer.claims).toEqual([
+      expect.objectContaining({
+        kind: 'component',
+        component: expect.objectContaining({ id: 'tile', package: '@example/one' }),
+        package: '@example/one',
+        publishedVersion: '4.5.6',
+        handling: 'option',
+        option: 'wrap',
+        note: 'Wraps.',
+      }),
+      expect.objectContaining({
+        kind: 'package',
+        subject: 'formatThing',
+        package: '@example/one',
+        handling: 'default',
+        note: 'Joined.',
+      }),
+    ]);
+    expect(JSON.stringify(answer)).not.toContain('.test.ts');
+  });
+
+  test('says Cinder makes no claim on a rule in the index that nothing claims', async () => {
+    const result = await call('get_rule_guidance', { id: 'UI-001' });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ claimed: false, claims: [] });
+    expect(result.structuredContent.message).toContain('Cinder makes no claim');
+  });
+
+  test('is a not-found tool error for a rule the pinned index lacks, keeping the identifier', async () => {
+    const result = await call('get_rule_guidance', { id: 'UI-999' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('NotFound');
+    expect(result.structuredContent.data).toMatchObject({
+      identifier: 'UI-999',
+      identifiers: ['UI-999'],
+    });
+  });
+
+  test('get_component carries the same claims, without their test', async () => {
+    const result = await call('get_component', { id: 'tile' });
+    expect(result.structuredContent.rules.map((claim: { id: string }) => claim.id)).toEqual([
+      'UI-206',
+      'UI-002',
+    ]);
+    expect(JSON.stringify(result.structuredContent.rules)).not.toContain('.test.ts');
+  });
+});
+
+describe('compare_components', () => {
+  test('lists every unknown identifier in its fault, not the first alone', async () => {
+    const result = await call('compare_components', { ids: ['tile', 'nope', 'missing'] });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('NotFound');
+    expect(result.structuredContent.data).toEqual({
+      resource: 'component',
+      identifier: 'nope',
+      identifiers: ['nope', 'missing'],
+    });
+    expect(result.structuredContent.message).toContain('"nope", "missing"');
+    expect(result.structuredContent.remediation).toContain('"nope"');
+    expect(result.structuredContent.remediation).toContain('"missing"');
+  });
+
+  test('is a tool error listing the candidates when an identifier is ambiguous', async () => {
+    const result = await call('compare_components', { ids: ['tile', 'Card'] });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('Unprocessable');
+    expect(result.structuredContent.remediation).toContain('first-card (@example/one)');
+    expect(result.structuredContent.remediation).toContain('second-card (@example/two)');
+  });
+
+  test('answers the components and the families they share, with no constant guidance', async () => {
+    const result = await call('compare_components', { ids: ['first-card', 'tile'] });
+    expect(Object.keys(result.structuredContent).toSorted()).toEqual([
+      'components',
+      'sharedOverlapFamilies',
+    ]);
+    expect(result.structuredContent.sharedOverlapFamilies).toEqual({
+      surface: ['first-card', 'tile'],
+    });
+  });
+});
+
+describe('search_components', () => {
+  test('names the published version of each result’s own package, null when it has none', async () => {
+    const result = await call('search_components', { query: 'card' });
+    const byId = new Map<string, any>(
+      result.structuredContent.results.map((hit: { id: string }) => [hit.id, hit]),
+    );
+    expect(byId.get('first-card').publishedVersion).toBe('4.5.6');
+    expect(byId.get('second-card').publishedVersion).toBeNull();
+  });
+
+  test('publishes the fields of its schema and none of the ranking’s or the manifest’s', async () => {
+    const result = await call('search_components', { query: 'tile' });
+    const [hit] = result.structuredContent.results;
+    expect(Object.keys(hit).toSorted()).toEqual(
+      [
+        'avoidWhen',
+        'category',
+        'exportName',
+        'id',
+        'importSpecifier',
+        'name',
+        'overlapFamilies',
+        'package',
+        'publishedVersion',
+        'purpose',
+        'related',
+        'status',
+        'tags',
+        'useWhen',
+      ].toSorted(),
+    );
+  });
+});
+
+describe('get_guidance', () => {
+  test('lists the topics, each with its summary, and the version of the package that ships them', async () => {
+    const result = await call('get_guidance', {});
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.topics).toEqual([
+      { topic: 'composition', summary: 'How a page is laid out.' },
+      { topic: 'page-archetypes', summary: 'The kinds of page.' },
+    ]);
+    expect(result.structuredContent.package).toBe('@lostgradient/cinder');
+    expect(result.structuredContent.publishedVersion).toBe('9.8.7');
+  });
+
+  test('names the components a topic mentions by identifier, and skips one the manifests lack', async () => {
+    const result = await call('get_guidance', { topic: 'Composition' });
+    expect(result.structuredContent.text).toContain('Use a `Tile`.');
+    expect(result.structuredContent.components).toEqual([
+      {
+        id: 'tile',
+        name: 'Tile',
+        exportName: 'Tile',
+        package: '@example/one',
+        importSpecifier: '@example/one',
+      },
+    ]);
+  });
+
+  test('gives each archetype its purpose, its focal element and the components it composes', async () => {
+    const result = await call('get_guidance', { topic: 'page-archetypes' });
+    expect(result.structuredContent.archetypes).toEqual([
+      {
+        name: 'Browse',
+        purpose: 'Find records.',
+        focalElement: 'The record.',
+        components: [
+          {
+            id: 'tile',
+            name: 'Tile',
+            exportName: 'Tile',
+            package: '@example/one',
+            importSpecifier: '@example/one',
+          },
+        ],
+      },
+    ]);
+  });
+
+  test('is a tool error naming the valid topics when the topic is unknown', async () => {
+    const result = await call('get_guidance', { topic: 'colour' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('NotFound');
+    expect(result.structuredContent.message).toContain('"composition", "page-archetypes"');
+    expect(result.structuredContent.data).toEqual({
+      resource: 'guidance topic',
+      identifier: 'colour',
+      identifiers: ['colour'],
+      validTopics: ['composition', 'page-archetypes'],
+    });
+  });
+});
+
+describe('find_tokens', () => {
+  test('answers a token with its variable, both values and its description', async () => {
+    const result = await call('find_tokens', { query: 'accent text' });
+    expect(result.structuredContent.tokens).toEqual([tokenDocument.tokens[0]!]);
+    expect(result.structuredContent.total).toBe(1);
+    expect(result.structuredContent.publishedVersion).toBe('9.8.7');
+  });
+
+  test('finds a token by the custom property it names, and keeps a value a theme lacks null', async () => {
+    const result = await call('find_tokens', { query: '--cinder-surface-raised' });
+    expect(result.structuredContent.tokens[0]).toMatchObject({
+      name: '--cinder-surface-raised',
+      light: 'white',
+      dark: null,
+    });
+  });
+
+  test('is an empty, successful result when nothing matches', async () => {
+    const result = await call('find_tokens', { query: 'zebra' });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.tokens).toEqual([]);
+    expect(result.structuredContent.total).toBe(0);
+  });
+
+  test('keeps to the namespace asked for, and counts every match before the limit', async () => {
+    const result = await call('find_tokens', { query: 'color', namespace: 'surface', limit: 1 });
+    expect(result.structuredContent.tokens.map((token: { name: string }) => token.name)).toEqual([
+      '--cinder-surface-raised',
+    ]);
+    expect(result.structuredContent.total).toBe(1);
+  });
+
+  test('is a tool error naming the valid namespaces when the namespace is unknown', async () => {
+    const result = await call('find_tokens', { query: 'text', namespace: 'colour' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('NotFound');
+    expect(result.structuredContent.message).toContain('"accent", "surface"');
+    expect(result.structuredContent.data.validNamespaces).toEqual(['accent', 'surface']);
+  });
+
+  test('is a tool error when the query holds no word', async () => {
+    const result = await call('find_tokens', { query: '--' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('Unprocessable');
+  });
+});
+
+describe('the output schemas the server lists', () => {
+  /** Every `additionalProperties` value in a JSON Schema document, wherever it sits. */
+  function additionalPropertiesIn(node: unknown): unknown[] {
+    if (Array.isArray(node)) return node.flatMap(additionalPropertiesIn);
+    if (node === null || typeof node !== 'object') return [];
+    return Object.entries(node).flatMap(([key, value]) => [
+      ...(key === 'additionalProperties' ? [value] : []),
+      ...additionalPropertiesIn(value),
+    ]);
+  }
+
+  test('close no object, so a field can be added later', async () => {
+    const { tools } = await rpc('tools/list', {});
+    expect(tools).toHaveLength(6);
+    for (const tool of tools) {
+      expect(additionalPropertiesIn(tool.outputSchema)).not.toContain(false);
+      expect(tool.outputSchema.type).toBe('object');
+    }
+  });
+
+  test('declare what an authored constraints file holds, with severity and kind left open', async () => {
+    const { tools } = await rpc('tools/list', {});
+    const get = tools.find((tool: { name: string }) => tool.name === 'get_component');
+    const { constraints } = get.outputSchema.properties;
+    const rule = constraints.properties.rules.items.properties;
+    // A new severity or kind must not break a client that validates the result.
+    for (const field of [rule.severity, rule.kind]) {
+      expect(field.type).toBe('string');
+      expect(field).not.toHaveProperty('enum');
+    }
+    expect(rule.severity.description).toContain('"error", "warning" or "info"');
+    expect(rule.kind.description).toContain('"exactlyOne", "anyOf", "allOf" or "requires"');
+    expect(Object.keys(rule.examples.properties).toSorted()).toEqual(['invalid', 'valid']);
+    const topLevel = constraints.properties.examples.properties;
+    expect(Object.keys(topLevel.invalid.items.properties)).toContain('violates');
+  });
+
+  test('give constraints an explicit schema, and examples no featured flag', async () => {
+    const { tools } = await rpc('tools/list', {});
+    const get = tools.find((tool: { name: string }) => tool.name === 'get_component');
+    const { constraints, examples } = get.outputSchema.properties;
+    // The tests a rule combines are one shared definition, which the whole schema carries.
+    const wire = JSON.stringify(get.outputSchema);
+    for (const field of ['rules', 'severity', 'allOf', 'anyOf', 'nonEmpty']) {
+      expect(wire).toContain(`"${field}"`);
+    }
+    expect(constraints.properties.rules.type).toBe('array');
+    expect(JSON.stringify(examples)).not.toContain('featured');
+    expect(Object.keys(examples.items.properties).toSorted()).toEqual([
+      'code',
+      'description',
+      'id',
+      'title',
+    ]);
+    const compare = tools.find((tool: { name: string }) => tool.name === 'compare_components');
+    expect(Object.keys(compare.outputSchema.properties).toSorted()).toEqual([
+      'components',
+      'sharedOverlapFamilies',
+    ]);
+  });
+});

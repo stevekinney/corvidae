@@ -1,0 +1,19 @@
+{
+  "$schema": "../../packages/component-tooling/src/schemas/rules-meta.schema.json",
+  "rules": [
+    {
+      "subject": "formatTimeOfDay",
+      "id": "UI-206",
+      "handling": "default",
+      "note": "Joins the time to its AM or PM with one no-break space, so a narrow row with enlarged text never wraps them apart. keepMeridiemAttached does the same for other text.",
+      "test": "components/foundation/src/utilities/format-date.test.ts"
+    },
+    {
+      "subject": "formatDateTime",
+      "id": "UI-206",
+      "handling": "default",
+      "note": "Keeps the clock time and its AM or PM on one line after the day.",
+      "test": "components/foundation/src/utilities/format-date.test.ts"
+    }
+  ]
+}

@@ -51,9 +51,10 @@ test.describe('New Schedule Workflow picker on touch', () => {
       const arrow = chevron.getBoundingClientRect();
       return (text.top + text.bottom - arrow.top - arrow.bottom) / 2;
     });
-    // The touch control still pins a known -7.5px text offset (a Backlog defect); the docked
+    // The touch control still pins a known text offset (a Backlog defect): -5px since fields type
+    // at the 16px touch floor, which took 2.5px off the -7.5px the 13px text sat at. The docked
     // panel spans the viewport (COR-2922).
-    expect(Math.abs(offset + 7.5)).toBeLessThanOrEqual(1);
+    expect(Math.abs(offset + 5)).toBeLessThanOrEqual(1);
     await trigger.tap();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const listId = await trigger.getAttribute('aria-controls');

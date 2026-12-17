@@ -10,7 +10,7 @@
  *
  * The default mode is each package's `metadata` Turborepo task. It writes only the ignored
  * `.metadata/` directory (see `lib/metadata-files.ts`): each component's schema and variables, a
- * copy of its authored examples, the package's `components.json`, and Cinder's A2UI catalog, as
+ * copy of its authored examples and constraints, the package's `components.json`, and Cinder's A2UI catalog and guidance, as
  * plain JSON with no Prettier pass. It never writes a committed file, so its outputs cannot
  * invalidate its own cache.
  *
@@ -65,14 +65,15 @@ async function runMetadataMode(pkg: ComponentPackage): Promise<void> {
     const result = results[index]!;
     writeJson(componentMetadataPath(pkg.root, name, 'schema'), result.schema);
     writeJson(componentMetadataPath(pkg.root, name, 'variables'), result.variables);
-    const examples = join(directory, `${name}.examples.json`);
-    if (existsSync(examples)) {
-      const target = componentMetadataPath(pkg.root, name, 'examples');
+    for (const kind of ['examples', 'constraints'] as const) {
+      const authored = join(directory, `${name}.${kind}.json`);
+      if (!existsSync(authored)) continue;
+      const target = componentMetadataPath(pkg.root, name, kind);
       mkdirSync(dirname(target), { recursive: true });
       // The authored `$schema` is relative to the component directory; the copy re-points it.
       writeFileSync(
         target,
-        relocatedJsonDocument(readFileSync(examples, 'utf8'), examples, target),
+        relocatedJsonDocument(readFileSync(authored, 'utf8'), authored, target),
       );
     }
   }
@@ -81,6 +82,8 @@ async function runMetadataMode(pkg: ComponentPackage): Promise<void> {
   if (pkg.isCinder) {
     const { writeA2uiCatalogMetadata } = await import('./generate-a2ui-catalog.ts');
     await writeA2uiCatalogMetadata();
+    const { writeGuidanceMetadata } = await import('./generate-guidance.ts');
+    await writeGuidanceMetadata(pkg.root);
   }
   process.stdout.write(`metadata — ${pkg.name}: ${components.length} component(s)\n`);
 }

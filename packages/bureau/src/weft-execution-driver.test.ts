@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import type { AgentDefinitions } from './agent-catalog';
 import { createBureau } from './create-bureau';
+import { createWeftExecutionDriver } from './weft-execution-driver';
 import { waitForCondition } from './test';
 import { deferred, userTexts } from './test/session-input-fixtures';
 import { createSqliteStorageFixture } from './test/storage-fixtures';
@@ -158,6 +159,54 @@ it('reports the durable operations unavailable in a process-local composition', 
   } finally {
     await bureau.dispose();
   }
+});
+
+it('reports every feature key as supported exactly when the Weft driver can start a run', () => {
+  const driver = (readResult: Parameters<typeof createWeftExecutionDriver>[0]['readResult']) =>
+    createWeftExecutionDriver({
+      scope: 'scope',
+      tasks: {} as never,
+      submitInput: async () => {
+        throw new Error('The capability report never submits input.');
+      },
+      inputSupported: false,
+      readInputReceipt: async () => undefined,
+      readResult,
+    });
+  const features = (value: 'supported' | 'unsupported') => ({
+    memory: value,
+    guardrails: value,
+    toolApproval: value,
+    expiringWait: value,
+    recurringSchedule: value,
+    childAgents: value,
+    tasks: value,
+    existingContext: value,
+  });
+  const operations = {
+    input: 'unsupported',
+    review: 'unsupported',
+    goal: 'unsupported',
+    goalAttempt: 'unsupported',
+    schedule: 'unsupported',
+  } as const;
+
+  expect(driver(async () => ({ status: 'not-found' }) as never).capabilities).toEqual({
+    ...operations,
+    start: 'supported',
+    wait: 'supported',
+    cancel: 'supported',
+    result: 'supported',
+    ...features('supported'),
+  });
+  expect(driver(undefined).capabilities).toEqual({
+    ...operations,
+    start: 'unsupported',
+    wait: 'unsupported',
+    cancel: 'unsupported',
+    result: 'unsupported',
+    ...features('unsupported'),
+  });
 });
 
 it('identifies the native wait and reports the outcome of canceling its owned run', async () => {

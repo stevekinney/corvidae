@@ -30,5 +30,6 @@ export type {
   TableProps,
   TableSectionContext,
   TableSort,
+  TableVerticalAlign,
 } from './table.types.ts';
 export { Table };

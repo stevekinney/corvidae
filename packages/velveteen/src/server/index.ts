@@ -17,6 +17,7 @@ import {
   error as httpError,
   getControl,
   LoadFailure,
+  rootErrorNode,
 } from "../data/errors.ts";
 import { createCapturedFetch } from "../data/fetch.ts";
 import { requestContext } from "./context.ts";
@@ -247,7 +248,8 @@ async function createGeneration(
       error: { message: "Not Found" },
       options: { ssr: true, csr: true },
       nodes: [],
-      branch: [{ node: null, role: "error" }],
+      // A URL no route matches renders the application's root +error.svelte when it has one.
+      branch: [{ node: rootErrorNode(registry.manifest), role: "error" }],
       fetched: [],
     };
     const reroutedEvents = new WeakSet<RequestEvent>();
