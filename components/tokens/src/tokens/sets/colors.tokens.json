@@ -206,7 +206,7 @@
             "cssProperty": "--cinder-status-neutral-background",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark(oklch(94.5% 0.004 255), oklch(26.8% 0.012 265))",
+            "cssRecipe": "light-dark(oklch(94.5% 0.004 255), oklch(31% 0.014 265))",
             "palette": {
               "family": "neutral",
               "role": "status-neutral-background"

@@ -456,7 +456,7 @@ Foreground / background / border triples for soft tinted surfaces. Use these in 
 | `--cinder-status-danger-background` | `light-dark(oklch(95% 0.025 25), color-mix(in oklab, var(--cinder-status-danger-solid) 20%, oklch(from var(--cinder-surface) l 0 h)))` | Soft danger-tinted surface background. |
 | `--cinder-status-danger-text` | `light-dark(oklch(49% 0.201 27), oklch(76% 0.14 25))` | Foreground color on the soft danger surface. |
 | `--cinder-status-danger-border` | `light-dark(oklch(80% 0.06 25), oklch(62% 0.17 25))` | Border color on the soft danger surface. |
-| `--cinder-status-neutral-background` | `light-dark(oklch(94.5% 0.004 255), oklch(26.8% 0.012 265))` | Soft neutral-tinted surface background. Neutral retains the status-triple shape so components never need ad hoc surface mixing for the default variant. |
+| `--cinder-status-neutral-background` | `light-dark(oklch(94.5% 0.004 255), oklch(31% 0.014 265))` | Soft neutral-tinted surface background. Neutral retains the status-triple shape so components never need ad hoc surface mixing for the default variant. |
 | `--cinder-status-neutral-text` | `var(--cinder-text-default)` | Foreground color on the soft neutral surface. |
 | `--cinder-status-neutral-border` | `var(--cinder-border)` | Border color on the soft neutral surface. |
 | `--cinder-accent-background` | `light-dark(color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 88%), color-mix(in oklab, var(--cinder-accent-solid) 20%, oklch(from var(--cinder-surface) l 0 h)))` | Soft accent-tinted background: mixed 88% toward the current surface in light, and in dark 20% of the accent over the surface's grey, as the status backgrounds are, so the fill still reads as a pill on a raised surface. |

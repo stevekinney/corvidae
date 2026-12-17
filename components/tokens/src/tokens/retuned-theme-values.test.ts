@@ -212,7 +212,9 @@ const DARK_VALUES: readonly ExpectedColor[] = [
   ['--cinder-status-info-border', [0.45, 0.08, 230]],
   ['--cinder-status-info-subtle', [0.8412, 0.05, 231.373]],
   ['--cinder-status-info-muted', [0.5658, 0.05, 233.142]],
-  ['--cinder-status-neutral-background', [0.268, 0.012, 265]],
+  // Loupe audit round three, 2026-12-16: 26.8% sat 1.1:1 from a raised accordion trigger, so a
+  // neutral badge lost its pill shape; 31% is 1.3:1 and the label keeps 11:1.
+  ['--cinder-status-neutral-background', [0.31, 0.014, 265]],
   ['--cinder-status-neutral-text', [0.95, 0.01, 265]],
   ['--cinder-status-dot-color', [0.78, 0.01, 265]],
 ];
