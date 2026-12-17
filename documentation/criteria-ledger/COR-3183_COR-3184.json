@@ -1,0 +1,99 @@
+{
+  "issue": "COR-3183_COR-3184",
+  "branch": "bureau-temporal/b5-correction-2",
+  "checkedAt": "37e68ba9799dce0dc537634659e5509be57e22e4",
+  "briefVersion": "32a5887d2a22",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3183 AC1",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'expires a held Temporal approval at its binding' pass (correction 1)"
+    },
+    {
+      "id": "COR-3183 AC2",
+      "status": "met-on-branch",
+      "evidence": "same test; new case 'a decision sent again across the lapse': another ID answers closed 'No pending review with id', the settling ID is answered by the Run once it settles (red: closed)"
+    },
+    {
+      "id": "COR-3183 AC3",
+      "status": "met-on-branch",
+      "evidence": "same test, decided-before-lapse and resend cases: call runs once Correction 2: tool-approval.test \"fences an attempt that stalled before its claim when the last attempt’s authority check throws\" and \"... when the last attempt cannot settle\" (red: stalled attempt ran the call)."
+    },
+    {
+      "id": "COR-3183 AC4",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'ends a Temporal Run whose approvals all expired': new cases 'input admitted while a call was held, then the call lapsed' (red: receipt rejected) and 'one call settled, then the other lapsed' (red: generate:settled-first:1 was 1); existing mixed case still continues Correction 2: case \"input that expired while a call was held, then the call lapsed\" (red: generate:stale-input:1 was 1, now 0, receipt expired); \"input admitted ... then the call lapsed\" now asserts rows (lapsed row action_required, input after it); \"a settlement and a lapse in one Workflow Task\" pins the tie rule (settlement counts last; no red, documents existing behaviour)."
+    },
+    {
+      "id": "COR-3183 AC5",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'keeps a Temporal approval's expiry across a Worker restart' pass"
+    },
+    {
+      "id": "COR-3183 AC6",
+      "status": "met-on-branch",
+      "evidence": "same session test asserts wakeAt null"
+    },
+    {
+      "id": "COR-3183 AC7",
+      "status": "met-on-branch",
+      "evidence": "agent-engine.integration 'expires an approval the same on both engines' pass"
+    },
+    {
+      "id": "COR-3183 AC8",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md Tool approvals: lifetime, expiry outcome, last-to-finish rule, pending input delivered, unsigned approval never held, a human-input wait does not expire on either engine; read"
+    },
+    {
+      "id": "COR-3183 AC9",
+      "status": "met-on-branch",
+      "evidence": "session.integration replays 0.1.0 and every recorded expiry and reviews history; expiringWait supported in both tables; README row unchanged"
+    },
+    {
+      "id": "COR-3184 AC1",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'lists Temporal reviews through bureau.reviews' incl. new case 'lists past a Run whose Worker is gone'; reviews.test.ts 'leaves out of the review list a Run whose Worker is gone, under its deadline' (red: four calls without a deadline)"
+    },
+    {
+      "id": "COR-3184 AC2",
+      "status": "met-on-branch",
+      "evidence": "same test: human-wait pre-start review, tool-approval with call, tool, arguments, round"
+    },
+    {
+      "id": "COR-3184 AC3",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'decides a Temporal review through bureau.reviews': protected round and remember refusals under the reviewed-tools policy, remember on a deny and on the pre-start review, pre-start round 1, another decider or reason on a decided review (each red-first), and approve/deny/reject matching the driver on effect, row, receipt and closed record"
+    },
+    {
+      "id": "COR-3184 AC4",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'keeps Temporal reviews with their owner' pass"
+    },
+    {
+      "id": "COR-3184 AC5",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'leaves a decided or expired Temporal review out of the list' pass; an expired review never conflicts"
+    },
+    {
+      "id": "COR-3184 AC6",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'lists Temporal reviews after a host restart' pass"
+    },
+    {
+      "id": "COR-3184 AC7",
+      "status": "met-on-branch",
+      "evidence": "no Weft path changed in this correction; focused checks ran bureau-reviews-operations, create-bureau and weft-execution-driver tests; agent-engine Weft half passes"
+    },
+    {
+      "id": "COR-3184 AC8",
+      "status": "met-on-branch",
+      "evidence": "0.1.0 and every scenario history replay; workflow.ts command changes under bureau-approval-expiry-v1 (unreleased); record-keeping outside the reviews patch issues no commands, noted at the site"
+    },
+    {
+      "id": "COR-3184 AC9",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md Reviews: visibility, listing query, no search attribute, per-Run deadline, resolve rules, provenance ordinary fails closed; read"
+    }
+  ]
+}

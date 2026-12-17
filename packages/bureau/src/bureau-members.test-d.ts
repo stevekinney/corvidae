@@ -135,7 +135,7 @@ export type InternalsMembers = AssertNever<
 export type ReviewsMembers = AssertNever<
   Exclude<
     keyof BureauReviews,
-    'list' | 'listResolved' | 'get' | 'resolve' | 'pendingOf' | 'mayRemember'
+    'list' | 'listPending' | 'listResolved' | 'get' | 'resolve' | 'pendingOf' | 'mayRemember'
   >
 >;
 
