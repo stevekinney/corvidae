@@ -68,6 +68,30 @@ function payloadTexts(value: unknown): string[] {
 }
 
 /**
+ * Every tool result row a value holds: a conversation's `tool-result` messages and each step's
+ * tool execution results, which name their tool and outcome.
+ */
+function toolResultRows(value: unknown): unknown[] {
+  if (typeof value !== 'object' || value === null) return [];
+  const record = value as Record<string, unknown>;
+  const row =
+    record['role'] === 'tool-result' ||
+    (typeof record['toolName'] === 'string' && typeof record['outcome'] === 'string');
+  return [...(row ? [value] : []), ...Object.values(record).flatMap(toolResultRows)];
+}
+
+/** The tool result rows of every JSON payload a Workflow history holds. */
+function historyToolResultRows(texts: readonly string[]): unknown[] {
+  return texts.flatMap((text) => {
+    try {
+      return toolResultRows(JSON.parse(text));
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
  * COR-3190: a step's tool publishes an artifact through the Worker's asset service, and the owner
  * reads the same bytes and digest through the host's `bureau.assets`; another principal cannot,
  * and neither the committed result nor the Workflow history holds the bytes, only the reference.
@@ -93,11 +117,8 @@ async function publishesArtifact() {
     assert.equal(published?.toolName, 'bureau:assets-publish');
     assert.equal(published.outcome, 'success');
     const answer = published.result as { status: string; assetId: string };
-    // The tool's result is the reference alone. The model's call arguments still carry the body
-    // it wrote, base64-encoded, as they do on Weft; the published bytes are never decoded into
-    // the result or the history.
-    assert.deepEqual(Object.keys(answer).toSorted(), ['assetId', 'status']);
-    assert.equal(answer.status, 'ok');
+    // The tool's result is exactly the reference.
+    assert.deepEqual(published.result, { status: 'ok', assetId: answer.assetId });
     const { assets } = assetHost;
     assert(assets);
     const digest = `sha256:${createHash('sha256').update(artifactText).digest('hex')}`;
@@ -115,10 +136,18 @@ async function publishesArtifact() {
       assets.resolve({ assetId: answer.assetId }, { id: 'another-owner' }),
       AssetNotFoundError,
     );
-    const committed = JSON.stringify(reading.result);
-    const history = payloadTexts(await handle(started.reference).fetchHistory()).join('\n');
-    for (const stored of [committed, history]) {
+    // The model's call arguments keep the body in the encoding it sent, base64, as they do on
+    // Weft, so the history holds it; no tool result row of the committed conversation, the
+    // step results or the history holds it, in that encoding or decoded.
+    const body = Buffer.from(artifactText).toString('base64');
+    const texts = payloadTexts(await handle(started.reference).fetchHistory());
+    assert(texts.some((text) => text.includes(body)));
+    const committedRows = toolResultRows(reading.result);
+    const historyRows = historyToolResultRows(texts);
+    for (const rows of [committedRows, historyRows]) {
+      const stored = JSON.stringify(rows);
       assert(stored.includes(answer.assetId));
+      assert(!stored.includes(body));
       assert(!stored.includes(artifactText));
     }
   } finally {

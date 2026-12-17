@@ -146,22 +146,24 @@ export interface TemporalSessionActivityOptions {
   readonly approvalStateStore?: ApprovalStateStore;
   /**
    * The asset service a step's tools publish to (COR-3190): built by the Worker's host over storage
-   * that the host's own `bureau.assets` and every Worker process reach, as `memory` is. Given one,
-   * each step's toolbox holds Bureau's `bureau:assets-publish` and `bureau:assets-read`, which act
-   * as the session's principal; left out, a step holds no asset tools.
+   * that the host's own `bureau.assets` and every Worker process reach, as `memory` is. Each
+   * step's toolbox holds Bureau's `bureau:assets-publish` and `bureau:assets-read`, which act as
+   * the session's principal; left out, they answer not-found, as on a Weft-backed Bureau built
+   * without `assets`.
    */
   readonly assets?: AssetService;
 }
 
 /**
  * `toolbox` with Bureau's asset tools added, as the built-in plugin contributes them on Weft
- * (COR-3190). An asset they publish or read belongs to the step's principal: the toolbox serves
- * one step of one Run, so that principal is its Run's owner.
+ * (COR-3190), with or without an asset service: without one they answer not-found, as they do on
+ * a Weft-backed Bureau built without `assets`. An asset they publish or read belongs to the step's
+ * principal: the toolbox serves one step of one Run, so that principal is its Run's owner.
  */
 function withAssetTools(
   toolbox: AnyToolbox | undefined,
   request: StepRequest,
-  assets: AssetService,
+  assets: AssetService | undefined,
 ): AnyToolbox {
   const tools = createAssetTools({
     assets: () => assets,
@@ -565,9 +567,7 @@ export function createTemporalSessionActivities({
       );
     }
     assertStepGuardrails(definition, guardrails);
-    return assets === undefined
-      ? definition
-      : { ...definition, toolbox: withAssetTools(definition.toolbox, request, assets) };
+    return { ...definition, toolbox: withAssetTools(definition.toolbox, request, assets) };
   }
   async function runStep(
     request: StepRequest,
