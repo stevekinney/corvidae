@@ -10,12 +10,19 @@
   import Search from '@lucide/svelte/icons/search';
   import Settings from '@lucide/svelte/icons/settings';
 
-  let active = $state('home');
+  const pages = {
+    home: { title: 'Home', summary: 'Your recent activity.' },
+    search: { title: 'Search', summary: 'Find anything in the workspace.' },
+    settings: { title: 'Settings', summary: 'Account and notification preferences.' },
+  } as const;
+
+  let active = $state<keyof typeof pages>('home');
 </script>
 
 <div style="max-width: 28rem; border: 1px solid var(--cinder-border);">
   <main style="min-height: 10rem; padding: var(--cinder-space-4);">
-    <strong>{active}</strong>
+    <h3 style="margin: 0 0 var(--cinder-space-1);">{pages[active].title}</h3>
+    <p style="margin: 0;">{pages[active].summary}</p>
   </main>
   <NavigationBar placement="bottom" label="Mobile primary navigation">
     {#snippet items({ variant })}
