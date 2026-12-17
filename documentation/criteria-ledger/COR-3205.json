@@ -1,29 +1,29 @@
 {
   "issue": "COR-3205",
-  "branch": "cor-3205-rich-composer",
-  "checkedAt": "3bc0598794672878e2742a250467666abcdcce66",
+  "branch": "cor-3205-rich-composer-correction-3",
+  "checkedAt": "526f0079a117d43d4644a29a4c09615200eae2dd",
   "briefVersion": "328f27a64ca7",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-3205 AC1",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts 'typing Markdown shows it formatted and sends it as Markdown', and in correction round 2 'Markdown filled in one piece / pasted as plain text shows formatted and is sent as it arrived' (strong, em, code and a drawn; sent exactly as it arrived)"
+      "evidence": "chat-input-rich-text.test.ts 'typing Markdown shows it formatted and sends it as Markdown' and 'fill, paste and setComposerValue send the same Markdown'; editor.typed-text.test.ts 'fill, paste and setMarkdown read text as the same Markdown' (round 3 oracle: same document, same sent Markdown, round trip)"
     },
     {
       "id": "COR-3205 AC2",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts 'text typed as plain characters is sent as typed'; editor.typed-text.test.ts 'Markdown filled in one piece shows as if typed' and 'Markdown pasted in one piece shows as if typed' send every row with no backslash and draw nothing"
+      "evidence": "chat-input-rich-text.test.ts 'text typed as plain characters is sent as typed' and the oracle corpus, where every AC2 row is sent byte-exact with no backslash whether set, filled or pasted; editor.typed-text.test.ts the same at the engine, a bare URL now read as text by literalAutolinksAsText"
     },
     {
       "id": "COR-3205 AC3",
       "status": "met-on-branch",
-      "evidence": "editor.typed-text.test.ts 'inserted past the input rules renders as the same plain text' (tr.insertText); chat-input-rich-text.test.ts enters each row by an HTML paste, which bypasses the input rules, since a plain-text paste now reads its Markdown (coordinator decision, correction round 2)"
+      "evidence": "editor.typed-text.test.ts 'inserted past the input rules renders as the same plain text' (tr.insertText); chat-input-rich-text.test.ts enters each row by Command or Control, Shift and V (paste as plain text), the literal exception, and renders the sent Markdown as the typed characters"
     },
     {
       "id": "COR-3205 AC4",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts fenced code byte for byte; two paragraphs with one blank line"
+      "evidence": "chat-input-rich-text.test.ts 'a fenced code block keeps its content byte for byte' and 'two paragraphs are sent with one blank line between them'"
     },
     {
       "id": "COR-3205 AC5",
@@ -33,17 +33,17 @@
     {
       "id": "COR-3205 AC6",
       "status": "met-on-branch",
-      "evidence": "components/chat input tests 278 pass 0 fail at 265db7de5a (focused direct tests); the chat-sharing end-to-end spec awaits coordinator CI on the new head"
+      "evidence": "components/chat src/lib/components/chat/input and container tests, 667 pass 0 fail at this head (direct run); the chat-sharing end-to-end spec awaits coordinator CI on the new head"
     },
     {
       "id": "COR-3205 AC7",
       "status": "met-on-branch",
-      "evidence": "chat-input-upload.test.ts 'takes a pasted file as an attachment, uploads it and sends it, leaving the text alone' plus the picker, drop and large-paste restore tests, passing at 265db7de5a"
+      "evidence": "chat-input-upload.test.ts picker, paste and drop tests and chat-input-rich-text.test.ts 'a large paste' restore tests, passing at this head"
     },
     {
       "id": "COR-3205 AC8",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts toolbar and Mod+B/I/E/Shift+K selection tests and 'Code with no selection covers text that arrives in one piece, all of it'"
+      "evidence": "chat-input-rich-text.test.ts 'formatting the selection' toolbar and Mod+B/I/E/Shift+K tests and 'Code with no selection covers text that arrives in one piece, all of it'"
     },
     {
       "id": "COR-3205 AC9",
@@ -53,27 +53,27 @@
     {
       "id": "COR-3205 AC10",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts 'the editor as a textbox'; 44 px at 320 px in chat-harness.playwright.ts, awaiting coordinator CI on the new head"
+      "evidence": "chat-input-rich-text.test.ts 'the editor as a textbox'; 44 px at 320 px in chat-harness.playwright.ts awaits coordinator CI on the new head"
     },
     {
       "id": "COR-3205 AC11",
       "status": "met-on-branch",
-      "evidence": "chat-input.module-graph.integration.test.ts with the engine behind @lostgradient/editor (createRichComposer); .oxlintrc.json bans @milkdown and prosemirror imports in components/chat/src (lint-policy.integration.test.ts)"
+      "evidence": "chat-input.module-graph.integration.test.ts with the engine behind @lostgradient/editor (createRichComposer); lint-policy.integration.test.ts bans @milkdown and prosemirror imports in components/chat/src"
     },
     {
       "id": "COR-3205 AC12",
       "status": "met-on-branch",
-      "evidence": "components/chat/browser/tests/chat-composer.playwright.ts in @lostgradient/chat:test:browser: awaiting coordinator CI on the new head"
+      "evidence": "components/chat/browser/tests/chat-composer.playwright.ts, with round 3's filled-bold test: awaiting coordinator CI on the new head"
     },
     {
       "id": "COR-3205 AC13",
       "status": "met-on-branch",
-      "evidence": "chat-composer fixtures (empty, formatted, disabled, attachment in light and dark at desktop, tablet and phone): awaiting coordinator CI on the new head; round 2 drops the list item margin and insets the attachment strip"
+      "evidence": "chat-composer fixtures (empty, formatted, disabled, attachment in light and dark at desktop, tablet and phone): awaiting coordinator CI on the new head; round 3 sets the chip's top inset to the side inset token"
     },
     {
       "id": "COR-3205 AC14",
       "status": "met-on-branch",
-      "evidence": "exact-head design comparison (visual-diff.yml with components=chat,chat-composer,chat-composer-popover, and the chat-new-workflows capture): awaiting coordinator CI on the new head"
+      "evidence": "exact-head design comparison (chat, chat-composer, chat-composer-popover fixtures and the chat-new-workflows capture): awaiting coordinator CI on the new head; the Interborough capture draws no font weight above regular (its font-bold h1 greeting too), so its composer bold needs the capture environment's font"
     }
   ]
 }
