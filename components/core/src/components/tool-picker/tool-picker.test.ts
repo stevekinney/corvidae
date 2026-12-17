@@ -690,6 +690,23 @@ describe('ToolPicker round-two fixes', () => {
     );
   });
 
+  // At a phone width the column names are hidden, so each value carries a visible prefix of its
+  // own ("Risk: Reads"); at a wide width that prefix is hidden because the columns name them.
+  test('each value carries a visible heading prefix that only the narrow layout shows', async () => {
+    renderPicker({ metaHeading: 'Risk', detailHeading: 'Asks first' });
+    const row = rowOf('Delete branch');
+    const prefixes = [...row.querySelectorAll('.cinder-tool-picker__fact-label')];
+    expect(prefixes.map((node) => node.textContent?.trim())).toEqual(['Risk:', 'Asks first:']);
+    for (const node of prefixes) expect(node.getAttribute('aria-hidden')).toBe('true');
+    const css = (await Bun.file(new URL('./tool-picker.css', import.meta.url)).text()).replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(/__fact-label \{ display: none;/);
+    const narrow = css.slice(css.indexOf('@container (max-width: 30rem)'));
+    expect(narrow).toMatch(/__fact-label \{ display: inline; \}/);
+  });
+
   test('no column headings are drawn unless the page names them', () => {
     renderPicker();
     expect(dialog().querySelector('.cinder-tool-picker__columns')).toBeNull();

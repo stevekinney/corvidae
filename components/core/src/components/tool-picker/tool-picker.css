@@ -259,10 +259,24 @@
     text-align: end;
   }
 
+  /* The column names are drawn once over the columns at a wide width; the visible prefix on each
+     value is for the narrow layout only, where the column names are gone. The screen-reader copy
+     reads at every width. */
+  .cinder-tool-picker__fact-label {
+    display: none;
+    color: var(--cinder-text-muted);
+  }
+
   /* On a narrow dialog the two trailing facts share a line under the name. */
   @container (max-width: 30rem) {
     .cinder-tool-picker__columns {
       display: none;
+    }
+
+    /* With the column names gone, each value names itself ("Risk: Reads"): two bare facts under a
+       row (Reads, Never) are not readable without the headings. */
+    .cinder-tool-picker__fact-label {
+      display: inline;
     }
 
     .cinder-tool-picker__row {

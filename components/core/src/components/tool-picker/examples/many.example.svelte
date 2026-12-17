@@ -34,7 +34,9 @@
   style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--cinder-space-2);"
 >
   <Button variant="secondary" onclick={() => (open = true)}>Add from forty or more tools</Button>
-  <p style="margin: 0;">{selected.length} chosen.</p>
+  <p style="margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">
+    {selected.length} chosen.
+  </p>
 </div>
 
 <ToolPicker bind:open bind:selected {items} metaHeading="Risk" detailHeading="Asks first" />

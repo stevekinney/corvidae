@@ -136,7 +136,7 @@
   style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--cinder-space-2);"
 >
   <Button variant="secondary" onclick={() => (open = true)}>Add grouped tools and skills</Button>
-  <p style="margin: 0;">
+  <p style="margin: 0; color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">
     {labels.length === 0 ? 'No tools chosen.' : `Chosen: ${labels.join(', ')}.`}
   </p>
 </div>
