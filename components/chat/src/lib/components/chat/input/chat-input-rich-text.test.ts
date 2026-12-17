@@ -122,6 +122,26 @@ describe('typing Markdown shows it formatted and sends it as Markdown', () => {
     expect(sent.map((message) => message.content)).toEqual([text]);
   });
 
+  // Formatting closed mid-text was sent through the escapes, with its asterisks shown literally.
+  test.each([
+    ['filled in one piece', commitText],
+    ['pasted as plain text', (editor: HTMLElement, text: string) => pasteInto(editor, { text })],
+  ])('Markdown %s shows formatted and is sent as it arrived', async (_how, arrive) => {
+    const text = 'Check **the photo** and *this* with `code` and [a link](https://example.com/a_b)';
+    const { container, sent } = renderComposer();
+    const editor = await composerEditor(container);
+    await arrive(editor, text);
+    await tick();
+    expect(['strong', 'em', 'code', 'a'].map((tag) => editor.querySelector(tag) !== null)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    await send(editor);
+    expect(sent.map((message) => message.content)).toEqual([text]);
+  });
+
   test('two paragraphs are sent with one blank line between them', async () => {
     const { container, sent } = renderComposer();
     const editor = await composerEditor(container);
@@ -150,14 +170,17 @@ describe('text typed as plain characters is sent as typed', () => {
     expect(sent[0]?.content).not.toContain('\\');
   });
 
-  // A plain-text paste inserts its characters with no input rule, as typing with the rules
-  // bypassed does: what is sent renders as those characters, never as formatting.
+  // Text pasted from a web page arrives as HTML, which inserts its characters with no input rule,
+  // as typing with the rules bypassed does: what is sent renders as those characters, never as
+  // formatting. (A plain-text paste reads its Markdown, as typing does.)
   test.each(['Array<T>', '__init__', '*not emphasis*', '# not a heading', '[not a link](x)'])(
     '%s, entered without input rules, renders as its characters',
     async (typed) => {
       const { container, sent } = renderComposer();
       const editor = await composerEditor(container);
-      await pasteInto(editor, { text: typed });
+      const paragraph = document.createElement('p');
+      paragraph.textContent = typed;
+      await pasteInto(editor, { html: paragraph.outerHTML, text: typed });
       expect(editor.textContent).toBe(typed);
       await send(editor);
 

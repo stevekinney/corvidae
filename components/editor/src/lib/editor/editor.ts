@@ -10,6 +10,7 @@ import { preloadCommandRuntime } from './commands.ts';
 import { notifySelection } from './editor-selection.ts';
 import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
+import { markdownTextSlice, type MarkdownParser } from './markdown-text.ts';
 import { preloadLazyPluginRuntime } from './milkdown-plugin-runtime.js';
 import { minimizeEscapes, type MinimalEscapeNode } from './minimal-escapes.ts';
 import { createReferenceKeysPlugin, createReferenceSchemaPlugins } from './reference-plugin.ts';
@@ -280,21 +281,35 @@ function installKeyHook(
 
 /**
  * Text that arrives in one piece (an input method's commit, dictation, autocorrect, a browser
- * test's fill) reaches the input rules as typing does: all of it but its last character lands as
- * text, and the last character is then typed.
+ * test's fill) shows as it would typed. Inline Markdown in it is parsed through the editor's own
+ * parser (`markdown-text.ts`), as a plain-text paste is, so formatting closed mid-text shows
+ * formatted. Text with none reaches the input rules as typing does: all of it but its last
+ * character lands as text, and the last character is then typed.
  *
  * Milkdown's input rules take a rule that matches the end of such a piece as if it matched all of
  * it: the rule's start falls past the text, and the rule throws (`a [b](c)`, `see **this**`), so the
  * editor drops what arrived. A direct view prop runs before every plugin's, the input rules too.
  * Text arriving into code, or while an input method composes, is left to the editor as before.
  */
-function installOnePieceTextInput(view: EditorState['view']): void {
+function installOnePieceTextInput(view: EditorState['view'], parse: MarkdownParser): void {
   view.setProps({
     handleTextInput: (editorView, from, to, text) => {
       // The last character as a person sees it, so an emoji is never split.
       const last = [...new Intl.Segmenter().segment(text)].at(-1)?.segment;
       if (last === undefined || last.length === text.length || editorView.composing) return false;
-      if (editorView.state.doc.resolve(from).parent.type.spec.code === true) return false;
+      const { state } = editorView;
+      const $from = state.doc.resolve(from);
+      if ($from.parent.type.spec.code === true) return false;
+      const marks =
+        state.storedMarks ??
+        (from === to ? $from.marks() : ($from.marksAcross(state.doc.resolve(to)) ?? []));
+      const slice = markdownTextSlice(state.schema, parse, text, marks);
+      if (slice !== null) {
+        const transaction = state.tr.replaceRange(from, to, slice);
+        const end = transaction.doc.resolve(transaction.mapping.map(to));
+        editorView.dispatch(transaction.setSelection(Selection.near(end, -1)).scrollIntoView());
+        return true;
+      }
       const leading = text.slice(0, text.length - last.length);
       // The marks waiting for the next character (Bold pressed with nothing selected) wait for the
       // last character too.
@@ -484,7 +499,7 @@ export async function createEditor(
   ).create();
 
   const view = editor.ctx.get(editorViewCtx);
-  installOnePieceTextInput(view);
+  installOnePieceTextInput(view, (markdown) => editor.ctx.get(parserCtx)(markdown));
   if (onbeforekeydown) installKeyHook(view, onbeforekeydown, () => isDestroyed);
 
   configureView(

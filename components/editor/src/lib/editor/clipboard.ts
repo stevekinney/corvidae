@@ -5,7 +5,9 @@
  * - **Code (VSCode)**: Detect `vscode-editor-data` and insert a fenced code block (with language if available).
  * - **Markdown**: If clipboard provides `text/markdown` or `text/x-markdown`, parse and insert structured content.
  * - **HTML**: Sanitize (DEP-47) then parse and insert.
- * - **Plain text**: Let the default ProseMirror behavior insert as-is.
+ * - **Plain text**: Read each line's inline Markdown through the editor's parser, so it shows as it
+ *   would typed (`markdown-text.ts`); text pasted into code, pasted with Shift (paste as plain text),
+ *   or holding no formatting goes in as it is, by the default ProseMirror behavior.
  *
  * Copy behavior:
  * - Serialize selection to Markdown via Milkdown serializer
@@ -23,8 +25,9 @@ import {
   type Slice,
 } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
+import type { EditorProps, EditorView } from 'prosemirror-view';
 
+import { markdownTextSlice } from './markdown-text.ts';
 import { createLazyProsePlugin } from './milkdown-plugin-runtime.js';
 
 function isVscodeClipboardPayload(value: unknown): value is { mode?: unknown } {
@@ -198,6 +201,18 @@ export const clipboardPlugin = createLazyProsePlugin(async (ctx) => {
         const html = clipboardData.getData('text/html');
         return insertHtmlPaste(view, html, plainText, schema) ?? false;
       },
+
+      // ProseMirror reads a missing slice as "insert the text as it is", and asks this only for
+      // text pasted outside a block of code.
+      clipboardTextParser: ((text, $context, plain) =>
+        plain
+          ? null
+          : markdownTextSlice(
+              schema,
+              (markdown) => ctx.get(parserCtx)(markdown),
+              text,
+              $context.marks(),
+            )) as NonNullable<EditorProps['clipboardTextParser']>,
 
       clipboardTextSerializer: (slice) => {
         const serializer = ctx.get(serializerCtx);

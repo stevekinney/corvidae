@@ -6,8 +6,10 @@
  */
 import { renderMarkdown } from '@lostgradient/markdown';
 import { setupHappyDom } from '@lostgradient/testing';
+import { pasteInto } from '@lostgradient/testing/content-editable';
 import type { EditorView } from '@milkdown/prose/view';
 import { afterEach, describe, expect, test } from 'bun:test';
+import { TextSelection } from 'prosemirror-state';
 import { createEditor } from './editor.ts';
 import type { EditorState } from './types.ts';
 
@@ -147,5 +149,98 @@ describe('text that arrives in one piece', () => {
     view.dispatch(view.state.tr.addStoredMark(strong.create()));
     commit(view, 'bold words');
     expect(state.getMarkdown()).toBe('**bold words**\n');
+  });
+});
+
+/** The formatting the editor draws for what it holds. */
+function drawn(view: EditorView): string[] {
+  return ['strong', 'em', 'code', 'a'].filter((tag) => view.dom.querySelector(tag) !== null);
+}
+
+const FORMATTED_PIECE =
+  'Check **the photo** and *this* with `code` and [a link](https://example.com/a_b)';
+
+/** How text reaches the editor in one piece: committed through its text input, or pasted. */
+const ARRIVALS: [string, (view: EditorView, text: string) => Promise<void> | void][] = [
+  ['filled', commit],
+  [
+    'pasted',
+    async (view, text) => {
+      await pasteInto(view.dom, { text });
+    },
+  ],
+];
+
+describe.each(ARRIVALS)('Markdown %s in one piece shows as if typed', (_how, arrive) => {
+  test('its formatting closed mid-text shows formatted and is sent as it arrived', async () => {
+    const state = await editorWith();
+    await arrive(state.view, FORMATTED_PIECE);
+    expect(drawn(state.view)).toEqual(['strong', 'em', 'code', 'a']);
+    expect(state.getMarkdown()).toBe(`${FORMATTED_PIECE}\n`);
+  });
+
+  test('two runs of the same format both show', async () => {
+    const state = await editorWith();
+    await arrive(state.view, '**a** and **b**');
+    expect(state.view.dom.querySelectorAll('strong')).toHaveLength(2);
+    expect(state.getMarkdown()).toBe('**a** and **b**\n');
+  });
+
+  test.each([
+    'snake_case_name',
+    '2 * 3 * 4',
+    'https://example.com/a_b_c?x=1&y=2',
+    'src/lib/chat_input.ts:12',
+    'a & b',
+    '50% (roughly)',
+  ])('%p comes back with no backslash and draws nothing', async (text) => {
+    const state = await editorWith();
+    await arrive(state.view, text);
+    expect(state.getMarkdown()).toBe(`${text}\n`);
+    expect(drawn(state.view)).toEqual([]);
+  });
+
+  test('its spaces at either end stay', async () => {
+    const state = await editorWith();
+    type(state.view, 'Say');
+    await arrive(state.view, ' **hi** ');
+    type(state.view, 'there');
+    expect(state.getMarkdown()).toBe('Say **hi** there\n');
+  });
+
+  test('inside inline code it stays as it arrived', async () => {
+    const state = await editorWith('a `bc` d\n');
+    const { view } = state;
+    const inside = view.state.doc.textContent.indexOf('c') + 1;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, inside)));
+    await arrive(view, '**x**');
+    expect(view.dom.querySelector('strong')).toBeNull();
+    expect(view.dom.querySelector('code')?.textContent).toBe('b**x**c');
+  });
+});
+
+describe('a plain-text paste', () => {
+  test('gives the document the same text filled in one piece gives', async () => {
+    const filled = await editorWith();
+    commit(filled.view, FORMATTED_PIECE);
+    const pasted = await editorWith();
+    await pasteInto(pasted.view.dom, { text: FORMATTED_PIECE });
+    // Each editor builds its own schema, so the documents are compared as data.
+    expect(pasted.view.state.doc.toJSON()).toEqual(filled.view.state.doc.toJSON());
+  });
+
+  test('into a code block stays as it was pasted', async () => {
+    const state = await editorWith('```\nx\n```\n');
+    const { view } = state;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+    await pasteInto(view.dom, { text: '**not bold** and *not this*' });
+    expect(view.dom.querySelector('strong, em')).toBeNull();
+    expect(state.getMarkdown()).toBe('```\n**not bold** and *not this*x\n```\n');
+  });
+
+  test('of several lines keeps a paragraph for each line, each line formatted', async () => {
+    const state = await editorWith();
+    await pasteInto(state.view.dom, { text: 'first **one**\nsecond *two*\nthird' });
+    expect(state.getMarkdown()).toBe('first **one**\n\nsecond *two*\n\nthird\n');
   });
 });

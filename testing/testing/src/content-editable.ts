@@ -132,26 +132,24 @@ export async function replaceTextIn(editor: HTMLElement, text: string): Promise<
   await typeInto(editor, text);
 }
 
-/** Paste text, files or both into `editor`, as the clipboard delivers them. */
+/** Paste text, HTML, files or any of them into `editor`, as the clipboard delivers them. */
 export async function pasteInto(
   editor: HTMLElement,
-  data: { text?: string; files?: File[] },
+  data: { text?: string; html?: string; files?: File[] },
 ): Promise<Event> {
   const files = data.files ?? [];
+  const strings = new Map<string, string>();
+  if (data.text !== undefined) strings.set('text/plain', data.text);
+  if (data.html !== undefined) strings.set('text/html', data.html);
   const items = [
     ...files.map((file) => ({ kind: 'file', type: file.type, getAsFile: () => file })),
-    ...(data.text === undefined
-      ? []
-      : [{ kind: 'string', type: 'text/plain', getAsFile: () => null }]),
+    ...[...strings.keys()].map((type) => ({ kind: 'string', type, getAsFile: () => null })),
   ];
   const clipboardData = {
     items,
     files,
-    types: [
-      ...(files.length > 0 ? ['Files'] : []),
-      ...(data.text === undefined ? [] : ['text/plain']),
-    ],
-    getData: (type: string) => (type === 'text/plain' ? (data.text ?? '') : ''),
+    types: [...(files.length > 0 ? ['Files'] : []), ...strings.keys()],
+    getData: (type: string) => strings.get(type) ?? '',
   };
   const paste = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
     clipboardData,
