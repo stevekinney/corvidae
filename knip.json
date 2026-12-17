@@ -508,6 +508,7 @@
         "src/temporal/session-approval-worker.test-support.ts",
         "src/temporal/session-expiry-scenario.test-support.ts",
         "src/temporal/session-reviews-scenario.test-support.ts",
+        "src/temporal/session-tasks-scenario.test-support.ts",
         "src/hooks/recipient-recovery-child.ts"
       ],
       "project": [

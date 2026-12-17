@@ -605,6 +605,16 @@ export interface TaskRegistryHost {
   /** COR-2423 — whether the engine still holds `runId` as one of those runs, so a page keeps it. */
   readonly holdsEngineRun?: ((runId: string) => Promise<boolean>) | undefined;
   /**
+   * COR-3188 — the runs of the Bureau's selected execution engine, such as Temporal's, as task
+   * views that may match `filter`, which have no record. `bureau.tasks.list` shows them beside the
+   * tasks that do, under any filter a view of one can match; the views are judged again here.
+   * Absent for a Bureau whose runs are all Weft's.
+   */
+  readonly executionRuns?:
+    ((filter: TaskExecutionRunFilter) => Promise<readonly TaskView[]>) | undefined;
+  /** COR-3188 — whether `taskId` names a run of the execution engine, which a page then keeps. */
+  readonly ownsExecutionRun?: ((taskId: string) => boolean) | undefined;
+  /**
    * COR-2526 — the state of the workflow claim of `taskId`'s run, read for a live write of the
    * run's usage, stall or loop, which only the run's current holder may make. `elsewhere` is
    * whether another process now holds the live claim (this process was deposed and the run runs
@@ -626,6 +636,17 @@ export interface TaskRegistryHost {
 export interface TaskEngineRunFilter {
   readonly failedStep?: string | undefined;
   readonly retrying?: boolean | undefined;
+}
+
+/**
+ * COR-3188 — what a listing asks the execution engine to match ({@link TaskRegistryHost.executionRuns}).
+ * The engine may narrow its read by them; the registry judges each view it answers again.
+ */
+export interface TaskExecutionRunFilter {
+  readonly owner?: string | undefined;
+  readonly contextId?: string | undefined;
+  readonly agentName?: string | undefined;
+  readonly status?: TaskState | undefined;
 }
 
 /** The claim a live write is fenced on ({@link TaskRegistryHost.claimFence}). */
@@ -1776,6 +1797,42 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     return views;
   }
 
+  /**
+   * COR-3188 — the runs of the selected execution engine that match `query`, listed beside the
+   * tasks that have records. They record no origin and no parent run, so a filter on either matches
+   * none of them, and an A2A listing (`topLevelOnly`) never holds one. The engine is asked for the
+   * owner, context, agent and status, and every filter a view can match is judged again here.
+   */
+  async function executionRunViews(query: TaskListQuery<unknown>): Promise<TaskView[]> {
+    if (
+      host.executionRuns === undefined ||
+      query.topLevelOnly === true ||
+      query.origin !== undefined ||
+      query.parentRunId !== undefined ||
+      query.parentContextId !== undefined ||
+      query.siblingsOf !== undefined
+    ) {
+      return [];
+    }
+    const filter: TaskExecutionRunFilter = {
+      ...(query.owner === undefined ? {} : { owner: query.owner }),
+      ...(query.contextId === undefined ? {} : { contextId: query.contextId }),
+      ...(query.agentName === undefined ? {} : { agentName: query.agentName }),
+      ...(query.status === undefined ? {} : { status: query.status }),
+    };
+    const views = await host.executionRuns(filter);
+    return views.filter(
+      (view) =>
+        (query.owner === undefined || view.owner === query.owner) &&
+        (query.contextId === undefined || view.contextId === query.contextId) &&
+        (query.agentName === undefined || view.agentName === query.agentName) &&
+        (query.status === undefined || view.status === query.status) &&
+        (query.workflow === undefined || view.workflow.type === query.workflow) &&
+        (query.attention === undefined || view.attention.includes(query.attention)) &&
+        matchesFailureFilters(view, query),
+    );
+  }
+
   const listings = createTaskListingStore({
     kv,
     now: () => Date.parse(clock.nowISO()),
@@ -1824,7 +1881,11 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     matched: number;
   }> {
     const { statusTimestampAfter } = scope.filters;
-    const views = [...(await matchingViews(query, siblings)), ...(await engineRunViews(query))];
+    const views = [
+      ...(await matchingViews(query, siblings)),
+      ...(await engineRunViews(query)),
+      ...(await executionRunViews(query)),
+    ];
     const keyed = views
       .map((view) => ({ view, key: listingKeyOf(view) }))
       .filter(
@@ -1862,8 +1923,13 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     const end = position + limit;
     const tasks: T[] = [];
     for (const entry of record.entries.slice(position, end)) {
-      // An entry is a task with a record, or an engine run the engine still holds (COR-2423).
-      if ((await kv.has(recordKey(entry.id))) || (await host.holdsEngineRun?.(entry.id)) === true) {
+      // An entry is a task with a record, an engine run the engine still holds (COR-2423), or a
+      // run of the execution engine (COR-3188), which keeps no record here to be removed.
+      if (
+        host.ownsExecutionRun?.(entry.id) === true ||
+        (await kv.has(recordKey(entry.id))) ||
+        (await host.holdsEngineRun?.(entry.id)) === true
+      ) {
         tasks.push(entry.value);
       }
     }

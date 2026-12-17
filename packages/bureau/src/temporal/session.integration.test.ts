@@ -121,7 +121,8 @@ async function runWorkerScenario(name: string, finished: string): Promise<string
 let approvalsVerified: string[] = [];
 let expiryVerified: string[] = [];
 let reviewsVerified: string[] = [];
-const [scenario, guardrails, memory, contexts, goals, approvals, expiry, reviews] =
+let tasksVerified: string[] = [];
+const [scenario, guardrails, memory, contexts, goals, approvals, expiry, reviews, tasks] =
   await Promise.all([
     // The bundled script runs from a temporary directory, so it takes the recorded history by path.
     outcomeOf(() =>
@@ -164,7 +165,19 @@ const [scenario, guardrails, memory, contexts, goals, approvals, expiry, reviews
         'Bureau Temporal reviews verified.',
       );
     }),
+    outcomeOf(async () => {
+      tasksVerified = await runWorkerScenario(
+        'session-tasks-scenario',
+        'Bureau Temporal tasks verified.',
+      );
+    }),
   ]);
+
+/** Passes once the tasks scenario verified the test of this name. */
+function taskVerified(name: string) {
+  rethrow(tasks);
+  expect(tasksVerified).toContain(name);
+}
 
 /** Passes once the reviews scenario verified the test of this name. */
 function reviewVerified(name: string) {
@@ -229,4 +242,15 @@ for (const name of [
   'lists Temporal reviews after a host restart',
 ]) {
   test(name, () => reviewVerified(name));
+}
+
+for (const name of [
+  'lists Temporal sessions through bureau.tasks',
+  'audits Temporal starts and review decisions',
+  'keeps Temporal tasks with their owner',
+  'lists Temporal tasks after a host restart',
+  'continues a Temporal context through bureau.tasks.start',
+  "keeps a Temporal decision's surface",
+]) {
+  test(name, () => taskVerified(name));
 }

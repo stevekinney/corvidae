@@ -20,6 +20,7 @@ import type {
 } from 'armorer';
 import type { ConversationHistory } from 'conversationalist';
 
+import type { ApprovalDecisionSurface } from '../bureau-types/reviews';
 import { canonicalJson } from '../canonical-json';
 import type { GoalState } from '../goal-state';
 
@@ -197,6 +198,13 @@ export interface ReviewCommand {
    * on the call as one on a review no longer pending.
    */
   readonly pastExpiry?: true;
+  /**
+   * Where the person decided a tool approval (COR-3188), as Weft's
+   * `ResolveReviewInput.decisionSurface`: `bureau.reviews.resolve` passes the caller's, for a tool
+   * approval only. The Run keeps it on the review it closes and the settling Activity on the
+   * outcome row's `approvalDecision`. A field an older Run ignores: it issues no command.
+   */
+  readonly decisionSurface?: ApprovalDecisionSurface;
 }
 
 export type ReviewOutcome =
@@ -288,6 +296,8 @@ export interface SessionReviewRecord {
   /** When it closed, in epoch milliseconds. */
   readonly decidedAt?: number;
   readonly reason?: string;
+  /** Where a decided tool approval was decided, when its decision said (COR-3188). */
+  readonly decisionSurface?: ApprovalDecisionSurface;
 }
 
 /** What {@link sessionReviewsQuery} answers (COR-3184). */
@@ -306,6 +316,8 @@ interface ApprovalDecision {
   readonly reason?: string;
   /** The arguments an `approve` resumes the call with, when the decider named them. */
   readonly arguments?: JSONValue;
+  /** Where the decider decided, when the decision said (COR-3188). */
+  readonly decisionSurface?: ApprovalDecisionSurface;
 }
 
 /** What settling a decided tool approval asks a Worker to do (COR-3182). */
