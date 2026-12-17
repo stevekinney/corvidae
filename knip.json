@@ -759,7 +759,6 @@
         "src/routes/**/+*.{ts,svelte}!",
         "src/shell-app/theme-runtime-worker.ts!"
       ],
-      "ignoreDependencies": ["@lostgradient/tokens"],
       "project": [
         "src/**/*.{ts,svelte}!",
         "scripts/**/*.ts",

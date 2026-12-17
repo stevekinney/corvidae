@@ -2,7 +2,7 @@
  * The tokens the Cinder MCP server answers `find_tokens` with, projected from the token corpus:
  * the registry says which tokens exist and what each is for, and the evaluated light and dark
  * themes say what each resolves to. Pure, so the projection is tested without the corpus; the build
- * reads both through `@lostgradient/tokens` and `@lostgradient/cinder` exports
+ * reads both through `@lostgradient/cinder` exports
  * (`write-knowledge-assets.ts`).
  */
 

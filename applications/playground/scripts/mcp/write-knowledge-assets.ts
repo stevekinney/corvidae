@@ -14,8 +14,8 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { TOKEN_REGISTRY } from '@lostgradient/cinder/tokens/registry';
 import { CINDER_BASE, evaluateThemeProperties } from '@lostgradient/cinder/tokens/runtime';
-import { TOKEN_REGISTRY } from '@lostgradient/tokens/registry';
 
 import {
   ComponentKnowledge,
@@ -140,7 +140,7 @@ function readRegistry(): ReturnType<typeof registrySchema.parse> {
     return registrySchema.parse(TOKEN_REGISTRY);
   } catch (error) {
     throw new Error(
-      `@lostgradient/tokens/registry is not the registry find_tokens is projected from: ${
+      `@lostgradient/cinder/tokens/registry is not the registry find_tokens is projected from: ${
         error instanceof Error ? error.message : String(error)
       }`,
       { cause: error },
