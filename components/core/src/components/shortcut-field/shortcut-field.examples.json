@@ -19,7 +19,7 @@
       "id": "validation-and-disabled",
       "title": "Validation and disabled state",
       "description": "validate rejects a reserved combination through the shared FormField error region; a second field shows the disabled, inert state.",
-      "code": "<script lang=\"ts\">\n  import { ShortcutField } from '@lostgradient/cinder';\n\n  let shortcut = $state<string[]>(['Meta', 'K']);\n\n  function rejectReserved(next: string[]): string | undefined {\n    return next.join('+') === 'Meta+Q'\n      ? 'That shortcut is reserved by the operating system. Your previous shortcut is kept.'\n      : undefined;\n  }\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: var(--cinder-space-4);\">\n  <ShortcutField\n    id=\"validated-shortcut\"\n    label=\"Open command palette\"\n    bind:value={shortcut}\n    validate={rejectReserved}\n  />\n  <ShortcutField id=\"locked-shortcut\" label=\"Locked shortcut\" value={['Control', 'L']} disabled />\n</div>\n"
+      "code": "<script lang=\"ts\">\n  import { ShortcutField } from '@lostgradient/cinder';\n\n  let shortcut = $state<string[]>(['Meta', 'K']);\n\n  function rejectReserved(next: string[]): string | undefined {\n    return next.join('+') === 'Meta+Q'\n      ? 'That shortcut is reserved by the operating system. Your previous shortcut is kept.'\n      : undefined;\n  }\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: var(--cinder-space-6);\">\n  <ShortcutField\n    id=\"validated-shortcut\"\n    label=\"Quick switch\"\n    bind:value={shortcut}\n    validate={rejectReserved}\n  />\n  <ShortcutField id=\"locked-shortcut\" label=\"Locked shortcut\" value={['Control', 'L']} disabled />\n</div>\n"
     }
   ]
 }

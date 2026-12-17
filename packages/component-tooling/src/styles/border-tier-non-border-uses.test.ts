@@ -398,6 +398,12 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
       declaration: 'inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
       category: 'hairline',
     },
+    // The locked thumb's ring, one border-width wide, so a locked selection reads against its track.
+    {
+      declaration:
+        'box-shadow: inset 0 0 0 var(--cinder-border-width) var(--cinder-border-contrast);',
+      category: 'hairline',
+    },
   ],
   'components/core/src/components/carousel/carousel.css': [
     {

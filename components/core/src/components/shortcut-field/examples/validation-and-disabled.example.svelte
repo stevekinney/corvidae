@@ -16,10 +16,10 @@
   }
 </script>
 
-<div style="display: flex; flex-direction: column; gap: var(--cinder-space-4);">
+<div style="display: flex; flex-direction: column; gap: var(--cinder-space-6);">
   <ShortcutField
     id="validated-shortcut"
-    label="Open command palette"
+    label="Quick switch"
     bind:value={shortcut}
     validate={rejectReserved}
   />
