@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, setSystemTime } from 'bun:test';
 
+import { SESSION_ARCHIVED_AT_METADATA_KEY } from '@lostgradient/operative';
 import { Conversation } from 'conversationalist';
 
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
 import { BureauLedgerConflictError } from '../command-ledger';
 import type { AgentExecutionReference, AgentExecutionStart } from '../weft-execution-driver';
-import { contextSessionWorkflowName } from './contract';
+import { contextRecordWorkflowName, contextSessionWorkflowName } from './contract';
 import { createTemporalBureauExecution } from './driver';
 import { createFakeTemporal } from './fake-temporal.test-support';
 
@@ -66,14 +67,38 @@ function harness({ hold = false } = {}) {
   const held = Promise.withResolvers<string>();
   const released = Promise.withResolvers<void>();
   let holding = !hold;
+  let recordHold:
+    | {
+        readonly held: PromiseWithResolvers<string>;
+        readonly released: PromiseWithResolvers<void>;
+      }
+    | undefined;
   const temporal = createFakeTemporal({
     beforeStart: async (type, workflowId) => {
+      if (type === contextRecordWorkflowName && workflowId.includes('-record-') && recordHold) {
+        const armed = recordHold;
+        recordHold = undefined;
+        armed.held.resolve(workflowId);
+        await armed.released.promise;
+        return;
+      }
       if (type !== contextSessionWorkflowName || holding) return;
       holding = true;
       held.resolve(workflowId);
       await released.promise;
     },
   });
+  /**
+   * Holds the next write of a context's revision before it is started, until the test releases it;
+   * every later write goes through.
+   */
+  const holdNextRecord = () => {
+    recordHold = {
+      held: Promise.withResolvers<string>(),
+      released: Promise.withResolvers<void>(),
+    };
+    return { held: recordHold.held.promise, release: recordHold.released };
+  };
   const driver = createTemporalBureauExecution({
     client: temporal.client,
     taskQueue: 'queue',
@@ -104,7 +129,16 @@ function harness({ hold = false } = {}) {
     finish(root.reference);
     return root.reference.session.id;
   };
-  return { temporal, driver, start, finish, context, held: held.promise, release: released };
+  return {
+    temporal,
+    driver,
+    start,
+    finish,
+    context,
+    held: held.promise,
+    release: released,
+    holdNextRecord,
+  };
 }
 
 describe('a start on a context racing an archive', () => {
@@ -145,6 +179,66 @@ describe('a start on a context racing an archive', () => {
     // Its Run never started, so it ran no step.
     expect(temporal.executions.get(stalled)?.type).not.toBe(contextSessionWorkflowName);
   });
+
+  it('admits a stalled start whose refusal came from an archive that lost the context to another start', async () => {
+    const { driver, start, finish, context, held, release, holdNextRecord } = harness({
+      hold: true,
+    });
+    const contextId = await context('root');
+    const pending = start('a', contextId);
+    await held;
+    // The stalled start's claim lapses, and an archive takes its Run's Workflow ID for a refusal,
+    setSystemTime(new Date(Date.now() + 6 * 60 * 1000));
+    const record = holdNextRecord();
+    const archiving = rejectionOf(driver.contexts!.archive(contextId));
+    await record.held;
+    // but another start claims the context before the archive writes its revision.
+    const other = await start('b', contextId);
+    if (other.status !== 'admitted') throw new Error('the second start was not admitted');
+    record.release.resolve();
+    expect(await archiving).toMatchObject({ reason: 'context-busy' });
+    finish(other.reference);
+
+    // The archive never committed, so the context is open, and the stalled start runs.
+    release.resolve();
+    const admitted = await pending;
+    expect(admitted.status).toBe('admitted');
+    expect(await start('a', contextId)).toEqual(admitted);
+    const read = await driver.contexts!.get(contextId);
+    expect(read?.metadata[SESSION_ARCHIVED_AT_METADATA_KEY]).toBeUndefined();
+  });
+});
+
+describe('a change naming an incarnation', () => {
+  for (const change of ['archive', 'rename', 'delete'] as const) {
+    it(`leaves the context restarted under its command untouched when a stale ${change} loses a revision`, async () => {
+      const { driver, context, holdNextRecord } = harness();
+      const contexts = driver.contexts!;
+      const contextId = await context('root');
+      const stale = (await contexts.get(contextId))?.incarnation;
+      const record = holdNextRecord();
+      const changing =
+        change === 'archive'
+          ? contexts.archive(contextId, { incarnation: stale })
+          : change === 'rename'
+            ? contexts.rename(contextId, 'stale', { incarnation: stale })
+            : contexts.delete(contextId, { incarnation: stale });
+      await record.held;
+      // While the change waits to write its revision, the context is deleted and started again.
+      expect(await contexts.delete(contextId)).toMatchObject({ deleted: true });
+      expect(await context('root')).toBe(contextId);
+      const restarted = await contexts.get(contextId);
+      expect(restarted?.incarnation).not.toBe(stale);
+
+      record.release.resolve();
+      expect(await changing).toEqual(
+        change === 'delete' ? { deleted: false, tasks: [] } : undefined,
+      );
+      const after = await contexts.get(contextId);
+      expect(after?.incarnation).toBe(restarted?.incarnation);
+      expect(after?.metadata).toEqual(restarted?.metadata);
+    });
+  }
 });
 
 describe('a command ID', () => {

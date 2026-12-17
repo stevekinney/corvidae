@@ -1,5 +1,6 @@
 import { expect, it } from 'bun:test';
 
+import { historyThroughMessage } from '@lostgradient/operative';
 import { WorkflowNotFoundError } from '@temporalio/client';
 import { Conversation, type ConversationHistory } from 'conversationalist';
 
@@ -131,7 +132,8 @@ it('reads a continuing Run that visibility still lists as running by its own des
   );
 });
 
-it("keeps every concurrent Run's turns, in the order the Runs closed, as Weft commits them", async () => {
+/** A context whose root said `hello`, then Runs `a` and `b` that both started after it, `a` closing first. */
+async function concurrentRuns() {
   const temporal = createFakeTemporal();
   const rooted = turn(new Conversation().current, 'hello');
   const started = await temporal.workflow.start(sessionWorkflowName, {
@@ -153,14 +155,50 @@ it("keeps every concurrent Run's turns, in the order the Runs closed, as Weft co
     });
   }
   // `b` is completed first here, so only the close times order the fold.
+  const committed = new Map<string, ConversationHistory>();
   for (const { id, said, closedAt } of runs.toReversed()) {
-    temporal.complete(id, { conversation: turn(rooted, said) }, new Date(closedAt));
+    committed.set(said, turn(rooted, said));
+    temporal.complete(id, { conversation: committed.get(said) }, new Date(closedAt));
   }
   const contexts = createTemporalContexts({ scope, client: temporal.client, taskQueue: 'queue' });
+  return { contexts, rooted, committed };
+}
+
+it("keeps every concurrent Run's turns, in the order the Runs closed, as Weft commits them", async () => {
+  const { contexts, rooted } = await concurrentRuns();
   const context = await contexts.resolve(contextId);
   expect(context).toBeDefined();
   const conversation = await contexts.conversationOf(context!);
   expect(rows(conversation)).toEqual(['hello', 'echo:hello', 'a', 'echo:a', 'b', 'echo:b']);
   // The context keeps its own conversation, not one of its Runs'.
   expect(conversation.id).toBe(rooted.id);
+});
+
+it("forks through a concurrent Run's last reply with the context's merged conversation, as Weft cuts it", async () => {
+  const { contexts, committed } = await concurrentRuns();
+  const parent = await contexts.get(contextId);
+  expect(parent).toBeDefined();
+  for (const said of ['b', 'a']) {
+    const through = committed.get(said)?.ids.at(-1);
+    expect(through).toBeDefined();
+    const fork = await contexts.fork(contextId, {
+      owner: 'owner',
+      commandId: `fork-${said}`,
+      throughMessageId: through!,
+    });
+    const forked = await contexts.get(fork.contextId);
+    // Weft cuts the session's history at the message, every Run's turns before it included.
+    expect(forked?.conversationHistory).toEqual(historyThroughMessage(parent!, through!));
+  }
+  const throughB = await contexts.get(
+    `bureau-${contexts.digest(['fork', scope, 'owner', 'fork-b'])}`,
+  );
+  expect(rows(throughB!.conversationHistory)).toEqual([
+    'hello',
+    'echo:hello',
+    'a',
+    'echo:a',
+    'b',
+    'echo:b',
+  ]);
 });

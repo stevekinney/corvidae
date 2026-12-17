@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import {
   appendConversationMessages,
+  historyThroughMessage,
   SESSION_ARCHIVED_AT_METADATA_KEY,
   SESSION_FORKED_FROM_MESSAGE_METADATA_KEY,
   SESSION_OWNER_METADATA_KEY,
@@ -22,6 +23,7 @@ import {
   WorkflowFailedError,
   WorkflowNotFoundError,
   type Client,
+  type WorkflowExecutionDescription,
   type WorkflowExecutionInfo as NativeExecutionInfo,
 } from '@temporalio/client';
 import { Conversation, isConversationHistory, type ConversationHistory } from 'conversationalist';
@@ -547,7 +549,10 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
    * Writes the context's next revision, compare-and-set on its Workflow ID: when another write won
    * that revision, the context is read again and `change` decides again. `change` answers the
    * state to write, or `undefined` to write nothing; `claim` adds a start's claim, and `release`
-   * drops claims that need no more checking.
+   * drops claims that need no more checking. With `incarnation`, the write is for that incarnation
+   * alone: when the context, as first given or read again after a lost revision, is gone or is
+   * another incarnation, such as one restarted under the same command after a deletion, it answers
+   * `undefined` and writes nothing (COR-3189).
    */
   async function writeRecord<T>(
     contextId: string,
@@ -568,10 +573,15 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
             }
           | { readonly answer: T; readonly write?: undefined }
         >,
-    initial?: ResolvedContext,
-  ): Promise<{ readonly answer: T; readonly context: ResolvedContext | undefined }> {
-    let context: ResolvedContext | undefined = initial ?? (await resolve(contextId));
+    options: {
+      readonly initial?: ResolvedContext | undefined;
+      readonly incarnation?: string | undefined;
+    } = {},
+  ): Promise<{ readonly answer: T; readonly context: ResolvedContext } | undefined> {
+    const { incarnation } = options;
+    let context: ResolvedContext | undefined = options.initial ?? (await resolve(contextId));
     for (let attempt = 0; attempt < RECORD_WRITE_ATTEMPTS; attempt += 1) {
+      if (incarnation !== undefined && context?.incarnation !== incarnation) return undefined;
       if (context === undefined)
         throw new BureauError(`Context "${contextId}" was not found`, 'NOT_FOUND');
       const decided = await change(context);
@@ -619,6 +629,42 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
     if (info?.type !== contextRecordWorkflowName) return undefined;
     const refusal = refusalSchema.safeParse(info.memo?.[contextRefusalMemoKey]);
     return refusal.success && refusal.data.scope === scope ? refusal.data : undefined;
+  }
+
+  /**
+   * Where a continuing start's Run is, or goes (COR-3189). Its Workflow ID is `baseId`, and after
+   * each refusal an archive left there, the next of `baseId-1`, `baseId-2` and so on: answers the
+   * first that holds anything but a refusal, as `found`, or the first free one, with `refused`
+   * naming the refusal before it. A refusal stands only when the archive that left it committed,
+   * which {@link refusalCommitted} tells; one whose archive lost the context to another write
+   * leaves the start its next Workflow ID.
+   */
+  async function runSlot(baseId: string): Promise<{
+    readonly workflowId: string;
+    readonly found?: WorkflowExecutionDescription;
+    readonly refused?: string;
+  }> {
+    let refused: string | undefined;
+    for (let index = 0; ; index += 1) {
+      const workflowId = index === 0 ? baseId : `${baseId}-${index}`;
+      const found = await describe(workflowId);
+      if (found === undefined)
+        return refused === undefined ? { workflowId } : { workflowId, refused };
+      if (refusalOf(found) === undefined) return { workflowId, found };
+      refused = workflowId;
+    }
+  }
+
+  /**
+   * Whether the archive that left a refusal at `workflowId` committed (COR-3189). An archive takes
+   * a stalled start's Run Workflow ID before it writes its revision, and the revision it commits
+   * releases that start's claim; nothing else releases a claim whose Run Workflow ID holds a
+   * refusal, and every other write carries it forward. So the claim still standing means the archive
+   * lost the context to another write, or has not committed yet, and the start may claim again,
+   * which orders it against that archive on the next revision.
+   */
+  function refusalCommitted(context: ResolvedContext, workflowId: string): boolean {
+    return !(context.record?.claims ?? []).some((claim) => claim.workflowId === workflowId);
   }
 
   /** A continuing start's hold on its command ID, or `undefined` for anything else. */
@@ -762,7 +808,7 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
   ): Promise<ContextArchiveOutcome | undefined> {
     const initial = await resolve(contextId);
     if (!sameIncarnation(initial, incarnation)) return undefined;
-    const { answer } = await writeRecord<ContextArchiveOutcome>(
+    const written = await writeRecord<ContextArchiveOutcome>(
       contextId,
       async (context) => {
         const current = archivedAtOf(context);
@@ -788,9 +834,9 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
           answer: { contextId, changed: true, archivedAt },
         };
       },
-      initial,
+      { initial, incarnation },
     );
-    return answer;
+    return written?.answer;
   }
 
   function quotedTypes() {
@@ -810,6 +856,8 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
     sessionOf,
     archivedAtOf,
     refusalOf,
+    refusalCommitted,
+    runSlot,
     reservationOf,
     reserveCommand,
     writeRecord,
@@ -876,15 +924,15 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
       const next = validTitle(title);
       const initial = await resolve(contextId);
       if (!sameIncarnation(initial, options?.incarnation)) return undefined;
-      const { context } = await writeRecord(
+      const written = await writeRecord(
         contextId,
         (current) =>
           current.record?.title === next || (current.record === undefined && next === null)
             ? { answer: undefined }
             : { write: { title: next }, answer: undefined },
-        initial,
+        { initial, incarnation: options?.incarnation },
       );
-      return context === undefined ? undefined : sessionOf(context);
+      return written === undefined ? undefined : sessionOf(written.context);
     },
 
     archive(contextId: string, options?: { readonly incarnation?: string | undefined }) {
@@ -897,8 +945,8 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
 
     /**
      * Branches a context at the end of a Run (COR-3189): a new context owned by `request.owner`
-     * whose conversation is the one a closed Run committed, ending at `throughMessageId`, its last
-     * reply, or empty for `null`. The fork's root is a record started under an ID derived from the
+     * whose conversation is the context's, every closed Run's turns merged, through
+     * `throughMessageId`, which must be the last reply of a closed Run, or empty for `null`. The fork's root is a record started under an ID derived from the
      * command, so an exact retry answers the same context and creates nothing more. A Temporal
      * context has no steering, so nothing is carried.
      */
@@ -950,7 +998,7 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
       if (throughMessageId !== null) {
         // A branch point is the last row of a closed Run's committed conversation, an assistant
         // reply; concurrent Runs each commit their own, so every closed Run is a candidate.
-        let branch: ConversationHistory | undefined;
+        let branched = false;
         let seen = false;
         for (const run of parent.runs.filter(({ info }) => info.status.name !== 'RUNNING')) {
           const committed = await committedConversation(run);
@@ -961,11 +1009,11 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
             committed.ids.at(-1) === throughMessageId &&
             committed.messages[throughMessageId]?.role === 'assistant'
           ) {
-            branch = committed;
+            branched = true;
             break;
           }
         }
-        if (branch === undefined) {
+        if (!branched) {
           throw seen
             ? new SessionForkRefusedError(
                 'not-a-branch-point',
@@ -976,7 +1024,16 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
                 `Message "${throughMessageId}" is not in context "${contextId}".`,
               );
         }
-        history = branch;
+        // The fork copies the context's conversation, every closed Run's turns merged, through the
+        // branch point, as Weft cuts a session's history, not the one Run's own conversation.
+        const session = await sessionOf(parent);
+        if (!session.conversationHistory.ids.includes(throughMessageId)) {
+          throw new SessionForkRefusedError(
+            'message-not-found',
+            `Message "${throughMessageId}" is not in context "${contextId}".`,
+          );
+        }
+        history = historyThroughMessage(session, throughMessageId);
       }
       try {
         await workflows.start(contextRecordWorkflowName, {
@@ -1015,12 +1072,13 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
       if (initial === undefined || !sameIncarnation(initial, options?.incarnation)) {
         return { deleted: false, tasks: [] };
       }
-      const { context } = await writeRecord(
+      const written = await writeRecord(
         contextId,
         () => ({ write: { deleted: true, title: null, archivedAt: null }, answer: undefined }),
-        initial,
+        { initial, incarnation: options?.incarnation },
       );
-      const fenced = context ?? initial;
+      if (written === undefined) return { deleted: false, tasks: [] };
+      const fenced = written.context;
       // Every claimed Run the read did not find, so a Run a start brought up meanwhile ends too.
       const known = new Set(fenced.runs.map(({ info }) => info.workflowId));
       const claimed = await Promise.all(

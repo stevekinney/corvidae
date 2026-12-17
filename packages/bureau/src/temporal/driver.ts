@@ -98,6 +98,11 @@ export interface TemporalBureauExecutionOptions {
 }
 
 const missing = { status: 'not-found' } as const;
+/**
+ * How many Workflow IDs a continuing start tries (COR-3189): it moves to the next only after an
+ * archive that did not commit took the one before, each after the start stalled past its claim.
+ */
+const CONTINUING_START_ATTEMPTS = 16;
 const unsupported = { status: 'unsupported' } as const;
 const definitionSchema = z.object({
   revision: z.string().min(1),
@@ -421,8 +426,10 @@ export function createTemporalBureauExecution({
      * the context and command, whose identity names the context and its incarnation, seeded with
      * the context's conversation as it stands. A start first holds its command ID, as Weft's ledger
      * does, then claims the context with a revision of its record, which an archive must wait out
-     * or, once the claim lapses, refuse by taking the Run's Workflow ID first. Once the Run exists,
-     * it checks the context again and cancels the Run when a deletion overtook it.
+     * or, once the claim lapses, refuse by taking the Run's Workflow ID first. That refusal stands
+     * only once the archive commits; one whose archive lost the context to another write leaves the
+     * start the next Workflow ID, `<run>-1` and so on. Once the Run exists, it checks the context
+     * again and cancels the Run when a deletion overtook it.
      */
     async function continueContext(
       { agentName, commandId, contextId, input, principal, signal }: AgentExecutionStart,
@@ -439,7 +446,7 @@ export function createTemporalBureauExecution({
       ) {
         toBadRequest('"input.conversation" seeds a new context; it cannot name a "contextId" too');
       }
-      const workflowId = `${contextId}-run-${digest([scope, principal, commandId])}`;
+      const baseId = `${contextId}-run-${digest([scope, principal, commandId])}`;
       const base = {
         version: 1,
         scope,
@@ -457,11 +464,54 @@ export function createTemporalBureauExecution({
           authority ?? null,
         ]),
       } as const;
-      // An exact retry answers first, as Weft's ledger does, before the archive is checked.
-      const existing = await describe(workflows.getHandle(workflowId));
-      if (existing !== undefined) return admittedOrRefused(existing, base);
+      for (let attempt = 0; attempt < CONTINUING_START_ATTEMPTS; attempt += 1) {
+        // An exact retry answers first, as Weft's ledger does, before the archive is checked.
+        const slot = await contexts.runSlot(baseId);
+        if (slot.found !== undefined) return admittedOrRefused(slot.found, base);
+        const outcome = await startOnContext(slot, base, authority, {
+          agentName,
+          commandId,
+          contextId,
+          input,
+          principal,
+          signal,
+        });
+        // `undefined`: an archive took the Run's Workflow ID while the start stalled past its
+        // claim, so the start reads its slot again, where that refusal stands only if the archive
+        // committed.
+        if (outcome !== undefined) return outcome;
+      }
+      throw new BureauError(
+        `Context "${contextId}" kept refusing the start's Run while it was being started; try again.`,
+        'CONFLICT',
+      );
+    }
+
+    /**
+     * One try of a continuing start at `slot` (COR-3189): answers the start's outcome, or
+     * `undefined` when an archive took the slot's Workflow ID before the Run started there.
+     */
+    async function startOnContext(
+      slot: { readonly workflowId: string; readonly refused?: string },
+      base: Omit<SessionIdentity, 'incarnation'>,
+      authority: StoredRequestContext | undefined,
+      {
+        agentName,
+        commandId,
+        contextId,
+        input,
+        principal,
+        signal,
+      }: AgentExecutionStart & { readonly contextId: string },
+    ): Promise<Awaited<ReturnType<AgentExecutionDriver['start']>> | undefined> {
+      const { workflowId } = slot;
       const context = await contexts.resolve(contextId);
       if (context === undefined || context.principal !== principal) return missing;
+      // A start an archive refused, and every retry of its command, is refused once that archive
+      // has committed. A refusal whose archive lost the context to another write is passed by.
+      if (slot.refused !== undefined && contexts.refusalCommitted(context, slot.refused)) {
+        throw new ContextArchivedError(contextId);
+      }
       contexts.assertOpen(context);
       if (context.agentName !== undefined && context.agentName !== agentName) {
         toBadRequest(
@@ -492,7 +542,9 @@ export function createTemporalBureauExecution({
         }
         throw commandReused(commandId, holder);
       }
-      await contexts.writeRecord(
+      // The claim is for the incarnation the start read: one deleted and restarted meanwhile is
+      // another context, which the start does not reach.
+      const claimed = await contexts.writeRecord(
         contextId,
         (current) => {
           if (current.principal !== principal) {
@@ -501,8 +553,9 @@ export function createTemporalBureauExecution({
           contexts.assertOpen(current);
           return { write: {}, claim: workflowId, answer: undefined };
         },
-        context,
+        { initial: context, incarnation: context.incarnation },
       );
+      if (claimed === undefined) return missing;
       const identity: SessionIdentity = { ...base, incarnation: context.incarnation };
       const start: SessionStart = {
         identity,
@@ -511,7 +564,13 @@ export function createTemporalBureauExecution({
         input: seed,
         ...(authority === undefined ? {} : { requestContext: authority }),
       };
-      const outcome = await startWorkflow(workflowId, start, identity);
+      let outcome: Awaited<ReturnType<typeof startWorkflow>>;
+      try {
+        outcome = await startWorkflow(workflowId, start, identity);
+      } catch (error) {
+        if (error instanceof ContextArchivedError) return undefined;
+        throw error;
+      }
       if (outcome.status !== 'admitted') return outcome;
       // An archive cannot overtake a claimed start: it waits while the claim is live and takes the
       // Run's Workflow ID once it lapses. A deletion does not wait, so the Run it overtook ends.
