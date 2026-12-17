@@ -5,6 +5,11 @@
  * ======================================== */
 
   .cinder-accordion-item {
+    /* The accordion's rounded border takes up one border width, so the trigger inside it follows
+     * the inner curve, which is the outer radius less the border; the inset focus ring then meets
+     * the container's corner instead of poking square into it (round four). */
+    --_cinder-accordion-inner-radius: calc(var(--cinder-radius-lg) - var(--cinder-border-width));
+
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: var(--cinder-surface);
   }
@@ -103,16 +108,16 @@
  * Only the corners that touch the accordion's edge are rounded. The
  * trigger is otherwise full-width with sharp corners on the inner edges. */
   .cinder-accordion-item:first-child .cinder-accordion-item__trigger {
-    border-top-left-radius: var(--cinder-radius-lg);
-    border-top-right-radius: var(--cinder-radius-lg);
+    border-start-start-radius: var(--_cinder-accordion-inner-radius);
+    border-start-end-radius: var(--_cinder-accordion-inner-radius);
   }
 
   /* Last-item trigger only rounds bottom corners when its panel is collapsed —
  * an expanded panel renders below, so the trigger's bottom must remain square
  * to abut the panel cleanly. */
   .cinder-accordion-item:last-child:not([data-cinder-expanded]) .cinder-accordion-item__trigger {
-    border-bottom-left-radius: var(--cinder-radius-lg);
-    border-bottom-right-radius: var(--cinder-radius-lg);
+    border-end-start-radius: var(--_cinder-accordion-inner-radius);
+    border-end-end-radius: var(--_cinder-accordion-inner-radius);
   }
 
   @media (forced-colors: active) {
