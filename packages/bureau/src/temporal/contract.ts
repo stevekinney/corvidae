@@ -9,11 +9,30 @@ import type {
   SessionInputReceipt,
   StepResult,
 } from '@lostgradient/operative';
-import type { JSONValue, ToolExecutionResult } from 'armorer';
+import type { JSONValue, ToolAuthority, ToolExecutionResult } from 'armorer';
 import type { ConversationHistory } from 'conversationalist';
 
 export const sessionWorkflowName = 'bureauAgentSession';
+/**
+ * A session that continues a context or whose start carries request authority (COR-3189). It is
+ * its own Workflow type, so a Worker from before contexts never runs one: it cannot drop the
+ * authority and run the session's tools under Bureau's default grant, or give the step's memory the
+ * Run's own Workflow ID for its session.
+ */
+export const contextSessionWorkflowName = 'bureauContextAgentSession';
+/**
+ * A record of a context that is not a Run (COR-3189): a revision of its title, archive or
+ * deletion, or the root of a forked context. It closes on its own, and its data is in its memo and
+ * start input, so reading it never needs a Worker.
+ */
+export const contextRecordWorkflowName = 'bureauContextRecord';
+export const contextRecordMemoKey = 'bureauContextRecord';
 export const sessionInputUpdate = 'bureau/session/input';
+/**
+ * Input that replaces a queued input (COR-3189). A Workflow from before superseding registers no
+ * handler for it, so such a Run rejects the input instead of admitting it and ignoring `supersedes`.
+ */
+export const sessionInputSupersedeUpdate = 'bureau/session/input/supersede';
 export const sessionInputReceiptQuery = 'bureau/session/input/receipt';
 export const sessionReviewUpdate = 'bureau/session/review';
 export const sessionReviewReceiptQuery = 'bureau/session/review/receipt';
@@ -38,6 +57,39 @@ export interface SessionIdentity {
   readonly digest: string;
   readonly scheduleId?: string | undefined;
   readonly goalId?: string | undefined;
+  /** The agent the Run is, so a context can be read without its Workflow's input (COR-3189). */
+  readonly agentName?: string | undefined;
+  /**
+   * A Run that continues a context (COR-3189): the Run ID of the context's root, which names the
+   * context's incarnation. Absent on the root itself, whose own Run ID is the incarnation.
+   */
+  readonly incarnation?: string | undefined;
+  /** A forked context's root: the context and message it was branched at (COR-3189). */
+  readonly parentContextId?: string | undefined;
+  readonly forkedFromMessageId?: string | null | undefined;
+}
+
+/**
+ * The request authority a start carries (COR-3189), as Weft keeps it for a run: the authority, its
+ * audience and locale, and never its credentials, which do not enter Workflow history.
+ */
+export interface StoredRequestContext {
+  readonly authority: ToolAuthority;
+  readonly audience?: 'public' | 'tenant' | 'operator' | undefined;
+  readonly locale?: string | undefined;
+}
+
+/** One revision of a context's mutable state (COR-3189), held in a context record's memo. */
+export interface ContextRecord {
+  readonly version: 1;
+  readonly scope: string;
+  readonly principal: string;
+  readonly contextId: string;
+  readonly incarnation: string;
+  readonly revision: number;
+  readonly title: string | null;
+  readonly archivedAt: string | null;
+  readonly deleted: boolean;
 }
 
 export function sessionIdOf(identity: SessionIdentity, workflowId: string): string {
@@ -52,6 +104,8 @@ export interface SessionStart {
   readonly definition: TemporalAgentDefinition;
   readonly input: SessionSeed;
   readonly goalAttempt?: GoalAttempt;
+  /** Only a {@link contextSessionWorkflowName} session carries it. */
+  readonly requestContext?: StoredRequestContext;
 }
 
 export interface InputCommand {
@@ -60,6 +114,8 @@ export interface InputCommand {
   readonly payload: SessionInputPayload;
   readonly payloadDigest: string;
   readonly expiresAt?: string;
+  /** The queued input this one replaces; only {@link sessionInputSupersedeUpdate} carries it. */
+  readonly supersedes?: string;
 }
 
 export interface ReviewCommand {
@@ -111,6 +167,10 @@ export interface StepRequest {
   readonly pending: readonly SessionInputPayload[];
   /** The session's taint from an earlier step: a step starts tainted when the session is. */
   readonly taint?: PersistedSessionTaint;
+  /** The context the Run belongs to; only `bureauContextAgentStep` carries it (COR-3189). */
+  readonly sessionId?: string;
+  /** The start's request authority; only `bureauContextAgentStep` carries it (COR-3189). */
+  readonly requestContext?: StoredRequestContext;
 }
 
 type StoredToolResult = Omit<ToolExecutionResult, 'result' | 'stream'> & {
@@ -165,6 +225,13 @@ export interface SessionActivities {
    * refuses to run, as one after an attempt on a Worker given no store does.
    */
   bureauRetryingAgentStep(request: StepRequest): Promise<StepOutcome>;
+  /**
+   * A step of a {@link contextSessionWorkflowName} session (COR-3189), retried as
+   * `bureauRetryingAgentStep` is. It is its own Activity type, so a Worker from before contexts
+   * never runs one: it fails the attempt with the SDK's `NotFoundError` instead of running the
+   * step's tools under the default grant or remembering it under the Run's own Workflow ID.
+   */
+  bureauContextAgentStep(request: StepRequest): Promise<StepOutcome>;
   bureauValidateGoalAttempt(request: GoalValidationRequest): Promise<GoalAttemptVerdict>;
 }
 

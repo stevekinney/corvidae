@@ -24,6 +24,7 @@ import {
   type SessionState,
   type StoredRunResult,
   sessionInputReceiptQuery,
+  sessionInputSupersedeUpdate,
   sessionInputUpdate,
   sessionReviewUpdate,
   sessionReviewReceiptQuery,
@@ -63,11 +64,19 @@ const { bureauAgentStep, bureauValidateGoalAttempt } = proxyActivities<SessionAc
  * and keeps its one attempt.
  */
 const stepRetryPatch = 'bureau-step-retry-v1';
-const { bureauRetryingAgentStep } = proxyActivities<SessionActivities>({
+const { bureauRetryingAgentStep, bureauContextAgentStep } = proxyActivities<SessionActivities>({
   ...activityOptions,
   scheduleToCloseTimeout: RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS,
   retry: { maximumAttempts: 3 },
 });
+/**
+ * COR-3189: a Run started after this change takes input that replaces a queued input, through an
+ * Update of its own. A Run recorded before it registers no handler for that Update, as it ran.
+ */
+const inputSupersedePatch = 'bureau-input-supersede-v1';
+const supersedeInput = defineUpdate<InputUpdateOutcome, [InputCommand]>(
+  sessionInputSupersedeUpdate,
+);
 
 interface Admission {
   readonly command: InputCommand;
@@ -120,6 +129,30 @@ function appendStep(previous: StoredRunResult | undefined, next: StoredRunResult
 export async function bureauAgentSession(
   start: SessionStart,
 ): Promise<StoredRunResult | undefined> {
+  return runSession(start, false);
+}
+
+/**
+ * Runs a session that continues a context or whose start carries request authority (COR-3189):
+ * each step, as its own Activity type, is told the context it belongs to and runs the session's
+ * tools under that authority.
+ */
+export async function bureauContextAgentSession(
+  start: SessionStart,
+): Promise<StoredRunResult | undefined> {
+  return runSession(start, true);
+}
+
+/**
+ * A context record (COR-3189): its data is its memo and start input, so it has nothing to do. Its
+ * Workflow execution timeout closes it even when no Worker runs it.
+ */
+export async function bureauContextRecord(): Promise<void> {}
+
+async function runSession(
+  start: SessionStart,
+  contextual: boolean,
+): Promise<StoredRunResult | undefined> {
   const { identity, definition } = start;
   const { workflowId, runId } = workflowInfo();
   const sessionId = sessionIdOf(identity, workflowId);
@@ -135,12 +168,15 @@ export async function bureauAgentSession(
   let verdict: GoalAttemptVerdict | undefined;
   const carriesTaint = patched(sessionTaintPatch);
   let taint: PersistedSessionTaint | undefined;
-  const agentStep = patched(stepRetryPatch) ? bureauRetryingAgentStep : bureauAgentStep;
+  const retries = patched(stepRetryPatch);
+  const agentStep = contextual
+    ? bureauContextAgentStep
+    : retries
+      ? bureauRetryingAgentStep
+      : bureauAgentStep;
+  const supersedes = patched(inputSupersedePatch);
 
-  setHandler(state, () => ({ review: openReview, result, verdict }));
-  setHandler(receipt, (id) => admissions.get(id));
-  setHandler(reviewReceipt, (id) => reviews.get(id));
-  setHandler(input, (command) => {
+  const admit = (command: InputCommand): InputUpdateOutcome => {
     const prior = admissions.get(command.id);
     if (prior !== undefined) return replayInput(prior, command);
     if (!accepting) return { outcome: 'session-terminal', sessionId };
@@ -158,7 +194,29 @@ export async function bureauAgentSession(
     };
     admissions.set(command.id, { command, receipt: accepted });
     return { outcome: 'admitted', receipt: accepted };
-  });
+  };
+  setHandler(state, () => ({ review: openReview, result, verdict }));
+  setHandler(receipt, (id) => admissions.get(id));
+  setHandler(reviewReceipt, (id) => reviews.get(id));
+  setHandler(input, admit);
+  if (supersedes) {
+    // The replaced input settles `superseded` in the same Update that admits its successor, so it
+    // is never delivered: a step takes only the inputs pending when it is scheduled.
+    setHandler(supersedeInput, (command) => {
+      const outcome = admit(command);
+      const replaced =
+        command.supersedes === undefined ? undefined : admissions.get(command.supersedes);
+      if (
+        outcome.outcome === 'admitted' &&
+        replaced !== undefined &&
+        replaced.command.id !== command.id &&
+        pendingAdmission(replaced)
+      ) {
+        settleReceipt(replaced, 'superseded');
+      }
+      return outcome;
+    });
+  }
 
   setHandler(review, (command) => {
     const prior = reviews.get(command.id);
@@ -197,6 +255,10 @@ export async function bureauAgentSession(
         seed: result === undefined ? start.input : { conversation: result.conversation },
         pending: eligible.map(({ command }) => command.payload),
         ...(carriesTaint && taint !== undefined ? { taint } : {}),
+        ...(contextual ? { sessionId } : {}),
+        ...(contextual && start.requestContext !== undefined
+          ? { requestContext: start.requestContext }
+          : {}),
       });
       // The first taint holds, as Weft's compare-and-swap keeps the first one a session stores.
       if (carriesTaint) taint ??= outcome.taint;

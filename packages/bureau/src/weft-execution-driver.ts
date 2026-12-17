@@ -1,5 +1,8 @@
 import {
+  type AgentSession,
   type DurableRunReading,
+  type SessionListOptions,
+  type SessionSummary,
   type SessionInputAdmissionOutcome,
   type SessionInputAdmissionRequest,
   type SessionInputReceipt,
@@ -8,6 +11,7 @@ import {
 } from '@lostgradient/operative';
 
 import { BureauError, toBadRequest } from './bureau-errors';
+import type { BureauContexts, ContextDeletionReport } from './bureau-types/contexts';
 import type { BureauTasks, StartTaskOptions, TaskInput } from './bureau-types/tasks';
 import { RunCreationReceiptUnrecordedError, type RunCreationReceipt } from './command-ledger';
 import type { TaskCancelOutcome, TaskOpenWait } from './task-registry';
@@ -67,8 +71,34 @@ interface AgentExecutionSchedule extends Pick<
   readonly at: string;
 }
 
+/**
+ * The contexts an execution engine other than Weft holds (COR-3189), which `bureau.contexts` serves
+ * for each id that {@link AgentExecutionContexts.owns} claims, never acting on Weft for one. Each
+ * member answers as the same `bureau.contexts` member does on a Weft-backed Bureau, and authorizes
+ * no caller: that is the caller's to do, through `bureau.ownerOf`.
+ */
+export interface AgentExecutionContexts {
+  /** Whether `contextId` has the shape of a context this engine holds. */
+  owns(contextId: string): boolean;
+  /** The context's owner of record, or `undefined` when the engine holds no such context. */
+  owner(contextId: string): Promise<string | undefined>;
+  list(options?: SessionListOptions): Promise<SessionSummary[]>;
+  get(contextId: string): Promise<AgentSession | undefined>;
+  rename: BureauContexts['rename'];
+  archive: BureauContexts['archive'];
+  unarchive: BureauContexts['unarchive'];
+  fork: BureauContexts['fork'];
+  delete(
+    contextId: string,
+    options?: { readonly incarnation?: string | undefined },
+  ): Promise<ContextDeletionReport>;
+  input: BureauContexts['input'];
+}
+
 /** The fixed interactions supported by a durable agent execution driver. */
 export interface AgentExecutionDriver {
+  /** The contexts this engine holds, when it holds its own rather than Weft's (COR-3189). */
+  readonly contexts?: AgentExecutionContexts;
   /**
    * Whether this Bureau can serve each durable interaction and which Bureau features a session
    * on this engine can use. An operation key (`start` through `schedule`) describes a driver call.

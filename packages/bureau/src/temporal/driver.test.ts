@@ -21,7 +21,7 @@ const features = {
   recurringSchedule: 'unsupported',
   childAgents: 'unsupported',
   tasks: 'unsupported',
-  existingContext: 'unsupported',
+  existingContext: 'supported',
 } as const;
 
 // The driver reads its capabilities without calling Temporal, so the client is an empty double.

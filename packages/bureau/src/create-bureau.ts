@@ -332,6 +332,7 @@ import { purgeReviewRecords } from './chat-review-purge';
 import { purgeChatLedgerEntries } from './chat-ledger-purge';
 import { createNotifications } from './notifications/create-notifications';
 import { createContexts } from './contexts/create-contexts';
+import { routeEngineContexts } from './contexts/engine-contexts';
 import { createTasks } from './tasks/create-tasks';
 import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
@@ -5250,10 +5251,13 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
     }).rename(from, to, expectedHash, target);
   };
+  // COR-3189: a selected execution engine that holds its own contexts serves `bureau.contexts` for
+  // them; the Weft driver below is built only when none is selected.
+  const selectedExecution = options.execution?.(bureauId);
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of
   // the history the Bureau already serves.
-  const contexts = createContexts({
+  const weftContexts = createContexts({
     list: listSessions,
     get: getSession,
     delete: deleteSession,
@@ -5275,6 +5279,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     eventHistory: readEventHistory,
     subscribeEventHistory: subscribeToEventHistory,
   });
+  const contexts = routeEngineContexts(weftContexts, selectedExecution?.contexts);
 
   // COR-1707: `start` is a session run over the task input, returned as a handle; the reads and
   // the cancel are the registry's and the Bureau's own, and `events` reads the `run` owner.
@@ -5322,7 +5327,7 @@ async function constructBureau<const D extends AgentDefinitions>(
   });
   const durable = runtime.durable;
   const execution =
-    options.execution?.(bureauId) ??
+    selectedExecution ??
     createWeftExecutionDriver({
       scope: bureauId,
       tasks: bureauTasks,
@@ -5532,7 +5537,11 @@ async function constructBureau<const D extends AgentDefinitions>(
     get assets(): AssetService | undefined {
       return assetServiceInstance;
     },
-    ownerOf,
+    // COR-3189: a context the execution engine holds has the owner the engine records.
+    ownerOf: (resource) =>
+      resource.kind === 'session' && selectedExecution?.contexts?.owns(resource.id) === true
+        ? selectedExecution.contexts.owner(resource.id)
+        : ownerOf(resource),
     durableEngine,
     maintain,
     removeExpiredRecords,

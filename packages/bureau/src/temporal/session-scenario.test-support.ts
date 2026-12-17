@@ -137,7 +137,7 @@ try {
         recurringSchedule: 'unsupported',
         childAgents: 'unsupported',
         tasks: 'unsupported',
-        existingContext: 'unsupported',
+        existingContext: 'supported',
       });
       const request = { principal, agentName: 'fixture', commandId: 'start', input: 'start' };
       const [started, retry] = await Promise.all([

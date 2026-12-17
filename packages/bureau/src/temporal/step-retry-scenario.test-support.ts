@@ -215,6 +215,7 @@ try {
       bureauValidateGoalAttempt: (request) => local.bureauValidateGoalAttempt(request),
       bureauAgentStep: step,
       bureauRetryingAgentStep: step,
+      bureauContextAgentStep: (request) => local.bureauContextAgentStep(request),
     };
     // The replacement's memory reads the same files after the crashed Worker's recall quarantined
     // the flagged record, and counts each record its detector flags.
