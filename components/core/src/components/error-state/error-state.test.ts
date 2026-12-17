@@ -792,6 +792,19 @@ describe('compact size', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  test('a compact retry sits as far under the words as the other sizes, and the details never overflow a narrow pane', async () => {
+    const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
+    expect(
+      declarationsFor(
+        css,
+        ".cinder-error-state[data-cinder-size='compact'] .cinder-error-state-action",
+      ).get('margin-block-start'),
+    ).toBe('var(--cinder-space-3)');
+    expect(declarationsFor(css, '.cinder-error-state-details').get('overflow-wrap')).toBe(
+      'anywhere',
+    );
+  });
+
   test('the default size keeps the primary retry, and compact is ignored by the flat and row layouts', () => {
     const plain = render(ErrorState, {
       props: { title: 'Failed.', description: 'Nope.', onRetry: () => undefined },
