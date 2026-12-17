@@ -245,3 +245,11 @@ describe('FindBar', () => {
     );
   });
 });
+
+test('the count is start-aligned and the action buttons are 32px steps apart by a full gap', async () => {
+  const css = await Bun.file(new URL('./find-bar.css', import.meta.url)).text();
+  expect(css).toMatch(/\.cinder-find-bar__status\s*\{[^}]*text-align:\s*start;/);
+  expect(css).toMatch(/\.cinder-find-bar__actions\s*\{[^}]*gap:\s*var\(--cinder-space-2\);/);
+  const source = await Bun.file(new URL('./find-bar.svelte', import.meta.url)).text();
+  expect(source).not.toContain('size="sm"');
+});

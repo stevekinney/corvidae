@@ -157,11 +157,15 @@
   const resolvedSlideSize = $derived.by(() => {
     if (!isMultiView) return undefined;
     if (slidesPerView === 'auto') return 'auto';
-    const share = `calc((100% - (${slidesPerView} - 1) * var(--cinder-carousel-gap, var(--cinder-space-3))) / ${slidesPerView})`;
     // Several slides to a row share the width only while each stays readable: on a phone,
     // 2.5 slides would be 120px cards with their words cut mid-letter, so a slide never falls
     // below 16rem (or the whole row, when the row is narrower), and the row shows fewer slides.
-    return slidesPerView > 1 ? `max(${share}, min(100%, 16rem))` : share;
+    // The row's width is read as `100cqi` (the viewport is an inline-size container), not `100%`:
+    // a percentage in a flex item's basis resolved to the 16rem floor on a 243px row (a slide
+    // wider than the row, with dead space beside it) while the container unit is the row itself.
+    const rowWidth = slidesPerView > 1 ? '100cqi' : '100%';
+    const share = `calc((${rowWidth} - (${slidesPerView} - 1) * var(--cinder-carousel-gap, var(--cinder-space-3))) / ${slidesPerView})`;
+    return slidesPerView > 1 ? `max(${share}, min(${rowWidth}, 16rem))` : share;
   });
 
   $effect(() => {

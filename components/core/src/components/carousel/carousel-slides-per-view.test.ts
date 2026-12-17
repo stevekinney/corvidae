@@ -44,7 +44,13 @@ describe('slidesPerView', () => {
       ?.style.getPropertyValue('--cinder-carousel-slide-size');
 
     expect(size).toContain('max(calc(');
-    expect(size).toContain('min(100%, 16rem)');
+    expect(size).toContain('min(100cqi, 16rem)');
+    expect(size).not.toContain('100%');
+  });
+
+  test('the viewport is an inline-size container so a slide can size against the row itself', async () => {
+    const css = await Bun.file(new URL('./carousel.css', import.meta.url)).text();
+    expect(css).toMatch(/\.cinder-carousel__viewport\s*\{[^}]*container-type:\s*inline-size;/);
   });
 
   test('a single slide, or a fraction below one, keeps the plain share', () => {
@@ -157,5 +163,14 @@ describe('slidesPerView', () => {
     } finally {
       console.warn = original;
     }
+  });
+});
+
+describe('carousel dots', () => {
+  test('an inactive dot changes colour on hover', async () => {
+    const css = await Bun.file(new URL('./carousel.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /@media \(hover: hover\)\s*\{\s*\.cinder-carousel__dot:not\(\[aria-current='true'\]\):hover\s*\{[^}]*background:\s*var\(--cinder-text-muted\)/,
+    );
   });
 });
