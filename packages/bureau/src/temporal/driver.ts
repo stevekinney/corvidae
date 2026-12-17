@@ -23,7 +23,7 @@ import { z } from 'zod';
 
 import { BureauError, ContextArchivedError, toBadRequest } from '../bureau-errors';
 import { canonicalJson } from '../canonical-json';
-import { serializeTaskInput } from '../command-ledger';
+import { BureauLedgerConflictError, serializeTaskInput } from '../command-ledger';
 import { appendRequestRows, assertConversationAnswerable } from '../run-request-validation';
 import {
   createTemporalContexts,
@@ -341,6 +341,39 @@ export function createTemporalBureauExecution({
       } as const;
     }
 
+    /**
+     * What a start finds at its Workflow ID: a Run, whose receipt it replays; a refusal an archive
+     * left for a stalled start, which it reads again; or another start's hold on its command ID,
+     * which Weft's command ledger refuses as a reused request ID (COR-3189).
+     */
+    function admittedOrRefused(
+      description: WorkflowExecutionDescription,
+      identity: SessionIdentity,
+    ): Extract<Awaited<ReturnType<AgentExecutionDriver['start']>>, { status: 'admitted' }> {
+      if (contexts.refusalOf(description) !== undefined) {
+        throw new ContextArchivedError(identity.sessionId);
+      }
+      if (contexts.reservationOf(description) !== undefined) {
+        throw commandReused(identity.commandId, description);
+      }
+      return admitted(description, identity);
+    }
+
+    /** A command ID another start holds, refused as Weft's command ledger refuses it. */
+    function commandReused(
+      commandId: string,
+      holder: Pick<WorkflowExecutionDescription, 'startTime'>,
+    ): BureauLedgerConflictError {
+      return new BureauLedgerConflictError(commandId, randomUUID(), {
+        originalClaimedAt: holder.startTime.toISOString(),
+      });
+    }
+
+    /** The Workflow ID of a new session's Run, which is the session's ID. */
+    function newSessionId(principal: string, commandId: string, goalId?: string): string {
+      return `bureau-${digest([goalId, scope, principal, commandId])}`;
+    }
+
     function validateCommand(principal: string, commandId: string) {
       if (typeof principal !== 'string' || principal.trim().length === 0) {
         toBadRequest('"principal" must identify the caller');
@@ -386,9 +419,10 @@ export function createTemporalBureauExecution({
     /**
      * Starts a Run on an existing context (COR-3189): its own Workflow, under an ID derived from
      * the context and command, whose identity names the context and its incarnation, seeded with
-     * the context's conversation as it stands. A start first claims the context with a revision
-     * of its record, which an archive or a deletion must win or wait out, and checks it again once
-     * the Run exists, canceling the Run when one overtook it.
+     * the context's conversation as it stands. A start first holds its command ID, as Weft's ledger
+     * does, then claims the context with a revision of its record, which an archive must wait out
+     * or, once the claim lapses, refuse by taking the Run's Workflow ID first. Once the Run exists,
+     * it checks the context again and cancels the Run when a deletion overtook it.
      */
     async function continueContext(
       { agentName, commandId, contextId, input, principal, signal }: AgentExecutionStart,
@@ -425,7 +459,7 @@ export function createTemporalBureauExecution({
       } as const;
       // An exact retry answers first, as Weft's ledger does, before the archive is checked.
       const existing = await describe(workflows.getHandle(workflowId));
-      if (existing !== undefined) return admitted(existing, base);
+      if (existing !== undefined) return admittedOrRefused(existing, base);
       const context = await contexts.resolve(contextId);
       if (context === undefined || context.principal !== principal) return missing;
       contexts.assertOpen(context);
@@ -440,14 +474,32 @@ export function createTemporalBureauExecution({
       const definition = definitionSchema.parse(registered) as TemporalAgentDefinition;
       const seed = continuingSeed(await contexts.conversationOf(context), input);
       signal?.throwIfAborted();
-      const claimed = await contexts.writeRecord(
+      // One command ID names one start, whichever context or new session it is for, as on Weft.
+      const reservationId = newSessionId(principal, commandId);
+      const holder = await contexts.reserveCommand(reservationId, {
+        version: 1,
+        scope,
+        principal,
+        commandId,
+        contextId,
+        digest: base.digest,
+      });
+      if (holder !== undefined) {
+        // This context's own hold for another request conflicts as a repeated Run would; any
+        // other hold, or a new session, is the reused request ID Weft's ledger refuses.
+        if (contexts.reservationOf(holder)?.contextId === contextId) {
+          throw new BureauError('The start command already names a different request', 'CONFLICT');
+        }
+        throw commandReused(commandId, holder);
+      }
+      await contexts.writeRecord(
         contextId,
         (current) => {
           if (current.principal !== principal) {
             throw new BureauError(`Context "${contextId}" was not found`, 'NOT_FOUND');
           }
           contexts.assertOpen(current);
-          return { write: {}, claim: workflowId, answer: current.record?.revision ?? 0 };
+          return { write: {}, claim: workflowId, answer: undefined };
         },
         context,
       );
@@ -460,22 +512,17 @@ export function createTemporalBureauExecution({
         ...(authority === undefined ? {} : { requestContext: authority }),
       };
       const outcome = await startWorkflow(workflowId, start, identity);
+      if (outcome.status !== 'admitted') return outcome;
+      // An archive cannot overtake a claimed start: it waits while the claim is live and takes the
+      // Run's Workflow ID once it lapses. A deletion does not wait, so the Run it overtook ends.
       const after = await contexts.resolve(contextId);
-      const overtaken =
-        after === undefined ||
-        after.incarnation !== context.incarnation ||
-        (contexts.archivedAtOf(after) !== null && (after.record?.revision ?? 0) > claimed.answer);
-      if (overtaken && outcome.status === 'admitted') {
-        await workflows
-          .getHandle(workflowId, outcome.reference.run.id.split('@')[1])
-          .cancel()
-          .catch(() => undefined);
-        if (after !== undefined && after.incarnation === context.incarnation) {
-          contexts.assertOpen(after);
-        }
-        return missing;
+      if (after !== undefined && after.incarnation === context.incarnation) return outcome;
+      try {
+        await workflows.getHandle(workflowId, outcome.reference.run.id.split('@')[1]).cancel();
+      } catch (error) {
+        if (!(error instanceof WorkflowNotFoundError)) throw error;
       }
-      return outcome;
+      return missing;
     }
 
     async function startWorkflow(
@@ -506,7 +553,7 @@ export function createTemporalBureauExecution({
         handle = workflows.getHandle(workflowId);
       }
       const accepted = await describe(handle);
-      return accepted === undefined ? { status: 'unknown' } : admitted(accepted, identity);
+      return accepted === undefined ? { status: 'unknown' } : admittedOrRefused(accepted, identity);
     }
 
     async function startSession(
@@ -521,7 +568,7 @@ export function createTemporalBureauExecution({
       }
       const seed = initialInput(input);
       signal?.throwIfAborted();
-      const workflowId = `bureau-${digest([goal?.goalId, scope, principal, commandId])}`;
+      const workflowId = newSessionId(principal, commandId, goal?.goalId);
       const identity: SessionIdentity = {
         version: 1,
         scope,
@@ -534,7 +581,7 @@ export function createTemporalBureauExecution({
         ...(goal === undefined ? {} : { goalId: goal.goalId }),
       };
       const existing = await describe(workflows.getHandle(workflowId));
-      if (existing !== undefined) return admitted(existing, identity);
+      if (existing !== undefined) return admittedOrRefused(existing, identity);
       const registered = await resolveAgent(agentName);
       if (registered === undefined) return missing;
       const definition = definitionSchema.parse(registered) as TemporalAgentDefinition;
@@ -573,11 +620,13 @@ export function createTemporalBureauExecution({
         owner: (contextId) => contexts.owner(contextId),
         list: (options) => contexts.list(options),
         get: (contextId) => contexts.get(contextId),
-        rename: (contextId, title) => contexts.rename(contextId, title),
-        archive: (contextId) => contexts.archive(contextId),
-        unarchive: (contextId) => contexts.unarchive(contextId),
+        // Each change takes the caller's options, whose incarnation leaves a context restarted
+        // since the caller read it untouched.
+        rename: (contextId, title, options) => contexts.rename(contextId, title, options),
+        archive: (contextId, options) => contexts.archive(contextId, options),
+        unarchive: (contextId, options) => contexts.unarchive(contextId, options),
         fork: (contextId, options) => contexts.fork(contextId, options),
-        delete: (contextId) => contexts.delete(contextId),
+        delete: (contextId, options) => contexts.delete(contextId, options),
         /**
          * Input to a context reaches its live Run, the newest when several are live, as Weft
          * targets a session's sole live run, else its last; with none live the context takes none.

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import {
+  appendConversationMessages,
   SESSION_ARCHIVED_AT_METADATA_KEY,
   SESSION_FORKED_FROM_MESSAGE_METADATA_KEY,
   SESSION_OWNER_METADATA_KEY,
@@ -42,8 +43,10 @@ import {
   type ForkSessionResult,
 } from '../session-fork';
 import {
+  commandMemoKey,
   contextRecordMemoKey,
   contextRecordWorkflowName,
+  contextRefusalMemoKey,
   contextSessionWorkflowName,
   goalAttemptWorkflowName,
   sessionIdOf,
@@ -106,8 +109,11 @@ const recordSchema = z.object({
   title: z.string().nullable(),
   archivedAt: z.string().nullable(),
   deleted: z.boolean(),
-  /** The Run a continuing start claimed the context for, and when (COR-3189). */
-  claim: z.object({ workflowId: z.string().min(1), at: z.number() }).optional(),
+  /**
+   * Every claim a continuing start made on the context whose Run a later write has not seen end:
+   * the Run's Workflow ID and when it was claimed (COR-3189). An archive checks each one.
+   */
+  claims: z.array(z.object({ workflowId: z.string().min(1), at: z.number() })).optional(),
   /**
    * The Workflow IDs of the context's most recently claimed Runs, newest last, which a read takes
    * by ID beside the ones visibility lists, so a Run it does not list yet still counts.
@@ -116,6 +122,33 @@ const recordSchema = z.object({
 });
 
 type StoredContextRecord = z.infer<typeof recordSchema> & ContextRecord;
+type Claim = NonNullable<StoredContextRecord['claims']>[number];
+
+/**
+ * What an archive leaves at the Workflow ID of a Run a stalled start claimed (COR-3189): the start
+ * then cannot start that Run, and it and every retry of its command read the refusal.
+ */
+const refusalSchema = z.object({
+  version: z.literal(1),
+  scope: z.string().min(1),
+  contextId: z.string().min(1),
+  reason: z.literal('archived'),
+});
+
+/**
+ * A continuing start's hold on its command ID (COR-3189), at the Workflow ID a new session under
+ * that command would have, so one command ID names one start across every context and new session.
+ */
+const reservationSchema = z.object({
+  version: z.literal(1),
+  scope: z.string().min(1),
+  principal: z.string().min(1),
+  commandId: z.string().min(1),
+  contextId: z.string().min(1),
+  digest: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+export type CommandReservation = z.infer<typeof reservationSchema>;
 
 /** What a listing and a description both say of an execution, which is all a context reads. */
 export type WorkflowExecutionInfo = Pick<
@@ -201,11 +234,11 @@ function byStart(left: ContextRun, right: ContextRun): number {
   );
 }
 
-/** The latest Run to close, which holds the context's conversation; later starts break ties. */
+/** The order closed Runs committed in: the first to close first, then the first to start. */
 function byClose(left: ContextRun, right: ContextRun): number {
   return (
-    (right.info.closeTime?.getTime() ?? 0) - (left.info.closeTime?.getTime() ?? 0) ||
-    -byStart(left, right)
+    (left.info.closeTime?.getTime() ?? 0) - (right.info.closeTime?.getTime() ?? 0) ||
+    byStart(left, right)
   );
 }
 
@@ -360,11 +393,18 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
     return { contextId, principal, incarnation, agentName, root, runs, record };
   }
 
-  /** The decoded start input of a Workflow, which holds a fork's conversation and a 0.1.0 agent. */
+  /**
+   * The decoded start input of a Workflow, which holds a fork's conversation, a 0.1.0 agent and
+   * the conversation a Run started from. It is the first event of the history, read alone.
+   */
   async function startInput(info: WorkflowExecutionInfo): Promise<unknown> {
-    const history = await workflows.getHandle(info.workflowId, info.runId).fetchHistory();
+    const { history } = await workflows.workflowService.getWorkflowExecutionHistory({
+      namespace: workflows.options.namespace,
+      execution: { workflowId: info.workflowId, runId: info.runId },
+      maximumPageSize: 1,
+    });
     const payloads =
-      history.events?.[0]?.workflowExecutionStartedEventAttributes?.input?.payloads ?? [];
+      history?.events?.[0]?.workflowExecutionStartedEventAttributes?.input?.payloads ?? [];
     const converter = workflows.options.loadedDataConverter;
     let decoded = [...payloads];
     for (const codec of converter.payloadCodecs.toReversed()) decoded = await codec.decode(decoded);
@@ -395,23 +435,42 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
     return state.result?.conversation;
   }
 
+  /** The conversation a Run started from: its start input's, or none for a message alone. */
+  async function baseOf(run: ContextRun): Promise<ConversationHistory> {
+    const start = await startInput(run.info);
+    const input =
+      typeof start === 'object' && start !== null && 'input' in start ? start.input : undefined;
+    const seeded =
+      typeof input === 'object' && input !== null && 'conversation' in input
+        ? input.conversation
+        : undefined;
+    return isConversationHistory(seeded) ? seeded : new Conversation().current;
+  }
+
   /**
-   * The context's conversation as it stands: the one its most recently closed Run committed, with
-   * later starts breaking ties, or a fork's own before any Run. A Run that committed none, such as
-   * one its review denied, leaves the conversation as the Run before it.
+   * The context's conversation as it stands, committed as Weft commits a session's (COR-3189): a
+   * fork's own conversation, or the first closed Run's, and then each later closed Run's rows past
+   * the conversation it started from, appended in the order the Runs closed. Concurrent Runs each
+   * keep their turns, whichever closed last. A Run that committed none, such as one its review
+   * denied, adds nothing.
    */
   async function conversationOf(context: ResolvedContext): Promise<ConversationHistory> {
+    let current: ConversationHistory | undefined;
+    if (context.root?.info.type === contextRecordWorkflowName) {
+      const forked = await startInput(context.root.info);
+      if (isConversationHistory(forked)) current = forked;
+    }
     for (const run of context.runs
       .filter(({ info }) => info.status.name !== 'RUNNING')
       .toSorted(byClose)) {
-      const conversation = await committedConversation(run);
-      if (conversation !== undefined) return conversation;
+      const committed = await committedConversation(run);
+      if (committed === undefined) continue;
+      current =
+        current === undefined
+          ? committed
+          : appendConversationMessages(current, committed, await baseOf(run));
     }
-    if (context.root?.info.type === contextRecordWorkflowName) {
-      const forked = await startInput(context.root.info);
-      if (isConversationHistory(forked)) return forked;
-    }
-    return new Conversation().current;
+    return current ?? new Conversation().current;
   }
 
   function metadataOf(context: ResolvedContext): AgentSession['metadata'] {
@@ -463,9 +522,32 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
   }
 
   /**
+   * The claims a write keeps: every one but those whose Run the writer saw end and those `released`
+   * names, then the start's own `claimed`, if it made one.
+   */
+  function keptClaims(
+    context: ResolvedContext,
+    claimed: string | undefined,
+    released: readonly string[] | undefined,
+  ): { readonly claims?: Claim[] } {
+    const ended = new Set(
+      context.runs
+        .filter(({ info }) => info.status.name !== 'RUNNING')
+        .map(({ info }) => info.workflowId),
+    );
+    const claims = (context.record?.claims ?? []).filter(
+      ({ workflowId }) =>
+        !ended.has(workflowId) && workflowId !== claimed && !released?.includes(workflowId),
+    );
+    if (claimed !== undefined) claims.push({ workflowId: claimed, at: Date.now() });
+    return claims.length === 0 ? {} : { claims };
+  }
+
+  /**
    * Writes the context's next revision, compare-and-set on its Workflow ID: when another write won
    * that revision, the context is read again and `change` decides again. `change` answers the
-   * state to write, or `undefined` to write nothing.
+   * state to write, or `undefined` to write nothing; `claim` adds a start's claim, and `release`
+   * drops claims that need no more checking.
    */
   async function writeRecord<T>(
     contextId: string,
@@ -473,6 +555,7 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
       | {
           readonly write: Partial<Omit<ContextRecord, 'version' | 'revision'>>;
           readonly claim?: string;
+          readonly release?: readonly string[];
           readonly answer: T;
         }
       | { readonly answer: T; readonly write?: undefined }
@@ -480,6 +563,7 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
           | {
               readonly write: Partial<Omit<ContextRecord, 'version' | 'revision'>>;
               readonly claim?: string;
+              readonly release?: readonly string[];
               readonly answer: T;
             }
           | { readonly answer: T; readonly write?: undefined }
@@ -504,12 +588,9 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
         deleted: false,
         ...decided.write,
         revision,
-        // A later write keeps the latest claim, so it fences an archive until it lapses.
-        ...(decided.claim === undefined
-          ? context.record?.claim === undefined
-            ? {}
-            : { claim: context.record.claim }
-          : { claim: { workflowId: decided.claim, at: Date.now() } }),
+        // Every write carries the claims forward, so each one fences an archive until its Run
+        // has ended or it lapses and the archive refuses its start.
+        ...keptClaims(context, decided.claim, decided.release),
         ...recentRuns(context.record?.recent, decided.claim),
       };
       try {
@@ -533,16 +614,125 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
     );
   }
 
+  /** The refusal an archive left at a stalled start's Run, or `undefined` for anything else. */
+  function refusalOf(info: WorkflowExecutionInfo | undefined) {
+    if (info?.type !== contextRecordWorkflowName) return undefined;
+    const refusal = refusalSchema.safeParse(info.memo?.[contextRefusalMemoKey]);
+    return refusal.success && refusal.data.scope === scope ? refusal.data : undefined;
+  }
+
+  /** A continuing start's hold on its command ID, or `undefined` for anything else. */
+  function reservationOf(info: WorkflowExecutionInfo | undefined) {
+    if (info?.type !== contextRecordWorkflowName) return undefined;
+    const reservation = reservationSchema.safeParse(info.memo?.[commandMemoKey]);
+    return reservation.success && reservation.data.scope === scope ? reservation.data : undefined;
+  }
+
   /**
-   * Whether a start may still be bringing up a Run on the context: its claim is newer than the
-   * claim window and its Run does not exist yet, or the claimed Run is running.
+   * Where a claimed Run stands: `live` while it runs, or while it does not exist yet and its
+   * claim is within the claim window; `lapsed` when it does not exist past that window; `ended`
+   * once it has ended or was refused.
    */
-  async function claimLive(context: ResolvedContext): Promise<boolean> {
-    const claim = context.record?.claim;
-    if (claim === undefined) return false;
-    const claimed = await describe(claim.workflowId);
-    if (claimed === undefined) return Date.now() - claim.at < START_CLAIM_MILLISECONDS;
-    return claimed.status.name === 'RUNNING';
+  function claimStateOf(claim: Claim, claimed: WorkflowExecutionInfo | undefined) {
+    if (claimed === undefined) {
+      return Date.now() - claim.at < START_CLAIM_MILLISECONDS ? 'live' : 'lapsed';
+    }
+    return refusalOf(claimed) === undefined && claimed.status.name === 'RUNNING' ? 'live' : 'ended';
+  }
+
+  /**
+   * Takes a lapsed claim's Run Workflow ID for a refusal (COR-3189), so the start that claimed it
+   * can never start its Run: it, and every retry of its command, reads the refusal instead. A Run
+   * that started first keeps its ID, and answers where it stands.
+   */
+  async function refuseStalledStart(context: ResolvedContext, workflowId: string) {
+    try {
+      await workflows.start(contextRecordWorkflowName, {
+        workflowId,
+        taskQueue,
+        args: [],
+        memo: {
+          [contextRefusalMemoKey]: {
+            version: 1,
+            scope,
+            contextId: context.contextId,
+            reason: 'archived',
+          } satisfies z.infer<typeof refusalSchema>,
+        },
+        workflowIdReusePolicy: 'REJECT_DUPLICATE',
+        workflowExecutionTimeout: RECORD_EXECUTION_TIMEOUT,
+      });
+      return 'ended';
+    } catch (error) {
+      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
+      const started = await describe(workflowId);
+      return started !== undefined &&
+        refusalOf(started) === undefined &&
+        started.status.name === 'RUNNING'
+        ? 'live'
+        : 'ended';
+    }
+  }
+
+  /**
+   * Holds a continuing start's command ID (COR-3189) at `workflowId`, the Workflow ID a new
+   * session under that command has, as Weft's command ledger holds a request ID: answers once this
+   * start holds it, and otherwise what holds it, for the caller to refuse.
+   */
+  async function reserveCommand(
+    workflowId: string,
+    reservation: CommandReservation,
+  ): Promise<WorkflowExecutionInfo | undefined> {
+    try {
+      await workflows.start(contextRecordWorkflowName, {
+        workflowId,
+        taskQueue,
+        args: [],
+        memo: { [commandMemoKey]: reservation },
+        workflowIdReusePolicy: 'REJECT_DUPLICATE',
+        workflowExecutionTimeout: RECORD_EXECUTION_TIMEOUT,
+      });
+      return undefined;
+    } catch (error) {
+      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
+    }
+    const held = await describe(workflowId);
+    const prior = reservationOf(held);
+    // A retry of this start, after it reserved the command and before its Run started.
+    if (
+      prior?.contextId === reservation.contextId &&
+      prior.principal === reservation.principal &&
+      prior.digest === reservation.digest
+    ) {
+      return undefined;
+    }
+    if (held === undefined) {
+      throw new BureauError(
+        `The command "${reservation.commandId}" could not be reserved; retry it.`,
+        'CONFLICT',
+      );
+    }
+    return held;
+  }
+
+  /**
+   * Decides an archive against every claim on the context (COR-3189): a live one keeps it busy,
+   * and a lapsed one's start is refused before the archive is written. Answers the claims that need
+   * no more checking.
+   */
+  async function settleClaims(context: ResolvedContext): Promise<readonly string[]> {
+    const claims = context.record?.claims ?? [];
+    const states = await Promise.all(
+      claims.map(async (claim) => claimStateOf(claim, await describe(claim.workflowId))),
+    );
+    if (states.includes('live')) throw new ContextBusyError(context.contextId);
+    for (const [index, claim] of claims.entries()) {
+      if (states[index] !== 'lapsed') continue;
+      if ((await refuseStalledStart(context, claim.workflowId)) === 'live') {
+        throw new ContextBusyError(context.contextId);
+      }
+    }
+    return claims.map(({ workflowId }) => workflowId);
   }
 
   function validTitle(title: string | null): string | null {
@@ -587,14 +777,16 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
         }
         if (context.root?.identity.goalId !== undefined)
           throw new ContextNotArchivableError(contextId);
-        if (
-          context.runs.some(({ info }) => info.status.name === 'RUNNING') ||
-          (await claimLive(context))
-        ) {
+        if (context.runs.some(({ info }) => info.status.name === 'RUNNING')) {
           throw new ContextBusyError(contextId);
         }
+        const settled = await settleClaims(context);
         const archivedAt = new Date().toISOString();
-        return { write: { archivedAt }, answer: { contextId, changed: true, archivedAt } };
+        return {
+          write: { archivedAt },
+          release: settled,
+          answer: { contextId, changed: true, archivedAt },
+        };
       },
       initial,
     );
@@ -617,7 +809,9 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
     conversationOf,
     sessionOf,
     archivedAtOf,
-    claimLive,
+    refusalOf,
+    reservationOf,
+    reserveCommand,
     writeRecord,
     latestRecord,
     describe,
@@ -827,11 +1021,15 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
         initial,
       );
       const fenced = context ?? initial;
-      const claimed = fenced.record?.claim?.workflowId;
-      const extra =
-        claimed === undefined || fenced.runs.some(({ info }) => info.workflowId === claimed)
-          ? []
-          : [await describe(claimed)].flatMap((info) => (info === undefined ? [] : [info]));
+      // Every claimed Run the read did not find, so a Run a start brought up meanwhile ends too.
+      const known = new Set(fenced.runs.map(({ info }) => info.workflowId));
+      const extra = (
+        await Promise.all(
+          (fenced.record?.claims ?? [])
+            .filter(({ workflowId }) => !known.has(workflowId))
+            .map(({ workflowId }) => describe(workflowId)),
+        )
+      ).flatMap((info) => (info === undefined || refusalOf(info) !== undefined ? [] : [info]));
       const live = [...fenced.runs.map(({ info }) => info), ...extra].filter(
         (info) => info.status.name === 'RUNNING',
       );

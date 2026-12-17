@@ -371,6 +371,58 @@ try {
       await Promise.all([settled(one.reference), settled(two.reference)]);
       await runsOf(contextId, 6);
 
+      // Two Runs that both start from the same conversation each keep their turns, committed in
+      // the order they closed, as Weft commits a session's runs: C0, then a, then b.
+      const approve = async (reference: AgentExecutionReference) => {
+        const waiting = await driver.wait(reference, principal);
+        assert(waiting.status === 'waiting' && waiting.review !== undefined && driver.review);
+        await driver.review(reference, principal, {
+          ...waiting.review,
+          id: `approve-${reference.run.id}`,
+          decision: 'approve',
+        });
+        return settled(reference);
+      };
+      const shared = await driver.start({
+        principal,
+        agentName: 'reviewed',
+        commandId: 'shared',
+        input: 'shared zero',
+      });
+      assert(shared.status === 'admitted');
+      await approve(shared.reference);
+      const onShared = (commandId: string, said: string) =>
+        driver.start({
+          principal,
+          agentName: 'reviewed',
+          commandId,
+          input: said,
+          contextId: shared.reference.session.id,
+        });
+      const [runA, runB] = await Promise.all([
+        onShared('shared-a', 'shared a'),
+        onShared('shared-b', 'shared b'),
+      ]);
+      assert(runA.status === 'admitted' && runB.status === 'admitted');
+      await approve(runA.reference);
+      await approve(runB.reference);
+      await runsOf(shared.reference.session.id, 3);
+      const runC = await onShared('shared-c', 'shared c');
+      assert(runC.status === 'admitted');
+      await approve(runC.reference);
+      assert.deepEqual(
+        requests.get('shared c')?.map(({ content }) => content),
+        [
+          'shared zero',
+          'echo:shared zero',
+          'shared a',
+          'echo:shared a',
+          'shared b',
+          'echo:shared b',
+          'shared c',
+        ],
+      );
+
       // AC11: the owner reads, lists, renames, archives, forks and deletes a Temporal context.
       const read = await bureau.contexts.get(contextId);
       assert(read !== undefined);
@@ -416,6 +468,10 @@ try {
       const forked = await bureau.contexts.get(fork.contextId);
       assert.equal(forked?.metadata['sessionParent'], contextId);
       assert.equal(forked?.conversationHistory.ids.at(-1), through);
+      // A command ID names one start: on another context it is refused, as Weft's ledger refuses it.
+      await assert.rejects(() => start('concurrent-1', 'one', { contextId: fork.contextId }), {
+        name: 'BureauLedgerConflictError',
+      });
       const onFork = await start('on-fork', 'forked', { contextId: fork.contextId });
       assert(onFork.status === 'admitted');
       await settled(onFork.reference);
@@ -443,6 +499,43 @@ try {
           status: 'not-found',
         },
       );
+
+      // A change naming the incarnation a caller read leaves a context restarted since under the
+      // same ID untouched, as on Weft.
+      const born = await start('reborn', 'first life');
+      assert(born.status === 'admitted');
+      await settled(born.reference);
+      const rebornId = born.reference.session.id;
+      const firstLife = (await bureau.contexts.get(rebornId))?.incarnation;
+      assert(firstLife !== undefined);
+      assert.equal((await bureau.contexts.delete(rebornId)).deleted, true);
+      await waitUntil(
+        async () => {
+          try {
+            await environment.client.workflow.getHandle(rebornId).describe();
+            return false;
+          } catch {
+            return true;
+          }
+        },
+        { message: 'the deleted context to be gone' },
+      );
+      const reborn = await start('reborn', 'second life');
+      assert(reborn.status === 'admitted');
+      await settled(reborn.reference);
+      const secondLife = (await bureau.contexts.get(rebornId))?.incarnation;
+      assert(secondLife !== undefined && secondLife !== firstLife);
+      const stale = { incarnation: firstLife };
+      assert.equal(await bureau.contexts.rename(rebornId, 'Stale', stale), undefined);
+      assert.equal(await bureau.contexts.archive(rebornId, stale), undefined);
+      assert.deepEqual(await bureau.contexts.delete(rebornId, stale), {
+        deleted: false,
+        tasks: [],
+      });
+      const untouched = await bureau.contexts.get(rebornId);
+      assert.equal(untouched?.incarnation, secondLife);
+      assert.equal(untouched.metadata['sessionTitle'], undefined);
+      assert.equal(untouched.metadata['sessionArchivedAt'], undefined);
 
       const recorded = await Promise.all(
         [second, authorized, held].map(async ({ reference }) => ({

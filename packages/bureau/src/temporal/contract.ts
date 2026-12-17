@@ -29,6 +29,17 @@ export const contextSessionWorkflowName = 'bureauContextAgentSession';
  */
 export const contextRecordWorkflowName = 'bureauContextRecord';
 export const contextRecordMemoKey = 'bureauContextRecord';
+/**
+ * The memo key of a context record an archive leaves at the Workflow ID of a Run a stalled start
+ * claimed (COR-3189), so that start, and every retry of its command, is refused and starts no Run.
+ */
+export const contextRefusalMemoKey = 'bureauContextRefusal';
+/**
+ * The memo key of a context record that holds a continuing start's command ID (COR-3189), at the
+ * Workflow ID a new session under that command has, so one command ID names one start across every
+ * context and new session, as Weft's command ledger holds a request ID.
+ */
+export const commandMemoKey = 'bureauCommand';
 export const sessionInputUpdate = 'bureau/session/input';
 /**
  * Input that replaces a queued input (COR-3189). A Workflow from before superseding registers no
