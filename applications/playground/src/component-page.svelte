@@ -34,6 +34,7 @@
   import { buildComponentHref, readFocusModeFromSearch } from './shell-app/routing.ts';
   import { persistScrollPosition } from './shell-app/sidebar-scroll.ts';
   import { createEventSource } from './shell-app/event-source.svelte.ts';
+  import { openFirstOwnerPopup } from './snapshot-open-owner-menu.ts';
   import { readAdvertisedLiveReloadUrl } from './shell-app/live-reload-advertisement.ts';
   import { splitReadmeHtml } from './split-readme-html.ts';
   import StaticCodeBlock from './component-page-static-code-block.svelte';
@@ -988,6 +989,7 @@
       debounceMs: 100,
       events: liveReloadEvents,
     })}
+    {@attach exampleOwner === undefined ? undefined : openFirstOwnerPopup()}
   >
     {#if examples.length === 0}
       <!-- Components without `*.example.svelte` files have nothing to mount. The
@@ -1000,9 +1002,8 @@
       {#if exampleOwner !== undefined}
         <p class="snapshot-owner-note" data-snapshot-owner-note>
           {humanizeComponentName(componentName)} is a part of {humanizeComponentName(exampleOwner)}
-          and has no examples of its own. It appears in use in the {humanizeComponentName(
-            exampleOwner,
-          )} examples below.
+          and has no examples of its own. The first {humanizeComponentName(exampleOwner)} example is drawn
+          open so the part is visible in use.
         </p>
       {/if}
       {#each examples as { scenario } (scenario)}
