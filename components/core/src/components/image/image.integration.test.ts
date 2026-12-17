@@ -191,14 +191,16 @@ describe('Image', () => {
     expect(wrapper?.hasAttribute('aria-label')).toBe(false);
   });
 
-  test('without a fallback snippet, an error keeps the img in place and marks the wrapper', async () => {
+  test('without a fallback snippet, an error shows the alt text on a built-in surface', async () => {
     const placeholder = 'data:image/png;base64,iVBORw0KGgo=';
     const { container } = render(Image, { src: '/broken.jpg', alt: 'Broken', placeholder });
     const img = container.querySelector('img')!;
     await fireEvent.error(img);
-    expect(container.querySelector('img')).not.toBeNull();
+    expect(container.querySelector('img')).toBeNull();
     const wrapper = container.querySelector('div.cinder-image');
     expect(wrapper?.hasAttribute('data-cinder-errored')).toBe(true);
+    expect(wrapper?.getAttribute('role')).toBe('img');
+    expect(wrapper?.querySelector('.cinder-image__fallback')?.textContent).toBe('Broken');
   });
 
   test('calls consumer onLoad after the internal state mutation', async () => {

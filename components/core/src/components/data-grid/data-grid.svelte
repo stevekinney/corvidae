@@ -202,6 +202,8 @@
   let liveRegionAnnouncementSequence = $state(0);
   let measuredGridWidth = $state<number | undefined>();
   let measuredGridScrollportWidth = $state<number | undefined>();
+  let scrolledFromStart = $state(false);
+  let scrolledToEnd = $state(false);
   let isRightToLeft = $state(false);
   // How much larger than the browser default the reader's text is (a root font size of 32px is 2).
   // A virtual row's height is fixed so the rows can be positioned without measuring, so it grows
@@ -326,20 +328,36 @@
     return () => observer.disconnect();
   };
   const observeGridSize: Attachment<HTMLElement> = (node) => {
+    // Where the scrollport rests along its columns. A pinned column's shadow says "more is
+    // scrolled under me", so it shows only on a side that has something under it: a left pin draws
+    // none at the start, a right pin none at the end. Reads the absolute offset, so a right-to-left
+    // grid (negative offsets) reports the same edges.
+    const updateScrollEdges = (): void => {
+      const offset = Math.abs(node.scrollLeft);
+      scrolledFromStart = offset > 1;
+      scrolledToEnd = offset >= node.scrollWidth - node.clientWidth - 1;
+    };
     const updateGridMeasurement = (): void => {
       const rect = node.getBoundingClientRect();
       measuredGridWidth = rect.width || node.clientWidth || undefined;
       measuredGridScrollportWidth = node.clientWidth || rect.width || undefined;
       isRightToLeft = getComputedStyle(node).direction === 'rtl';
       rootTextScale = readRootTextScale();
+      updateScrollEdges();
     };
 
     updateGridMeasurement();
-    if (typeof ResizeObserver === 'undefined') return;
+    node.addEventListener('scroll', updateScrollEdges, { passive: true });
+    if (typeof ResizeObserver === 'undefined') {
+      return () => node.removeEventListener('scroll', updateScrollEdges);
+    }
 
     const observer = new ResizeObserver(updateGridMeasurement);
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      node.removeEventListener('scroll', updateScrollEdges);
+    };
   };
   const delegateBodyEvents: Attachment<HTMLElement> = (node) => {
     node.addEventListener('click', handleBodyClick);
@@ -1843,6 +1861,8 @@
   data-cinder-virtualized-rows={shouldVirtualizeRows ? 'true' : undefined}
   data-cinder-virtualized-columns={shouldVirtualizeColumns ? 'true' : undefined}
   data-cinder-column-overflow={shouldShowColumnOverflowShadow ? 'true' : undefined}
+  data-cinder-scrolled-start={scrolledFromStart ? 'true' : undefined}
+  data-cinder-scrolled-end={scrolledToEnd ? 'true' : undefined}
   style:--_cinder-data-grid-template-columns={gridTemplateColumns}
   style:--_cinder-data-grid-content-width={gridContentWidth === undefined
     ? undefined
@@ -1897,12 +1917,27 @@
                 {column.header}
               {/if}
             </span>
-            <span class="cinder-data-grid__sort-indicator" aria-hidden="true">
-              {#if sortItem?.direction === 'ascending'}
-                Asc
-              {:else if sortItem?.direction === 'descending'}
-                Desc
-              {/if}
+            <!-- Every sortable header carries the double chevron, so a reader sees which columns
+                 sort; the sorted one keeps a single chevron, as Table does. The sr-only text below
+                 carries the state in words. -->
+            <span
+              class="cinder-data-grid__sort-indicator"
+              aria-hidden="true"
+              data-cinder-direction={sortItem?.direction}
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="12"
+                height="12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline class="cinder-data-grid__sort-chevron-up" points="4 5 8 1 12 5" />
+                <polyline class="cinder-data-grid__sort-chevron-down" points="4 11 8 15 12 11" />
+              </svg>
             </span>
             {#if sortPriority !== undefined}
               <span class="cinder-data-grid__sort-priority" aria-hidden="true">

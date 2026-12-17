@@ -227,12 +227,14 @@
     flex: 1;
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    /* Every item sits on the first line's cross-start, so the dot stays beside the first line of a
+       wrapped title instead of centring against the whole block. */
+    align-items: flex-start;
     column-gap: var(--cinder-space-1);
     row-gap: 0;
     min-inline-size: 0;
     min-block-size: 1.5rem;
-    padding: 0 var(--cinder-space-1);
+    padding: var(--cinder-space-0-5) var(--cinder-space-1);
     border: 0;
     border-radius: inherit;
     background: transparent;
@@ -257,6 +259,8 @@
     flex-shrink: 0;
     inline-size: 0.5rem;
     block-size: 0.5rem;
+    /* Centred on the first text line, whatever the title does after it. */
+    margin-block-start: calc((1lh - 0.5rem) / 2);
     background: var(--_event-tone);
   }
 
@@ -294,7 +298,10 @@
      break only when a single word is wider than the whole chip (break-word), never to fit beside
      the time. */
   .cinder-event-calendar__title {
-    flex: 1 1 auto;
+    /* A 6rem basis: the title only drops below the dot and time when it cannot have that much
+       beside them, and once it fits it wraps inside its own box, so the dot never sits alone on a
+       line above its title. */
+    flex: 1 1 6rem;
     min-inline-size: 0;
     max-inline-size: 100%;
     display: -webkit-box;

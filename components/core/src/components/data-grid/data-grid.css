@@ -58,11 +58,13 @@
     justify-self: end;
     position: sticky;
     right: 0;
-    inline-size: var(--cinder-space-4);
+    /* Wide enough to take a word's worth off the last visible column, and drawn in the grid's own
+       fill so the cells visibly fade out: a faint shadow over the data read as nothing at all. */
+    inline-size: var(--cinder-space-10);
     /* cinder-z-index-local: the end cue sits over pinned cells (z-index 2 to 4) in this grid. */
     z-index: 5;
     pointer-events: none;
-    background: linear-gradient(to left, var(--cinder-scroll-shadow-color), transparent);
+    background: linear-gradient(to left, var(--_cinder-data-grid-fill), transparent);
   }
 
   .cinder-data-grid[data-cinder-column-overflow]
@@ -71,7 +73,14 @@
     )::after {
     right: auto;
     left: 0;
-    background: linear-gradient(to right, var(--cinder-scroll-shadow-color), transparent);
+    background: linear-gradient(to right, var(--_cinder-data-grid-fill), transparent);
+  }
+
+  /* A right-pinned column already marks the end edge (its divider and shadow), and the fade would
+     wash out the pinned cells it sits over, so a grid with one draws no fade. */
+  .cinder-data-grid[data-cinder-column-overflow]:has([data-cinder-pin='right'])
+    :is(.cinder-data-grid__header-row, .cinder-data-grid__row)::after {
+    content: none;
   }
 
   @keyframes cinder-data-grid-edge-cue {
@@ -89,7 +98,9 @@
     }
   }
 
-  .cinder-data-grid:focus-visible {
+  /* A grid whose focus sits on a cell shows the cell's ring alone: a second ring around the whole
+     grid made two focus shapes at once. The grid rings itself only while no cell holds focus. */
+  .cinder-data-grid:focus-visible:not([aria-activedescendant]) {
     outline: var(--cinder-ring-width) solid transparent;
     /* Ring replaces the border while focused rather than stacking on it — the two
        together read as one heavier shape than either was designed to be. */
@@ -98,7 +109,7 @@
   }
 
   @media (forced-colors: active) {
-    .cinder-data-grid:focus-visible {
+    .cinder-data-grid:focus-visible:not([aria-activedescendant]) {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: calc(-1 * var(--cinder-ring-width));
       box-shadow: none;
@@ -340,6 +351,34 @@
     line-height: 1;
   }
 
+  .cinder-data-grid__sort-indicator {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .cinder-data-grid__sort-indicator[data-cinder-direction] {
+    color: var(--cinder-text-default);
+  }
+
+  /* The sorted direction is one chevron at full strength, moved to the middle of the glyph; the
+     other half of the unsorted double chevron is gone. */
+  .cinder-data-grid__sort-indicator[data-cinder-direction='ascending']
+    .cinder-data-grid__sort-chevron-down,
+  .cinder-data-grid__sort-indicator[data-cinder-direction='descending']
+    .cinder-data-grid__sort-chevron-up {
+    opacity: 0;
+  }
+
+  .cinder-data-grid__sort-indicator[data-cinder-direction='ascending']
+    .cinder-data-grid__sort-chevron-up {
+    translate: 0 5px;
+  }
+
+  .cinder-data-grid__sort-indicator[data-cinder-direction='descending']
+    .cinder-data-grid__sort-chevron-down {
+    translate: 0 -5px;
+  }
+
   .cinder-data-grid__sort-priority {
     display: inline-grid;
     place-items: center;
@@ -419,9 +458,13 @@
     display: none;
   }
 
-  .cinder-data-grid__cell-editor-input {
+  /* Scoped under the editing cell: the Input's own rule (`.cinder-input`: its control height, 1px
+     border, rounded corners and outset focus ring) is as specific as a bare class and can land
+     later, which left a rounded, taller box whose ring was cut by the cell and the grid's edge. */
+  .cinder-data-grid__cell[data-cinder-editing] .cinder-data-grid__cell-editor-input {
     inline-size: 100%;
     block-size: 100%;
+    min-block-size: 0;
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -436,14 +479,17 @@
   /* The input's opaque fill covers the editing cell's own inset ring, so the input draws the ring
      itself, inside its box: editing reads as a stronger state than a focused cell, and the ring is
      never cut by the grid's overflow edge. */
-  .cinder-data-grid__cell-editor-input:focus-visible {
+  .cinder-data-grid__cell[data-cinder-editing] .cinder-data-grid__cell-editor-input:focus-visible {
     outline: var(--cinder-ring-width) solid transparent;
     outline-offset: calc(-1 * var(--cinder-ring-width));
-    box-shadow: inset 0 0 0 max(2px, var(--cinder-ring-width)) var(--cinder-accent-solid);
+    /* A step heavier than the focused cell's ring, so editing reads as the stronger state. */
+    box-shadow: inset 0 0 0 calc(max(2px, var(--cinder-ring-width)) + 1px)
+      var(--cinder-accent-solid);
   }
 
   @media (forced-colors: active) {
-    .cinder-data-grid__cell-editor-input:focus-visible {
+    .cinder-data-grid__cell[data-cinder-editing]
+      .cinder-data-grid__cell-editor-input:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       box-shadow: none;
     }
@@ -476,7 +522,8 @@
   .cinder-data-grid__header-cell[data-cinder-pin='left'],
   .cinder-data-grid__cell[data-cinder-pin='left'] {
     --_cinder-data-grid-pin-shadow:
-      inset -1px 0 0 var(--cinder-border), 2px 0 6px var(--cinder-scroll-shadow-color);
+      inset -1px 0 0 var(--cinder-border),
+      var(--_cinder-data-grid-pin-soft-start, 0 0 0 0 transparent);
   }
 
   .cinder-data-grid__header-cell[data-cinder-pin='left']:where(
@@ -504,7 +551,19 @@
   .cinder-data-grid__header-cell[data-cinder-pin='right'],
   .cinder-data-grid__cell[data-cinder-pin='right'] {
     --_cinder-data-grid-pin-shadow:
-      inset 1px 0 0 var(--cinder-border), -2px 0 6px var(--cinder-scroll-shadow-color);
+      inset 1px 0 0 var(--cinder-border), var(--_cinder-data-grid-pin-soft-end, 0 0 0 0 transparent);
+  }
+
+  /* A pinned column's soft shadow says "more is scrolled under me", so it appears only on a side
+     that has content under it: the start pin once the grid has scrolled off the start, the end pin
+     until it reaches the end. A grid whose columns all fit scrolls nowhere, so it draws neither
+     and nothing suggests hidden content. The hairline stays: it is the pin's divider. */
+  .cinder-data-grid[data-cinder-scrolled-start] {
+    --_cinder-data-grid-pin-soft-start: 2px 0 6px var(--cinder-scroll-shadow-color);
+  }
+
+  .cinder-data-grid[data-cinder-column-overflow]:not([data-cinder-scrolled-end]) {
+    --_cinder-data-grid-pin-soft-end: -2px 0 6px var(--cinder-scroll-shadow-color);
   }
 
   .cinder-data-grid__header-cell[data-cinder-pin='right']:where(

@@ -320,7 +320,14 @@
     flex: none;
     align-self: flex-start;
     max-inline-size: 40%;
-    line-height: var(--_cinder-grouped-list-item-title-line);
+    /* One title line tall at the default size, and never shorter than its own text: at an enlarged
+       text size the value's line grows with it, so the box holds it instead of being outgrown. */
+    min-block-size: var(--_cinder-grouped-list-item-title-line);
+    --_cinder-grouped-list-item-trailing-line: max(
+      var(--_cinder-grouped-list-item-title-line),
+      1.25em
+    );
+    line-height: var(--_cinder-grouped-list-item-trailing-line);
     /* Clipped across the line only: a value too long for its column ends in an ellipsis, while
        enlarged text grows the box downward instead of being cut off. */
     overflow-x: clip;

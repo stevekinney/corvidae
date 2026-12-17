@@ -37,7 +37,7 @@ describe('Image box', () => {
 
   test('a hairline overlay keeps the edge of an image that matches the page', () => {
     expect(
-      /\.cinder-image:not\(\[data-cinder-size='icon'\]\)::after\s*\{[^}]*var\(--cinder-border-muted\)/.test(
+      /\.cinder-image:not\(\[data-cinder-size='icon'\]\)::after\s*\{[^}]*var\(--cinder-border-strong\)/.test(
         stylesheet,
       ),
     ).toBe(true);
@@ -64,7 +64,7 @@ describe('Image box', () => {
 
   test('a source that fails to load keeps a 3:2 box unless a ratio or size says otherwise', () => {
     expect(stylesheet).toContain(
-      '.cinder-image[data-cinder-errored]:not([data-cinder-fallback], [data-cinder-size]) {\n    aspect-ratio: 3 / 2;',
+      '.cinder-image:has(> .cinder-image__fallback):not([data-cinder-size]) {\n    aspect-ratio: 3 / 2;',
     );
   });
 });

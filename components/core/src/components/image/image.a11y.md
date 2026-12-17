@@ -17,7 +17,7 @@
 
 The blur-up placeholder is purely visual — it's painted as the wrapper's background and the real `<img>` fades in over it once `load` fires. The placeholder background is cleared after load so transparent images don't show the low-res layer through them. Assistive tech only sees the `<img>` and its `alt`; the placeholder is not announced.
 
-When the image fails to load and a `fallback` snippet is provided, the `<img>` is unmounted and the wrapper renders the fallback in its place.
+When the image fails to load, the `<img>` is unmounted and the wrapper renders the `fallback` snippet in its place; with no snippet it shows the `alt` text on the muted surface at the box the image would have had.
 
 - **Meaningful images** (non-empty `alt`): the wrapper switches to `role="img"` with `aria-label={alt}`, so screen readers get a stable, named image surface regardless of what the fallback renders.
 - **Decorative images** (`alt=""`): the wrapper switches to `aria-hidden="true"` instead. This preserves the "ignore this" semantics of the original `<img alt="">` — assistive tech doesn't suddenly start announcing an unnamed image region just because the load failed.

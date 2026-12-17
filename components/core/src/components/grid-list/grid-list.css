@@ -255,8 +255,33 @@
     border-color: var(--cinder-accent-border);
   }
 
-  /* The outline sits over the item's border, so a selected item keeps its size. */
+  /* A colour alone is no signal (on dark, a pale accent border is nearly the plain one), so a
+     highlighted card also wears a solid accent bar across its top edge: a shape cue that survives
+     greyscale and colour-blindness. It takes no layout, sits over the border and any bleeding
+     image, and never takes a press. */
+  .cinder-grid-list__item[data-cinder-highlighted]::before {
+    content: '';
+    position: absolute;
+    inset-block-start: calc(var(--cinder-border-width) * -1);
+    inset-inline: calc(var(--cinder-border-width) * -1);
+    z-index: 1;
+    block-size: var(--cinder-space-1);
+    background: var(--cinder-accent-solid);
+    border-top-left-radius: var(--cinder-radius-lg);
+    border-top-right-radius: var(--cinder-radius-lg);
+    pointer-events: none;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-grid-list__item[data-cinder-highlighted]::before {
+      background: Highlight;
+    }
+  }
+
+  /* The outline sits over the item's border, so a selected item keeps its size. Its fill is tinted
+     too, so selection survives without the outline and stays distinct from a focused card. */
   .cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {
+    background: var(--cinder-accent-soft-background);
     border-color: var(--cinder-accent-solid);
     outline: var(--cinder-ring-width) solid var(--cinder-accent-solid);
     outline-offset: calc(var(--cinder-border-width) * -1);

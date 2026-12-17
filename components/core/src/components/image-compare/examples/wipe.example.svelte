@@ -15,13 +15,9 @@
   let position = $state(0.5);
 </script>
 
-<!-- The wipe is as wide as its image and starts at the leading edge; a page that wants it centred
-     centres it, as here, so it does not sit stranded in the corner of a wide row. -->
-<div style="display: grid; justify-items: center;">
-  <ImageCompare
-    mode="wipe"
-    bind:position
-    before={{ src: capture('#1b2433'), alt: 'Checkout form, round 2', label: 'Round 2' }}
-    after={{ src: capture('#4537c9'), alt: 'Checkout form, round 3', label: 'Round 3' }}
-  />
-</div>
+<ImageCompare
+  mode="wipe"
+  bind:position
+  before={{ src: capture('#1b2433'), alt: 'Checkout form, round 2', label: 'Round 2' }}
+  after={{ src: capture('#4537c9'), alt: 'Checkout form, round 3', label: 'Round 3' }}
+/>

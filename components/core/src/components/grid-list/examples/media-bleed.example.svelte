@@ -5,18 +5,18 @@
 </script>
 
 <script lang="ts">
-  import { GridList } from '@lostgradient/cinder';
+  import { GridList, Image } from '@lostgradient/cinder';
+
+  // A small illustration stands in for the photograph: a sun over water, so the slot shows a
+  // picture and never an empty block.
+  const harbor =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='192' viewBox='0 0 480 192'%3E%3Crect width='480' height='192' fill='%23fde8d0'/%3E%3Ccircle cx='340' cy='78' r='34' fill='%23f59e0b'/%3E%3Crect y='110' width='480' height='82' fill='%230e7490'/%3E%3Cpath d='M0 140h480M0 164h480' stroke='%23ffffff' stroke-opacity='.35' stroke-width='3'/%3E%3C/svg%3E";
 </script>
 
 <GridList minColumnWidth="14rem" aria-label="Photos">
   <GridList.Item mediaBleed>
     {#snippet image()}
-      <!-- A real app renders the photo's <img> here; it fills the slot's width. -->
-      <div
-        role="img"
-        aria-label="A sunrise over the harbor"
-        style="block-size: 6rem; background: var(--cinder-accent-background)"
-      ></div>
+      <Image src={harbor} alt="A sunrise over the harbor" ratio="5 / 2" width={480} height={192} />
     {/snippet}
     {#snippet title()}
       <strong>Sunrise</strong>

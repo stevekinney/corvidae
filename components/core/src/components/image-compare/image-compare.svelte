@@ -54,6 +54,13 @@
       : `translate(${offset.x}px, ${offset.y}px)`,
   );
 
+  // A source that fails to load is swapped for a labelled surface, so a pane or the wipe frame
+  // keeps a box instead of collapsing to nothing or to the browser's broken-image glyph.
+  let failedSources = $state<string[]>([]);
+  function markFailed(source: string) {
+    if (!failedSources.includes(source)) failedSources = [...failedSources, source];
+  }
+
   // Side by side: a scroll in one pane moves the other to the same pixel offset. The pane being
   // moved fires its own scroll event; `echo` remembers where it was put, so that event is not
   // taken for the reader's and sent back.
@@ -104,6 +111,12 @@
   }
 </script>
 
+{#snippet missing(alternative: string)}
+  <span class="cinder-image-compare__missing" role="img" aria-label={alternative}>
+    <span aria-hidden="true">{alternative}</span>
+  </span>
+{/snippet}
+
 <div class={classNames('cinder-image-compare', customClassName)} data-cinder-mode={mode} {...rest}>
   {#if mode === 'wipe'}
     <!-- A frame wider than the viewport scrolls, so the viewport takes focus for keyboard scrolling. -->
@@ -116,24 +129,34 @@
     >
       <!-- Screenshots are physical pixels, so the wipe runs left to right in every direction. -->
       <div class="cinder-image-compare__frame" dir="ltr" bind:this={frame}>
-        <img
-          class="cinder-image-compare__image cinder-image-compare__image--after"
-          src={after.src}
-          alt={after.alt}
-          draggable="false"
-        />
+        {#if failedSources.includes(after.src)}
+          {@render missing(after.alt)}
+        {:else}
+          <img
+            class="cinder-image-compare__image cinder-image-compare__image--after"
+            src={after.src}
+            alt={after.alt}
+            draggable="false"
+            onerror={() => markFailed(after.src)}
+          />
+        {/if}
         <div
           class="cinder-image-compare__layer"
           data-cinder-image-compare-layer="before"
           style:clip-path={`inset(0 ${afterShare}% 0 0)`}
         >
-          <img
-            class="cinder-image-compare__image cinder-image-compare__image--before"
-            src={before.src}
-            alt={before.alt}
-            draggable="false"
-            style:transform={beforeTransform}
-          />
+          {#if failedSources.includes(before.src)}
+            {@render missing(before.alt)}
+          {:else}
+            <img
+              class="cinder-image-compare__image cinder-image-compare__image--before"
+              src={before.src}
+              alt={before.alt}
+              draggable="false"
+              style:transform={beforeTransform}
+              onerror={() => markFailed(before.src)}
+            />
+          {/if}
         </div>
         <div
           class="cinder-image-compare__divider"
@@ -153,12 +176,15 @@
         ></span>
         <!-- The labels stick to the viewport's edges, so both stay visible while a wide frame scrolls. -->
         <div class="cinder-image-compare__edge-labels">
+          <!-- A side wiped out completely has no image left to name, so its chip is not drawn. -->
           <span
             class="cinder-image-compare__edge-label cinder-image-compare__edge-label--before"
+            data-cinder-wiped-out={beforeShare <= 0 ? '' : undefined}
             aria-hidden="true">{before.label}</span
           >
           <span
             class="cinder-image-compare__edge-label cinder-image-compare__edge-label--after"
+            data-cinder-wiped-out={afterShare <= 0 ? '' : undefined}
             aria-hidden="true">{after.label}</span
           >
         </div>
@@ -196,7 +222,16 @@
           bind:this={beforePane}
           onscroll={() => syncScroll(beforePane, afterPane)}
         >
-          <img class="cinder-image-compare__image" src={before.src} alt={before.alt} />
+          {#if failedSources.includes(before.src)}
+            {@render missing(before.alt)}
+          {:else}
+            <img
+              class="cinder-image-compare__image"
+              src={before.src}
+              alt={before.alt}
+              onerror={() => markFailed(before.src)}
+            />
+          {/if}
         </div>
       </figure>
       <figure class="cinder-image-compare__figure">
@@ -214,7 +249,16 @@
           bind:this={afterPane}
           onscroll={() => syncScroll(afterPane, beforePane)}
         >
-          <img class="cinder-image-compare__image" src={after.src} alt={after.alt} />
+          {#if failedSources.includes(after.src)}
+            {@render missing(after.alt)}
+          {:else}
+            <img
+              class="cinder-image-compare__image"
+              src={after.src}
+              alt={after.alt}
+              onerror={() => markFailed(after.src)}
+            />
+          {/if}
         </div>
       </figure>
     </div>

@@ -85,7 +85,9 @@
 >
   <Grid columns="repeat(auto-fit, minmax(min(20rem, 100%), 1fr))" gap="var(--cinder-space-8)">
     {#if sent}
-      <div bind:this={successElement} tabindex="-1">
+      <!-- Centred against the contact list beside it, so the confirmation is not stranded at the top
+           of a column the form has just left. -->
+      <div bind:this={successElement} tabindex="-1" style="align-self: center;">
         <Callout variant="success" title="Message sent">
           Thanks. We have your message and will reply soon.
         </Callout>

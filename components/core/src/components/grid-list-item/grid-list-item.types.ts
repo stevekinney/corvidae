@@ -36,8 +36,9 @@ type GridListItemBase = Omit<
   onSelectedChange?: (selected: boolean) => void;
   /**
    * Marks an item that wants attention, such as one just uploaded: sets `data-cinder-highlighted`
-   * and draws the border in the accent color. Color is never the only signal, so pair it with
-   * text or a `Badge`. A selected item's outline wins over the highlight.
+   * and draws the border in the accent color with a solid accent bar across the card's top edge,
+   * so the mark is a shape as well as a color. Say why the item stands out in text or a `Badge`.
+   * A selected item's outline wins over the highlight.
    * @default false
    */
   highlighted?: boolean;
