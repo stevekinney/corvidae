@@ -1,4 +1,6 @@
 /** Two isolated, sequential schema generators for a component package's metadata task. */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { DiscoveredComponent } from './discover-component-directories.ts';
@@ -34,11 +36,28 @@ export function orderMetadataResults(
   return expected.map((name) => byName.get(name)!);
 }
 
+/** Parse one worker's result file; a malformed file names the worker, its size and its tail. */
+export async function readWorkerResult(
+  path: string,
+  index: number,
+): Promise<ComponentMetadataResult[]> {
+  const text = await Bun.file(path).text();
+  try {
+    return z.array(resultSchema).parse(JSON.parse(text));
+  } catch (error) {
+    throw new Error(
+      `Component metadata worker ${index} wrote an unreadable result (${Buffer.byteLength(text)} bytes, ending ${JSON.stringify(text.slice(-200))}): ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
+}
+
 /** Run both owned workers to settlement, cancelling their siblings on failure or interruption. */
 export async function generateComponentMetadataInWorkers(
   components: readonly DiscoveredComponent[],
 ): Promise<ComponentMetadataResult[]> {
-  const children: Array<ReturnType<typeof Bun.spawn<'pipe', 'pipe', 'inherit'>>> = [];
+  const children: Array<ReturnType<typeof Bun.spawn<'pipe', 'ignore', 'inherit'>>> = [];
+  const resultDirectory = mkdtempSync(join(tmpdir(), 'component-metadata-'));
   let interrupted = false;
   const stopErrors: unknown[] = [];
   const stopChild = (child: (typeof children)[number]) => {
@@ -58,7 +77,12 @@ export async function generateComponentMetadataInWorkers(
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   try {
-    for (const batch of partitionComponents(components)) {
+    // Results travel through a file, never a pipe: a large payload on a piped stdout was lost
+    // or corrupted in CI under load (COR-2088).
+    const resultPaths = partitionComponents(components).map((_, index) =>
+      join(resultDirectory, `worker-${index}.json`),
+    );
+    for (const [index, batch] of partitionComponents(components).entries()) {
       children.push(
         Bun.spawn(
           [
@@ -66,20 +90,21 @@ export async function generateComponentMetadataInWorkers(
             '--no-install',
             join(import.meta.dir, 'generate-component-metadata-worker.ts'),
             JSON.stringify(batch),
+            resultPaths[index]!,
           ],
           {
             stdin: 'pipe',
-            stdout: 'pipe',
+            stdout: 'ignore',
             stderr: 'inherit',
           },
         ),
       );
     }
     const results = await Promise.all(
-      children.map(async (child) => {
-        const [code, text] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+      children.map(async (child, index) => {
+        const code = await child.exited;
         if (code !== 0) throw new Error(`Component metadata worker exited ${code}`);
-        return z.array(resultSchema).parse(JSON.parse(text));
+        return readWorkerResult(resultPaths[index]!, index);
       }),
     );
     if (interrupted) throw new Error('Component metadata generation was interrupted');
@@ -99,6 +124,7 @@ export async function generateComponentMetadataInWorkers(
       }
     }
     await Promise.all(children.map((child) => child.exited));
+    rmSync(resultDirectory, { recursive: true, force: true });
     await reportStopErrors(stopErrors);
   }
 }

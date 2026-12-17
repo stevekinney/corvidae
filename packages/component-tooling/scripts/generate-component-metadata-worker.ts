@@ -1,4 +1,5 @@
 /** One sequential component-metadata partition; exits if its parent closes standard input. */
+import { renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { generateSchemaForComponent } from './generate-component-schema.ts';
@@ -25,6 +26,9 @@ if (import.meta.main) {
     });
     results.push({ name, schema: schema.schema, variables: variables.variables });
   }
-  await Bun.write(Bun.stdout, JSON.stringify(results));
+  // Write beside the destination, then rename, so the parent never reads a partial file.
+  const resultPath = z.string().min(1).parse(process.argv[3]);
+  await Bun.write(`${resultPath}.partial`, JSON.stringify(results));
+  renameSync(`${resultPath}.partial`, resultPath);
   process.exit(0);
 }
