@@ -79,6 +79,10 @@
     color: var(--cinder-text-muted);
     text-decoration: none;
     border-radius: var(--cinder-radius-sm);
+    /* A little air inside the box so the focus ring does not hug the letters; the matching negative
+       margin gives it back, so the crumbs stay where they were. */
+    padding-inline: var(--cinder-space-1);
+    margin-inline: calc(var(--cinder-space-1) * -1);
     transition: color var(--cinder-duration-fast) var(--cinder-ease-standard);
     /* Clipped for the ellipsis, but the clip reaches as far as the hit area below, so it answers a
        press there; the text never paints past the box, which its ellipsis truncates. */
@@ -292,6 +296,14 @@
       padding-block: var(--_cinder-breadcrumbs-hit-overhang);
       margin-block: calc(var(--_cinder-breadcrumbs-hit-overhang) * -1);
     }
+  }
+
+  /* A docked sheet already prints the popover's label as its title, and a text-only popover holds
+     that same label: the title steps aside so the text shows once, on one left edge. (The title is
+     aria-hidden, so nothing is lost to assistive technology.) */
+  .cinder-popover[data-cinder-sheet='docked']:has(.cinder-breadcrumbs__popover-text)
+    > .cinder-popover__sheet-title {
+    display: none;
   }
 
   .cinder-breadcrumbs__popover-text {
