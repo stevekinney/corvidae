@@ -19,6 +19,13 @@ export type ZoomPanViewerProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> &
    */
   scale?: number;
   /**
+   * Scales content that is wider than the stage down to fit it on first paint, never above `1`, so
+   * a diagram on a phone starts whole instead of cut off. Reset returns to the fitted view. Left
+   * off, content keeps its own size and the stage fades its clipped edge. Defaults to `false`.
+   * @default false
+   */
+  fit?: boolean;
+  /**
    * Names the viewport. Does not describe the diagram itself. Defaults to
    * `'Zoomable viewer'`.
    * @default 'Zoomable viewer'

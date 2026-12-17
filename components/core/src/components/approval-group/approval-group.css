@@ -12,6 +12,9 @@
   .cinder-approval-group {
     display: block;
     min-inline-size: 0;
+    /* A readable measure: wider, the question and its Approve and Deny buttons end up a page apart.
+       The group is one bordered surface, so it simply stops growing and stays at the start. */
+    max-inline-size: 48rem;
     box-sizing: border-box;
   }
 
