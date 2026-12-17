@@ -4,8 +4,8 @@ import {
   chooseThemeMenuItem,
   openBuilder,
   previewFrame,
+  showInPreview,
   trackConsoleProblems,
-  waitForPreviewApplied,
 } from './support/theme-builder.ts';
 
 /**
@@ -111,9 +111,7 @@ test('every tab stop, forward and backward, has visible unobscured focus and no 
 }) => {
   // The default scene has a chart whose points draw their own ring; this pass is about the
   // builder's chrome, so it walks the button scene.
-  await page.getByLabel('Preview category').selectOption('Components');
-  await page.getByLabel('Example').selectOption('components/button-variants');
-  await waitForPreviewApplied(page);
+  await showInPreview(page, 'Button variants');
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await page.keyboard.press('Shift');
   expect(await pass(page, 'Tab', 60), 'forward').toEqual([]);

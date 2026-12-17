@@ -1,24 +1,26 @@
 <script lang="ts">
   /*
-   * The preview frame's page: one scene, drawn from trusted Cinder examples only. The
-   * scene id arrives from the builder over the validated message channel; an unknown id
-   * falls back to the default scene rather than rendering anything the manifest does
-   * not name.
+   * The preview frame's page, drawn from trusted Cinder examples only. The id arrives from the
+   * builder over the validated message channel and is resolved here again: Everything, one of
+   * the scenes the checks use, or every example of one component. An id that resolves to
+   * nothing shows Everything rather than anything the lists do not name.
    */
-  import { DEFAULT_THEME_PREVIEW_SCENE_ID, themePreviewSceneById } from './theme-preview-scenes.ts';
-  import {
-    exampleComponent,
-    THEME_PREVIEW_EXAMPLE_LOADERS,
-  } from './theme-preview-example-loaders.ts';
+  import Example from './theme-preview-example.svelte';
+  import Everything from './theme-preview-everything.svelte';
+  import { previewSelectionOrEverything } from './theme-preview-selection.ts';
   import Specimens from './theme-preview-specimens.svelte';
 
   type Props = { sceneId: string };
   let { sceneId }: Props = $props();
 
-  const scene = $derived(
-    themePreviewSceneById(sceneId) ?? themePreviewSceneById(DEFAULT_THEME_PREVIEW_SCENE_ID)!,
+  const selection = $derived(previewSelectionOrEverything(sceneId));
+  const category = $derived(
+    selection.kind === 'scene'
+      ? selection.scene.category
+      : selection.kind === 'component'
+        ? 'Component'
+        : 'Everything',
   );
-  const isApplication = $derived(scene.category === 'Application');
   // The settings form comes first, then the summary; the overlay actions close the page.
   const FORM_EXAMPLES = ['input/basic', 'select/basic', 'checkbox/basic', 'button/variants'];
   const SUMMARY_EXAMPLES = ['callout/variants', 'table/basic', 'line-chart/multi-series'];
@@ -27,51 +29,47 @@
     { id: 'settings', title: 'Settings', examples: FORM_EXAMPLES },
     { id: 'summary', title: 'Summary', examples: SUMMARY_EXAMPLES },
   ];
+  const prefixOf = (group: string, exampleId: string): string =>
+    `preview-${group}-${exampleId.replace('/', '-')}`;
 </script>
 
-{#snippet example(exampleId: string, prefix: string)}
-  {@const load = THEME_PREVIEW_EXAMPLE_LOADERS[exampleId]}
-  <div class="example" data-example={exampleId}>
-    {#if load === undefined}
-      <p role="alert">No trusted example is registered for {exampleId}.</p>
-    {:else}
-      {#await load() then module}
-        {@const Example = exampleComponent(module)}
-        <Example mountIdPrefix={prefix} />
-      {:catch}
-        <p role="alert">The {exampleId} example could not be loaded.</p>
-      {/await}
-    {/if}
-  </div>
-{/snippet}
-
-<main class="stage" data-scene={scene.id} data-category={scene.category}>
-  <h1 class="scene-title">{scene.title}</h1>
-  {#if scene.id === 'foundations/specimens'}
-    <Specimens />
-  {:else if isApplication}
-    <div class="application">
-      {#each applicationGroups as group (group.id)}
-        <section class="application__group" aria-labelledby={`application-${group.id}`}>
-          <h2 id={`application-${group.id}`}>{group.title}</h2>
-          {#each group.examples as exampleId (exampleId)}
-            {@render example(exampleId, `preview-${group.id}-${exampleId.replace('/', '-')}`)}
-          {/each}
-        </section>
+<main class="stage" data-scene={selection.id} data-category={category}>
+  {#if selection.kind === 'everything'}
+    <h1 class="sr-only">Everything</h1>
+    <Everything />
+  {:else}
+    <h1 class="scene-title">{selection.title}</h1>
+    {#if selection.kind === 'component'}
+      {#each selection.component.scenarios as scenario (scenario)}
+        {@const exampleId = `${selection.component.name}/${scenario}`}
+        <Example id={exampleId} prefix={prefixOf('component', exampleId)} titled />
       {/each}
-    </div>
-    <section class="application__overlays" aria-labelledby="application-overlays">
-      <h2 id="application-overlays">Actions</h2>
-      <div class="overlay-row">
-        {#each OVERLAY_EXAMPLES as exampleId (exampleId)}
-          {@render example(exampleId, `preview-overlay-${exampleId.replace('/', '-')}`)}
+    {:else if selection.id === 'foundations/specimens'}
+      <Specimens />
+    {:else if selection.scene.category === 'Application'}
+      <div class="application">
+        {#each applicationGroups as group (group.id)}
+          <section class="application__group" aria-labelledby={`application-${group.id}`}>
+            <h2 id={`application-${group.id}`}>{group.title}</h2>
+            {#each group.examples as exampleId (exampleId)}
+              <Example id={exampleId} prefix={prefixOf(group.id, exampleId)} />
+            {/each}
+          </section>
         {/each}
       </div>
-    </section>
-  {:else}
-    {#each scene.examples as exampleId (exampleId)}
-      {@render example(exampleId, `preview-${exampleId.replace('/', '-')}`)}
-    {/each}
+      <section class="application__overlays" aria-labelledby="application-overlays">
+        <h2 id="application-overlays">Actions</h2>
+        <div class="overlay-row">
+          {#each OVERLAY_EXAMPLES as exampleId (exampleId)}
+            <Example id={exampleId} prefix={prefixOf('overlay', exampleId)} />
+          {/each}
+        </div>
+      </section>
+    {:else}
+      {#each selection.scene.examples as exampleId (exampleId)}
+        <Example id={exampleId} prefix={`preview-${exampleId.replace('/', '-')}`} />
+      {/each}
+    {/if}
   {/if}
 </main>
 
@@ -87,9 +85,15 @@
     font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
   }
-  .example {
-    min-width: 0;
-    overflow-x: auto;
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .application,
   .application__overlays {

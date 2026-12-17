@@ -5,7 +5,7 @@
    * why not. Each file can be downloaded or copied; a clipboard that fails downloads the file
    * instead. Opening it changes no draft and writes no history entry.
    */
-  import { Button, Callout, Checkbox, Modal } from '@lostgradient/cinder';
+  import { Button, Callout, Checkbox, Collapsible, Modal } from '@lostgradient/cinder';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import { copyOrDownload, downloadFile } from './theme-export-delivery.ts';
@@ -33,6 +33,29 @@
   let checking = $state(false);
 
   const plan = $derived(snapshot === null ? null : planExports(snapshot, acknowledged));
+  /** The two files most people want, said plainly, with the button that downloads each. */
+  function plainWords(kind: ExportArtifact['kind']): { lead: string; download: string } | null {
+    if (kind === 'css')
+      return {
+        lead: 'The stylesheet that applies your theme. Load it after Cinder’s own stylesheet:',
+        download: 'Download CSS',
+      };
+    if (kind === 'source')
+      return {
+        lead: 'Your theme as a file. Import it here later to carry on exactly where you left off.',
+        download: 'Download source file',
+      };
+    return null;
+  }
+
+  /** CSS first, then the source file; every other format folds under "Other formats". */
+  const PRIMARY_KINDS: readonly ExportArtifact['kind'][] = ['css', 'source'];
+  const primary = $derived(
+    PRIMARY_KINDS.flatMap((kind) => plan?.artifacts.filter((entry) => entry.kind === kind) ?? []),
+  );
+  const others = $derived(
+    plan?.artifacts.filter((entry) => !PRIMARY_KINDS.includes(entry.kind)) ?? [],
+  );
   const current = $derived(snapshot !== null && snapshotIsCurrent(snapshot, controller.draft));
 
   async function refresh(): Promise<void> {
@@ -79,13 +102,13 @@
 <Modal {open} title="Export theme" onDismiss={onClose} describedById="theme-export-intro">
   <div class="export" data-testid="export-dialog">
     <p id="theme-export-intro" class="export__intro">
-      Every file is made from the revision checked below. Editing the draft afterwards does not
-      change it; reopen Export to check the new revision.
+      To use your theme in an app, choose Download CSS. Keep the source file to open the theme here
+      again later. Each file is made from the theme as it is now; after more changes, open Export
+      again.
     </p>
     {#if checking || plan === null || snapshot === null}
       <p>Checking…</p>
     {:else}
-      <p class="export__base" data-testid="export-base">{baseLine}</p>
       {#if !current}
         <Callout variant="warning" title="The draft changed">
           This snapshot is out of date. Close and reopen Export to check the current revision.
@@ -130,70 +153,104 @@
         {/if}
       {/if}
 
-      <ul class="export__list" aria-label="Export formats">
-        {#each plan.artifacts as artifact (artifact.kind)}
-          <li class="export__item" data-testid={`export-${artifact.kind}`}>
-            <h3>
-              {artifact.title}
-              {#if artifact.caveat !== null}
-                <span class="export__caveat" data-testid={`export-${artifact.kind}-caveat`}>
-                  {artifact.caveat}
-                </span>
-              {/if}
-            </h3>
+      {#snippet card(artifact: ExportArtifact)}
+        {@const plain = plainWords(artifact.kind)}
+        <li class="export__item" data-testid={`export-${artifact.kind}`}>
+          <h3>
+            {artifact.title}
+            {#if artifact.caveat !== null}
+              <span class="export__caveat" data-testid={`export-${artifact.kind}-caveat`}>
+                {artifact.caveat}
+              </span>
+            {/if}
+          </h3>
+          {#if plain === null}
             <p>{artifact.description}</p>
-            {#if artifact.kind === 'css' && artifact.blockedReason === null && artifact.files[0] !== undefined}
-              <!-- The order is the whole instruction, so show it: Cinder first, then the theme. -->
-              <pre class="export__usage" data-testid="export-css-usage"><code
-                  >import '@lostgradient/cinder';
+          {:else}
+            <!-- What the file is for, in a sentence; the format's particulars fold away. -->
+            <p>{plain.lead}</p>
+            <Collapsible
+              variant="flat"
+              trigger="Details"
+              data-testid={`export-${artifact.kind}-details`}
+            >
+              {#snippet children()}
+                <p class="export__detail">{artifact.description}</p>
+              {/snippet}
+            </Collapsible>
+          {/if}
+          {#if artifact.kind === 'css' && artifact.blockedReason === null && artifact.files[0] !== undefined}
+            <!-- The order is the whole instruction, so show it: Cinder first, then the theme. -->
+            <pre class="export__usage" data-testid="export-css-usage"><code
+                >import '@lostgradient/cinder';
 import './{artifact.files[0].filename}';</code
-                ></pre>
-            {/if}
-            {#if artifact.blockedReason !== null}
-              <!-- The banner above already says why and leads to Checks; the card does not
+              ></pre>
+          {/if}
+          {#if artifact.blockedReason !== null}
+            <!-- The banner above already says why and leads to Checks; the card does not
                    repeat it. -->
-              <p class="export__blocked" data-testid={`export-${artifact.kind}-blocked`}>
-                {snapshot.readiness === 'blocked-accessibility-errors'
-                  ? 'Unavailable until the accessibility errors are fixed.'
-                  : `Unavailable: ${artifact.blockedReason}`}
-              </p>
-            {:else}
-              {#if artifact.files.length > 1}
-                <Button
-                  label={`Download all ${artifact.files.length} files`}
-                  variant="secondary"
-                  size="sm"
-                  disabled={!current}
-                  onclick={() => downloadAll(artifact)}
-                />
-              {/if}
-              <ul class="export__files" aria-label={`${artifact.title} files`}>
-                {#each artifact.files as file (file.filename)}
-                  <li>
-                    <code>{file.filename}</code>
-                    <Button
-                      label="Download"
-                      variant="secondary"
-                      size="sm"
-                      disabled={!current}
-                      aria-label={`Download ${file.filename}`}
-                      onclick={() => download(file)}
-                    />
-                    <Button
-                      label="Copy"
-                      variant="secondary"
-                      size="sm"
-                      disabled={!current}
-                      aria-label={`Copy ${file.filename}`}
-                      onclick={() => void copy(file)}
-                    />
-                  </li>
-                {/each}
-              </ul>
+            <p class="export__blocked" data-testid={`export-${artifact.kind}-blocked`}>
+              {snapshot?.readiness === 'blocked-accessibility-errors'
+                ? 'Unavailable until the accessibility errors are fixed.'
+                : `Unavailable: ${artifact.blockedReason}`}
+            </p>
+          {:else}
+            {#if artifact.files.length > 1}
+              <Button
+                label={`Download all ${artifact.files.length} files`}
+                variant="secondary"
+                size="sm"
+                disabled={!current}
+                onclick={() => downloadAll(artifact)}
+              />
             {/if}
-          </li>
+            <ul class="export__files" aria-label={`${artifact.title} files`}>
+              {#each artifact.files as file (file.filename)}
+                <li>
+                  <code>{file.filename}</code>
+                  <Button
+                    label={plain?.download ?? 'Download'}
+                    variant={artifact.kind === 'css' ? 'primary' : 'secondary'}
+                    size="sm"
+                    disabled={!current}
+                    aria-label={plain === null
+                      ? `Download ${file.filename}`
+                      : `${plain.download}, ${file.filename}`}
+                    onclick={() => download(file)}
+                  />
+                  <Button
+                    label="Copy"
+                    variant="secondary"
+                    size="sm"
+                    disabled={!current}
+                    aria-label={`Copy ${file.filename}`}
+                    onclick={() => void copy(file)}
+                  />
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </li>
+      {/snippet}
+      <!-- The CSS file is what most people came for, and the source file brings the theme back
+           here later; the other formats are for a specific toolchain, so they fold away. -->
+      <ul class="export__list" aria-label="Export formats">
+        {#each primary as artifact (artifact.kind)}
+          {@render card(artifact)}
         {/each}
       </ul>
+      {#if others.length > 0}
+        <Collapsible variant="flat" trigger="Other formats" data-testid="export-other-formats">
+          {#snippet children()}
+            <ul class="export__list" aria-label="Other export formats">
+              {#each others as artifact (artifact.kind)}
+                {@render card(artifact)}
+              {/each}
+            </ul>
+          {/snippet}
+        </Collapsible>
+      {/if}
+      <p class="export__base" data-testid="export-base">{baseLine}</p>
     {/if}
   </div>
   {#snippet footer()}
@@ -240,8 +297,11 @@ import './{artifact.files[0].filename}';</code
     font-size: var(--cinder-text-sm);
     overflow-wrap: anywhere;
   }
+  /* Two lines held open: the dialog is centred, so a message that grew the footer would move
+     the button just pressed. */
   .export__status {
     flex: 1 1 12rem;
+    min-height: 2lh;
     margin: 0;
     line-height: 1.5;
   }
@@ -269,6 +329,10 @@ import './{artifact.files[0].filename}';</code
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-medium);
     color: var(--cinder-text-muted);
+  }
+  .export__detail {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
   .export__blocked {
     color: var(--cinder-text-default);

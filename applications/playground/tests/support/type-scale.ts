@@ -34,3 +34,25 @@ export async function offScaleText(scope: Locator): Promise<string[]> {
     return found;
   });
 }
+
+/**
+ * The distinct font-size and font-weight pairs of visible text inside `scope`, each with a sample
+ * of its text. UI-024 allows a page at most 11.
+ */
+export async function typePairs(scope: Locator): Promise<string[]> {
+  return scope.evaluate((root) => {
+    const pairs = new Map<string, string>();
+    for (const element of [root, ...root.querySelectorAll('*')]) {
+      if (!element.getClientRects().length || element.closest('.sr-only, .cinder-sr-only'))
+        continue;
+      const hasText = [...element.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+      );
+      if (!hasText) continue;
+      const style = getComputedStyle(element);
+      const pair = `${style.fontSize} ${style.fontWeight}`;
+      if (!pairs.has(pair)) pairs.set(pair, element.textContent?.trim().slice(0, 30) ?? '');
+    }
+    return [...pairs].map(([pair, sample]) => `${pair} "${sample}"`);
+  });
+}

@@ -1,0 +1,297 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { expect, test, type Page } from '@playwright/test';
+
+import { discoverAll, discoverExamples } from '../src/discover.ts';
+import {
+  openBuilder,
+  openChecks,
+  previewFrame,
+  showInPreview,
+  waitForPreviewApplied,
+} from './support/theme-builder.ts';
+import { offScaleText, typePairs } from './support/type-scale.ts';
+
+/**
+ * What a first-time visitor needs from the theme builder: a sentence that says what the page is
+ * for, a preview that opens on a broad sample of Cinder, a picker that reaches every component's
+ * examples, a visible answer to "what did that change", the Checks drawer leaving Export in
+ * reach, and an Export that leads with the file most people came for.
+ */
+
+const DESKTOP = { width: 1280, height: 900 };
+const PHONE = { width: 375, height: 812 };
+
+const colorText = (page: Page) => page.locator('[id="theme-builder-color-accent-solid-text"]');
+const apply = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
+
+/** Change the brand color the editor opens on, and wait for the frame to take it. */
+async function changeBrandColor(page: Page, value: string): Promise<void> {
+  await colorText(page).fill(value);
+  await apply(page).click();
+  await waitForPreviewApplied(page);
+}
+
+/** The background of the Everything view's primary call to action, read in the frame. */
+async function signUpBackground(page: Page): Promise<string> {
+  const frame = await previewFrame(page);
+  return frame
+    .locator('[data-testid="everything"]')
+    .getByRole('button', { name: 'Sign up' })
+    .first()
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+}
+
+test.describe('a first visit', () => {
+  test('says what the page is for and opens the editor on the brand color', async ({ page }) => {
+    await openBuilder(page, DESKTOP);
+    await expect(page.getByTestId('theme-builder-lede')).toContainText('tokens');
+    await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
+    await expect(page.getByTestId('start-here')).toBeVisible();
+    // The editor says where to start on a wide screen, so the list's phone cue stays hidden.
+    await expect(page.getByTestId('start-brand-color')).toBeHidden();
+    // The developer facts fold away behind Details until asked for.
+    const details = page.getByTestId('token-details');
+    await expect(details).toBeVisible();
+    await expect(details.getByText('CSS property')).toHaveCount(0);
+    await details.getByRole('button', { name: 'Details' }).click();
+    await expect(details.getByText('CSS property')).toBeVisible();
+  });
+
+  test('opens the preview on Everything, a broad sample of Cinder', async ({ page }) => {
+    await openBuilder(page, DESKTOP);
+    await expect(page.locator('#theme-builder-preview-show')).toContainText('Everything');
+    const frame = await previewFrame(page);
+    await expect(frame.locator('main.stage')).toHaveAttribute('data-scene', 'everything');
+    const everything = frame.locator('[data-testid="everything"]');
+    await expect(everything).toBeVisible();
+    // Controls, forms, feedback, data, navigation, writing and overlays, all at once.
+    for (const id of [
+      'button/variants',
+      'radio-group/basic',
+      'callout/variants',
+      'data-table/roster',
+    ]) {
+      await expect(everything.locator(`[data-example="${id}"]`)).toBeVisible();
+    }
+    await expect(everything.locator('[data-example="navigation-bar/basic"]')).toBeVisible();
+    // Overlays are drawn open and inert, so they take no focus and no role; their content shows.
+    const overlays = everything.getByTestId('everything-overlays');
+    await expect(overlays).toBeVisible();
+    await expect(overlays).toContainText('Rename workspace');
+    await expect(overlays).toHaveAttribute('inert', '');
+    // A link in running text is marked as one without colour alone (UI-027).
+    await expect(everything.getByRole('link', { name: 'the activity log' })).toHaveCSS(
+      'text-decoration-line',
+      'underline',
+    );
+    expect(await offScaleText(everything)).toEqual([]);
+    // The preview is a page of its own: UI-024 allows it 11 size and weight pairs.
+    const pairs = await typePairs(frame.locator('body'));
+    expect(pairs.length, pairs.join('\n')).toBeLessThanOrEqual(11);
+  });
+
+  test('fits every Everything example to a phone without scrolling it sideways', async ({
+    page,
+  }) => {
+    for (const width of [320, PHONE.width]) {
+      await resizeAndSettle(page, { width, height: PHONE.height });
+      await page.goto('/theme-builder/preview');
+      const everything = page.getByTestId('everything');
+      await expect(everything.locator('[data-example="data-table/roster"]')).toBeVisible();
+      // Cinder controls reach a focus ring's width past their box (Breadcrumbs,
+      // SegmentedControl); the example wrapper and the page keep that reach inside their padding,
+      // so neither an example nor the stage is wider than its own box.
+      const wide = await page
+        .locator('main.stage, [data-testid="everything"], [data-example]')
+        .evaluateAll((nodes) =>
+          nodes
+            .filter((node) => node.scrollWidth > node.clientWidth + 1)
+            .map(
+              (node) =>
+                `${node.getAttribute('data-example') ?? node.className}: ${node.scrollWidth}/${node.clientWidth}`,
+            ),
+        );
+      expect(wide, `at ${width}px`).toEqual([]);
+    }
+  });
+
+  test('a brand color edit visibly changes Everything and says how many places changed', async ({
+    page,
+  }) => {
+    await openBuilder(page, DESKTOP);
+    const before = await signUpBackground(page);
+    await changeBrandColor(page, 'oklch(0.6 0.2 30)');
+    await expect.poll(() => signUpBackground(page)).not.toBe(before);
+    const report = page.getByTestId('change-report');
+    await expect(report).toBeVisible();
+    await expect(report).toContainText(/Changed \d+ places in the preview/);
+    expect(Number(await report.getAttribute('data-places'))).toBeGreaterThan(0);
+    // Apply disabled itself; focus stays in the editor instead of falling to the page.
+    await expect(colorText(page)).toBeFocused();
+    expect(await offScaleText(page.getByTestId('theme-workbench'))).toEqual([]);
+    const pairs = await typePairs(page.locator('body'));
+    expect(pairs.length, pairs.join('\n')).toBeLessThanOrEqual(11);
+    const frame = await previewFrame(page);
+    expect(await frame.locator('[data-theme-preview-marks] > *').count()).toBeGreaterThan(0);
+  });
+
+  test('a value previewed before Apply still reports what it changed', async ({ page }) => {
+    await openBuilder(page, DESKTOP);
+    await colorText(page).fill('oklch(0.6 0.2 30)');
+    // A pause previews the typed value; Apply then sends the same values again.
+    await expect(page.getByText('Previewing your value')).toBeVisible();
+    await waitForPreviewApplied(page);
+    // The outlines drawn while typing fade before a person reaches Apply.
+    const frame = await previewFrame(page);
+    const marks = frame.locator('[data-theme-preview-marks] > *');
+    await expect.poll(() => marks.count()).toBe(0);
+    await apply(page).click();
+    await waitForPreviewApplied(page);
+    const report = page.getByTestId('change-report');
+    await expect(report).toContainText(/Changed \d+ places in the preview, outlined/);
+    expect(Number(await report.getAttribute('data-places'))).toBeGreaterThan(0);
+    expect(await marks.count()).toBeGreaterThan(0);
+  });
+
+  test('the Show picker lists every component that has examples, and shows the one chosen', async ({
+    page,
+  }) => {
+    const discovered = await discoverAll();
+    const withExamples = discovered.filter((entry) => entry.exampleCount > 0);
+    await openBuilder(page, DESKTOP);
+    await page.locator('#theme-builder-preview-show').click();
+    const components = page.getByRole('group', { name: 'Components', exact: true });
+    await expect(components.getByRole('option')).toHaveCount(withExamples.length);
+    await page.keyboard.press('Escape');
+
+    await showInPreview(page, 'Line Chart', 'Components');
+    const frame = await previewFrame(page);
+    await expect(frame.locator('main.stage')).toHaveAttribute('data-scene', 'component:line-chart');
+    const scenarios = await discoverExamples('line-chart');
+    await expect(frame.locator('main.stage [data-example^="line-chart/"]')).toHaveCount(
+      scenarios.length,
+    );
+    await expect(frame.locator('[data-testid="everything"]')).toHaveCount(0);
+  });
+
+  test('Export leads with the CSS file and folds the other formats away', async ({ page }) => {
+    await openBuilder(page, DESKTOP);
+    await page.getByTestId('open-export').click();
+    const dialog = page.getByTestId('export-dialog');
+    const formats = dialog.getByRole('list', { name: 'Export formats', exact: true });
+    await expect(formats.locator(':scope > li').first()).toHaveAttribute(
+      'data-testid',
+      'export-css',
+    );
+    // The CSS card's own button is the dialog's primary action, named for what it gives.
+    const downloadCss = dialog
+      .getByTestId('export-css')
+      .getByRole('button', { name: /^Download CSS, .*\.css$/ });
+    await expect(downloadCss).toBeVisible();
+    await expect(downloadCss).toHaveText('Download CSS');
+    await expect(dialog.getByTestId('export-portable')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Other formats' }).click();
+    await expect(dialog.getByTestId('export-portable')).toBeVisible();
+    expect(await offScaleText(dialog)).toEqual([]);
+  });
+});
+
+for (const size of [DESKTOP, PHONE]) {
+  test(`${size.width}px: the Checks drawer opens below the app bar, so Export stays in reach`, async ({
+    page,
+  }) => {
+    await openBuilder(page, size);
+    await openChecks(page);
+    const bar = (await page.locator('header.app-bar').boundingBox())!;
+    const drawer = (await page
+      .getByRole('complementary', { name: 'Checks' })
+      .locator('.cinder-drawer__panel')
+      .boundingBox())!;
+    expect(drawer.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+    const exportButton = page.getByTestId('open-export');
+    await expect(exportButton).toBeVisible();
+    // Nothing covers it: the topmost element at its centre is the button itself.
+    const covered = await exportButton.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return top === null || !element.contains(top);
+    });
+    expect(covered).toBe(false);
+  });
+}
+
+test('375px: the token list says where to start, and opens the editor on the brand color', async ({
+  page,
+}) => {
+  await openBuilder(page, PHONE);
+  const start = page.getByTestId('start-brand-color');
+  await expect(start).toBeVisible();
+  // Somewhere else first, so the button has to bring the brand color back.
+  await page
+    .locator('#theme-builder-token-categories')
+    .getByRole('radio', { name: 'Foundations', exact: true })
+    .click();
+  await start.getByRole('button', { name: 'Edit the brand color' }).click();
+  await expect(page.getByTestId('selected-token-path')).toHaveText('accent.solid');
+  await expect(page.getByTestId('start-here')).toBeVisible();
+  // The button opened the sheet to edit, so the keyboard lands in it, not behind it.
+  const sheet = page.locator('.cinder-drawer').filter({ has: page.getByTestId('start-here') });
+  await expect
+    .poll(() => sheet.evaluate((element) => element.contains(document.activeElement)))
+    .toBe(true);
+  await changeBrandColor(page, 'oklch(0.6 0.2 30)');
+  await expect(start).toHaveCount(0);
+});
+
+test('375px: the app bar keeps one row, with Undo, Redo and Import in More', async ({ page }) => {
+  await openBuilder(page, PHONE);
+  const bar = page.locator('header.app-bar');
+  const tops = await bar.evaluate((header) =>
+    [...header.querySelectorAll<HTMLElement>('button, a')]
+      .filter((element) => element.getClientRects().length > 0)
+      .map((element) => Math.round(element.getBoundingClientRect().top)),
+  );
+  expect(tops.length).toBeGreaterThan(0);
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(4);
+
+  await bar.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: /^Undo/ })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /^Redo/ })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Import a theme' }).click();
+  await expect(page.getByRole('dialog', { name: /Import/ })).toBeVisible();
+});
+
+test.describe('on a touch phone', () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+  test('opening the builder outlines nothing and leaves the preview strip at the top', async ({
+    page,
+  }) => {
+    await openBuilder(page);
+    const frame = await previewFrame(page);
+    // The whole draft arriving is not an edit: on a coarse pointer it replaces the touch sizes,
+    // which was outlined as a change and scrolled the strip to a form field on load.
+    expect(await frame.locator('[data-theme-preview-marks]').count()).toBe(0);
+    await frame.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    expect(await frame.evaluate(() => window.scrollY)).toBe(0);
+  });
+  test('tapping Apply leaves the on-screen keyboard closed and focus in the editor', async ({
+    page,
+  }) => {
+    await openBuilder(page);
+    await page.getByRole('button', { name: 'Edit the brand color' }).tap();
+    await colorText(page).fill('#d6336c');
+    await colorText(page).blur();
+    await apply(page).tap();
+    // From the top of the page the half-height sheet covers the line under the strip, so the
+    // report sits in the sheet, under Apply.
+    const report = page.locator('.cinder-drawer').getByTestId('change-report');
+    await expect(report).toContainText(/Changed \d+ places/);
+    await expect(report).toBeInViewport({ ratio: 1 });
+    // Focus in a text field would open the keyboard over the strip and its change report.
+    // Focus goes to the editor's heading, so a screen reader keeps its place.
+    await expect(page.locator('#editor-heading')).toBeFocused();
+  });
+});

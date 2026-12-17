@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3308",
+  "branch": "cor-3308",
+  "checkedAt": "b4291202773891671191291ffe0acdc995465b22",
+  "briefVersion": "fdff2d573cd5",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "serve and wireEventBroadcasting take an optional clock (default Date.now); event-broadcasting.test.ts COR-3308 test red (expected 1793637840000, received wall clock) before, green after"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "host.ts passes clock: clock.now to serve; sample-world-frozen-clock.slow.test.ts COR-3308 test red (received 1797517759433 > SAMPLE_NOW) before, green after"
+    }
+  ]
+}

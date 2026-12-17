@@ -1,10 +1,10 @@
-import { DEFAULT_THEME_PREVIEW_SCENE_ID, themePreviewSceneById } from './theme-preview-scenes.ts';
+import { EVERYTHING_PREVIEW_ID, resolvePreviewSelection } from './theme-preview-selection.ts';
 
-/** The scene the preview frame is showing; the builder changes it over the message channel. */
+/** What the preview frame is showing; the builder changes it over the message channel. */
 export class ThemePreviewSceneState {
-  id = $state(DEFAULT_THEME_PREVIEW_SCENE_ID);
+  id = $state(EVERYTHING_PREVIEW_ID);
 
   constructor(initialId?: string | null) {
-    if (initialId != null && themePreviewSceneById(initialId) !== undefined) this.id = initialId;
+    if (initialId != null && resolvePreviewSelection(initialId) !== undefined) this.id = initialId;
   }
 }

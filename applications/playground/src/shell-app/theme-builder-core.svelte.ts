@@ -258,14 +258,15 @@ export class ThemeBuilderCore {
   }
 
   /** Render the committed revision of `entry` for the active context. */
-  protected async render(entry: ThemeEntry | null = this.active): Promise<void> {
-    if (entry === null || this.stopped) return;
+  /** Paint a draft; returns the preview revision it painted, or null when nothing was painted. */
+  protected async render(entry: ThemeEntry | null = this.active): Promise<number | null> {
+    if (entry === null || this.stopped) return null;
     const { envelope, revision } = entry.draft;
     // The shipped values do not depend on this render's request, which a quick first edit can
     // supersede; started here, the inspector's Shipped line never waits on it.
     void this.#renderShipped(envelope);
     const values = await this.#valuesFor(envelope, revision, this.workbench.context);
-    if (this.active !== entry && this.active?.draft.envelope.id !== envelope.id) return;
+    if (this.active !== entry && this.active?.draft.envelope.id !== envelope.id) return null;
     if (!values.ok) {
       if (values.path !== null || values.message !== SUPERSEDED) {
         this.evaluationError = values.message;
@@ -274,14 +275,16 @@ export class ThemeBuilderCore {
         // catalogue and the inspector still need the committed revision's values.
         void this.#loadDraftValues(entry);
       }
-      return;
+      return null;
     }
     this.evaluationError = null;
     this.draftValues = values.map;
     this.workbench.setProperties(values.list);
     this.workbench.proposalPreview = false;
     this.workbench.livePreview = false;
+    const painted = this.workbench.revision;
     this.syncStatus();
+    return painted;
   }
 
   /**
