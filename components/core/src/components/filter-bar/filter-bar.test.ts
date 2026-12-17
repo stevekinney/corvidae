@@ -861,6 +861,37 @@ describe('FilterBar select facets (row 45u)', () => {
     ).toEqual([false, true, true]);
   });
 
+  test('a facet holding a value reads as applied, in the accent tone, and one at its clearing row does not (cinder#1631)', () => {
+    const { container } = render(FilterBar, {
+      facets: [KIND, WRITER],
+      appliedFilters: [{ key: 'kind', value: 'fact', label: 'Kind' }],
+    });
+    const [kind, writer] = [...container.querySelectorAll('.cinder-filter-bar__select')];
+    const kindControl = kind!.querySelector('.cinder-select[role="combobox"]')!;
+    const writerControl = writer!.querySelector('.cinder-select[role="combobox"]')!;
+    expect(textOf(kindControl.querySelector('.cinder-select__value'))).toBe('Fact');
+    expect(kind!.getAttribute('data-cinder-tone')).toBe('accent');
+    expect(kindControl.hasAttribute('data-cinder-applied')).toBe(true);
+    expect(textOf(writerControl.querySelector('.cinder-select__value'))).toBe('Anyone');
+    expect(writer!.hasAttribute('data-cinder-tone')).toBe(false);
+    expect(writerControl.hasAttribute('data-cinder-applied')).toBe(false);
+  });
+
+  test('a facet the parent clears drops its accent and applied mark (cinder#1631)', async () => {
+    const result = render(FilterBar, {
+      facets: [KIND],
+      appliedFilters: [{ key: 'kind', value: 'fact', label: 'Kind' }],
+    });
+    const field = result.container.querySelector('.cinder-filter-bar__select')!;
+    expect(field.getAttribute('data-cinder-tone')).toBe('accent');
+    await result.rerender({ facets: [KIND], appliedFilters: [] });
+    flushSync();
+    const control = field.querySelector('.cinder-select[role="combobox"]')!;
+    expect(textOf(control.querySelector('.cinder-select__value'))).toBe('All');
+    expect(field.hasAttribute('data-cinder-tone')).toBe(false);
+    expect(control.hasAttribute('data-cinder-applied')).toBe(false);
+  });
+
   test('a custom facet renders its snippet with the value and the bar-level disabled state', () => {
     const received: unknown[] = [];
     const control = createRawSnippet((arguments_: () => { value: string; disabled: boolean }) => {

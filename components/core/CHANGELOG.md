@@ -3,6 +3,8 @@
 ## Unreleased
 
 - FilterBar's `FacetOption` accepts `code`, as `SelectOption` does, for an option whose label is an identifier. A select facet draws it in the monospace face in its list and on its control, and a choice facet's popover row and the Filter menu draw its label so too.
+- A FilterBar select facet holding a value other than its clearing row reads as set: its `Select` takes `tone="accent"` and the control carries `data-cinder-applied`. A facet at its clearing row renders as before.
+- The icon set exports `ArrowDownWideNarrow` and `ArrowUpDown`, for a control that opens a sort menu and a sort whose direction is not chosen yet.
 
 ## 0.33.0
 

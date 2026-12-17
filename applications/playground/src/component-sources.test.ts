@@ -1,81 +1,106 @@
 /**
- * Unit tests for `component-sources.ts`: the Editor CSS-sidecar resolution, the
- * package-root import path every component source reports, and the check that
- * every documented Chat and Editor component has a manifest entry.
+ * Unit tests for `component-sources.ts`: the CSS-sidecar resolution, the package-root import path
+ * every component source reports, the manifest each source reads, and the stylesheets a page
+ * links.
  *
- * Regression coverage for a hardcoded `componentName === 'review-editor'`
- * check this file used to have: the real `EDITOR_COMPONENT_SOURCE` cases pin
- * today's component tree, and the temporary-directory cases prove the lookup
- * generalizes beyond the sidecars the real tree currently ships.
+ * They run over the three synthetic sources of `synthetic-component-sources.test-support.ts`
+ * (COR-2086), which take the three shapes the real packages have, so the boundaries hold
+ * whichever packages the playground documents. `component-sources-real-packages.slow.test.ts` pins what
+ * only the real tree shows.
+ *
+ * Regression coverage for a hardcoded `componentName === 'review-editor'` check this file used to
+ * have: the sidecar cases prove the lookup generalizes beyond the sidecars any one tree ships.
  */
 
-import { describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
-  CHAT_COMPONENT_NAMES,
-  CHAT_COMPONENT_SOURCE,
-  CINDER_COMPONENT_SOURCE,
-  EDITOR_COMPONENT_NAMES,
-  EDITOR_COMPONENT_SOURCE,
   componentExportNameFor,
   documentationComponentStylesheetUrl,
   documentationExampleStylesheetUrls,
   resetComponentExportNames,
-  resolveEditorStylesheetUrl,
+  resolveSidecarStylesheetUrl,
   type ComponentSource,
 } from './component-sources.ts';
 import { discoverComponents } from './discover.ts';
+import {
+  SYNTHETIC_COMPONENTS,
+  useSyntheticSources,
+  withSourceFiles,
+  writeBarrelImportExample,
+  type SyntheticSources,
+} from './synthetic-component-sources.test-support.ts';
 
-describe('EDITOR_COMPONENT_SOURCE.componentStylesheetUrl', () => {
-  it.each(['diff-review', 'diff-review-comments', 'review-editor'])(
-    'resolves %s, which ships a CSS sidecar, against the real component tree',
-    (componentName) => {
-      expect(EDITOR_COMPONENT_SOURCE.componentStylesheetUrl(componentName)).toBe(
-        `/package-components/editor/${componentName}/${componentName}.css`,
-      );
-    },
-  );
+let synthetic: SyntheticSources;
+let restoreSources: () => void;
 
-  it.each(['markdown-editor', 'diff-viewer'])(
-    'returns null for %s, which has no CSS sidecar',
-    (componentName) => {
-      expect(EDITOR_COMPONENT_SOURCE.componentStylesheetUrl(componentName)).toBeNull();
-    },
-  );
+beforeAll(async () => {
+  const used = await useSyntheticSources();
+  synthetic = used.synthetic;
+  restoreSources = used.restore;
+});
+
+afterAll(() => restoreSources());
+
+describe('a source that ships a sidecar only where one exists', () => {
+  it.each(['delta'])('resolves %s, which ships a CSS sidecar', (componentName) => {
+    expect(synthetic.editor.componentStylesheetUrl(componentName)).toBe(
+      `/package-components/editor/${componentName}/${componentName}.css`,
+    );
+  });
+
+  it.each(['epsilon', 'zeta'])('returns null for %s, which has no CSS sidecar', (componentName) => {
+    expect(synthetic.editor.componentStylesheetUrl(componentName)).toBeNull();
+  });
+});
+
+describe('a source whose every component ships a sidecar', () => {
+  it.each(SYNTHETIC_COMPONENTS.chat)('links the sidecar route of %s', (componentName) => {
+    expect(synthetic.chat.componentStylesheetUrl(componentName)).toBe(
+      `/package-components/chat/${componentName}/${componentName}.css`,
+    );
+  });
 });
 
 describe('package-root import paths', () => {
   it.each([
-    ['Cinder', CINDER_COMPONENT_SOURCE, ['button', 'modal', 'data-table']],
-    ['Chat', CHAT_COMPONENT_SOURCE, CHAT_COMPONENT_NAMES],
-    ['Editor', EDITOR_COMPONENT_SOURCE, EDITOR_COMPONENT_NAMES],
+    ['Cinder', () => synthetic.cinder, () => ['alpha', 'beta', 'family-thing']],
+    ['Chat', () => synthetic.chat, () => SYNTHETIC_COMPONENTS.chat],
+    ['Editor', () => synthetic.editor, () => SYNTHETIC_COMPONENTS.editor],
   ] as const)(
     'returns the %s package root for each of its components',
     (_label, source, componentNames) => {
-      for (const componentName of componentNames) {
-        expect(source.importPath(componentName)).toBe(source.packageName);
+      for (const componentName of componentNames()) {
+        expect(source().importPath(componentName)).toBe(source().packageName);
       }
     },
   );
 
-  it('fails closed for a Chat component with no public import path', () => {
-    expect(() => CHAT_COMPONENT_SOURCE.importPath('not-exported')).toThrow(
-      '[playground] not-exported was discovered in @lostgradient/chat but has no public import path',
+  it('fails closed for a Chat-shaped component with no public import path', () => {
+    expect(() => synthetic.chat.importPath('not-exported')).toThrow(
+      `[playground] not-exported was discovered in ${synthetic.chat.packageName} but has no public import path`,
     );
   });
 
-  it('fails closed for an Editor component with no public import path', () => {
-    expect(() => EDITOR_COMPONENT_SOURCE.importPath('not-exported')).toThrow(
-      '[playground] not-exported was discovered in @lostgradient/editor but has no public import path',
+  it('fails closed for an Editor-shaped component with no public import path', () => {
+    expect(() => synthetic.editor.importPath('not-exported')).toThrow(
+      `[playground] not-exported was discovered in ${synthetic.editor.packageName} but has no public import path`,
     );
   });
 
   it('returns the package root for every discovered Cinder component', async () => {
-    for (const componentName of await discoverComponents()) {
-      expect(CINDER_COMPONENT_SOURCE.importPath(componentName)).toBe('@lostgradient/cinder');
+    const cinderNames = new Set<string>([
+      ...SYNTHETIC_COMPONENTS.cinder,
+      ...SYNTHETIC_COMPONENTS.family,
+    ]);
+    const everyComponent = await discoverComponents();
+    const discovered = everyComponent.filter((name) => cinderNames.has(name));
+    expect(discovered.toSorted()).toEqual([...cinderNames].toSorted());
+    for (const componentName of discovered) {
+      expect(synthetic.cinder.importPath(componentName)).toBe(synthetic.cinder.packageName);
     }
   });
 });
@@ -88,29 +113,32 @@ describe('component manifest completeness', () => {
     return new Set(manifest.components.map((component) => component.id));
   }
 
-  it('lists every documented Chat component in the Chat components.json', async () => {
-    const ids = await manifestIds(CHAT_COMPONENT_SOURCE);
-    expect(CHAT_COMPONENT_NAMES.filter((name) => !ids.has(name))).toEqual([]);
+  it('lists every component of the Chat-shaped source in its components.json', async () => {
+    const ids = await manifestIds(synthetic.chat);
+    expect(SYNTHETIC_COMPONENTS.chat.filter((name) => !ids.has(name))).toEqual([]);
   });
 
-  it('lists every documented Editor component in the Editor components.json', async () => {
-    const ids = await manifestIds(EDITOR_COMPONENT_SOURCE);
-    expect(EDITOR_COMPONENT_NAMES.filter((name) => !ids.has(name))).toEqual([]);
+  it('lists every component of the Editor-shaped source in its components.json', async () => {
+    const ids = await manifestIds(synthetic.editor);
+    expect(SYNTHETIC_COMPONENTS.editor.filter((name) => !ids.has(name))).toEqual([]);
+  });
+
+  it('lists the family components in the core manifest, each with the directory it lives in', async () => {
+    const ids = await manifestIds(synthetic.cinder);
+    expect([...ids].toSorted()).toEqual(
+      [...SYNTHETIC_COMPONENTS.cinder, ...SYNTHETIC_COMPONENTS.family].toSorted(),
+    );
   });
 
   it('reads the export name a package root exposes a component under', () => {
-    expect(componentExportNameFor(CINDER_COMPONENT_SOURCE, 'button')).toBe('Button');
-    expect(componentExportNameFor(CHAT_COMPONENT_SOURCE, 'chat-composer-popover')).toBe(
-      'ChatComposerPopover',
-    );
-    expect(componentExportNameFor(EDITOR_COMPONENT_SOURCE, 'diff-review-comments')).toBe(
-      'DiffReviewComments',
-    );
+    expect(componentExportNameFor(synthetic.cinder, 'family-thing')).toBe('FamilyThing');
+    expect(componentExportNameFor(synthetic.chat, 'gamma-panel')).toBe('GammaPanel');
+    expect(componentExportNameFor(synthetic.editor, 'delta')).toBe('Delta');
   });
 
   it('fails closed when a component has no export name in its manifest', () => {
-    expect(() => componentExportNameFor(EDITOR_COMPONENT_SOURCE, 'not-in-the-manifest')).toThrow(
-      `[playground] not-in-the-manifest has no exportName in ${EDITOR_COMPONENT_SOURCE.manifestPath}`,
+    expect(() => componentExportNameFor(synthetic.editor, 'not-in-the-manifest')).toThrow(
+      `[playground] not-in-the-manifest has no exportName in ${synthetic.editor.manifestPath}`,
     );
   });
 });
@@ -126,7 +154,7 @@ describe('the manifest export-name cache', () => {
       const manifestPath = join(directory, 'components.json');
       writeFileSync(manifestPath, manifestWith('Alpha'));
       const source: ComponentSource = {
-        ...EDITOR_COMPONENT_SOURCE,
+        ...synthetic.editor,
         id: 'export-name-cache-fixture',
         manifestPath,
       };
@@ -145,9 +173,9 @@ describe('the manifest export-name cache', () => {
   });
 });
 
-describe('resolveEditorStylesheetUrl', () => {
+describe('resolveSidecarStylesheetUrl', () => {
   it('resolves a sidecar exactly when the component directory ships one', () => {
-    const componentsRoot = mkdtempSync(join(tmpdir(), 'editor-stylesheet-sidecars-'));
+    const componentsRoot = mkdtempSync(join(tmpdir(), 'sidecar-stylesheets-'));
     try {
       for (const name of ['review-editor', 'diagram-editor', 'markdown-editor']) {
         mkdirSync(join(componentsRoot, name));
@@ -155,14 +183,14 @@ describe('resolveEditorStylesheetUrl', () => {
       writeFileSync(join(componentsRoot, 'review-editor', 'review-editor.css'), '');
       writeFileSync(join(componentsRoot, 'diagram-editor', 'diagram-editor.css'), '');
 
-      expect(resolveEditorStylesheetUrl(componentsRoot, 'review-editor')).toBe(
-        '/package-components/editor/review-editor/review-editor.css',
+      expect(resolveSidecarStylesheetUrl('sample', componentsRoot, 'review-editor')).toBe(
+        '/package-components/sample/review-editor/review-editor.css',
       );
-      expect(resolveEditorStylesheetUrl(componentsRoot, 'diagram-editor')).toBe(
-        '/package-components/editor/diagram-editor/diagram-editor.css',
+      expect(resolveSidecarStylesheetUrl('sample', componentsRoot, 'diagram-editor')).toBe(
+        '/package-components/sample/diagram-editor/diagram-editor.css',
       );
-      expect(resolveEditorStylesheetUrl(componentsRoot, 'markdown-editor')).toBeNull();
-      expect(resolveEditorStylesheetUrl(componentsRoot, 'absent-editor')).toBeNull();
+      expect(resolveSidecarStylesheetUrl('sample', componentsRoot, 'markdown-editor')).toBeNull();
+      expect(resolveSidecarStylesheetUrl('sample', componentsRoot, 'absent-editor')).toBeNull();
     } finally {
       rmSync(componentsRoot, { recursive: true, force: true });
     }
@@ -170,38 +198,38 @@ describe('resolveEditorStylesheetUrl', () => {
 });
 
 describe('stylesheets an implementation imports beyond its own sidecar', () => {
-  // `markdown-editor.svelte` imports `./prosemirror.css`, the ProseMirror baseline (`white-space`
-  // and list rules). It is not `<name>/<name>.css`, so the sidecar lookup cannot see it, and the
-  // page bundle drops CSS that JavaScript imports, so the page rendered without it.
-  const prosemirrorStylesheet = '/package-components/editor/markdown-editor/prosemirror.css';
+  // `delta.svelte` imports `./baseline.css`, the way the real markdown editor imports its
+  // ProseMirror baseline. It is not `<name>/<name>.css`, so the sidecar lookup cannot see it, and
+  // the page bundle drops CSS that JavaScript imports, so the page rendered without it.
+  const baselineStylesheet = '/package-components/editor/delta/baseline.css';
 
-  it('links the ProseMirror baseline on the markdown-editor page', () => {
-    expect(
-      documentationExampleStylesheetUrls(EDITOR_COMPONENT_SOURCE, 'markdown-editor', []),
-    ).toContain(prosemirrorStylesheet);
+  it('links the baseline on the page of the component that imports it', () => {
+    expect(documentationExampleStylesheetUrls(synthetic.editor, 'delta', [])).toContain(
+      baselineStylesheet,
+    );
   });
 
-  it('links it where an editor embeds MarkdownEditor, as the review editor does', () => {
-    expect(
-      documentationExampleStylesheetUrls(EDITOR_COMPONENT_SOURCE, 'review-editor', []),
-    ).toContain(prosemirrorStylesheet);
+  it('links it where another component embeds the one that imports it', () => {
+    expect(documentationExampleStylesheetUrls(synthetic.editor, 'epsilon', [])).toContain(
+      baselineStylesheet,
+    );
   });
 
-  it('does not link it for an editor that never reaches MarkdownEditor', () => {
-    expect(
-      documentationExampleStylesheetUrls(EDITOR_COMPONENT_SOURCE, 'diff-viewer', []),
-    ).not.toContain(prosemirrorStylesheet);
+  it('does not link it for a component that never reaches the one that imports it', () => {
+    expect(documentationExampleStylesheetUrls(synthetic.editor, 'zeta', [])).not.toContain(
+      baselineStylesheet,
+    );
   });
 
   it('links the sidecar of a component the documented one composes internally', () => {
-    // `diff-review.svelte` renders `DiffReviewComments`, but its examples import only `DiffReview`,
-    // so the example-derived set never named the comments component and its sidecar never loaded.
-    expect(
-      documentationExampleStylesheetUrls(EDITOR_COMPONENT_SOURCE, 'diff-review', []),
-    ).toContain('/package-components/editor/diff-review-comments/diff-review-comments.css');
-    expect(
-      documentationExampleStylesheetUrls(EDITOR_COMPONENT_SOURCE, 'diff-viewer', []),
-    ).not.toContain('/package-components/editor/diff-review-comments/diff-review-comments.css');
+    // `epsilon.svelte` renders `Delta`, but its examples import only `Epsilon`, so the
+    // example-derived set never named delta and its sidecar never loaded.
+    expect(documentationExampleStylesheetUrls(synthetic.editor, 'epsilon', [])).toContain(
+      '/package-components/editor/delta/delta.css',
+    );
+    expect(documentationExampleStylesheetUrls(synthetic.editor, 'zeta', [])).not.toContain(
+      '/package-components/editor/delta/delta.css',
+    );
   });
 
   it('links the sidecar of a sibling component reached through a relative import', () => {
@@ -219,10 +247,11 @@ describe('stylesheets an implementation imports beyond its own sidecar', () => {
         writeFileSync(join(componentsRoot, path), '');
       }
       const source = {
-        ...EDITOR_COMPONENT_SOURCE,
+        ...synthetic.editor,
         componentsRoot,
         componentNames: null,
-        componentStylesheetUrl: (name: string) => resolveEditorStylesheetUrl(componentsRoot, name),
+        componentStylesheetUrl: (name: string) =>
+          resolveSidecarStylesheetUrl('editor', componentsRoot, name),
       };
 
       expect(documentationExampleStylesheetUrls(source, 'host', [])).toEqual([
@@ -250,7 +279,7 @@ describe('stylesheets an implementation imports beyond its own sidecar', () => {
       for (const path of ['widget/widget.css', 'engine/base.css']) {
         writeFileSync(join(componentsRoot, path), '');
       }
-      const source = { ...EDITOR_COMPONENT_SOURCE, componentsRoot, componentNames: null };
+      const source = { ...synthetic.editor, componentsRoot, componentNames: null };
 
       // The widget's own sidecar is the sidecar lookup's job; a bare package specifier is not a
       // file the route can serve. Only the imported sibling stylesheet is added here.
@@ -264,92 +293,123 @@ describe('stylesheets an implementation imports beyond its own sidecar', () => {
 });
 
 describe('documentationComponentStylesheetUrl', () => {
-  it('does not add a second stylesheet for documentation primitives', () => {
-    expect(documentationComponentStylesheetUrl(CINDER_COMPONENT_SOURCE, 'button')).toBeNull();
-  });
-
-  it('loads only the documented Cinder component outside the shared stylesheet', () => {
-    expect(documentationComponentStylesheetUrl(CINDER_COMPONENT_SOURCE, 'dropdown')).toBe(
-      '/components/dropdown/dropdown.css',
+  it('links the stylesheet a Cinder-shaped component ships', () => {
+    expect(documentationComponentStylesheetUrl(synthetic.cinder, 'alpha')).toBe(
+      '/components/alpha/alpha.css',
     );
   });
 
-  it('does not link a headless Cinder component to a nonexistent stylesheet', () => {
-    expect(
-      documentationComponentStylesheetUrl(CINDER_COMPONENT_SOURCE, 'click-away-listener'),
-    ).toBeNull();
+  it('links the stylesheet of a component the family package holds', () => {
+    expect(documentationComponentStylesheetUrl(synthetic.cinder, 'family-thing')).toBe(
+      '/components/family-thing/family-thing.css',
+    );
+  });
+
+  it('does not link a component with no stylesheet to a nonexistent one', () => {
+    expect(documentationComponentStylesheetUrl(synthetic.cinder, 'beta')).toBeNull();
+  });
+
+  it('asks a package source for the sidecar route of its own component', () => {
+    expect(documentationComponentStylesheetUrl(synthetic.chat, 'gamma')).toBe(
+      '/package-components/chat/gamma/gamma.css',
+    );
   });
 });
 
 describe('documentationExampleStylesheetUrls', () => {
-  it('adds styles for Cinder components composed by the documented component examples', () => {
-    expect(
-      documentationExampleStylesheetUrls(CINDER_COMPONENT_SOURCE, 'checkbox-group', [
-        'basic',
-        'disabled-fieldset',
-      ]),
-    ).toEqual([
-      '/components/checkbox/checkbox.css',
-      '/components/checkbox-group/checkbox-group.css',
-      '/components/form-field/form-field.css',
+  it('adds styles for components composed by the documented component examples', () => {
+    writeBarrelImportExample(synthetic.cinder, 'beta', 'composed', ['FamilyThing']);
+    expect(documentationExampleStylesheetUrls(synthetic.cinder, 'beta', ['composed'])).toEqual([
+      '/components/family-thing/family-thing.css',
     ]);
   });
 
-  it('collects root-barrel imports and recursively follows local implementation modules', () => {
-    expect(
-      documentationExampleStylesheetUrls(CINDER_COMPONENT_SOURCE, 'autocomplete', [
-        'inside-form-field',
-      ]),
-    ).toContain('/components/form-field/form-field.css');
-    expect(
-      documentationExampleStylesheetUrls(CINDER_COMPONENT_SOURCE, 'json-schema-editor', []),
-    ).toEqual(
-      expect.arrayContaining(['/components/tabs/tabs.css', '/components/textarea/textarea.css']),
-    );
+  it('recursively follows local implementation modules across the family package', () => {
+    // alpha renders beta, which renders family-thing: only the first and the last ship a sidecar.
+    expect(documentationExampleStylesheetUrls(synthetic.cinder, 'alpha', [])).toEqual([
+      '/components/alpha/alpha.css',
+      '/components/family-thing/family-thing.css',
+    ]);
   });
 
-  it('collects Cinder styles from extracted-package implementation modules', () => {
-    expect(documentationExampleStylesheetUrls(EDITOR_COMPONENT_SOURCE, 'diff-viewer', [])).toEqual(
-      expect.arrayContaining([
-        '/components/segmented-control/segmented-control.css',
-        '/components/spinner/spinner.css',
-        '/components/surface/surface.css',
-      ]),
-    );
+  it('recursively follows components imported by examples', () => {
+    writeBarrelImportExample(synthetic.cinder, 'family-thing', 'composes-alpha', ['Alpha']);
+    expect(
+      documentationExampleStylesheetUrls(synthetic.cinder, 'family-thing', ['composes-alpha']),
+    ).toEqual(['/components/alpha/alpha.css', '/components/family-thing/family-thing.css']);
   });
 
-  it('follows TypeScript barrels to their local Svelte implementations', () => {
-    expect(
-      documentationExampleStylesheetUrls(EDITOR_COMPONENT_SOURCE, 'markdown-editor', []),
-    ).toEqual(
-      expect.arrayContaining([
-        '/components/dropdown/dropdown.css',
-        '/components/toolbar/toolbar.css',
-      ]),
+  it('collects Cinder-shaped styles from extracted-package examples', () => {
+    writeBarrelImportExample(
+      synthetic.chat,
+      'gamma',
+      'composes-alpha',
+      ['Alpha'],
+      synthetic.cinder,
     );
+    expect(
+      documentationExampleStylesheetUrls(synthetic.chat, 'gamma', ['composes-alpha']),
+    ).toContain('/components/alpha/alpha.css');
   });
 
-  it('recursively follows Cinder components imported by examples', () => {
-    expect(
-      documentationExampleStylesheetUrls(CINDER_COMPONENT_SOURCE, 'card', ['danger-zone-toggle']),
-    ).toEqual(
-      expect.arrayContaining([
-        '/components/confirm-dialog/confirm-dialog.css',
-        '/components/modal/modal.css',
-      ]),
+  it('follows a TypeScript barrel to the local Svelte implementation it exports', () => {
+    // zeta renders delta only through `../barrel.ts`, which re-exports delta's implementation.
+    const urls = withSourceFiles(
+      synthetic.editor,
+      {
+        'barrel.ts': "export { default as Delta } from './delta/delta.svelte';\n",
+        'zeta/zeta.svelte':
+          '<script lang="ts">\n  import { Delta } from \'../barrel.ts\';\n</script>\n<Delta />\n',
+      },
+      () => documentationExampleStylesheetUrls(synthetic.editor, 'zeta', []),
     );
+    expect(urls).toEqual([
+      '/package-components/editor/delta/delta.css',
+      '/package-components/editor/delta/baseline.css',
+    ]);
+    expect(documentationExampleStylesheetUrls(synthetic.editor, 'zeta', [])).toEqual([]);
   });
 
-  it('loads extracted-package component sidecars imported by examples, not helper-only imports', () => {
+  it('collects root-barrel imports inside a Cinder implementation module', () => {
+    const urls = withSourceFiles(
+      synthetic.cinder,
+      {
+        'beta/beta.svelte': `<script lang="ts">\n  import { Alpha } from '${synthetic.cinder.packageName}';\n</script>\n<Alpha />\n`,
+      },
+      () => documentationExampleStylesheetUrls(synthetic.cinder, 'beta', []),
+    );
+    expect(urls).toEqual(['/components/alpha/alpha.css']);
+  });
+
+  it('collects root-barrel imports inside an extracted package implementation module', () => {
+    const urls = withSourceFiles(
+      synthetic.editor,
+      {
+        'zeta/zeta.svelte': `<script lang="ts">\n  import { Alpha } from '${synthetic.cinder.packageName}';\n</script>\n<Alpha />\n`,
+      },
+      () => documentationExampleStylesheetUrls(synthetic.editor, 'zeta', []),
+    );
+    // alpha renders beta, which renders the family component, so all three sidecars follow.
+    expect(urls).toEqual([
+      '/components/alpha/alpha.css',
+      '/components/family-thing/family-thing.css',
+    ]);
+  });
+
+  it('adds the sidecar of a sibling component an example imports by package name', () => {
+    writeBarrelImportExample(synthetic.chat, 'gamma-panel', 'composes-gamma', ['Gamma']);
     expect(
-      documentationExampleStylesheetUrls(CHAT_COMPONENT_SOURCE, 'chat-composer-popover', [
-        'slash-commands',
-      ]),
-    ).toEqual(expect.arrayContaining(['/package-components/chat/chat/chat.css']));
+      documentationExampleStylesheetUrls(synthetic.chat, 'gamma-panel', ['composes-gamma']),
+    ).toEqual([
+      '/package-components/chat/gamma/gamma.css',
+      '/package-components/chat/gamma-panel/gamma-panel.css',
+    ]);
+  });
+
+  it('skips a package import that names a helper rather than a component', () => {
+    writeBarrelImportExample(synthetic.chat, 'gamma-panel', 'imports-helper', ['formatGamma']);
     expect(
-      documentationExampleStylesheetUrls(CHAT_COMPONENT_SOURCE, 'chat-conversation-header', [
-        'basic',
-      ]),
-    ).not.toContain('/package-components/chat/chat/chat.css');
+      documentationExampleStylesheetUrls(synthetic.chat, 'gamma-panel', ['imports-helper']),
+    ).toEqual(['/package-components/chat/gamma-panel/gamma-panel.css']);
   });
 });

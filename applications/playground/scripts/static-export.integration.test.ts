@@ -414,6 +414,11 @@ describe('static export', () => {
       expect([...rendered].some((url) => url.endsWith('/social.png'))).toBe(true);
       expect(rendered.has('/sitemap.xml')).toBe(true);
       expect(rendered.has('/robots.txt')).toBe(true);
+      // The host serves 404.html for an address no file matches; its assets are fingerprinted too.
+      const notFoundHtml = await readFile(join(outputDirectory, '404.html'), 'utf8');
+      expect(notFoundHtml).toContain('Page not found');
+      expect(notFoundHtml).toContain('role="search"');
+      expect(notFoundHtml).toMatch(/href="\/assets\/[a-f0-9]{64}\/styles\/all\.css"/);
       const socialImageUrl = [...rendered].find((url) => url.endsWith('/social.png'));
       if (socialImageUrl === undefined) throw new Error('missing fingerprinted social image');
       const socialImage = new Uint8Array(

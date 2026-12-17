@@ -28,7 +28,7 @@ import {
   type TypeNode,
 } from 'ts-morph';
 
-import { CINDER_COMPONENT_SOURCE, COMPONENT_SOURCES } from './component-sources.ts';
+import { CINDER_COMPONENT_SOURCE, componentSources } from './component-sources.ts';
 import { discoverComponentFilePaths } from './discover.ts';
 import { repositoryRelativePath, withRepositoryRelativePaths } from './playground-paths.ts';
 import type {
@@ -1041,7 +1041,7 @@ const analyzeAllCache = new Map<string, Promise<ComponentManifest[]>>();
  */
 function packageRootForFile(filePath: string): string {
   const resolvedPath = resolve(filePath);
-  const owner = COMPONENT_SOURCES.find(({ packageRoot }) =>
+  const owner = componentSources().find(({ packageRoot }) =>
     resolvedPath.startsWith(`${resolve(packageRoot)}${sep}`),
   );
   return (owner ?? CINDER_COMPONENT_SOURCE).packageRoot;

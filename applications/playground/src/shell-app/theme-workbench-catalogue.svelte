@@ -20,6 +20,7 @@
 
   import {
     CATALOGUE_GROUPS,
+    describeColorValue,
     filterRows,
     filterRowsBy,
     rowsForView,
@@ -83,7 +84,7 @@
       : (rows[0]?.path ?? null),
   );
   const groupLabel = (id: CatalogueGroupId): string =>
-    (groups.find((group) => group.id === id)?.label ?? id).toLowerCase();
+    groups.find((group) => group.id === id)?.label ?? id;
 
   /** When a search finds nothing here, the first other category where it finds something. */
   const elsewhere = $derived.by(() => {
@@ -109,8 +110,21 @@
     workbench.selectGroup(target.id);
   }
 
+  // Only the `?filter=color` link turns Colors only on. Once it has been on, its chip stays, unpressed
+  // after it is turned off: removing the chip would drop keyboard focus to the page, and the chip is
+  // the only way to turn the filter back on.
+  let colorsOnlyOffered = $state(false);
+  $effect.pre(() => {
+    if (workbench.filters.color) colorsOnlyOffered = true;
+  });
+
+  // Colors only lists the colors of every category together, which is why its tabs are gone and
+  // its count is larger than the Colors tab's; the count says so, briefly enough to stay on the
+  // filters' row.
   const countText = $derived(
-    `${rows.length} ${workbench.filters.color ? 'color ' : ''}${rows.length === 1 ? 'token' : 'tokens'}`,
+    workbench.filters.color
+      ? `${rows.length} ${rows.length === 1 ? 'color' : 'colors'}, every category`
+      : `${rows.length} ${rows.length === 1 ? 'token' : 'tokens'}`,
   );
 
   function choose(row: CatalogueRow): void {
@@ -162,12 +176,40 @@
       row.scrollIntoView({ block });
       return;
     }
-    // Centre within the list's own scroll box only. On a phone the list is not one, and
-    // scrolling the page there would carry the app bar out of view on arrival.
+    // Within the list's own scroll box only. On a phone the list is not one, and scrolling the
+    // page there would carry the app bar out of view on arrival.
     if (container.scrollHeight <= container.clientHeight) return;
-    const offset =
-      row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    const top = container.getBoundingClientRect().top - container.scrollTop;
+    const offset = row.getBoundingClientRect().top - top;
+    // Open on the row's family, its heading at the top, when the row then shows; a centred row
+    // would leave the row above it half under the sticky heading.
+    const family = row.closest<HTMLElement>('.family');
+    const familyOffset = family === null ? undefined : family.getBoundingClientRect().top - top;
+    if (
+      familyOffset !== undefined &&
+      offset + row.offsetHeight - familyOffset <= container.clientHeight
+    ) {
+      container.scrollTop = familyOffset;
+      return;
+    }
     container.scrollTop = offset - (container.clientHeight - row.offsetHeight) / 2;
+    // Centred, a row can still straddle the stuck heading's lower edge; move down just enough
+    // that the first row starts below it.
+    const listTop = container.getBoundingClientRect().top;
+    const heading = [...container.querySelectorAll<HTMLElement>('.family > h3')].find(
+      (candidate) => Math.abs(candidate.getBoundingClientRect().top - listTop) < 1,
+    );
+    if (heading === undefined) return;
+    const band = heading.getBoundingClientRect().bottom;
+    const straddling = [...container.querySelectorAll<HTMLElement>('[data-token-path]')].find(
+      (candidate) => {
+        const box = candidate.getBoundingClientRect();
+        return box.top < band - 1 && box.bottom > band + 1;
+      },
+    );
+    if (straddling !== undefined) {
+      container.scrollTop -= band - straddling.getBoundingClientRect().top;
+    }
   }
 
   // `bind:this` resets this to null when the list unmounts (an empty search), not undefined.
@@ -219,16 +261,9 @@
       value={workbench.filter}
       onValueChange={(next) => workbench.setFilter(next)}
     />
+    <!-- Colors only comes last, beside the count it narrows, so a narrow column wraps the pair
+         together instead of stranding one filter beside the count. -->
     <div class="tokens__filters" role="group" aria-label="Filters">
-      {#if workbench.filters.color}
-        <Chip
-          mode="toggle"
-          label="Colors only"
-          pressed
-          onPressedChange={(pressed) =>
-            workbench.setFilters({ ...workbench.filters, color: pressed })}
-        />
-      {/if}
       {#each FILTERS as filter (filter.id)}
         <Chip
           mode="toggle"
@@ -238,14 +273,26 @@
             workbench.setFilters({ ...workbench.filters, [filter.id]: pressed })}
         />
       {/each}
+      {#if colorsOnlyOffered}
+        <Chip
+          mode="toggle"
+          label="Colors only"
+          pressed={workbench.filters.color}
+          onPressedChange={(pressed) =>
+            workbench.setFilters({ ...workbench.filters, color: pressed })}
+        />
+      {/if}
       <span class="tokens__count" aria-live="polite" data-testid="catalogue-count">
         {countText}
       </span>
     </div>
-    {#if controller !== undefined && workbench.groupId === 'semantic' && !workbench.filters.color}
+    <!-- Rendered before the controller arrives, disabled, so the list below it never moves down
+         when the page finishes loading. -->
+    {#if workbench.groupId === 'semantic' || workbench.filters.color}
       <Button
         variant="secondary"
         size="sm"
+        disabled={controller === undefined}
         aria-expanded={workbench.paletteOpen}
         onclick={() => {
           if (workbench.paletteOpen) {
@@ -255,9 +302,11 @@
           workbench.openPalette();
           if (layout === 'mobile') workbench.openEditorSheet();
         }}
+        label={workbench.paletteOpen ? 'Close palette' : 'Create palette'}
       >
-        <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
-        {workbench.paletteOpen ? 'Close palette generator' : 'Create palette'}
+        {#snippet leadingIcon()}
+          <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+        {/snippet}
       </Button>
     {/if}
   </div>
@@ -267,11 +316,11 @@
       {#if elsewhere !== null}
         <EmptyState
           kind="filtered"
-          title={`No ${groupLabel(workbench.groupId)} tokens match`}
+          title={`Nothing in ${groupLabel(workbench.groupId)} matches`}
           description={`${elsewhere.count} ${elsewhere.count === 1 ? 'token matches' : 'tokens match'} in ${elsewhere.label}.`}
           onClearFilters={clearFilters}
         />
-        <Button variant="secondary" size="sm" onclick={() => showElsewhere(elsewhere)}>
+        <Button variant="secondary" onclick={() => showElsewhere(elsewhere)}>
           Show {elsewhere.label}
         </Button>
       {:else if filtering}
@@ -334,7 +383,15 @@
                         aria-hidden="true"
                       ></span>
                     {/if}
-                    <span class="row__text" data-testid="row-value">{value ?? '…'}</span>
+                    <!-- A derived color names the tokens it comes from, which also says why its
+                         swatch is empty; the editor shows the full expression. -->
+                    <span class="row__text" data-testid="row-value"
+                      >{value === undefined
+                        ? '…'
+                        : row.type === 'color'
+                          ? describeColorValue(value)
+                          : value}</span
+                    >
                     {#if isChanged(row) && shippedOf(row) !== undefined && shippedOf(row) !== value}
                       <span class="sr-only">, shipped value {shippedOf(row)}</span>
                     {/if}
@@ -381,6 +438,8 @@
   }
   .tokens__empty {
     display: grid;
+    /* The empty state sits at the top of a tall column; stretched rows made its button an oval. */
+    align-content: start;
     justify-items: center;
     gap: 8px;
     padding: 16px 12px;
@@ -396,13 +455,16 @@
     overflow: auto;
     padding-block-end: 12px;
   }
-  /* A phone scrolls the page, not a box inside it. */
-  .tokens[data-layout='mobile'] .tokens__list {
-    overflow: visible;
-  }
-  /* There the preview strip is the sticky element, so family headings scroll with the list. */
-  .tokens[data-layout='mobile'] .family h3 {
-    position: static;
+  /* On the layout module's phone breakpoint, so the server-rendered first paint is already right. */
+  @media (max-width: 767.98px) {
+    /* A phone scrolls the page, not a box inside it. */
+    .tokens .tokens__list {
+      overflow: visible;
+    }
+    /* There the preview strip is the sticky element, so family headings scroll with the list. */
+    .tokens .family h3 {
+      position: static;
+    }
   }
   .family h3 {
     position: sticky;
@@ -422,9 +484,10 @@
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 2px 12px;
     width: 100%;
     min-height: 2rem;
     /* Room for the sticky family heading, so a row scrolled to the top is not hidden under it. */
@@ -454,10 +517,13 @@
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
+  /* The name keeps the room it needs; the value takes the rest of the row, not a fixed share. */
   .row__name {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 6px;
+    max-width: 60%;
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -473,16 +539,33 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
-    max-width: 55%;
+    flex: 0 1 auto;
     color: var(--cinder-text-muted);
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-normal);
   }
+  /*
+   * A value is never cut short: a long one (a shadow, a font stack, a value at 200% text) drops
+   * under the name and wraps there, so every character stays on screen (WCAG 1.4.4).
+   */
   .row__text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  /*
+   * A color's value is short words or one literal, and cutting it drops the part that tells
+   * colors apart (a hue, the second token of a mix). Every color row puts its swatch and value
+   * under the name, at the same edge, so no value is cut and every row has the same shape.
+   */
+  .row:has(.row__swatch) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding-block: 6px;
+  }
+  .row:has(.row__swatch) .row__name {
+    max-width: none;
   }
   .row__swatch {
     flex: none;
@@ -509,6 +592,18 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  /*
+   * A changed row's hidden "shipped value" words sit over the value they describe. Left at their
+   * static place they hung below it, so the row's text read as sitting off its centre. The
+   * sticky family heading stays above the rows through its own stacking order.
+   */
+  .row__value {
+    position: relative;
+  }
+  .row__value > .sr-only {
+    inset-block-start: 0;
+    inset-inline-start: 0;
   }
   @media (forced-colors: active) {
     .row:focus-visible {

@@ -8,7 +8,7 @@
    * converted or clamped by the picker: the picker previews it, and editing through the picker
    * is an explicit choice that writes OKLCH. An alias stays linked until the user detaches it.
    */
-  import { Button, ColorPicker, Input, Select } from '@lostgradient/cinder';
+  import { Button, Collapsible, ColorPicker, Input, Select } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
@@ -45,7 +45,7 @@
   import type { TokenEditorProps } from './theme-token-editors.ts';
   import { anchoredFamily } from './theme-palette-proposal.ts';
 
-  let { controller, workbench, row }: TokenEditorProps = $props();
+  let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
 
   let scopeChoice = $state<EditScope>(untrack(() => defaultScope(row)));
   let working = $state<DtcgColor | null>(null);
@@ -64,6 +64,11 @@
   );
   const shown = $derived(working ?? committed);
   const dirty = $derived(working !== null && !sameColor(working, committed));
+  /*
+   * A typed value waiting to be kept makes Apply the one filled action: the family's palette
+   * button steps back, so the eye lands on what keeps the value rather than on another task.
+   */
+  const keepsTyped = $derived(dirty && textError === null);
   const key = $derived(
     bufferKey(row.path, scopeChoice === 'shared' ? 'source' : contextId(context)),
   );
@@ -73,6 +78,26 @@
   const linked = $derived(mode === 'alias' || mode === 'recipe');
   /** A family's main color: changing it alone leaves the other color mode and its tiers behind. */
   const family = $derived(anchoredFamily(row.path));
+
+  /*
+   * A field that is partly in view takes focus without scrolling, so in a short sheet a tapped
+   * field could sit half under the pinned Apply row. Once focused, a covered field is brought
+   * into view; its scroll margin stops it above the row.
+   */
+  function revealFocused(event: FocusEvent): void {
+    const field = event.target;
+    const editor = event.currentTarget;
+    if (!(field instanceof HTMLElement) || !(editor instanceof HTMLElement)) return;
+    if (!field.matches('input, textarea, select, [role="combobox"]')) return;
+    const actions = editor.querySelector<HTMLElement>('.actions');
+    if (actions === null || actions.contains(field)) return;
+    requestAnimationFrame(() => {
+      const fieldBox = field.getBoundingClientRect();
+      if (fieldBox.bottom > actions.getBoundingClientRect().top) {
+        field.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
 
   function buildPalette(): void {
     if (family === undefined) return;
@@ -200,7 +225,11 @@
   function keydown(event: KeyboardEvent): void {
     // An overlay holding this editor (the phone's editor sheet) already took Escape and closed.
     if (event.key === 'Escape' && event.defaultPrevented) return;
-    if (event.key === 'Enter' && !event.isComposing) {
+    // Enter applies from a field the color is typed in; on a button it presses that button.
+    const typedIn =
+      event.target instanceof HTMLInputElement &&
+      !['button', 'checkbox', 'radio', 'range', 'submit', 'reset'].includes(event.target.type);
+    if (event.key === 'Enter' && !event.isComposing && typedIn) {
       event.preventDefault();
       void apply();
     } else if (event.key === 'Escape' && (buffered !== undefined || dirty)) {
@@ -215,20 +244,24 @@
 {#if mode === 'css-only' || shown === null}
   <GenericTokenEditor {controller} {workbench} {row} />
 {:else}
-  <div class="color-editor" data-testid="color-token-editor">
-    <!-- A family's main color is a brand color. Setting it for one color mode left dark mode on
+  <div class="color-editor" data-testid="color-token-editor" onfocusin={revealFocused}>
+    <!-- Setting a family's main color for one color mode left dark mode on
          the shipped blue, so the palette, which sets light, dark and the colors drawn from it
          together, leads (owner decision, 2026-12-15). Editing this one token comes after it. -->
     {#if family !== undefined}
-      <section class="brand" aria-labelledby={`${idBase}-brand`} data-testid="palette-suggestion">
-        <h3 id={`${idBase}-brand`} class="brand__title">Set your {family} color</h3>
+      <section
+        class="main-color"
+        aria-labelledby={`${idBase}-main-color`}
+        data-testid="palette-suggestion"
+      >
+        <h3 id={`${idBase}-main-color`} class="main-color__title">Set your main {family} color</h3>
         <p class="note">
           A palette sets light and dark mode and the colors drawn from them in one step, with
           readable contrast in both.
         </p>
         <Button
-          label="Build a palette from this color"
-          variant="primary"
+          label="Create a palette from this color"
+          variant={keepsTyped ? 'secondary' : 'primary'}
           size="sm"
           onclick={buildPalette}
         />
@@ -236,16 +269,22 @@
       </section>
     {/if}
 
-    <dl class="values">
-      <div>
-        <dt>Shipped</dt>
-        <dd><code data-testid="shipped-value">{shippedCss}</code></dd>
-      </div>
-      <div>
-        <dt>Draft</dt>
-        <dd><code data-testid="draft-value">{draftCss}</code></dd>
-      </div>
-    </dl>
+    {#snippet valuesList()}
+      <dl class="values">
+        <div>
+          <dt>Shipped</dt>
+          <dd><code data-testid="shipped-value">{shippedCss}</code></dd>
+        </div>
+        <div>
+          <dt>Draft</dt>
+          <dd><code data-testid="draft-value">{draftCss}</code></dd>
+        </div>
+      </dl>
+    {/snippet}
+
+    {#if !compact}
+      {@render valuesList()}
+    {/if}
 
     <Select
       id={`${idBase}-scope`}
@@ -290,40 +329,57 @@
           onValueChange={editText}
         />
 
-        <Select
-          id={`${idBase}-space`}
-          label="Authored color space"
-          options={authoredSpaces().map((space) => ({ value: space.space, label: space.label }))}
-          value={shown.colorSpace}
-          onchange={(event) => changeSpace(event.currentTarget.value)}
-        />
-
-        <ThemeColorChannels color={shown} {subject} idPrefix={idBase} onChange={setWorking} />
-
-        {#if binding !== null}
-          <div class="picker" data-testid="color-picker-region">
-            <ColorPicker
-              label={`Color picker for ${subject}`}
-              alpha
-              format="oklch"
-              value={binding.value}
-              disabled={!pickerUsable}
-              onValueCommit={picked}
-            />
-            {#if !binding.direct}
-              <p class="note" data-testid="picker-preview-note">{binding.reason}</p>
-              {#if !pickerEngaged}
-                <Button
-                  label="Edit with the picker (writes OKLCH)"
-                  variant="secondary"
-                  onclick={engagePicker}
-                />
-              {/if}
-            {/if}
-          </div>
+        {#if compact}
+          <!-- The phone's sheet sits under the preview strip at half height (owner decision,
+               2026-12-15): the value field and Apply fit, and the other ways in fold away. -->
+          <Collapsible variant="flat" trigger="More ways to set the color">
+            {#snippet children()}
+              <div class="editing">
+                {@render valuesList()}
+                {@render otherWays()}
+              </div>
+            {/snippet}
+          </Collapsible>
+        {:else}
+          {@render otherWays()}
         {/if}
       </div>
     {/if}
+
+    {#snippet otherWays()}
+      <Select
+        id={`${idBase}-space`}
+        label="Authored color space"
+        options={authoredSpaces().map((space) => ({ value: space.space, label: space.label }))}
+        value={shown.colorSpace}
+        onchange={(event) => changeSpace(event.currentTarget.value)}
+      />
+
+      <ThemeColorChannels color={shown} {subject} idPrefix={idBase} onChange={setWorking} />
+
+      {#if binding !== null}
+        <div class="picker" data-testid="color-picker-region">
+          <ColorPicker
+            label={`Color picker for ${subject}`}
+            alpha
+            format="oklch"
+            value={binding.value}
+            disabled={!pickerUsable}
+            onValueCommit={picked}
+          />
+          {#if !binding.direct}
+            <p class="note" data-testid="picker-preview-note">{binding.reason}</p>
+            {#if !pickerEngaged}
+              <Button
+                label="Edit with the picker (writes OKLCH)"
+                variant="secondary"
+                onclick={engagePicker}
+              />
+            {/if}
+          {/if}
+        </div>
+      {/if}
+    {/snippet}
 
     {#if notice !== null}
       <p class="note" role="status" data-testid="color-editor-notice">{notice}</p>
@@ -332,7 +388,7 @@
     <div class="actions">
       <Button
         label="Apply"
-        variant={family === undefined ? 'primary' : 'secondary'}
+        variant={family === undefined || keepsTyped ? 'primary' : 'secondary'}
         disabled={!dirty || textError !== null}
         onclick={() => void apply()}
       />
@@ -359,10 +415,19 @@
 {/if}
 
 <style>
-  .color-editor,
   .editing,
   .picker {
     display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  /*
+   * One column: a stack, not a grid. The pinned Apply row overlaps whatever scrolls under it,
+   * and a grid's rows would then read as two items side by side.
+   */
+  .color-editor {
+    display: flex;
+    flex-direction: column;
     gap: 12px;
     min-width: 0;
   }
@@ -388,7 +453,7 @@
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
   }
-  .brand {
+  .main-color {
     display: grid;
     justify-items: start;
     gap: 6px;
@@ -396,7 +461,7 @@
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
   }
-  .brand__title {
+  .main-color__title {
     margin: 0;
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-semibold);
@@ -428,8 +493,9 @@
     /* The surface the editor sits on, so the pinned row covers what scrolls beneath it. */
     background: var(--_theme-editor-surface, var(--cinder-surface-raised));
   }
-  /* A field scrolled into view to be edited stops above the pinned row instead of under it. */
-  .color-editor :global(input) {
+  /* A control scrolled into view to be edited, or reached with Tab, stops above the pinned row
+     instead of under it: fields, selects and buttons alike. */
+  .color-editor :global(:is(a[href], button, input, select, textarea)) {
     scroll-margin-block-end: 4.5rem;
   }
 </style>

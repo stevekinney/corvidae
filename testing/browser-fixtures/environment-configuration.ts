@@ -71,43 +71,39 @@ function selectedEnvironment(): Record<string, string> {
   );
 }
 
-/**
- * The environment Chromium launches with: the inherited one, plus `FONTCONFIG_FILE` on Linux so
- * `system-ui` and `sans-serif` resolve to a face with a bold (COR-3172). macOS ignores fontconfig,
- * so it launches with the inherited environment untouched.
- */
-export function chromiumLaunchEnvironment(fontconfigFile: string): Record<string, string> {
-  const inherited = Object.fromEntries(
+const FONTCONFIG_FILE = resolve(import.meta.dirname, 'fontconfig', 'fonts.conf');
+
+function inheritedEnvironment(): Record<string, string> {
+  return Object.fromEntries(
     Object.entries(process.env).flatMap(([name, value]) =>
       value === undefined ? [] : [[name, value]],
     ),
   );
-  return process.platform === 'linux'
-    ? { ...inherited, FONTCONFIG_FILE: fontconfigFile }
-    : inherited;
 }
 
-const FONTCONFIG_FILE = resolve(import.meta.dirname, 'fontconfig', 'fonts.conf');
+/**
+ * The configured launch options, unchanged, plus `FONTCONFIG_FILE` on Linux so `system-ui` and
+ * `sans-serif` resolve to a face with a bold (COR-3172). macOS ignores fontconfig, so there the
+ * options come back as they were. A file-level `test.use({ launchOptions })` would replace the
+ * configured options, and with them the rasterizer argument the capture configuration injects
+ * (COR-3198), so a file that needs the font extends the configured value with this instead.
+ */
+export function withBoldCapableFont(launchOptions: LaunchOptions): LaunchOptions {
+  if (process.platform !== 'linux') return launchOptions;
+  return {
+    ...launchOptions,
+    env: { ...(launchOptions.env ?? inheritedEnvironment()), FONTCONFIG_FILE },
+  };
+}
 
 /**
- * The launch options that give a screenshot test the bold-capable font (COR-3172, COR-3198): the
- * configured ones, unchanged, plus `FONTCONFIG_FILE` in the environment. Only the visual renderer
- * (`CINDER_VISUAL_DIFF=capture`) asks for it. A file-level `test.use({ launchOptions })` would replace
- * the configured options, and with them the rasterizer argument the capture configuration injects,
- * so the screenshot specs extend the configured value instead (`tests/capture-font-test.ts`).
+ * The launch options for a screenshot test (COR-3172, COR-3198): the bold-capable font, but only in
+ * the visual renderer (`CINDER_VISUAL_DIFF=capture`), so the screenshot specs' local runs keep the
+ * stock font (`tests/capture-font-test.ts`).
  */
 export function withCaptureFont(launchOptions: LaunchOptions): LaunchOptions {
   if (environmentConfiguration().cinderVisualDiff !== 'capture') return launchOptions;
-  const configured = launchOptions.env;
-  return {
-    ...launchOptions,
-    env:
-      configured === undefined
-        ? chromiumLaunchEnvironment(FONTCONFIG_FILE)
-        : process.platform === 'linux'
-          ? { ...configured, FONTCONFIG_FILE }
-          : configured,
-  };
+  return withBoldCapableFont(launchOptions);
 }
 
 /** Resolve browser fixture process configuration at the point of use. */

@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2086",
+  "branch": "cor-2086",
+  "checkedAt": "df3f0155c9a893beed86bfc8abbb3b2840491bf2",
+  "briefVersion": "3570f19e2478",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Shell tests run over synthetic sources; guard scripts/shell-test-sources.test.ts; real-only cases moved to *.slow.test.ts files named in REAL_ASSET_TEST_FILES; duplicated real cases deleted"
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Not verified (off-host): test:browser and test:production not run locally; Playwright configs unchanged. Dry-run plan: gh workflow run main.yml --ref cor-2086 -f heavy_suites=true"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Not verified (off-host): coordinator takes before/after timings; shell selection is the six files in SHELL_TEST_FILES"
+    }
+  ]
+}

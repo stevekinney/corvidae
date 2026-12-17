@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { cinderThemeBase } from './theme-builder-base.ts';
 import { reportFindings } from './theme-check-engine.ts';
-import { createDraft } from './theme-draft.ts';
+import { applyEdit, createDraft } from './theme-draft.ts';
 import { createEnvelope } from './theme-envelope.ts';
 import { takeExportSnapshot } from './theme-export-snapshot.ts';
 import { fitPaletteToContrast, PaletteFitCancelled } from './theme-palette-contrast.ts';
@@ -35,10 +35,10 @@ function generated(seed: string): PaletteProposal {
   return result.proposal;
 }
 
-const fit = (proposal: PaletteProposal) =>
+const fitToContrast = (proposal: PaletteProposal, from = envelope) =>
   fitPaletteToContrast({
     proposal,
-    envelope,
+    envelope: from,
     includeOverrides: new Set(),
     locked: new Set(),
     evaluator,
@@ -61,13 +61,13 @@ describe('a fitted palette passes the contrast checks', () => {
       const proposal = generated(seed);
       const generatedErrors = await accessibilityErrors(proposal);
       expect(generatedErrors.length).toBeGreaterThan(0);
-      expect(await accessibilityErrors(await fit(proposal))).toEqual([]);
+      expect(await accessibilityErrors(await fitToContrast(proposal))).toEqual([]);
     });
   }
 
   test('the anchor keeps its hue and chroma, and says when its lightness moved', async () => {
     const proposal = generated('#1f9d55');
-    const fitted = await fit(proposal);
+    const fitted = await fitToContrast(proposal);
     const before = proposal.modes.light.find((role) => role.anchor)!;
     const after = fitted.modes.light.find((role) => role.anchor)!;
     const [beforeL, , beforeH] = before.proposed.components as number[];
@@ -79,10 +79,36 @@ describe('a fitted palette passes the contrast checks', () => {
 
   test('a seed that already passes keeps the generated anchor', async () => {
     const proposal = generated('oklch(0.52 0.24 272)');
-    const fitted = await fit(proposal);
+    const fitted = await fitToContrast(proposal);
     expect(fitted.modes.light.find((role) => role.anchor)?.proposedText).toBe(
       proposal.modes.light.find((role) => role.anchor)?.proposedText,
     );
+  });
+
+  test("the author's own anchor, kept over the palette, never moves", async () => {
+    // A mid-tone green no label reads on: unkept, the fit would nudge it.
+    const kept = applyEdit(createDraft(envelope), {
+      kind: 'set-override',
+      scope: 'light',
+      path: 'accent.solid.$root',
+      node: { $type: 'color', $value: { colorSpace: 'oklch', components: [0.62, 0.17, 150] } },
+    });
+    if (!kept.ok) throw new Error('the override was refused');
+    const from = kept.draft.envelope;
+    const result = buildPaletteProposal({
+      seed: '#1f9d55',
+      family: 'accent',
+      gamut: 'srgb',
+      envelope: from,
+      locked: new Set(),
+    });
+    if (!result.ok) throw new Error(result.message);
+    const before = result.proposal.modes.light.find((role) => role.anchor)!;
+    expect(before.override).not.toBeNull();
+    const fitted = await fitToContrast(result.proposal, from);
+    const after = fitted.modes.light.find((role) => role.anchor)!;
+    expect(after.proposedText).toBe(before.proposedText);
+    expect(after.contrastNote).toBeNull();
   });
 
   test('a superseded fit stops', async () => {

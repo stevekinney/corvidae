@@ -134,6 +134,10 @@
   --_cinder-painted-height-sm: 1.75rem;
   --_cinder-painted-height-md: 2rem;
   --_cinder-painted-height-lg: 2.5rem;
+  /* The smallest text a field you type or choose in may have. Nothing at a fine pointer; on a
+     touch screen 16px, below which iOS zooms the page when the field takes focus. Each field
+     reads it as `max(<floor>, <its own size>)`, so a larger field keeps its size. */
+  --_cinder-field-text-floor: 0px;
   --_cinder-focus-ring-shadow:
     0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
     0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width)) var(--cinder-ring-color);
@@ -234,6 +238,7 @@
     --cinder-control-height-md: var(--cinder-touch-target-min);
     --cinder-control-height-lg: var(--cinder-touch-target-min);
     --cinder-list-row-min-height: var(--cinder-touch-target-min);
+    --_cinder-field-text-floor: 1rem;
   }
 
   /* A comfortable page reads at 16px on a touch screen, and its controls keep the 44px touch

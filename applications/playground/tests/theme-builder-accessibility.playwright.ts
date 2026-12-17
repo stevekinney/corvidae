@@ -229,7 +229,9 @@ test.describe('axe on every builder surface and state', () => {
   test('proposals: a remediation fix', async ({ page }) => {
     await makeFailingDraft(page);
     await clean(page, 'checks panel with errors');
-    await page.getByRole('button', { name: /Go to the first accessibility errors/ }).click();
+    await page
+      .getByRole('button', { name: /Go to the first finding in Too faint to read/ })
+      .click();
     await page
       .locator('[data-testid="finding"][data-severity="accessibility-error"]:focus')
       .getByRole('button', { name: /Review a fix/ })

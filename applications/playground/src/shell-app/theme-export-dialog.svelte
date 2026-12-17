@@ -82,8 +82,6 @@
       Every file is made from the revision checked below. Editing the draft afterwards does not
       change it; reopen Export to check the new revision.
     </p>
-    <p class="export__status" role="status" data-testid="export-status">{status}</p>
-
     {#if checking || plan === null || snapshot === null}
       <p>Checking…</p>
     {:else}
@@ -144,9 +142,20 @@
               {/if}
             </h3>
             <p>{artifact.description}</p>
+            {#if artifact.kind === 'css' && artifact.blockedReason === null && artifact.files[0] !== undefined}
+              <!-- The order is the whole instruction, so show it: Cinder first, then the theme. -->
+              <pre class="export__usage" data-testid="export-css-usage"><code
+                  >import '@lostgradient/cinder';
+import './{artifact.files[0].filename}';</code
+                ></pre>
+            {/if}
             {#if artifact.blockedReason !== null}
+              <!-- The banner above already says why and leads to Checks; the card does not
+                   repeat it. -->
               <p class="export__blocked" data-testid={`export-${artifact.kind}-blocked`}>
-                Unavailable: {artifact.blockedReason}
+                {snapshot.readiness === 'blocked-accessibility-errors'
+                  ? 'Unavailable until the accessibility errors are fixed.'
+                  : `Unavailable: ${artifact.blockedReason}`}
               </p>
             {:else}
               {#if artifact.files.length > 1}
@@ -188,11 +197,18 @@
     {/if}
   </div>
   {#snippet footer()}
+    <!-- In the footer, a copy or download pressed far down the list is confirmed in view, and a
+         message of any length moves none of the formats. -->
+    <p class="export__status" role="status" data-testid="export-status">{status}</p>
     <Button label="Close" variant="secondary" onclick={onClose} />
   {/snippet}
 </Modal>
 
 <style>
+  /* The foundation's 0.9em would put file names between two steps of the type scale. */
+  code {
+    font-size: var(--cinder-text-code);
+  }
   .export {
     display: grid;
     gap: 12px;
@@ -208,12 +224,26 @@
   .export p.export__callout-text {
     margin-block-end: 8px;
   }
+  .export__usage {
+    margin: 0;
+    padding: var(--cinder-space-2) var(--cinder-space-3);
+    overflow-x: auto;
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface-inset);
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-sm);
+  }
   .export__intro,
   .export__base,
   .export__status {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     overflow-wrap: anywhere;
+  }
+  .export__status {
+    flex: 1 1 12rem;
+    margin: 0;
+    line-height: 1.5;
   }
   .export__list,
   .export__files {
