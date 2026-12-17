@@ -96,7 +96,7 @@ async function click(label: string): Promise<void> {
 }
 
 describe('the generic value editor', () => {
-  test('labels its field, and labels the Shipped and Draft values separately', async () => {
+  test('labels its field, and labels Cinder’s value and your value separately', async () => {
     await open('radius.medium');
     const input = field();
     const label = target.querySelector(`label[for="${input.id}"]`);
@@ -104,7 +104,7 @@ describe('the generic value editor', () => {
     expect(target.querySelector('[data-testid="shipped-value"]')?.textContent).toBe('0.5rem');
     expect(target.querySelector('[data-testid="draft-value"]')?.textContent).toBe('0.5rem');
     const labels = [...target.querySelectorAll('dt')].map((node) => node.textContent);
-    expect(labels).toEqual(['Shipped', 'Draft']);
+    expect(labels).toEqual(['Cinder’s value', 'Your value']);
   });
 
   test('seeds the field with the shipped DTCG literal', async () => {

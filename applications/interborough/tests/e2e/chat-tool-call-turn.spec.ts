@@ -752,6 +752,12 @@ test('sends a message to Codex while a command approval is waiting', async ({ pa
   await composer.press('Enter');
   const approval = page.getByRole('alert').filter({ hasText: 'Run rm -rf build?' });
   await expect(approval).toBeVisible();
+  const steers = async () => {
+    const response = await request.get(`${E2E_BARRIER_URL}/codex-chat/steers`);
+    expect(response.ok()).toBe(true);
+    return ((await response.json()) as { steers: number }).steers;
+  };
+  const steersBefore = await steers();
   await composer.fill('Check the project notes first.');
   await composer.press('Enter');
   const transcript = page.getByRole('log', { name: 'Messages' });
@@ -759,6 +765,9 @@ test('sends a message to Codex while a command approval is waiting', async ({ pa
     transcript.getByText('Check the project notes first.', { exact: true }),
   ).toBeVisible();
   await expect(approval).toBeVisible();
+  // The runner claims a message sent during a turn on its next poll and steers the turn with it.
+  // Denied before that, the turn ends first and the message starts a turn of its own instead.
+  await expect.poll(steers).toBeGreaterThan(steersBefore);
   await approval.getByRole('button', { name: 'Deny', exact: true }).click();
   await expect(transcript.getByText('steered:Check the project notes first.')).toBeVisible();
 });
