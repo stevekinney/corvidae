@@ -21,3 +21,12 @@ describe('ContextMenu basic example region', () => {
     expect(source).not.toContain('role="button"');
   });
 });
+
+describe('ContextMenu basic example affordance', () => {
+  // The plain `--cinder-border` is a pale grey on white, so the dashed edge that shows where to
+  // right-click all but vanished in light.
+  test('draws the dashed target edge in the strong border colour', async () => {
+    const source = await read('basic');
+    expect(source).toContain('dashed var(--cinder-border-strong)');
+  });
+});
