@@ -237,7 +237,9 @@ describe('KeyValueEditor', () => {
     expect(css).toContain(
       'grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) var(--cinder-control-height-md);',
     );
-    expect(css).toContain('@container cinder-key-value-editor (max-width: 20rem)');
+    // 24rem, not 20rem: side by side in a 23rem editor each box cut a masked token short (Loupe
+    // audit round four, 2026-12-17).
+    expect(css).toContain('@container cinder-key-value-editor (max-width: 24rem)');
     expect(css).toMatch(/__row > :nth-child\(3\) \{\s*grid-column: 2;\s*grid-row: 1;/);
     const source = readFileSync(new URL('./key-value-editor.svelte', import.meta.url), 'utf8');
     expect(source).not.toContain('narrowCollapseEnabled');
