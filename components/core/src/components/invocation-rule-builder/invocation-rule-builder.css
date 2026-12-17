@@ -202,6 +202,9 @@
     padding-inline: var(--cinder-space-2);
     border-radius: var(--cinder-control-radius);
     background: var(--cinder-surface-inset);
+    /* The same dashed edge every disabled field draws, so the one fixed operator reads as a
+       settled value and not as a stray label (it had no edge at all, and in dark none showed). */
+    border: var(--cinder-border-width) dashed var(--cinder-control-border-disabled);
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
   }
@@ -355,6 +358,9 @@
     color: var(--cinder-text-disabled);
     background: var(--cinder-control-background-disabled);
     border-color: var(--cinder-control-border-disabled);
+    /* The first move-up and last move-down fade as well as dim: in dark the disabled colours sit a
+       few steps from the live ones, and the buttons read the same as enabled. */
+    opacity: 0.5;
     cursor: not-allowed;
   }
 
