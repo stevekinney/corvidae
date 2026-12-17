@@ -35,6 +35,10 @@ describe('HoverCard round-two fixes', () => {
     expect(source).not.toContain('padding-block-start');
   });
 
+  test('the controlled example draws the arrow, so a card shifted off its trigger shows its owner', async () => {
+    expect(await read('controlled')).toContain('<HoverCard bind:open arrowVisible>');
+  });
+
   test('the card is as wide as its content up to the cap, so its text wraps at the card width', async () => {
     const css = await Bun.file(new URL('./hover-card.css', import.meta.url)).text();
     expect(css).toMatch(

@@ -5,20 +5,20 @@
 </script>
 
 <script lang="ts">
-  import { Button, Dropdown } from '@lostgradient/cinder';
+  import { Dropdown } from '@lostgradient/cinder';
 </script>
 
 <Dropdown id="dropdown-open-menu">
-  {#snippet trigger()}
-    <Button variant="secondary">File actions</Button>
-  {/snippet}
-  <Dropdown.Group ariaLabelledby="dropdown-open-menu-document">
-    <Dropdown.Label id="dropdown-open-menu-document">Document</Dropdown.Label>
-    <Dropdown.Item>Rename</Dropdown.Item>
-    <Dropdown.Item>Move</Dropdown.Item>
-  </Dropdown.Group>
-  <Dropdown.Separator />
-  <Dropdown.Item>Copy link</Dropdown.Item>
-  <Dropdown.Separator />
-  <Dropdown.Item variant="danger">Delete</Dropdown.Item>
+  <Dropdown.Trigger>File actions</Dropdown.Trigger>
+  <Dropdown.Menu>
+    <Dropdown.Group ariaLabelledby="dropdown-open-menu-document">
+      <Dropdown.Label id="dropdown-open-menu-document">Document</Dropdown.Label>
+      <Dropdown.Item>Rename</Dropdown.Item>
+      <Dropdown.Item>Move</Dropdown.Item>
+    </Dropdown.Group>
+    <Dropdown.Separator />
+    <Dropdown.Item>Copy link</Dropdown.Item>
+    <Dropdown.Separator />
+    <Dropdown.Item variant="danger">Delete</Dropdown.Item>
+  </Dropdown.Menu>
 </Dropdown>

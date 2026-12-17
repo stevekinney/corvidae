@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Open actions';
   export const description =
-    'The cluster already open, so every SpeedDial.Action is visible: a labelled action, one whose label sits at the start, one with its label hidden (still named for assistive technology) and a disabled one.';
+    'The cluster already open, so every SpeedDial.Action is visible. Every action keeps its label on the same side, so the circles line up in one column; a disabled action stays in the row, dimmed with its label.';
 </script>
 
 <script lang="ts">
@@ -22,7 +22,7 @@
       {#if open}<X size={24} aria-hidden="true" />{:else}<Plus size={24} aria-hidden="true" />{/if}
     {/snippet}
 
-    <SpeedDial.Action label="Create">
+    <SpeedDial.Action label="Create" labelPlacement="start">
       {#snippet icon()}<FilePlus size={16} aria-hidden="true" />{/snippet}
     </SpeedDial.Action>
 
@@ -30,11 +30,11 @@
       {#snippet icon()}<Share2 size={16} aria-hidden="true" />{/snippet}
     </SpeedDial.Action>
 
-    <SpeedDial.Action label="Print" labelPlacement="none">
+    <SpeedDial.Action label="Print" labelPlacement="start">
       {#snippet icon()}<Printer size={16} aria-hidden="true" />{/snippet}
     </SpeedDial.Action>
 
-    <SpeedDial.Action label="Archive" disabled>
+    <SpeedDial.Action label="Archive" labelPlacement="start" disabled>
       {#snippet icon()}<Archive size={16} aria-hidden="true" />{/snippet}
     </SpeedDial.Action>
   </SpeedDial>

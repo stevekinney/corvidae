@@ -269,6 +269,23 @@
     background: var(--cinder-border-faint);
   }
 
+  /* A group that directly follows another group is divided from it by default, so the second
+     group's label never reads as one more row of the first. A Dropdown.Separator between them is
+     the explicit form, and then the groups are not adjacent. Drawn in the added gap, as above. */
+  .cinder-dropdown-group + .cinder-dropdown-group {
+    position: relative;
+    margin-block-start: calc(var(--cinder-space-1) * 2 + var(--cinder-border-width));
+  }
+
+  .cinder-dropdown-group + .cinder-dropdown-group::before {
+    content: '';
+    position: absolute;
+    inset-block-start: calc((var(--cinder-space-1) + var(--cinder-border-width)) * -1);
+    inset-inline: 0;
+    block-size: var(--cinder-border-width);
+    background: var(--cinder-border-faint);
+  }
+
   /* Hover, keyboard focus and press are a neutral ink overlay (COR-2681), as a sidebar row's hover
      is: it shows on the raised menu in both themes, where `--cinder-surface-hover` (mixed from the
      page surface) all but vanished in dark. */

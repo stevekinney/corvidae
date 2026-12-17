@@ -1614,13 +1614,15 @@ describe('getFocusTargetBeforeSpeedDial', () => {
 describe('SpeedDial open example', () => {
   // SpeedDial.Action only renders inside an open cluster, so its page needs an example that
   // mounts the cluster open and shows the label placements and the disabled state.
-  test('an example mounts the cluster open with each label placement and a disabled action', async () => {
+  test('an example mounts the cluster open with every label on one side and a disabled action', async () => {
     const source = await Bun.file(
       new URL('./examples/open-actions.example.svelte', import.meta.url),
     ).text();
     expect(source).toContain('let open = $state(true)');
-    expect(source).toContain('labelPlacement="start"');
-    expect(source).toContain('labelPlacement="none"');
+    // Mixed placements zigzag the circles and leave an unlabelled icon beside labelled ones.
+    const placements = [...source.matchAll(/labelPlacement="(\w+)"/g)].map((match) => match[1]);
+    expect(placements).toHaveLength(4);
+    expect(new Set(placements)).toEqual(new Set(['start']));
     expect(source).toContain('disabled>');
   });
 
