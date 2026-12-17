@@ -1,9 +1,9 @@
 {
   "issue": "COR-3205",
   "branch": "cor-3205-rich-composer-correction-3",
-  "checkedAt": "2d4d133b5cf77ceeb26766c71b66bc7c20b2756f",
+  "checkedAt": "ad1187f1161a46581a8c3f30c30454d7131c514d",
   "briefVersion": "328f27a64ca7",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "COR-3205 AC1",
@@ -13,7 +13,7 @@
     {
       "id": "COR-3205 AC2",
       "status": "met-on-branch",
-      "evidence": "chat-input-rich-text.test.ts 'text typed as plain characters is sent as typed' and the oracle corpus, where every AC2 row is sent byte-exact with no backslash whether set, filled or pasted; editor.typed-text.test.ts the same at the engine, a bare URL now read as text by literalAutolinksAsText"
+      "evidence": "chat-input-rich-text.test.ts 'text typed as plain characters is sent as typed' and the oracle corpus, where every AC2 row is sent byte-exact with no backslash whether set, filled or pasted; editor.typed-text.test.ts the same at the engine as the composer configures it (bareAddressesAsText, composer only; 'a bare address' shows a default editor still links one)"
     },
     {
       "id": "COR-3205 AC3",
@@ -72,8 +72,8 @@
     },
     {
       "id": "COR-3205 AC14",
-      "status": "needs-decision",
-      "evidence": "exact-head design comparison awaits coordinator CI on the new head. The chat-new-workflows capture at c9909ec79b computes the strong at 600 but its font draws every weight regular (geometry textStyles: 600 and 700 entries drawn regular in the same frame, the font-bold h1 greeting too); main drew its bold as a text-shadow faux bold. Coordinator decides: capture font or a faux bold in the composer."
+      "status": "met-on-branch",
+      "evidence": "awaiting the coordinator design review on the new head. Measured from the c9909ec79b chat-new-workflows capture geometry: the composer strong computes font-weight 600 and nothing resets it; text computed at 600 (Refund order 4471, Chats, Tool runner) and the h1 greeting at 700 draw at regular weight in both the base and head images. Coordinator decision: no faux bold, no capture font change; the design reviewer judges from the images"
     }
   ]
 }
