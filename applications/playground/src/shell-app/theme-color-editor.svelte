@@ -8,7 +8,7 @@
    * converted or clamped by the picker: the picker previews it, and editing through the picker
    * is an explicit choice that writes OKLCH. An alias stays linked until the user detaches it.
    */
-  import { Button, Collapsible, ColorPicker, Input, Select } from '@lostgradient/cinder';
+  import { Button, ColorPicker, Input, Select } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
   import ThemeDetachControl from './theme-detach-control.svelte';
@@ -372,9 +372,75 @@
 </script>
 
 {#if mode === 'css-only' || shown === null}
-  <GenericTokenEditor {controller} {workbench} {row} />
+  <GenericTokenEditor {controller} {workbench} {row} {compact} />
 {:else}
   <div class="color-editor" data-testid="color-token-editor" onfocusin={revealFocused}>
+    {#snippet valuesList()}
+      <dl class="values">
+        <div>
+          <dt>Cinder’s value</dt>
+          <dd><code data-testid="shipped-value">{shippedCss}</code></dd>
+        </div>
+        <div>
+          <dt>Your value</dt>
+          <dd><code data-testid="draft-value">{draftCss}</code></dd>
+        </div>
+      </dl>
+    {/snippet}
+
+    {#snippet scopeSelect()}
+      <Select
+        id={`${idBase}-scope`}
+        label="Apply to"
+        {options}
+        value={scopeChoice}
+        onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
+      />
+    {/snippet}
+
+    {#if linked}
+      {@render scopeSelect()}
+      <p class="note" data-testid={mode === 'alias' ? 'alias-note' : 'recipe-note'}>
+        {#if mode === 'alias'}
+          This token is linked to {aliasOf.length > 0 ? aliasOf.join(', ') : 'another token'} and shows
+          its resolved color. It stays linked until you detach it; detaching shows every change first.
+        {:else}
+          A trusted CSS recipe derives this color{row.recipeInputs.length > 0
+            ? ` from ${row.recipeInputs.join(', ')}`
+            : ''}. It stays derived until you replace it with a literal color.
+        {/if}
+      </p>
+      <ThemeDetachControl
+        {controller}
+        {workbench}
+        {row}
+        {scope}
+        label={mode === 'alias' ? 'Detach alias' : 'Replace recipe with literal color'}
+      />
+    {:else}
+      <!-- The value leads, then where it applies, then the picker (UX audit B4): at 1280 by 800
+           and in the phone's half-height sheet the field is in view when the editor opens. The
+           color space and its channels are in Advanced (B5): the picker is not an OKLCH control,
+           so the two never sat together as one. -->
+      <div class="editing" onkeydown={keydown} role="presentation">
+        <Input
+          id={`${idBase}-text`}
+          label="Color value"
+          data-editor-field
+          description="Any CSS color, for example #3366ff or oklch(0.5 0.22 270)."
+          value={text}
+          {...error === undefined ? {} : { error }}
+          onValueChange={editText}
+        />
+      </div>
+      {@render scopeSelect()}
+      {#if !compact}
+        <div class="editing" onkeydown={keydown} role="presentation">
+          {@render picker()}
+        </div>
+      {/if}
+    {/if}
+
     <!-- Setting a family's main color for one color mode left dark mode on the shipped blue
          and the colors drawn from it behind (UX audit A5), so its Apply sets the whole family in
          both modes. The palette panel stays one step away for adjusting each role. -->
@@ -395,78 +461,6 @@
           size="sm"
           onclick={buildPalette}
         />
-      </div>
-    {/if}
-
-    {#snippet valuesList()}
-      <dl class="values">
-        <div>
-          <dt>Cinder’s value</dt>
-          <dd><code data-testid="shipped-value">{shippedCss}</code></dd>
-        </div>
-        <div>
-          <dt>Your value</dt>
-          <dd><code data-testid="draft-value">{draftCss}</code></dd>
-        </div>
-      </dl>
-    {/snippet}
-
-    <Select
-      id={`${idBase}-scope`}
-      label="Apply to"
-      {options}
-      value={scopeChoice}
-      onchange={(event) => (scopeChoice = event.currentTarget.value as EditScope)}
-    />
-
-    {#if linked}
-      <p class="note" data-testid={mode === 'alias' ? 'alias-note' : 'recipe-note'}>
-        {#if mode === 'alias'}
-          This token is linked to {aliasOf.length > 0 ? aliasOf.join(', ') : 'another token'} and shows
-          its resolved color. It stays linked until you detach it; detaching shows every change first.
-        {:else}
-          A trusted CSS recipe derives this color{row.recipeInputs.length > 0
-            ? ` from ${row.recipeInputs.join(', ')}`
-            : ''}. It stays derived until you replace it with a literal color.
-        {/if}
-      </p>
-      <ThemeDetachControl
-        {controller}
-        {workbench}
-        {row}
-        {scope}
-        label={mode === 'alias' ? 'Detach alias' : 'Replace recipe with literal color'}
-      />
-    {:else}
-      <!-- The picker and the value lead; the color space and its channels are in Advanced
-           (UX audit B4, B5): the picker is not an OKLCH control, so the two never sat together
-           as one. -->
-      <div class="editing" onkeydown={keydown} role="presentation">
-        {#if !compact}
-          {@render picker()}
-        {/if}
-        <Input
-          id={`${idBase}-text`}
-          label="Color value"
-          data-editor-field
-          description="Any CSS color, for example #3366ff or oklch(0.5 0.22 270)."
-          value={text}
-          {...error === undefined ? {} : { error }}
-          onValueChange={editText}
-        />
-
-        {#if compact}
-          <!-- The phone's sheet sits under the preview strip at half height (owner decision,
-               2026-12-15): the value field and Apply fit, and the picker folds away. -->
-          <Collapsible variant="flat" trigger="More ways to set the color">
-            {#snippet children()}
-              <div class="editing">
-                {@render valuesList()}
-                {@render picker()}
-              </div>
-            {/snippet}
-          </Collapsible>
-        {/if}
       </div>
     {/if}
 
@@ -518,6 +512,46 @@
       </p>
     {/if}
 
+    {#if !compact}
+      {@render valuesList()}
+    {/if}
+
+    <!-- Everything else about the color is one step away, after the controls that change it
+         (UX audit B4): its color space and channels, and what it is and reaches. -->
+    <ThemeEditorAdvanced {workbench} {row} {compact}>
+      {#snippet extra()}
+        <div class="editing" data-testid="color-advanced">
+          <!-- The phone's sheet is half height (owner decision, 2026-12-15): the value field and
+               Apply fit, and the comparison and the picker wait here with the rest. -->
+          {#if compact}
+            {@render valuesList()}
+          {/if}
+          {#if compact && !linked}
+            <div class="editing" onkeydown={keydown} role="presentation">
+              {@render picker()}
+            </div>
+          {/if}
+          {#if !linked}
+            <!-- Enter applies and Escape discards from a channel field as from the value. -->
+            <div class="editing" onkeydown={keydown} role="presentation">
+              {@render channels()}
+            </div>
+          {/if}
+          {#if envelope !== null}
+            <ThemeColorSummary
+              {row}
+              {envelope}
+              {context}
+              color={shown}
+              onFollow={(path) => workbench.followToken(path, row.path)}
+            />
+          {/if}
+        </div>
+      {/snippet}
+    </ThemeEditorAdvanced>
+
+    <!-- Apply comes last, after Advanced, so it stays pinned while the picker or a channel in
+         Advanced is in view: placed before it, the row scrolled away from a phone's picker. -->
     <!-- Discarding what was typed and going back to Cinder's value were one "Reset field"
          (UX audit A3): each is now its own action, and the reset names its reach. -->
     <div class="actions">
@@ -543,34 +577,6 @@
         />
       {/if}
     </div>
-
-    {#if !compact}
-      {@render valuesList()}
-    {/if}
-
-    <!-- Everything else about the color is one step away, after the controls that change it
-         (UX audit B4): its color space and channels, and what it is and reaches. -->
-    <ThemeEditorAdvanced {workbench} {row}>
-      {#snippet extra()}
-        <div class="editing" data-testid="color-advanced">
-          {#if !linked}
-            <!-- Enter applies and Escape discards from a channel field as from the value. -->
-            <div class="editing" onkeydown={keydown} role="presentation">
-              {@render channels()}
-            </div>
-          {/if}
-          {#if envelope !== null}
-            <ThemeColorSummary
-              {row}
-              {envelope}
-              {context}
-              color={shown}
-              onFollow={(path) => workbench.followToken(path, row.path)}
-            />
-          {/if}
-        </div>
-      {/snippet}
-    </ThemeEditorAdvanced>
   </div>
 {/if}
 
@@ -638,7 +644,9 @@
      phone's editor sheet: one row of two buttons, so it never takes much of a short sheet. */
   .actions {
     position: sticky;
-    inset-block-end: 0;
+    /* The phone's sheet pads its end, and a row pinned at 0 stopped above that padding with
+       text showing beneath it: the sheet pins the row to its edge (--_theme-editor-end-inset). */
+    inset-block-end: calc(-1 * var(--_theme-editor-end-inset, 0px));
     z-index: 1;
     padding-block: 8px;
     border-block-start: 1px solid var(--cinder-border-muted);

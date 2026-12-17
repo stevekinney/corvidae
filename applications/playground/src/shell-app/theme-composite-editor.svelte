@@ -54,7 +54,7 @@
   import type { TokenEditorProps } from './theme-token-editors.ts';
   import ThemeEditorAdvanced from './theme-editor-advanced.svelte';
 
-  let { controller, workbench, row }: TokenEditorProps = $props();
+  let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
 
   const type = $derived(row.type as CompositeType);
 
@@ -363,7 +363,7 @@
       />
     {/if}
   </div>
-  <ThemeEditorAdvanced {workbench} {row} />
+  <ThemeEditorAdvanced {workbench} {row} {compact} />
 </div>
 
 <style>

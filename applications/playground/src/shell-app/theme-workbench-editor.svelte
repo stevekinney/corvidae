@@ -139,7 +139,9 @@
       {#if row.description !== ''}
         <p class="muted">{row.description}</p>
       {/if}
-      <dl class="editor__facts">{@render pathFact()}</dl>
+      <!-- The phone's half-height sheet has room for the value only without the path, which its
+           Advanced section shows instead; the list row and the sheet's title name the token. -->
+      <dl class="editor__facts" class:sr-only={inSheet}>{@render pathFact()}</dl>
       {#if family?.scale !== undefined && controller !== undefined && editor === undefined}
         <!-- The presets that change the whole scale sit below this token's own editor, where a
              person looking to make every corner rounder did not find them. -->
@@ -220,7 +222,12 @@
     --_theme-editor-surface: var(--cinder-surface-raised);
   }
   .editor--sheet {
+    /* The drawer body already insets its content to the title's edge; the editor's own padding
+       doubled it to 36px a side, which wrapped Apply and Reset onto two rows at 320px. */
+    padding: 0;
     --_theme-editor-surface: var(--cinder-surface-inset);
+    /* The drawer body's end padding, which a pinned row covers to sit on the sheet's edge. */
+    --_theme-editor-end-inset: var(--cinder-space-4);
   }
   .editor__header {
     display: grid;

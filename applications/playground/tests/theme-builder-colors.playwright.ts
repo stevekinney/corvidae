@@ -194,7 +194,7 @@ test.describe('on a phone', () => {
       .toBe(true);
     // The half-height sheet folds the picker away, which once pushed Apply out of view.
     await expect(page.getByTestId('color-picker-region')).toHaveCount(0);
-    await page.getByRole('button', { name: 'More ways to set the color' }).click();
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(page.getByTestId('color-picker-region')).toBeVisible();
   });
 
@@ -204,7 +204,9 @@ test.describe('on a phone', () => {
     await page.goto('/theme-builder?filter=color');
     await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
     await page.locator(`[data-token-path="accent.solid"]`).click();
-    const more = page.getByRole('button', { name: 'More ways to set the color' });
+    // The sheet's one disclosure: Enter toggles it and never applies the color.
+    const more = page.getByRole('button', { name: 'Advanced', exact: true });
+    await expect(more).toBeVisible();
     await more.focus();
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Enter');

@@ -30,7 +30,7 @@
   import type { TokenEditorProps } from './theme-token-editors.ts';
   import ThemeEditorAdvanced from './theme-editor-advanced.svelte';
 
-  let { controller, workbench, row }: TokenEditorProps = $props();
+  let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
 
   let scopeChoice = $state<EditScope>(untrack(() => defaultScope(row)));
   let cssProposal = $state.raw<Proposal | null>(null);
@@ -231,7 +231,7 @@
       />
     {/if}
   </div>
-  <ThemeEditorAdvanced {workbench} {row} />
+  <ThemeEditorAdvanced {workbench} {row} {compact} />
 </div>
 
 <style>

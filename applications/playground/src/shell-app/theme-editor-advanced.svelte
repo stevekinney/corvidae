@@ -13,10 +13,13 @@
   let {
     workbench,
     row,
+    compact = false,
     extra,
   }: {
     workbench: ThemeWorkbenchState;
     row: CatalogueRow;
+    /** In the phone's sheet, whose header leaves out the path to give the value room. */
+    compact?: boolean | undefined;
     /** The editor's own controls that belong here, before the facts. */
     extra?: Snippet;
   } = $props();
@@ -32,6 +35,12 @@
     <div class="advanced">
       {@render extra?.()}
       <dl class="facts">
+        {#if compact}
+          <div>
+            <dt>Path</dt>
+            <dd><code>{row.path}</code></dd>
+          </div>
+        {/if}
         {#if row.cssProperty !== ''}
           <div>
             <dt>CSS property</dt>
@@ -75,5 +84,9 @@
   dd {
     margin: 0;
     min-width: 0;
+  }
+  code {
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-code);
   }
 </style>

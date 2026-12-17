@@ -282,16 +282,16 @@ describe('the color editor', () => {
     expect(button('Discard draft')).toBeUndefined();
   });
 
-  // UX audit B4, B5: the picker and the value lead; the color space, its channels and what
+  // UX audit B4, B5: the value and the picker lead; the color space, its channels and what
   // the color reaches wait under Advanced, closed until asked for.
-  test('the picker and the value lead, and Advanced holds the color space and channels', async () => {
+  test('the value and the picker lead, and Advanced holds the color space and channels', async () => {
     await open('accent.solid');
     const order = [
       ...target.querySelectorAll(
         '[data-testid="color-picker-region"], input[id$="-text"], [data-testid="draft-value"]',
       ),
     ].map((element) => element.getAttribute('data-testid') ?? 'value field');
-    expect(order).toEqual(['color-picker-region', 'value field', 'draft-value']);
+    expect(order).toEqual(['value field', 'color-picker-region', 'draft-value']);
     expect(target.querySelector('select[id$="-space"]')).toBeNull();
     expect(target.querySelector('[data-testid="color-advanced"]')).toBeNull();
     await press('Advanced');

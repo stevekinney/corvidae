@@ -44,7 +44,7 @@
   import type { TokenEditorProps } from './theme-token-editors.ts';
   import ThemeEditorAdvanced from './theme-editor-advanced.svelte';
 
-  let { controller, workbench, row }: TokenEditorProps = $props();
+  let { controller, workbench, row, compact = false }: TokenEditorProps = $props();
 
   const kind = $derived(foundationKindOf(row.type) as FoundationKind);
 
@@ -210,7 +210,7 @@
 </script>
 
 {#if mode === 'css-only'}
-  <GenericTokenEditor {controller} {workbench} {row} />
+  <GenericTokenEditor {controller} {workbench} {row} {compact} />
 {:else}
   <div
     class="foundation"
@@ -323,7 +323,7 @@
         />
       {/if}
     </div>
-    <ThemeEditorAdvanced {workbench} {row} />
+    <ThemeEditorAdvanced {workbench} {row} {compact} />
   </div>
 {/if}
 

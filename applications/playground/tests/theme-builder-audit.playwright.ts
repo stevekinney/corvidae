@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -199,27 +200,71 @@ test('C3: the token list names what a value reads by its path, never by a CSS na
   }
 });
 
-test('B4: a color opens on its picker and value; its space and channels wait under Advanced', async ({
-  page,
-}) => {
-  await openBuilder(page, DESKTOP);
-  await selectToken(page, 'Colors', 'accent.solid');
-  const editor = page.getByTestId('color-token-editor');
-  const picker = editor.getByTestId('color-picker-region');
+/** Whether the color value field is whole on screen and clear of the editor's pinned Apply row. */
+async function valueFieldClear(page: Page): Promise<boolean> {
   const value = page.locator('[id="theme-builder-color-accent-solid-text"]');
-  await expect(picker).toBeVisible();
-  const pickerTop = (await picker.boundingBox())!.y;
-  expect(pickerTop).toBeLessThan((await value.boundingBox())!.y);
-  await expect(page.getByLabel('Color space')).toHaveCount(0);
-  await expect(editor.getByTestId('color-authored-text')).toHaveCount(0);
-  const advanced = page.getByRole('button', { name: 'Advanced', exact: true });
-  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
-  await advanced.click();
-  await expect(page.getByLabel('Color space')).toBeVisible();
-  // Opened once, it stays open for the next color, so a reader of channels is not asked again.
-  await selectToken(page, 'Colors', 'accent.text');
-  await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
-});
+  const field = (await value.boundingBox())!;
+  const actions = (await page
+    .locator('[data-testid="color-token-editor"] .actions')
+    .boundingBox())!;
+  const height = page.viewportSize()!.height;
+  return field.y >= 0 && field.y + field.height <= Math.min(actions.y, height);
+}
+
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 1512, height: 806 },
+]) {
+  test(`B4: at ${size.width} by ${size.height} a color opens on its value and picker; space and channels wait under Advanced`, async ({
+    page,
+  }) => {
+    await openBuilder(page, size);
+    await selectToken(page, 'Colors', 'accent.solid');
+    const editor = page.getByTestId('color-token-editor');
+    const picker = editor.getByTestId('color-picker-region');
+    const value = page.locator('[id="theme-builder-color-accent-solid-text"]');
+    await expect(picker).toBeVisible();
+    // The value leads and is in view, uncovered by the pinned Apply row; the picker follows.
+    expect(await valueFieldClear(page)).toBe(true);
+    expect((await value.boundingBox())!.y).toBeLessThan((await picker.boundingBox())!.y);
+    await expect(page.getByLabel('Color space')).toHaveCount(0);
+    await expect(editor.getByTestId('color-authored-text')).toHaveCount(0);
+    // One disclosure for the rest, not a header "Details" as well.
+    await expect(page.getByRole('button', { name: 'Details', exact: true })).toHaveCount(0);
+    const advanced = page.getByRole('button', { name: 'Advanced', exact: true });
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+    await advanced.click();
+    await expect(page.getByLabel('Color space')).toBeVisible();
+    // Opened once, it stays open for the next color, so a reader of channels is not asked again.
+    await selectToken(page, 'Colors', 'accent.text');
+    await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+}
+
+for (const size of [
+  { width: 375, height: 740 },
+  { width: 320, height: 640 },
+]) {
+  test(`B4: at ${size.width} by ${size.height} the phone sheet opens with the value field in view and the picker in Advanced`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, size);
+    await page.goto('/theme-builder?filter=color');
+    await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });
+    await waitForPreviewApplied(page);
+    await page.locator('[data-token-path="accent.solid"]').click();
+    await expect(page.getByTestId('color-token-editor')).toBeVisible();
+    await expect.poll(() => valueFieldClear(page)).toBe(true);
+    // One disclosure in the sheet: the picker is with the rest in Advanced.
+    await expect(page.getByRole('button', { name: 'More ways to set the color' })).toHaveCount(0);
+    await expect(page.getByTestId('color-picker-region')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await expect(page.getByTestId('color-picker-region')).toBeVisible();
+    // Apply stays pinned in view while the picker is, so a picked color can be applied.
+    await page.getByTestId('color-picker-region').scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeInViewport();
+  });
+}
