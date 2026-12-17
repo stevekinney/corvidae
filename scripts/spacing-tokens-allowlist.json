@@ -94,7 +94,7 @@
   "components/core/src/components/select/select.css": 1,
   "components/core/src/components/side-navigation-item/side-navigation-item.css": 3,
   "components/core/src/components/skeleton/skeleton.css": 4,
-  "components/core/src/components/sparkbar/sparkbar.css": 4,
+  "components/core/src/components/sparkbar/sparkbar.css": 2,
   "components/core/src/components/statistic-group/statistic-group.css": 4,
   "components/core/src/components/statistic/statistic.css": 4,
   "components/core/src/components/table-of-contents/table-of-contents.css": 1,
