@@ -1,49 +1,49 @@
 {
   "issue": "COR-3200_COR-3201",
-  "branch": "cor-3200-3201-round3",
-  "checkedAt": "3fd8c3eece43c535b1ad3f1716a0facf7601a400",
+  "branch": "cor-3200-3201-round4",
+  "checkedAt": "005b898739",
   "briefVersion": "94a7b6095ae8",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-3200-AC1",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts: lists exactly the six read-only tools, each with an output schema (both lanes, workerd)"
+      "evidence": "mcp-endpoint.integration.test.ts: lists exactly the six read-only tools, each with an output schema (workerd); passes at round 4 in focused-checks isolated lane and playground test:slow"
     },
     {
       "id": "COR-3200-AC2",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts: get_guidance with no topic lists the topics with a summary (workerd)"
+      "evidence": "mcp-endpoint.integration.test.ts: get_guidance with no topic lists the topics with a summary (workerd), passes at round 4"
     },
     {
       "id": "COR-3200-AC3",
       "status": "met-on-branch",
-      "evidence": "guidance-projection.test.ts \"every topic projects\" (eleven archetypes, Form/Map/Record present, no focal element invented) and \"an archetype page the brand book has no bullet for\"; mcp-endpoint.integration.test.ts get_guidance for page-archetypes lists eleven (workerd)"
+      "evidence": "guidance-projection.test.ts every topic projects (archetypes now read from the ./guidance export, eleven pages); mcp-endpoint.integration.test.ts get_guidance for page-archetypes lists eleven (workerd), pass at round 4"
     },
     {
       "id": "COR-3200-AC4",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts: a changed sentence in a copy of a source document changes the served text; guidance-projection.test.ts"
+      "evidence": "Both hops tested: generate-guidance.test.ts 'changes at exactly the sentence a document changes' (authored doc to .metadata/guidance.json) and mcp-endpoint.integration.test.ts 'a changed sentence in a copy of a source document changes the served text' (guidance to served text); no guidance text in the server source"
     },
     {
       "id": "COR-3200-AC5",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts: find_tokens match with name, light, dark, description; no match is an empty success"
+      "evidence": "mcp-endpoint.integration.test.ts: find_tokens match with name, light, dark, description; no match is an empty success; passes at round 4"
     },
     {
       "id": "COR-3200-AC6",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts: namespace filter and unknown namespace tool error naming valid ones"
+      "evidence": "mcp-endpoint.integration.test.ts: namespace filter and unknown namespace tool error naming valid ones; passes at round 4"
     },
     {
       "id": "COR-3200-AC7",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts: it.each matrix of missing argument, wrong type, limit over maximum"
+      "evidence": "mcp-endpoint.integration.test.ts: it.each matrix of missing argument, wrong type, limit over maximum; passes at round 4"
     },
     {
       "id": "COR-3200-AC8",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts: package and publishedVersion asserted on get_guidance and find_tokens results"
+      "evidence": "mcp-endpoint.integration.test.ts asserts the @lostgradient/cinder version on get_guidance and find_tokens; guidance ships inside the package: a real pack-cinder-release.ts --package cinder run at round 4 produced a tarball whose package.json exports ./guidance -> ./.metadata/guidance.json and which carries .metadata/guidance.json with the four documents and eleven archetype pages"
     },
     {
       "id": "COR-3200-AC9",
@@ -53,52 +53,52 @@
     {
       "id": "COR-3201-AC1",
       "status": "met-on-branch",
-      "evidence": "rule-claims.test.ts: one test per rejection, schema (Ajv) and reader"
+      "evidence": "rule-claims.test.ts: one test per rejection, schema (Ajv) and reader; unchanged in round 4, passes in focused checks"
     },
     {
       "id": "COR-3201-AC2",
       "status": "met-on-branch",
-      "evidence": "rule-claims.test.ts package schema tests; generate-manifest.test.ts: core manifest lists vendored claims apart from components"
+      "evidence": "rule-claims.test.ts package schema tests; generate-manifest.test.ts core manifest lists vendored claims apart from components; pass at round 4"
     },
     {
       "id": "COR-3201-AC3",
       "status": "met-on-branch",
-      "evidence": "rule-claims.test.ts: a rule ID the index lacks fails the check naming file and ID (component and package claims)"
+      "evidence": "rule-claims.test.ts: a rule ID the index lacks fails the check naming file and ID; passes at round 4"
     },
     {
       "id": "COR-3201-AC4",
       "status": "met-on-branch",
-      "evidence": "build-loupe-rules-index.integration.test.ts runs the documented command on a fixture index; README documents it; index records loupeVersion 0.11.0"
+      "evidence": "build-loupe-rules-index.integration.test.ts runs the documented command on a fixture index (focused-checks isolated lane exit 0 at round 4); index records loupeVersion 0.11.0"
     },
     {
       "id": "COR-3201-AC5",
       "status": "met-on-branch",
-      "evidence": "generate-manifest.test.ts: carries a component's rules on its entry"
+      "evidence": "generate-manifest.test.ts: carries a component's rules on its entry; passes at round 4"
     },
     {
       "id": "COR-3201-AC6",
       "status": "met-on-branch",
-      "evidence": "rule-claims.test.ts seed rows; filter-bar UI-002 default cites filter-bar.test.ts \"the folded select keeps its value\" (bar picks its own layout); side-navigation-item-styles.test.ts \"sets no fixed height on the row or the text in it\""
+      "evidence": "rule-claims.test.ts seed rows for all five rule IDs and the missing-cited-test planted defect; side-navigation-item-styles.test.ts; pass at round 4"
     },
     {
       "id": "COR-3201-AC7",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts tool list includes get_rule_guidance, read-only with output schema (workerd, both lanes)"
+      "evidence": "mcp-endpoint.integration.test.ts tool list includes get_rule_guidance, read-only with output schema (workerd); passes at round 4"
     },
     {
       "id": "COR-3201-AC8",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts: every claim with owner, handling, option, note; subject for package claims (workerd)"
+      "evidence": "mcp-endpoint.integration.test.ts: every claim with owner, handling, option, note; subject for package claims (workerd); passes at round 4"
     },
     {
       "id": "COR-3201-AC9",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts: unclaimed valid ID is a success saying Cinder makes no claim; ID absent from the index is a NotFound tool error (workerd)"
+      "evidence": "mcp-endpoint.integration.test.ts: unclaimed valid ID is a success saying Cinder makes no claim; absent ID is a tool error (workerd); passes at round 4"
     },
     {
       "id": "COR-3201-AC10",
       "status": "met-on-branch",
-      "evidence": "mcp-endpoint.integration.test.ts: get_component lists rules; search and compare leak neither claims nor tests (workerd)"
+      "evidence": "mcp-endpoint.integration.test.ts: get_component lists rules (workerd); passes at round 4"
     },
     {
       "id": "COR-3201-AC11",
