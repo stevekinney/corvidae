@@ -1,7 +1,7 @@
 {
   "issue": "COR-3310_COR-3311_COR-3312_COR-3313",
   "branch": "cor-3310-3313",
-  "checkedAt": "9b18c5840eae6da8b4c69957323ff0832bc69d11",
+  "checkedAt": "4671d1283240141675fe22b866685e732fe6c689",
   "briefVersion": "c4f213f68125",
   "status": "READY",
   "criteria": [
@@ -73,7 +73,7 @@
     {
       "id": "COR-3313-AC1",
       "status": "met-on-branch",
-      "evidence": "token-readers.ts builds .metadata/token-readers.json (exported as ./token-readers) following @import and the cinder-_name foundation partials; token-readers.test.ts and component-knowledge.test.ts show find_tokens --cinder-control-background-disabled lists input, textarea, select, multi-select, combobox, tag-input, pin-input, date-range-field, markdown-field, checkbox and radio-group, markdown-field only through the _input-frame partial."
+      "evidence": "Correction round 2: a shared class is now mapped to what defines it by parsing the selectors of every foundation stylesheet (not by turning cinder-_name into _name.css, which skipped _label-value.css for CapabilityGate); a class in a partial under styles/components brings the whole partial, a class elsewhere (utilities.css cinder-_truncate) only the rules naming it, and a cinder-_* class that resolves to nothing fails the build naming the class and component. token-readers.test.ts: 5 new tests red against the old source and green now, including CapabilityGate reading --cinder-font-semibold and --cinder-text-muted and being in readBy for each. Twenty core components gained readers (access-gate, autocomplete, capability-gate, checkbox-group, code-block, collapsible, combobox, data-table, description-list, footer, label, multi-select, phone-input, pin-input, radio-group, rating, select, tab-list, table, transfer-list); chat, editor and terminal unchanged. token-readers.ts builds .metadata/token-readers.json (exported as ./token-readers) following @import and the cinder-_name foundation partials; token-readers.test.ts and component-knowledge.test.ts show find_tokens --cinder-control-background-disabled lists input, textarea, select, multi-select, combobox, tag-input, pin-input, date-range-field, markdown-field, checkbox and radio-group, markdown-field only through the _input-frame partial."
     },
     {
       "id": "COR-3313-AC2",
