@@ -149,15 +149,6 @@ type HoldMeta = { hold?: { id: string; position: number }; release?: string; toE
 const heldPositionsKey = new PluginKey<HeldPositions>('chat-composer-held-positions');
 
 /**
- * The schema's mark for each format that, with no selection, applies to what is typed next. Code
- * is not one: its mark does not extend to the next character typed, so it formats a selection.
- */
-const STORED_MARK_NAMES: Partial<Record<'bold' | 'italic' | 'code' | 'list', string>> = {
-  bold: 'strong',
-  italic: 'emphasis',
-};
-
-/**
  * Tells the composer about every change of the document as it happens (Milkdown's own listener
  * waits for typing to pause), hands it each paste first, and maps the held places of promoted
  * pastes through every edit.
@@ -335,9 +326,11 @@ export async function createRichComposer(
     },
     toggle(format) {
       // With no selection, bold or italic applies to what is typed next until pressed again. The
-      // editor's own bold would take the word at the caret, so a second press unbolded it.
-      const markName = STORED_MARK_NAMES[format];
-      const mark = markName === undefined ? undefined : view.state.schema.marks[markName];
+      // editor's own bold would take the word at the caret, so a second press unbolded it. Code
+      // is left to the editor: its mark does not extend to the next character typed.
+      const { marks } = view.state.schema;
+      const mark =
+        format === 'bold' ? marks['strong'] : format === 'italic' ? marks['emphasis'] : undefined;
       if (view.state.selection.empty && mark !== undefined) {
         toggleMark(mark)(view.state, view.dispatch);
       } else if (format === 'bold') toggleBold(ctx);
