@@ -166,14 +166,19 @@ describe.each([
           // The guidance's other sources (the brand book, the recipe and the page archetypes) sit
           // under `scripts`. It also reads `rules.meta.json` at the root of core and of each
           // workspace core vendors (`ruleClaimRoots(cinder, true)`: foundation and tokens),
-          // because the manifest takes its package-level rule claims from them.
-          fingerprint: '0c3ec7614f8228e15e7ecac18abb09d41f59b9bb65ada1a53a69469b8b81e0d3',
+          // because the manifest takes its package-level rule claims from them. It also counts
+          // `.metadata/token-readers.json` among Cinder's outputs and reads foundation's
+          // `src/styles`, because the tokens a component reads include those of the shared partials
+          // its markup names. `.metadata/decisions.json` is written from the settled-decisions
+          // ledger beside the workspaces, so the helper counts that file's modification time too.
+          fingerprint: 'e0488d797f4c166431f8655583a2ea1ecbc6986def33623752861a76cdd7d8a0',
           inputs: [
             '$TURBO_ROOT$/components/*/src/**',
             '$TURBO_ROOT$/components/*/package.json',
             '$TURBO_ROOT$/components/{core,tokens}/scripts/**',
             '$TURBO_ROOT$/components/core/documentation/**',
             '$TURBO_ROOT$/components/core/README.md',
+            '$TURBO_ROOT$/components/ui.decisions.json',
             ...CINDER_RULE_FILES,
             '$TURBO_ROOT$/package.json',
             '$TURBO_ROOT$/bun.lock',

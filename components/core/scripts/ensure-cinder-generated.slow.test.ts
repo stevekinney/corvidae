@@ -77,6 +77,27 @@ test('a changed README or interface guide invalidates the guidance Cinder genera
   }
 });
 
+test('a changed foundation partial invalidates the token readers Cinder generates from it', () => {
+  const { cinder } = fixture();
+  const partial = join(cinder, '..', 'foundation/src/styles/components/_input-frame.css');
+  mkdirSync(dirname(partial), { recursive: true });
+  writeFileSync(partial, '');
+  utimesSync(partial, 1_000, 1_000);
+  expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
+  utimesSync(partial, 3_000, 3_000);
+  expect(cinderGeneratedStaleness(cinder)).toBe('an input is newer than the oldest output');
+});
+
+test('a changed settled-decisions ledger invalidates the decisions Cinder generates from it', () => {
+  const { cinder } = fixture();
+  const ledger = join(cinder, '..', 'ui.decisions.json');
+  writeFileSync(ledger, '');
+  utimesSync(ledger, 1_000, 1_000);
+  expect(cinderGeneratedStaleness(cinder)).toBeUndefined();
+  utimesSync(ledger, 3_000, 3_000);
+  expect(cinderGeneratedStaleness(cinder)).toBe('an input is newer than the oldest output');
+});
+
 test('reports a missing output and leaves fresh output current', () => {
   const { cinder, tokens } = fixture();
   expect(cinderGeneratedStaleness(cinder)).toBeUndefined();

@@ -467,10 +467,14 @@ const entries =
       : editorEntries(publishedSurfaces.packages['@lostgradient/editor'].exports);
 entries.set('./package.json', './package.json');
 entries.set('./manifest', './.metadata/components.json');
+// The tokens each component's stylesheets read, which the Cinder MCP inverts into `readBy`.
+entries.set('./token-readers', './.metadata/token-readers.json');
 if (isCinder) {
   entries.set('./markup-reference', './markup-reference.md');
   // The authored guidance the Cinder MCP serves, which the `metadata` task writes with the manifest.
   entries.set('./guidance', './.metadata/guidance.json');
+  // The settled decisions the Cinder MCP serves beside a component's and a rule's claims.
+  entries.set('./decisions', './.metadata/decisions.json');
 }
 if (name !== 'chat') await addComponentEntries(entries, workspaceRoot, metadata, isCinder);
 const testOnly =

@@ -136,6 +136,121 @@ describe('the package rules schema', () => {
   });
 });
 
+describe('a claim states when it holds (conditions)', () => {
+  const validate = new Ajv({ allErrors: true, strict: true }).compile(buildComponentMetaSchema());
+  const valid = (conditions: unknown) => ({
+    ...component,
+    rules: [{ ...defaultClaim, conditions }],
+  });
+
+  test.each([
+    ['pointer: coarse'],
+    ['pointer: fine'],
+    ['hover: none'],
+    ['theme: dark'],
+    ['width: container under 32rem'],
+    ['sheet: docked'],
+    ['pointer: coarse', 'theme: light'],
+  ])('accepts %s, and reads it back unchanged', (...conditions: unknown[]) => {
+    expect(validate(valid(conditions))).toBe(true);
+    const parsed = parseRuleClaims(valid(conditions).rules, 'rules');
+    expect(parsed as unknown).toEqual([{ ...defaultClaim, conditions }]);
+  });
+
+  test.each([
+    { row: 'an unknown key', conditions: ['viewport: 375'] },
+    { row: 'a key with no value', conditions: ['pointer'] },
+    { row: 'a free-text key with an empty value', conditions: ['sheet: '] },
+    { row: 'a string with no key prefix', conditions: ['docked'] },
+    { row: 'a key the ledger spells with a capital', conditions: ['Sheet: docked'] },
+    { row: 'a value the key does not take', conditions: ['pointer: loud'] },
+    { row: 'prose the ledger would accept', conditions: ['the toggle spans the viewer'] },
+    { row: 'an empty list', conditions: [] },
+    { row: 'a repeated condition', conditions: ['theme: dark', 'theme: dark'] },
+    { row: 'a string instead of a list', conditions: 'pointer: coarse' },
+  ])('rejects $row in the schema and in the reader', ({ conditions }) => {
+    expect(validate(valid(conditions))).toBe(false);
+    expect(typeof parseRuleClaims(valid(conditions).rules, 'rules')).toBe('string');
+  });
+
+  test('the reader names an unknown key', () => {
+    expect(parseRuleClaims(valid(['viewport: 375']).rules, 'rules')).toContain('unknown key');
+  });
+
+  test('a package claim takes conditions too', () => {
+    const packageValidate = new Ajv({ allErrors: true, strict: true }).compile(
+      buildRulesMetaSchema(),
+    );
+    const claim = { subject: 'floor', ...defaultClaim, conditions: ['pointer: coarse'] };
+    expect(packageValidate({ $schema: 'x', rules: [claim] })).toBe(true);
+    expect(
+      packageValidate({ $schema: 'x', rules: [{ ...claim, conditions: ['zoom: 200'] }] }),
+    ).toBe(false);
+  });
+});
+
+describe('a claim may depart from a rule on purpose (departs)', () => {
+  const validate = new Ajv({ allErrors: true, strict: true }).compile(buildComponentMetaSchema());
+  const departure = { id: 'UI-264', handling: 'departs', note: 'A quiet edge.', decision: 'x-1' };
+
+  test('accepts a departure naming a settled decision or a COR issue', () => {
+    for (const decision of ['dark-control-edges-3to1-structural-quiet', 'COR-2440']) {
+      const rules = [{ ...departure, decision }];
+      expect(validate({ ...component, rules })).toBe(true);
+      expect(parseRuleClaims(rules, 'rules') as unknown).toEqual(rules);
+    }
+  });
+
+  test.each([
+    { row: 'no decision', claim: { id: 'UI-264', handling: 'departs', note: 'x' } },
+    { row: 'a test', claim: { ...departure, test: 'fixture.test.ts' } },
+    {
+      row: 'a decision that is not an id or a COR issue',
+      claim: { ...departure, decision: 'A b' },
+    },
+    { row: 'a decision on a default claim', claim: { ...defaultClaim, decision: 'x-1' } },
+    {
+      row: 'a decision on a caller claim',
+      claim: { id: 'UI-264', handling: 'caller', note: 'x', decision: 'x-1' },
+    },
+  ])('rejects a departure or claim with $row', ({ claim }) => {
+    expect(validate({ ...component, rules: [claim] })).toBe(false);
+    expect(typeof parseRuleClaims([claim], 'rules')).toBe('string');
+  });
+
+  test('a decision the ledger does not hold fails the check, naming it', () => {
+    const root = fixtureDirectory();
+    const directory = join(root, 'fixture');
+    mkdirSync(directory, { recursive: true });
+    mkdirSync(join(root, 'components'));
+    const entry = {
+      id: 'a-settled-decision',
+      decision: 'Settled.',
+      kind: 'owner',
+      source: 'COR-1',
+      decidedAt: '2026-12-17',
+      subject: 'Button',
+    };
+    writeFileSync(
+      join(root, 'components/ui.decisions.json'),
+      JSON.stringify({ version: 1, decisions: [entry] }),
+    );
+    const write = (decision: string) =>
+      writeFileSync(
+        join(directory, 'fixture.meta.json'),
+        JSON.stringify({ ...component, rules: [{ ...departure, decision }] }),
+      );
+    write('not-in-the-ledger');
+    const missing = readComponentMeta(directory, 'fixture', root);
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.error.reason).toContain('not-in-the-ledger');
+    write('a-settled-decision');
+    expect(readComponentMeta(directory, 'fixture', root).ok).toBe(true);
+    write('COR-2440');
+    expect(readComponentMeta(directory, 'fixture', root).ok).toBe(true);
+  });
+});
+
 describe('the pinned Loupe index', () => {
   test('records the Loupe version it came from and a rule list with unique, ordered IDs', () => {
     expect(LOUPE_RULES_VERSION).toMatch(/^\d+\.\d+\.\d+$/u);
@@ -255,7 +370,7 @@ describe('the seed claims', () => {
     }
   });
 
-  test.each(['UI-279', 'UI-206', 'UI-002', 'UI-061', 'UI-223'])(
+  test.each(['UI-279', 'UI-206', 'UI-002', 'UI-061', 'UI-223', 'UI-125', 'UI-052'])(
     '%s has at least one claim',
     (id) => {
       expect([...componentClaims, ...packageClaims].some(({ claim }) => claim.id === id)).toBe(

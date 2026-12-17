@@ -296,6 +296,22 @@ describe('manifest schema', () => {
     expect(validateManifest(manifest)).toBe(false);
   });
 
+  it('accepts a conditional claim and a departure, and rejects an unknown condition key or a departure with a test', () => {
+    const manifest = buildSyntheticManifest();
+    const claim = { id: 'UI-125', handling: 'default', note: 'x', test: 'a.test.ts' } as const;
+    manifest.components[0]!.rules = [
+      { ...claim, conditions: ['pointer: coarse'] },
+      { id: 'UI-264', handling: 'departs', note: 'x', decision: 'COR-2440' },
+    ];
+    expect(validateManifest(manifest)).toBe(true);
+    manifest.components[0]!.rules = [{ ...claim, conditions: ['viewport: 375'] }];
+    expect(validateManifest(manifest)).toBe(false);
+    manifest.components[0]!.rules = [
+      { id: 'UI-264', handling: 'departs', note: 'x', decision: 'COR-2440', test: 'a.test.ts' },
+    ];
+    expect(validateManifest(manifest)).toBe(false);
+  });
+
   it('rejects unexpected top-level properties (additionalProperties: false)', () => {
     const manifest = buildSyntheticManifest();
     (manifest as Record<string, unknown>)['unexpectedField'] = 'not allowed';

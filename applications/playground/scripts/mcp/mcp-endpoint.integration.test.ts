@@ -195,7 +195,7 @@ function structured(result: Awaited<ReturnType<Client['callTool']>>): any {
 }
 
 describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
-  test('negotiates the lane and lists exactly the six read-only tools, each with an output schema', async () => {
+  test('negotiates the lane and lists exactly the seven read-only tools, each with an output schema', async () => {
     const client = await connect(mode);
     expect(client.getNegotiatedProtocolVersion()).toBe(version);
     const { tools } = await client.listTools();
@@ -205,6 +205,7 @@ describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
       'get_component',
       'get_guidance',
       'get_rule_guidance',
+      'list_decisions',
       'search_components',
     ]);
     for (const tool of tools) {
@@ -264,6 +265,7 @@ describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
       get_guidance: { topic: 'composition' },
       find_tokens: { query: 'accent text' },
       get_rule_guidance: { id: 'UI-279' },
+      list_decisions: {},
     };
     for (const tool of tools) {
       // `callTool` throws when the structured content does not match the output schema.
@@ -278,8 +280,9 @@ describe.each(lanes)('on the $version lane', ({ version, mode, discovery }) => {
         '"hasConstraints"',
         '"featured"',
         '"guidance"',
-        // The test a claim cites is the repository's own evidence.
-        '.test.ts',
+        // The test a claim cites is the repository's own evidence. A decision's `source` names the
+        // tests that pin it, as the ledger writes it, so the decisions list serves those.
+        ...(tool.name === 'list_decisions' ? [] : ['.test.ts']),
       ]) {
         expect(wire).not.toContain(internal);
       }

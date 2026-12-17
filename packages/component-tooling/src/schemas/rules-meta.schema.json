@@ -28,8 +28,8 @@
             "description": "A Loupe rule, such as UI-279."
           },
           "handling": {
-            "enum": ["default", "option", "caller"],
-            "description": "default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must."
+            "enum": ["default", "option", "caller", "departs"],
+            "description": "default: Cinder satisfies the rule with no input. option: a named prop or part does. caller: the page must. departs: Cinder departs from the rule on purpose, by a settled decision."
           },
           "option": {
             "type": "string",
@@ -40,7 +40,22 @@
           "test": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_@.+/-]+$",
-            "description": "The repository path of a test that shows the claim, in any workspace. Required for default and option."
+            "description": "The repository path of a test that shows the claim, in any workspace. Required for default and option, and forbidden for departs."
+          },
+          "conditions": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(pointer: (coarse|fine)|hover: (hover|none)|theme: (light|dark)|width: \\S.*|sheet: \\S.*)$"
+            },
+            "description": "When the claim holds, as key: value strings in the vocabulary of ui.decisions.json: pointer (coarse, fine), hover (hover, none), theme (light, dark), and width and sheet (free text). Each is a string with a key and no prose. Absent: the claim holds always."
+          },
+          "decision": {
+            "type": "string",
+            "pattern": "^(COR-[0-9]+|[a-z0-9]+(-[a-z0-9]+)*)$",
+            "description": "For departs: the id of the ui.decisions.json entry, or the COR issue, that settled the departure. Required for departs, and only then."
           }
         },
         "allOf": [
@@ -55,6 +70,18 @@
               "required": ["handling"]
             },
             "then": { "properties": { "test": {} }, "required": ["test"] }
+          },
+          {
+            "if": {
+              "properties": { "handling": { "const": "departs" } },
+              "required": ["handling"]
+            },
+            "then": {
+              "properties": { "decision": {} },
+              "required": ["decision"],
+              "not": { "properties": { "test": {} }, "required": ["test"] }
+            },
+            "else": { "not": { "properties": { "decision": {} }, "required": ["decision"] } }
           }
         ]
       }

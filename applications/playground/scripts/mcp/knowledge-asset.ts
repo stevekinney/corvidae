@@ -127,6 +127,8 @@ export const constraintsSchema = z.looseObject({
 export const knowledgeAssetSchema = z.object({
   props: z.record(z.string(), z.unknown()),
   variables: z.array(z.string()),
+  /** The design tokens the component's stylesheets read with `var()`, sorted. */
+  tokensRead: z.array(z.string()),
   examples: z.array(exampleSchema).optional(),
   constraints: constraintsSchema.optional(),
 });

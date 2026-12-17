@@ -10,7 +10,8 @@
  *
  * The default mode is each package's `metadata` Turborepo task. It writes only the ignored
  * `.metadata/` directory (see `lib/metadata-files.ts`): each component's schema and variables, a
- * copy of its authored examples and constraints, the package's `components.json`, and Cinder's A2UI catalog and guidance, as
+ * copy of its authored examples and constraints, the package's `components.json` and
+ * `token-readers.json`, and Cinder's A2UI catalog and guidance, as
  * plain JSON with no Prettier pass. It never writes a committed file, so its outputs cannot
  * invalidate its own cache.
  *
@@ -123,11 +124,20 @@ async function writePackageMetadata(
   if (pkg.isCinder) await copyFamilyMetadata(pkg.root);
   const { writeManifest } = await import('./generate-manifest.ts');
   await writeManifest(pkg.root);
+  const { buildCinderTokenReaders, buildTokenReaders } = await import('./lib/token-readers.ts');
+  const { tokenReadersMetadataPath } = await import('./lib/metadata-files.ts');
+  // Cinder answers for every component, wherever it lives.
+  writeJson(
+    tokenReadersMetadataPath(pkg.root),
+    pkg.isCinder ? await buildCinderTokenReaders(pkg.root) : await buildTokenReaders(pkg.root),
+  );
   if (pkg.isCinder) {
     const { writeA2uiCatalogMetadata } = await import('./generate-a2ui-catalog.ts');
     await writeA2uiCatalogMetadata();
     const { writeGuidanceMetadata } = await import('./generate-guidance.ts');
     await writeGuidanceMetadata(pkg.root);
+    const { writeDecisionsMetadata } = await import('./generate-decisions.ts');
+    await writeDecisionsMetadata(pkg.root);
   }
   process.stdout.write(`metadata — ${pkg.name}: ${components.length} component(s)\n`);
 }

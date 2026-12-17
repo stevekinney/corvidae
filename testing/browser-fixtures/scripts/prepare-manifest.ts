@@ -49,6 +49,7 @@ export const manifestCodeInputs: string[] = [
   'components/core/package.json',
   'packages/component-tooling/scripts/lib/component-families.ts',
   'packages/component-tooling/scripts/lib/component-meta.ts',
+  'packages/component-tooling/scripts/lib/decisions-ledger.ts',
   'packages/component-tooling/scripts/lib/rule-claims.ts',
   'packages/component-tooling/scripts/lib/settable-variables.ts',
   'packages/component-tooling/src/loupe-rules.index.json',
