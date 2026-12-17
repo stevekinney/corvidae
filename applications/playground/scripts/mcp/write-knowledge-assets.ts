@@ -96,12 +96,14 @@ async function readGuidanceSources(): Promise<z.infer<typeof guidanceSourcesSche
 
 /** The authored guidance documents, by name. */
 export async function readGuidanceDocuments(): Promise<GuidanceDocuments> {
-  return (await readGuidanceSources()).documents;
+  const { documents } = await readGuidanceSources();
+  return documents;
 }
 
 /** The page archetype pages, by file name, so a page Cinder adds is read with no list here. */
 export async function readArchetypeSources(): Promise<ArchetypeSources> {
-  return (await readGuidanceSources()).archetypes;
+  const { archetypes } = await readGuidanceSources();
+  return archetypes;
 }
 
 /** The light and dark theme's resolved custom properties, from the evaluated shipped corpus. */

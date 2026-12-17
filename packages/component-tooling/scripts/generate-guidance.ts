@@ -28,7 +28,7 @@ export const GUIDANCE_DOCUMENT_PATHS = {
 /** The directory of the page archetypes, one `.html` page each. */
 export const ARCHETYPES_DIRECTORY = 'scripts/design-system/assets/archetypes';
 
-export type GuidanceDocumentName = keyof typeof GUIDANCE_DOCUMENT_PATHS;
+type GuidanceDocumentName = keyof typeof GUIDANCE_DOCUMENT_PATHS;
 
 export type GuidanceMetadata = {
   /** The text of each guidance document, by name. */
