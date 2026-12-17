@@ -2715,7 +2715,10 @@
     margin-block-start: var(--cinder-space-2);
   }
 
-  .chat-input-editor :global(.ProseMirror :is(p, pre, blockquote, ul, ol, h1, h2, h3, h4, h5, h6)) {
+  /* A list item sits a line from the next, as a paragraph does: none of the foundation's running
+   * text margin under each item. */
+  .chat-input-editor
+    :global(.ProseMirror :is(p, pre, blockquote, ul, ol, li, h1, h2, h3, h4, h5, h6)) {
     margin-block: 0;
     font-size: inherit;
   }
