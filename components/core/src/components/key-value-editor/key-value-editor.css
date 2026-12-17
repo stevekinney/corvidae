@@ -66,9 +66,11 @@
     }
   }
 
-  /* A very narrow container stacks the key over the value; Remove stays at the inline end of the
-     key box, never against a heading, and the column headings give way to the boxes' own order. */
-  @container cinder-key-value-editor (max-width: 20rem) {
+  /* A narrow container stacks the key over the value; Remove stays at the inline end of the
+     key box, never against a heading, and the column headings give way to the boxes' own order.
+     24rem, not 20rem: side by side in a 23rem editor each box is about 9rem, which cuts a masked
+     token short. */
+  @container cinder-key-value-editor (max-width: 24rem) {
     .cinder-key-value-editor__headings {
       display: none;
     }
