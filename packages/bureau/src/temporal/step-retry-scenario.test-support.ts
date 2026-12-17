@@ -22,8 +22,12 @@ import {
   readEffects,
   retryActivities,
   retryDefinition,
+  retryMemory,
   savedResultStore,
+  seedFlaggedRecall,
   STORELESS_CRASH_AGENT,
+  TAINT_CHARGE,
+  TAINT_CRASH_AGENT,
 } from './step-retry-fixtures.test-support';
 import { CRASH_WORKER_KILLED, CRASH_WORKER_REQUEST } from './step-retry-protocol.test-support';
 
@@ -49,6 +53,8 @@ const scope = 'corvidae-retry';
 const crashQueue = 'corvidae-bureau-step-crash';
 const localQueue = 'corvidae-bureau-step-retry';
 const connection = environment.nativeConnection;
+/** Closes each governed memory the scenario opened over the shared files. */
+const memoryClosers: (() => void)[] = [];
 
 function execution(taskQueue: string) {
   return createTemporalBureauExecution({
@@ -112,6 +118,10 @@ try {
       taskQueue: crashQueue,
       workflowsPath,
     });
+    // The record the recall-taint agent's first step recalls, and the detector flags.
+    const seeding = retryMemory(directory);
+    memoryClosers.push(seeding.close);
+    await seedFlaggedRecall(seeding.memory, scope, 'operator');
     // The test starts that Worker with these arguments and reports once it died by SIGKILL.
     const crashWorkerArguments = [
       environment.address,
@@ -119,6 +129,7 @@ try {
       crashQueue,
       journalPath,
       storePath,
+      directory,
     ];
     process.stdout.write(`${CRASH_WORKER_REQUEST}${JSON.stringify(crashWorkerArguments)}\n`);
     const crashed = await crashWorkflows.runUntil(async () => {
@@ -127,6 +138,7 @@ try {
         unsafe: await start(crashBureau, 'unsafe-crash'),
         midTool: await start(crashBureau, 'mid-tool-crash'),
         storeless: await start(crashBureau, STORELESS_CRASH_AGENT),
+        taint: await start(crashBureau, TAINT_CRASH_AGENT),
       };
       const report = await parentLines.next();
       assert.equal(report.value, CRASH_WORKER_KILLED);
@@ -137,6 +149,7 @@ try {
     assert.equal(effectsOf('crash-after-notify').length, 1);
     assert.equal(effectsOf('crash-mid-tool').length, 1);
     assert.equal(effectsOf('crash-storeless').length, 1);
+    assert.equal(effectsOf(TAINT_CHARGE).length, 1);
 
     // A Worker given no saved-result store runs no later attempt of a step, and calls no model.
     let storelessGenerations = 0;
@@ -176,7 +189,7 @@ try {
       journalPath,
       store,
       // Refuses the owner's call list, after its attempt record was written.
-      refuseCallList: (key) =>
+      refuseClaim: (key) =>
         key.includes('unrecordable-owner') && key.includes('bureau-temporal/step-calls'),
       resolveValidator: () => {
         validatorCalls += 1;
@@ -200,10 +213,17 @@ try {
       bureauAgentStep: step,
       bureauRetryingAgentStep: step,
     };
+    // The replacement's memory reads the same files after the crashed Worker's recall quarantined
+    // the flagged record, and counts each record its detector flags.
+    let replacementFlags = 0;
+    const replacementMemory = retryMemory(directory, () => {
+      replacementFlags += 1;
+    });
+    memoryClosers.push(replacementMemory.close);
     const replacement = await Worker.create({
       connection,
       taskQueue: crashQueue,
-      activities: retryActivities({ journalPath, store }),
+      activities: retryActivities({ journalPath, store, memory: replacementMemory.memory }),
     });
     const recoveredWorkflows = await Worker.create({
       connection,
@@ -255,6 +275,28 @@ try {
           // later attempt on a Worker with one runs nothing.
           await failsWith(crashed.storeless, STEP_FAILURES.notRepeatable);
           assert.equal(effectsOf('crash-storeless').length, 1);
+          // COR-3181: the first attempt's recall was flagged, which tainted the session and
+          // quarantined the record, and its Worker died after the step's charge was saved. The
+          // second attempt's recall no longer sees the record, yet the step keeps the taint the
+          // first recorded, so the next step's call, which that taint's validator refuses, never
+          // runs. The step that recalled keeps the guardrails it started with: its charge returns
+          // the first attempt's saved result.
+          await handle(crashed.taint).result();
+          const tainted = await crashBureau.execution.result(crashed.taint, 'operator');
+          assert.equal(tainted.status, 'completed');
+          assert.deepEqual(
+            tainted.result.steps.map((settled) =>
+              settled.results.map(({ outcome, error, idempotency }) => [
+                outcome,
+                error?.code,
+                idempotency?.outcome,
+              ]),
+            ),
+            [[['success', undefined, 'deduped']], [['error', 'GUARDRAIL_BLOCKED', undefined]]],
+          );
+          assert.equal(replacementFlags, 0);
+          assert.equal(effectsOf(TAINT_CHARGE).length, 1);
+          assert.equal(effectsOf('taint-later').length, 0);
           // Each crashed step reached its second attempt on the replacement Worker.
           for (const run of Object.values(crashed)) {
             const attempts = await stepAttempts(run);
@@ -322,6 +364,36 @@ try {
       ),
     );
 
+    // COR-3181: a step whose flagged recall's taint cannot be recorded fails without another
+    // attempt, and runs no tool.
+    await seedFlaggedRecall(replacementMemory.memory, scope, 'unrecorded-taint-owner');
+    const unrecordedTaint = retryActivities({
+      journalPath,
+      store,
+      memory: replacementMemory.memory,
+      refuseClaim: (key) => key.includes('bureau-temporal/step-taint'),
+    });
+    await assert.rejects(
+      new MockActivityEnvironment().run(unrecordedTaint.bureauRetryingAgentStep, {
+        scope,
+        principal: 'unrecorded-taint-owner',
+        agentName: TAINT_CRASH_AGENT,
+        revision: retryDefinition.revision,
+        executionId: 'bureau-unrecorded-taint@00000000-0000-4000-8000-000000000000',
+        step: 1,
+        seed: `Run ${TAINT_CRASH_AGENT}.`,
+        pending: [],
+      }),
+      (error: unknown) => {
+        assert(error instanceof ApplicationFailure);
+        assert.equal(error.type, STEP_FAILURES.taintUnrecorded);
+        assert.equal(error.nonRetryable, true);
+        return true;
+      },
+    );
+    assert.equal(replacementFlags, 1);
+    assert.equal(effectsOf(TAINT_CHARGE).length, 1);
+
     // AC7: replaying the recovered Run offline repeats no effect.
     const effects = readEffects(journalPath);
     await Worker.runReplayHistory(
@@ -335,6 +407,7 @@ try {
   }
   process.stdout.write('Bureau Temporal step retries verified.\n');
 } finally {
+  for (const close of memoryClosers) close();
   await rm(directory, { recursive: true, force: true });
   await environment.teardown();
 }

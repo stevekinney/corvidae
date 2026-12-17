@@ -42,6 +42,7 @@ import {
   admitStepAttempt,
   callListKey,
   createCallListGuard,
+  createStepTaintRecord,
   savedResultTenant,
   STEP_FAILURES,
   type CallListGuard,
@@ -124,8 +125,9 @@ function stepRequestContext(request: StepRequest): ToolRequestContext {
  * one-step run, so each hook reads the session's step: recall runs on the session's first step,
  * the answer of a step with no tool calls is remembered, and the write's dedupe key is the Run and
  * the session step, so a repeated step writes once and a later step is never taken for it. A
- * recall a detector flags at or above the threshold taints the session through `taint`, and every
- * recall guardrail is told whether the session is tainted now (COR-2107, COR-2197).
+ * recall a detector flags at or above the threshold taints the session through `taint`, which
+ * `record` stores before the recall hook returns, and every recall guardrail is told whether the
+ * session is tainted now (COR-2107, COR-2197).
  */
 function memoryHooks(
   memory: GovernedMemory,
@@ -135,6 +137,7 @@ function memoryHooks(
     readonly tracker: SessionTaintTracker;
     readonly threshold: number;
     readonly sessionTainted: () => boolean;
+    readonly record: () => Promise<void>;
   },
 ): HookRegistry<OperativeHookMap> {
   const authority = createRunMemoryAuthority(
@@ -145,12 +148,12 @@ function memoryHooks(
   // The driver names a session by its Workflow ID, the part of the Run's execution ID before `@`.
   const sessionId = request.executionId.slice(0, request.executionId.lastIndexOf('@'));
   const target = { collection: request.agentName, sessionId };
-  const { tracker, threshold, sessionTainted } = taint;
+  const { tracker, threshold, sessionTainted, record } = taint;
   const recall = createMemoryRecallHook(
     memory,
     authority,
     target,
-    (detection, step) => {
+    async (detection, step) => {
       if (detection.confidence < threshold) return;
       tracker.taint({
         reason: `Recalled memory flagged by ${detection.detector} (${detection.category})`,
@@ -160,7 +163,10 @@ function memoryHooks(
         step,
         provenance: 'recalled-memory',
       });
-      return tracker.settled();
+      await tracker.settled();
+      // The recall quarantined the flagged record, so a later attempt of this step cannot raise the
+      // taint again: it is stored before the hook returns, as Weft stores it (COR-2105).
+      await record();
     },
     sessionTainted,
   );
@@ -376,33 +382,63 @@ export function createTemporalSessionActivities({
       }
       assertStepGuardrails(definition, guardrails);
       const { guard, options } = await stepAttempt(request, definition, savedResults);
-      if (memory !== undefined) await initializeMemory(memory);
       // The session's taint starts each step's tracker, and a taint this step raises is carried
-      // to the next by the Workflow, as Weft carries it in session metadata.
-      let raised: PersistedSessionTaint | undefined;
+      // to the next by the Workflow, as Weft carries it in session metadata. With a saved-result
+      // store, a taint a flagged recall raised in an earlier attempt of this step holds for this
+      // one too; without one, a step makes one attempt and the taint lives in this closure alone.
+      const taintRecord =
+        savedResults === undefined
+          ? undefined
+          : createStepTaintRecord({
+              store: savedResults,
+              tenant: savedResultTenant(request.scope, request.principal),
+              executionId: request.executionId,
+              step: request.step,
+            });
+      const recorded = await taintRecord?.read();
+      let raised: PersistedSessionTaint | undefined = recorded;
       const raise = (event: SessionTaintedEvent) => {
         raised ??= persistedSessionTaintOf(event, Date.now(), request.executionId);
       };
+      let taintFailure: ApplicationFailure | undefined;
+      let taintStored = recorded !== undefined;
+      const recordTaint = async () => {
+        if (taintRecord === undefined || raised === undefined || taintStored) return;
+        taintStored = true;
+        try {
+          raised = await taintRecord.write(raised);
+        } catch (error) {
+          taintFailure =
+            error instanceof ApplicationFailure
+              ? error
+              : ApplicationFailure.nonRetryable(errorMessage(error), STEP_FAILURES.taintUnrecorded);
+        }
+      };
+      if (memory !== undefined) await initializeMemory(memory);
+      const sessionTaint = request.taint ?? recorded;
       const hooks =
         memory === undefined
           ? undefined
           : memoryHooks(memory, request, memoryAuthority, {
               tracker: createSessionTaintTracker({
-                ...(request.taint === undefined ? {} : { initial: request.taint }),
+                ...(sessionTaint === undefined ? {} : { initial: sessionTaint }),
                 onTainted: raise,
                 runId: request.executionId,
               }),
               threshold: recallTaintThreshold(definition, guardrails),
-              // Tainted from an earlier step, or by any check of this one.
+              // Tainted from an earlier step or attempt, or by any check of this one.
               sessionTainted: () => request.taint !== undefined || raised !== undefined,
+              record: recordTaint,
             });
       const { generate } = definition;
       const agent = createAgent({
         ...definition,
         ...options,
         ...(hooks === undefined ? {} : { hooks }),
-        // The calls a generation asks for pass the guard before any of them runs.
+        // The calls a generation asks for pass the guard before any of them runs, and a step whose
+        // taint could not be recorded generates nothing.
         generate: async (context) => {
+          if (taintFailure !== undefined) throw taintFailure;
           if (guard?.failure !== undefined) throw guard.failure;
           const response = await generate({ ...context, step: request.step - 1 });
           await guard?.admit(response.toolCalls ?? []);
@@ -424,6 +460,7 @@ export function createTemporalSessionActivities({
         })
         .result();
       signal.throwIfAborted();
+      if (taintFailure !== undefined) throw taintFailure;
       if (guard?.failure !== undefined) throw guard.failure;
       if (guard !== undefined && unknownOutcome(result)) {
         throw ApplicationFailure.nonRetryable(

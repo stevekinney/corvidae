@@ -7,7 +7,8 @@
  * arguments, and each of them must reach a repeat-safe tool, whose saved result then answers it
  * instead of a second effect. Before that, each attempt records itself, and a later attempt runs
  * only when every earlier one did, so an attempt on a Worker that guarded nothing is never followed
- * by one that runs a tool.
+ * by one that runs a tool. A session taint a flagged memory recall raises in an attempt is recorded
+ * too (COR-3181), since the recall quarantined the record and a later attempt cannot see it again.
  *
  * The keys and encodings below are persisted in a host's store, so they are versioned and change
  * only with a new version.
@@ -16,6 +17,11 @@
  */
 
 import { sha256HexSync } from '@lostgradient/cryptography';
+import {
+  readSessionTaint,
+  SESSION_TAINT_METADATA_KEY,
+  type PersistedSessionTaint,
+} from '@lostgradient/operative';
 import { ApplicationFailure } from '@temporalio/client';
 import type { AnyToolbox, ToolResultCache } from 'armorer';
 
@@ -28,6 +34,9 @@ const CALL_LIST_RECORD_NAME = 'bureau-temporal/step-calls';
 /** The name an attempt record carries where a saved result carries its tool's. */
 const ATTEMPT_RECORD_NAME = 'bureau-temporal/step-attempt';
 
+/** The name a step's taint record carries where a saved result carries its tool's. */
+const TAINT_RECORD_NAME = 'bureau-temporal/step-taint';
+
 /** The failure names a step that cannot run again fails with; none is retried. */
 export const STEP_FAILURES = {
   /** A later attempt of a step whose earlier attempt may have run a tool that is not repeat-safe. */
@@ -38,6 +47,8 @@ export const STEP_FAILURES = {
   outcomeUnknown: 'BUREAU_STEP_TOOL_OUTCOME_UNKNOWN',
   /** The step's call list could not be recorded before its first tool effect. */
   callsUnrecorded: 'BUREAU_STEP_CALLS_UNRECORDED',
+  /** The session taint a flagged recall raised could not be recorded, or read back. */
+  taintUnrecorded: 'BUREAU_STEP_TAINT_UNRECORDED',
 } as const;
 
 /**
@@ -61,6 +72,96 @@ function attemptRecordKey(
   attempt: number,
 ): string {
   return canonicalJson([ATTEMPT_RECORD_NAME, 1, tenant, executionId, step, attempt]);
+}
+
+/** Where a step records the session taint an attempt raised: one record per Run and step. */
+function taintRecordKey(tenant: string, executionId: string, step: number): string {
+  return canonicalJson([TAINT_RECORD_NAME, 1, tenant, executionId, step]);
+}
+
+/** What {@link createStepTaintRecord} reads. */
+export interface StepTaintRecordOptions {
+  readonly store: ToolResultCache;
+  readonly tenant: string;
+  readonly executionId: string;
+  readonly step: number;
+  readonly now?: () => number;
+}
+
+/** The durable record of the session taint one step raised. */
+export interface StepTaintRecord {
+  /** The taint an earlier attempt of the step recorded, if any. */
+  read(): Promise<PersistedSessionTaint | undefined>;
+  /**
+   * Records `taint` unless an earlier attempt recorded one, and returns the taint that holds: the
+   * first one recorded, as the first taint a session stores holds on Weft.
+   */
+  write(taint: PersistedSessionTaint): Promise<PersistedSessionTaint>;
+}
+
+/**
+ * The taint record of one step. It is a started entry claimed by compare-and-set, so the first
+ * attempt's taint is never replaced, and it carries the taint as canonical JSON in `inputDigest`,
+ * the free field every store keeps on a started entry. A record that cannot be written, read or
+ * decoded fails the step: guardrails decide what an agent may do, so a step never runs on a taint it
+ * cannot know.
+ */
+export function createStepTaintRecord({
+  store,
+  tenant,
+  executionId,
+  step,
+  now = Date.now,
+}: StepTaintRecordOptions): StepTaintRecord {
+  const key = taintRecordKey(tenant, executionId, step);
+  const unrecorded = (message: string) =>
+    ApplicationFailure.nonRetryable(message, STEP_FAILURES.taintUnrecorded);
+  const decode = (entry: Awaited<ReturnType<ToolResultCache['getState']>>) => {
+    if (entry === undefined) return undefined;
+    let taint: PersistedSessionTaint | undefined;
+    try {
+      taint =
+        entry.status === 'started' &&
+        entry.toolName === TAINT_RECORD_NAME &&
+        entry.inputDigest !== undefined
+          ? readSessionTaint({ [SESSION_TAINT_METADATA_KEY]: JSON.parse(entry.inputDigest) })
+          : undefined;
+    } catch {
+      taint = undefined;
+    }
+    if (taint === undefined) throw unrecorded('The step’s recorded session taint is unreadable.');
+    return taint;
+  };
+  return {
+    async read() {
+      let entry: Awaited<ReturnType<ToolResultCache['getState']>>;
+      try {
+        entry = await store.getState(key);
+      } catch {
+        throw unrecorded('The step could not read its recorded session taint.');
+      }
+      return decode(entry);
+    },
+    async write(taint) {
+      let claim: Awaited<ReturnType<ToolResultCache['claimStarted']>>;
+      try {
+        claim = await store.claimStarted(
+          key,
+          {
+            status: 'started',
+            toolName: TAINT_RECORD_NAME,
+            startedAt: now(),
+            ttl: SAVED_RESULT_TTL_MILLISECONDS,
+            inputDigest: canonicalJson(taint),
+          },
+          SAVED_RESULT_TTL_MILLISECONDS,
+        );
+      } catch {
+        throw unrecorded('The step could not record the session taint a flagged recall raised.');
+      }
+      return claim.outcome === 'claimed' ? taint : (decode(claim.entry) ?? taint);
+    },
+  };
 }
 
 /** What {@link admitStepAttempt} reads. */

@@ -1,3 +1,4 @@
+import type { PersistedSessionTaint } from '@lostgradient/operative';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
 import { ApplicationFailure } from '@temporalio/client';
 import { createTool, createToolbox, createToolResultCache, type ToolResultCache } from 'armorer';
@@ -12,6 +13,7 @@ import {
   admitStepAttempt,
   callListKey,
   createCallListGuard,
+  createStepTaintRecord,
   savedResultTenant,
   STEP_FAILURES,
 } from './step-calls';
@@ -218,6 +220,83 @@ describe('the attempt records of a step', () => {
       claimStarted: () => Promise.reject(new Error('store unavailable')),
     };
     expect(await admit(unwritable, 1)).toBe(STEP_FAILURES.callsUnrecorded);
+  });
+});
+
+describe('the taint record of a step', () => {
+  const tenant = savedResultTenant('scope', 'alice');
+  const record = (store: ToolResultCache) =>
+    createStepTaintRecord({ store, tenant, executionId: 'run@1', step: 1, now: () => 1 });
+  const taint = (detector: string): PersistedSessionTaint => ({
+    category: 'probe',
+    detector,
+    provenance: 'recalled-memory',
+    confidence: 0.95,
+    at: 7,
+    runId: 'run@1',
+  });
+  const failure = async (pending: Promise<unknown>) => {
+    const error = await pending.then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+    expect(error).toBeInstanceOf(ApplicationFailure);
+    expect((error as ApplicationFailure).nonRetryable).toBe(true);
+    return (error as ApplicationFailure).type;
+  };
+
+  it('reads back, through another Worker’s store, the taint an earlier attempt wrote under its persisted key', async () => {
+    const claimed: string[] = [];
+    const store = savedResults();
+    const recording: ToolResultCache = {
+      ...store,
+      claimStarted: (key, execution, ttl) => {
+        claimed.push(key);
+        return store.claimStarted(key, execution, ttl);
+      },
+    };
+    expect(await record(store).read()).toBeUndefined();
+    expect(await record(recording).write(taint('first'))).toEqual(taint('first'));
+    // A later Worker must read what an earlier one wrote.
+    expect(claimed).toEqual([
+      JSON.stringify(['bureau-temporal/step-taint', 1, tenant, 'run@1', 1]),
+    ]);
+    expect(await record(store).read()).toEqual(taint('first'));
+  });
+
+  it('keeps the first taint recorded', async () => {
+    const store = savedResults();
+    await record(store).write(taint('first'));
+    expect(await record(store).write(taint('second'))).toEqual(taint('first'));
+    expect(await record(store).read()).toEqual(taint('first'));
+  });
+
+  it('fails closed when the taint cannot be written, read or decoded', async () => {
+    const store = savedResults();
+    const unwritable: ToolResultCache = {
+      ...store,
+      claimStarted: () => Promise.reject(new Error('store unavailable')),
+    };
+    expect(await failure(record(unwritable).write(taint('first')))).toBe(
+      STEP_FAILURES.taintUnrecorded,
+    );
+    const unreadable: ToolResultCache = {
+      ...store,
+      getState: () => Promise.reject(new Error('store unavailable')),
+    };
+    expect(await failure(record(unreadable).read())).toBe(STEP_FAILURES.taintUnrecorded);
+    await store.claimStarted(
+      JSON.stringify(['bureau-temporal/step-taint', 1, tenant, 'run@1', 1]),
+      {
+        status: 'started',
+        toolName: 'bureau-temporal/step-taint',
+        startedAt: 1,
+        ttl: 1000,
+        inputDigest: '{"detector":"partial"}',
+      },
+    );
+    expect(await failure(record(store).read())).toBe(STEP_FAILURES.taintUnrecorded);
+    expect(await failure(record(store).write(taint('first')))).toBe(STEP_FAILURES.taintUnrecorded);
   });
 });
 
