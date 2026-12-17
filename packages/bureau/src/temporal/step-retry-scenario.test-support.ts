@@ -346,8 +346,8 @@ try {
           assert.equal(effectsOf(RESOLVED_CHARGE).length, 1);
           await assert.rejects(handle(goal.reference).result(), WorkflowFailedError);
           assert.equal(validatorCalls, 1);
-          // The step is scheduled as the Activity type only a Worker that guards each attempt
-          // registers, and its attempts all end well before the records they rely on expire.
+          // The step is scheduled as the Activity type no Worker from before step retries
+          // registers, and its attempts all end well within the lifetime of the records they read.
           const goalHistory = await handle(goal.reference).fetchHistory();
           const scheduled = (goalHistory.events ?? []).flatMap((event) => {
             const attributes = event.activityTaskScheduledEventAttributes;

@@ -138,15 +138,19 @@ interface StepOutcome {
 }
 
 /**
- * How long a step's saved tool results, recorded call list and attempt records are kept in the
- * Worker's saved-result store, from when each is written (COR-3179).
+ * The lifetime Bureau gives each record a step writes to the Worker's saved-result store, from when
+ * it is written: its saved tool results and their started entries, its call list, its attempt
+ * records and its taint record (COR-3179). Expiring them is the store's responsibility: Armorer's
+ * `createToolResultCache` expires a saved result after it, and never expires a started entry, which
+ * each of the others is.
  */
 export const SAVED_RESULT_TTL_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 /**
  * How long every attempt of a retrying step may take together, from when the Workflow schedules it
  * (COR-3179). Derived from the saved-result lifetime and well under it, because everything a step
- * records is written after it is scheduled: no attempt can run after its records expire.
+ * records is written after it is scheduled: a store that expires records no sooner than that
+ * lifetime never expires one while an attempt of its step can still read it.
  */
 export const RETRYING_STEP_SCHEDULE_TO_CLOSE_MILLISECONDS = SAVED_RESULT_TTL_MILLISECONDS / 24;
 
@@ -154,9 +158,11 @@ export interface SessionActivities {
   /** A step of a Run started before step retries, or of a Run's single-attempt step. */
   bureauAgentStep(request: StepRequest): Promise<StepOutcome>;
   /**
-   * A step that may make several attempts (COR-3179). It is its own Activity type, which only a
-   * Worker that guards each attempt registers, so a Worker from before step retries never runs one:
-   * it fails the attempt without running it, and the next attempt then refuses to run.
+   * A step that may make several attempts (COR-3179). It is its own Activity type, which every
+   * Worker from step retries on registers, with or without a saved-result store, so a Worker from
+   * before step retries never runs one: it fails the attempt without running it, with the SDK's
+   * retryable `NotFoundError`, which uses up the attempt. A later attempt on an upgraded Worker then
+   * refuses to run, as one after an attempt on a Worker given no store does.
    */
   bureauRetryingAgentStep(request: StepRequest): Promise<StepOutcome>;
   bureauValidateGoalAttempt(request: GoalValidationRequest): Promise<GoalAttemptVerdict>;
