@@ -1,0 +1,109 @@
+{
+  "issue": "COR-3200_COR-3201",
+  "branch": "cor-3200-3201",
+  "checkedAt": "b6db181c31b84fa5defb89206cd395d25107a12b",
+  "briefVersion": "94a7b6095ae8",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3200-AC1",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts: lists exactly the six read-only tools, each with an output schema (both lanes, workerd)"
+    },
+    {
+      "id": "COR-3200-AC2",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts: get_guidance with no topic lists the topics with a summary (workerd)"
+    },
+    {
+      "id": "COR-3200-AC3",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts and operations.test.ts: topic text with components by identifier, archetypes, unknown topic names valid topics"
+    },
+    {
+      "id": "COR-3200-AC4",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts: a changed sentence in a copy of a source document changes the served text; guidance-projection.test.ts"
+    },
+    {
+      "id": "COR-3200-AC5",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts: find_tokens match with name, light, dark, description; no match is an empty success"
+    },
+    {
+      "id": "COR-3200-AC6",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts: namespace filter and unknown namespace tool error naming valid ones"
+    },
+    {
+      "id": "COR-3200-AC7",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts: it.each matrix of missing argument, wrong type, limit over maximum"
+    },
+    {
+      "id": "COR-3200-AC8",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts: package and publishedVersion asserted on get_guidance and find_tokens results"
+    },
+    {
+      "id": "COR-3200-AC9",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED by the worker: a post-deploy probe of https://cinder.website/mcp is the coordinator's; the branch ships get_guidance and find_tokens for it"
+    },
+    {
+      "id": "COR-3201-AC1",
+      "status": "met-on-branch",
+      "evidence": "rule-claims.test.ts: one test per rejection, schema (Ajv) and reader"
+    },
+    {
+      "id": "COR-3201-AC2",
+      "status": "met-on-branch",
+      "evidence": "rule-claims.test.ts package schema tests; generate-manifest.test.ts: core manifest lists vendored claims apart from components"
+    },
+    {
+      "id": "COR-3201-AC3",
+      "status": "met-on-branch",
+      "evidence": "rule-claims.test.ts: a rule ID the index lacks fails the check naming file and ID (component and package claims)"
+    },
+    {
+      "id": "COR-3201-AC4",
+      "status": "met-on-branch",
+      "evidence": "build-loupe-rules-index.integration.test.ts runs the documented command on a fixture index; README documents it; index records loupeVersion 0.11.0"
+    },
+    {
+      "id": "COR-3201-AC5",
+      "status": "met-on-branch",
+      "evidence": "generate-manifest.test.ts: carries a component's rules on its entry"
+    },
+    {
+      "id": "COR-3201-AC6",
+      "status": "met-on-branch",
+      "evidence": "rule-claims.test.ts: five IDs each have a claim; missing cited test file fails the check; seeds on code-block, foundation rules.meta.json, button, empty-state, side-navigation-item, textarea"
+    },
+    {
+      "id": "COR-3201-AC7",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts tool list includes get_rule_guidance, read-only with output schema (workerd, both lanes)"
+    },
+    {
+      "id": "COR-3201-AC8",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts: every claim with owner, handling, option, note; subject for package claims (workerd)"
+    },
+    {
+      "id": "COR-3201-AC9",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts: unclaimed valid ID is a success saying Cinder makes no claim; ID absent from the index is a NotFound tool error (workerd)"
+    },
+    {
+      "id": "COR-3201-AC10",
+      "status": "met-on-branch",
+      "evidence": "mcp-endpoint.integration.test.ts: get_component lists rules; search and compare leak neither claims nor tests (workerd)"
+    },
+    {
+      "id": "COR-3201-AC11",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED by the worker: a post-deploy probe of https://cinder.website/mcp is the coordinator's; the branch ships get_rule_guidance with the UI-279 and UI-206 claims for it"
+    }
+  ]
+}
