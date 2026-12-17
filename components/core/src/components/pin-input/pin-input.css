@@ -45,6 +45,9 @@
     /* A cell is always a square: a long code that shrinks its cells shrinks their height with them,
        so one form never shows 44 by 48 cells beside 37 by 48 ones. */
     aspect-ratio: 1;
+    /* A floor that follows the text, so an enlarged digit grows the cell and is never clipped (Loupe
+       UI-223); the square holds at every size where the digit fits. */
+    min-block-size: calc(1lh + var(--cinder-space-2));
     padding: 0;
     font-family: var(--cinder-font-mono, ui-monospace, monospace);
     font-size: var(--cinder-text-lg);
