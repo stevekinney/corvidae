@@ -213,6 +213,17 @@ describe('NewsletterSignup label and outcome', () => {
     expect(container.querySelector('.cinder-newsletter-signup__success-icon')).not.toBeNull();
   });
 
+  test('a banner row fills its column, and a stacked hint follows the field before the button', async () => {
+    const css = await Bun.file(new URL('./newsletter-signup.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /__actions:has\(> \.cinder-newsletter-signup\) \{[^}]*justify-self: stretch;\s*inline-size: 100%;/s,
+    );
+    expect(css).toMatch(
+      /\[data-cinder-layout='stacked'\] \.cinder-newsletter-signup__note \{\s*order: 2;/,
+    );
+    expect(css).toMatch(/__form > \.cinder-button \{\s*order: 3;/);
+  });
+
   test('the form fills the room it is given up to 26rem, so it can never push a shrink-to-fit parent wider than the screen', async () => {
     const css = await Bun.file(new URL('./newsletter-signup.css', import.meta.url)).text();
     // A definite 26rem width counted in full toward a call to action's shrink-to-fit actions, so

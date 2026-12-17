@@ -24,6 +24,36 @@
      given, and the form's own cap then stops it at a comfortable width. */
   .cinder-call-to-action__actions:has(> .cinder-newsletter-signup) {
     align-self: stretch;
+    /* Stretch only fills a flex column; in a grid the row would size to its content, and the field
+       ended short of the banner's text column on a phone. A percentage counts as nothing toward
+       the parent's own size, so this cannot widen the banner. */
+    justify-self: stretch;
+    inline-size: 100%;
+  }
+
+  /* Stacked: the hint explains the field, so it follows the field and the button comes last. The
+     form's box is dropped so the field, hint and button order as one column. */
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__form {
+    display: contents;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__field {
+    order: 1;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__note {
+    order: 2;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='stacked']
+    .cinder-newsletter-signup__form
+    > .cinder-button {
+    order: 3;
+    align-self: flex-start;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__error {
+    order: 4;
   }
 
   .cinder-newsletter-signup__form {
