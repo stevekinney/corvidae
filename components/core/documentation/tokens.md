@@ -1023,8 +1023,8 @@ Component-owned custom-property theming surfaces, one section per component (bes
 | Token | Default | Description |
 | --- | --- | --- |
 | `--cinder-theme-switch-system-thumb` | `light-dark(var(--cinder-surface-raised), var(--cinder-fill-track))` | The thumb behind the selected icon when System is selected, on the neutral inset track. Light arm: the raised surface (white). Dark arm: `fill.track`, because the raised surface sits only 1.06:1 from the inset track there and the selected segment did not read as lifted. |
-| `--cinder-theme-switch-sky-track` | `light-dark(oklch(93% 0.04 235), oklch(70% 0.03 235))` | The track while Light is selected: a pale sky. |
-| `--cinder-theme-switch-sky-border` | `light-dark(oklch(84% 0.05 235), oklch(60% 0.035 235))` | The track's edge while Light is selected. |
+| `--cinder-theme-switch-sky-track` | `light-dark(oklch(93% 0.04 235), oklch(70% 0.09 235))` | The track while Light is selected: a pale sky. |
+| `--cinder-theme-switch-sky-border` | `light-dark(oklch(84% 0.05 235), oklch(60% 0.1 235))` | The track's edge while Light is selected. |
 | `--cinder-theme-switch-sky-icon` | `oklch(32% 0.014 245)` | An unselected icon on the sky track. |
 | `--cinder-theme-switch-sky-icon-hover` | `oklch(20% 0.018 245)` | A hovered icon on the sky track. |
 | `--cinder-theme-switch-sky-icon-selected` | `oklch(20% 0.018 245)` | The selected icon on the sky track, over the thumb. |

@@ -1816,7 +1816,7 @@
             "public": true,
             "category": "color",
             "component": "theme-switch",
-            "cssRecipe": "light-dark(oklch(93% 0.04 235), oklch(70% 0.03 235))"
+            "cssRecipe": "light-dark(oklch(93% 0.04 235), oklch(70% 0.09 235))"
           }
         }
       },
@@ -1832,7 +1832,7 @@
             "public": true,
             "category": "color",
             "component": "theme-switch",
-            "cssRecipe": "light-dark(oklch(84% 0.05 235), oklch(60% 0.035 235))"
+            "cssRecipe": "light-dark(oklch(84% 0.05 235), oklch(60% 0.1 235))"
           }
         }
       },

@@ -319,8 +319,8 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
   // starts at 92% rather than 96.5% so the low end of a Spectrogram shows on a white page.
   test('the sky track is toned in dark and the chart ramp starts visibly in light', () => {
     expectColor('light', ['--cinder-theme-switch-sky-track', [0.93, 0.04, 235]]);
-    expectColor('dark', ['--cinder-theme-switch-sky-track', [0.7, 0.03, 235]]);
-    expectColor('dark', ['--cinder-theme-switch-sky-border', [0.6, 0.035, 235]]);
+    expectColor('dark', ['--cinder-theme-switch-sky-track', [0.7, 0.09, 235]]);
+    expectColor('dark', ['--cinder-theme-switch-sky-border', [0.6, 0.1, 235]]);
     expectColor('dark', ['--cinder-theme-switch-sky-thumb', [0.92, 0.01, 245]]);
     expectColor('light', ['--cinder-chart-ramp-low', [0.92, 0.045, 265]]);
   });
