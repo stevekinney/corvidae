@@ -58,19 +58,37 @@
     inline-size: 0;
   }
 
+  /* The zones are tints of their status colour laid on the track. In light a third of the colour
+     reads against the pale track; in dark the track is nearly as dark as the tint, so the
+     recommended range sank into it. Dark takes about twice the share, and a hairline of the page
+     separates neighbouring zones so the band edges show in both themes (Loupe round three). */
   .cinder-meter__segment--state-low {
-    background: var(--cinder-status-warning-indicator);
-    opacity: 0.32;
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of a status token, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-status-warning-indicator) 32%, transparent),
+      color-mix(in oklch, var(--cinder-status-warning-indicator) 60%, transparent)
+    );
   }
 
   .cinder-meter__segment--state-optimum {
-    background: var(--cinder-status-success-solid);
-    opacity: 0.28;
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of a status token, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-status-success-solid) 28%, transparent),
+      color-mix(in oklch, var(--cinder-status-success-solid) 55%, transparent)
+    );
   }
 
   .cinder-meter__segment--state-high {
-    background: var(--cinder-status-danger-solid);
-    opacity: 0.34;
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm mix amount of a status token, not a colour literal */
+    background: light-dark(
+      color-mix(in oklch, var(--cinder-status-danger-solid) 34%, transparent),
+      color-mix(in oklch, var(--cinder-status-danger-solid) 60%, transparent)
+    );
+  }
+
+  .cinder-meter__segment + .cinder-meter__segment {
+    box-sizing: border-box;
+    border-inline-start: var(--cinder-border-width) solid var(--cinder-surface);
   }
 
   /* Stacked shares: the accent at full strength, then lighter tones of it, so a share's place in
