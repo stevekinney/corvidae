@@ -11,7 +11,8 @@ type ModalBaseProps = {
   closeButtonVisible?: boolean;
   /**
    * Viewport width below which the modal opens as a bottom sheet instead of a centred card: it
-   * docks to the bottom edge with a grabber and rounded top corners, its footer actions stack at
+   * docks to the bottom edge with rounded top corners and, when a backdrop press can dismiss it, a
+   * grabber (an alertdialog draws none, since the handle would promise a gesture), its footer actions stack at
    * full width, drawn at the button's painted height with the 44px reached through its hit area,
    * with the last action (the confirmation) first, and it rides above the
    * on-screen keyboard and the bottom safe area. A CSS length such as `"760px"`, or `false` for the

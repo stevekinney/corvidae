@@ -100,8 +100,16 @@ describe('Modal header and footer rules (COR-2448 AC4)', () => {
   // same 12px above it, so it is centred over the rule when the rule is drawn. No padding follows
   // `data-cinder-scrollable` (that attribute is measured from the body's overflow, so padding that
   // followed it could flip whether the body scrolls).
-  test('the title sits 12px above the body padding and 12px below the top, unconditionally', () => {
-    expect(declared('.cinder-modal__header', 'padding-block')).toBe('var(--cinder-space-3)');
+  // Round three (2026-12-16): the title's top inset is the card's side inset (20px), not 12px, so
+  // it no longer reads as jammed against the top edge; a docked sheet with a grabber sets the
+  // variable to 12px because the grabber supplies the rest.
+  test('the title sits 12px above the body padding and a card-inset below the top, unconditionally', () => {
+    expect(declared('.cinder-modal__header', 'padding-block')).toBe(
+      'var(--_cinder-modal-header-top, var(--cinder-space-5)) var(--cinder-space-3)',
+    );
+    expect(css).toMatch(
+      /\[data-cinder-sheet='docked'\]\s*\{[^}]*--_cinder-modal-header-top:\s*var\(--cinder-space-3\)/,
+    );
     expect(declared('.cinder-modal__body', 'padding')).toBe(
       'var(--cinder-space-3) var(--cinder-space-5) var(--cinder-space-4)',
     );

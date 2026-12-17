@@ -108,6 +108,24 @@ describe('Modal sheetBelow (row 05d)', () => {
     expect(container.querySelector('.cinder-modal__grabber')).toBeNull();
   });
 
+  test('draws no grabber on a sheet that a backdrop press cannot dismiss, and keeps the card inset', async () => {
+    setTestViewportWidth(375);
+    const { container } = render(Modal, {
+      open: true,
+      title: 'Title',
+      dismissOnBackdropClick: false,
+      children: emptySnippet,
+    });
+    await waitUntil(() => container.querySelector('.cinder-modal__panel') !== null);
+    const dialog = container.querySelector('dialog');
+    expect(dialog?.getAttribute('data-cinder-sheet')).toBe('docked');
+    expect(dialog?.getAttribute('data-cinder-grabber')).toBe('none');
+    expect(container.querySelector('.cinder-modal__grabber')).toBeNull();
+    expect(modalCss).toMatch(
+      /\[data-cinder-sheet='docked'\]\[data-cinder-grabber='none'\]\s*\{[^}]*--_cinder-modal-grabber-height:\s*0px/,
+    );
+  });
+
   test('docks with a grabber below the breakpoint', async () => {
     setTestViewportWidth(375);
     const { container } = render(Modal, {
