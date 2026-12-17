@@ -1,0 +1,64 @@
+{
+  "issue": "COR-3188",
+  "branch": "bureau-temporal/b6-tasks-audit",
+  "checkedAt": "0ccbc0e6dd51e3344a3e7877747c8371cd093e89",
+  "briefVersion": "0e34913676df",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "session.integration 'lists Temporal sessions through bureau.tasks' passes; red with seams off: 'is not a task'"
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "status and finishReason match Weft for completed, failed, canceled and timed-out Runs (same test); failure reads null where Weft reads a TaskFailure {step, errorCode, errorKind, toolCall} from peekTaskFailure (bureau-seams/run-bookkeeping.ts:302). A Temporal Run's failure carries only the Activity's ApplicationFailure type and message, no step index or kind; mapping its type to errorCode is the follow-up"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "same test: filters by owner, status, context, agent; pages by token, stable totalSize, no duplicates"
+    },
+    {
+      "id": "AC4",
+      "status": "needs-decision",
+      "evidence": "Weft: attention-feed.ts:5 'Reviews that wait on a person are never on it'; task-run-attention.test.ts keeps a parked run off the feed. Temporal matches Weft: no Run on bureau.attention"
+    },
+    {
+      "id": "AC5",
+      "status": "needs-decision",
+      "evidence": "'audits Temporal starts and review decisions' passes: run.started and review.tool-approval.denied with the acting principal; the cancel entry is not written (Weft run.aborted has no principal, run-operations.ts:195)"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "'keeps Temporal tasks with their owner' passes: bob list/get/cancel answer as unknown, reader scope sees it, attention never names it"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "'lists Temporal tasks after a host restart' passes"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "'continues a Temporal context through bureau.tasks.start' passes, Weft context still on Weft"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "bureau unit tests 676 pass, agent-engine.integration 2 pass, 0.1.0 and scenario histories replay in session.integration, tasks key supported in the 17-key table"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "temporal-execution.md: new Tasks section (advanced visibility, WorkflowType IN query, no search attribute), fleet-management sentence removed"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "'keeps a Temporal decision's surface' passes: closed review, approvalDecision metadata and audit detail all read 'chat'"
+    }
+  ]
+}
