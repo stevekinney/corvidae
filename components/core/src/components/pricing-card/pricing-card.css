@@ -5,9 +5,10 @@
  * PRICING CARD
  * ======================================== */
 
+  /* The card itself is never a size container: inline-size containment includes layout
+   * containment, which makes a subgrid fall back to an ordinary grid, and the cards of a Grid row
+   * would stop sharing rows. The header is the container instead (see Responsive). */
   .cinder-pricing-card {
-    container-type: inline-size;
-    container-name: cinder-pricing-card;
     display: flex;
     flex-direction: column;
     inline-size: 100%;
@@ -44,6 +45,8 @@
  * ---------------------------------------- */
 
   .cinder-pricing-card__header {
+    container-type: inline-size;
+    container-name: cinder-pricing-card;
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-1);
@@ -245,7 +248,7 @@
    * viewport (RESPONSIVE-POLICY.md). The previous 640px viewport breakpoint
    * fired on phones; the equivalent container threshold is far smaller because
    * pricing cards render at ~14–22rem, not full-viewport width. */
-  @container cinder-pricing-card (max-width: 16rem) {
+  @container cinder-pricing-card (max-width: 14rem) {
     .cinder-pricing-card__price {
       font-size: var(--cinder-text-2xl);
     }
